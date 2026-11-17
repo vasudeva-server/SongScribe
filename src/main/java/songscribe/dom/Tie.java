@@ -93,7 +93,9 @@ public final class Tie {
     public static @Nullable Tie endingOn(NoteElement end) {
         // The walk back to the anchor passes the separators that the walk forward from it
         // passes, so a tie from that anchor ends on end.
-        return anchorBefore(end.requireParentLine(), end) instanceof NoteElement anchor ? startingOn(anchor) : null;
+        var line = end.requireParentLine();
+
+        return anchorBefore(line, line.getElementIndex(end)) instanceof NoteElement anchor ? startingOn(anchor) : null;
     }
 
     /**
@@ -222,10 +224,15 @@ public final class Tie {
     }
 
     /**
-     * @param line the line that holds {@code end}
+     * @param line   a line of its song
+     * @param before a position in {@code 0..line.elementCount()}; the element there is not
+     *               examined
+     * @return the last element before {@code before} in {@code line} that is not a legal tie
+     *     separator, else the last such element of the line before; {@code null} when neither
+     *     holds one
      */
-    private static @Nullable StaffElement anchorBefore(Line line, NoteElement end) {
-        var anchorIndex = line.lastNonTieSeparatorIndexBefore(line.getElementIndex(end));
+    static @Nullable StaffElement anchorBefore(Line line, int before) {
+        var anchorIndex = line.lastNonTieSeparatorIndexBefore(before);
 
         if (anchorIndex != null) {
             return line.getElement(anchorIndex);

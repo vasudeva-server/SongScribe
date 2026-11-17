@@ -1,4 +1,4 @@
-# Tie Placement
+# Ties
 
 Read `Tie` first.
 
@@ -6,3 +6,5 @@ Read `Tie` first.
 
 - `Tie`
 - `BezierBow`
+- `TieLoadPass`
+- `TieRule`

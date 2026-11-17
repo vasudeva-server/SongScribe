@@ -41,7 +41,7 @@ final class TieRule implements ModificationRule {
 
     /**
      * A line that {@code batch} touched is the line of each line-scoped mutation and each line
-     * insertion, and, for a line deletion, the line that takes the deleted line's place.
+     * insertion, while that line is in {@code song}.
      *
      * @effects afterwards, every tie with a note in a line that {@code batch} touched is one that
      *     {@link Tie#judge} finds to hold; each other such tie is removed
@@ -55,13 +55,17 @@ final class TieRule implements ModificationRule {
         var judged = new LinkedHashSet<Line>();
 
         for (var mutation : batch) {
-            var touched = touchedLine(song, mutation);
+            var touched = touchedLine(mutation);
 
             if (touched == null) {
                 continue;
             }
 
-            var touchedIndex = touched.index();
+            var touchedIndex = song.indexOfLine(touched);
+
+            if (touchedIndex == null) {
+                continue;
+            }
 
             if (touchedIndex > 0) {
                 judged.add(song.getLine(touchedIndex - 1));
@@ -75,12 +79,11 @@ final class TieRule implements ModificationRule {
         }
     }
 
-    private static @Nullable Line touchedLine(Song song, Mutation mutation) {
+    private static @Nullable Line touchedLine(Mutation mutation) {
         return switch (mutation) {
             case LineScopedMutation scoped -> scoped.getLine();
             case LineInsertion insertion -> insertion.line();
-            case LineDeletion deletion -> deletion.lineIndex() < song.lineCount() ? song.getLine(deletion.lineIndex()) : null;
-            case MetadataChange _, FontChange _, LayoutChange _, LyricsChange _ -> null;
+            case LineDeletion _, MetadataChange _, FontChange _, LayoutChange _, LyricsChange _ -> null;
         };
     }
 

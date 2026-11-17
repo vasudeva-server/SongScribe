@@ -54,7 +54,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Hairpins** — `Hairpin`, `PendingHairpin`, `HairpinAction`, or where a hairpin or a dynamic may go: [Hairpin Editing](guides/subsystems/hairpin-editing.md).
 - **Cut, copy and paste** — `ClipboardManager`, `Fragment`, `FragmentPaste`, `PasteModeManager`, or `InsertionPointMode`: [Clipboard](guides/subsystems/clipboard.md).
 - **Line layout** — `LayoutEngine`, spacing, springs, vertical stacking, `StaffExtents`, or what the renderer may measure: [Line Layout](guides/subsystems/line-layout.md), [Line Layout concepts](guides/concepts/line-layout.md) and [Layout Geometry concepts](guides/concepts/layout-geometry.md).
-- **Ties** — `Tie`, `BezierBow`, or where a tie is drawn: [Tie Placement](guides/subsystems/tie-placement.md).
+- **Ties** — `Tie`, `BezierBow`, `TieLoadPass`, `TieRule`, where a tie is drawn, or when a tie is kept or removed: [Ties](guides/subsystems/ties.md).
 - **The score view** — `ScoreView`, its panels, `ScoreComponent`, `LineComponent`, overlays, or a mouse listener on a score component: [The Score View](guides/subsystems/score-view.md).
 - **Selection** — `SelectionCoordinator`, `Selection`, drag selection, `SweepRange`, or hit regions: [Selection](guides/subsystems/selection.md) and [Selection concepts](guides/concepts/selection.md).
 - **Song tempo** — `Tempo`, `TempoMarking`, `SongTempoMark`, or a tempo change: [Song Tempo](guides/subsystems/song-tempo.md).

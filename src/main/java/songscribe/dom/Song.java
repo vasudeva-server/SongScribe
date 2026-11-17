@@ -692,9 +692,8 @@ public final class Song implements Disposable {
      * replaying, which legitimately pass through a transient zero-line state.
      *
      * <p>The removed line keeps its elements, and they keep pointing at it, so undo can put it
-     * back unchanged. A tie ending on the removed line's first note is untied, and the
-     * change report has no entry for that untie; the tie rule ({@link TieRule})
-     * judges a tied last note of the line before whose walk found no note in the removed line.
+     * back unchanged. The last note of the line before is untied, and the change report has no
+     * entry for that untie.
      */
     public void removeLine(int index) {
         var deletedLine = lines.get(index);
@@ -703,9 +702,7 @@ public final class Song implements Disposable {
         withModification(() -> autoMaintenance.during(() -> {
             // Recorded before the deletion, so reverse-order undo puts the line back before it
             // re-ties the anchor.
-            if (deletedLine.elementCount() > 0) {
-                deletedLine.untieEndingIn(new StaffElementRun.ElementRange(0, deletedLine.elementCount() - 1));
-            }
+            deletedLine.untieEntering();
 
             applyChange(
                 new LineDeletion(index, deletedLine),

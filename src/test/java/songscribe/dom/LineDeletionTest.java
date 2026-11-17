@@ -50,7 +50,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  *
  * <p>A deletion that takes the note a tie ends on, by {@link Line#removeRange} or
  * {@link Song#removeLine}, unties the tie's anchor and reports nothing, so the anchor is never
- * tied to whatever its walk reaches once the note is gone.
+ * tied to whatever its walk reaches once the note is gone. Each does so whatever the same edit put
+ * in the note's place first.
  */
 class LineDeletionTest extends UnitTest {
 
@@ -347,6 +348,13 @@ class LineDeletionTest extends UnitTest {
             new DeletedEndCase("removing the end within its line",
                 new String[] {TIED + " ~ " + TIED + " " + OTHER}, firstNote,
                 song -> song.getLine(0).removeRange(StaffElementRun.ElementRange.single(1))),
+            new DeletedEndCase("removing the end within its line, after the same edit put a rest in its place",
+                new String[] {TIED + " ~ " + TIED + " " + TIED}, firstNote,
+                song -> {
+                    var line = song.getLine(0);
+                    line.setElement(1, crotchetRest());
+                    line.removeRange(StaffElementRun.ElementRange.single(1));
+                }),
             new DeletedEndCase("removing the end that starts the next line",
                 new String[] {TIED + " ~", TIED + " " + OTHER, "" + TIED}, firstNote,
                 song -> song.getLine(1).removeRange(StaffElementRun.ElementRange.single(0))),
@@ -355,7 +363,19 @@ class LineDeletionTest extends UnitTest {
                 song -> song.removeLine(1)),
             new DeletedEndCase("removing the line the end is in, which brings up a note at the anchor's pitch",
                 new String[] {TIED + " ~", "" + TIED, TIED + " " + OTHER}, firstNote,
-                song -> song.removeLine(1))
+                song -> song.removeLine(1)),
+            new DeletedEndCase("removing the line the end is in, after the same edit put a rest in the end's place",
+                new String[] {TIED + " ~", "" + TIED, TIED + " " + OTHER}, firstNote,
+                song -> {
+                    song.getLine(1).setElement(0, crotchetRest());
+                    song.removeLine(1);
+                }),
+            new DeletedEndCase("removing the line the end is in, after the same edit left it only a tie separator",
+                new String[] {TIED + " ~", "" + TIED, TIED + " " + OTHER}, firstNote,
+                song -> {
+                    song.getLine(1).setElement(0, singleBarline());
+                    song.removeLine(1);
+                })
         );
     }
 }

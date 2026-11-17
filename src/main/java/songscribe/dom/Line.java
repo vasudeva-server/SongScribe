@@ -480,9 +480,9 @@ public final class Line implements EditableRun {
      * and repairs nothing around them. An edit deletes through {@code deleteRange}, which runs
      * the repairs.
      * <p>
-     * The caller has a modification bracket open ({@link Song#withModification}). A tie that
-     * ends on an element of {@code range} is untied, and the change report has no entry for that
-     * untie.
+     * The caller has a modification bracket open ({@link Song#withModification}). A note before
+     * {@code range} whose walk reaches an element of {@code range} is untied, whatever that
+     * element is, and the change report has no entry for that untie.
      *
      * @param range the elements to remove
      * @throws IllegalStateException if the range covers the song's auto-maintained terminal —
@@ -532,6 +532,8 @@ public final class Line implements EditableRun {
     }
 
     /**
+     * Does nothing when {@code anchor} is not tied.
+     *
      * @param anchor while the song is replaying, the note the replayed
      *     record names, whichever line holds it at that point of the replay
      */
@@ -544,27 +546,50 @@ public final class Line implements EditableRun {
     }
 
     /**
-     * The untie is not reported: the user deleted the note the tie ended on. Without it the
-     * anchor would stay tied to whatever its walk reaches once {@code range} is gone.
+     * Asked of a line before {@code range} is removed from it. The untie is not reported: the
+     * user deleted the element the tie's walk reaches. Without it the anchor would stay tied to
+     * whatever its walk reaches once {@code range} is gone. The anchor is untied whatever that
+     * element is at this point of the edit, so an edit that changes the end before it deletes it
+     * leaves what a deletion of the end alone leaves.
      *
      * <p>Does nothing while the song is replaying: the replayed batch already holds the
      * removal.
+     *
+     * @effects afterwards, no note before {@code range} whose walk reached an element of
+     *     {@code range} is tied
      */
     void untieEndingIn(ElementRange range) {
+        var endIndex = firstNonTieSeparatorIndexFrom(range.begin());
+
+        if (endIndex != null && endIndex <= range.end()) {
+            untieAnchorBefore(range.begin());
+        }
+    }
+
+    /**
+     * Asked of a line that its song is about to remove. The walk from the last note of the line
+     * before ends in this line or ends nowhere, so no tie from that note stands once this line
+     * is gone, whatever this line holds at that point of the edit.
+     *
+     * <p>Does nothing while the song is replaying: the replayed batch already holds the
+     * removal.
+     *
+     * @effects afterwards, the last note of the line before this line is not tied; the change
+     *     report has no entry for that untie
+     */
+    void untieEntering() {
+        untieAnchorBefore(0);
+    }
+
+    /**
+     * @param before a position in {@code 0..elementCount()}
+     */
+    private void untieAnchorBefore(int before) {
         if (song.isReplaying()) {
             return;
         }
 
-        var endIndex = firstNonTieSeparatorIndexFrom(range.begin());
-
-        if (endIndex == null || endIndex > range.end() || !(elements.get(endIndex) instanceof NoteElement end)) {
-            return;
-        }
-
-        var incoming = end.incomingTie();
-
-        if (incoming != null) {
-            var anchor = incoming.anchor();
+        if (Tie.anchorBefore(this, before) instanceof NoteElement anchor) {
             anchor.requireParentLine().removeTie(anchor);
         }
     }
