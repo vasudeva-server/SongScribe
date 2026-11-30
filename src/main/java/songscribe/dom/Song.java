@@ -336,15 +336,20 @@ public final class Song implements Disposable {
                     continue;
                 }
 
-                sb.append(lyric.text());
+                if (!(lyric instanceof Lyric.Syllable syllable)) {
+                    sb.append('_');
+                    continue;
+                }
 
-                if (lyric.extend() != Lyric.Extend.NONE) {
+                sb.append(syllable.text());
+
+                if (syllable.melisma() == Lyric.Syllable.Melisma.STARTS) {
                     sb.append('_');
                 } else {
-                    if (lyric.compound()) {
+                    if (syllable.compound()) {
                         sb.append("--");
                     } else {
-                        sb.append(Lyric.syllabicContinues(lyric.syllabic()) ? '-' : ' ');
+                        sb.append(Lyric.syllabicContinues(syllable.syllabic()) ? '-' : ' ');
                     }
                 }
             }
@@ -694,6 +699,9 @@ public final class Song implements Disposable {
      * <p>The removed line keeps its elements, and they keep pointing at it, so undo can put it
      * back unchanged. The last note of the line before is untied, and the change report has no
      * entry for that untie.
+     *
+     * <p>Repairs no lyric chain, so undo and redo can replay it. {@link #deleteLine} is the
+     * deletion an edit performs.
      */
     public void removeLine(int index) {
         var deletedLine = lines.get(index);
@@ -717,6 +725,40 @@ public final class Song implements Disposable {
                 }
             }
         }));
+    }
+
+    /**
+     * Deletes the line at {@code lineIndex} with {@link #removeLine} and repairs the words and
+     * melismas that ran across it, on the lines that now stand on either side of the gap.
+     * <p>
+     * The words and melismas that the line held part of come out as
+     * {@link EditableRun#deleteRange} leaves those that its range ran through, with the gap
+     * between the line before and the line after: a word that lost its end on the line ends on
+     * the line before, one that lost its beginning begins on the line after, and one that lost
+     * only middle syllables stays one word across the gap. A melisma that lost only notes under
+     * its extender closes across the gap, and one that lost its syllable leaves its notes on the
+     * line after with no lyric.
+     *
+     * <p>Sweeps no stranded key change and asks nothing. A line deletion that moves a key owes a
+     * stranding sweep over every line that key reaches, so the caller runs it before calling this.
+     *
+     * <p>Must be called inside a modification bracket.
+     */
+    public void deleteLine(int lineIndex) {
+        var deletedLine = lines.get(lineIndex);
+        var deletedCount = deletedLine.elementCount();
+        var scriptsWithWordEnd = deletedCount == 0
+            ? EnumSet.noneOf(Script.class)
+            : deletedLine.scriptsWithWordEndIn(new StaffElementRun.ElementRange(0, deletedCount - 1));
+
+        removeLine(lineIndex);
+
+        if (lineIndex > 0) {
+            var lineBefore = lines.get(lineIndex - 1);
+            lineBefore.repairChainsAfterDeletion(lineBefore.elementCount(), scriptsWithWordEnd);
+        } else if (lineIndex < lines.size()) {
+            lines.get(lineIndex).repairChainsAfterDeletion(0, scriptsWithWordEnd);
+        }
     }
 
     /**

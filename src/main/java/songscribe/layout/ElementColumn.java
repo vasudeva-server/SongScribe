@@ -284,7 +284,11 @@ public final class ElementColumn {
      * @return null if no syllable
      */
     public @Nullable String getSyllable() {
-        return lyric != null ? lyric.lyric().text() : null;
+        if (lyric != null && lyric.lyric() instanceof Lyric.Syllable syllable) {
+            return syllable.text();
+        }
+
+        return null;
     }
 
     public boolean hasSyllable() {

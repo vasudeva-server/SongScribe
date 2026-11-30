@@ -32,6 +32,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.dom.Line;
+import songscribe.dom.LyricPosition;
+import songscribe.dom.LyricRun;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
@@ -81,7 +84,7 @@ public final class PlaybackController {
     private static ScoreView registeredScore = null;
 
     private static PlaybackState state = PlaybackState.STOPPED;
-    private static @Nullable Integer previousPlayingLine;
+    private static @Nullable HighlightedLines highlightedLines = null;
 
     private static int instrument = 0;
     private static int tempoChangePercent = 100;
@@ -172,35 +175,75 @@ public final class PlaybackController {
         }
     }
 
+    /**
+     * The playing line and every line that a lyric span holding the playing note reaches, whose
+     * syllable and connectors are highlighted while the note plays.
+     */
+    private record HighlightedLines(int first, int last) {
+
+        boolean contains(int lineIndex) {
+            return lineIndex >= first && lineIndex <= last;
+        }
+    }
+
     private static void updatePlayingNote(int lineIndex, int noteIndex) {
         var score = registeredScore;
+
         if (score == null) {
             return;
         }
 
-        if (previousPlayingLine != null && previousPlayingLine != lineIndex) {
-            var prevLineComponent = score.getLineComponent(previousPlayingLine);
-            if (prevLineComponent != null) {
-                prevLineComponent.setPlaying(null);
+        var line = score.getSong().getLine(lineIndex);
+        var playing = new LineInvariants.Playing(line, noteIndex, line.precedingGraceNoteIndex(noteIndex));
+        var reached = linesReached(LyricPosition.at(line, noteIndex));
+        var previous = highlightedLines;
+
+        if (previous != null) {
+            for (var index = previous.first(); index <= previous.last(); index++) {
+                if (!reached.contains(index)) {
+                    setPlaying(score, index, null);
+                }
             }
         }
 
-        var lineComponent = score.getLineComponent(lineIndex);
-        if (lineComponent != null) {
-            var line = score.getSong().getLine(lineIndex);
-            lineComponent.setPlaying(new LineInvariants.Playing(noteIndex, line.precedingGraceNoteIndex(noteIndex)));
+        for (var index = reached.first(); index <= reached.last(); index++) {
+            setPlaying(score, index, playing);
         }
 
-        previousPlayingLine = lineIndex;
+        highlightedLines = reached;
     }
 
-    @Nullable
-    private static LineComponent getLineComponent(int lineIndex) {
-        if (registeredScore == null) {
-            return null;
+    /**
+     * In every script, the span that holds the playing note is the one it opens, or else the one
+     * that covers it.
+     */
+    private static HighlightedLines linesReached(LyricPosition<Line> playingNote) {
+        var playingLineIndex = playingNote.run().index();
+        var first = playingLineIndex;
+        var last = playingLineIndex;
+
+        for (var script : Song.Script.values()) {
+            var chain = playingNote.run().lyricChain(script);
+            var lyric = playingNote.element().getLyricForScript(script);
+            var opener = lyric != null && LyricRun.opensLyricSpan(lyric)
+                ? playingNote
+                : chain.coveringLyricSpanOpener(playingNote);
+
+            if (opener != null) {
+                first = Math.min(first, opener.run().index());
+                last = Math.max(last, chain.lyricSpanEnd(opener).run().index());
+            }
         }
 
-        return registeredScore.getLineComponent(lineIndex);
+        return new HighlightedLines(first, last);
+    }
+
+    private static void setPlaying(ScoreView score, int lineIndex, LineInvariants.@Nullable Playing playing) {
+        var lineComponent = score.getLineComponent(lineIndex);
+
+        if (lineComponent != null) {
+            lineComponent.setPlaying(playing);
+        }
     }
 
     /** Drops the music selection, so the next {@link #play} starts at the beginning of the song. */
@@ -223,13 +266,16 @@ public final class PlaybackController {
     }
 
     private static void clearPlayingHighlight() {
-        if (previousPlayingLine != null) {
-            var lineComponent = getLineComponent(previousPlayingLine);
-            if (lineComponent != null) {
-                lineComponent.setPlaying(null);
+        var score = registeredScore;
+        var previous = highlightedLines;
+
+        if (score != null && previous != null) {
+            for (var index = previous.first(); index <= previous.last(); index++) {
+                setPlaying(score, index, null);
             }
         }
-        previousPlayingLine = null;
+
+        highlightedLines = null;
     }
 
     /**

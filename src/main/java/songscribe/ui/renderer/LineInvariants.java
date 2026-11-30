@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricRun;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.NoteElement;
@@ -66,7 +67,7 @@ public final class LineInvariants {
      *
      * @param graceNoteIndex index of the grace note preceding it, or {@code null} when none
      */
-    public record Playing(int noteIndex, @Nullable Integer graceNoteIndex) {
+    public record Playing(Line line, int noteIndex, @Nullable Integer graceNoteIndex) {
     }
 
     private final Song song;
@@ -111,7 +112,7 @@ public final class LineInvariants {
         playing = b.playing;
         viewScale = b.viewScale;
         lintReport = b.lintReport;
-        playingTieRange = (b.playing != null && b.currentLine != null)
+        playingTieRange = (b.playing != null && b.currentLine != null && b.playing.line() == b.currentLine)
             ? playingTieRange(b.currentLine, b.playing)
             : null;
     }
@@ -329,12 +330,12 @@ public final class LineInvariants {
     /**
      * Tracks the anchor syllable's span-aware playing highlight.
      *
-     * @param sourceElementIndex null for a leading continuation, whose source element sits on
-     *                           the previous line and so has no playing state here
+     * @param sourceElementIndex null for a leading continuation, whose anchor syllable sits on an
+     *                           earlier line
      */
     public Color getLyricConnectorColor(@Nullable Integer sourceElementIndex, Song.Script script) {
         if (sourceElementIndex == null) {
-            return Color.BLACK;
+            return leadingContinuationColor(script);
         }
 
         int anchorIndex = sourceElementIndex;
@@ -351,6 +352,20 @@ public final class LineInvariants {
 
         if (isElementRangeSelected(anchorIndex)) {
             facts.add(ColorPriority.SELECTED);
+        }
+
+        return colorOf(facts);
+    }
+
+    private Color leadingContinuationColor(Song.Script script) {
+        var facts = EnumSet.noneOf(ColorPriority.class);
+
+        if (currentLine != null && currentLine.elementCount() > 0) {
+            var opener = currentLine.lyricChain(script).coveringLyricSpanOpener(LyricPosition.at(currentLine, 0));
+
+            if (opener != null && isSpanOfOpenerPlaying(opener, script)) {
+                facts.add(ColorPriority.PLAYING);
+            }
         }
 
         return colorOf(facts);
@@ -462,7 +477,7 @@ public final class LineInvariants {
     }
 
     public boolean isElementPlaying(int elementIndex) {
-        if (playing == null) {
+        if (playing == null || playing.line() != currentLine) {
             return false;
         }
 
@@ -483,18 +498,27 @@ public final class LineInvariants {
             return true;
         }
 
-        if (playing == null || currentLine == null || playing.noteIndex() <= anchorIndex) {
+        return currentLine != null && isSpanOfOpenerPlaying(new LyricPosition<>(currentLine, element), script);
+    }
+
+    /**
+     * @param opener on any line
+     */
+    private boolean isSpanOfOpenerPlaying(LyricPosition<Line> opener, Song.Script script) {
+        if (playing == null) {
             return false;
         }
 
-        var lyric = element.getLyricForScript(script);
+        var playingLine = playing.line();
+        var noteIndex = playing.noteIndex();
 
-        if (lyric == null || !LyricRun.opensLyricSpan(lyric)) {
+        if (!playingLine.hasIndex(noteIndex)) {
             return false;
         }
 
-        var spanEnd = currentLine.lyricSpanEnd(anchorIndex + 1, script);
-        return playing.noteIndex() <= spanEnd.lastCoveredIndex();
+        var playingNote = LyricPosition.at(playingLine, noteIndex);
+
+        return playingNote.equals(opener) || opener.run().lyricChain(script).lyricSpanCovers(opener, playingNote);
     }
 
     public static final class Builder {

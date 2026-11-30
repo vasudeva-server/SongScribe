@@ -120,7 +120,7 @@ class SaveBlockedByLintTest extends E2ETest {
         assertThat(buttonText).isNotNull();
 
         var saveItem = GuiActionRunner.execute(
-            () -> findSaveMenuItem(MainFrame.getInstance().getJMenuBar()));
+            () -> findMenuItem(null, item -> item.getAction() instanceof SaveAction));
         assertThat(saveItem).as("the File menu has a Save item").isNotNull();
 
         SwingUtilities.invokeLater(saveItem::doClick);
@@ -144,21 +144,5 @@ class SaveBlockedByLintTest extends E2ETest {
 
         robot.waitForIdle();
         pause();
-    }
-
-    private static @Nullable JMenuItem findSaveMenuItem(MenuElement parent) {
-        for (var element : parent.getSubElements()) {
-            if (element instanceof JMenuItem item && item.getAction() instanceof SaveAction) {
-                return item;
-            }
-
-            var found = findSaveMenuItem(element);
-
-            if (found != null) {
-                return found;
-            }
-        }
-
-        return null;
     }
 }

@@ -37,6 +37,7 @@ import java.awt.event.WindowEvent;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -391,11 +392,19 @@ public abstract class E2ETest {
      * Selects the given duration and inserts notes at the given staff positions on line 0.
      */
     protected void buildNotes(UIAction durationAction, int... staffPositions) {
+        buildNotes(0, durationAction, staffPositions);
+    }
+
+    /**
+     * Selects the given duration and inserts notes at the given staff positions on the line at
+     * {@code lineIndex}.
+     */
+    protected void buildNotes(int lineIndex, UIAction durationAction, int... staffPositions) {
         selectDuration(durationAction);
 
         for (var sp : staffPositions) {
-            clickAt(insertionPoint(0, sp));
-            performLayout(0);
+            clickAt(insertionPoint(lineIndex, sp));
+            performLayout(lineIndex);
         }
     }
 
@@ -414,11 +423,21 @@ public abstract class E2ETest {
      * click — without opening any parent menus.
      */
     protected void clickMenuItem(UIAction action) {
+        clickMenuItem("action " + action.getName(), item -> item.getAction() == action);
+    }
+
+    /**
+     * Triggers the first menu item {@code matches} accepts, as {@link #clickMenuItem(UIAction)}
+     * does, for an item whose action has no field in {@link Actions}.
+     *
+     * @param description names the item in the failure when no item matches
+     */
+    protected void clickMenuItem(String description, Predicate<JMenuItem> matches) {
         GuiActionRunner.execute(() -> {
-            var item = findMenuItemForAction(null, action);
+            var item = findMenuItem(null, matches);
 
             if (item == null) {
-                throw new IllegalArgumentException("No JMenuItem found for action: " + action.getName());
+                throw new IllegalArgumentException("No JMenuItem found for " + description);
             }
 
             item.doClick();
@@ -428,16 +447,24 @@ public abstract class E2ETest {
 
     @Nullable
     protected JMenuItem findMenuItemForAction(@Nullable MenuElement parent, UIAction action) {
-        if (parent == null) {
-            parent = MainFrame.getInstance().getJMenuBar();
-        }
+        return findMenuItem(parent, item -> item.getAction() == action);
+    }
 
-        for (var element : parent.getSubElements()) {
-            if (element instanceof JMenuItem item && item.getAction() == action) {
+    /**
+     * @param parent the menu element to search below; {@code null} searches the whole menu bar
+     * @return the first item below {@code parent}, depth first, that {@code matches} accepts, or
+     *     {@code null} when none does
+     */
+    @Nullable
+    protected static JMenuItem findMenuItem(@Nullable MenuElement parent, Predicate<JMenuItem> matches) {
+        var searched = parent == null ? MainFrame.getInstance().getJMenuBar() : parent;
+
+        for (var element : searched.getSubElements()) {
+            if (element instanceof JMenuItem item && matches.test(item)) {
                 return item;
             }
 
-            var found = findMenuItemForAction(element, action);
+            var found = findMenuItem(element, matches);
 
             if (found != null) {
                 return found;

@@ -38,10 +38,10 @@ class StaffElementLyricsTest extends UnitTest {
     void testAtMostOneLyricPerScriptSurvivesPutAndRemoveSequence() {
         var element = crotchet();
 
-        var script1First = new Lyric(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE, false);
-        var script2 = new Lyric(Song.Script.BENGALI, "le", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE, false);
+        var script1First = new Lyric.Syllable(Song.Script.LATIN, "la", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
+        var script2 = new Lyric.Syllable(Song.Script.BENGALI, "le", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
         var script1Replacement =
-            new Lyric(Song.Script.LATIN, "lo", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE, false);
+            new Lyric.Syllable(Song.Script.LATIN, "lo", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
 
         element.putLyric(script1First);
         assertThat(element.getLyricForScript(Song.Script.LATIN))

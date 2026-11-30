@@ -25,6 +25,7 @@ import java.util.List;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricRun;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
@@ -66,41 +67,30 @@ final class MissingLyricCheck implements LintCheck {
         var script = song.getActiveScript();
         var description = Strings.get(Strings.LINT_REASON_LYRIC_MISSING);
         var found = new ArrayList<Violation>();
-        var openIntoLine = false;
+        var lines = song.getLines();
+        var position = lines.isEmpty() ? null : LyricPosition.atOrAfterGap(lines.getFirst(), 0);
 
-        for (var line : song.getLines()) {
-            var index = 0;
+        while (position != null) {
+            var element = position.element();
+            var lyric = element.getLyricForScript(script);
 
-            if (openIntoLine) {
-                var carried = line.lyricSpanEnd(0, script);
-                index = carried.lastCoveredIndex() + 1;
-                openIntoLine = carried.openAtRunEnd();
+            if (lyric != null && LyricRun.opensLyricSpan(lyric)) {
+                position = position.run().lyricChain(script).lyricSpanEnd(position).next();
+                continue;
             }
 
-            while (index < line.elementCount()) {
-                var element = line.getElement(index);
-                var lyric = element.getLyricForScript(script);
-
-                if (lyric != null && LyricRun.opensLyricSpan(lyric)) {
-                    var span = line.lyricSpanEnd(index + 1, script);
-                    index = span.lastCoveredIndex() + 1;
-                    openIntoLine = span.openAtRunEnd();
-                    continue;
-                }
-
-                if (lyric == null && isUnsungSlot(line, index)) {
-                    found.add(new Violation(LintHeading.LYRIC_MISSING, description, new LintMark.MissingLyric(element, script)));
-                }
-
-                index++;
+            if (lyric == null && isUnsungSlot(position)) {
+                found.add(new Violation(LintHeading.LYRIC_MISSING, description, new LintMark.MissingLyric(element, script)));
             }
+
+            position = position.next();
         }
 
         return found;
     }
 
-    private static boolean isUnsungSlot(Line line, int index) {
-        return line.canBearSyllableAt(index)
-            && !(line.getElement(index) instanceof NoteElement note && note.incomingTie() != null);
+    private static boolean isUnsungSlot(LyricPosition<Line> position) {
+        return position.run().canBearSyllableAt(position.index())
+            && !(position.element() instanceof NoteElement note && note.incomingTie() != null);
     }
 }

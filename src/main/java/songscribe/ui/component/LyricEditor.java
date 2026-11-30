@@ -26,6 +26,7 @@ import java.awt.Component;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.KeyboardFocusManager;
+import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.event.AWTEventListener;
@@ -65,6 +66,8 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.LyricChain;
+import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricRun;
 import songscribe.dom.LyricWrite;
 import songscribe.dom.Song;
@@ -188,7 +191,7 @@ public final class LyricEditor extends MyJTextField {
      */
     private final Song.Script activeScript;
 
-    private final LyricChainEditor chainEditor;
+    private final LyricChain<Line> lyricChain;
 
     private boolean focused;
 
@@ -232,6 +235,9 @@ public final class LyricEditor extends MyJTextField {
         // recomputeBounds sees fresh anchor positions on the first paint.
         editor.lineComponent.ensureLayout();
 
+        // The editor is placed in the score view's coordinates, which a scroll moves against the
+        // line, so the line is brought into view before the bounds are computed.
+        editor.revealLine();
         editor.recomputeBounds();
         editor.attachListeners();
         editor.setVisible(true);
@@ -244,12 +250,21 @@ public final class LyricEditor extends MyJTextField {
         editor.repaintHyphenChainPreview();
     }
 
+    /**
+     * {@link JComponent#scrollRectToVisible} moves the viewport only as far as the rectangle
+     * needs, so a line already in view does not scroll.
+     */
+    private void revealLine() {
+        lineComponent.scrollRectToVisible(
+            new Rectangle(0, 0, lineComponent.getWidth(), lineComponent.getHeight()));
+    }
+
     public LyricEditor(ScoreView score, Line line, StaffElement element) {
         this.score = score;
         this.line = line;
         this.element = element;
         activeScript = line.getSong().getActiveScript();
-        chainEditor = new LyricChainEditor(line, activeScript);
+        lyricChain = line.lyricChain(activeScript);
 
         var openingLyric = element.getLyricForScript(activeScript);
         var openingExtend = openingLyric != null ? openingLyric.extend() : null;
@@ -267,7 +282,7 @@ public final class LyricEditor extends MyJTextField {
 
         installKeyBindings();
 
-        var existingText = openingLyric != null ? openingLyric.text() : null;
+        var existingText = openingLyric instanceof Lyric.Syllable openingSyllable ? openingSyllable.text() : null;
 
         if (existingText != null && !existingText.isBlank()) {
             // selectAll() leaves the caret at the end of the text (mark at 0, dot at length),
@@ -322,23 +337,6 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private record CommitSpec(SyllableEnd syllableEnd, Lyric.Extend extend) {}
-
-    /**
-     * Derived in one place so {@link #ensureLyricFits} and {@link #commitInner}'s no-op check
-     * cannot drift apart if the {@link SyllableEnd}/{@link Lyric.Extend} mapping changes.
-     *
-     * <p><b>Assumed by {@code wantsContinues}:</b> a non-{@link SyllableEnd#WORD_END} commit
-     * always carries non-blank text and a non-carrier extend. A new continuing commit path must
-     * uphold it, or the no-op check reads a real change as no change and skips the write.
-     */
-    private record CommitIntent(boolean wantsCarrier, boolean wantsContinues, boolean wantsCompound) {
-        static CommitIntent of(SyllableEnd syllableEnd, Lyric.Extend extend) {
-            return new CommitIntent(
-                Lyric.isCarrier(extend),
-                syllableEnd.continuesWord(),
-                syllableEnd.isCompound());
-        }
-    }
 
     /**
      * Scopes the text-view customization to this overlay, not the global look-and-feel.
@@ -581,7 +579,7 @@ public final class LyricEditor extends MyJTextField {
                             setText("");
                         }
 
-                        breakChainCommitAndAdvance(SyllableEnd.WORD_END, findNextEligibleIndex());
+                        breakChainCommitAndAdvance(SyllableEnd.WORD_END, findNextEligible());
                     }
                     case '-' -> { e.consume(); logState("key HYPHEN"); handleHyphen(); }
                     case '=', '+' -> { e.consume(); logState("key COMPOUND"); handleCompound(); }
@@ -782,7 +780,7 @@ public final class LyricEditor extends MyJTextField {
     /**
      * Returns false, warning the user and leaving the model untouched, when the commit would turn
      * a fitting line into one that overflows the staff. An already-overflowing line is never
-     * blocked, nor is a commit of empty non-carrier text.
+     * blocked, nor is a commit that erases the syllable.
      */
     private boolean ensureLyricFits(SyllableEnd syllableEnd, Lyric.Extend extend) {
         if (showingLyricFitAlert) {
@@ -790,24 +788,27 @@ public final class LyricEditor extends MyJTextField {
             return false;
         }
 
-        var intent = CommitIntent.of(syllableEnd, extend);
         var text = commitText();
+        var write = new LyricWrite(text, extend, syllableEnd);
 
-        if (text.isEmpty() && !intent.wantsCarrier()) {
-            // No syllable to probe: a text-bearing lyric cannot have empty text.
+        if (write.erases()) {
+            // No syllable to probe: a syllable cannot have blank text.
             trace("fit check: the commit writes no syllable, allowing it");
             return true;
         }
-
-        // The candidate syllabic only needs the correct continues-status: that is the sole part of
-        // the committed syllabic that affects horizontal spacing (see LyricEditFitCalculator).
-        var probeSyllabic = deriveProbeSyllabic(intent);
 
         var metrics = score.getLyricRenderMetrics();
         var marginSs = line.getSong().getLineWidthSs().value();
 
         var index = line.getElementIndex(element);
-        var candidate = new Lyric(activeScript, text, extend, probeSyllabic, intent.wantsCompound());
+        Lyric candidate;
+
+        if (write.isCarrier()) {
+            candidate = new Lyric.Carrier(activeScript, Lyric.Carrier.End.of(extend));
+        } else {
+            candidate = new Lyric.Syllable(activeScript, text, deriveProbeSyllabic(write),
+                write.compound(), Lyric.Syllable.Melisma.of(extend));
+        }
 
         // Probe the candidate first: it accepts almost every real edit, and returning here spares the
         // already-overflowing check below its own full rebuild-and-solve of the line.
@@ -820,7 +821,7 @@ public final class LyricEditor extends MyJTextField {
             return true;
         }
 
-        trace("fit check: '{}' at {} would overflow the line, refusing", candidate.text(), index);
+        trace("fit check: '{}' at {} would overflow the line, refusing", text, index);
         showingLyricFitAlert = true;
 
         try {
@@ -832,12 +833,12 @@ public final class LyricEditor extends MyJTextField {
         return false;
     }
 
-    private static Lyric.@Nullable Syllabic deriveProbeSyllabic(CommitIntent intent) {
-        if (intent.wantsCarrier()) {
-            return null;
-        }
-
-        if (intent.wantsContinues()) {
+    /**
+     * The probe syllabic only needs the correct continues-status: that is the sole part of the
+     * committed syllabic that affects horizontal spacing (see LyricEditFitCalculator).
+     */
+    private static Lyric.Syllabic deriveProbeSyllabic(LyricWrite write) {
+        if (write.continuesIntoNext()) {
             return Lyric.Syllabic.BEGIN;
         }
 
@@ -850,7 +851,7 @@ public final class LyricEditor extends MyJTextField {
      */
     private String commitOpName() {
         var existingLyric = element.getLyricForScript(activeScript);
-        var beforeText = existingLyric != null ? existingLyric.text() : "";
+        var beforeText = existingLyric instanceof Lyric.Syllable existingSyllable ? existingSyllable.text() : "";
         return OpNames.lyricLabel(beforeText, commitText());
     }
 
@@ -874,7 +875,7 @@ public final class LyricEditor extends MyJTextField {
         LOG.debug("{} | index={} text='{}' commit='{}' placeholder={} extender={} sel={}..{} caret={} | {}",
             action, line.getElementIndex(element), getText(), commitText(), placeholder,
             openedAsExtender, getSelectionStart(), getSelectionEnd(), getCaretPosition(),
-            chainEditor.lyricRowDescription());
+            lyricChain.lyricRowDescription());
     }
 
     private static void trace(String format, @Nullable Object... args) {
@@ -907,7 +908,7 @@ public final class LyricEditor extends MyJTextField {
             return Placeholder.MELISMA;
         }
 
-        return chainEditor.isInsideHyphenChain(line.getElementIndex(element))
+        return lyricChain.isInsideHyphenChain(line.getElementIndex(element))
             ? Placeholder.HYPHEN
             : null;
     }
@@ -938,24 +939,25 @@ public final class LyricEditor extends MyJTextField {
             var currentIndex = line.getElementIndex(element);
 
             switch (openingRole) {
-                case HYPHEN -> chainEditor.breakHyphenChain(currentIndex);
-                case MELISMA -> chainEditor.breakMelismaChain(currentIndex);
+                case HYPHEN -> lyricChain.breakHyphenChain(currentIndex);
+                case MELISMA -> lyricChain.breakMelismaChain(currentIndex);
             }
 
             return;
         }
 
-        var existingText = existingLyric != null ? existingLyric.text() : "";
-        var intent = CommitIntent.of(syllableEnd, extend);
-        var existingSyllabic = existingLyric != null ? existingLyric.syllabic() : null;
-        var existingContinues = Lyric.syllabicContinues(existingSyllabic);
-        var existingCompound = existingLyric != null && existingLyric.compound();
+        var existingSyllable = existingLyric instanceof Lyric.Syllable syllable ? syllable : null;
+        var existingText = existingSyllable != null ? existingSyllable.text() : "";
+        var write = new LyricWrite(text, extend, syllableEnd);
+        var existingContinues = existingSyllable != null
+            && Lyric.syllabicContinues(existingSyllable.syllabic());
+        var existingCompound = existingSyllable != null && existingSyllable.compound();
 
         if (text.equals(existingText)
                 && existingLyric != null
                 && existingLyric.extend() == extend
-                && existingContinues == intent.wantsContinues()
-                && existingCompound == intent.wantsCompound()) {
+                && existingContinues == write.continuesIntoNext()
+                && existingCompound == write.compound()) {
             trace("commit: no-op, the stored lyric already matches");
             return;
         }
@@ -970,15 +972,15 @@ public final class LyricEditor extends MyJTextField {
         // This commit stops the element sustaining a melisma, so the carriers it fed are now
         // orphaned. Clear them before the write below, so the boundary fix that follows sees
         // the first real syllable ahead rather than a carrier that is about to disappear.
-        if (LyricChainEditor.sustainsMelisma(
+        if (LyricChain.sustainsMelisma(
                 existingLyric != null ? existingLyric.extend() : Lyric.Extend.NONE)
-                && !LyricChainEditor.sustainsMelisma(extend)) {
+                && !LyricChain.sustainsMelisma(extend)) {
             trace("commit: melisma dropped ({} -> {}), clearing the carriers it fed",
                 existingLyric != null ? existingLyric.extend() : null, extend);
-            chainEditor.clearForwardCarriers(index);
+            lyricChain.clearForwardCarriers(index);
         }
 
-        line.writeLyricForScript(index, activeScript, new LyricWrite(text, extend, syllableEnd));
+        lyricChain.write(index, write);
 
         // A syllable on a paired grace note implies a melisma across its host, so the
         // extender follows the text: established by this commit, torn down when the text
@@ -996,7 +998,7 @@ public final class LyricEditor extends MyJTextField {
      * {@link songscribe.message.notification.SongDidChangeNotification}.
      */
     private void advance(SyllableEnd syllableEnd, Lyric.Extend extend) {
-        advanceWithIndex(syllableEnd, extend, findNextEligibleIndex());
+        advanceTo(syllableEnd, extend, findNextEligible());
     }
 
     public void advance() {
@@ -1006,10 +1008,10 @@ public final class LyricEditor extends MyJTextField {
 
     public void retreat() {
         var commitSpec = neutralCommitSpec();
-        advanceWithIndex(commitSpec.syllableEnd(), commitSpec.extend(), findPreviousEligibleIndex());
+        advanceTo(commitSpec.syllableEnd(), commitSpec.extend(), findPreviousEligible());
     }
 
-    private void advanceWithIndex(SyllableEnd syllableEnd, Lyric.Extend extend, @Nullable Integer nextIndex) {
+    private void advanceTo(SyllableEnd syllableEnd, Lyric.Extend extend, @Nullable LyricPosition<Line> target) {
         if (!ensureLyricFits(syllableEnd, extend)) {
             trace("advance: refused, the lyric does not fit");
             return;
@@ -1019,13 +1021,13 @@ public final class LyricEditor extends MyJTextField {
             commitInner(syllableEnd, extend);
             applyDismissAdjustment();
         });
-        openIndexOrDismiss(nextIndex);
+        openOrDismiss(target);
     }
 
     /**
      * Not called inside an open modification bracket; it opens its own.
      */
-    private void breakChainCommitAndAdvance(SyllableEnd syllableEnd, @Nullable Integer nextIndex) {
+    private void breakChainCommitAndAdvance(SyllableEnd syllableEnd, @Nullable LyricPosition<Line> target) {
         if (!ensureLyricFits(syllableEnd, Lyric.Extend.NONE)) {
             trace("breakChainCommitAndAdvance: refused, the lyric does not fit");
             return;
@@ -1033,12 +1035,12 @@ public final class LyricEditor extends MyJTextField {
 
         var currentIndex = line.getElementIndex(element);
         line.getSong().withModification(commitOpName(), () -> {
-            chainEditor.breakChainAtCurrentElement(currentIndex);
+            lyricChain.breakChainAtCurrentElement(currentIndex);
             suppressDismissAdjustment = true;
             commitInner(syllableEnd, Lyric.Extend.NONE);
             applyDismissAdjustment();
         });
-        openIndexOrDismiss(nextIndex);
+        openOrDismiss(target);
     }
 
     /**
@@ -1057,7 +1059,7 @@ public final class LyricEditor extends MyJTextField {
         var text = commitText();
         var extend = lyric.extend();
 
-        if (lyric.isCarrier()) {
+        if (!(lyric instanceof Lyric.Syllable syllable)) {
             // A carrier holds no text of its own, so it survives only while the element is
             // still empty; text typed over it makes the element a syllable in its own right.
             if (text.isEmpty()) {
@@ -1074,13 +1076,11 @@ public final class LyricEditor extends MyJTextField {
             return plainWordFinal();
         }
 
-        var syllableEnd = switch (lyric.syllabic()) {
-            case BEGIN, MIDDLE -> lyric.compound()
+        var syllableEnd = switch (syllable.syllabic()) {
+            case BEGIN, MIDDLE -> syllable.compound()
                 ? SyllableEnd.CONTINUES_COMPOUND
                 : SyllableEnd.CONTINUES;
             case SINGLE, END -> SyllableEnd.WORD_END;
-            case null -> throw RuntimeError.exit(
-                "Text-bearing lyric at editor element is missing syllabic");
         };
 
         trace("neutralCommitSpec: keeping {}/{}", syllableEnd, extend);
@@ -1091,17 +1091,22 @@ public final class LyricEditor extends MyJTextField {
         return new CommitSpec(SyllableEnd.WORD_END, Lyric.Extend.NONE);
     }
 
-    private void openIndexOrDismiss(@Nullable Integer nextIndex) {
+    private void openOrDismiss(@Nullable LyricPosition<Line> target) {
         if (LogUtils.isTracingLyrics(LOG)) {
-            logState(nextIndex != null ? "moving to " + nextIndex : "no target element, dismissing");
+            logState(target != null ? "moving to " + describe(target) : "no target element, dismissing");
         }
 
-        if (nextIndex != null) {
+        if (target != null) {
             dismiss(false);
-            openOn(score, line, line.getElement(nextIndex));
+            openOn(score, target.run(), target.element());
         } else {
             dismiss(true);
         }
+    }
+
+    private String describe(LyricPosition<Line> position) {
+        var index = position.index();
+        return position.run() == line ? String.valueOf(index) : index + " on another line";
     }
 
     /**
@@ -1113,12 +1118,24 @@ public final class LyricEditor extends MyJTextField {
         openOn(score, line, line.getElement(index));
     }
 
-    private @Nullable Integer findNextEligibleIndex() {
-        return LyricTargetResolver.findNextEligibleIndex(line, line.getElementIndex(element));
+    private LyricPosition<Line> position() {
+        return new LyricPosition<>(line, element);
     }
 
-    private @Nullable Integer findPreviousEligibleIndex() {
-        return LyricTargetResolver.findPreviousEligibleIndex(line, line.getElementIndex(element));
+    private @Nullable LyricPosition<Line> findNextEligible() {
+        return LyricTargetResolver.findNextEligible(position());
+    }
+
+    private @Nullable LyricPosition<Line> findPreviousEligible() {
+        return LyricTargetResolver.findPreviousEligible(position());
+    }
+
+    private @Nullable LyricPosition<Line> nextSyllableSlot() {
+        return lyricChain.nextSyllableSlot(position());
+    }
+
+    private @Nullable Lyric lyricAt(LyricPosition<Line> position) {
+        return position.element().getLyricForScript(activeScript);
     }
 
     private void handleHyphen() {
@@ -1128,28 +1145,28 @@ public final class LyricEditor extends MyJTextField {
                 return;
             }
 
-            var nextIndex = findNextEligibleIndex();
+            var next = nextSyllableSlot();
 
-            if (nextIndex == null) {
+            if (next == null) {
                 reject("hyphen over a carrier with no element to hyphenate to");
                 return;
             }
 
-            trace("hyphen: text over a carrier, breaking its chain, advancing to {}", nextIndex);
-            breakChainCommitAndAdvance(SyllableEnd.CONTINUES, nextIndex);
+            trace("hyphen: text over a carrier, breaking its chain, advancing to {}", describe(next));
+            breakChainCommitAndAdvance(SyllableEnd.CONTINUES, next);
             return;
         }
 
         if (!commitText().isEmpty()) {
-            var nextIndex = findNextEligibleIndex();
+            var next = nextSyllableSlot();
 
-            if (nextIndex == null) {
+            if (next == null) {
                 reject("hyphen with no element to hyphenate to");
                 return;
             }
 
-            trace("hyphen: committing syllable as word-continuing, advancing to {}", nextIndex);
-            advanceWithIndex(SyllableEnd.CONTINUES, Lyric.Extend.NONE, nextIndex);
+            trace("hyphen: committing syllable as word-continuing, advancing to {}", describe(next));
+            advanceTo(SyllableEnd.CONTINUES, Lyric.Extend.NONE, next);
             return;
         }
 
@@ -1161,32 +1178,28 @@ public final class LyricEditor extends MyJTextField {
         }
 
         var currentIndex = line.getElementIndex(element);
-        var backIndex = line.previousLyricBearingIndex(currentIndex, activeScript);
-        var backLyric = backIndex != null
-            ? line.getElement(backIndex).getLyricForScript(activeScript)
-            : null;
+        var back = lyricChain.previousLyricBearing(currentIndex);
 
-        if (backLyric == null) {
+        if (back == null) {
             reject("lone hyphen with no preceding lyric to continue");
             return;
         }
 
-        var backSyllabic = backLyric.syllabic();
-
-        if (!Lyric.syllabicContinues(backSyllabic)) {
-            reject(() -> "lone hyphen after a word-final syllable (" + backSyllabic + ')');
+        if (!(lyricAt(back) instanceof Lyric.Syllable backSyllable)
+                || !Lyric.syllabicContinues(backSyllable.syllabic())) {
+            reject("lone hyphen after a carrier or a word-final syllable");
             return;
         }
 
-        var nextIndex = findNextEligibleIndex();
+        var next = nextSyllableSlot();
 
-        if (nextIndex == null) {
+        if (next == null) {
             reject("lone hyphen with no next eligible element");
             return;
         }
 
-        trace("hyphen: skipping the gap at {}, advancing to {}", currentIndex, nextIndex);
-        openIndexOrDismiss(nextIndex);
+        trace("hyphen: skipping the gap at {}, advancing to {}", currentIndex, describe(next));
+        openOrDismiss(next);
     }
 
     private boolean isCaretAtEnd() {
@@ -1199,21 +1212,21 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        var nextIndex = findNextEligibleIndex();
+        var next = nextSyllableSlot();
 
-        if (nextIndex == null) {
+        if (next == null) {
             reject("compound with no element to join to");
             return;
         }
 
         if (openedAsExtender) {
-            trace("compound: text over a carrier, breaking its chain, advancing to {}", nextIndex);
-            breakChainCommitAndAdvance(SyllableEnd.CONTINUES_COMPOUND, nextIndex);
+            trace("compound: text over a carrier, breaking its chain, advancing to {}", describe(next));
+            breakChainCommitAndAdvance(SyllableEnd.CONTINUES_COMPOUND, next);
             return;
         }
 
-        trace("compound: committing syllable as compound, advancing to {}", nextIndex);
-        advanceWithIndex(SyllableEnd.CONTINUES_COMPOUND, Lyric.Extend.NONE, nextIndex);
+        trace("compound: committing syllable as compound, advancing to {}", describe(next));
+        advanceTo(SyllableEnd.CONTINUES_COMPOUND, Lyric.Extend.NONE, next);
     }
 
     private void handleUnderscore() {
@@ -1221,7 +1234,7 @@ public final class LyricEditor extends MyJTextField {
 
         if (text.isEmpty()) {
             trace("underscore: empty editor, extending the chain backward");
-            extendChainBackward();
+            extendChainBackward("no preceding lyric to extend a chain from");
             return;
         }
 
@@ -1236,22 +1249,20 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        var nextIndex = findNextEligibleIndex();
+        var next = nextSyllableSlot();
 
-        if (nextIndex == null) {
+        if (next == null) {
             reject("underscore with no element to carry the melisma");
             return;
         }
 
-        var nextLyric = line.getElement(nextIndex).getLyricForScript(activeScript);
-
-        if (nextLyric != null && !nextLyric.text().isEmpty()) {
-            reject(() -> "underscore blocked: element " + nextIndex + " already has a syllable");
+        if (lyricAt(next) instanceof Lyric.Syllable) {
+            reject(() -> "underscore blocked: element " + describe(next) + " already has a syllable");
             return;
         }
 
-        trace("underscore: starting a melisma, carrier at {}", nextIndex);
-        startMelismaOnNextElement(nextIndex);
+        trace("underscore: starting a melisma, carrier at {}", describe(next));
+        startMelismaOnNextElement(next);
     }
 
     private boolean isEntireTextSelected() {
@@ -1259,35 +1270,27 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void replaceLyricWithMelisma() {
-        var currentIndex = line.getElementIndex(element);
-        var backIndex = line.previousLyricBearingIndex(currentIndex, activeScript);
-
-        if (backIndex == null) {
-            reject("no preceding lyric for this element to carry a melisma from");
-            return;
-        }
-
-        extendChainBackward(currentIndex, backIndex);
+        extendChainBackward("no preceding lyric for this element to carry a melisma from");
     }
 
-    private void startMelismaOnNextElement(int nextIndex) {
+    private void startMelismaOnNextElement(LyricPosition<Line> next) {
         if (!ensureLyricFits(SyllableEnd.WORD_END, Lyric.Extend.START)) {
             return;
         }
 
-        var currentIndex = line.getElementIndex(element);
+        var current = position();
 
         line.getSong().withModification(commitOpName(), () -> {
             if (openedAsExtender) {
                 // Text typed over a carrier: end the chain that ran through this element
                 // before starting a new one from it.
-                chainEditor.breakChainAtCurrentElement(currentIndex);
+                lyricChain.breakChainAtCurrentElement(current.index());
                 suppressDismissAdjustment = true;
             }
 
             commitInner(SyllableEnd.WORD_END, Lyric.Extend.START);
             applyDismissAdjustment();
-            chainEditor.markMelismaCarrierRun(currentIndex, nextIndex);
+            lyricChain.markMelismaCarrierRun(current, next);
         });
 
         // This element now holds a melisma-starting syllable, whatever role it opened with, so
@@ -1295,30 +1298,29 @@ public final class LyricEditor extends MyJTextField {
         placeholder = null;
 
         if (LogUtils.isTracingLyrics(LOG)) {
-            logState("startMelismaOnNextElement done, carrier at " + nextIndex);
+            logState("startMelismaOnNextElement done, carrier at " + describe(next));
         }
 
-        var followingIndex = LyricTargetResolver.findNextEligibleIndex(line, nextIndex);
-        openIndexOrDismiss(followingIndex);
+        openOrDismiss(LyricTargetResolver.findNextEligible(next));
     }
 
-    private void extendChainBackward() {
-        var currentIndex = line.getElementIndex(element);
-        var backIndex = line.previousLyricBearingIndex(currentIndex, activeScript);
+    private void extendChainBackward(String noPredecessorReason) {
+        var back = lyricChain.previousLyricBearing(line.getElementIndex(element));
 
-        if (backIndex == null) {
-            reject("no preceding lyric to extend a chain from");
+        if (back == null) {
+            reject(noPredecessorReason);
             return;
         }
 
-        extendChainBackward(currentIndex, backIndex);
+        extendChainBackward(back);
     }
 
     /**
-     * @param backIndex never negative
+     * @param back the nearest position before this editor's element that holds a lyric in the
+     *     script, with no repeat between the two
      */
-    private void extendChainBackward(int currentIndex, int backIndex) {
-        chainEditor.buildBackwardChain(currentIndex, backIndex);
+    private void extendChainBackward(LyricPosition<Line> back) {
+        line.getSong().withModification(() -> lyricChain.buildBackwardChain(position(), back));
 
         // This element is now the chain's carrier, whatever role it opened with, so the
         // commit that follows must not end that role on its way out. Clearing the field is
@@ -1385,7 +1387,7 @@ public final class LyricEditor extends MyJTextField {
             // carriers up to the next STOP or text-bearing element.
             trace("dismissAdjustment: text replaced the carrier at {}, breaking its chain",
                 currentIndex);
-            chainEditor.breakChainAtCurrentElement(currentIndex);
+            lyricChain.breakChainAtCurrentElement(currentIndex);
             return;
         }
 
@@ -1394,14 +1396,14 @@ public final class LyricEditor extends MyJTextField {
         // wrote one here — it would undo that syllable's own chain markers.
         var lyric = element.getLyricForScript(activeScript);
 
-        if (lyric != null && lyric.syllabic() != null) {
+        if (lyric instanceof Lyric.Syllable) {
             trace("dismissAdjustment: {} kept a syllable of its own, nothing to repair",
                 currentIndex);
             return;
         }
 
         trace("dismissAdjustment: repairing neighbors of {}", currentIndex);
-        line.adjustNeighborsForLyricDeletion(currentIndex, activeScript);
+        lyricChain.adjustNeighborsForLyricDeletion(currentIndex);
     }
 
     public void dismiss(boolean isDoneEditing) {

@@ -36,7 +36,6 @@ import songscribe.dom.ChainEdit;
 import songscribe.dom.Cursor;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
-import songscribe.dom.LyricRun;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
@@ -101,8 +100,6 @@ public final class GraceModeManager {
     private boolean pendingCancel = false;
 
     private boolean pendingConnect = false;
-
-    private boolean insertionRepairsOwed = false;
 
     private record SavedAccidentalState(Line line, NoteElement.SavedAccidental saved) {}
 
@@ -418,7 +415,6 @@ public final class GraceModeManager {
         // records the insertion into the pairing's bracket). The insertion's repairs to the
         // neighboring elements would be lost the same way, so they are left to the pairing
         // bracket, not made here.
-        insertionRepairsOwed = !accepted.appends();
         var inserted = line.getSong().withoutMutationTrackingResult(accepted::landWithoutRepairs);
 
         // No SongDidChangeNotification fires while tracking is suspended, so invalidate
@@ -586,9 +582,7 @@ public final class GraceModeManager {
             // it took away from the note in front of it. They run before the host insertion
             // below, while the element after the grace note is still the one the grace note
             // was inserted in front of.
-            if (insertionRepairsOwed) {
-                line.repairNeighborsAfterUntrackedInsertion(graceNoteIndex);
-            }
+            line.repairNeighborsAfterUntrackedInsertion(graceNoteIndex);
 
             // The preview element was built undecorated on entry to grace mode (see
             // enterGraceNote), so the host carries only what the user chose while the mode
@@ -667,7 +661,6 @@ public final class GraceModeManager {
         justEnteredInsert = false;
         pendingCancel = false;
         pendingConnect = false;
-        insertionRepairsOwed = false;
         savedAccidentalStates.clear();
 
         // The host preview's connecting glissando is gated on the state cleared just above, and

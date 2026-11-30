@@ -29,7 +29,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.DetachedLyricRun;
+import songscribe.dom.DetachedRun;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
@@ -129,7 +129,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
         // chain crossing either end of the capture would, once pasted, say it about whatever
         // element sits there. The clones are a run of their own, and this ends every
         // chain inside it — the same repair an edit runs, applied to the same lyrics.
-        new DetachedLyricRun(elements).endDanglingChains();
+        new DetachedRun(elements).endDanglingChains();
 
         return new Fragment(elements, cloneSpans(line.spanRegistry().getSpans(), originalToClone));
     }
@@ -213,7 +213,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
     }
 
     private StaffElementRun run() {
-        return new DetachedLyricRun(elements);
+        return new DetachedRun(elements);
     }
 
     public Key keyAtEndUnder(Key keyAtInsertion) {

@@ -30,6 +30,7 @@ import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.LineRange;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,8 +93,8 @@ class LyricScriptRoundTripTest extends UnitTest {
         var song = parseResult(scoreWithLyricNumbered(numbered.number())).song();
 
         var lyric = song.getLine(FIRST_LINE_INDEX).getElement(0).getLyricForScript(numbered.script());
-        assertThat(lyric).as("the lyric loads as the script its number names").isNotNull();
-        assertThat(lyric.text()).isEqualTo(SYLLABLE);
+        assertThat(lyric).as("the lyric loads as the script its number names")
+            .isInstanceOfSatisfying(Lyric.Syllable.class, syllable -> assertThat(syllable.text()).isEqualTo(SYLLABLE));
 
         assertThat(writeToString(song))
             .as("the lyric is written back under its number")

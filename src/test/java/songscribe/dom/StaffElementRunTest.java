@@ -365,7 +365,7 @@ class StaffElementRunTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("noNoteFollowsCases")
     void testAKeyChangeIsRefusedWhereNoNoteFollowsIt(NoNoteFollowsCase testCase) {
-        assertThat(new DetachedLyricRun(testCase.elements()).canInsertKeyChangeAt(testCase.index()))
+        assertThat(new DetachedRun(testCase.elements()).canInsertKeyChangeAt(testCase.index()))
             .isFalse();
     }
 
@@ -594,7 +594,7 @@ class StaffElementRunTest extends UnitTest {
      * establishing {@link #KEY_RUN_FIRST_CHANGE_KEY} and then {@link #KEY_RUN_SECOND_CHANGE_KEY}.
      */
     private static StaffElementRun keyRun() {
-        return new DetachedLyricRun(List.of(
+        return new DetachedRun(List.of(
             crotchet(), singleBarline(), keyChange(KEY_RUN_FIRST_CHANGE_KEY),
             crotchet(), singleBarline(), keyChange(KEY_RUN_SECOND_CHANGE_KEY),
             crotchet()));
@@ -660,10 +660,10 @@ class StaffElementRunTest extends UnitTest {
     static Stream<LeadingBarsCase> leadingBarsCases() {
         return Stream.of(
             new LeadingBarsCase("one barline is the one range and moves no key",
-                () -> new DetachedLyricRun(List.of(singleBarline(), crotchet())),
+                () -> new DetachedRun(List.of(singleBarline(), crotchet())),
                 List.of(StaffElementRun.ElementRange.single(0)), null),
             new LeadingBarsCase("two barlines, each with a key change, are two ranges and move the last key",
-                () -> new DetachedLyricRun(List.of(
+                () -> new DetachedRun(List.of(
                     singleBarline(), keyChange(LEADING_FIRST_CHANGE_KEY),
                     singleBarline(), keyChange(LEADING_LAST_CHANGE_KEY),
                     crotchet())),
@@ -691,7 +691,7 @@ class StaffElementRunTest extends UnitTest {
     static Stream<Arguments> runsWithoutLeadingBars() {
         return Stream.of(
             Arguments.of("a run that starts with a note",
-                (Supplier<StaffElementRun>) () -> new DetachedLyricRun(List.of(crotchet(), singleBarline()))),
+                (Supplier<StaffElementRun>) () -> new DetachedRun(List.of(crotchet(), singleBarline()))),
             Arguments.of("a song with no elements",
                 (Supplier<StaffElementRun>) () -> compactSong(Key.NO_ACCIDENTALS, NO_NOTES).getLine(0))
         );

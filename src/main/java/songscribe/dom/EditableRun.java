@@ -22,9 +22,11 @@ package songscribe.dom;
 
 import java.util.List;
 
+import songscribe.message.mutation.ElementField;
+
 /**
  * A {@link LyricRun} whose elements can be inserted and removed, and that repairs what such an
- * edit breaks.
+ * edit breaks, on this run and on the runs a broken chain reaches across a line break.
  *
  * <p>An implementor supplies two structural primitives, {@link #addElement} and
  * {@link #removeRange}; {@link #insertRun}, {@link #deleteRange} and {@link #deleteRanges} are
@@ -33,7 +35,7 @@ import java.util.List;
  * <p>This interface promises nothing about undo: whether an edit is recorded, and into what, is
  * the implementor's.
  */
-public interface EditableRun extends LyricRun {
+public interface EditableRun<R extends EditableRun<R>> extends LyricRun<R> {
 
     /**
      * Structural only: repairs nothing around the insertion.
@@ -52,8 +54,56 @@ public interface EditableRun extends LyricRun {
     }
 
     /**
-     * Inserts {@code run} at {@code index} as one run, and repairs the seams the run breaks on
-     * either side.
+     * Must be called from inside a {@link Song#withModification(Runnable)} bracket.
+     *
+     * @param index any value {@link #hasGlissandoInto} accepts
+     */
+    default void removeGlissandoInto(int index) {
+        if (hasGlissandoInto(index) && getElement(index - 1) instanceof NoteElement note) {
+            modifyElement(index - 1, ElementField.SLIDE, note::removeSlide);
+        }
+    }
+
+    default void repairNeighborsAfterInsertion(int insertedIndex, StaffElement inserted) {
+        repairNeighborsAfterInsertion(insertedIndex, List.of(inserted));
+    }
+
+    /**
+     * The glissando is broken by the <em>first</em> element of the run, which is now standing
+     * behind the predecessor. It does not read the rule the lyric chains read: a barline between
+     * a note and its glissando target orphans it however transparent it is to a word.
+     *
+     * <p>Must be called inside a modification bracket, <em>after</em> every
+     * {@link Line#addElement(int, StaffElement)} of the run.
+     *
+     * @param insertedRun must not be empty
+     */
+    default void repairNeighborsAfterInsertion(int firstInsertedIndex, List<? extends StaffElement> insertedRun) {
+        // A connecting glissando joins a note to the note that immediately follows it.
+        // Inserting another pitched note simply re-targets it, but inserting anything else
+        // (rest, breath mark, grace note, barline, key change) leaves it with no valid
+        // target, so remove it from the preceding note.
+        if (!getElement(firstInsertedIndex).getType().isPitchedNote()) {
+            removeGlissandoInto(firstInsertedIndex);
+        }
+    }
+
+    /**
+     * Grace mode inserts its grace note with mutation tracking suspended, where a repair would be
+     * applied but never recorded; it defers the repairs to the bracket that makes the grace-host
+     * pairing undoable and calls this from there.
+     *
+     * <p>Must be called inside a modification bracket. The repairs are recorded after the
+     * insertion they belong to, which reverse-order undo needs.
+     */
+    default void repairNeighborsAfterUntrackedInsertion(int insertedIndex) {
+        repairChainsAfterUntrackedInsertion(insertedIndex);
+        repairNeighborsAfterInsertion(insertedIndex, List.of(getElement(insertedIndex)));
+    }
+
+    /**
+     * Inserts {@code run} at {@code index} as one run, and repairs what the run breaks on either
+     * side.
      *
      * <p><b>This is the whole of a multi-element insertion, and it exists so that no caller
      * assembles one out of parts.</b> The repairs depend on the order of the insertion steps; a

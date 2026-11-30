@@ -21,7 +21,7 @@
 package songscribe.dom;
 
 /**
- * The lyric that {@link LyricRun#writeLyricForScript} writes on one element: its text, its
+ * The lyric that {@link LyricChain#write} writes on one element: its text, its
  * extend, and how it relates to the next syllable.
  *
  * @param text blank for a carrier or an erased syllable

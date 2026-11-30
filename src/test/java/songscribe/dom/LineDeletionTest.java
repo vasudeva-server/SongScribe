@@ -30,9 +30,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
+import songscribe.undo.MutationReplayer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
+import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -41,7 +47,8 @@ import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * What {@link Line#deleteRange} leaves of the lyrics around the range it removes, and the order
+ * What {@link Line#deleteRange} leaves of the lyrics around the range it removes, what
+ * {@link Song#deleteLine} leaves of the words across the gap, and the order
  * {@link Line#deleteRanges} takes several ranges in.
  *
  * <p>The deletion an edit performs, as against the {@link Line#removeRange} primitive beneath it.
@@ -83,31 +90,13 @@ class LineDeletionTest extends UnitTest {
         }
     }
 
-    private static NoteElement syllable(String text, Lyric.Syllabic syllabic, Lyric.Extend extend) {
-        return withLyric(crotchet(), new Lyric(Song.Script.LATIN, text, extend, syllabic, false));
-    }
-
-    private static NoteElement syllable(String text, Lyric.Syllabic syllabic) {
-        return syllable(text, syllabic, Lyric.Extend.NONE);
-    }
-
-    private static NoteElement carrier(Lyric.Extend extend) {
-        return withLyric(crotchet(), Lyric.carrier(Song.Script.LATIN, extend));
-    }
-
     /** A grace note paired with the note after it, carrying the pair's syllable and its melisma. */
     private static NoteElement pairedGrace(String text, Lyric.Syllabic syllabic) {
         var grace = withLyric(
-            graceQuaver(), new Lyric(Song.Script.LATIN, text, Lyric.Extend.START, syllabic, false));
+            graceQuaver(), new Lyric.Syllable(Song.Script.LATIN, text, syllabic, false, Lyric.Syllable.Melisma.STARTS));
         grace.setSlide(Slide.GLISSANDO);
 
         return grace;
-    }
-
-    private static NoteElement withLyric(NoteElement note, Lyric lyric) {
-        note.putLyric(lyric);
-
-        return note;
     }
 
     /** The first-script lyric of every element on {@code line}, in order, one string each. */
@@ -119,9 +108,11 @@ class LineDeletionTest extends UnitTest {
                     return NO_LYRIC;
                 }
 
-                return lyric.isCarrier()
-                    ? CARRIER + lyric.extend()
-                    : lyric.text() + " " + lyric.syllabic() + " " + lyric.extend();
+                if (lyric instanceof Lyric.Syllable syllable) {
+                    return syllable.text() + " " + syllable.syllabic() + " " + syllable.extend();
+                }
+
+                return CARRIER + lyric.extend();
             })
             .toList();
     }
@@ -229,6 +220,79 @@ class LineDeletionTest extends UnitTest {
         line.deleteRange(line.effectiveRange(testCase.named()));
 
         assertThat(lyricsOf(line)).isEqualTo(testCase.expected());
+    }
+
+    /**
+     * A line deleted from between two lines that words cross into and out of it, and the lyrics
+     * the two remaining lines are left with.
+     *
+     * @param description the case, as the test's display name
+     * @param lines       the song's three lines, in order
+     * @param expected    what {@link #lyricsOf} must read off each remaining line afterwards
+     */
+    private record LineDeletionCase(
+        String description, List<List<StaffElement>> lines, List<List<String>> expected
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static final int MIDDLE_LINE = 1;
+
+    static Stream<LineDeletionCase> lineDeletionCases() {
+        return Stream.of(
+            new LineDeletionCase("a word that ended on the line and one that began there each end at the gap",
+                List.of(
+                    List.of(syllable("hel", Lyric.Syllabic.BEGIN)),
+                    List.of(syllable("lo", Lyric.Syllabic.END), syllable("wor", Lyric.Syllabic.BEGIN)),
+                    List.of(syllable("ld", Lyric.Syllabic.END))),
+                List.of(List.of("hel SINGLE NONE"), List.of("ld SINGLE NONE"))),
+            new LineDeletionCase("a word that ran through the line stays one word across the gap",
+                List.of(
+                    List.of(syllable("a", Lyric.Syllabic.BEGIN)),
+                    List.of(syllable("b", Lyric.Syllabic.MIDDLE)),
+                    List.of(syllable("c", Lyric.Syllabic.END))),
+                List.of(List.of("a BEGIN NONE"), List.of("c END NONE"))),
+            new LineDeletionCase("a melisma that lost only notes under its extender closes across the gap",
+                List.of(
+                    List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START)),
+                    List.of(carrier(Lyric.Extend.CONTINUE)),
+                    List.of(carrier(Lyric.Extend.STOP))),
+                List.of(List.of("la SINGLE START"), List.of(CARRIER + Lyric.Extend.STOP))),
+            new LineDeletionCase("a melisma that lost its syllable leaves its notes with no lyric",
+                List.of(
+                    List.of(crotchet()),
+                    List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START)),
+                    List.of(carrier(Lyric.Extend.STOP))),
+                List.of(List.of(NO_LYRIC), List.of(NO_LYRIC)))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineDeletionCases")
+    void testDeleteLineLeavesWholeWordsAcrossTheGapAndUndoRestoresTheLine(LineDeletionCase testCase) {
+        var song = SongFactory.songOfLines(testCase.lines());
+        var before = lyricsOfEveryLine(song);
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> song.deleteLine(MIDDLE_LINE));
+
+            assertThat(lyricsOfEveryLine(song)).isEqualTo(testCase.expected());
+
+            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+
+            assertThat(lyricsOfEveryLine(song)).as("undo restores the line and both words").isEqualTo(before);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    private static List<List<String>> lyricsOfEveryLine(Song song) {
+        return song.getLines().stream().map(LineDeletionTest::lyricsOf).toList();
     }
 
     @Test

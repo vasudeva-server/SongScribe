@@ -64,7 +64,7 @@ import songscribe.message.mutation.TieRemoval;
  * <em>inherits</em> is held by {@link KeyInheritance} ({@link KeyInheritance#inheritedKeyOf}), so a line cannot carry
  * a stale inherited key out of the song it was removed from.
  */
-public final class Line implements EditableRun {
+public final class Line implements EditableRun<Line> {
 
     private final LineSpans spans = new LineSpans(this);
 
@@ -420,6 +420,26 @@ public final class Line implements EditableRun {
     @Override
     public void modifyElement(int index, ElementField field, Runnable mutator) {
         modifyElement(index, EnumSet.of(field), mutator);
+    }
+
+    @Override
+    public @Nullable Line previousRun() {
+        return previousLine();
+    }
+
+    @Override
+    public @Nullable Line nextRun() {
+        return nextLine();
+    }
+
+    @Override
+    public int indexOf(StaffElement element) {
+        return getElementIndex(element);
+    }
+
+    @Override
+    public LyricChain<Line> lyricChain(Song.Script script) {
+        return new LyricChain<>(this, script);
     }
 
     /**

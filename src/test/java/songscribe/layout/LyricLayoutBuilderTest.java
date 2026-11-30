@@ -20,8 +20,10 @@
 
 package songscribe.layout;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -63,6 +65,15 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static final double TOLERANCE_SS = 0.0001;
 
+    /** A fixture line has no staff header, so a mark entering it begins at its left edge. */
+    private static final double ENTRY_XSS = 0.0;
+
+    /** Where a mark entering a line with a staff header begins: past the line's left edge. */
+    private static final double HEADER_ENTRY_XSS = 1.0;
+
+    /** Far past the right edge of every fixture line's last column. */
+    private static final double FAR_EXIT_LIMIT_XSS = 20.0;
+
     /** Narrower than the one staff space of notehead every fixture column has. */
     private static final double NARROW_PLACEHOLDER_WIDTH_SS = 0.5;
 
@@ -75,9 +86,6 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static final String FIRST_SYLLABLE = "hal";
 
     private static final String LAST_SYLLABLE = "le";
-
-    /** A melisma carrier draws no syllable of its own, so it carries no text. */
-    private static final String CARRIER_TEXT = "";
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("interveningElements")
@@ -108,6 +116,19 @@ class LyricLayoutBuilderTest extends UnitTest {
             .isCloseTo(slot.getLeftEdgeXSs(), within(TOLERANCE_SS));
     }
 
+    @Test
+    void testAHyphenWithNoSyllableSlotLeftOnTheLineReachesTheExitLimit() {
+        var result = build(
+            List.of(syllableColumn(0, FIRST_SYLLABLE, Lyric.Syllabic.BEGIN, Lyric.Extend.NONE)),
+            NARROW_PLACEHOLDER_WIDTH_SS,
+            new LyricLayoutBuilder.LineEdges(false, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+        var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
+
+        assertThat(hyphen.endXSs())
+            .as("hyphens fill the space from the syllable to the exit limit")
+            .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
+    }
+
     /**
      * A note with a grace note paired in front of it carries the grace's syllable, never one of
      * its own, so it is not the slot the word continues on however note-like its type is.
@@ -115,7 +136,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     @Test
     void testAHyphenOpenedOnAGraceNoteReachesPastTheHostThatCanBearNoSyllable() {
         var opening = column(0, pairedGraceNote(),
-            new Lyric(Song.Script.LATIN, FIRST_SYLLABLE, Lyric.Extend.NONE, Lyric.Syllabic.BEGIN, false));
+            new Lyric.Syllable(Song.Script.LATIN, FIRST_SYLLABLE, Lyric.Syllabic.BEGIN, false, Lyric.Syllable.Melisma.NONE));
         var host = bareColumn(1, StaffElementFactory.crotchet());
         var slot = bareColumn(2, StaffElementFactory.crotchet());
 
@@ -128,23 +149,71 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     /**
-     * A melisma nothing closes before the line ends reaches its last carrier. A column bearing no
-     * syllable is passed over on the way rather than ending the walk, or a melisma written across
-     * a barline would be cut short at it.
+     * A melisma that nothing closes before the line ends continues onto the next line.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param following   the columns after the melisma's syllable, which close nothing
+     */
+    private record OpenMelismaCase(String description, List<Supplier<ElementColumn>> following) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<OpenMelismaCase> openMelismaCases() {
+        return Stream.of(
+            new OpenMelismaCase("the syllable is on the line's last note", List.of()),
+            new OpenMelismaCase("a barline and a carrier follow the syllable", List.of(
+                () -> bareColumn(1, StaffElementFactory.singleBarline()),
+                () -> column(2, StaffElementFactory.crotchet(),
+                    new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES))))
+        );
+    }
+
+    /**
+     * The fixture's leading continuation enters a line whose note that ends it stands far enough
+     * past the entry that the melisma's minimum length does not decide the end, as on every real
+     * line, where the first note stands past the staff header by more than that length.
      */
     @Test
-    void testAMelismaLeftOpenAtTheEndOfALineReachesItsLastCarrierPastABareColumn() {
-        var start = syllableColumn(0, FIRST_SYLLABLE, Lyric.Syllabic.SINGLE, Lyric.Extend.START);
-        var barline = bareColumn(1, StaffElementFactory.singleBarline());
-        var carrier = column(2, StaffElementFactory.crotchet(),
-            new Lyric(Song.Script.LATIN, CARRIER_TEXT, Lyric.Extend.CONTINUE, null, false));
+    void testAMelismaContinuedFromThePreviousLineRunsFromPastTheHeaderToTheNoteheadThatEndsIt() {
+        var stop = column(2, StaffElementFactory.crotchet(),
+            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS));
 
-        var result = build(List.of(start, barline, carrier));
+        var result = build(
+            List.of(stop),
+            NARROW_PLACEHOLDER_WIDTH_SS,
+            new LyricLayoutBuilder.LineEdges(true, HEADER_ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+        var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
+
+        var expectedStartXSs = HEADER_ENTRY_XSS + LyricLayoutBuilder.MELISMA_CONTINUATION_GAP_SS;
+
+        assertThat(stop.getNoteheadRightEdgeXSs() - expectedStartXSs)
+            .as("the fixture reaches the case only if the notehead stands past the minimum melisma length")
+            .isGreaterThan(LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS);
+        assertThat(extender.startXSs())
+            .as("the melisma stands off the staff header by the continuation gap")
+            .isCloseTo(expectedStartXSs, within(TOLERANCE_SS));
+        assertThat(extender.endXSs())
+            .as("the melisma ends at the right edge of the notehead that ends it")
+            .isCloseTo(stop.getNoteheadRightEdgeXSs(), within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("openMelismaCases")
+    void testAMelismaLeftOpenAtTheEndOfALineReachesTheExitLimit(OpenMelismaCase testCase) {
+        var columns = new ArrayList<ElementColumn>();
+        columns.add(syllableColumn(0, FIRST_SYLLABLE, Lyric.Syllabic.SINGLE, Lyric.Extend.START));
+        testCase.following().forEach(column -> columns.add(column.get()));
+
+        var result = build(columns);
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.DANGLING_EXTENDER);
 
         assertThat(extender.endXSs())
-            .as("the melisma runs over the barline to the carrier beyond it")
-            .isCloseTo(carrier.getRightEdgeXSs(), within(TOLERANCE_SS));
+            .as("the melisma runs to where a mark exiting the line stops")
+            .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -178,10 +247,10 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAPlaceholderTakesNoSpaceAndTouchesNoConnector(OpeningSyllable testCase) {
         var opening = StaffElementFactory.crotchet();
         var closing = StaffElementFactory.crotchet();
-        var openingLyric = new Lyric(
-            Song.Script.LATIN, FIRST_SYLLABLE, testCase.extend(), testCase.syllabic(), false);
-        var closingLyric = new Lyric(
-            Song.Script.LATIN, LAST_SYLLABLE, Lyric.Extend.NONE, Lyric.Syllabic.SINGLE, false);
+        var openingLyric = new Lyric.Syllable(
+            Song.Script.LATIN, FIRST_SYLLABLE, testCase.syllabic(), false,
+            Lyric.Syllable.Melisma.of(testCase.extend()));
+        var closingLyric = new Lyric.Syllable(Song.Script.LATIN, LAST_SYLLABLE, Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
 
         var withPlaceholder = build(List.of(
             column(0, opening, openingLyric),
@@ -261,7 +330,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static Lyric lyricOf(String text) {
-        return new Lyric(Song.Script.LATIN, text, Lyric.Extend.NONE, Lyric.Syllabic.SINGLE, false);
+        return new Lyric.Syllable(Song.Script.LATIN, text, Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
     }
 
     static Stream<PlaceholderCase> placeholderCases() {
@@ -329,8 +398,20 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static LyricLayoutBuilder.Result build(List<ElementColumn> columns, double placeholderWidthSs) {
+        return build(
+            columns, placeholderWidthSs, new LyricLayoutBuilder.LineEdges(false, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+    }
+
+    private static LyricLayoutBuilder.Result build(
+        List<ElementColumn> columns,
+        double placeholderWidthSs,
+        LyricLayoutBuilder.LineEdges edges
+    ) {
         return LyricLayoutBuilder.build(
-            columns, Song.Script.LATIN, new LyricLayoutBuilder.Widths(placeholderWidthSs, SPACE_WIDTH_SS), false);
+            columns,
+            Song.Script.LATIN,
+            new LyricLayoutBuilder.Widths(placeholderWidthSs, SPACE_WIDTH_SS),
+            edges);
     }
 
     /**
@@ -355,7 +436,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         Lyric.Extend extend
     ) {
         return column(index, StaffElementFactory.crotchet(),
-            new Lyric(Song.Script.LATIN, text, extend, syllabic, false));
+            new Lyric.Syllable(Song.Script.LATIN, text, syllabic, false, Lyric.Syllable.Melisma.of(extend)));
     }
 
     private static ElementColumn bareColumn(int index, StaffElement element) {
@@ -367,7 +448,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         // A carrier — a lyric with no text — is a melisma marker, not a drawn syllable.
         var measured = lyric == null
             ? null
-            : new ElementColumn.MeasuredLyric(lyric, lyric.text().isEmpty() ? 0.0 : SYLLABLE_WIDTH_SS);
+            : new ElementColumn.MeasuredLyric(lyric, lyric instanceof Lyric.Carrier ? 0.0 : SYLLABLE_WIDTH_SS);
         var column = new ElementColumn(element, extents, measured, null);
 
         column.setXSs(index * COLUMN_PITCH_SS);

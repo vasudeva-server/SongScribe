@@ -416,28 +416,34 @@ public final class StaffElementIO {
                 }
 
                 if (qName.equals(XML_LYRIC)) {
-                    // STOP/CONTINUE carriers have no syllabic/text.
-                    var syllabic = getSyllabic();
-                    var compound = false;
-
-                    // A trailing compound-word marker is only meaningful on a
-                    // syllable that continues into the next (BEGIN/MIDDLE).
-                    if (Lyric.syllabicContinues(syllabic)) {
-                        var stripped = Lyric.stripCompoundMarker(lyricText);
-                        lyricText = stripped.text();
-                        compound = stripped.hadMarker();
-                    }
-
                     var script = LyricNumbers.toScript(lyricNumber);
 
                     if (script == null) {
                         droppedLyric = true;
-                    } else if (!Lyric.isCarrier(lyricExtend) && lyricText.isBlank()) {
-                        LOG.warn("Dropping blank lyric syllable for lyric number {}", lyricNumber);
+                    } else if (Lyric.isCarrier(lyricExtend)) {
+                        if (!lyricText.isBlank()) {
+                            LOG.warn("Dropping text of a lyric carrier for lyric number {}", lyricNumber);
+                        }
+
+                        element.putLyric(new Lyric.Carrier(script, Lyric.Carrier.End.of(lyricExtend)));
                     } else {
-                        element.putLyric(
-                            new Lyric(script, lyricText, lyricExtend, syllabic, compound)
-                        );
+                        var syllabic = getSyllabic();
+                        var compound = false;
+
+                        // A trailing compound-word marker is only meaningful on a
+                        // syllable that continues into the next (BEGIN/MIDDLE).
+                        if (Lyric.syllabicContinues(syllabic)) {
+                            var stripped = Lyric.stripCompoundMarker(lyricText);
+                            lyricText = stripped.text();
+                            compound = stripped.hadMarker();
+                        }
+
+                        if (lyricText.isBlank()) {
+                            LOG.warn("Dropping blank lyric syllable for lyric number {}", lyricNumber);
+                        } else {
+                            element.putLyric(new Lyric.Syllable(script, lyricText, syllabic, compound,
+                                Lyric.Syllable.Melisma.of(lyricExtend)));
+                        }
                     }
 
                     where = Where.ELEMENT;
@@ -554,25 +560,16 @@ public final class StaffElementIO {
             return true;
         }
 
-        private Lyric.@Nullable Syllabic getSyllabic() {
-            var isCarrier = lyricExtend == Lyric.Extend.STOP
-                || lyricExtend == Lyric.Extend.CONTINUE;
-            Lyric.@Nullable Syllabic syllabic;
-
-            if (isCarrier) {
-                syllabic = null;
-            } else {
-                syllabic = switch (lyricSyllabic) {
-                    case "single" -> Lyric.Syllabic.SINGLE;
-                    case "begin" -> Lyric.Syllabic.BEGIN;
-                    case "middle" -> Lyric.Syllabic.MIDDLE;
-                    case "end" -> Lyric.Syllabic.END;
-                    // Absent <syllabic>: implies SINGLE; the post-load syllabic
-                    // backfill normalizes further if needed.
-                    default -> Lyric.Syllabic.SINGLE;
-                };
-            }
-            return syllabic;
+        private Lyric.Syllabic getSyllabic() {
+            return switch (lyricSyllabic) {
+                case "single" -> Lyric.Syllabic.SINGLE;
+                case "begin" -> Lyric.Syllabic.BEGIN;
+                case "middle" -> Lyric.Syllabic.MIDDLE;
+                case "end" -> Lyric.Syllabic.END;
+                // Absent <syllabic>: implies SINGLE; the post-load syllabic
+                // backfill normalizes further if needed.
+                default -> Lyric.Syllabic.SINGLE;
+            };
         }
 
         public void characters(char[] ch, int start, int length) {

@@ -192,9 +192,19 @@ public final class SongFactory {
      */
     @SafeVarargs
     public static Song songOfLines(List<StaffElement>... lines) {
-        var builders = Stream.of(lines)
-                             .map(elements -> (LineBuilder) line -> elements.forEach(line::addElement))
-                             .toArray(LineBuilder[]::new);
+        return songOfLines(List.of(lines));
+    }
+
+    /**
+     * A song of one line per list of {@code lines}, each holding exactly those elements.
+     *
+     * @param lines the elements of each line, in song order
+     * @return the song
+     */
+    public static Song songOfLines(List<? extends List<? extends StaffElement>> lines) {
+        var builders = lines.stream()
+                            .map(elements -> (LineBuilder) line -> elements.forEach(line::addElement))
+                            .toArray(LineBuilder[]::new);
 
         return buildSong(builders);
     }

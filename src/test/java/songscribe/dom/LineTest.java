@@ -170,15 +170,15 @@ class LineTest extends UnitTest {
         line.addElement(crotchet());
 
         var successor = crotchet();
-        successor.putLyric(new Lyric(Song.Script.LATIN, SYLLABLE, Lyric.Extend.NONE, Lyric.Syllabic.MIDDLE, false));
+        successor.putLyric(new Lyric.Syllable(Song.Script.LATIN, SYLLABLE, Lyric.Syllabic.MIDDLE, false, Lyric.Syllable.Melisma.NONE));
         line.addElement(successor);
 
         insertRun(line, testCase.run());
 
         var successorLyric = successor.getLyricForScript(Song.Script.LATIN);
 
-        assertThat(successorLyric).isNotNull();
-        assertThat(successorLyric.syllabic()).isEqualTo(testCase.expectedSyllabic());
+        assertThat(successorLyric).isInstanceOfSatisfying(Lyric.Syllable.class,
+            syllable -> assertThat(syllable.syllabic()).isEqualTo(testCase.expectedSyllabic()));
     }
 
     /**

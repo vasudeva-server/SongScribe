@@ -29,8 +29,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.undo.MutationReplayer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
+import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.extendAt;
+import static songscribe.dom.LyricNotes.syllabicAt;
+import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.keyChange;
@@ -39,7 +47,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * Which insertions break a word or a melisma and which are transparent to one — the promise
- * {@link ElementType#interruptsLyricChain()} makes and {@link LyricRun}'s insertion repairs keep.
+ * {@link ElementType#interruptsLyricChain()} makes and {@link LyricRun}'s insertion repairs keep,
+ * on one line and at a line break that a word crosses, where undo restores the word.
  */
 class LyricRunTest extends UnitTest {
 
@@ -180,78 +189,6 @@ class LyricRunTest extends UnitTest {
         }
     }
 
-    /** Where every {@link SpanEndCase} starts the walk: right after the element that opens the span. */
-    private static final int SPAN_START = 1;
-
-    /**
-     * One {@link LyricRun#lyricSpanEnd} walk and the end it must find.
-     *
-     * @param description the case, as the test's display name
-     * @param elements    the run's elements, the first of which opens the span
-     * @param start       where the walk starts
-     * @param expected    where the span ends
-     */
-    private record SpanEndCase(
-        String description, List<StaffElement> elements, int start, LyricRun.LyricSpanEnd expected
-    ) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("spanEndCases")
-    void testASpanEndsAtTheFirstOfItsFourEnds(SpanEndCase testCase) {
-        var line = detachedLine();
-        testCase.elements().forEach(line::addElement);
-
-        assertThat(line.lyricSpanEnd(testCase.start(), Song.Script.LATIN)).isEqualTo(testCase.expected());
-    }
-
-    static Stream<SpanEndCase> spanEndCases() {
-        return Stream.of(
-            new SpanEndCase("a STOP carrier closes the melisma and is covered",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), crotchet(),
-                    carrying(Lyric.Extend.CONTINUE), closingCarrier()),
-                SPAN_START, new LyricRun.LyricSpanEnd(LAST_OF_FOUR, false)),
-            new SpanEndCase("a text-bearing lyric starts a span of its own and is not covered",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), crotchet(), closingSyllable()),
-                SPAN_START, new LyricRun.LyricSpanEnd(SPAN_START, false)),
-            new SpanEndCase("a repeat is not covered, and nothing runs through it",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), crotchet(), repeatLeft(),
-                    crotchet()),
-                SPAN_START, new LyricRun.LyricSpanEnd(SPAN_START, false)),
-            new SpanEndCase("the end of the run leaves the span open, over a rest and a barline",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), crotchetRest(), singleBarline(),
-                    crotchet()),
-                SPAN_START, new LyricRun.LyricSpanEnd(LAST_OF_FOUR, true)),
-            new SpanEndCase("a lyric in another script does not end the span",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), bengaliSyllable(), crotchet()),
-                SPAN_START, new LyricRun.LyricSpanEnd(AFTER_SECOND_ELEMENT, true)),
-            new SpanEndCase("a text-bearing lyric right after the opener covers nothing",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), closingSyllable()),
-                SPAN_START, new LyricRun.LyricSpanEnd(SPAN_START - 1, false)),
-            new SpanEndCase("a repeat right after the opener covers nothing",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), repeatLeft()),
-                SPAN_START, new LyricRun.LyricSpanEnd(SPAN_START - 1, false)),
-            new SpanEndCase("a span opened by the run's last element covers nothing and stays open",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE)),
-                SPAN_START, new LyricRun.LyricSpanEnd(SPAN_START - 1, true))
-        );
-    }
-
-    /** A note carrying a carrier in the Latin script. */
-    private static NoteElement carrying(Lyric.Extend extend) {
-        var note = crotchet();
-        note.putLyric(Lyric.carrier(Song.Script.LATIN, extend));
-
-        return note;
-    }
-
-    /** A note carrying a syllable in the Bengali script only. */
-    private static NoteElement bengaliSyllable() {
-        var note = crotchet();
-        note.putLyric(new Lyric(Song.Script.BENGALI, LAST_SYLLABLE, Lyric.Extend.NONE, Lyric.Syllabic.SINGLE, false));
-
-        return note;
-    }
-
     static Stream<InsertedElement> transparentElements() {
         return Stream.of(
             new InsertedElement("a rest bears a carrier but never a syllable", StaffElementFactory::crotchetRest),
@@ -281,27 +218,17 @@ class LyricRunTest extends UnitTest {
 
     /** A note carrying {@link #FIRST_SYLLABLE}. */
     private static NoteElement openingSyllable(Lyric.Extend extend, Lyric.Syllabic syllabic) {
-        var note = crotchet();
-        note.putLyric(new Lyric(Song.Script.LATIN, FIRST_SYLLABLE, extend, syllabic, false));
-
-        return note;
+        return syllable(FIRST_SYLLABLE, syllabic, extend);
     }
 
     /** A note carrying {@link #LAST_SYLLABLE} as the end of a word. */
     private static NoteElement closingSyllable() {
-        var note = crotchet();
-        note.putLyric(
-            new Lyric(Song.Script.LATIN, LAST_SYLLABLE, Lyric.Extend.NONE, Lyric.Syllabic.END, false));
-
-        return note;
+        return syllable(LAST_SYLLABLE, Lyric.Syllabic.END);
     }
 
     /** A note carrying the carrier that closes a melisma. */
     private static NoteElement closingCarrier() {
-        var note = crotchet();
-        note.putLyric(Lyric.carrier(Song.Script.LATIN, Lyric.Extend.STOP));
-
-        return note;
+        return carrier(Lyric.Extend.STOP);
     }
 
     /** A syllable and the carrier closing its melisma, with the insertion point between them. */
@@ -313,17 +240,97 @@ class LyricRunTest extends UnitTest {
         return line;
     }
 
+    /** The gap at a line break that an insertion lands in. */
+    private enum LineBreakGap {
+        END_OF_FIRST_LINE {
+            @Override
+            void insert(Song song, StaffElement element) {
+                var line = song.getLine(FIRST_LINE);
+                line.insertRun(line.elementCount(), List.of(element));
+            }
+
+            @Override
+            int closingIndexAfterInsertion() {
+                return 0;
+            }
+        },
+        START_OF_SECOND_LINE {
+            @Override
+            void insert(Song song, StaffElement element) {
+                song.getLine(SECOND_LINE).insertRun(0, List.of(element));
+            }
+
+            @Override
+            int closingIndexAfterInsertion() {
+                return 1;
+            }
+        };
+
+        abstract void insert(Song song, StaffElement element);
+
+        /** Where the second line's syllable stands once the element is in. */
+        abstract int closingIndexAfterInsertion();
+    }
+
+    /**
+     * One element inserted at a line break that a word crosses, and what the word's two syllables
+     * then read as.
+     *
+     * @param gap             where the element lands
+     * @param element         the element
+     * @param openingSyllabic the first line's syllable afterwards
+     * @param closingSyllabic the second line's syllable afterwards
+     */
+    private record LineBreakInsertion(
+        LineBreakGap gap, InsertedElement element, Lyric.Syllabic openingSyllabic, Lyric.Syllabic closingSyllabic
+    ) {
+
+        @Override
+        public String toString() {
+            return element.description() + ", at the " + gap;
+        }
+    }
+
+    private static final int FIRST_LINE = 0;
+
+    private static final int SECOND_LINE = 1;
+
+    static Stream<LineBreakInsertion> lineBreakInsertions() {
+        return Stream.of(LineBreakGap.values()).flatMap(gap -> Stream.concat(
+            interruptingElements().map(element ->
+                new LineBreakInsertion(gap, element, Lyric.Syllabic.SINGLE, Lyric.Syllabic.SINGLE)),
+            transparentElements().map(element ->
+                new LineBreakInsertion(gap, element, Lyric.Syllabic.BEGIN, Lyric.Syllabic.END))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lineBreakInsertions")
+    void testAnInsertionAtALineBreakBreaksAWordCrossingItAsWithinALineAndUndoRestoresTheWord(
+        LineBreakInsertion testCase
+    ) {
+        var song = songOfLines(List.of(List.of(openingSyllable(Lyric.Extend.NONE, Lyric.Syllabic.BEGIN)),
+            List.of(closingSyllable())));
+        var firstLine = song.getLine(FIRST_LINE);
+        var secondLine = song.getLine(SECOND_LINE);
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> testCase.gap().insert(song, testCase.element().element().get()));
+
+            assertThat(syllabicAt(firstLine, 0)).isEqualTo(testCase.openingSyllabic());
+            assertThat(syllabicAt(secondLine, testCase.gap().closingIndexAfterInsertion()))
+                .isEqualTo(testCase.closingSyllabic());
+
+            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+
+            assertThat(syllabicAt(firstLine, 0)).as("undo reopens the word").isEqualTo(Lyric.Syllabic.BEGIN);
+            assertThat(syllabicAt(secondLine, 0)).as("and closes it on the next line").isEqualTo(Lyric.Syllabic.END);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
     private static void insert(Line line, InsertedElement testCase) {
         line.insertRun(INSERTION_INDEX, List.of(testCase.element().get()));
-    }
-
-    private static Lyric.@Nullable Syllabic syllabicAt(Line line, int index) {
-        var lyric = line.getElement(index).getLyricForScript(Song.Script.LATIN);
-        return lyric != null ? lyric.syllabic() : null;
-    }
-
-    private static Lyric.@Nullable Extend extendAt(Line line, int index) {
-        var lyric = line.getElement(index).getLyricForScript(Song.Script.LATIN);
-        return lyric != null ? lyric.extend() : null;
     }
 }

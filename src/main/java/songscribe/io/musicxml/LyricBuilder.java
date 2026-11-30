@@ -53,7 +53,7 @@ final class LyricBuilder {
             var pmLyric = factory.createLyric();
             pmLyric.setNumber(Integer.toString(LyricNumbers.number(lyric.script())));
 
-            if (lyric.isCarrier()) {
+            if (!(lyric instanceof Lyric.Syllable syllable)) {
                 // A carrier has no text of its own: the <extend> is the whole element.
                 pmLyric.setExtend(buildExtend(factory, extend));
             } else {
@@ -66,10 +66,10 @@ final class LyricBuilder {
                 // round-trip test can see it. Only MusicXmlSchemaValidator does:
                 // "Element 'syllabic': This element is not expected."
                 var choiceList = pmLyric.getElisionAndSyllabicAndText();
-                choiceList.add(Syllabic.fromValue(SyllabicMapping.forSyllabic(lyric.syllabic())));
+                choiceList.add(Syllabic.fromValue(SyllabicMapping.forSyllabic(syllable.syllabic())));
 
                 var pmText = factory.createTextElementData();
-                pmText.setValue(syllableText(lyric));
+                pmText.setValue(syllableText(syllable));
                 choiceList.add(pmText);
 
                 if (extend == Lyric.Extend.START) {
@@ -93,9 +93,9 @@ final class LyricBuilder {
         return pmExtend;
     }
 
-    private static String syllableText(Lyric lyric) {
-        var text = lyric.text();
+    private static String syllableText(Lyric.Syllable syllable) {
+        var text = syllable.text();
 
-        return lyric.compound() ? text + Lyric.COMPOUND_WORD_MARKER : text;
+        return syllable.compound() ? text + Lyric.COMPOUND_WORD_MARKER : text;
     }
 }

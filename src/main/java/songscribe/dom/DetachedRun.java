@@ -22,17 +22,18 @@ package songscribe.dom;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.message.mutation.ElementField;
 
 /**
- * A {@link LyricRun} over a bare list of elements belonging to no {@link Line} — the form a
- * clipboard {@link songscribe.ui.clipboard.Fragment} takes, and the reason the lyric chain
- * rules live on an interface rather than on {@code Line}.
+ * A run over a bare list of elements that belongs to no {@link Line}, which has no neighbors and
+ * records nothing — the form a clipboard {@link songscribe.ui.clipboard.Fragment} takes.
  *
  * <p>The list is used live, not copied: every repair is applied to the caller's elements.
  * Nothing here inserts or removes an element, so the list may be immutable.
  */
-public record DetachedLyricRun(List<StaffElement> elements) implements LyricRun {
+public record DetachedRun(List<StaffElement> elements) implements LyricRun<DetachedRun> {
 
     @Override
     public StaffElement getElement(int index) {
@@ -64,5 +65,40 @@ public record DetachedLyricRun(List<StaffElement> elements) implements LyricRun 
     @Override
     public void modifyElement(int index, ElementField field, Runnable mutator) {
         mutator.run();
+    }
+
+    /**
+     * A run that belongs to no line has no neighbors.
+     */
+    @Override
+    public @Nullable DetachedRun previousRun() {
+        return null;
+    }
+
+    /**
+     * A run that belongs to no line has no neighbors.
+     */
+    @Override
+    public @Nullable DetachedRun nextRun() {
+        return null;
+    }
+
+    /**
+     * By identity: {@link StaffElement} does not override {@code equals}.
+     */
+    @Override
+    public int indexOf(StaffElement element) {
+        for (var i = 0; i < elements.size(); i++) {
+            if (elements.get(i) == element) {
+                return i;
+            }
+        }
+
+        throw new IllegalArgumentException("element is not in this run");
+    }
+
+    @Override
+    public LyricChain<DetachedRun> lyricChain(Song.Script script) {
+        return new LyricChain<>(this, script);
     }
 }

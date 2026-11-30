@@ -118,8 +118,8 @@ public final class LyricConnectorRenderer {
      * Returns {@link Double#NaN} when no editor is open or the edited element is not on this line.
      * <p>
      * The chain ends at the edited element's column left edge, the same end the layout pass gives
-     * a dangling hyphen. The final {@link LyricConnectorLayout.Kind#HYPHEN} ends at the closing
-     * syllable's lyric box instead, so the hyphens shift slightly when that syllable is committed.
+     * a dangling hyphen. A {@link LyricConnectorLayout.Kind#HYPHEN} closed on this line ends at the
+     * closing syllable's lyric box instead, so the hyphens shift slightly when that syllable is committed.
      */
     private static double hyphenChainPreviewEndXSs(LineInvariants invariants) {
         var editedElement = invariants.getActivelyEditedElement();

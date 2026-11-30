@@ -194,22 +194,26 @@ public class LayoutEngine {
         // The lyrics are laid out for the script the columns were built for, which is what makes
         // their cached syllable widths reusable.
         buildLyricLayout(
-            columns, line.getSong().getActiveScript(), builder, hasLeadingLyricContinuation);
+            columns, line, builder, hasLeadingLyricContinuation);
 
         return buildLayoutResult(columns, line, builder);
     }
 
     private void buildLyricLayout(
         List<ElementColumn> columns,
-        Song.Script activeScript,
+        Line line,
         LayoutResultBuilder builder,
         boolean hasLeadingLyricContinuation) {
 
+        var edges = new LyricLayoutBuilder.LineEdges(
+            hasLeadingLyricContinuation,
+            HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
+            lineExitLimitXSs(line, elementToColumnMap(columns)));
         var lyricResult = LyricLayoutBuilder.build(
             columns,
-            activeScript,
+            line.getSong().getActiveScript(),
             lyricRenderMetrics.layoutWidths(),
-            hasLeadingLyricContinuation);
+            edges);
 
         for (var entry : lyricResult.boxes().entrySet()) {
             for (var box : entry.getValue()) {
@@ -584,7 +588,7 @@ public class LayoutEngine {
         // tie, so every half running off an edge stops in the same place.
         var openLimits = new OpenTieLimits(
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineEndTieLimitXSs(line, elementToColumn));
+            lineExitLimitXSs(line, elementToColumn));
 
         for (var placement : ties) {
             var tieColumns = ElementColumn.resolveTie(placement, elementToColumn);
@@ -597,16 +601,18 @@ public class LayoutEngine {
 
     /**
      * @param startXSs where a half entering from the left begins — the staff header's right edge
-     * @param endXSs   where a half exiting to the right stops — see {@link #lineEndTieLimitXSs}
+     * @param endXSs   where a half exiting to the right stops — see {@link #lineExitLimitXSs}
      */
     private record OpenTieLimits(double startXSs, double endXSs) {}
 
     /**
-     * X at which a half exiting through this line's right edge stops: the left edge of the line's
-     * closing barline or repeat when that closer stands flush with the end of the staff (LilyPond's
-     * rule), and the staff's right margin otherwise. A breath mark is deliberately not included.
+     * X at which a mark exiting through this line's right edge stops, so that a tie's half and the
+     * hyphens of a word that continues on the next line stop in the same place: the left edge of
+     * the line's closing barline or repeat when that closer stands flush with the end of the staff
+     * (LilyPond's rule), and the staff's right margin otherwise. A breath mark is deliberately not
+     * included.
      */
-    private double lineEndTieLimitXSs(Line line, Map<StaffElement, ElementColumn> elementToColumn) {
+    private double lineExitLimitXSs(Line line, Map<StaffElement, ElementColumn> elementToColumn) {
         var elementCount = line.elementCount();
 
         if (elementCount == 0) {
@@ -701,7 +707,7 @@ public class LayoutEngine {
         // rule and SongScribe's layout agree without either having to be bent. Taken instead to
         // X 0, the arc would be drawn straight across the clef, reading as a marking on the header
         // rather than as the continuation of a tie. The other end is bounded the same way — see
-        // lineEndTieLimitXSs.
+        // lineExitLimitXSs.
         //
         // An open end takes the same NOTE_HEAD_GAP_SS as an attached one. LilyPond applies it in
         // one unconditional step after both attachments are resolved

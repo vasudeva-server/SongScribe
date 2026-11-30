@@ -511,30 +511,27 @@ final class NoteMapper {
             extend = SyllabicMapping.forExtendType(pmExtend.getType());
         }
 
-        Lyric.@Nullable Syllabic syllabic;
-        var compound = false;
-
         if (Lyric.isCarrier(extend)) {
             // Carriers mark a melisma boundary on a note with no text of its own.
-            syllabic = null;
-            text = "";
-        } else {
-            syllabic = SyllabicMapping.forSyllabicToken(syllabicToken);
-
-            // A trailing compound-word marker is only meaningful on a syllable that
-            // continues into the next (BEGIN/MIDDLE).
-            if (Lyric.syllabicContinues(syllabic)) {
-                var stripped = Lyric.stripCompoundMarker(text);
-                text = stripped.text();
-                compound = stripped.hadMarker();
-            }
+            return new Lyric.Carrier(script, Lyric.Carrier.End.of(extend));
         }
 
-        if (!Lyric.isCarrier(extend) && text.isBlank()) {
+        var syllabic = SyllabicMapping.forSyllabicToken(syllabicToken);
+        var compound = false;
+
+        // A trailing compound-word marker is only meaningful on a syllable that
+        // continues into the next (BEGIN/MIDDLE).
+        if (Lyric.syllabicContinues(syllabic)) {
+            var stripped = Lyric.stripCompoundMarker(text);
+            text = stripped.text();
+            compound = stripped.hadMarker();
+        }
+
+        if (text.isBlank()) {
             LOG.warn("Dropping blank lyric syllable for script {}", script);
             return null;
         }
 
-        return new Lyric(script, text, extend, syllabic, compound);
+        return new Lyric.Syllable(script, text, syllabic, compound, Lyric.Syllable.Melisma.of(extend));
     }
 }

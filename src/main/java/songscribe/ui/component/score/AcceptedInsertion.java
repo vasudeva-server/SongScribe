@@ -39,40 +39,25 @@ public final class AcceptedInsertion {
     private final Line line;
     private final int index;
     private final StaffElement element;
-    private final boolean appends;
 
     AcceptedInsertion(Line line, int index, StaffElement element) {
         this.line = line;
         this.index = index;
         this.element = element;
-        this.appends = index == line.elementCount();
-    }
-
-    public boolean appends() {
-        return appends;
     }
 
     /**
      * The caller must hold a modification bracket.
      */
     public StaffElement land() {
-        if (!appends) {
-            line.repairNeighborsBeforeInsertion(index, List.of(element));
-        }
-
-        line.addElement(index, element);
-
-        if (!appends) {
-            line.repairNeighborsAfterInsertion(index, element);
-        }
-
+        line.insertRun(index, List.of(element));
         return landed();
     }
 
     /**
      * For a caller that inserts with mutation tracking suspended, where a repair would never be
      * recorded. The caller owes the repairs and runs them inside the bracket that records the
-     * insertion — see {@link songscribe.dom.LyricRun#repairNeighborsAfterUntrackedInsertion}.
+     * insertion — see {@link songscribe.dom.EditableRun#repairNeighborsAfterUntrackedInsertion}.
      */
     public StaffElement landWithoutRepairs() {
         line.addElement(index, element);

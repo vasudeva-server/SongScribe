@@ -115,6 +115,7 @@ import songscribe.ui.clipboard.Fragment;
 import songscribe.ui.clipboard.FragmentPaste;
 import songscribe.ui.component.score.MainPanel;
 import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.component.score.StaffPanel;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.edit.ScoreActions;
@@ -463,7 +464,9 @@ public final class ScoreViewController {
         // Three mutually exclusive cases for the staff, checked widest first: a line insert or
         // delete rebuilds the LinePanel list; a change that reaches every line invalidates every
         // LinePanel's layout; and a line-scoped change invalidates only the LinePanels the change
-        // affects (one, or two for a tie crossing a line break).
+        // affects: every line a mutation writes, which a lyric chain repair can carry onto the
+        // line before or after the edited one, every line a tie crossing a line break reaches,
+        // and every line a key move reaches.
         //
         // The rebuild is tested ahead of the every-line case because it subsumes it — it
         // recreates every LinePanel, layout and all — while the reverse is not true, and a batch
@@ -476,29 +479,30 @@ public final class ScoreViewController {
             mainPanel.getStaffPanel().rebuildLayout();
             score.retargetOverlays();
         } else if (invalidatesEveryLine(message)) {
-            for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
-                linePanel.getLineComponent().invalidateLayout();
-            }
+            invalidateEveryLine(mainPanel.getStaffPanel());
         } else if (hasLineLayoutMutation(message)) {
             var staffPanel = mainPanel.getStaffPanel();
-            var targetLine = message.getLine();
-            var tieReach = linesReached(message, TieReach::reach);
-            var keyMoveReach = keyMoveReach(message);
+            var touched = linesReached(message, ScoreViewController::lineTouchedBy);
 
-            for (var linePanel : staffPanel.getLinePanels()) {
-                var line = linePanel.getLine();
+            if (touched.isEmpty()) {
+                invalidateEveryLine(staffPanel);
+            } else {
+                var reach = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
+                reach.addAll(touched);
+                reach.addAll(linesReached(message, TieReach::reach));
+                reach.addAll(keyMoveReach(message));
+                var invalidated = 0;
 
-                if (targetLine == null
-                    || line == targetLine
-                    || tieReach.contains(line)
-                    || keyMoveReach.contains(line)) {
-                    linePanel.getLineComponent().invalidateLayout();
+                for (var linePanel : staffPanel.getLinePanels()) {
+                    if (reach.contains(linePanel.getLine())) {
+                        linePanel.getLineComponent().invalidateLayout();
+                        invalidated++;
 
-                    // With neither a tie across a line break nor a key move in the notification
-                    // the named line is the only one that can match, so the panels after it have
-                    // nothing left to be checked against.
-                    if (targetLine != null && tieReach.isEmpty() && keyMoveReach.isEmpty()) {
-                        break;
+                        // Every line the change reaches has been invalidated, so the panels
+                        // after this one have nothing left to be checked against.
+                        if (invalidated == reach.size()) {
+                            break;
+                        }
                     }
                 }
             }
@@ -536,6 +540,16 @@ public final class ScoreViewController {
         }
 
         return reach == null ? Set.of() : reach;
+    }
+
+    private static void invalidateEveryLine(StaffPanel staffPanel) {
+        for (var linePanel : staffPanel.getLinePanels()) {
+            linePanel.getLineComponent().invalidateLayout();
+        }
+    }
+
+    private static List<Line> lineTouchedBy(Mutation mutation) {
+        return mutation instanceof LineScopedMutation lineScoped ? List.of(lineScoped.getLine()) : List.of();
     }
 
     /**
@@ -794,7 +808,7 @@ public final class ScoreViewController {
             song.withModification(Strings.get(Strings.ACTION_EDIT_OP_DELETE_LYRIC), () -> {
                 line.modifyElement(index, ElementField.LYRIC, () ->
                     line.getElement(index).removeLyricForScript(script));
-                line.adjustNeighborsForLyricDeletion(index, script);
+                line.lyricChain(script).adjustNeighborsForLyricDeletion(index);
             });
 
             selectionCoordinator.getActionReflector().restoreSelectedActionStates();
@@ -852,7 +866,7 @@ public final class ScoreViewController {
 
             song.withModification(OpNames.deleteLineLabel(), () -> {
                 stranding.sweep();
-                song.removeLine(lineIndex);
+                song.deleteLine(lineIndex);
             });
         }
 

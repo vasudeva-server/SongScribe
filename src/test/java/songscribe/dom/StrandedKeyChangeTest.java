@@ -42,7 +42,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * change by the range a deletion covers, which is the element it is paired with as well as the key
  * change itself.
  *
- * <p>It is asked here of a {@link DetachedLyricRun} as well as of a {@link Line}, because a
+ * <p>It is asked here of a {@link DetachedRun} as well as of a {@link Line}, because a
  * clipboard fragment has to answer it too and the rule is one rule.
  *
  * <p>What rides on the answer is that a stranded key change draws nothing: it cancels no
@@ -196,7 +196,7 @@ class StrandedKeyChangeTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("strandedCases")
     void testEveryKeyChangeRestatingTheKeyTrackedWhereItStandsIsReported(StrandedCase testCase) {
-        assertThat(new DetachedLyricRun(testCase.elements())
+        assertThat(new DetachedRun(testCase.elements())
             .redundantKeyChangeRanges(testCase.fromIndex(), testCase.keyInEffect()))
             .extracting(StaffElementRun.EffectiveRange::range)
             .containsExactlyElementsOf(testCase.expected());
@@ -207,7 +207,7 @@ class StrandedKeyChangeTest extends UnitTest {
     void testARunLeavesOffInItsLastKeyChangeAtOrAfterTheIndexElseTheKeySupposedFromThere(
         EndKeyCase testCase) {
 
-        assertThat(new DetachedLyricRun(testCase.elements())
+        assertThat(new DetachedRun(testCase.elements())
             .keyAtEndUnder(testCase.fromIndex(), testCase.runningKey()))
             .isEqualTo(testCase.expected());
     }

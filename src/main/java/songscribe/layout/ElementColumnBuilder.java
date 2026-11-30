@@ -103,13 +103,14 @@ public class ElementColumnBuilder {
             calculateStemBottomSs(element));
 
         var lyric = element.getLyricForScript(activeScript);
+        var lyricText = lyric instanceof Lyric.Syllable syllable ? syllable.text() : "";
         var measuredLyric = lyric != null
-            ? new ElementColumn.MeasuredLyric(lyric, measureSyllableWidthSs(lyric.text()))
+            ? new ElementColumn.MeasuredLyric(lyric, measureSyllableWidthSs(lyricText))
             : null;
         var column = new ElementColumn(element, extents, measuredLyric, beam);
 
         if (lyric != null) {
-            column.setSyllableFirstGraphemeWidthSs(lyricRenderMetrics.firstGraphemeWidthSs(lyric.text()));
+            column.setSyllableFirstGraphemeWidthSs(lyricRenderMetrics.firstGraphemeWidthSs(lyricText));
         }
 
         // Lyric centering must use the notehead alone, not the (possibly flag-inflated) right extent,
@@ -119,8 +120,8 @@ public class ElementColumnBuilder {
             column.setNoteheadWidthSs(element.getType().getElementWidthSs());
         }
 
-        var syllabic = lyric != null ? lyric.syllabic() : null;
-        var isHyphenated = Lyric.syllabicContinues(syllabic);
+        var isHyphenated = lyric instanceof Lyric.Syllable hyphenSyllable
+            && Lyric.syllabicContinues(hyphenSyllable.syllabic());
         // Every column reserves a gap to the next syllable, so a syllable that follows a
         // lyric-less element still clears it by NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER times
         // the lyric space width. A hyphenated syllable

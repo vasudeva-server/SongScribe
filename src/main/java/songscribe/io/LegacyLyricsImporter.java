@@ -180,7 +180,8 @@ public final class LegacyLyricsImporter {
                 LOG.warn("Dropping blank lyric syllable in legacy lyrics block");
             } else {
                 line.getElement(elementIdx).putLyric(
-                    new Lyric(Song.Script.LATIN, word, extend, syllabic, compound));
+                    new Lyric.Syllable(Song.Script.LATIN, word, syllabic, compound,
+                        Lyric.Syllable.Melisma.of(extend)));
             }
 
             elementIdx++;

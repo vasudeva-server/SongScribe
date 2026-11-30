@@ -374,20 +374,37 @@ public final class HorizontalSpacingCalculator {
         return SpringSpacer.solve(springs, availableSpanSs);
     }
 
-    public static double trailingReservationSs(ElementColumn lastColumn, Line line) {
-        return trailingReservationSs(lastColumn, line, LineKeys.of(line));
+    /**
+     * The end of the staff is a neighbor with no lyric, as a barline is for the collision floor,
+     * because the score clips everything past it: a syllable that opens a hyphen into the next
+     * line keeps one hyphen's width before it, and one that opens a melisma keeps the melisma's
+     * minimum length.
+     *
+     * @param columns never empty
+     */
+    private static double trailingReservationSs(List<ElementColumn> columns, Line line, LineKeys keys) {
+        var lastColumn = columns.getLast();
+        var beforeLast = columns.size() >= 2 ? columns.get(columns.size() - 2) : null;
+        var lyricRightExtentSs = lyricRightExtentSs(lastColumn, beforeLast);
+        var gapToStaffEndSs = gapAfterSyllableSs(lastColumn, beforeLast, ElementColumn::getMinCollisionGapToNextSyllableSs);
+
+        if (lastColumn.getLyric() instanceof Lyric.Syllable syllable && LyricLayoutBuilder.opensExtender(syllable)) {
+            gapToStaffEndSs = Math.max(gapToStaffEndSs, LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS);
+        }
+
+        var lyricReachSs = lyricRightExtentSs > 0 ? lyricRightExtentSs + gapToStaffEndSs : 0;
+
+        return Math.max(glyphTrailingReservationSs(lastColumn, line, keys), lyricReachSs);
     }
 
     /**
-     * The column's own right extent plus a trailing gap: zero when {@code lastColumn} carries the
-     * auto-maintained terminal barline, which is pinned flush-right, and a full line rest otherwise.
-     *
-     * <p>A line that leads into a {@link CautionaryKeySignature} takes that cautionary's
-     * {@link CautionaryKeySignature#reservationSs() run} as its whole trailing gap instead; taking
-     * the larger of the two would leave it further from its barline than
+     * The trailing gap is zero after the auto-maintained terminal barline, which is pinned
+     * flush-right. A line that leads into a {@link CautionaryKeySignature} takes that cautionary's
+     * {@link CautionaryKeySignature#reservationSs() run} as its whole trailing gap instead of the
+     * line rest; taking the larger of the two would leave it further from its barline than
      * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
      */
-    private static double trailingReservationSs(ElementColumn lastColumn, Line line, LineKeys keys) {
+    private static double glyphTrailingReservationSs(ElementColumn lastColumn, Line line, LineKeys keys) {
         var song = line.getSong();
         var lineRestSs = song.getDefaultRestLengthSs();
         var lastElement = lastColumn.getElement();
@@ -408,6 +425,11 @@ public final class HorizontalSpacingCalculator {
     /**
      * The caller supplies the final ordered column list, so full layout and the insertion
      * pre-check get the same anchor, span and solve, and their verdicts agree.
+     * <p>
+     * A solve that fits keeps every syllable inside {@code staffRightMarginSs}, and a syllable that
+     * opens a hyphen into the next line at least one hyphen's width inside it, and one that opens
+     * a melisma into the next line at least the melisma's minimum length inside it, because the
+     * score clips everything past the end of the staff.
      *
      * @param columns never empty
      */
@@ -429,7 +451,7 @@ public final class HorizontalSpacingCalculator {
         var lifted = LyricLift.applyLyricLift(buildSprings(columns, line), columns);
         var springs = OpticalSpacing.applyCorrections(lifted, columns);
         var firstXSs = calculateAnchorXSs(columns.getFirst(), keys.headerKey());
-        var reservationSs = trailingReservationSs(columns.getLast(), line, keys);
+        var reservationSs = trailingReservationSs(columns, line, keys);
         var result = solveChain(springs, firstXSs, reservationSs, staffRightMarginSs);
 
         if (LogUtils.isTracingSpacing(LOG)) {
@@ -664,9 +686,6 @@ public final class HorizontalSpacingCalculator {
      * Each side contributes the part of its syllable that overhangs toward the gap, measured from
      * the notehead. {@code gapAccessor} selects the inter-syllable floor: the collision floor for
      * a strut, or the comfortable gap for a lifted rest.
-     *
-     * <p>When {@code prev} hosts a grace, the floor comes from the grace column, since the grace
-     * and its host behave as one unioned column for lyric layout.
      */
     static double lyricGapRequirementSs(
         ElementColumn prev,
@@ -682,9 +701,21 @@ public final class HorizontalSpacingCalculator {
             return 0;
         }
 
+        return right + gapAfterSyllableSs(prev, beforePrev, gapAccessor) + left;
+    }
+
+    /**
+     * When {@code prev} hosts a grace, the gap comes from the grace column, since the grace and its
+     * host behave as one unioned column for lyric layout.
+     */
+    private static double gapAfterSyllableSs(
+        ElementColumn prev,
+        @Nullable ElementColumn beforePrev,
+        ToDoubleFunction<? super ElementColumn> gapAccessor) {
+
         var gapSource = beforePrev != null && beforePrev.isGraceNote() ? beforePrev : prev;
 
-        return right + gapAccessor.applyAsDouble(gapSource) + left;
+        return gapAccessor.applyAsDouble(gapSource);
     }
 
     static double lyricLeftExtentSs(ElementColumn column, @Nullable ElementColumn afterColumn) {

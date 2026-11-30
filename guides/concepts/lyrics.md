@@ -13,7 +13,7 @@ The run of syllables that make up one word, joined by hyphens. Modeled by `Lyric
 ## Melisma chain
 
 A start followed by text-less carriers and a close, which draws the extender under a syllable
-sung across several notes. Modeled by `Lyric.Extend`.
+sung across several notes. Modeled by `Lyric.Syllable.Melisma` and `Lyric.Carrier.End`.
 
 ## Bearing syllable text
 

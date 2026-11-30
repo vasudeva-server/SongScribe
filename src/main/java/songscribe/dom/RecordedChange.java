@@ -49,4 +49,14 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
             Strings.get(Strings.REPORT_LYRICS_DETAIL),
             ChangeLines.on(line));
     }
+
+    /**
+     * Each line on which a lyric was rewritten gets one entry, however many were.
+     */
+    public static RecordedChange lyricChainsEnded(Line line) {
+        return new RecordedChange(
+            ChangeHeading.LYRIC_CHAINS_ENDED,
+            Strings.get(Strings.REPORT_LYRIC_CHAINS_DETAIL),
+            ChangeLines.on(line));
+    }
 }

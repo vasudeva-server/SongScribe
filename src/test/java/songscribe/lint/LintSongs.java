@@ -115,7 +115,7 @@ final class LintSongs {
      */
     static NoteElement sung(Song.Script script, String text, Lyric.Extend extend, Lyric.Syllabic syllabic) {
         var note = StaffElementFactory.crotchet();
-        note.putLyric(new Lyric(script, text, extend, syllabic, false));
+        note.putLyric(new Lyric.Syllable(script, text, syllabic, false, Lyric.Syllable.Melisma.of(extend)));
 
         return note;
     }
@@ -127,7 +127,7 @@ final class LintSongs {
      */
     static NoteElement carrier(Song.Script script, Lyric.Extend extend) {
         var note = StaffElementFactory.crotchet();
-        note.putLyric(Lyric.carrier(script, extend));
+        note.putLyric(new Lyric.Carrier(script, Lyric.Carrier.End.of(extend)));
 
         return note;
     }
@@ -140,7 +140,7 @@ final class LintSongs {
     static NoteElement pairedGraceNote(Song.Script script, String text) {
         var grace = StaffElementFactory.graceQuaver();
         grace.setSlide(Slide.GLISSANDO);
-        grace.putLyric(new Lyric(script, text, Lyric.Extend.NONE, Lyric.Syllabic.SINGLE, false));
+        grace.putLyric(new Lyric.Syllable(script, text, Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE));
 
         return grace;
     }

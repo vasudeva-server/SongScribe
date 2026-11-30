@@ -36,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
+import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
@@ -594,7 +595,7 @@ public class LineComponent extends ScoreComponent
     private static @Nullable StaffElement editableLyricElement(HitTarget.Lyric lyricHit) {
         var element = lyricHit.element();
         var lyric = element.getLyricForScript(lyricHit.script());
-        return lyric != null && !lyric.text().isBlank() ? element : null;
+        return lyric instanceof Lyric.Syllable syllable && !syllable.text().isBlank() ? element : null;
     }
 
     /**

@@ -23,6 +23,7 @@ package songscribe.dom;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -268,7 +269,8 @@ class SongLoadTest extends UnitTest {
                     var next = loaded.song().getLine(FIRST_LINE).getElement(2);
 
                     assertThat(next.getLyricForScript(Song.Script.LATIN)).isNotNull()
-                        .extracting(Lyric::syllabic)
+                        .asInstanceOf(InstanceOfAssertFactories.type(Lyric.Syllable.class))
+                        .extracting(Lyric.Syllable::syllabic)
                         .as("the host holds the melisma's carrier after the repair, and a carrier does not "
                             + "continue a word, so the syllable after it stands alone")
                         .isEqualTo(Lyric.Syllabic.SINGLE);
@@ -472,7 +474,7 @@ class SongLoadTest extends UnitTest {
     }
 
     private static StaffElement withLyric(StaffElement element, String text, Lyric.Syllabic syllabic) {
-        element.putLyric(new Lyric(Song.Script.LATIN, text, Lyric.Extend.NONE, syllabic, false));
+        element.putLyric(new Lyric.Syllable(Song.Script.LATIN, text, syllabic, false, Lyric.Syllable.Melisma.NONE));
 
         return element;
     }

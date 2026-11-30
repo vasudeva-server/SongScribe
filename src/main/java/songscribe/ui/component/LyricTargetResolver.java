@@ -23,6 +23,7 @@ package songscribe.ui.component;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
+import songscribe.dom.LyricPosition;
 import songscribe.ui.action.EditLyricAction;
 
 /**
@@ -47,27 +48,39 @@ public final class LyricTargetResolver {
         return line.canBearSyllableAt(targetIndex) ? targetIndex : null;
     }
 
-    /** Null when the line has no eligible element left. */
-    public static @Nullable Integer findNextEligibleIndex(Line line, int currentIndex) {
-        var count = line.effectiveElementCount();
-
-        for (var i = currentIndex + 1; i < count; i++) {
-            if (line.canBearSyllableAt(i)) {
-                return i;
+    /**
+     * The first element after {@code from} that {@linkplain Line#canBearSyllableAt can bear a
+     * syllable}, on whatever line that is. A repeat does not stop the search.
+     *
+     * @return {@code null} when no element after {@code from} can bear a syllable
+     */
+    public static @Nullable LyricPosition<Line> findNextEligible(LyricPosition<Line> from) {
+        for (var position = from.next(); position != null; position = position.next()) {
+            if (canBearSyllable(position)) {
+                return position;
             }
         }
 
         return null;
     }
 
-    /** Null when there is no eligible element before {@code currentIndex}. */
-    public static @Nullable Integer findPreviousEligibleIndex(Line line, int currentIndex) {
-        for (var i = currentIndex - 1; i >= 0; i--) {
-            if (line.canBearSyllableAt(i)) {
-                return i;
+    /**
+     * The last element before {@code from} that {@linkplain Line#canBearSyllableAt can bear a
+     * syllable}, on whatever line that is. A repeat does not stop the search.
+     *
+     * @return {@code null} when no element before {@code from} can bear a syllable
+     */
+    public static @Nullable LyricPosition<Line> findPreviousEligible(LyricPosition<Line> from) {
+        for (var position = from.previous(); position != null; position = position.previous()) {
+            if (canBearSyllable(position)) {
+                return position;
             }
         }
 
         return null;
+    }
+
+    private static boolean canBearSyllable(LyricPosition<Line> position) {
+        return position.run().canBearSyllableAt(position.index());
     }
 }

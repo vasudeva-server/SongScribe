@@ -26,8 +26,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricRun;
@@ -42,7 +40,8 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  * <p>
  * Span rules (authoritative):
  * <ul>
- *   <li>note-with-Lyric(relation = SYLLABLE/COMPOUND_WORD) → HYPHEN span to next syllable</li>
+ *   <li>note-with-Lyric(relation = SYLLABLE/COMPOUND_WORD) → HYPHEN span to next syllable, or
+ *       to the line's right edge when the next syllable is on the next line</li>
  *   <li>note-with-Lyric(extend = START) → EXTENDER span from end of syllable onward</li>
  *   <li>note-with-Lyric(extend = STOP) → active EXTENDER ends at
  *       {@code max(syllable end + }{@value MIN_MELISMA_LENGTH_SS}{@code , note's notehead right edge)},
@@ -70,14 +69,12 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  * </ul>
  * <p>
  * Spans that extend past the last column produce a {@link LyricConnectorLayout.Kind#DANGLING_EXTENDER}
- * anchored to the right edge of the last eligible element on the line; the caller threads
+ * that ends at {@link LineEdges#exitLimitXSs}; the caller threads
  * {@link Result#hasTrailingContinuation()} into the next line's {@code hasLeadingContinuation}
- * so that line emits a matching leading stub from x = 0 to its first lyric-bearing element
- * (or to the first rest that breaks the continuation).
+ * so that line emits a matching leading extender from {@link #MELISMA_CONTINUATION_GAP_SS} past
+ * {@link LineEdges#entryXSs}.
  */
 public final class LyricLayoutBuilder {
-
-    private static final Logger LOG = LoggerFactory.getLogger(LyricLayoutBuilder.class);
 
     // LilyPond's LyricExtender minimum-length (scm/define-grobs.scm): the extender's total length,
     // measured from the end of the syllable, so a melisma spanning few/close notes still reads as a
@@ -85,6 +82,12 @@ public final class LyricLayoutBuilder {
     // the terminating note's notehead right edge (see ElementColumn#getNoteheadRightEdgeXSs), never
     // the column's right edge, so a stem, flag, or augmentation dot never shifts where it ends.
     static final double MIN_MELISMA_LENGTH_SS = 1.5;
+
+    /**
+     * How far a melisma continued from the previous line stands off the staff header, the same
+     * distance a continued tie stands off it.
+     */
+    static final double MELISMA_CONTINUATION_GAP_SS = 0.2;
 
     private LyricLayoutBuilder() {}
 
@@ -112,6 +115,17 @@ public final class LyricLayoutBuilder {
     public record Widths(double placeholderWidthSs, double spaceWidthSs) {}
 
     /**
+     * Where the line's lyrics meet the lines on either side.
+     *
+     * @param hasLeadingContinuation true if the previous line ended with an active extender that
+     *                               continues on this line
+     * @param entryXSs               where a mark that enters through the line's left edge begins:
+     *                               the staff header's right edge
+     * @param exitLimitXSs           where a mark that exits through the line's right edge stops
+     */
+    public record LineEdges(boolean hasLeadingContinuation, double entryXSs, double exitLimitXSs) {}
+
+    /**
      * Builds lyric boxes and connectors for a single line.
      * <p>
      * Only {@code activeScript} is laid out. A song's other scripts are the same lyrics in other
@@ -120,24 +134,26 @@ public final class LyricLayoutBuilder {
      * <p>
      * {@code activeScript} stamps the boxes and connectors this emits. The lyrics come off
      * {@code columns}, which must be built for {@code activeScript}.
+     * <p>
+     * A hyphen with no column after it on the line that can bear a syllable continues onto the
+     * next line. It is a {@link LyricConnectorLayout.Kind#HYPHEN} from the syllable's end to
+     * {@link LineEdges#exitLimitXSs}.
      *
-     * @param columns                per-element columns in line order (X positions already finalized)
-     * @param activeScript            the script to lay out, from {@link songscribe.dom.Song#getActiveScript()}
-     * @param hasLeadingContinuation true if the previous line ended with an active extender
-     *                               that should continue from x = 0 on this line
+     * @param columns      per-element columns in line order (X positions already finalized)
+     * @param activeScript the script to lay out, from {@link songscribe.dom.Song#getActiveScript()}
      * @return the boxes and connectors for that script, and whether an extender runs off the line
      */
     public static Result build(
         List<ElementColumn> columns,
         Song.Script activeScript,
         Widths widths,
-        boolean hasLeadingContinuation) {
+        LineEdges edges) {
 
         var boxesByElement = new HashMap<StaffElement, List<LyricBoxLayout>>(columns.size());
         var placeholders = new HashMap<StaffElement, LyricBoxLayout>(columns.size());
         var placeholderWidthSs = widths.placeholderWidthSs();
         var connectors = new ArrayList<LyricConnectorLayout>(columns.size());
-        var state = new ExtenderState(hasLeadingContinuation);
+        var state = new ExtenderState(edges);
 
         for (var columnIndex = 0; columnIndex < columns.size(); columnIndex++) {
             var column = columns.get(columnIndex);
@@ -190,16 +206,15 @@ public final class LyricLayoutBuilder {
                 continue;
             }
 
-            if (extend == Lyric.Extend.CONTINUE) {
+            if (!(lyric instanceof Lyric.Syllable syllable)) {
+                if (extend == Lyric.Extend.STOP) {
+                    state.closeExtenderPastHead(connectors, activeScript, column.getNoteheadRightEdgeXSs());
+                }
+
                 continue;
             }
 
-            if (extend == Lyric.Extend.STOP) {
-                state.closeExtenderPastHead(connectors, activeScript, column.getNoteheadRightEdgeXSs());
-                continue;
-            }
-
-            var text = lyric.text();
+            var text = syllable.text();
             // ElementColumnBuilder measured this syllable's width when it resolved the lyric above;
             // reuse the cached value to avoid a redundant TextLayout allocation per layout pass.
             var widthSs = column.getSyllableWidthSs();
@@ -231,13 +246,13 @@ public final class LyricLayoutBuilder {
             state.closeExtender(connectors, activeScript, boxXSs);
 
             var syllableEndXSs = boxXSs + widthSs;
-            var opensHyphen = Lyric.syllabicContinues(lyric.syllabic());
+            var opensHyphen = Lyric.syllabicContinues(syllable.syllabic());
 
             if (opensHyphen) {
                 state.pendingHyphen = new PendingHyphen(syllableEndXSs, columnIndex);
             }
 
-            if (extend == Lyric.Extend.START && !opensHyphen) {
+            if (opensExtender(syllable)) {
                 state.activeExtender = new ActiveExtender(
                     syllableEndXSs,
                     columnIndex,
@@ -248,15 +263,17 @@ public final class LyricLayoutBuilder {
 
         var hasTrailingContinuation = false;
 
-        // Any START that reaches the end of the line without being closed by a STOP or a
-        // text-bearing note continues the melisma onto the next line.
-        if (state.activeExtender != null) {
-            emitDanglingExtender(connectors, columns, state.activeExtender, activeScript);
+        var activeExtender = state.activeExtender;
+
+        if (activeExtender != null) {
+            connectors.add(danglingExtender(activeExtender, activeScript, edges.exitLimitXSs()));
             hasTrailingContinuation = true;
         }
 
-        if (state.pendingHyphen != null) {
-            emitDanglingHyphen(connectors, columns, state.pendingHyphen, activeScript);
+        var pendingHyphen = state.pendingHyphen;
+
+        if (pendingHyphen != null) {
+            connectors.add(danglingHyphen(columns, pendingHyphen, activeScript, edges.exitLimitXSs()));
         }
 
         // Always the lyric space width: a melisma is sung on a single (non-hyphenated) syllable,
@@ -395,82 +412,64 @@ public final class LyricLayoutBuilder {
     }
 
     /**
-     * Columns with no lyric are passed over, as in the main loop, so an active extender keeps
-     * running; stopping at the first would cut a melisma short.
+     * Whether {@code syllable} starts an extender: it opens a melisma and no hyphen, because a
+     * syllable that opens both draws only the hyphen.
      */
-    private static void emitDanglingExtender(
-        List<? super LyricConnectorLayout> connectors,
-        List<ElementColumn> columns,
+    static boolean opensExtender(Lyric.Syllable syllable) {
+        return syllable.extend() == Lyric.Extend.START && !Lyric.syllabicContinues(syllable.syllabic());
+    }
+
+    /**
+     * An extender still open at the end of the line continues the melisma onto the next line.
+     *
+     * @param nextLineEndXSs where an extender into the next line ends
+     */
+    private static LyricConnectorLayout danglingExtender(
         ActiveExtender extender,
-        Song.Script script
+        Song.Script script,
+        double nextLineEndXSs
     ) {
-        var startColumnIndex = extender.sourceColumnIndex();
-        var endXSs = startColumnIndex != null
-            ? columns.get(startColumnIndex).getRightEdgeXSs()
-            : extender.startXSs();
-        var firstWalkedColumnIndex = startColumnIndex != null ? startColumnIndex + 1 : 0;
-
-        for (var i = firstWalkedColumnIndex; i < columns.size(); i++) {
-            // Pass through the host of a paired grace; the host never carries a lyric, but
-            // the extender's silent run must not be broken by it.
-            if (isHostOfPairedGraceColumn(columns, i)) {
-                continue;
-            }
-
-            var column = columns.get(i);
-            var lyric = column.getLyric();
-            var extend = lyric != null ? lyric.extend() : null;
-
-            if (extend != Lyric.Extend.CONTINUE && extend != Lyric.Extend.STOP) {
-                if (column.getElement().getType().bearsSyllableText()) {
-                    break;
-                }
-
-                continue;
-            }
-
-            endXSs = column.getRightEdgeXSs();
-        }
-
-        connectors.add(new LyricConnectorLayout(
+        return new LyricConnectorLayout(
             extender.startXSs(),
-            endXSs,
+            nextLineEndXSs,
             script,
             LyricConnectorLayout.Kind.DANGLING_EXTENDER,
-            startColumnIndex));
+            extender.sourceColumnIndex());
     }
 
     /**
      * A barline, a rest, a key change and the host of a paired grace note are passed over: a hyphen
-     * belongs between two syllables. The lyric editor prevents a hyphen-opening syllable without a
-     * following eligible element, so finding none here is a layout invariant violation.
+     * belongs between two syllables. A hyphen with no syllable after it on the line continues onto
+     * the next line, which draws nothing in front of its first syllable.
+     *
+     * @param nextLineEndXSs where a hyphen into the next line ends
      */
-    private static void emitDanglingHyphen(
-        List<? super LyricConnectorLayout> connectors,
+    private static LyricConnectorLayout danglingHyphen(
         List<ElementColumn> columns,
         PendingHyphen hyphen,
-        Song.Script script
+        Song.Script script,
+        double nextLineEndXSs
     ) {
         for (var i = hyphen.columnIndex() + 1; i < columns.size(); i++) {
-            var column = columns.get(i);
-
             if (columnCanBearSyllable(columns, i)) {
-                connectors.add(new LyricConnectorLayout(
+                return new LyricConnectorLayout(
                     hyphen.startXSs(),
-                    column.getLeftEdgeXSs(),
+                    columns.get(i).getLeftEdgeXSs(),
                     script,
                     LyricConnectorLayout.Kind.DANGLING_HYPHEN,
-                    hyphen.columnIndex()));
-                return;
+                    hyphen.columnIndex());
             }
         }
 
-        LOG.error("Dangling hyphen at column {} in script {} has no following eligible element on line",
-            hyphen.columnIndex(), script);
+        return new LyricConnectorLayout(
+            hyphen.startXSs(),
+            nextLineEndXSs,
+            script,
+            LyricConnectorLayout.Kind.HYPHEN,
+            hyphen.columnIndex());
     }
 
     /**
-     * @param startXSs                    {@code 0.0} for a leading continuation
      * @param sourceColumnIndex           {@code null} for a leading continuation carried in from
      *                                    the previous line
      * @param syllableSpansGraceHostUnion whether the extender starts at a grace whose syllable
@@ -483,8 +482,8 @@ public final class LyricLayoutBuilder {
         @Nullable Integer sourceColumnIndex,
         boolean syllableSpansGraceHostUnion
     ) {
-        static ActiveExtender leadingContinuation() {
-            return new ActiveExtender(0.0, null, false);
+        static ActiveExtender leadingContinuation(double entryXSs) {
+            return new ActiveExtender(entryXSs + MELISMA_CONTINUATION_GAP_SS, null, false);
         }
     }
 
@@ -495,8 +494,10 @@ public final class LyricLayoutBuilder {
         @Nullable ActiveExtender activeExtender;
         @Nullable PendingHyphen pendingHyphen = null;
 
-        ExtenderState(boolean hasLeadingContinuation) {
-            activeExtender = hasLeadingContinuation ? ActiveExtender.leadingContinuation() : null;
+        ExtenderState(LineEdges edges) {
+            activeExtender = edges.hasLeadingContinuation()
+                ? ActiveExtender.leadingContinuation(edges.entryXSs())
+                : null;
         }
 
         void closeExtender(List<? super LyricConnectorLayout> connectors, Song.Script script, double endXSs) {
