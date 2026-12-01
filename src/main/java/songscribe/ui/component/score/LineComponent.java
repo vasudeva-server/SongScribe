@@ -591,11 +591,11 @@ public class LineComponent extends ScoreComponent
         PreviewElementManager.handleClick(this);
     }
 
-    /** Null when the syllable has no text to edit. */
+    /** Null when the element holds no syllable in the script. */
     private static @Nullable StaffElement editableLyricElement(HitTarget.Lyric lyricHit) {
         var element = lyricHit.element();
         var lyric = element.getLyricForScript(lyricHit.script());
-        return lyric instanceof Lyric.Syllable syllable && !syllable.text().isBlank() ? element : null;
+        return lyric instanceof Lyric.Syllable ? element : null;
     }
 
     /**

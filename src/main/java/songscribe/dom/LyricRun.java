@@ -25,7 +25,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Predicate;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
@@ -38,8 +38,8 @@ import songscribe.message.mutation.ElementField;
  *
  * <p>Two chains run through a script's lyrics, both stored on the individual syllables rather
  * than as spans, so both are repaired element by element whenever an edit changes who a
- * syllable's neighbors are: the <b>syllabic chain</b> ({@link Lyric.Syllabic} plus
- * {@link Lyric.Syllable#compound()}) and the <b>melisma chain</b> ({@link Lyric.Extend}).
+ * syllable's neighbors are: the <b>syllabic chain</b> ({@link SyllableEnd}) and the <b>melisma
+ * chain</b> ({@link SyllableEnd#MELISMA} and {@link Lyric.Carrier.End}).
  *
  * <p><b>Mutation contract:</b> every repair goes through
  * {@link #modifyElement(int, ElementField, Runnable)}, and on a {@code Line} that method must be
@@ -75,13 +75,13 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      *
      * <p>Must be called inside a modification bracket.
      */
-    private void settleChainsAcross(int gapIndex, Predicate<Song.Script> scriptsThatMayCross) {
+    private void settleChainsAcross(int gapIndex, Function<Song.Script, LyricChain.GapCrossing> crossingOf) {
         for (var script : Song.Script.values()) {
-            var mayCross = scriptsThatMayCross.test(script);
+            var crossing = crossingOf.apply(script);
             var chain = lyricChain(script);
 
-            chain.settleMelismaAcross(gapIndex, mayCross);
-            chain.settleWordAcross(gapIndex, mayCross);
+            chain.settleMelismaAcross(gapIndex, crossing);
+            chain.settleWordAcross(gapIndex, crossing);
         }
     }
 
@@ -102,7 +102,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
             return;
         }
 
-        settleChainsAcross(insertionIndex, script -> false);
+        settleChainsAcross(insertionIndex, script -> LyricChain.GapCrossing.BREAKS);
     }
 
     /**
@@ -121,8 +121,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * <p>Must be called inside a modification bracket, after the element is on the run.
      */
     default void repairChainsAfterUntrackedInsertion(int insertedIndex) {
-        settleChainsAcross(insertedIndex, script -> false);
-        settleChainsAcross(insertedIndex + 1, script -> false);
+        settleChainsAcross(insertedIndex, script -> LyricChain.GapCrossing.BREAKS);
+        settleChainsAcross(insertedIndex + 1, script -> LyricChain.GapCrossing.BREAKS);
     }
 
     default Set<Song.Script> scriptsWithWordEndIn(ElementRange range) {
@@ -130,7 +130,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
 
         for (var index = range.begin(); index <= range.end(); index++) {
             for (var lyric : getElement(index).getLyrics()) {
-                if (lyric instanceof Lyric.Syllable && !LyricChain.isWordContinuingLyric(lyric)) {
+                if (lyric instanceof Lyric.Syllable syllable && !syllable.end().continuesWord()) {
                     scripts.add(lyric.script());
                 }
             }
@@ -147,7 +147,9 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      *     it was removed
      */
     default void repairChainsAfterDeletion(int gapIndex, Set<Song.Script> scriptsWithWordEnd) {
-        settleChainsAcross(gapIndex, script -> !scriptsWithWordEnd.contains(script));
+        settleChainsAcross(gapIndex, script -> scriptsWithWordEnd.contains(script)
+            ? LyricChain.GapCrossing.BREAKS
+            : LyricChain.GapCrossing.CROSSES);
     }
 
     /**
@@ -159,30 +161,24 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     default void endChainsAtRepeats() {
         for (var index = 0; index < elementCount(); index++) {
             if (!getElement(index).getType().bearsLyricChain()) {
-                settleChainsAcross(index, script -> false);
-                settleChainsAcross(index + 1, script -> false);
+                settleChainsAcross(index, script -> LyricChain.GapCrossing.BREAKS);
+                settleChainsAcross(index + 1, script -> LyricChain.GapCrossing.BREAKS);
             }
         }
     }
 
     /**
-     * Idempotent.
-     */
-    default void backfillSyllabic() {
-        for (var index = 0; index < elementCount(); index++) {
-            // Snapshot the scripts first: backfillSyllabicAt writes the element's lyrics.
-            for (var script : scriptsOf(getElement(index))) {
-                lyricChain(script).backfillSyllabicAt(index);
-            }
-        }
-    }
-
-    /**
-     * The elements a span covers are sung on the syllable that opened it, so they hold no
-     * syllable of their own.
+     * A syllable whose end starts a melisma or continues its word. The elements a span covers are
+     * sung on the syllable that opened it, so they hold no syllable of their own.
      */
     static boolean opensLyricSpan(Lyric lyric) {
-        return lyric.extend() == Lyric.Extend.START || LyricChain.isWordContinuingLyric(lyric);
+        if (!(lyric instanceof Lyric.Syllable syllable)) {
+            return false;
+        }
+
+        var end = syllable.end();
+
+        return end.startsMelisma() || end.continuesWord();
     }
 
     private static List<Song.Script> scriptsOf(StaffElement element) {
@@ -196,63 +192,40 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called inside a modification bracket.
-     */
-    default void transferLyrics(int fromIndex, int toIndex) {
-        if (fromIndex < 0 || fromIndex >= effectiveElementCount()) {
-            return;
-        }
-
-        // Snapshot the scripts first: transferLyric mutates the source's lyric list.
-        for (var script : scriptsOf(getElement(fromIndex))) {
-            lyricChain(script).transferLyric(fromIndex, toIndex);
-        }
-    }
-
-    /**
      * When a grace-host pair carries a lyric the syllable belongs to the grace and the host may
-     * not carry one of its own, so a melisma must run from the grace across its host.
+     * not carry one of its own. A melisma runs from a word-final grace syllable across its host,
+     * and the host of a grace syllable that continues its word holds no lyric.
      *
      * <p>Idempotent, and derived from live state rather than from a transition: a call site only
      * invokes this inside the bracket that changed the pairing.
      *
-     * <p>Melismas that merely pass through the pair are left alone: a host already marked
-     * {@link Lyric.Extend#CONTINUE} keeps carrying its chain onward, and a host {@code STOP}
-     * whose chain began before the grace is not this pair's to tear down.
+     * <p>Melismas that merely pass through the pair are left alone: a host already holding a
+     * {@link Lyric.Carrier.End#CONTINUES} carrier keeps carrying its chain onward, and a host
+     * {@link Lyric.Carrier.End#STOPS} carrier whose chain began before the grace is not this
+     * pair's to tear down.
      *
      * <p>Must be called inside a modification bracket.
      */
     default void syncGraceHostMelisma(int graceIndex) {
         var hostIndex = graceIndex + 1;
-
-        if (graceIndex < 0 || hostIndex >= effectiveElementCount()) {
-            return;
-        }
-
         var isPaired = isPairedGraceNote(graceIndex);
-        var scripts = new LinkedHashSet<>(scriptsOf(getElement(graceIndex)));
+        var grace = getElement(graceIndex);
+        var scripts = new LinkedHashSet<>(scriptsOf(grace));
         scripts.addAll(scriptsOf(getElement(hostIndex)));
 
         for (var script : scripts) {
-            lyricChain(script).syncGraceHostMelisma(graceIndex, isPaired);
+            var chain = lyricChain(script);
+
+            if (isPaired && grace.getLyricForScript(script) instanceof Lyric.Syllable syllable) {
+                if (syllable.end().continuesWord()) {
+                    chain.removeLyric(hostIndex);
+                } else {
+                    chain.establishPairMelisma(graceIndex);
+                }
+            } else {
+                chain.tearDownPairMelisma(graceIndex);
+            }
         }
-    }
-
-    /**
-     * Whether a grace–host pair carries the melisma of its own that {@link #syncGraceHostMelisma}
-     * maintains: the grace starts one and the host stops it.
-     *
-     * @param graceLyric null if the grace has none for the script in question
-     * @param hostLyric  null if the host has none for the same script
-     */
-    static PairMelisma pairMelisma(@Nullable Lyric graceLyric, @Nullable Lyric hostLyric) {
-        var carried = graceLyric instanceof Lyric.Syllable graceSyllable
-            && graceSyllable.melisma() == Lyric.Syllable.Melisma.STARTS
-            && !Lyric.syllabicContinues(graceSyllable.syllabic())
-            && hostLyric instanceof Lyric.Carrier hostCarrier
-            && hostCarrier.end() == Lyric.Carrier.End.STOPS;
-
-        return carried ? PairMelisma.CARRIED : PairMelisma.NONE;
     }
 
     enum PairMelisma {
@@ -274,7 +247,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      */
     default void repairGraceHostMelismas() {
         for (var index = 0; index < elementCount(); index++) {
-            if (!isPairedGraceNote(index) || index + 1 >= elementCount()) {
+            if (!isPairedGraceNote(index)) {
                 continue;
             }
 
@@ -283,8 +256,11 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         }
     }
 
-    private void moveHostSyllablesToGrace(int graceIndex) {
-        // Snapshot the scripts first: transferLyric mutates the host's lyric list.
+    /**
+     * Must be called inside a modification bracket.
+     */
+    default void moveHostSyllablesToGrace(int graceIndex) {
+        // Snapshot the scripts first: moveHostSyllableToGrace mutates the host's lyric list.
         for (var script : scriptsOf(getElement(graceIndex + 1))) {
             lyricChain(script).moveHostSyllableToGrace(graceIndex);
         }

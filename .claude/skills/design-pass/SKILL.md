@@ -251,10 +251,11 @@ See [reference/step-12-close-out.md](reference/step-12-close-out.md).
   package, and any step that turns out to touch tens of files, are the usual
   cases.
 
-  The record holds *what was decided*; the plan holds *what is left to do*, one
-  phase at a time, with a dashboard the implementer ticks. Neither restates the
-  other — a plan that re-argues a decision drifts from the record, and a record
-  that tracks progress drifts from the plan.
+  The step's findings document holds *what was decided*; the plan holds *what is
+  left to do*, one phase at a time, with a dashboard the implementer ticks; the
+  record holds where each step stands and links to both. None restates another —
+  a plan that re-argues a decision drifts from the findings document, and a
+  record that copies a decision or tracks progress drifts from both.
 
   **The plan is deleted with the record at step 12.** It is working memory on the
   same terms, and `plans/design-pass-register.md` states why under *The record is

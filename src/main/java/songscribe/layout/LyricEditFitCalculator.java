@@ -50,8 +50,8 @@ public final class LyricEditFitCalculator {
 
     /**
      * The candidate is written onto the element only for the duration of the solve and restored
-     * before returning; EDT-only, and no mutation is recorded. The candidate's {@code syllabic}
-     * need only carry the correct continues-status ({@link Lyric#syllabicContinues}).
+     * before returning; EDT-only, and no mutation is recorded. The candidate's end
+     * need only carry the correct continues-status ({@link songscribe.dom.SyllableEnd#continuesWord}).
      */
     public static boolean lyricEditFits(
         Line line,

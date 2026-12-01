@@ -31,6 +31,7 @@ import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -65,9 +66,9 @@ class MusicXmlLyricChainTest extends UnitTest {
     static Stream<CrossingChain> crossingChains() {
         return Stream.of(
             new CrossingChain("a hyphenated word",
-                syllable("hel", Lyric.Syllabic.BEGIN), syllable("lo", Lyric.Syllabic.END)),
+                syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.WORD_END)),
             new CrossingChain("a melisma",
-                syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START), carrier(Lyric.Extend.STOP))
+                syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS))
         );
     }
 

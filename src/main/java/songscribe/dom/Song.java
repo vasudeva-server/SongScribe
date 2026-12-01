@@ -341,16 +341,15 @@ public final class Song implements Disposable {
                     continue;
                 }
 
-                sb.append(syllable.text());
+                var end = syllable.end();
+                sb.append(syllable.text().value());
 
-                if (syllable.melisma() == Lyric.Syllable.Melisma.STARTS) {
+                if (end.startsMelisma()) {
                     sb.append('_');
+                } else if (end.isCompound()) {
+                    sb.append("--");
                 } else {
-                    if (syllable.compound()) {
-                        sb.append("--");
-                    } else {
-                        sb.append(Lyric.syllabicContinues(syllable.syllabic()) ? '-' : ' ');
-                    }
+                    sb.append(end.continuesWord() ? '-' : ' ');
                 }
             }
 

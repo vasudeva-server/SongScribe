@@ -57,6 +57,8 @@ import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
+import songscribe.dom.SyllableEnd;
+import songscribe.dom.SyllableText;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.engraving.PitchOutOfRangeException;
@@ -463,7 +465,7 @@ final class NoteMapper {
      * A blank text-bearing syllable is dropped, not the document. A {@code <lyric>} whose number
      * names no script is dropped, whatever it holds, and reported.
      */
-    private static boolean putLyrics(Note pmNote, StaffElement element) {
+    private static boolean putLyrics(Note pmNote, StaffElement element) throws SAXException {
         var droppedLyric = false;
 
         for (var pmLyric : pmNote.getLyric()) {
@@ -484,7 +486,8 @@ final class NoteMapper {
         return droppedLyric;
     }
 
-    private static @Nullable Lyric mapLyric(org.audiveris.proxymusic.Lyric pmLyric, Song.Script script) {
+    private static @Nullable Lyric mapLyric(org.audiveris.proxymusic.Lyric pmLyric, Song.Script script)
+        throws SAXException {
         var syllabicToken = "";
         var text = "";
 
@@ -503,35 +506,47 @@ final class NoteMapper {
         }
 
         var pmExtend = pmLyric.getExtend();
-        Lyric.Extend extend;
+        var extend = pmExtend == null
+            ? Lyric.Extend.NONE
+            : SyllabicMapping.forExtendType(pmExtend.getType());
 
-        if (pmExtend == null) {
-            extend = Lyric.Extend.NONE;
-        } else {
-            extend = SyllabicMapping.forExtendType(pmExtend.getType());
+        // Carriers mark a melisma boundary on a note with no text of its own.
+        if (extend == Lyric.Extend.STOP) {
+            return new Lyric.Carrier(script, Lyric.Carrier.End.STOPS);
         }
 
-        if (Lyric.isCarrier(extend)) {
-            // Carriers mark a melisma boundary on a note with no text of its own.
-            return new Lyric.Carrier(script, Lyric.Carrier.End.of(extend));
+        if (extend == Lyric.Extend.CONTINUE) {
+            return new Lyric.Carrier(script, Lyric.Carrier.End.CONTINUES);
         }
 
-        var syllabic = SyllabicMapping.forSyllabicToken(syllabicToken);
+        var continuesWord = SyllabicMapping.continuesWord(syllabicToken);
         var compound = false;
 
         // A trailing compound-word marker is only meaningful on a syllable that
         // continues into the next (BEGIN/MIDDLE).
-        if (Lyric.syllabicContinues(syllabic)) {
+        if (continuesWord) {
             var stripped = Lyric.stripCompoundMarker(text);
             text = stripped.text();
             compound = stripped.hadMarker();
         }
 
-        if (text.isBlank()) {
+        var syllableText = SyllableText.of(text);
+
+        if (syllableText == null) {
             LOG.warn("Dropping blank lyric syllable for script {}", script);
             return null;
         }
 
-        return new Lyric.Syllable(script, text, syllabic, compound, Lyric.Syllable.Melisma.of(extend));
+        SyllableEnd end;
+
+        if (continuesWord) {
+            end = compound ? SyllableEnd.CONTINUES_COMPOUND : SyllableEnd.CONTINUES;
+        } else if (extend == Lyric.Extend.START) {
+            end = SyllableEnd.MELISMA;
+        } else {
+            end = SyllableEnd.WORD_END;
+        }
+
+        return new Lyric.Syllable(script, syllableText, end);
     }
 }

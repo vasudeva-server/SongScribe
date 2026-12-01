@@ -48,6 +48,8 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
+import songscribe.dom.SyllableEnd;
+import songscribe.dom.SyllableText;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.PitchOutOfRangeException;
 import songscribe.engraving.StaffPosition;
@@ -420,29 +422,43 @@ public final class StaffElementIO {
 
                     if (script == null) {
                         droppedLyric = true;
-                    } else if (Lyric.isCarrier(lyricExtend)) {
+                    } else if (lyricExtend == Lyric.Extend.STOP || lyricExtend == Lyric.Extend.CONTINUE) {
                         if (!lyricText.isBlank()) {
                             LOG.warn("Dropping text of a lyric carrier for lyric number {}", lyricNumber);
                         }
 
-                        element.putLyric(new Lyric.Carrier(script, Lyric.Carrier.End.of(lyricExtend)));
+                        var carrierEnd = lyricExtend == Lyric.Extend.STOP
+                            ? Lyric.Carrier.End.STOPS
+                            : Lyric.Carrier.End.CONTINUES;
+                        element.putLyric(new Lyric.Carrier(script, carrierEnd));
                     } else {
-                        var syllabic = getSyllabic();
+                        var continuesWord = syllableContinuesWord();
                         var compound = false;
 
                         // A trailing compound-word marker is only meaningful on a
                         // syllable that continues into the next (BEGIN/MIDDLE).
-                        if (Lyric.syllabicContinues(syllabic)) {
+                        if (continuesWord) {
                             var stripped = Lyric.stripCompoundMarker(lyricText);
                             lyricText = stripped.text();
                             compound = stripped.hadMarker();
                         }
 
-                        if (lyricText.isBlank()) {
+                        var syllableText = SyllableText.of(lyricText);
+
+                        if (syllableText == null) {
                             LOG.warn("Dropping blank lyric syllable for lyric number {}", lyricNumber);
                         } else {
-                            element.putLyric(new Lyric.Syllable(script, lyricText, syllabic, compound,
-                                Lyric.Syllable.Melisma.of(lyricExtend)));
+                            SyllableEnd end;
+
+                            if (continuesWord) {
+                                end = compound ? SyllableEnd.CONTINUES_COMPOUND : SyllableEnd.CONTINUES;
+                            } else if (lyricExtend == Lyric.Extend.START) {
+                                end = SyllableEnd.MELISMA;
+                            } else {
+                                end = SyllableEnd.WORD_END;
+                            }
+
+                            element.putLyric(new Lyric.Syllable(script, syllableText, end));
                         }
                     }
 
@@ -560,15 +576,11 @@ public final class StaffElementIO {
             return true;
         }
 
-        private Lyric.Syllabic getSyllabic() {
+        private boolean syllableContinuesWord() {
             return switch (lyricSyllabic) {
-                case "single" -> Lyric.Syllabic.SINGLE;
-                case "begin" -> Lyric.Syllabic.BEGIN;
-                case "middle" -> Lyric.Syllabic.MIDDLE;
-                case "end" -> Lyric.Syllabic.END;
-                // Absent <syllabic>: implies SINGLE; the post-load syllabic
-                // backfill normalizes further if needed.
-                default -> Lyric.Syllabic.SINGLE;
+                case "begin", "middle" -> true;
+                // An absent <syllabic> reads as "single": a legacy file can omit it.
+                default -> false;
             };
         }
 

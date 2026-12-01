@@ -34,7 +34,6 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
-import songscribe.dom.LyricRun;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
@@ -224,14 +223,12 @@ public final class PlaybackController {
 
         for (var script : Song.Script.values()) {
             var chain = playingNote.run().lyricChain(script);
-            var lyric = playingNote.element().getLyricForScript(script);
-            var opener = lyric != null && LyricRun.opensLyricSpan(lyric)
-                ? playingNote
-                : chain.coveringLyricSpanOpener(playingNote);
+            var opened = chain.lyricSpan(playingNote);
+            var span = opened != null ? opened : chain.coveringLyricSpan(playingNote);
 
-            if (opener != null) {
-                first = Math.min(first, opener.run().index());
-                last = Math.max(last, chain.lyricSpanEnd(opener).run().index());
+            if (span != null) {
+                first = Math.min(first, span.opener().run().index());
+                last = Math.max(last, span.end().run().index());
             }
         }
 

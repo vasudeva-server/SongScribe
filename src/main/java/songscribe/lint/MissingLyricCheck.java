@@ -26,7 +26,6 @@ import java.util.List;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
-import songscribe.dom.LyricRun;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 
@@ -74,8 +73,10 @@ final class MissingLyricCheck implements LintCheck {
             var element = position.element();
             var lyric = element.getLyricForScript(script);
 
-            if (lyric != null && LyricRun.opensLyricSpan(lyric)) {
-                position = position.run().lyricChain(script).lyricSpanEnd(position).next();
+            var span = position.run().lyricChain(script).lyricSpan(position);
+
+            if (span != null) {
+                position = span.end().next();
                 continue;
             }
 

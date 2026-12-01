@@ -23,7 +23,6 @@ package songscribe.dom;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +46,6 @@ import static songscribe.dom.SpanFactory.ratioOf;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
-import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -96,10 +94,6 @@ class SongLoadTest extends UnitTest {
     private static final Key CHANGED_KEY = Key.THREE_FLATS;
 
     private static final String TIED_QUAVERS = "Q Q";
-
-
-    private static final String SYLLABLE = "a";
-    private static final String NEXT_SYLLABLE = "b";
 
     private static final List<ElementType> TWO_NOTES_AND_TERMINAL =
         List.of(ElementType.CROTCHET, ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE);
@@ -255,25 +249,6 @@ class SongLoadTest extends UnitTest {
                     assertThat(adopting.type())
                         .as("nothing stands between the two notes once the barline is gone")
                         .isEqualTo(ChainedAccidental.ChainType.IMPLICIT);
-                }),
-
-            new OrderCase("the syllabic backfill sees the grace-host melisma repair's result",
-                () -> loadSong(
-                    line -> {
-                        line.setKey(DOCUMENT_KEY);
-                        line.addElement(pairedGrace());
-                        line.addElement(withLyric(crotchet(), SYLLABLE, Lyric.Syllabic.BEGIN));
-                        line.addElement(withLyric(crotchet(), NEXT_SYLLABLE, Lyric.Syllabic.END));
-                    }),
-                loaded -> {
-                    var next = loaded.song().getLine(FIRST_LINE).getElement(2);
-
-                    assertThat(next.getLyricForScript(Song.Script.LATIN)).isNotNull()
-                        .asInstanceOf(InstanceOfAssertFactories.type(Lyric.Syllable.class))
-                        .extracting(Lyric.Syllable::syllabic)
-                        .as("the host holds the melisma's carrier after the repair, and a carrier does not "
-                            + "continue a word, so the syllable after it stands alone")
-                        .isEqualTo(Lyric.Syllabic.SINGLE);
                 }));
     }
 
@@ -464,19 +439,6 @@ class SongLoadTest extends UnitTest {
 
     private static PendingMarks marksOf(List<PendingBeam> beams, List<PendingTie> ties) {
         return new PendingMarks(List.of(), List.of(), List.of(), beams, List.of(), ties);
-    }
-
-    private static NoteElement pairedGrace() {
-        var grace = graceQuaver();
-        grace.setSlide(Slide.GLISSANDO);
-
-        return grace;
-    }
-
-    private static StaffElement withLyric(StaffElement element, String text, Lyric.Syllabic syllabic) {
-        element.putLyric(new Lyric.Syllable(Song.Script.LATIN, text, syllabic, false, Lyric.Syllable.Melisma.NONE));
-
-        return element;
     }
 
     private static PendingTuplet pendingTuplet(

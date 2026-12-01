@@ -285,7 +285,7 @@ public final class ElementColumn {
      */
     public @Nullable String getSyllable() {
         if (lyric != null && lyric.lyric() instanceof Lyric.Syllable syllable) {
-            return syllable.text();
+            return syllable.text().value();
         }
 
         return null;

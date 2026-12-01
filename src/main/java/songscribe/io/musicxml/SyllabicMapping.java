@@ -19,21 +19,17 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.Map;
-
 import org.audiveris.proxymusic.StartStopContinue;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Lyric;
 
 /**
- * Bidirectional lookup table between SongScribe {@link Lyric.Syllabic} /
- * {@link Lyric.Extend} values and their MusicXML {@code <syllabic>} text
+ * Lookup table between SongScribe lyric values and their MusicXML {@code <syllabic>} text
  * content / {@code <extend type>} attribute values.
  *
  * <p>{@link Lyric.Extend#NONE} has <b>no</b> MusicXML value: it is the absence of an
- * {@code <extend>} child. {@link #forExtend} therefore rejects it, and {@link #forExtendType}
- * never produces it.
+ * {@code <extend>} child, and {@link #forExtendType} never produces it.
  */
 final class SyllabicMapping {
 
@@ -42,57 +38,36 @@ final class SyllabicMapping {
     static final String SYLLABIC_MIDDLE = "middle";
     static final String SYLLABIC_END    = "end";
 
-
-    private static final Map<Lyric.Syllabic, String> SYLLABIC_FORWARD_MAP = Map.of(
-        Lyric.Syllabic.SINGLE, SYLLABIC_SINGLE,
-        Lyric.Syllabic.BEGIN,  SYLLABIC_BEGIN,
-        Lyric.Syllabic.MIDDLE, SYLLABIC_MIDDLE,
-        Lyric.Syllabic.END,    SYLLABIC_END
-    );
-
-    // forSyllabicToken() falls back to SINGLE for a token with no entry.
-
-    private static final Map<String, Lyric.Syllabic> SYLLABIC_REVERSE_MAP = Map.of(
-        SYLLABIC_SINGLE, Lyric.Syllabic.SINGLE,
-        SYLLABIC_BEGIN,  Lyric.Syllabic.BEGIN,
-        SYLLABIC_MIDDLE, Lyric.Syllabic.MIDDLE,
-        SYLLABIC_END,    Lyric.Syllabic.END
-    );
-
-
     private SyllabicMapping() {}
 
-    /**
-     * A {@code null} syllabic defaults to {@link #SYLLABIC_SINGLE}.
-     */
-    static String forSyllabic(Lyric.@Nullable Syllabic syllabic) {
-        if (syllabic == null) {
-            return SYLLABIC_SINGLE;
-        }
-
-        var token = SYLLABIC_FORWARD_MAP.get(syllabic);
-        return token != null ? token : SYLLABIC_SINGLE;
+    static String forSyllabic(Lyric.Syllabic syllabic) {
+        return switch (syllabic) {
+            case SINGLE -> SYLLABIC_SINGLE;
+            case BEGIN -> SYLLABIC_BEGIN;
+            case MIDDLE -> SYLLABIC_MIDDLE;
+            case END -> SYLLABIC_END;
+        };
     }
 
     /**
-     * An unrecognized (or {@code null}) token defaults to {@link Lyric.Syllabic#SINGLE}, so a
-     * malformed file degrades rather than throwing.
+     * The writer writes {@code <syllabic>} for every syllable, so an unrecognized token means a
+     * damaged file.
+     *
+     * @throws MusicXmlReader.InvalidFormatException if {@code token} is none of the four values
      */
-    static Lyric.Syllabic forSyllabicToken(@Nullable String token) {
-        if (token == null) {
-            return Lyric.Syllabic.SINGLE;
-        }
-
-        var syllabic = SYLLABIC_REVERSE_MAP.get(token);
-        return syllabic != null ? syllabic : Lyric.Syllabic.SINGLE;
+    static boolean continuesWord(String token) throws MusicXmlReader.InvalidFormatException {
+        return switch (token) {
+            case SYLLABIC_BEGIN, SYLLABIC_MIDDLE -> true;
+            case SYLLABIC_SINGLE, SYLLABIC_END -> false;
+            default -> throw new MusicXmlReader.InvalidFormatException(
+                "Unrecognized <syllabic> token '" + token + "'");
+        };
     }
 
-    static StartStopContinue forExtend(Lyric.Extend extend) {
-        return switch (extend) {
-            case START -> StartStopContinue.START;
-            case STOP -> StartStopContinue.STOP;
-            case CONTINUE -> StartStopContinue.CONTINUE;
-            case NONE -> throw new IllegalArgumentException(extend + " has no <extend type> token");
+    static StartStopContinue forCarrierEnd(Lyric.Carrier.End end) {
+        return switch (end) {
+            case CONTINUES -> StartStopContinue.CONTINUE;
+            case STOPS -> StartStopContinue.STOP;
         };
     }
 

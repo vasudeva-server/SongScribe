@@ -103,7 +103,7 @@ public class ElementColumnBuilder {
             calculateStemBottomSs(element));
 
         var lyric = element.getLyricForScript(activeScript);
-        var lyricText = lyric instanceof Lyric.Syllable syllable ? syllable.text() : "";
+        var lyricText = lyric instanceof Lyric.Syllable syllable ? syllable.text().value() : "";
         var measuredLyric = lyric != null
             ? new ElementColumn.MeasuredLyric(lyric, measureSyllableWidthSs(lyricText))
             : null;
@@ -121,7 +121,7 @@ public class ElementColumnBuilder {
         }
 
         var isHyphenated = lyric instanceof Lyric.Syllable hyphenSyllable
-            && Lyric.syllabicContinues(hyphenSyllable.syllabic());
+            && hyphenSyllable.end().continuesWord();
         // Every column reserves a gap to the next syllable, so a syllable that follows a
         // lyric-less element still clears it by NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER times
         // the lyric space width. A hyphenated syllable

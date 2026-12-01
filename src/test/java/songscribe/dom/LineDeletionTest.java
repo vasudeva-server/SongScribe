@@ -38,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -69,7 +70,7 @@ class LineDeletionTest extends UnitTest {
     /** How {@link #lyricsOf} writes an element that holds no lyric. */
     private static final String NO_LYRIC = "none";
 
-    /** How {@link #lyricsOf} writes a melisma carrier, in front of its extend. */
+    /** How {@link #lyricsOf} writes a melisma carrier, in front of its end. */
     private static final String CARRIER = "_";
 
     /**
@@ -91,9 +92,8 @@ class LineDeletionTest extends UnitTest {
     }
 
     /** A grace note paired with the note after it, carrying the pair's syllable and its melisma. */
-    private static NoteElement pairedGrace(String text, Lyric.Syllabic syllabic) {
-        var grace = withLyric(
-            graceQuaver(), new Lyric.Syllable(Song.Script.LATIN, text, syllabic, false, Lyric.Syllable.Melisma.STARTS));
+    private static NoteElement pairedGrace(String text) {
+        var grace = withLyric(graceQuaver(), new Lyric.Syllable(Song.Script.LATIN, text(text), SyllableEnd.MELISMA));
         grace.setSlide(Slide.GLISSANDO);
 
         return grace;
@@ -103,16 +103,10 @@ class LineDeletionTest extends UnitTest {
     private static List<String> lyricsOf(Line line) {
         return elementsOf(line).stream()
             .map(element -> element.getLyricForScript(Song.Script.LATIN))
-            .map(lyric -> {
-                if (lyric == null) {
-                    return NO_LYRIC;
-                }
-
-                if (lyric instanceof Lyric.Syllable syllable) {
-                    return syllable.text() + " " + syllable.syllabic() + " " + syllable.extend();
-                }
-
-                return CARRIER + lyric.extend();
+            .map(lyric -> switch (lyric) {
+                case null -> NO_LYRIC;
+                case Lyric.Syllable syllable -> syllable.text() + " " + syllable.end();
+                case Lyric.Carrier carrier -> CARRIER + carrier.end();
             })
             .toList();
     }
@@ -120,96 +114,67 @@ class LineDeletionTest extends UnitTest {
     static Stream<LyricCase> lyricCases() {
         return Stream.of(
             new LyricCase("a word that loses its last syllable ends on the one before",
-                List.of(syllable("hel", Lyric.Syllabic.BEGIN), syllable("lo", Lyric.Syllabic.END)),
+                List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
-                List.of("hel SINGLE NONE")),
+                List.of("hel WORD_END")),
             new LyricCase("a word that loses its first syllable begins on the next",
-                List.of(syllable("hel", Lyric.Syllabic.BEGIN), syllable("lo", Lyric.Syllabic.END)),
+                List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(0),
-                List.of("lo SINGLE NONE")),
+                List.of("lo WORD_END")),
             new LyricCase("a word that loses a middle syllable stays one word",
-                List.of(syllable("a", Lyric.Syllabic.BEGIN), syllable("b", Lyric.Syllabic.MIDDLE),
-                    syllable("c", Lyric.Syllabic.END)),
+                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.CONTINUES),
+                    syllable("c", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
-                List.of("a BEGIN NONE", "c END NONE")),
+                List.of("a CONTINUES", "c WORD_END")),
             new LyricCase("a word that loses every syllable but its first is a single syllable",
-                List.of(syllable("a", Lyric.Syllabic.BEGIN), syllable("b", Lyric.Syllabic.MIDDLE),
-                    syllable("c", Lyric.Syllabic.MIDDLE), syllable("d", Lyric.Syllabic.END)),
+                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.CONTINUES),
+                    syllable("c", SyllableEnd.CONTINUES), syllable("d", SyllableEnd.WORD_END)),
                 new StaffElementRun.ElementRange(1, FOURTH),
-                List.of("a SINGLE NONE")),
+                List.of("a WORD_END")),
             new LyricCase("two words that each lose a syllable do not join",
-                List.of(syllable("a", Lyric.Syllabic.BEGIN), syllable("b", Lyric.Syllabic.END),
-                    syllable("c", Lyric.Syllabic.BEGIN), syllable("d", Lyric.Syllabic.END)),
+                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.WORD_END),
+                    syllable("c", SyllableEnd.CONTINUES), syllable("d", SyllableEnd.WORD_END)),
                 new StaffElementRun.ElementRange(1, THIRD),
-                List.of("a SINGLE NONE", "d SINGLE NONE")),
+                List.of("a WORD_END", "d WORD_END")),
             new LyricCase("a rest deleted from inside a word changes no lyric",
-                List.of(syllable("hel", Lyric.Syllabic.BEGIN), crotchetRest(),
-                    syllable("lo", Lyric.Syllabic.END)),
+                List.of(syllable("hel", SyllableEnd.CONTINUES), crotchetRest(),
+                    syllable("lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
-                List.of("hel BEGIN NONE", "lo END NONE")),
+                List.of("hel CONTINUES", "lo WORD_END")),
             new LyricCase("a barline beside the range does not hide the syllable behind it",
-                List.of(syllable("hel", Lyric.Syllabic.BEGIN), singleBarline(),
-                    syllable("lo", Lyric.Syllabic.END)),
+                List.of(syllable("hel", SyllableEnd.CONTINUES), singleBarline(),
+                    syllable("lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(THIRD),
-                List.of("hel SINGLE NONE", NO_LYRIC)),
-            new LyricCase("a pair that goes whole counts as the note of its grace note's syllable",
-                List.of(syllable("a", Lyric.Syllabic.BEGIN), pairedGrace("b", Lyric.Syllabic.MIDDLE),
-                    carrier(Lyric.Extend.STOP), syllable("c", Lyric.Syllabic.END)),
-                StaffElementRun.ElementRange.single(THIRD),
-                List.of("a BEGIN NONE", "c END NONE")),
+                List.of("hel WORD_END", NO_LYRIC)),
             new LyricCase("a melisma that loses its syllable loses its extender and its carriers",
-                List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START),
-                    carrier(Lyric.Extend.CONTINUE), carrier(Lyric.Extend.STOP)),
+                List.of(syllable("la", SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.End.CONTINUES), carrier(Lyric.Carrier.End.STOPS)),
                 StaffElementRun.ElementRange.single(0),
                 List.of(NO_LYRIC, NO_LYRIC)),
             new LyricCase("a melisma that loses its close closes on the note before",
-                List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START),
-                    carrier(Lyric.Extend.CONTINUE), carrier(Lyric.Extend.STOP)),
+                List.of(syllable("la", SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.End.CONTINUES), carrier(Lyric.Carrier.End.STOPS)),
                 StaffElementRun.ElementRange.single(THIRD),
-                List.of("la SINGLE START", CARRIER + Lyric.Extend.STOP)),
+                List.of("la MELISMA", CARRIER + Lyric.Carrier.End.STOPS)),
             new LyricCase("a melisma that loses a note inside it keeps its close",
-                List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START),
-                    carrier(Lyric.Extend.CONTINUE), carrier(Lyric.Extend.STOP)),
+                List.of(syllable("la", SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.End.CONTINUES), carrier(Lyric.Carrier.End.STOPS)),
                 StaffElementRun.ElementRange.single(1),
-                List.of("la SINGLE START", CARRIER + Lyric.Extend.STOP)),
+                List.of("la MELISMA", CARRIER + Lyric.Carrier.End.STOPS)),
             new LyricCase("a melisma that loses every note under it is an ordinary syllable",
-                List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START),
-                    carrier(Lyric.Extend.CONTINUE), carrier(Lyric.Extend.STOP)),
+                List.of(syllable("la", SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.End.CONTINUES), carrier(Lyric.Carrier.End.STOPS)),
                 new StaffElementRun.ElementRange(1, THIRD),
-                List.of("la SINGLE NONE")),
+                List.of("la WORD_END")),
             new LyricCase("a rest in front of a deleted close does not leave the melisma open",
-                List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START), crotchetRest(),
-                    carrier(Lyric.Extend.STOP)),
+                List.of(syllable("la", SyllableEnd.MELISMA), crotchetRest(),
+                    carrier(Lyric.Carrier.End.STOPS)),
                 StaffElementRun.ElementRange.single(THIRD),
-                List.of("la SINGLE NONE", NO_LYRIC)),
+                List.of("la WORD_END", NO_LYRIC)),
             new LyricCase("a paired grace note deleted alone takes its syllable, and its host is left empty",
-                List.of(pairedGrace("la", Lyric.Syllabic.SINGLE), carrier(Lyric.Extend.STOP)),
+                List.of(pairedGrace("la"), carrier(Lyric.Carrier.End.STOPS)),
                 StaffElementRun.ElementRange.single(0),
-                List.of(NO_LYRIC)),
-            new LyricCase("a rest deleted after a melisma inside a word changes no lyric",
-                List.of(syllable("glo", Lyric.Syllabic.BEGIN, Lyric.Extend.START),
-                    carrier(Lyric.Extend.CONTINUE), carrier(Lyric.Extend.STOP), crotchetRest(),
-                    syllable("ri", Lyric.Syllabic.END)),
-                StaffElementRun.ElementRange.single(FOURTH),
-                List.of("glo BEGIN START", CARRIER + Lyric.Extend.CONTINUE, CARRIER + Lyric.Extend.STOP,
-                    "ri END NONE")),
-            new LyricCase("a melisma inside a word that loses a note under it stays inside the word",
-                List.of(syllable("glo", Lyric.Syllabic.BEGIN, Lyric.Extend.START),
-                    carrier(Lyric.Extend.CONTINUE), carrier(Lyric.Extend.STOP),
-                    syllable("ri", Lyric.Syllabic.END)),
-                StaffElementRun.ElementRange.single(1),
-                List.of("glo BEGIN START", CARRIER + Lyric.Extend.STOP, "ri END NONE")),
-            new LyricCase("a word that loses the syllable after its melisma ends on the melisma's syllable",
-                List.of(syllable("glo", Lyric.Syllabic.BEGIN, Lyric.Extend.START),
-                    carrier(Lyric.Extend.CONTINUE), carrier(Lyric.Extend.STOP),
-                    syllable("ri", Lyric.Syllabic.END)),
-                StaffElementRun.ElementRange.single(FOURTH),
-                List.of("glo SINGLE START", CARRIER + Lyric.Extend.CONTINUE, CARRIER + Lyric.Extend.STOP)),
-            new LyricCase("a rest deleted after a pair inside a word changes no lyric",
-                List.of(syllable("a", Lyric.Syllabic.BEGIN), pairedGrace("b", Lyric.Syllabic.MIDDLE),
-                    carrier(Lyric.Extend.STOP), crotchetRest(), syllable("c", Lyric.Syllabic.END)),
-                StaffElementRun.ElementRange.single(FOURTH),
-                List.of("a BEGIN NONE", "b MIDDLE START", CARRIER + Lyric.Extend.STOP, "c END NONE")));
+                List.of(NO_LYRIC)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -246,27 +211,27 @@ class LineDeletionTest extends UnitTest {
         return Stream.of(
             new LineDeletionCase("a word that ended on the line and one that began there each end at the gap",
                 List.of(
-                    List.of(syllable("hel", Lyric.Syllabic.BEGIN)),
-                    List.of(syllable("lo", Lyric.Syllabic.END), syllable("wor", Lyric.Syllabic.BEGIN)),
-                    List.of(syllable("ld", Lyric.Syllabic.END))),
-                List.of(List.of("hel SINGLE NONE"), List.of("ld SINGLE NONE"))),
+                    List.of(syllable("hel", SyllableEnd.CONTINUES)),
+                    List.of(syllable("lo", SyllableEnd.WORD_END), syllable("wor", SyllableEnd.CONTINUES)),
+                    List.of(syllable("ld", SyllableEnd.WORD_END))),
+                List.of(List.of("hel WORD_END"), List.of("ld WORD_END"))),
             new LineDeletionCase("a word that ran through the line stays one word across the gap",
                 List.of(
-                    List.of(syllable("a", Lyric.Syllabic.BEGIN)),
-                    List.of(syllable("b", Lyric.Syllabic.MIDDLE)),
-                    List.of(syllable("c", Lyric.Syllabic.END))),
-                List.of(List.of("a BEGIN NONE"), List.of("c END NONE"))),
+                    List.of(syllable("a", SyllableEnd.CONTINUES)),
+                    List.of(syllable("b", SyllableEnd.CONTINUES)),
+                    List.of(syllable("c", SyllableEnd.WORD_END))),
+                List.of(List.of("a CONTINUES"), List.of("c WORD_END"))),
             new LineDeletionCase("a melisma that lost only notes under its extender closes across the gap",
                 List.of(
-                    List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START)),
-                    List.of(carrier(Lyric.Extend.CONTINUE)),
-                    List.of(carrier(Lyric.Extend.STOP))),
-                List.of(List.of("la SINGLE START"), List.of(CARRIER + Lyric.Extend.STOP))),
+                    List.of(syllable("la", SyllableEnd.MELISMA)),
+                    List.of(carrier(Lyric.Carrier.End.CONTINUES)),
+                    List.of(carrier(Lyric.Carrier.End.STOPS))),
+                List.of(List.of("la MELISMA"), List.of(CARRIER + Lyric.Carrier.End.STOPS))),
             new LineDeletionCase("a melisma that lost its syllable leaves its notes with no lyric",
                 List.of(
                     List.of(crotchet()),
-                    List.of(syllable("la", Lyric.Syllabic.SINGLE, Lyric.Extend.START)),
-                    List.of(carrier(Lyric.Extend.STOP))),
+                    List.of(syllable("la", SyllableEnd.MELISMA)),
+                    List.of(carrier(Lyric.Carrier.End.STOPS))),
                 List.of(List.of(NO_LYRIC), List.of(NO_LYRIC)))
         );
     }

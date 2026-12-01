@@ -28,6 +28,8 @@ import org.slf4j.LoggerFactory;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
+import songscribe.dom.SyllableEnd;
+import songscribe.dom.SyllableText;
 
 /**
  * Populates per-note {@code Properties.lyrics} records from a legacy
@@ -55,29 +57,10 @@ public final class LegacyLyricsImporter {
         }
     }
 
-    private static Lyric.Syllabic deriveSyllabic(boolean inWord, boolean hasDelimiter) {
-        if (!inWord && hasDelimiter) {
-            return Lyric.Syllabic.BEGIN;
-        }
-
-        if (!inWord) {
-            return Lyric.Syllabic.SINGLE;
-        }
-
-        if (hasDelimiter) {
-            return Lyric.Syllabic.MIDDLE;
-        }
-
-        return Lyric.Syllabic.END;
-    }
-
     private static void importLine(Line line, String text) {
-        var inWord = false;
-
         // A leading "--" means the first word continues a compound from the previous line.
         if (text.startsWith(COMPOUND_WORD_MARKER)) {
             text = text.substring(COMPOUND_WORD_MARKER.length());
-            inWord = true;
         }
 
         var elementCount = line.effectiveElementCount();
@@ -131,11 +114,9 @@ public final class LegacyLyricsImporter {
 
             var word = text.substring(wordStart, i);
 
-            var extend = Lyric.Extend.NONE;
             var runStart = i;
 
             while (i < n && text.charAt(i) == '_') {
-                extend = Lyric.Extend.START;
                 i++;
             }
 
@@ -173,15 +154,22 @@ public final class LegacyLyricsImporter {
                 }
             }
 
-            var syllabic = deriveSyllabic(inWord, hasDelimiter);
-            inWord = hasDelimiter;
+            var syllableText = SyllableText.of(word);
 
-            if (word.isBlank()) {
+            if (syllableText == null) {
                 LOG.warn("Dropping blank lyric syllable in legacy lyrics block");
             } else {
-                line.getElement(elementIdx).putLyric(
-                    new Lyric.Syllable(Song.Script.LATIN, word, syllabic, compound,
-                        Lyric.Syllable.Melisma.of(extend)));
+                SyllableEnd end;
+
+                if (hasDelimiter) {
+                    end = compound ? SyllableEnd.CONTINUES_COMPOUND : SyllableEnd.CONTINUES;
+                } else if (extenderRun > 0) {
+                    end = SyllableEnd.MELISMA;
+                } else {
+                    end = SyllableEnd.WORD_END;
+                }
+
+                line.getElement(elementIdx).putLyric(new Lyric.Syllable(Song.Script.LATIN, syllableText, end));
             }
 
             elementIdx++;

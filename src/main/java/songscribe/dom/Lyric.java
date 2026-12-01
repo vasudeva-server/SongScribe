@@ -22,9 +22,6 @@ package songscribe.dom;
 
 import java.util.List;
 
-import songscribe.util.StringUtils;
-import songscribe.util.StringUtils.ShortA;
-
 /**
  * A per-note lyric: either a syllable, or a text-less carrier of a melisma.
  *
@@ -47,19 +44,11 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
 
     Song.Script script();
 
-    Extend extend();
-
-    static boolean syllabicContinues(Syllabic syllabic) {
-        return syllabic == Syllabic.BEGIN || syllabic == Syllabic.MIDDLE;
-    }
-
-    static boolean isCarrier(Extend extend) {
-        return extend == Extend.STOP || extend == Extend.CONTINUE;
-    }
+    boolean sustainsMelisma();
 
     /**
-     * Only meaningful for a syllable that continues into the next ({@link #syllabicContinues});
-     * callers guard on that before applying it.
+     * Only meaningful for a syllable that continues its word; callers apply it only to such a
+     * syllable.
      */
     static StrippedText stripCompoundMarker(String text) {
         for (var marker : COMPOUND_WORD_MARKERS) {
@@ -71,70 +60,30 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
         return new StrippedText(text, false);
     }
 
-    record Syllable(Song.Script script, String text, Syllabic syllabic, boolean compound,
-            Melisma melisma) implements Lyric {
-
-        public Syllable {
-            text = StringUtils.processText(text, ShortA.STRIP);
-
-            if (text.isBlank()) {
-                throw new IllegalArgumentException("syllable requires non-blank text");
-            }
-
-            if (compound && !syllabicContinues(syllabic)) {
-                throw new IllegalArgumentException(
-                    "compound syllable requires syllabic BEGIN or MIDDLE, got " + syllabic);
-            }
-        }
+    record Syllable(Song.Script script, SyllableText text, SyllableEnd end) implements Lyric {
 
         @Override
-        public Extend extend() {
-            return switch (melisma) {
-                case STARTS -> Extend.START;
-                case NONE -> Extend.NONE;
-            };
+        public boolean sustainsMelisma() {
+            return end == SyllableEnd.MELISMA;
         }
 
-        public Syllable withMelisma(Melisma melisma) {
-            return this.melisma == melisma ? this : new Syllable(script, text, syllabic, compound, melisma);
-        }
-
-        public enum Melisma {
-            NONE, STARTS;
-
-            /**
-             * {@code extend} is not a carrier extend.
-             */
-            public static Melisma of(Extend extend) {
-                return extend == Extend.START ? STARTS : NONE;
-            }
+        public Syllable withEnd(SyllableEnd end) {
+            return this.end == end ? this : new Syllable(script, text, end);
         }
     }
 
     record Carrier(Song.Script script, End end) implements Lyric {
 
         @Override
-        public Extend extend() {
-            return switch (end) {
-                case STOPS -> Extend.STOP;
-                case CONTINUES -> Extend.CONTINUE;
-            };
+        public boolean sustainsMelisma() {
+            return end == End.CONTINUES;
         }
 
         public Carrier withEnd(End end) {
             return this.end == end ? this : new Carrier(script, end);
         }
 
-        public enum End {
-            CONTINUES, STOPS;
-
-            /**
-             * {@code extend} is a carrier extend.
-             */
-            public static End of(Extend extend) {
-                return extend == Extend.STOP ? STOPS : CONTINUES;
-            }
-        }
+        public enum End { CONTINUES, STOPS }
     }
 
     record StrippedText(String text, boolean hadMarker) {}

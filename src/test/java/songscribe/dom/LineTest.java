@@ -38,6 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static songscribe.dom.LyricNotes.syllabicAt;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -167,18 +169,12 @@ class LineTest extends UnitTest {
     @MethodSource("insertedRunCases")
     void testTheSuccessorsSyllabicChainBreaksOnlyForARunHoldingASyllableSlot(InsertedRunCase testCase) {
         var line = detachedLine();
-        line.addElement(crotchet());
-
-        var successor = crotchet();
-        successor.putLyric(new Lyric.Syllable(Song.Script.LATIN, SYLLABLE, Lyric.Syllabic.MIDDLE, false, Lyric.Syllable.Melisma.NONE));
-        line.addElement(successor);
+        line.addElement(syllable(SYLLABLE, SyllableEnd.CONTINUES));
+        line.addElement(syllable(SYLLABLE, SyllableEnd.CONTINUES));
 
         insertRun(line, testCase.run());
 
-        var successorLyric = successor.getLyricForScript(Song.Script.LATIN);
-
-        assertThat(successorLyric).isInstanceOfSatisfying(Lyric.Syllable.class,
-            syllable -> assertThat(syllable.syllabic()).isEqualTo(testCase.expectedSyllabic()));
+        assertThat(syllabicAt(line, RUN_INDEX + testCase.run().size())).isEqualTo(testCase.expectedSyllabic());
     }
 
     /**

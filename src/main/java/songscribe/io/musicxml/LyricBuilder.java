@@ -19,6 +19,8 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.Map;
+
 import org.audiveris.proxymusic.Extend;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.ObjectFactory;
@@ -26,7 +28,10 @@ import org.audiveris.proxymusic.StartStopContinue;
 import org.audiveris.proxymusic.Syllabic;
 
 import songscribe.dom.Lyric;
+import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.SyllabicSequence;
+import songscribe.error.RuntimeError;
 import songscribe.io.LyricNumbers;
 
 /**
@@ -39,7 +44,16 @@ final class LyricBuilder {
 
     private LyricBuilder() {}
 
-    static void addLyrics(BuildContext context, StaffElement element, Note pmNote) {
+    /**
+     * @param syllabics the syllabic of each syllable on {@code element}, from
+     *                  {@link SyllabicSequence#advance}
+     */
+    static void addLyrics(
+        BuildContext context,
+        StaffElement element,
+        Note pmNote,
+        Map<Song.Script, Lyric.Syllabic> syllabics
+    ) {
         var lyrics = element.getLyrics();
 
         if (lyrics.isEmpty()) {
@@ -49,36 +63,41 @@ final class LyricBuilder {
         var factory = context.factory();
 
         for (var lyric : lyrics) {
-            var extend = lyric.extend();
             var pmLyric = factory.createLyric();
             pmLyric.setNumber(Integer.toString(LyricNumbers.number(lyric.script())));
 
-            if (!(lyric instanceof Lyric.Syllable syllable)) {
+            if (lyric instanceof Lyric.Carrier carrier) {
                 // A carrier has no text of its own: the <extend> is the whole element.
-                pmLyric.setExtend(buildExtend(factory, extend));
-            } else {
+                pmLyric.setExtend(buildExtend(factory, SyllabicMapping.forCarrierEnd(carrier.end())));
+            } else if (lyric instanceof Lyric.Syllable syllable) {
                 // ORDER IS LOAD-BEARING, AND NOTHING BUT THE SCHEMA CHECK ENFORCES IT.
                 // getElisionAndSyllabicAndText() is a heterogeneous List<Object> whose
                 // @XmlElements annotation admits Elision, Syllabic and TextElementData, and
                 // JAXB marshals it in list order. Adding the text first produces
                 // <text/><syllabic/>, which JAXB writes without complaint and our own
                 // unmarshal reads straight back into the same object graph — so no
-                // round-trip test can see it. Only MusicXmlSchemaValidator does:
-                // "Element 'syllabic': This element is not expected."
+                // round-trip test can see it. Only validation against the MusicXML schema
+                // does: "Element 'syllabic': This element is not expected."
+                var syllabic = syllabics.get(syllable.script());
+
+                if (syllabic == null) {
+                    throw RuntimeError.exit("No syllabic for the " + syllable.script() + " syllable");
+                }
+
                 var choiceList = pmLyric.getElisionAndSyllabicAndText();
-                choiceList.add(Syllabic.fromValue(SyllabicMapping.forSyllabic(syllable.syllabic())));
+                choiceList.add(Syllabic.fromValue(SyllabicMapping.forSyllabic(syllabic)));
 
                 var pmText = factory.createTextElementData();
                 pmText.setValue(syllableText(syllable));
                 choiceList.add(pmText);
 
-                if (extend == Lyric.Extend.START) {
+                if (syllable.end().startsMelisma()) {
                     // A melisma START rides on the text-bearing syllable it starts from.
                     // <extend> is not a member of the choice list above: XJC collapsed the
                     // schema's two positionally equivalent extend occurrences into one typed
                     // property, so start, stop and continue all go through setExtend, and
                     // JAXB places the element after <text> on its own.
-                    pmLyric.setExtend(buildExtend(factory, Lyric.Extend.START));
+                    pmLyric.setExtend(buildExtend(factory, StartStopContinue.START));
                 }
             }
 
@@ -86,16 +105,16 @@ final class LyricBuilder {
         }
     }
 
-    private static Extend buildExtend(ObjectFactory factory, Lyric.Extend extend) {
+    private static Extend buildExtend(ObjectFactory factory, StartStopContinue type) {
         var pmExtend = factory.createExtend();
-        pmExtend.setType(SyllabicMapping.forExtend(extend));
+        pmExtend.setType(type);
 
         return pmExtend;
     }
 
     private static String syllableText(Lyric.Syllable syllable) {
-        var text = syllable.text();
+        var text = syllable.text().value();
 
-        return syllable.compound() ? text + Lyric.COMPOUND_WORD_MARKER : text;
+        return syllable.end().isCompound() ? text + Lyric.COMPOUND_WORD_MARKER : text;
     }
 }

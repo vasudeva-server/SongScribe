@@ -66,6 +66,7 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.LyricAt;
 import songscribe.dom.LyricChain;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricRun;
@@ -160,18 +161,27 @@ public final class LyricEditor extends MyJTextField {
      * Stand-in the editor opens with on an element that plays a role in a neighboring syllable.
      * Never text: while intact the editor commits as if empty (see {@link #commitText()}).
      */
-    private enum Placeholder {
-        HYPHEN(LyricEditor.HYPHEN_TEXT),
-        MELISMA(LyricEditor.UNDERSCORE_TEXT);
+    private sealed interface Placeholder {
+        String text();
 
-        private final String text;
-
-        Placeholder(String text) {
-            this.text = text;
+        /**
+         * The stand-in for an element inside a hyphen chain, holding the syllable the chain runs from.
+         */
+        record Hyphen(LyricAt<Line, Lyric.Syllable> predecessor) implements Placeholder {
+            @Override
+            public String text() {
+                return HYPHEN_TEXT;
+            }
         }
 
-        String text() {
-            return text;
+        /**
+         * The stand-in for a melisma carrier.
+         */
+        record Melisma() implements Placeholder {
+            @Override
+            public String text() {
+                return UNDERSCORE_TEXT;
+            }
         }
     }
 
@@ -267,9 +277,7 @@ public final class LyricEditor extends MyJTextField {
         lyricChain = line.lyricChain(activeScript);
 
         var openingLyric = element.getLyricForScript(activeScript);
-        var openingExtend = openingLyric != null ? openingLyric.extend() : null;
-        openedAsExtender = openingExtend == Lyric.Extend.CONTINUE
-            || openingExtend == Lyric.Extend.STOP;
+        openedAsExtender = openingLyric instanceof Lyric.Carrier;
 
         lineComponent = score.requireLineComponent(line);
 
@@ -282,13 +290,11 @@ public final class LyricEditor extends MyJTextField {
 
         installKeyBindings();
 
-        var existingText = openingLyric instanceof Lyric.Syllable openingSyllable ? openingSyllable.text() : null;
-
-        if (existingText != null && !existingText.isBlank()) {
+        if (openingLyric instanceof Lyric.Syllable openingSyllable) {
             // selectAll() leaves the caret at the end of the text (mark at 0, dot at length),
             // which gives "fully selected with caret at end" — no follow-up setCaretPosition
             // needed (and using one would collapse the selection).
-            setText(existingText);
+            setText(openingSyllable.text().value());
             selectAll();
         } else {
             placeholder = derivePlaceholder();
@@ -336,7 +342,32 @@ public final class LyricEditor extends MyJTextField {
         fontMetrics = getFontMetrics(zoomedFont);
     }
 
-    private record CommitSpec(SyllableEnd syllableEnd, Lyric.Extend extend) {}
+    /**
+     * The shape of a commit without its text.
+     */
+    private sealed interface CommitSpec {
+        LyricWrite write(String text);
+
+        /**
+         * A commit that keeps the element a text-less carrier with the given end.
+         */
+        record Carrier(Lyric.Carrier.End end) implements CommitSpec {
+            @Override
+            public LyricWrite write(String text) {
+                return new LyricWrite.Carrier(end);
+            }
+        }
+
+        /**
+         * A commit of a syllable with the given end, which erases the lyric when the text is blank.
+         */
+        record Syllable(SyllableEnd end) implements CommitSpec {
+            @Override
+            public LyricWrite write(String text) {
+                return LyricWrite.syllable(text, end);
+            }
+        }
+    }
 
     /**
      * Scopes the text-view customization to this overlay, not the global look-and-feel.
@@ -466,7 +497,7 @@ public final class LyricEditor extends MyJTextField {
             focused = false;
             var commitSpec = neutralCommitSpec();
 
-            if (!ensureLyricFits(commitSpec.syllableEnd(), commitSpec.extend())) {
+            if (!ensureLyricFits(commitSpec)) {
                 // Keep the editor open and focused so the user can shorten the too-long lyric.
                 focused = true;
                 requestFocusInWindow();
@@ -474,7 +505,7 @@ public final class LyricEditor extends MyJTextField {
             }
 
             line.getSong().withModification(commitOpName(), () -> {
-                commitInner(commitSpec.syllableEnd(), commitSpec.extend());
+                commitInner(commitSpec);
                 applyDismissAdjustment();
             });
             dismiss(false);
@@ -655,13 +686,13 @@ public final class LyricEditor extends MyJTextField {
             logState("key ENTER");
             var commitSpec = neutralCommitSpec();
 
-            if (!ensureLyricFits(commitSpec.syllableEnd(), commitSpec.extend())) {
+            if (!ensureLyricFits(commitSpec)) {
                 // Keep the editor open (it retains focus) so the user can shorten the lyric.
                 return;
             }
 
             line.getSong().withModification(commitOpName(), () -> {
-                commitInner(commitSpec.syllableEnd(), commitSpec.extend());
+                commitInner(commitSpec);
                 applyDismissAdjustment();
             });
             dismiss(true);
@@ -766,15 +797,19 @@ public final class LyricEditor extends MyJTextField {
      * Same-text and empty-on-empty commits emit no mutations.
      */
     public void commit() {
-        commit(SyllableEnd.WORD_END, Lyric.Extend.NONE);
+        commit(plainWordFinal());
     }
 
-    private void commit(SyllableEnd syllableEnd, Lyric.Extend extend) {
-        if (!ensureLyricFits(syllableEnd, extend)) {
+    private void commit(CommitSpec commitSpec) {
+        if (!ensureLyricFits(commitSpec)) {
             return;
         }
 
-        line.getSong().withModification(commitOpName(), () -> commitInner(syllableEnd, extend));
+        line.getSong().withModification(commitOpName(), () -> commitInner(commitSpec));
+    }
+
+    public void cancel() {
+        dismiss(true);
     }
 
     /**
@@ -782,18 +817,16 @@ public final class LyricEditor extends MyJTextField {
      * a fitting line into one that overflows the staff. An already-overflowing line is never
      * blocked, nor is a commit that erases the syllable.
      */
-    private boolean ensureLyricFits(SyllableEnd syllableEnd, Lyric.Extend extend) {
+    private boolean ensureLyricFits(CommitSpec commitSpec) {
         if (showingLyricFitAlert) {
             // The alert's focus-steal re-entered this check; refuse without stacking a second alert.
             return false;
         }
 
         var text = commitText();
-        var write = new LyricWrite(text, extend, syllableEnd);
 
-        if (write.erases()) {
-            // No syllable to probe: a syllable cannot have blank text.
-            trace("fit check: the commit writes no syllable, allowing it");
+        if (!(commitSpec.write(text) instanceof LyricWrite.Stored stored)) {
+            trace("fit check: the commit erases the lyric, allowing it");
             return true;
         }
 
@@ -801,14 +834,7 @@ public final class LyricEditor extends MyJTextField {
         var marginSs = line.getSong().getLineWidthSs().value();
 
         var index = line.getElementIndex(element);
-        Lyric candidate;
-
-        if (write.isCarrier()) {
-            candidate = new Lyric.Carrier(activeScript, Lyric.Carrier.End.of(extend));
-        } else {
-            candidate = new Lyric.Syllable(activeScript, text, deriveProbeSyllabic(write),
-                write.compound(), Lyric.Syllable.Melisma.of(extend));
-        }
+        var candidate = stored.lyric(activeScript);
 
         // Probe the candidate first: it accepts almost every real edit, and returning here spares the
         // already-overflowing check below its own full rebuild-and-solve of the line.
@@ -834,24 +860,14 @@ public final class LyricEditor extends MyJTextField {
     }
 
     /**
-     * The probe syllabic only needs the correct continues-status: that is the sole part of the
-     * committed syllabic that affects horizontal spacing (see LyricEditFitCalculator).
-     */
-    private static Lyric.Syllabic deriveProbeSyllabic(LyricWrite write) {
-        if (write.continuesIntoNext()) {
-            return Lyric.Syllabic.BEGIN;
-        }
-
-        return Lyric.Syllabic.SINGLE;
-    }
-
-    /**
      * Evaluate before opening the modification bracket: the op-name is captured at the depth
      * 0->1 transition only.
      */
     private String commitOpName() {
         var existingLyric = element.getLyricForScript(activeScript);
-        var beforeText = existingLyric instanceof Lyric.Syllable existingSyllable ? existingSyllable.text() : "";
+        var beforeText = existingLyric instanceof Lyric.Syllable existingSyllable
+            ? existingSyllable.text().value()
+            : "";
         return OpNames.lyricLabel(beforeText, commitText());
     }
 
@@ -905,24 +921,22 @@ public final class LyricEditor extends MyJTextField {
      */
     private @Nullable Placeholder derivePlaceholder() {
         if (openedAsExtender) {
-            return Placeholder.MELISMA;
+            return new Placeholder.Melisma();
         }
 
-        return lyricChain.isInsideHyphenChain(line.getElementIndex(element))
-            ? Placeholder.HYPHEN
-            : null;
+        var predecessor = lyricChain.hyphenChainPredecessor(line.getElementIndex(element));
+        return predecessor == null ? null : new Placeholder.Hyphen(predecessor);
     }
 
     /**
      * Assumes an open modification bracket. Same-state and empty-on-empty commits emit no
      * mutations.
      */
-    private void commitInner(SyllableEnd syllableEnd, Lyric.Extend extend) {
-        var text = commitText();
+    private void commitInner(CommitSpec commitSpec) {
         var existingLyric = element.getLyricForScript(activeScript);
 
         if (LogUtils.isTracingLyrics(LOG)) {
-            logState("commit " + syllableEnd + '/' + extend);
+            logState("commit " + commitSpec);
         }
 
         // The user cleared the placeholder rather than replacing it, so this element gives up
@@ -939,30 +953,22 @@ public final class LyricEditor extends MyJTextField {
             var currentIndex = line.getElementIndex(element);
 
             switch (openingRole) {
-                case HYPHEN -> lyricChain.breakHyphenChain(currentIndex);
-                case MELISMA -> lyricChain.breakMelismaChain(currentIndex);
+                case Placeholder.Hyphen hyphen -> lyricChain.breakHyphenChain(hyphen.predecessor());
+                case Placeholder.Melisma _ -> lyricChain.breakMelismaChain(currentIndex);
             }
 
             return;
         }
 
-        var existingSyllable = existingLyric instanceof Lyric.Syllable syllable ? syllable : null;
-        var existingText = existingSyllable != null ? existingSyllable.text() : "";
-        var write = new LyricWrite(text, extend, syllableEnd);
-        var existingContinues = existingSyllable != null
-            && Lyric.syllabicContinues(existingSyllable.syllabic());
-        var existingCompound = existingSyllable != null && existingSyllable.compound();
+        var write = commitSpec.write(commitText());
+        var newLyric = write instanceof LyricWrite.Stored stored ? stored.lyric(activeScript) : null;
 
-        if (text.equals(existingText)
-                && existingLyric != null
-                && existingLyric.extend() == extend
-                && existingContinues == write.continuesIntoNext()
-                && existingCompound == write.compound()) {
+        if (newLyric != null && newLyric.equals(existingLyric)) {
             trace("commit: no-op, the stored lyric already matches");
             return;
         }
 
-        if (text.isEmpty() && existingLyric == null) {
+        if (newLyric == null && existingLyric == null) {
             trace("commit: no-op, nothing typed on an element with no lyric");
             return;
         }
@@ -972,11 +978,10 @@ public final class LyricEditor extends MyJTextField {
         // This commit stops the element sustaining a melisma, so the carriers it fed are now
         // orphaned. Clear them before the write below, so the boundary fix that follows sees
         // the first real syllable ahead rather than a carrier that is about to disappear.
-        if (LyricChain.sustainsMelisma(
-                existingLyric != null ? existingLyric.extend() : Lyric.Extend.NONE)
-                && !LyricChain.sustainsMelisma(extend)) {
-            trace("commit: melisma dropped ({} -> {}), clearing the carriers it fed",
-                existingLyric != null ? existingLyric.extend() : null, extend);
+        if (existingLyric != null
+                && existingLyric.sustainsMelisma()
+                && (newLyric == null || !newLyric.sustainsMelisma())) {
+            trace("commit: melisma dropped ({} -> {}), clearing the carriers it fed", existingLyric, newLyric);
             lyricChain.clearForwardCarriers(index);
         }
 
@@ -997,28 +1002,26 @@ public final class LyricEditor extends MyJTextField {
      * The commit and the dismiss adjustment produce one
      * {@link songscribe.message.notification.SongDidChangeNotification}.
      */
-    private void advance(SyllableEnd syllableEnd, Lyric.Extend extend) {
-        advanceTo(syllableEnd, extend, findNextEligible());
+    private void advance(CommitSpec commitSpec) {
+        advanceTo(commitSpec, findNextEligible());
     }
 
     public void advance() {
-        var commitSpec = neutralCommitSpec();
-        advance(commitSpec.syllableEnd(), commitSpec.extend());
+        advance(neutralCommitSpec());
     }
 
     public void retreat() {
-        var commitSpec = neutralCommitSpec();
-        advanceTo(commitSpec.syllableEnd(), commitSpec.extend(), findPreviousEligible());
+        advanceTo(neutralCommitSpec(), findPreviousEligible());
     }
 
-    private void advanceTo(SyllableEnd syllableEnd, Lyric.Extend extend, @Nullable LyricPosition<Line> target) {
-        if (!ensureLyricFits(syllableEnd, extend)) {
+    private void advanceTo(CommitSpec commitSpec, @Nullable LyricPosition<Line> target) {
+        if (!ensureLyricFits(commitSpec)) {
             trace("advance: refused, the lyric does not fit");
             return;
         }
 
         line.getSong().withModification(commitOpName(), () -> {
-            commitInner(syllableEnd, extend);
+            commitInner(commitSpec);
             applyDismissAdjustment();
         });
         openOrDismiss(target);
@@ -1028,7 +1031,9 @@ public final class LyricEditor extends MyJTextField {
      * Not called inside an open modification bracket; it opens its own.
      */
     private void breakChainCommitAndAdvance(SyllableEnd syllableEnd, @Nullable LyricPosition<Line> target) {
-        if (!ensureLyricFits(syllableEnd, Lyric.Extend.NONE)) {
+        var commitSpec = new CommitSpec.Syllable(syllableEnd);
+
+        if (!ensureLyricFits(commitSpec)) {
             trace("breakChainCommitAndAdvance: refused, the lyric does not fit");
             return;
         }
@@ -1037,7 +1042,7 @@ public final class LyricEditor extends MyJTextField {
         line.getSong().withModification(commitOpName(), () -> {
             lyricChain.breakChainAtCurrentElement(currentIndex);
             suppressDismissAdjustment = true;
-            commitInner(syllableEnd, Lyric.Extend.NONE);
+            commitInner(commitSpec);
             applyDismissAdjustment();
         });
         openOrDismiss(target);
@@ -1045,8 +1050,8 @@ public final class LyricEditor extends MyJTextField {
 
     /**
      * A neutral commit (Tab, Shift-Tab, Enter, focus loss, a click elsewhere) leaves the stored
-     * syllabic, compound and extend state alone, edited or not: editing a syllable and pressing
-     * Tab must not break its hyphen to the next syllable.
+     * syllable end or carrier end alone, edited or not: editing a syllable and pressing Tab must
+     * not break its hyphen to the next syllable.
      */
     private CommitSpec neutralCommitSpec() {
         var lyric = element.getLyricForScript(activeScript);
@@ -1057,38 +1062,34 @@ public final class LyricEditor extends MyJTextField {
         }
 
         var text = commitText();
-        var extend = lyric.extend();
 
-        if (!(lyric instanceof Lyric.Syllable syllable)) {
-            // A carrier holds no text of its own, so it survives only while the element is
-            // still empty; text typed over it makes the element a syllable in its own right.
-            if (text.isEmpty()) {
-                trace("neutralCommitSpec: keeping the {} carrier", extend);
-                return new CommitSpec(SyllableEnd.WORD_END, extend);
+        return switch (lyric) {
+            case Lyric.Carrier carrier -> {
+                // A carrier holds no text of its own, so it survives only while the element is
+                // still empty; text typed over it makes the element a syllable in its own right.
+                if (text.isEmpty()) {
+                    trace("neutralCommitSpec: keeping the {} carrier", carrier.end());
+                    yield new CommitSpec.Carrier(carrier.end());
+                }
+
+                trace("neutralCommitSpec: text typed over a {} carrier, committing a plain syllable",
+                    carrier.end());
+                yield plainWordFinal();
             }
+            case Lyric.Syllable syllable -> {
+                if (text.isEmpty()) {
+                    trace("neutralCommitSpec: the syllable's text was emptied, no shape left to keep");
+                    yield plainWordFinal();
+                }
 
-            trace("neutralCommitSpec: text typed over a {} carrier, committing a plain syllable", extend);
-            return plainWordFinal();
-        }
-
-        if (text.isEmpty()) {
-            trace("neutralCommitSpec: the syllable's text was emptied, no shape left to keep");
-            return plainWordFinal();
-        }
-
-        var syllableEnd = switch (syllable.syllabic()) {
-            case BEGIN, MIDDLE -> syllable.compound()
-                ? SyllableEnd.CONTINUES_COMPOUND
-                : SyllableEnd.CONTINUES;
-            case SINGLE, END -> SyllableEnd.WORD_END;
+                trace("neutralCommitSpec: keeping {}", syllable.end());
+                yield new CommitSpec.Syllable(syllable.end());
+            }
         };
-
-        trace("neutralCommitSpec: keeping {}/{}", syllableEnd, extend);
-        return new CommitSpec(syllableEnd, extend);
     }
 
     private static CommitSpec plainWordFinal() {
-        return new CommitSpec(SyllableEnd.WORD_END, Lyric.Extend.NONE);
+        return new CommitSpec.Syllable(SyllableEnd.WORD_END);
     }
 
     private void openOrDismiss(@Nullable LyricPosition<Line> target) {
@@ -1166,7 +1167,7 @@ public final class LyricEditor extends MyJTextField {
             }
 
             trace("hyphen: committing syllable as word-continuing, advancing to {}", describe(next));
-            advanceTo(SyllableEnd.CONTINUES, Lyric.Extend.NONE, next);
+            advanceTo(new CommitSpec.Syllable(SyllableEnd.CONTINUES), next);
             return;
         }
 
@@ -1185,8 +1186,8 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        if (!(lyricAt(back) instanceof Lyric.Syllable backSyllable)
-                || !Lyric.syllabicContinues(backSyllable.syllabic())) {
+        if (!(back.lyric() instanceof Lyric.Syllable backSyllable)
+                || !backSyllable.end().continuesWord()) {
             reject("lone hyphen after a carrier or a word-final syllable");
             return;
         }
@@ -1226,7 +1227,7 @@ public final class LyricEditor extends MyJTextField {
         }
 
         trace("compound: committing syllable as compound, advancing to {}", describe(next));
-        advanceTo(SyllableEnd.CONTINUES_COMPOUND, Lyric.Extend.NONE, next);
+        advanceTo(new CommitSpec.Syllable(SyllableEnd.CONTINUES_COMPOUND), next);
     }
 
     private void handleUnderscore() {
@@ -1249,12 +1250,14 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        var next = nextSyllableSlot();
+        var stretch = lyricChain.forwardStretch(position());
 
-        if (next == null) {
+        if (stretch == null) {
             reject("underscore with no element to carry the melisma");
             return;
         }
+
+        var next = stretch.next();
 
         if (lyricAt(next) instanceof Lyric.Syllable) {
             reject(() -> "underscore blocked: element " + describe(next) + " already has a syllable");
@@ -1262,7 +1265,7 @@ public final class LyricEditor extends MyJTextField {
         }
 
         trace("underscore: starting a melisma, carrier at {}", describe(next));
-        startMelismaOnNextElement(next);
+        startMelismaOnNextElement(stretch);
     }
 
     private boolean isEntireTextSelected() {
@@ -1273,24 +1276,27 @@ public final class LyricEditor extends MyJTextField {
         extendChainBackward("no preceding lyric for this element to carry a melisma from");
     }
 
-    private void startMelismaOnNextElement(LyricPosition<Line> next) {
-        if (!ensureLyricFits(SyllableEnd.WORD_END, Lyric.Extend.START)) {
+    private void startMelismaOnNextElement(LyricChain.ForwardStretch<Line> stretch) {
+        var commitSpec = new CommitSpec.Syllable(SyllableEnd.MELISMA);
+
+        if (!ensureLyricFits(commitSpec)) {
             return;
         }
 
-        var current = position();
+        var currentIndex = line.getElementIndex(element);
+        var next = stretch.next();
 
         line.getSong().withModification(commitOpName(), () -> {
             if (openedAsExtender) {
                 // Text typed over a carrier: end the chain that ran through this element
                 // before starting a new one from it.
-                lyricChain.breakChainAtCurrentElement(current.index());
+                lyricChain.breakChainAtCurrentElement(currentIndex);
                 suppressDismissAdjustment = true;
             }
 
-            commitInner(SyllableEnd.WORD_END, Lyric.Extend.START);
+            commitInner(commitSpec);
             applyDismissAdjustment();
-            lyricChain.markMelismaCarrierRun(current, next);
+            lyricChain.markMelismaCarrierRun(stretch);
         });
 
         // This element now holds a melisma-starting syllable, whatever role it opened with, so
@@ -1305,22 +1311,14 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void extendChainBackward(String noPredecessorReason) {
-        var back = lyricChain.previousLyricBearing(line.getElementIndex(element));
+        var stretch = lyricChain.backwardStretch(position());
 
-        if (back == null) {
+        if (stretch == null) {
             reject(noPredecessorReason);
             return;
         }
 
-        extendChainBackward(back);
-    }
-
-    /**
-     * @param back the nearest position before this editor's element that holds a lyric in the
-     *     script, with no repeat between the two
-     */
-    private void extendChainBackward(LyricPosition<Line> back) {
-        line.getSong().withModification(() -> lyricChain.buildBackwardChain(position(), back));
+        line.getSong().withModification(() -> lyricChain.buildBackwardChain(stretch));
 
         // This element is now the chain's carrier, whatever role it opened with, so the
         // commit that follows must not end that role on its way out. Clearing the field is
@@ -1345,7 +1343,7 @@ public final class LyricEditor extends MyJTextField {
         logState("commitAndDismiss");
         var commitSpec = neutralCommitSpec();
 
-        if (!ensureLyricFits(commitSpec.syllableEnd(), commitSpec.extend())) {
+        if (!ensureLyricFits(commitSpec)) {
             // Keep the editor open and focused; re-arm the outside-click listener (the caller
             // removed it) so a later click can dismiss the editor once the lyric fits.
             focused = true;
@@ -1355,7 +1353,7 @@ public final class LyricEditor extends MyJTextField {
         }
 
         line.getSong().withModification(commitOpName(), () -> {
-            commitInner(commitSpec.syllableEnd(), commitSpec.extend());
+            commitInner(commitSpec);
             applyDismissAdjustment();
         });
         dismiss(true);

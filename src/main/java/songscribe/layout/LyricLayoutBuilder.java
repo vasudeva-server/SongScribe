@@ -27,12 +27,13 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.GracePairLyrics;
 import songscribe.dom.Lyric;
-import songscribe.dom.LyricRun;
 import songscribe.dom.LyricRun.PairMelisma;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.SyllableEnd;
 import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
 
 /**
@@ -160,14 +161,14 @@ public final class LyricLayoutBuilder {
             var element = column.getElement();
 
             var lyric = column.getLyric();
-            var extend = lyric != null ? lyric.extend() : null;
+            var stopsMelisma = lyric instanceof Lyric.Carrier carrier && carrier.end() == Lyric.Carrier.End.STOPS;
 
             // The host of a paired grace note never carries a syllable of its own, so it emits no
             // lyric box. A STOP carrier on it closes the automatic melisma that the grace started,
             // ending past the host's notehead like any other STOP; anything else passes through so
             // hyphens and extenders originating from the grace reach the next lyric-bearing element.
             if (isHostOfPairedGraceColumn(columns, columnIndex)) {
-                if (extend == Lyric.Extend.STOP) {
+                if (stopsMelisma) {
                     state.closeGraceHostExtender(
                         connectors, activeScript, column.getNoteheadRightEdgeXSs(), columnIndex);
                 }
@@ -181,7 +182,7 @@ public final class LyricLayoutBuilder {
                 // standing in it. The one thing it can do to an active extender is close it with
                 // a STOP carrier, which ends past the rest's notehead-equivalent right edge on
                 // the LilyPond LyricExtender minimum-length rule (see MIN_MELISMA_LENGTH_SS).
-                if (extend == Lyric.Extend.STOP) {
+                if (stopsMelisma) {
                     state.closeExtenderPastHead(connectors, activeScript, column.getNoteheadRightEdgeXSs());
                 }
 
@@ -207,14 +208,14 @@ public final class LyricLayoutBuilder {
             }
 
             if (!(lyric instanceof Lyric.Syllable syllable)) {
-                if (extend == Lyric.Extend.STOP) {
+                if (stopsMelisma) {
                     state.closeExtenderPastHead(connectors, activeScript, column.getNoteheadRightEdgeXSs());
                 }
 
                 continue;
             }
 
-            var text = syllable.text();
+            var text = syllable.text().value();
             // ElementColumnBuilder measured this syllable's width when it resolved the lyric above;
             // reuse the cached value to avoid a redundant TextLayout allocation per layout pass.
             var widthSs = column.getSyllableWidthSs();
@@ -227,7 +228,7 @@ public final class LyricLayoutBuilder {
                     widthSs,
                     column.getSyllableFirstGraphemeWidthSs(),
                     graceUnionWidthSs,
-                    LyricRun.pairMelisma(lyric, hostLyric))));
+                    new GracePairLyrics(lyric, hostLyric).pairMelisma())));
             var box = new LyricBoxLayout(boxXSs, widthSs, activeScript, text);
             boxesByElement.computeIfAbsent(element, e -> new ArrayList<>()).add(box);
 
@@ -246,7 +247,7 @@ public final class LyricLayoutBuilder {
             state.closeExtender(connectors, activeScript, boxXSs);
 
             var syllableEndXSs = boxXSs + widthSs;
-            var opensHyphen = Lyric.syllabicContinues(syllable.syllabic());
+            var opensHyphen = syllable.end().continuesWord();
 
             if (opensHyphen) {
                 state.pendingHyphen = new PendingHyphen(syllableEndXSs, columnIndex);
@@ -411,12 +412,9 @@ public final class LyricLayoutBuilder {
         return columns.get(index).getElement().canBearSyllable(predecessor);
     }
 
-    /**
-     * Whether {@code syllable} starts an extender: it opens a melisma and no hyphen, because a
-     * syllable that opens both draws only the hyphen.
-     */
+    /** Whether {@code syllable} starts an extender: it opens a melisma. */
     static boolean opensExtender(Lyric.Syllable syllable) {
-        return syllable.extend() == Lyric.Extend.START && !Lyric.syllabicContinues(syllable.syllabic());
+        return syllable.end() == SyllableEnd.MELISMA;
     }
 
     /**

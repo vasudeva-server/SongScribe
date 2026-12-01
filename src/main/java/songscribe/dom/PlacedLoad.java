@@ -33,10 +33,10 @@ record PlacedLoad(Song song) {
     /**
      * The terminal stage runs after the placements, so a span on a final barline it removes, or
      * on a last element it replaces, is judged by the span sweep and reported. The grace-host
-     * melisma repair and then the ending of the chains at a repeat precede the syllabic backfill,
-     * which reads the syllabic chain in element order. The breath-mark stage precedes the leading-bar stage, because a breath mark that
-     * stands first is removed and can leave a barline first. The final accidental stamp is last,
-     * because every removal changes what the chain walk reads.
+     * melisma repair and then the ending of the chains at a repeat come first. The breath-mark
+     * stage precedes the leading-bar stage, because a breath mark that stands first is removed and
+     * can leave a barline first. The final accidental stamp is last, because every removal changes
+     * what the chain walk reads.
      */
     void repair() {
         TerminalLoadPass.run(song);
@@ -44,7 +44,6 @@ record PlacedLoad(Song song) {
         var lines = song.getLines();
         lines.forEach(Line::repairGraceHostMelismas);
         endChainsAtRepeats(lines);
-        lines.forEach(Line::backfillSyllabic);
 
         BreathMarkLoadPass.run(song);
         LeadingBarLoadPass.run(song);

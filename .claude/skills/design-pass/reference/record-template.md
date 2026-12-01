@@ -33,12 +33,13 @@ resume that finds one 📖 reads the marked-up document rather than the tree.
 picks up — take the first phase that plan's dashboard does not mark ✅. `—` means
 the step is small enough to hold in one sitting.
 
-*Notes* holds, while a step is in progress, where the step stands, so that a
-resume can pick it up. Once the step is complete, it holds only what a later step
-or a resume acts on, such as a decision a later step depends on or a count a
-later gate compares against. Delete everything else from the cell when the step
-completes, because the decisions are in the tree. A finding for a later step goes
-in *Findings raised*, not here.
+*Notes* holds only a fact that a later step or a resume acts on and that no
+other file holds: a count a later gate compares against, or where a step with no
+plan stands. It never records a decision, because the step's findings document
+holds the decision and the tree holds the result. It never records progress
+through a plan, because the plan's dashboard holds that. When a step completes,
+delete every note that no later step acts on. A finding for a later step goes in
+*Findings raised*, not here.
 
 ## Findings claimed
 

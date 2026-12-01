@@ -39,10 +39,12 @@ import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.SyllableEnd;
 import songscribe.font.DocumentFonts;
 import songscribe.io.musicxml.MusicXmlWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
@@ -381,8 +383,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
             var type = element.getType();
 
             if (type.isDuration() && !type.isRest()) {
-                element.putLyric(
-                    new Lyric.Syllable(Song.Script.LATIN, label, Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE));
+                element.putLyric(new Lyric.Syllable(Song.Script.LATIN, text(label), SyllableEnd.WORD_END));
 
                 return;
             }

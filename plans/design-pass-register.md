@@ -128,7 +128,7 @@ table, never up the numbers.
 | 6b | Accidentals | `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`, `ChainedAccidental`, `ChainEdit`, `Cursor`, `ProjectedEdit` | ✅ | The chain walk: which accidental each note sounds and draws, decided again after every edit. It reads lines and the mutations an edit records, and `Song` runs it, so it comes after row 6 and before row 12. `ChainedAccidental` is the walk's decision and one of the three `AccidentalState`s; its package-private constructor, and `NoteElement`'s package-private `stamp`, make every decision on a note the walk's own. A note otherwise takes an intent (`choose`, `adopt`, `pitchAs`) or puts back its own earlier state (`NoteElement.SavedAccidental`). `ChainEdit` is a final class whose range is a `Cursor` and a length, and whose reach is a `Reach` enum, so a transposed line and element index does not compile. A key change inside an edited range rekeys the walk instead of stopping it. `Line.keyAt` is deleted, and `Line.keyBefore` is the one key query. The design it arrived at is `guides/subsystems/accidentals.md`. |
 | 7  | Spans | `dom`: `Span`, `SpanOutcome`, `LineSpans`, `Spanning`, `Displacement`, `Beam`, `Hairpin`, `Ending`, `Trill`, `Tuplet`, `TupletNormalTime`, `TupletValidator`, `SpanLoadPass`, `TupletLoadPass`, `PendingSpan`, `PendingHairpin`, `PendingEnding`, `PendingTuplet`, `ParsedSong`, `LoadPasses` | ✅ | One framework with many members; anchored to elements, owned by `Line`. Each kind carries `displacement()` as its merge policy and `SpanAddition`/`SpanRemoval` as mutation records. The design it arrived at is in `guides/subsystems/span-invalidation.md`, `guides/subsystems/hairpin-editing.md`, `guides/subsystems/ties.md` and `guides/subsystems/change-report.md`. |
 | 8  | Ties | `dom`: `Tie`, `TieLoadPass`, `TieRule` | ✅ | `Tie.judge` is the one judgment of whether a tie holds, and `TieLoadPass` on a load and `TieRule` after an edit both ask it. A deletion primitive unties a tie into what it removes, and reports nothing. `TieRule` reports each other tie that it removes, and removes a beam that holds both notes of a tie that stays. The design is in the Javadoc of `Tie`, `TieRule`, `TieLoadPass` and `Line`. |
-| 9  | Lyrics | `dom`: `Lyric`, `LyricRun`, `DetachedLyricRun` | ⏳ | `guides/subsystems/lyrics.md`. |
+| 9  | Lyrics | `dom`: `Lyric`, `LyricRun`, `DetachedLyricRun` | 🔄 | `guides/subsystems/lyrics.md`. |
 | 10 | Attachments | `dom`: `Attachment`, `AttachmentRemoval`, `Annotation`, `AnnotationAttachment`, `BeatChangeAttachment`, `DynamicAttachment`, `FermataAttachment`, `MetronomeAttachment`, `TempoChangeAttachment` | ⏳ | |
 | 11 | Tempo and beat | `dom`: `Tempo`, `TempoResolver`, `SongTempoMark`, `TempoMarking`, `BeatAt`, `BeatChange` | ⏳ | `guides/subsystems/song-tempo.md`. |
 | 12 | Song | `dom`: `Song`, `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `SongAttribution`, `ModificationSession`, `TerminalMaintainer`, `PartialDate` | ⏳ | The large model, less key state, which pass 0 settled. Decouple from everything above it as far as it will go. Pass 6 moved the terminal-write policy onto `TerminalMaintainer` as three checks `Song` exposes, and made `Song.maintainKeyInvariant` private. |
@@ -238,62 +238,6 @@ the reason for it is still in hand.
   `DynamicMarkingAction` all override it with that signature. `FermataAction`
   already branches on the boolean into `FermataAttachment.addFermata`/
   `removeFermata` at its own boundary; the boolean is the framework's parameter.
-- **→ Pass 9.** `Lyric`'s constructor now carries the whole content model — it
-  refuses text on a carrier and blank text with `Extend.START`, both by
-  `IllegalArgumentException`, where `StaffElement.setLyricForVerse` used to
-  check these in front of it and threw `IllegalStateException`.
-  `Lyric.carrier(verse, extend)` and `Lyric.withExtend(extend)` are the two
-  factories the chain repairs share. Row 9 judges whether the record's
-  remaining surface still fits this content model.
-- **→ Pass 9.** Hyphen chains and melismas must be able to cross a line break,
-  and the lyric editor must be able to enter both. Today neither can be entered:
-  `LyricTargetResolver.findNextEligibleIndex`/`findPreviousEligibleIndex` stop at
-  the line's ends, so `-` and `_` on a line's last note find no target, and `_`
-  on a line's first note finds no preceding syllable. Hyphens are not modeled
-  across a break at all: `LyricLayoutBuilder.emitDanglingHyphen` looks for the
-  next syllable only on its own line and logs an error when there is none, no
-  pending hyphen is carried into the next line, and `LyricRun.endDanglingWord`
-  ends a word whose next syllable is not in the run. Melismas are laid out
-  across a break (`Result.hasTrailingContinuation` feeds the next line's
-  leading stub).
-
-  **Pass 6 checked the chain repairs, and they do not keep a crossing chain
-  intact.** The user settled the rule: **a line break is a gap, and words and
-  melismas both cross it.** An edit that interrupts a chain at a line edge
-  settles it on both lines, exactly as it would mid-line. The dom lyric model
-  cannot do that, because `LyricRun` has no reach past its own run. Every walk
-  along a chain stops at the line edge:
-
-  - `settleChainsAcross` (`LyricRun.java:114`), which all three edit repairs go
-    through: the insertion repair (`:188`), the untracked insertion repair
-    (`:282`) and the deletion repair (`:331`). At index 0, `fixSuccessorSyllabic`
-    makes the line's first syllable begin a word while the previous line's last
-    syllable still hyphenates into it. On an append, the last syllable's word
-    ends or its melisma closes, and the next line's first syllable or carriers
-    are left pointing back at a chain that is gone.
-  - `setSyllableBoundary`'s successor propagation, the lyric-deletion
-    adjustments, and `backfillSyllabic` (`:392`), which makes every line's first
-    syllable begin a word on a legacy load.
-  - The lyric editors, `LyricEditor` and `LyricChainEditor`, which never reach
-    another line.
-
-  The correct structure is a chain that runs the length of the song. `LyricRun`
-  gets its neighboring runs: a `Line` reaches the lines before and after it
-  through its song, and a detached run has none. Every walk along a chain then
-  continues into the neighboring run when it reaches an edge. Making only the
-  three edit repairs cross lines is not a fix, because lyric entry at a line
-  edge would still stop there. Pass 12's `Line`-to-concrete-`Song` finding
-  bears on how a line reaches its neighbors.
-
-  `AcceptedInsertion.land` (`ui/component/score/AcceptedInsertion.java:70–82`)
-  assembles `EditableRun.insertRun`'s repair sequence by hand and skips both
-  repairs on an append. The skip keeps a crossing chain whole today, where
-  `insertRun` would break one side of it. Once the repairs cross lines, `land`
-  goes through `insertRun` unchanged and its skip is deleted. `appends()` has a
-  second reader under the same rule: `GraceModeManager.enterGraceNote`
-  (`ui/edit/GraceModeManager.java:539`) owes the deferred repairs only when the
-  grace note was not an append, so that condition goes too, and with it
-  `appends()`.
 - **→ Pass 30.** The fatal-error path assumes a display, and the open question is
   **how does an entry point without a display report and terminate a fatal
   error?** `RuntimeError.exit` routes unconditionally through

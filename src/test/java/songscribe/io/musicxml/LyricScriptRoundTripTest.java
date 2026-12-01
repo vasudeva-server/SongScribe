@@ -94,7 +94,7 @@ class LyricScriptRoundTripTest extends UnitTest {
 
         var lyric = song.getLine(FIRST_LINE_INDEX).getElement(0).getLyricForScript(numbered.script());
         assertThat(lyric).as("the lyric loads as the script its number names")
-            .isInstanceOfSatisfying(Lyric.Syllable.class, syllable -> assertThat(syllable.text()).isEqualTo(SYLLABLE));
+            .isInstanceOfSatisfying(Lyric.Syllable.class, syllable -> assertThat(syllable.text().value()).isEqualTo(SYLLABLE));
 
         assertThat(writeToString(song))
             .as("the lyric is written back under its number")

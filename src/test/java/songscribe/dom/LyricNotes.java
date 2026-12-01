@@ -20,6 +20,9 @@
 
 package songscribe.dom;
 
+import java.util.List;
+import java.util.Objects;
+
 import org.jspecify.annotations.Nullable;
 
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -33,19 +36,16 @@ public final class LyricNotes {
     private LyricNotes() {
     }
 
-    public static NoteElement syllable(String text, Lyric.Syllabic syllabic) {
-        return syllable(text, syllabic, Lyric.Extend.NONE);
+    public static SyllableText text(String raw) {
+        return Objects.requireNonNull(SyllableText.of(raw));
     }
 
-    /** @param extend {@link Lyric.Extend#START} opens a melisma; any other value opens none */
-    public static NoteElement syllable(String text, Lyric.Syllabic syllabic, Lyric.Extend extend) {
-        return withLyric(crotchet(),
-            new Lyric.Syllable(Song.Script.LATIN, text, syllabic, false, Lyric.Syllable.Melisma.of(extend)));
+    public static NoteElement syllable(String text, SyllableEnd end) {
+        return withLyric(crotchet(), new Lyric.Syllable(Song.Script.LATIN, text(text), end));
     }
 
-    /** @param extend {@link Lyric.Extend#STOP} or {@link Lyric.Extend#CONTINUE} */
-    public static NoteElement carrier(Lyric.Extend extend) {
-        return withLyric(crotchet(), new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.of(extend)));
+    public static NoteElement carrier(Lyric.Carrier.End end) {
+        return withLyric(crotchet(), new Lyric.Carrier(Song.Script.LATIN, end));
     }
 
     public static NoteElement withLyric(NoteElement note, Lyric lyric) {
@@ -54,17 +54,58 @@ public final class LyricNotes {
         return note;
     }
 
-    /** {@code null} when the element holds no syllable. */
-    public static Lyric.@Nullable Syllabic syllabicAt(Line line, int index) {
-        var lyric = line.getElement(index).getLyricForScript(Song.Script.LATIN);
+    /** {@code null} when the element holds no lyric. */
+    public static @Nullable Lyric lyricAt(Line line, int index) {
+        return line.getElement(index).getLyricForScript(Song.Script.LATIN);
+    }
 
-        return lyric instanceof Lyric.Syllable syllable ? syllable.syllabic() : null;
+    /** {@code null} when the element holds no syllable. */
+    public static @Nullable SyllableEnd endAt(Line line, int index) {
+        return lyricAt(line, index) instanceof Lyric.Syllable syllable ? syllable.end() : null;
+    }
+
+    /**
+     * The MusicXML syllabic of the syllable at {@code index}, read from the line alone, or
+     * {@code null} when the element holds no Latin syllable.
+     */
+    public static Lyric.@Nullable Syllabic syllabicAt(Line line, int index) {
+        return syllabicAt(List.of(line), line, index);
+    }
+
+    /**
+     * The MusicXML syllabic of the syllable at {@code place}, read through every line of
+     * {@code song} in order, or {@code null} when the element holds no Latin syllable.
+     */
+    public static Lyric.@Nullable Syllabic syllabicAt(Song song, SongPlace place) {
+        return syllabicAt(song.getLines(), song.getLine(place.lineIndex()), place.elementIndex());
     }
 
     /** {@code null} when the element holds no lyric. */
     public static Lyric.@Nullable Extend extendAt(Line line, int index) {
-        var lyric = line.getElement(index).getLyricForScript(Song.Script.LATIN);
+        return switch (lyricAt(line, index)) {
+            case null -> null;
+            case Lyric.Syllable syllable -> syllable.sustainsMelisma() ? Lyric.Extend.START : Lyric.Extend.NONE;
+            case Lyric.Carrier carrier -> carrier.sustainsMelisma() ? Lyric.Extend.CONTINUE : Lyric.Extend.STOP;
+        };
+    }
 
-        return lyric != null ? lyric.extend() : null;
+    private static Lyric.@Nullable Syllabic syllabicAt(List<Line> lines, Line target, int index) {
+        var sequence = new SyllabicSequence();
+        Lyric.Syllabic found = null;
+
+        for (var line : lines) {
+            var elements = line.getElements();
+
+            for (var elementIndex = 0; elementIndex < elements.size(); elementIndex++) {
+                var syllabics = sequence.advance(elements.get(elementIndex));
+
+                //noinspection ObjectEquality
+                if (line == target && elementIndex == index) {
+                    found = syllabics.get(Song.Script.LATIN);
+                }
+            }
+        }
+
+        return found;
     }
 }

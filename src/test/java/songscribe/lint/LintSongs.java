@@ -29,12 +29,14 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Key;
 import songscribe.dom.Lyric;
+import songscribe.dom.LyricNotes;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
+import songscribe.dom.SyllableEnd;
 
 /**
  * Songs for the lint check tests, written as notation and read back as a flat list of elements.
@@ -113,9 +115,9 @@ final class LintSongs {
      *
      * @return the note
      */
-    static NoteElement sung(Song.Script script, String text, Lyric.Extend extend, Lyric.Syllabic syllabic) {
+    static NoteElement sung(Song.Script script, String text, SyllableEnd end) {
         var note = StaffElementFactory.crotchet();
-        note.putLyric(new Lyric.Syllable(script, text, syllabic, false, Lyric.Syllable.Melisma.of(extend)));
+        note.putLyric(new Lyric.Syllable(script, LyricNotes.text(text), end));
 
         return note;
     }
@@ -125,9 +127,9 @@ final class LintSongs {
      *
      * @return the note
      */
-    static NoteElement carrier(Song.Script script, Lyric.Extend extend) {
+    static NoteElement carrier(Song.Script script, Lyric.Carrier.End end) {
         var note = StaffElementFactory.crotchet();
-        note.putLyric(new Lyric.Carrier(script, Lyric.Carrier.End.of(extend)));
+        note.putLyric(new Lyric.Carrier(script, end));
 
         return note;
     }
@@ -140,7 +142,7 @@ final class LintSongs {
     static NoteElement pairedGraceNote(Song.Script script, String text) {
         var grace = StaffElementFactory.graceQuaver();
         grace.setSlide(Slide.GLISSANDO);
-        grace.putLyric(new Lyric.Syllable(script, text, Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE));
+        grace.putLyric(new Lyric.Syllable(script, LyricNotes.text(text), SyllableEnd.WORD_END));
 
         return grace;
     }

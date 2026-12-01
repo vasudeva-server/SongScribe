@@ -308,9 +308,9 @@ public final class LineInvariants {
 
     /**
      * The playback highlight extends across the syllable's span: a melisma anchor
-     * ({@link Lyric.Extend#START}) stays highlighted while any extender carrier of its melisma
-     * plays, and a {@link Lyric.Syllabic#BEGIN}/{@link Lyric.Syllabic#MIDDLE} anchor while
-     * in-between unlyriced notes play, up to the next text-bearing syllable. The selection test
+     * ({@link songscribe.dom.SyllableEnd#MELISMA}) stays highlighted while any extender carrier of
+     * its melisma plays, and an anchor that continues its word
+     * ({@link songscribe.dom.SyllableEnd#continuesWord}) while in-between unlyriced notes play, up to the next text-bearing syllable. The selection test
      * also holds when the syllable itself is selected.
      */
     public Color getLyricColor(int elementIndex, StaffElement element, Song.Script script) {
@@ -361,9 +361,9 @@ public final class LineInvariants {
         var facts = EnumSet.noneOf(ColorPriority.class);
 
         if (currentLine != null && currentLine.elementCount() > 0) {
-            var opener = currentLine.lyricChain(script).coveringLyricSpanOpener(LyricPosition.at(currentLine, 0));
+            var span = currentLine.lyricChain(script).coveringLyricSpan(LyricPosition.at(currentLine, 0));
 
-            if (opener != null && isSpanOfOpenerPlaying(opener, script)) {
+            if (span != null && isSpanOfOpenerPlaying(span.opener(), script)) {
                 facts.add(ColorPriority.PLAYING);
             }
         }
@@ -518,7 +518,13 @@ public final class LineInvariants {
 
         var playingNote = LyricPosition.at(playingLine, noteIndex);
 
-        return playingNote.equals(opener) || opener.run().lyricChain(script).lyricSpanCovers(opener, playingNote);
+        if (playingNote.equals(opener)) {
+            return true;
+        }
+
+        var span = opener.run().lyricChain(script).lyricSpan(opener);
+
+        return span != null && span.covers(playingNote);
     }
 
     public static final class Builder {

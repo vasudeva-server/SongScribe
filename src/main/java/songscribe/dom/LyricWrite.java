@@ -21,33 +21,47 @@
 package songscribe.dom;
 
 /**
- * The lyric that {@link LyricChain#write} writes on one element: its text, its
- * extend, and how it relates to the next syllable.
- *
- * @param text blank for a carrier or an erased syllable
+ * What {@link LyricChain#write} writes on one element: an erasure, a carrier or a syllable.
  */
-public record LyricWrite(String text, Lyric.Extend extend, SyllableEnd syllableEnd) {
-    public boolean isCarrier() {
-        return Lyric.isCarrier(extend);
+public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Stored {
+
+    /**
+     * Whitespace-only text erases the syllable exactly as an empty string does.
+     */
+    static LyricWrite syllable(String rawText, SyllableEnd end) {
+        var text = SyllableText.of(rawText);
+        return text == null ? new Erase() : new Syllable(text, end);
     }
 
     /**
-     * Blank text on a non-carrier is an erasure rather than a syllable. Whitespace-only text
-     * erases the syllable exactly as an empty string does.
+     * A write that removes the element's lyric.
      */
-    public boolean erases() {
-        return !isCarrier() && text.isBlank();
+    record Erase() implements LyricWrite {}
+
+    /**
+     * A write that stores a lyric on the element.
+     */
+    sealed interface Stored extends LyricWrite permits LyricWrite.Carrier, LyricWrite.Syllable {
+        Lyric lyric(Song.Script script);
     }
 
     /**
-     * Stricter than {@code syllableEnd} alone: a carrier continues nothing, whatever the caller
-     * asked for.
+     * A write that stores a text-less carrier of a melisma.
      */
-    public boolean continuesIntoNext() {
-        return !isCarrier() && syllableEnd.continuesWord();
+    record Carrier(Lyric.Carrier.End end) implements Stored {
+        @Override
+        public Lyric lyric(Song.Script script) {
+            return new Lyric.Carrier(script, end);
+        }
     }
 
-    public boolean compound() {
-        return continuesIntoNext() && syllableEnd.isCompound();
+    /**
+     * A write that stores a syllable.
+     */
+    record Syllable(SyllableText text, SyllableEnd end) implements Stored {
+        @Override
+        public Lyric lyric(Song.Script script) {
+            return new Lyric.Syllable(script, text, end);
+        }
     }
 }

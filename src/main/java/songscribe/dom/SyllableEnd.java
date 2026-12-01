@@ -20,22 +20,54 @@
 
 package songscribe.dom;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * How a syllable that is written relates to the next syllable in its script.
+ * How a syllable relates to the next syllable in its script.
  */
 public enum SyllableEnd {
-    /** The syllable ends its word: SINGLE or END, not compound. */
+    /** The syllable ends its word. */
     WORD_END,
-    /** The word continues into the next syllable through a hyphen: BEGIN or MIDDLE, not compound. */
+    /** The syllable ends its word, and a melisma starts on it. */
+    MELISMA,
+    /** The word continues into the next syllable through a hyphen. */
     CONTINUES,
-    /** The word continues into the next syllable through a compound join: BEGIN or MIDDLE, compound. */
+    /** The word continues into the next syllable through a compound join. */
     CONTINUES_COMPOUND;
 
     public boolean continuesWord() {
-        return this != WORD_END;
+        return switch (this) {
+            case CONTINUES, CONTINUES_COMPOUND -> true;
+            case WORD_END, MELISMA -> false;
+        };
     }
 
     public boolean isCompound() {
-        return this == CONTINUES_COMPOUND;
+        return switch (this) {
+            case CONTINUES_COMPOUND -> true;
+            case WORD_END, MELISMA, CONTINUES -> false;
+        };
+    }
+
+    public boolean startsMelisma() {
+        return switch (this) {
+            case MELISMA -> true;
+            case WORD_END, CONTINUES, CONTINUES_COMPOUND -> false;
+        };
+    }
+
+    /**
+     * The MusicXML syllabic of a syllable with this end whose previous syllable in the chain has
+     * the end {@code previous}, or none when {@code previous} is null.
+     */
+    public Lyric.Syllabic syllabicAfter(@Nullable SyllableEnd previous) {
+        var beginsWord = previous == null || !previous.continuesWord();
+        var continuesOn = continuesWord();
+
+        if (beginsWord) {
+            return continuesOn ? Lyric.Syllabic.BEGIN : Lyric.Syllabic.SINGLE;
+        }
+
+        return continuesOn ? Lyric.Syllabic.MIDDLE : Lyric.Syllabic.END;
     }
 }

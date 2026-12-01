@@ -156,17 +156,17 @@ class LyricRunTest extends UnitTest {
     static Stream<DistantNeighborCase> distantNeighborCases() {
         return Stream.of(
             new DistantNeighborCase("the word ends on a syllable standing past a barline before the insertion",
-                List.of(openingSyllable(Lyric.Extend.NONE, Lyric.Syllabic.BEGIN), singleBarline(),
+                List.of(openingSyllable(SyllableEnd.CONTINUES), singleBarline(),
                     closingSyllable()),
                 AFTER_SECOND_ELEMENT,
                 List.of(new Probe(0, Lyric.Syllabic.SINGLE, Lyric.Extend.NONE))),
             new DistantNeighborCase("a new word starts on a syllable standing past a rest after the insertion",
-                List.of(openingSyllable(Lyric.Extend.NONE, Lyric.Syllabic.BEGIN), crotchetRest(),
+                List.of(openingSyllable(SyllableEnd.CONTINUES), crotchetRest(),
                     closingSyllable()),
                 INSERTION_INDEX,
                 List.of(new Probe(LAST_OF_FOUR, Lyric.Syllabic.SINGLE, Lyric.Extend.NONE))),
             new DistantNeighborCase("the melisma breaks past a rest on either side of the insertion",
-                List.of(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE), crotchetRest(),
+                List.of(openingSyllable(SyllableEnd.MELISMA), crotchetRest(),
                     crotchetRest(), closingCarrier()),
                 AFTER_SECOND_ELEMENT,
                 List.of(
@@ -210,31 +210,31 @@ class LyricRunTest extends UnitTest {
     /** Two syllables of one hyphenated word, with the insertion point between them. */
     private Line lineWithHyphenatedWord() {
         var line = detachedLine();
-        line.addElement(openingSyllable(Lyric.Extend.NONE, Lyric.Syllabic.BEGIN));
+        line.addElement(openingSyllable(SyllableEnd.CONTINUES));
         line.addElement(closingSyllable());
 
         return line;
     }
 
     /** A note carrying {@link #FIRST_SYLLABLE}. */
-    private static NoteElement openingSyllable(Lyric.Extend extend, Lyric.Syllabic syllabic) {
-        return syllable(FIRST_SYLLABLE, syllabic, extend);
+    private static NoteElement openingSyllable(SyllableEnd end) {
+        return syllable(FIRST_SYLLABLE, end);
     }
 
     /** A note carrying {@link #LAST_SYLLABLE} as the end of a word. */
     private static NoteElement closingSyllable() {
-        return syllable(LAST_SYLLABLE, Lyric.Syllabic.END);
+        return syllable(LAST_SYLLABLE, SyllableEnd.WORD_END);
     }
 
     /** A note carrying the carrier that closes a melisma. */
     private static NoteElement closingCarrier() {
-        return carrier(Lyric.Extend.STOP);
+        return carrier(Lyric.Carrier.End.STOPS);
     }
 
     /** A syllable and the carrier closing its melisma, with the insertion point between them. */
     private Line lineWithMelisma() {
         var line = detachedLine();
-        line.addElement(openingSyllable(Lyric.Extend.START, Lyric.Syllabic.SINGLE));
+        line.addElement(openingSyllable(SyllableEnd.MELISMA));
         line.addElement(closingCarrier());
 
         return line;
@@ -308,23 +308,25 @@ class LyricRunTest extends UnitTest {
     void testAnInsertionAtALineBreakBreaksAWordCrossingItAsWithinALineAndUndoRestoresTheWord(
         LineBreakInsertion testCase
     ) {
-        var song = songOfLines(List.of(List.of(openingSyllable(Lyric.Extend.NONE, Lyric.Syllabic.BEGIN)),
+        var song = songOfLines(List.of(List.of(openingSyllable(SyllableEnd.CONTINUES)),
             List.of(closingSyllable())));
-        var firstLine = song.getLine(FIRST_LINE);
-        var secondLine = song.getLine(SECOND_LINE);
         var recorder = new BatchRecorder();
 
         try {
             song.withModification(() -> testCase.gap().insert(song, testCase.element().element().get()));
 
-            assertThat(syllabicAt(firstLine, 0)).isEqualTo(testCase.openingSyllabic());
-            assertThat(syllabicAt(secondLine, testCase.gap().closingIndexAfterInsertion()))
+            assertThat(syllabicAt(song, new SongPlace(FIRST_LINE, 0))).isEqualTo(testCase.openingSyllabic());
+            assertThat(syllabicAt(song, new SongPlace(SECOND_LINE, testCase.gap().closingIndexAfterInsertion())))
                 .isEqualTo(testCase.closingSyllabic());
 
             MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
 
-            assertThat(syllabicAt(firstLine, 0)).as("undo reopens the word").isEqualTo(Lyric.Syllabic.BEGIN);
-            assertThat(syllabicAt(secondLine, 0)).as("and closes it on the next line").isEqualTo(Lyric.Syllabic.END);
+            assertThat(syllabicAt(song, new SongPlace(FIRST_LINE, 0)))
+                .as("undo reopens the word")
+                .isEqualTo(Lyric.Syllabic.BEGIN);
+            assertThat(syllabicAt(song, new SongPlace(SECOND_LINE, 0)))
+                .as("and closes it on the next line")
+                .isEqualTo(Lyric.Syllabic.END);
         } finally {
             recorder.dispose();
         }

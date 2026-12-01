@@ -30,12 +30,12 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementType;
+import songscribe.dom.GracePairLyrics;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.LyricRun;
 import songscribe.dom.LyricRun.PairMelisma;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
@@ -783,7 +783,7 @@ public final class HorizontalSpacingCalculator {
 
     /** Read off the columns, so the melisma belongs to the script the syllable widths were measured for. */
     private static PairMelisma graceHostPairMelisma(ElementColumn grace, ElementColumn host) {
-        return LyricRun.pairMelisma(grace.getLyric(), host.getLyric());
+        return new GracePairLyrics(grace.getLyric(), host.getLyric()).pairMelisma();
     }
 
     private static double glissandoReservationFloorSs(ElementColumn prev, ElementColumn curr) {

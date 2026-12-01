@@ -595,7 +595,7 @@ public final class GraceModeManager {
                 // The syllable of a grace-host pair belongs to the grace note, so an
                 // existing host lyric moves onto it. A host note inserted just above has
                 // no lyric to hand over.
-                line.transferLyrics(hostNoteIndex, graceNoteIndex);
+                line.moveHostSyllablesToGrace(graceNoteIndex);
             }
 
             // Runs after the glissando so the pair is established and the sync converges

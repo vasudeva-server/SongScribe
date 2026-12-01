@@ -33,8 +33,10 @@ import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
@@ -110,8 +112,8 @@ class MissingLyricCheckTest extends UnitTest {
     }
 
     private static Scenario bengaliActiveBengaliBare() {
-        var complete = sung(Song.Script.BENGALI, "da", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
-        var onlyLatin = sung(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
+        var complete = sung(Song.Script.BENGALI, "da", SyllableEnd.WORD_END);
+        var onlyLatin = sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END);
         var song = songOfLine(complete, onlyLatin);
         song.setActiveScript(Song.Script.BENGALI);
 
@@ -119,10 +121,10 @@ class MissingLyricCheckTest extends UnitTest {
     }
 
     private static Scenario bengaliActiveLatinBare() {
-        var complete = sung(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
-        complete.putLyric(new Lyric.Syllable(Song.Script.BENGALI, "da", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE));
+        var complete = sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END);
+        complete.putLyric(new Lyric.Syllable(Song.Script.BENGALI, text("da"), SyllableEnd.WORD_END));
 
-        var onlyBengali = sung(Song.Script.BENGALI, "de", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
+        var onlyBengali = sung(Song.Script.BENGALI, "de", SyllableEnd.WORD_END);
         var song = songOfLine(complete, onlyBengali);
         song.setActiveScript(Song.Script.BENGALI);
 
@@ -139,8 +141,8 @@ class MissingLyricCheckTest extends UnitTest {
     }
 
     private static Scenario lyricsOnlyInOtherScript() {
-        var first = sung(Song.Script.BENGALI, "da", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
-        var second = sung(Song.Script.BENGALI, "de", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
+        var first = sung(Song.Script.BENGALI, "da", SyllableEnd.WORD_END);
+        var second = sung(Song.Script.BENGALI, "de", SyllableEnd.WORD_END);
 
         return new Scenario(songOfLine(first, second),
                             List.of(new LintMark.MissingLyric(first, Song.Script.LATIN),
@@ -150,7 +152,7 @@ class MissingLyricCheckTest extends UnitTest {
     private static Scenario hyphenRunStopsAtRepeat() {
         var afterRepeat = crotchet();
         var song = songOfLine(
-            sung(Song.Script.LATIN, "ha", Lyric.Extend.NONE, Lyric.Syllabic.BEGIN),
+            sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES),
             crotchet(),
             repeatRight(),
             afterRepeat);
@@ -161,7 +163,7 @@ class MissingLyricCheckTest extends UnitTest {
     private static Scenario melismaStopsAtRepeat() {
         var afterRepeat = crotchet();
         var song = songOfLine(
-            sung(Song.Script.LATIN, "la", Lyric.Extend.START, Lyric.Syllabic.SINGLE),
+            sung(Song.Script.LATIN, "la", SyllableEnd.MELISMA),
             crotchet(),
             repeatRight(),
             afterRepeat);
@@ -171,7 +173,7 @@ class MissingLyricCheckTest extends UnitTest {
 
     private static Scenario unpairedGraceNote() {
         var grace = graceQuaver();
-        var song = songOfLine(grace, sung(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE));
+        var song = songOfLine(grace, sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END));
 
         return new Scenario(song, List.of(new LintMark.MissingLyric(grace, Song.Script.LATIN)));
     }
@@ -179,16 +181,16 @@ class MissingLyricCheckTest extends UnitTest {
     private static Scenario unclosedMelisma() {
         return new Scenario(
             songOfLine(
-                sung(Song.Script.LATIN, "la", Lyric.Extend.START, Lyric.Syllabic.SINGLE),
+                sung(Song.Script.LATIN, "la", SyllableEnd.MELISMA),
                 crotchet(),
-                carrier(Song.Script.LATIN, Lyric.Extend.CONTINUE),
+                carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES),
                 crotchet()),
             List.of());
     }
 
     private static Scenario bareSlotAfterSyllable() {
         var bare = crotchet();
-        var song = songOfLine(sung(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE), bare);
+        var song = songOfLine(sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END), bare);
 
         return new Scenario(song, List.of(new LintMark.MissingLyric(bare, Song.Script.LATIN)));
     }
@@ -196,33 +198,33 @@ class MissingLyricCheckTest extends UnitTest {
     private static Scenario melisma() {
         return new Scenario(
             songOfLine(
-                sung(Song.Script.LATIN, "la", Lyric.Extend.START, Lyric.Syllabic.SINGLE),
+                sung(Song.Script.LATIN, "la", SyllableEnd.MELISMA),
                 crotchet(),
-                carrier(Song.Script.LATIN, Lyric.Extend.STOP)),
+                carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS)),
             List.of());
     }
 
     private static Scenario hyphenRun() {
         return new Scenario(
             songOfLine(
-                sung(Song.Script.LATIN, "ha", Lyric.Extend.NONE, Lyric.Syllabic.BEGIN),
+                sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES),
                 crotchet(),
-                sung(Song.Script.LATIN, "le", Lyric.Extend.NONE, Lyric.Syllabic.END)),
+                sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END)),
             List.of());
     }
 
     private static Scenario chainAcrossLineBreak() {
-        var firstLine = List.<StaffElement>of(sung(Song.Script.LATIN, "ha", Lyric.Extend.NONE, Lyric.Syllabic.BEGIN));
-        var secondLine = List.<StaffElement>of(crotchet(), sung(Song.Script.LATIN, "le", Lyric.Extend.NONE, Lyric.Syllabic.END));
+        var firstLine = List.<StaffElement>of(sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES));
+        var secondLine = List.<StaffElement>of(crotchet(), sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END));
 
         return new Scenario(SongFactory.songOfLines(firstLine, secondLine), List.of());
     }
 
     private static Scenario bareSlotAfterChainAcrossLineBreak() {
         var bare = crotchet();
-        var firstLine = List.<StaffElement>of(sung(Song.Script.LATIN, "ha", Lyric.Extend.NONE, Lyric.Syllabic.BEGIN));
+        var firstLine = List.<StaffElement>of(sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES));
         var secondLine = List.<StaffElement>of(
-            crotchet(), sung(Song.Script.LATIN, "le", Lyric.Extend.NONE, Lyric.Syllabic.END), bare);
+            crotchet(), sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END), bare);
 
         return new Scenario(SongFactory.songOfLines(firstLine, secondLine),
                             List.of(new LintMark.MissingLyric(bare, Song.Script.LATIN)));
@@ -233,7 +235,7 @@ class MissingLyricCheckTest extends UnitTest {
     }
 
     private static Scenario tiedNote() {
-        var anchor = sung(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
+        var anchor = sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END);
         var song = songOfLine(anchor, crotchet());
 
         song.withoutMutationTracking(() -> song.getLine(0).addTie(anchor));
@@ -244,18 +246,18 @@ class MissingLyricCheckTest extends UnitTest {
     private static Scenario restAndBarline() {
         return new Scenario(
             songOfLine(
-                sung(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE),
+                sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END),
                 crotchetRest(),
                 singleBarline(),
-                sung(Song.Script.LATIN, "le", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE)),
+                sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END)),
             List.of());
     }
 
     private static Scenario secondScriptMissingOnOneNote() {
-        var complete = sung(Song.Script.LATIN, "la", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
-        complete.putLyric(new Lyric.Syllable(Song.Script.BENGALI, "da", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE));
+        var complete = sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END);
+        complete.putLyric(new Lyric.Syllable(Song.Script.BENGALI, text("da"), SyllableEnd.WORD_END));
 
-        var onlyFirstScript = sung(Song.Script.LATIN, "le", Lyric.Extend.NONE, Lyric.Syllabic.SINGLE);
+        var onlyFirstScript = sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END);
 
         return new Scenario(songOfLine(complete, onlyFirstScript), List.of());
     }

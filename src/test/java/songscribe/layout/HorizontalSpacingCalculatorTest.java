@@ -32,8 +32,10 @@ import songscribe.UnitTest;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
@@ -63,15 +65,13 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
      * A connector that the line's last syllable opens into the next line.
      *
      * @param description     the case, which doubles as the parameterized display name
-     * @param syllabic        the last syllable's syllabic
-     * @param extend          whether the last syllable starts a melisma
+     * @param end             how the last syllable relates to the next
      * @param kind            the connector the syllable opens
      * @param minimumLengthSs the shortest the connector may be
      */
     private record OpenConnectorCase(
         String description,
-        Lyric.Syllabic syllabic,
-        Lyric.Extend extend,
+        SyllableEnd end,
         LyricConnectorLayout.Kind kind,
         double minimumLengthSs
     ) {
@@ -84,9 +84,9 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     static Stream<OpenConnectorCase> openConnectorCases() {
         return Stream.of(
-            new OpenConnectorCase("a hyphen", Lyric.Syllabic.BEGIN, Lyric.Extend.NONE,
+            new OpenConnectorCase("a hyphen", SyllableEnd.CONTINUES,
                 LyricConnectorLayout.Kind.HYPHEN, LYRIC_RENDER_METRICS.hyphenWidthSs()),
-            new OpenConnectorCase("a melisma", Lyric.Syllabic.SINGLE, Lyric.Extend.START,
+            new OpenConnectorCase("a melisma", SyllableEnd.MELISMA,
                 LyricConnectorLayout.Kind.DANGLING_EXTENDER, LyricLayoutBuilder.MIN_MELISMA_LENGTH_SS)
         );
     }
@@ -98,8 +98,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var song = buildSong(
             line -> {
                 var note = crotchet();
-                note.putLyric(new Lyric.Syllable(
-                    script, LONG_SYLLABLE, testCase.syllabic(), false, Lyric.Syllable.Melisma.of(testCase.extend())));
+                note.putLyric(new Lyric.Syllable(script, text(LONG_SYLLABLE), testCase.end()));
                 line.addElement(note);
             },
             line -> line.addElement(crotchet()));

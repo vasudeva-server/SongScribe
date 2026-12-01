@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.audiveris.proxymusic.Attributes;
 import org.audiveris.proxymusic.BackwardForward;
@@ -44,8 +45,10 @@ import songscribe.dom.Ending;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.SyllabicSequence;
 import songscribe.smufl.SMuFLGlyph;
 
 /**
@@ -74,6 +77,7 @@ final class MeasureBuilder {
 
         private int nextMeasureNumber = MusicXmlUnits.FIRST_MEASURE_NUMBER;
         private Key runningKey;
+        private final SyllabicSequence syllabics = new SyllabicSequence();
 
         private ScoreState(Key runningKey) {
             this.runningKey = runningKey;
@@ -185,6 +189,7 @@ final class MeasureBuilder {
             var type = element.getType();
             var output = outputs.get(i);
             var isLastElement = i == elements.size() - 1;
+            var syllabics = state.syllabics.advance(element);
 
             if (type == ElementType.REPEAT_LEFT) {
                 // REPEAT_LEFT opens a new measure: the forward-repeat barline is a left
@@ -241,7 +246,7 @@ final class MeasureBuilder {
                 state.runningKey = newKey;
                 output.measure = measure;
             } else {
-                appendElementContent(context, measure, line, i, output);
+                appendElementContent(context, measure, line, i, output, syllabics);
 
                 if (output.note != null) {
                     emitted.add(element);
@@ -363,7 +368,13 @@ final class MeasureBuilder {
      * An element with no MusicXML note form appends nothing at all, directions included.
      */
     private static void appendElementContent(
-        BuildContext context, Measure measure, Line line, int elementIndex, ElementOutput output) {
+        BuildContext context,
+        Measure measure,
+        Line line,
+        int elementIndex,
+        ElementOutput output,
+        Map<Song.Script, Lyric.Syllabic> syllabics
+    ) {
         var element = line.getElement(elementIndex);
         var pmNote = NoteBuilder.buildNote(context, line, elementIndex);
 
@@ -379,7 +390,7 @@ final class MeasureBuilder {
         addIfPresent(items, DirectionBuilder.buildElementMetricModulationDirection(context, element));
         addIfPresent(items, annotation);
 
-        LyricBuilder.addLyrics(context, element, pmNote);
+        LyricBuilder.addLyrics(context, element, pmNote, syllabics);
         items.add(pmNote);
 
         output.measure = measure;

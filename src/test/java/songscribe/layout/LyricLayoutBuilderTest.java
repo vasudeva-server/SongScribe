@@ -39,9 +39,11 @@ import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.text;
 
 /**
  * How far a melisma and a hyphen reach past the column they start on — the promise that a column
@@ -90,9 +92,9 @@ class LyricLayoutBuilderTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("interveningElements")
     void testAMelismaRunsThroughAColumnThatBearsNoSyllable(InterveningElement testCase) {
-        var start = syllableColumn(0, FIRST_SYLLABLE, Lyric.Syllabic.SINGLE, Lyric.Extend.START);
+        var start = syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA);
         var intervening = bareColumn(1, testCase.element().get());
-        var next = syllableColumn(2, LAST_SYLLABLE, Lyric.Syllabic.SINGLE, Lyric.Extend.NONE);
+        var next = syllableColumn(2, LAST_SYLLABLE, SyllableEnd.WORD_END);
 
         var result = build(List.of(start, intervening, next));
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
@@ -104,7 +106,7 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     @Test
     void testAHyphenLeftOpenAtTheEndOfALineReachesTheNextSyllableSlot() {
-        var opening = syllableColumn(0, FIRST_SYLLABLE, Lyric.Syllabic.BEGIN, Lyric.Extend.NONE);
+        var opening = syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES);
         var barline = bareColumn(1, StaffElementFactory.singleBarline());
         var slot = bareColumn(2, StaffElementFactory.crotchet());
 
@@ -119,7 +121,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     @Test
     void testAHyphenWithNoSyllableSlotLeftOnTheLineReachesTheExitLimit() {
         var result = build(
-            List.of(syllableColumn(0, FIRST_SYLLABLE, Lyric.Syllabic.BEGIN, Lyric.Extend.NONE)),
+            List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES)),
             NARROW_PLACEHOLDER_WIDTH_SS,
             new LyricLayoutBuilder.LineEdges(false, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
@@ -136,7 +138,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     @Test
     void testAHyphenOpenedOnAGraceNoteReachesPastTheHostThatCanBearNoSyllable() {
         var opening = column(0, pairedGraceNote(),
-            new Lyric.Syllable(Song.Script.LATIN, FIRST_SYLLABLE, Lyric.Syllabic.BEGIN, false, Lyric.Syllable.Melisma.NONE));
+            new Lyric.Syllable(Song.Script.LATIN, text(FIRST_SYLLABLE), SyllableEnd.CONTINUES));
         var host = bareColumn(1, StaffElementFactory.crotchet());
         var slot = bareColumn(2, StaffElementFactory.crotchet());
 
@@ -205,7 +207,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     @MethodSource("openMelismaCases")
     void testAMelismaLeftOpenAtTheEndOfALineReachesTheExitLimit(OpenMelismaCase testCase) {
         var columns = new ArrayList<ElementColumn>();
-        columns.add(syllableColumn(0, FIRST_SYLLABLE, Lyric.Syllabic.SINGLE, Lyric.Extend.START));
+        columns.add(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA));
         testCase.following().forEach(column -> columns.add(column.get()));
 
         var result = build(columns);
@@ -247,10 +249,8 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAPlaceholderTakesNoSpaceAndTouchesNoConnector(OpeningSyllable testCase) {
         var opening = StaffElementFactory.crotchet();
         var closing = StaffElementFactory.crotchet();
-        var openingLyric = new Lyric.Syllable(
-            Song.Script.LATIN, FIRST_SYLLABLE, testCase.syllabic(), false,
-            Lyric.Syllable.Melisma.of(testCase.extend()));
-        var closingLyric = new Lyric.Syllable(Song.Script.LATIN, LAST_SYLLABLE, Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
+        var openingLyric = new Lyric.Syllable(Song.Script.LATIN, text(FIRST_SYLLABLE), testCase.end());
+        var closingLyric = new Lyric.Syllable(Song.Script.LATIN, text(LAST_SYLLABLE), SyllableEnd.WORD_END);
 
         var withPlaceholder = build(List.of(
             column(0, opening, openingLyric),
@@ -310,10 +310,9 @@ class LyricLayoutBuilderTest extends UnitTest {
      * The syllable that opens a chain, which a placeholder after it must leave alone.
      *
      * @param description the case, which doubles as the parameterized display name
-     * @param syllabic    whether the syllable opens a hyphen
-     * @param extend      whether the syllable opens a melisma
+     * @param end         whether the syllable opens a hyphen or a melisma
      */
-    private record OpeningSyllable(String description, Lyric.Syllabic syllabic, Lyric.Extend extend) {
+    private record OpeningSyllable(String description, SyllableEnd end) {
 
         @Override
         public String toString() {
@@ -330,7 +329,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static Lyric lyricOf(String text) {
-        return new Lyric.Syllable(Song.Script.LATIN, text, Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
+        return new Lyric.Syllable(Song.Script.LATIN, text(text), SyllableEnd.WORD_END);
     }
 
     static Stream<PlaceholderCase> placeholderCases() {
@@ -371,8 +370,8 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     static Stream<OpeningSyllable> openingSyllables() {
         return Stream.of(
-            new OpeningSyllable("a melisma", Lyric.Syllabic.SINGLE, Lyric.Extend.START),
-            new OpeningSyllable("a hyphen", Lyric.Syllabic.BEGIN, Lyric.Extend.NONE)
+            new OpeningSyllable("a melisma", SyllableEnd.MELISMA),
+            new OpeningSyllable("a hyphen", SyllableEnd.CONTINUES)
         );
     }
 
@@ -432,11 +431,10 @@ class LyricLayoutBuilderTest extends UnitTest {
     private static ElementColumn syllableColumn(
         int index,
         String text,
-        Lyric.Syllabic syllabic,
-        Lyric.Extend extend
+        SyllableEnd end
     ) {
         return column(index, StaffElementFactory.crotchet(),
-            new Lyric.Syllable(Song.Script.LATIN, text, syllabic, false, Lyric.Syllable.Melisma.of(extend)));
+            new Lyric.Syllable(Song.Script.LATIN, text(text), end));
     }
 
     private static ElementColumn bareColumn(int index, StaffElement element) {

@@ -36,7 +36,8 @@ abstract class UndoRedoAction extends UIAction {
             iconName,
             KeyEvent.VK_Z,
             acceleratorModifiers,
-            Flag.DISABLE_WHEN_PLAYING
+            Flag.DISABLE_WHEN_PLAYING,
+            Flag.DISABLE_WHEN_EDITING_TEXT
         );
 
         refreshLabelAndState();

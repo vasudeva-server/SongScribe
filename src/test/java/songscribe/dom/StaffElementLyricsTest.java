@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -38,10 +39,9 @@ class StaffElementLyricsTest extends UnitTest {
     void testAtMostOneLyricPerScriptSurvivesPutAndRemoveSequence() {
         var element = crotchet();
 
-        var script1First = new Lyric.Syllable(Song.Script.LATIN, "la", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
-        var script2 = new Lyric.Syllable(Song.Script.BENGALI, "le", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
-        var script1Replacement =
-            new Lyric.Syllable(Song.Script.LATIN, "lo", Lyric.Syllabic.SINGLE, false, Lyric.Syllable.Melisma.NONE);
+        var script1First = new Lyric.Syllable(Song.Script.LATIN, text("la"), SyllableEnd.WORD_END);
+        var script2 = new Lyric.Syllable(Song.Script.BENGALI, text("le"), SyllableEnd.WORD_END);
+        var script1Replacement = new Lyric.Syllable(Song.Script.LATIN, text("lo"), SyllableEnd.WORD_END);
 
         element.putLyric(script1First);
         assertThat(element.getLyricForScript(Song.Script.LATIN))
