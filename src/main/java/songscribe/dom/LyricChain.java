@@ -530,6 +530,38 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
+     * A melisma that stops on the paired grace note at {@code graceIndex} ends on the lyric before
+     * the grace note instead, because a melisma never ends under a grace note that slides into its
+     * host.
+     *
+     * <p>Must be called during a load.
+     */
+    void endMelismaBeforeGrace(int graceIndex) {
+        @Nullable LyricPosition<R> stop = at(graceIndex);
+
+        // Closing the melisma on the lyric before can put the stop on an earlier paired grace
+        // note whose host holds no lyric, so the walk repeats until the stop lands elsewhere.
+        while (stop != null && stopsOnPairedGrace(stop)) {
+            trace("endMelismaBeforeGrace(grace={})", stop.index());
+            eraseLyric(stop);
+            var before = lyricBearingAtOrBefore(stop.previous());
+
+            if (before == null) {
+                return;
+            }
+
+            closeMelismaAt(before);
+            stop = before.position();
+        }
+    }
+
+    private boolean stopsOnPairedGrace(LyricPosition<R> position) {
+        return position.run().isPairedGraceNote(position.index())
+            && lyricAt(position) instanceof Lyric.Carrier carrier
+            && carrier.end() == Lyric.Carrier.End.STOPS;
+    }
+
+    /**
      * Must be called inside a modification bracket.
      */
     void tearDownPairMelisma(int graceIndex) {
@@ -674,7 +706,21 @@ public final class LyricChain<R extends LyricRun<R>> {
     public @Nullable BackwardStretch<R> backwardStretch(LyricPosition<R> current) {
         var back = lyricBearingAtOrBefore(current.previous());
 
-        return back == null ? null : new BackwardStretch<>(back, current);
+        return back == null ? null : new BackwardStretch<>(back, melismaStopAt(current));
+    }
+
+    /**
+     * Where a melisma that reaches {@code slot} stops: on the host of a paired grace note, because
+     * a melisma never ends under a grace note that slides into its host.
+     */
+    private static <T extends LyricRun<T>> LyricPosition<T> melismaStopAt(LyricPosition<T> slot) {
+        var run = slot.run();
+        var index = slot.index();
+        var hostIndex = index + 1;
+
+        return run.isPairedGraceNote(index) && hostIndex < run.elementCount()
+            ? LyricPosition.at(run, hostIndex)
+            : slot;
     }
 
     /**
@@ -725,13 +771,15 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     public @Nullable ForwardStretch<R> forwardStretch(LyricPosition<R> current) {
-        var next = nextSyllableSlot(current);
+        var host = melismaStopAt(current);
+        var reached = host.equals(current) ? nextSyllableSlot(current) : host;
 
-        return next == null ? null : new ForwardStretch<>(current, next);
+        return reached == null ? null : new ForwardStretch<>(current, reached, melismaStopAt(reached));
     }
 
     /**
-     * A melisma run on from an element to the next element that can bear a syllable.
+     * A melisma run on from an element to the next element that can bear a syllable, or to the
+     * host of a paired grace note: from the grace note itself, or past one that the run reaches.
      *
      * @param <R> the kind of run the stretch lives on
      */
@@ -739,13 +787,27 @@ public final class LyricChain<R extends LyricRun<R>> {
 
         private final LyricPosition<R> current;
 
+        private final LyricPosition<R> reached;
+
         private final LyricPosition<R> next;
 
-        private ForwardStretch(LyricPosition<R> current, LyricPosition<R> next) {
+        private ForwardStretch(LyricPosition<R> current, LyricPosition<R> reached, LyricPosition<R> next) {
             this.current = current;
+            this.reached = reached;
             this.next = next;
         }
 
+        /**
+         * The first element after the current one that can bear a syllable, or the host of the
+         * current paired grace note: a syllable there blocks the melisma, which would replace it.
+         */
+        public LyricPosition<R> reached() {
+            return reached;
+        }
+
+        /**
+         * Where the melisma stops: {@link #reached()}, or the host of a paired grace note there.
+         */
         public LyricPosition<R> next() {
             return next;
         }
@@ -755,17 +817,16 @@ public final class LyricChain<R extends LyricRun<R>> {
      * The start itself is the editor's commit, so it is not written here.
      *
      * <p>The stretch's next element holds the carrier that closes the melisma, on whatever line
-     * it is, and each element between the two that holds a lyric holds a carrier that continues
-     * it.
+     * it is, and each element between the two that holds a lyric or can bear a syllable holds a
+     * carrier that continues it.
      */
     public void markMelismaCarrierRun(ForwardStretch<R> stretch) {
         var next = stretch.next;
 
-        // Elements skipped between here and the carrier — such as the host of a paired
-        // grace note, which the commit's melisma sync just marked STOP — now sit inside
-        // the chain rather than ending it.
+        // Elements skipped between here and the carrier — such as a paired grace note that the
+        // melisma runs past to its host — now sit inside the chain rather than ending it.
         forEachBetween(stretch.current, next, position -> {
-            if (lyricAt(position) != null) {
+            if (lyricAt(position) != null || position.run().canBearSyllableAt(position.index())) {
                 replaceLyric(position, new Lyric.Carrier(script, Lyric.Carrier.End.CONTINUES));
             }
         });

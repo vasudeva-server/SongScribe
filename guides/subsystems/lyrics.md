@@ -28,3 +28,5 @@ Read `LyricChain` first.
   lyric written straight onto an element escapes the modification bracket and undo misses it.
 - Continue a word and a melisma across a line break and never across a repeat, so the keys that
   continue a chain stop at a repeat, and Tab does not.
+- Never stop a melisma on a paired grace note: an edit runs it on to the host, and a load ends a
+  stored one on the lyric before the grace note and reports it.

@@ -33,6 +33,8 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.extendAt;
+import static songscribe.dom.LyricNotes.notation;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllabicAt;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
@@ -46,7 +48,8 @@ import static songscribe.dom.StaffElementFactory.repeatRight;
  * Where a chain goes from one line to the next: {@link LyricChain#nextSyllableSlot} and
  * {@link LyricChain#coveringLyricSpan} cross a line break and stop at a repeat, and
  * {@link LyricChain#write}, {@link LyricChain#markMelismaCarrierRun} and
- * {@link LyricChain#buildBackwardChain} carry a word or a melisma across one.
+ * {@link LyricChain#buildBackwardChain} carry a word or a melisma across one. A melisma that an
+ * edit runs on or extends back never stops on a paired grace note.
  */
 class LyricChainTest extends UnitTest {
 
@@ -249,6 +252,86 @@ class LyricChainTest extends UnitTest {
         assertThat(song.getLine(back.lineIndex()).getElement(back.elementIndex()).getLyricForScript(Song.Script.LATIN))
             .isEqualTo(testCase.expectedBack());
         assertThat(extendAt(secondLine, 0)).as("the note the melisma closes on").isEqualTo(Lyric.Extend.STOP);
+    }
+
+    private static final SongPlace FIRST_NOTE = new SongPlace(0, 0);
+
+    private static final SongPlace SECOND_NOTE = new SongPlace(0, 1);
+
+    private static final Lyric MELISMA_START =
+        new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.MELISMA);
+
+    /**
+     * A melisma run on from one note of a one-line song, and the line's lyrics afterwards, in
+     * the notation of {@link LyricNotes#notation(Line)}.
+     */
+    private record StretchCase(String description, List<StaffElement> elements, SongPlace from, List<String> expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<StretchCase> forwardStretchCases() {
+        return Stream.of(
+            new StretchCase("a melisma from a paired grace note stops on its host",
+                List.of(pairedGrace(MELISMA_START), crotchet(), crotchet()),
+                FIRST_NOTE, List.of("la_", "|", "")),
+            new StretchCase("a melisma that reaches an empty paired grace note runs over it and stops on its host",
+                List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), pairedGrace(null), crotchet(), crotchet()),
+                FIRST_NOTE, List.of("la_", "~", "|", "")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("forwardStretchCases")
+    void testAMelismaRunOnNeverStopsOnAPairedGraceNote(StretchCase testCase) {
+        var song = songOfLines(testCase.elements());
+        var chain = song.getLine(0).lyricChain(Song.Script.LATIN);
+        var stretch = chain.forwardStretch(testCase.from().in(song));
+
+        assertThat(stretch).isNotNull();
+
+        song.withModification(() -> chain.markMelismaCarrierRun(stretch));
+
+        assertThat(notation(song.getLine(0))).isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testAMelismaExtendedBackOntoAPairedGraceNoteStopsOnItsHost() {
+        var song = songOfLines(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(null), crotchet()));
+        var chain = song.getLine(0).lyricChain(Song.Script.LATIN);
+        var stretch = chain.backwardStretch(SECOND_NOTE.in(song));
+
+        assertThat(stretch).isNotNull();
+
+        song.withModification(() -> chain.buildBackwardChain(stretch));
+
+        assertThat(notation(song.getLine(0))).containsExactly("la_", "~", "|");
+    }
+
+    @Test
+    void testAMelismaRunOnReachesTheSyllableOfAPairedGraceNoteItWouldReplace() {
+        var graceSyllable = new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.WORD_END);
+        var song = songOfLines(List.of(
+            syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(graceSyllable), crotchet(), crotchet()));
+        var stretch = song.getLine(0).lyricChain(Song.Script.LATIN).forwardStretch(FIRST_NOTE.in(song));
+
+        assertThat(stretch).isNotNull();
+        assertThat(stretch.reached()).isEqualTo(SECOND_NOTE.in(song));
+    }
+
+    @Test
+    void testAPairedGraceNoteInsertedBeforeAMelismasStopLeavesNoStopOnTheGraceNote() {
+        var song = songOfLines(List.of(
+            syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS), crotchet()));
+        var line = song.getLine(0);
+        var graceIndex = SECOND_NOTE.elementIndex();
+
+        song.withoutMutationTracking(() -> line.addElement(graceIndex, pairedGrace(null)));
+        song.withModification(() -> line.repairNeighborsAfterUntrackedInsertion(graceIndex));
+
+        assertThat(notation(line)).containsExactly("la", "", "", "");
     }
 
     private static @Nullable LyricPosition<Line> openerOfCoveringSpan(

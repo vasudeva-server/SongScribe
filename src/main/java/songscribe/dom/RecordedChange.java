@@ -59,4 +59,14 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
             Strings.get(Strings.REPORT_LYRIC_CHAINS_DETAIL),
             ChangeLines.on(line));
     }
+
+    /**
+     * Each line on which a lyric was rewritten gets one entry, however many were.
+     */
+    public static RecordedChange melismasShortened(Line line) {
+        return new RecordedChange(
+            ChangeHeading.MELISMAS_SHORTENED,
+            Strings.get(Strings.REPORT_MELISMAS_DETAIL),
+            ChangeLines.on(line));
+    }
 }

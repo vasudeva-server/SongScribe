@@ -23,6 +23,8 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * The last phase of a load: every mark the file carried is placed or reported, and the repairs
@@ -32,8 +34,10 @@ record PlacedLoad(Song song) {
 
     /**
      * The terminal stage runs after the placements, so a span on a final barline it removes, or
-     * on a last element it replaces, is judged by the span sweep and reported. The grace-host
-     * melisma repair and then the ending of the chains at a repeat come first. The breath-mark
+     * on a last element it replaces, is judged by the span sweep and reported. The shortening
+     * of a melisma that stops on a paired grace note, the grace-host melisma repair and then the
+     * ending of the chains at a repeat come first; the shortening precedes the grace-host repair
+     * because that repair moves a host's syllable only onto an empty grace note. The breath-mark
      * stage precedes the leading-bar stage, because a breath mark that stands first is removed and
      * can leave a barline first. The final accidental stamp is last, because every removal changes
      * what the chain walk reads.
@@ -42,8 +46,9 @@ record PlacedLoad(Song song) {
         TerminalLoadPass.run(song);
 
         var lines = song.getLines();
+        repairLyricsReported(lines, Line::endMelismasBeforePairedGraceNotes, RecordedChange::melismasShortened);
         lines.forEach(Line::repairGraceHostMelismas);
-        endChainsAtRepeats(lines);
+        repairLyricsReported(lines, Line::endChainsAtRepeats, RecordedChange::lyricChainsEnded);
 
         BreathMarkLoadPass.run(song);
         LeadingBarLoadPass.run(song);
@@ -51,19 +56,20 @@ record PlacedLoad(Song song) {
     }
 
     /**
-     * A chain settled at a repeat that stands first or last on its line is rewritten on the
-     * neighboring line, so the lines whose lyrics changed are found by comparing the whole song
-     * before and after.
+     * A lyric repair can rewrite a chain on a neighboring line, such as a chain settled at a
+     * repeat that stands first or last on its line, so the lines whose lyrics changed are found by
+     * comparing the whole song before and after.
      */
-    private void endChainsAtRepeats(List<Line> lines) {
+    private void repairLyricsReported(
+        List<Line> lines, Consumer<Line> repair, Function<Line, RecordedChange> changeOn) {
         var before = lines.stream().map(PlacedLoad::lyricsOf).toList();
-        lines.forEach(Line::endChainsAtRepeats);
+        lines.forEach(repair);
 
         for (var i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
 
             if (!lyricsOf(line).equals(before.get(i))) {
-                song.report(RecordedChange.lyricChainsEnded(line));
+                song.report(changeOn.apply(line));
             }
         }
     }

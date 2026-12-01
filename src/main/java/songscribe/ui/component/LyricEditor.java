@@ -1257,14 +1257,14 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        var next = stretch.next();
+        var reached = stretch.reached();
 
-        if (lyricAt(next) instanceof Lyric.Syllable) {
-            reject(() -> "underscore blocked: element " + describe(next) + " already has a syllable");
+        if (lyricAt(reached) instanceof Lyric.Syllable) {
+            reject(() -> "underscore blocked: element " + describe(reached) + " already has a syllable");
             return;
         }
 
-        trace("underscore: starting a melisma, carrier at {}", describe(next));
+        trace("underscore: starting a melisma, carrier at {}", describe(stretch.next()));
         startMelismaOnNextElement(stretch);
     }
 

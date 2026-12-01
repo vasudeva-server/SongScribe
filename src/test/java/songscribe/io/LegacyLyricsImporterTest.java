@@ -22,10 +22,8 @@ package songscribe.io;
 
 import java.net.URISyntaxException;
 import java.util.List;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -34,42 +32,27 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
-import songscribe.dom.Lyric;
+import songscribe.dom.LyricNotes;
 import songscribe.dom.ReportedChange;
-import songscribe.dom.Slide;
-import songscribe.dom.Song;
 import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.SongLoad;
-import songscribe.dom.StaffElementFactory;
 import songscribe.dom.StrandedKeyChangeException;
-import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.notation;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.SongFactory.addLines;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.noMarks;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * {@link LegacyLyricsImporter}: where the syllables of a legacy {@code <lyrics>} blob land.
- *
- * <p>Each expected lyric is written as text: a syllable is its text followed by {@code -} when
- * it continues its word, {@code --} when it continues a compound word, and {@code _} when it
- * starts a melisma; {@code ~} is a carrier that continues a melisma, {@code |} one that stops it,
- * and an empty string is no lyric.
+ * {@link LegacyLyricsImporter}: where the syllables of a legacy {@code <lyrics>} blob land. Each
+ * expected lyric is written in the notation of {@link LyricNotes#notation(Line)}.
  */
 class LegacyLyricsImporterTest extends UnitTest {
 
     private static final String JATRA_PATHE = "jatra-pathe";
-
-    private static final Song.Script SCRIPT = Song.Script.LATIN;
-
-    private static final String CONTINUES_MARK = "-";
-    private static final String COMPOUND_MARK = "--";
-    private static final String MELISMA_MARK = "_";
-    private static final String CARRIER_CONTINUES_MARK = "~";
-    private static final String CARRIER_STOPS_MARK = "|";
-    private static final String NO_LYRIC = "";
 
     /**
      * The corpus is {@code examples/Jatra Pathe.mssw} as the pre-2.0 program spelled it: every
@@ -97,7 +80,7 @@ class LegacyLyricsImporterTest extends UnitTest {
             List.of("I", "shall", "re-", "mem-", "", "ber", "You_", "~", "|", "and", "Your", "foo-", "", "t-",
                 "steps", ""));
 
-        assertThat(lyricsOf(song)).containsExactlyElementsOf(expected);
+        assertThat(notation(song)).containsExactlyElementsOf(expected);
         assertThat(success.report().changes())
             .as("no syllable is dropped")
             .extracting(ReportedChange::heading)
@@ -148,16 +131,14 @@ class LegacyLyricsImporterTest extends UnitTest {
         song.withoutMutationTracking(() ->
             LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), new ReaderChanges()));
 
-        assertThat(lyricsOf(song)).containsExactlyElementsOf(testCase.expected());
+        assertThat(notation(song)).containsExactlyElementsOf(testCase.expected());
     }
 
     @Test
     void testASyllableOnTheNoteAfterAPairedGraceNoteIsDroppedAndReported() throws StrandedKeyChangeException {
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song, line -> {
-                var grace = StaffElementFactory.graceQuaver();
-                grace.setSlide(Slide.GLISSANDO);
-                line.addElement(grace);
+                line.addElement(pairedGrace(null));
                 line.addElement(crotchet());
                 line.addElement(crotchet());
             });
@@ -171,38 +152,10 @@ class LegacyLyricsImporterTest extends UnitTest {
 
         // The load, not the importer, carries a word-final grace syllable over its host and adds
         // the song's terminal barline.
-        assertThat(lyricsOf(loaded.song())).containsExactly(List.of("a_", "|", "c", ""));
+        assertThat(notation(loaded.song())).containsExactly(List.of("a_", "|", "c", ""));
         assertThat(loaded.report().changes())
             .extracting(ReportedChange::heading)
             .containsExactly(ChangeHeading.LYRICS_REMOVED);
     }
 
-    private static List<List<String>> lyricsOf(Song song) {
-        return song.getLines().stream().map(LegacyLyricsImporterTest::lyricsOf).toList();
-    }
-
-    private static List<String> lyricsOf(Line line) {
-        return IntStream.range(0, line.elementCount())
-                        .mapToObj(i -> describe(line.getElement(i).getLyricForScript(SCRIPT)))
-                        .toList();
-    }
-
-    private static String describe(@Nullable Lyric lyric) {
-        return switch (lyric) {
-            case null -> NO_LYRIC;
-            case Lyric.Carrier carrier -> carrier.end() == Lyric.Carrier.End.STOPS
-                ? CARRIER_STOPS_MARK
-                : CARRIER_CONTINUES_MARK;
-            case Lyric.Syllable syllable -> syllable.text().value() + endMark(syllable.end());
-        };
-    }
-
-    private static String endMark(SyllableEnd end) {
-        return switch (end) {
-            case WORD_END -> NO_LYRIC;
-            case MELISMA -> MELISMA_MARK;
-            case CONTINUES -> CONTINUES_MARK;
-            case CONTINUES_COMPOUND -> COMPOUND_MARK;
-        };
-    }
 }

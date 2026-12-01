@@ -257,6 +257,24 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
+     * Ends on the lyric before it every melisma that stops on a paired grace note. A file can hold
+     * one.
+     *
+     * <p>Must be called during a load. Idempotent.
+     */
+    default void endMelismasBeforePairedGraceNotes() {
+        for (var index = 0; index < elementCount(); index++) {
+            if (!isPairedGraceNote(index)) {
+                continue;
+            }
+
+            for (var script : Song.Script.values()) {
+                lyricChain(script).endMelismaBeforeGrace(index);
+            }
+        }
+    }
+
+    /**
      * Must be called inside a modification bracket.
      */
     default void moveHostSyllablesToGrace(int graceIndex) {
