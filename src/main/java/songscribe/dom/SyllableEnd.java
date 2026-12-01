@@ -56,18 +56,25 @@ public enum SyllableEnd {
         };
     }
 
+    public boolean opensLyricSpan() {
+        return switch (this) {
+            case MELISMA, CONTINUES, CONTINUES_COMPOUND -> true;
+            case WORD_END -> false;
+        };
+    }
+
     /**
      * The MusicXML syllabic of a syllable with this end whose previous syllable in the chain has
      * the end {@code previous}, or none when {@code previous} is null.
      */
-    public Lyric.Syllabic syllabicAfter(@Nullable SyllableEnd previous) {
+    public Syllabic syllabicAfter(@Nullable SyllableEnd previous) {
         var beginsWord = previous == null || !previous.continuesWord();
         var continuesOn = continuesWord();
 
         if (beginsWord) {
-            return continuesOn ? Lyric.Syllabic.BEGIN : Lyric.Syllabic.SINGLE;
+            return continuesOn ? Syllabic.BEGIN : Syllabic.SINGLE;
         }
 
-        return continuesOn ? Lyric.Syllabic.MIDDLE : Lyric.Syllabic.END;
+        return continuesOn ? Syllabic.MIDDLE : Syllabic.END;
     }
 }

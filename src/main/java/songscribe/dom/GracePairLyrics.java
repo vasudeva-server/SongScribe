@@ -27,14 +27,19 @@ import org.jspecify.annotations.Nullable;
  */
 public record GracePairLyrics(@Nullable Lyric grace, @Nullable Lyric host) {
 
-    public LyricRun.PairMelisma pairMelisma() {
+    public PairMelisma pairMelisma() {
         if (grace instanceof Lyric.Syllable syllable
-                && syllable.end() == SyllableEnd.MELISMA
+                && syllable.sustainsMelisma()
                 && host instanceof Lyric.Carrier carrier
                 && carrier.end() == Lyric.Carrier.End.STOPS) {
-            return LyricRun.PairMelisma.CARRIED;
+            return PairMelisma.CARRIED;
         }
 
-        return LyricRun.PairMelisma.NONE;
+        return PairMelisma.NONE;
+    }
+
+    public enum PairMelisma {
+        CARRIED,
+        NONE
     }
 }

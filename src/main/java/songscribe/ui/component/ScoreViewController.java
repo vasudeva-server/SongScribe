@@ -805,11 +805,8 @@ public final class ScoreViewController {
             var line = element.requireParentLine();
             var index = line.getElementIndex(element);
 
-            song.withModification(Strings.get(Strings.ACTION_EDIT_OP_DELETE_LYRIC), () -> {
-                line.modifyElement(index, ElementField.LYRIC, () ->
-                    line.getElement(index).removeLyricForScript(script));
-                line.lyricChain(script).adjustNeighborsForLyricDeletion(index);
-            });
+            song.withModification(Strings.get(Strings.ACTION_EDIT_OP_DELETE_LYRIC), () ->
+                line.lyricChain(script).deleteLyric(index));
 
             selectionCoordinator.getActionReflector().restoreSelectedActionStates();
             selectionCoordinator.clearSelection();

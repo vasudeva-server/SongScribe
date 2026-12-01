@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.Strings;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
+import songscribe.io.StoredLyric;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.LyricEditor;
@@ -43,7 +44,7 @@ import static songscribe.dom.LyricNotes.extendAt;
  * and Shift-Tab move it between lines, {@code _} in an empty editor on a line's first note
  * extends a melisma back from the line before and redraws that line, and a pasted space committed
  * with Enter erases the lyric. Where each key's chain lands is unit-tested in
- * {@code LyricChainTest} and {@code LyricTargetResolverTest}.
+ * {@code LyricChainTest} and {@code LyricPositionTest}.
  */
 class LyricEditorAcrossLineBreakTest extends E2ETest {
 
@@ -81,7 +82,7 @@ class LyricEditorAcrossLineBreakTest extends E2ETest {
         assertEditorOn(SECOND_LINE, LAST_OF_TWO, "the editor moves on past the carrier it laid");
         assertThat(extendOn(FIRST_LINE, LAST_OF_TWO))
             .as("an underscore in an empty editor on a line's first note extends a melisma from the line before")
-            .isEqualTo(Lyric.Extend.START);
+            .isEqualTo(StoredLyric.Extend.START);
         robot.waitForIdle();
         assertThat(layoutResultOf(FIRST_LINE))
             .as("the line the melisma now starts on is laid out again")
@@ -91,7 +92,7 @@ class LyricEditorAcrossLineBreakTest extends E2ETest {
         type("_");
         assertThat(extendOn(THIRD_LINE, 0))
             .as("an underscore on a line's last note closes the melisma on the next line's first note")
-            .isEqualTo(Lyric.Extend.STOP);
+            .isEqualTo(StoredLyric.Extend.STOP);
 
         openLyricEditorOn(SECOND_LINE, LAST_OF_TWO);
         GuiActionRunner.execute(() -> {
@@ -179,7 +180,7 @@ class LyricEditorAcrossLineBreakTest extends E2ETest {
         });
     }
 
-    private Lyric.Extend extendOn(int lineIndex, int elementIndex) {
+    private StoredLyric.Extend extendOn(int lineIndex, int elementIndex) {
         var extend = GuiActionRunner.execute(() -> extendAt(song().getLine(lineIndex), elementIndex));
         assertThat(extend).isNotNull();
 

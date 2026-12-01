@@ -8,8 +8,8 @@ Run by `/design-pass 9` — register row `9`, *Lyrics*.
 |---|---|---|---|---|
 | 1 Inventory | ✅ | with 2 | — | |
 | 2 Class design | ✅ | ✅ | [step-2-class-design.md](step-2-class-design.md) | |
-| 3 Unrepresentable states | 🔄 | ✅ | [step-3-unrepresentable-states.md](step-3-unrepresentable-states.md) | |
-| 4 Extraction | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states | ✅ | ✅ | [step-3-unrepresentable-states.md](step-3-unrepresentable-states.md) | |
+| 4 Extraction | 🔄 | ✅ | [step-4-extraction-and-placement.md](step-4-extraction-and-placement.md) | |
 | 5 Contracts | ⏳ | ⏳ | — | |
 | 6 Test triage | ⏳ | ⏳ | — | |
 | 7 Test-only surface | ⏳ | ⏳ | — | |
@@ -163,6 +163,9 @@ register at step 12, before this file is deleted.
   `lyric.equals` (`LyricChain.java:240`).
 - **→ Step 4.** `Lyric.Extend` is a file-edge value that lives in `Lyric`; after step 3 only the
   readers, the writer and `SyllabicMapping` use it.
+- **→ Step 5.** `LyricChain.melismaStopAt` tests `hostIndex < run.elementCount()`
+  (`dom/LyricChain.java:721`) after `isPairedGraceNote(index)`. Not yet checked: whether a paired
+  grace note with no host after it can occur.
 - **→ Step 5.** `storesSameLyric`'s Javadoc says `text` is not blank; a carrier
   write passes blank text (`LyricRun.java:395`).
 - **→ Step 6.** Phase 7 deleted `SongLoadTest.orderCases` "the syllabic backfill sees the
@@ -180,3 +183,7 @@ register at step 12, before this file is deleted.
   because its fixture held a middle syllable with no syllable before it, a state the model cannot
   hold; it now holds two continuing syllables. `LyricChainTest.writeCases` now asserts the
   successor's derived syllabic (`SyllabicSequence`), since the successor stores no syllabic.
+- **→ Step 6.** No test covers `LyricPosition.nextSyllableSlot` or `previousSyllableSlot` with
+  `AtRepeat.STOP` except `LyricChainTest.testTheNextSyllableSlotCrossesALineBreakAndStopsAtARepeat`
+  (next only); `previousSyllableSlot(AtRepeat.STOP)` has none. No test covers `StoredLyric.toLyric`
+  directly.

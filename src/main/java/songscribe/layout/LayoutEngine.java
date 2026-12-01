@@ -149,6 +149,10 @@ public class LayoutEngine {
     public enum TempoMark { STACKED, OMITTED }
 
     /**
+     * A word that continues from before the line, past no repeat, onto a first note that can bear
+     * a syllable and holds none, is drawn as a hyphen from that note's notehead to the next
+     * syllable.
+     *
      * @param line                        must be in its song, since its position is read from
      *                                    {@link Line#isFirst()} and {@link Line#isLast()}
      * @param hasLeadingLyricContinuation a fact about the previous line's layout, not about this
@@ -199,19 +203,42 @@ public class LayoutEngine {
         return buildLayoutResult(columns, line, builder);
     }
 
+    /**
+     * A continued melisma is a fact about the previous line's layout; a continued word is read
+     * from the model at the line's first note that can bear a syllable.
+     */
+    private static LyricLayoutBuilder.EnteringMark enteringMark(
+        Line line, Song.Script script, boolean hasLeadingLyricContinuation) {
+
+        if (hasLeadingLyricContinuation) {
+            return LyricLayoutBuilder.EnteringMark.EXTENDER;
+        }
+
+        for (var index = 0; index < line.elementCount(); index++) {
+            if (line.canBearSyllableAt(index)) {
+                return line.lyricChain(script).hyphenChainPredecessor(index) != null
+                    ? LyricLayoutBuilder.EnteringMark.HYPHEN
+                    : LyricLayoutBuilder.EnteringMark.NONE;
+            }
+        }
+
+        return LyricLayoutBuilder.EnteringMark.NONE;
+    }
+
     private void buildLyricLayout(
         List<ElementColumn> columns,
         Line line,
         LayoutResultBuilder builder,
         boolean hasLeadingLyricContinuation) {
 
+        var script = line.getSong().getActiveScript();
         var edges = new LyricLayoutBuilder.LineEdges(
-            hasLeadingLyricContinuation,
+            enteringMark(line, script, hasLeadingLyricContinuation),
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
             lineExitLimitXSs(line, elementToColumnMap(columns)));
         var lyricResult = LyricLayoutBuilder.build(
             columns,
-            line.getSong().getActiveScript(),
+            script,
             lyricRenderMetrics.layoutWidths(),
             edges);
 

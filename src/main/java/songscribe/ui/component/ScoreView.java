@@ -653,7 +653,7 @@ public final class ScoreView
         }
 
         var line = selection.line();
-        var targetIndex = LyricTargetResolver.resolveLyricTarget(line, bounds.begin());
+        var targetIndex = line.syllableHolderIndex(bounds.begin());
 
         if (targetIndex == null) {
             return;

@@ -123,7 +123,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var result = build(
             List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES)),
             NARROW_PLACEHOLDER_WIDTH_SS,
-            new LyricLayoutBuilder.LineEdges(false, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
         var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
 
         assertThat(hyphen.endXSs())
@@ -187,7 +187,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         var result = build(
             List.of(stop),
             NARROW_PLACEHOLDER_WIDTH_SS,
-            new LyricLayoutBuilder.LineEdges(true, HEADER_ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.EXTENDER, HEADER_ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
         var extender = onlyConnector(result, LyricConnectorLayout.Kind.EXTENDER);
 
         var expectedStartXSs = HEADER_ENTRY_XSS + LyricLayoutBuilder.MELISMA_CONTINUATION_GAP_SS;
@@ -398,7 +398,7 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static LyricLayoutBuilder.Result build(List<ElementColumn> columns, double placeholderWidthSs) {
         return build(
-            columns, placeholderWidthSs, new LyricLayoutBuilder.LineEdges(false, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+            columns, placeholderWidthSs, new LyricLayoutBuilder.LineEdges(LyricLayoutBuilder.EnteringMark.NONE, ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
     }
 
     private static LyricLayoutBuilder.Result build(

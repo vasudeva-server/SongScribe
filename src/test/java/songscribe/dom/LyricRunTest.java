@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.io.StoredLyric;
 import songscribe.undo.MutationReplayer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,7 +43,6 @@ import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.keyChange;
-import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -71,10 +71,10 @@ class LyricRunTest extends UnitTest {
 
         assertThat(syllabicAt(line, 0))
             .as("the word runs on across an element that could never have been sung as a syllable")
-            .isEqualTo(Lyric.Syllabic.BEGIN);
+            .isEqualTo(Syllabic.BEGIN);
         assertThat(syllabicAt(line, INSERTION_INDEX + 1))
             .as("and its last syllable still closes the word it opened")
-            .isEqualTo(Lyric.Syllabic.END);
+            .isEqualTo(Syllabic.END);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -86,10 +86,10 @@ class LyricRunTest extends UnitTest {
 
         assertThat(extendAt(line, 0))
             .as("the melisma runs on across an element that could never have been sung as a syllable")
-            .isEqualTo(Lyric.Extend.START);
+            .isEqualTo(StoredLyric.Extend.START);
         assertThat(extendAt(line, INSERTION_INDEX + 1))
             .as("and its carrier still closes it")
-            .isEqualTo(Lyric.Extend.STOP);
+            .isEqualTo(StoredLyric.Extend.STOP);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -101,10 +101,10 @@ class LyricRunTest extends UnitTest {
 
         assertThat(syllabicAt(line, 0))
             .as("the syllable that opened the word has nothing left to run into")
-            .isEqualTo(Lyric.Syllabic.SINGLE);
+            .isEqualTo(Syllabic.SINGLE);
         assertThat(syllabicAt(line, INSERTION_INDEX + 1))
             .as("and the syllable that closed it now stands alone")
-            .isEqualTo(Lyric.Syllabic.SINGLE);
+            .isEqualTo(Syllabic.SINGLE);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -116,7 +116,7 @@ class LyricRunTest extends UnitTest {
 
         assertThat(extendAt(line, 0))
             .as("the syllable the melisma was sung on no longer holds")
-            .isEqualTo(Lyric.Extend.NONE);
+            .isEqualTo(StoredLyric.Extend.NONE);
         assertThat(line.getElement(INSERTION_INDEX + 1).getLyricForScript(Song.Script.LATIN))
             .as("and the carrier that closed it, having no text of its own, is gone entirely")
             .isNull();
@@ -129,7 +129,7 @@ class LyricRunTest extends UnitTest {
      * @param syllabic its syllabic, or {@code null} when it holds no syllable
      * @param extend   its extend, or {@code null} when it holds no lyric at all
      */
-    private record Probe(int index, Lyric.@Nullable Syllabic syllabic, Lyric.@Nullable Extend extend) {}
+    private record Probe(int index, @Nullable Syllabic syllabic, StoredLyric.@Nullable Extend extend) {}
 
     /**
      * One blank note inserted where a chain's neighbor stands past an element holding no lyric.
@@ -159,18 +159,18 @@ class LyricRunTest extends UnitTest {
                 List.of(openingSyllable(SyllableEnd.CONTINUES), singleBarline(),
                     closingSyllable()),
                 AFTER_SECOND_ELEMENT,
-                List.of(new Probe(0, Lyric.Syllabic.SINGLE, Lyric.Extend.NONE))),
+                List.of(new Probe(0, Syllabic.SINGLE, StoredLyric.Extend.NONE))),
             new DistantNeighborCase("a new word starts on a syllable standing past a rest after the insertion",
                 List.of(openingSyllable(SyllableEnd.CONTINUES), crotchetRest(),
                     closingSyllable()),
                 INSERTION_INDEX,
-                List.of(new Probe(LAST_OF_FOUR, Lyric.Syllabic.SINGLE, Lyric.Extend.NONE))),
+                List.of(new Probe(LAST_OF_FOUR, Syllabic.SINGLE, StoredLyric.Extend.NONE))),
             new DistantNeighborCase("the melisma breaks past a rest on either side of the insertion",
                 List.of(openingSyllable(SyllableEnd.MELISMA), crotchetRest(),
                     crotchetRest(), closingCarrier()),
                 AFTER_SECOND_ELEMENT,
                 List.of(
-                    new Probe(0, Lyric.Syllabic.SINGLE, Lyric.Extend.NONE),
+                    new Probe(0, Syllabic.SINGLE, StoredLyric.Extend.NONE),
                     new Probe(LAST_OF_FIVE, null, null)))
         );
     }
@@ -282,7 +282,7 @@ class LyricRunTest extends UnitTest {
      * @param closingSyllabic the second line's syllable afterwards
      */
     private record LineBreakInsertion(
-        LineBreakGap gap, InsertedElement element, Lyric.Syllabic openingSyllabic, Lyric.Syllabic closingSyllabic
+        LineBreakGap gap, InsertedElement element, Syllabic openingSyllabic, Syllabic closingSyllabic
     ) {
 
         @Override
@@ -298,9 +298,9 @@ class LyricRunTest extends UnitTest {
     static Stream<LineBreakInsertion> lineBreakInsertions() {
         return Stream.of(LineBreakGap.values()).flatMap(gap -> Stream.concat(
             interruptingElements().map(element ->
-                new LineBreakInsertion(gap, element, Lyric.Syllabic.SINGLE, Lyric.Syllabic.SINGLE)),
+                new LineBreakInsertion(gap, element, Syllabic.SINGLE, Syllabic.SINGLE)),
             transparentElements().map(element ->
-                new LineBreakInsertion(gap, element, Lyric.Syllabic.BEGIN, Lyric.Syllabic.END))));
+                new LineBreakInsertion(gap, element, Syllabic.BEGIN, Syllabic.END))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -323,10 +323,10 @@ class LyricRunTest extends UnitTest {
 
             assertThat(syllabicAt(song, new SongPlace(FIRST_LINE, 0)))
                 .as("undo reopens the word")
-                .isEqualTo(Lyric.Syllabic.BEGIN);
+                .isEqualTo(Syllabic.BEGIN);
             assertThat(syllabicAt(song, new SongPlace(SECOND_LINE, 0)))
                 .as("and closes it on the next line")
-                .isEqualTo(Lyric.Syllabic.END);
+                .isEqualTo(Syllabic.END);
         } finally {
             recorder.dispose();
         }

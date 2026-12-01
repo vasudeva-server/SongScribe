@@ -29,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.io.StoredLyric;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -45,7 +46,7 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
- * Where a chain goes from one line to the next: {@link LyricChain#nextSyllableSlot} and
+ * Where a chain goes from one line to the next: {@link LyricPosition#nextSyllableSlot} and
  * {@link LyricChain#coveringLyricSpan} cross a line break and stop at a repeat, and
  * {@link LyricChain#write}, {@link LyricChain#markMelismaCarrierRun} and
  * {@link LyricChain#buildBackwardChain} carry a word or a melisma across one. A melisma that an
@@ -106,7 +107,7 @@ class LyricChainTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("nextSyllableSlotCases")
     void testTheNextSyllableSlotCrossesALineBreakAndStopsAtARepeat(WalkCase testCase) {
-        assertLandsWhereExpected(testCase, LyricChain::nextSyllableSlot);
+        assertLandsWhereExpected(testCase, (chain, start) -> start.nextSyllableSlot(AtRepeat.STOP));
     }
 
     static Stream<WalkCase> coveringOpenerCases() {
@@ -150,7 +151,7 @@ class LyricChainTest extends UnitTest {
      */
     private record WriteCase(
         String description, List<List<StaffElement>> lines, SyllableEnd syllableEnd, SongPlace successor,
-        Lyric.Syllabic expectedSuccessor
+        Syllabic expectedSuccessor
     ) {
 
         @Override
@@ -163,13 +164,13 @@ class LyricChainTest extends UnitTest {
         return Stream.of(
             new WriteCase("a syllable that continues makes the next line's first syllable continue the word",
                 List.of(List.of(crotchet()), List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))),
-                SyllableEnd.CONTINUES, FIRST_OF_SECOND_LINE, Lyric.Syllabic.END),
+                SyllableEnd.CONTINUES, FIRST_OF_SECOND_LINE, Syllabic.END),
             new WriteCase("a syllable that ends its word makes the next line's first syllable begin one",
                 List.of(List.of(crotchet()), List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))),
-                SyllableEnd.WORD_END, FIRST_OF_SECOND_LINE, Lyric.Syllabic.SINGLE),
+                SyllableEnd.WORD_END, FIRST_OF_SECOND_LINE, Syllabic.SINGLE),
             new WriteCase("a repeat opening the next line leaves the syllable after it alone",
                 List.of(List.of(crotchet()), List.of(repeatLeft(), syllable(SYLLABLE, SyllableEnd.WORD_END))),
-                SyllableEnd.CONTINUES, SECOND_OF_SECOND_LINE, Lyric.Syllabic.SINGLE)
+                SyllableEnd.CONTINUES, SECOND_OF_SECOND_LINE, Syllabic.SINGLE)
         );
     }
 
@@ -199,7 +200,7 @@ class LyricChainTest extends UnitTest {
 
         song.withModification(() -> chain.markMelismaCarrierRun(stretch));
 
-        assertThat(extendAt(song.getLine(SECOND_LINE), 0)).isEqualTo(Lyric.Extend.STOP);
+        assertThat(extendAt(song.getLine(SECOND_LINE), 0)).isEqualTo(StoredLyric.Extend.STOP);
     }
 
     /**
@@ -251,7 +252,7 @@ class LyricChainTest extends UnitTest {
 
         assertThat(song.getLine(back.lineIndex()).getElement(back.elementIndex()).getLyricForScript(Song.Script.LATIN))
             .isEqualTo(testCase.expectedBack());
-        assertThat(extendAt(secondLine, 0)).as("the note the melisma closes on").isEqualTo(Lyric.Extend.STOP);
+        assertThat(extendAt(secondLine, 0)).as("the note the melisma closes on").isEqualTo(StoredLyric.Extend.STOP);
     }
 
     private static final SongPlace FIRST_NOTE = new SongPlace(0, 0);

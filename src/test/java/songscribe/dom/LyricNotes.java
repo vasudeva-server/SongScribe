@@ -26,6 +26,8 @@ import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.io.StoredLyric;
+
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -127,7 +129,7 @@ public final class LyricNotes {
      * The MusicXML syllabic of the syllable at {@code index}, read from the line alone, or
      * {@code null} when the element holds no Latin syllable.
      */
-    public static Lyric.@Nullable Syllabic syllabicAt(Line line, int index) {
+    public static @Nullable Syllabic syllabicAt(Line line, int index) {
         return syllabicAt(List.of(line), line, index);
     }
 
@@ -135,22 +137,22 @@ public final class LyricNotes {
      * The MusicXML syllabic of the syllable at {@code place}, read through every line of
      * {@code song} in order, or {@code null} when the element holds no Latin syllable.
      */
-    public static Lyric.@Nullable Syllabic syllabicAt(Song song, SongPlace place) {
+    public static @Nullable Syllabic syllabicAt(Song song, SongPlace place) {
         return syllabicAt(song.getLines(), song.getLine(place.lineIndex()), place.elementIndex());
     }
 
     /** {@code null} when the element holds no lyric. */
-    public static Lyric.@Nullable Extend extendAt(Line line, int index) {
+    public static StoredLyric.@Nullable Extend extendAt(Line line, int index) {
         return switch (lyricAt(line, index)) {
             case null -> null;
-            case Lyric.Syllable syllable -> syllable.sustainsMelisma() ? Lyric.Extend.START : Lyric.Extend.NONE;
-            case Lyric.Carrier carrier -> carrier.sustainsMelisma() ? Lyric.Extend.CONTINUE : Lyric.Extend.STOP;
+            case Lyric.Syllable syllable -> syllable.sustainsMelisma() ? StoredLyric.Extend.START : StoredLyric.Extend.NONE;
+            case Lyric.Carrier carrier -> carrier.sustainsMelisma() ? StoredLyric.Extend.CONTINUE : StoredLyric.Extend.STOP;
         };
     }
 
-    private static Lyric.@Nullable Syllabic syllabicAt(List<Line> lines, Line target, int index) {
+    private static @Nullable Syllabic syllabicAt(List<Line> lines, Line target, int index) {
         var sequence = new SyllabicSequence();
-        Lyric.Syllabic found = null;
+        Syllabic found = null;
 
         for (var line : lines) {
             var elements = line.getElements();

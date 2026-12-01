@@ -82,6 +82,94 @@ public record LyricPosition<R extends LyricRun<R>>(R run, StaffElement element) 
         return beforeGap(run, index());
     }
 
+    public boolean carriesChain() {
+        return element.getType().bearsLyricChain();
+    }
+
+    /**
+     * {@code null} when the element reached is a repeat, which ends every chain, when this
+     * position itself is a repeat, and past the end of the song.
+     */
+    public @Nullable LyricPosition<R> nextInChain() {
+        return inChain(carriesChain() ? next() : null);
+    }
+
+    /**
+     * {@code null} when the element reached is a repeat, which ends every chain, when this
+     * position itself is a repeat, and before the start of the song.
+     */
+    public @Nullable LyricPosition<R> previousInChain() {
+        return inChain(carriesChain() ? previous() : null);
+    }
+
+    public boolean canBearSyllable() {
+        return run.canBearSyllableAt(index());
+    }
+
+    public boolean isPairedGraceNote() {
+        return run.isPairedGraceNote(index());
+    }
+
+    /**
+     * Where a melisma that reaches this position stops: on the host of a paired grace note, because
+     * a melisma never ends under a grace note that slides into its host.
+     */
+    public LyricPosition<R> melismaStop() {
+        var hostIndex = index() + 1;
+
+        return isPairedGraceNote() && hostIndex < run.elementCount()
+            ? at(run, hostIndex)
+            : this;
+    }
+
+    /**
+     * The first position after this one, on whatever line that is, that
+     * {@linkplain #canBearSyllable() can bear a syllable}.
+     *
+     * @return {@code null} when the steps run out first
+     */
+    public @Nullable LyricPosition<R> nextSyllableSlot(AtRepeat atRepeat) {
+        return syllableSlot(Direction.FORWARD, atRepeat);
+    }
+
+    /**
+     * The first position before this one, on whatever line that is, that
+     * {@linkplain #canBearSyllable() can bear a syllable}.
+     *
+     * @return {@code null} when the steps run out first
+     */
+    public @Nullable LyricPosition<R> previousSyllableSlot(AtRepeat atRepeat) {
+        return syllableSlot(Direction.BACKWARD, atRepeat);
+    }
+
+    private @Nullable LyricPosition<R> syllableSlot(Direction direction, AtRepeat atRepeat) {
+        for (var position = step(direction, atRepeat); position != null;
+                position = position.step(direction, atRepeat)) {
+            if (position.canBearSyllable()) {
+                return position;
+            }
+        }
+
+        return null;
+    }
+
+    private @Nullable LyricPosition<R> step(Direction direction, AtRepeat atRepeat) {
+        return switch (atRepeat) {
+            case STOP -> direction == Direction.FORWARD ? nextInChain() : previousInChain();
+            case CROSS -> direction == Direction.FORWARD ? next() : previous();
+        };
+    }
+
+    private static <T extends LyricRun<T>> @Nullable LyricPosition<T> inChain(
+            @Nullable LyricPosition<T> position) {
+        return position != null && position.carriesChain() ? position : null;
+    }
+
+    private enum Direction {
+        FORWARD,
+        BACKWARD
+    }
+
     public void modifyElement(ElementField field, Runnable mutator) {
         run.modifyElement(index(), field, mutator);
     }

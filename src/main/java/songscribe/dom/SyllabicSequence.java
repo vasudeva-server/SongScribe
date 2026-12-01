@@ -34,8 +34,8 @@ public final class SyllabicSequence {
      *
      * @return the syllabic of each syllable on {@code element}, keyed by script
      */
-    public Map<Song.Script, Lyric.Syllabic> advance(StaffElement element) {
-        var syllabics = new EnumMap<Song.Script, Lyric.Syllabic>(Song.Script.class);
+    public Map<Song.Script, Syllabic> advance(StaffElement element) {
+        var syllabics = new EnumMap<Song.Script, Syllabic>(Song.Script.class);
 
         // A word does not run across a repeat.
         if (!element.getType().bearsLyricChain()) {

@@ -292,6 +292,19 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     }
 
     /**
+     * Returns the script of each lyric that {@link #getLyrics} returns, in that order.
+     */
+    public List<Song.Script> lyricScripts() {
+        var scripts = new ArrayList<Song.Script>();
+
+        for (var lyric : lyrics) {
+            scripts.add(lyric.script());
+        }
+
+        return scripts;
+    }
+
+    /**
      * Stores {@code lyric} as this element's lyric for {@link Lyric#script()}, replacing the
      * one held for that script if there is one. Afterwards
      * {@link #getLyricForScript getLyricForScript(lyric.script())} returns {@code lyric}.

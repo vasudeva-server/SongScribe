@@ -25,25 +25,30 @@ import java.util.OptionalDouble;
 import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Accidental;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.note;
 
 /**
  * A line whose last note carries a syllable that opens a hyphen or a melisma into the next line is
  * solved at every staff width in a range: wherever the solve fits, the connector laid out after the
  * syllable is at least its minimum length, so it shows inside the staff that clips everything past
- * its end.
+ * its end. A line's first syllable moves its note right only as far as it reaches left of the
+ * note's own column.
  */
 class HorizontalSpacingCalculatorTest extends UnitTest {
 
@@ -54,6 +59,11 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     /** Far wider than a notehead and the line rest after it, so its reach decides where the line ends. */
     private static final String LONG_SYLLABLE = "supercalifragilistic";
+
+    /** Narrower than a double flat and a notehead, so the accidental reaches further left. */
+    private static final String SHORT_SYLLABLE = "na";
+
+    private static final int STAFF_POSITION = 3;
 
     private static final double NARROWEST_MARGIN_SS = 1.0;
     private static final double WIDEST_MARGIN_SS = 60.0;
@@ -134,6 +144,67 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     /**
+     * A line's first note carrying a syllable.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param accidental  the accidental the note carries, or {@code null} for none
+     * @param syllable    the note's syllable
+     * @param moves       whether the syllable reaches left of the column, so the note moves right
+     */
+    private record FirstSyllableCase(
+        String description,
+        @Nullable Accidental accidental,
+        String syllable,
+        boolean moves
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<FirstSyllableCase> firstSyllableCases() {
+        return Stream.of(
+            new FirstSyllableCase("a short syllable under an accidental", Accidental.DOUBLE_FLAT, SHORT_SYLLABLE, false),
+            new FirstSyllableCase("a long syllable under an accidental", Accidental.DOUBLE_FLAT, LONG_SYLLABLE, true),
+            new FirstSyllableCase("a long syllable under a bare note", null, LONG_SYLLABLE, true)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("firstSyllableCases")
+    void testAFirstSyllableMovesItsNoteOnlyAsFarAsItReachesLeftOfTheColumn(FirstSyllableCase testCase) {
+        var script = Song.Script.LATIN;
+        var song = buildSong(line -> {
+            var first = note(STAFF_POSITION, testCase.accidental());
+            first.putLyric(new Lyric.Syllable(script, text(testCase.syllable()), SyllableEnd.WORD_END));
+            line.addElement(first);
+        });
+        var line = song.getLine(0);
+        var column = new ElementColumnBuilder(LYRIC_RENDER_METRICS).buildColumns(line).getFirst();
+
+        var firstElementXSs = HorizontalSpacingCalculator.calculateFirstElementXSs(line);
+        var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(column, line);
+        // The syllable is centered under the notehead.
+        var syllableLeftXSs = anchorXSs + column.getNoteheadWidthSs() / 2 - column.getSyllableWidthSs() / 2;
+        var columnLeftXSs = firstElementXSs + column.getLeftExtentSs();
+
+        assertThat(anchorXSs > firstElementXSs + TOLERANCE_SS)
+            .as("the fixture reaches the case only if the note moves exactly when the case says")
+            .isEqualTo(testCase.moves());
+        assertThat(syllableLeftXSs)
+            .as("the syllable reaches no further left than the column does unmoved")
+            .isGreaterThanOrEqualTo(columnLeftXSs - TOLERANCE_SS);
+
+        if (testCase.moves()) {
+            assertThat(syllableLeftXSs)
+                .as("a moved note moves only as far as the syllable needs")
+                .isCloseTo(columnLeftXSs, within(TOLERANCE_SS));
+        }
+    }
+
+    /**
      * @return the length of the {@code kind} connector into the next line when the line fits
      *         {@code marginSs}, and empty when it does not
      */
@@ -150,7 +221,9 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         columns.getFirst().setXSs(solution.firstXSs());
 
         var edges = new LyricLayoutBuilder.LineEdges(
-            false, HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line), marginSs);
+            LyricLayoutBuilder.EnteringMark.NONE,
+            HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
+            marginSs);
         var result = LyricLayoutBuilder.build(columns, script, LYRIC_RENDER_METRICS.layoutWidths(), edges);
         var connector = result.connectors().stream()
             .filter(candidate -> candidate.kind() == kind)

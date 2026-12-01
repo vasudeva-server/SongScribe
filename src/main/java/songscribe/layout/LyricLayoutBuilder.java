@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.GracePairLyrics;
 import songscribe.dom.Lyric;
-import songscribe.dom.LyricRun.PairMelisma;
+import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -71,7 +71,7 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  * <p>
  * Spans that extend past the last column produce a {@link LyricConnectorLayout.Kind#DANGLING_EXTENDER}
  * that ends at {@link LineEdges#exitLimitXSs}; the caller threads
- * {@link Result#hasTrailingContinuation()} into the next line's {@code hasLeadingContinuation}
+ * {@link Result#hasTrailingContinuation()} into the next line's {@link EnteringMark#EXTENDER}
  * so that line emits a matching leading extender from {@link #MELISMA_CONTINUATION_GAP_SS} past
  * {@link LineEdges#entryXSs}.
  */
@@ -116,15 +116,28 @@ public final class LyricLayoutBuilder {
     public record Widths(double placeholderWidthSs, double spaceWidthSs) {}
 
     /**
+     * The connector that enters a line through its left edge.
+     */
+    public enum EnteringMark {
+        NONE,
+        /** The previous line ended with an active extender that continues on this line. */
+        EXTENDER,
+        /**
+         * A word continues from before the line, and the line's first note that can bear a
+         * syllable has none.
+         */
+        HYPHEN
+    }
+
+    /**
      * Where the line's lyrics meet the lines on either side.
      *
-     * @param hasLeadingContinuation true if the previous line ended with an active extender that
-     *                               continues on this line
-     * @param entryXSs               where a mark that enters through the line's left edge begins:
-     *                               the staff header's right edge
-     * @param exitLimitXSs           where a mark that exits through the line's right edge stops
+     * @param enteringMark the connector that enters the line through its left edge
+     * @param entryXSs     where a mark that enters through the line's left edge begins:
+     *                     the staff header's right edge
+     * @param exitLimitXSs where a mark that exits through the line's right edge stops
      */
-    public record LineEdges(boolean hasLeadingContinuation, double entryXSs, double exitLimitXSs) {}
+    public record LineEdges(EnteringMark enteringMark, double entryXSs, double exitLimitXSs) {}
 
     /**
      * Builds lyric boxes and connectors for a single line.
@@ -187,6 +200,13 @@ public final class LyricLayoutBuilder {
                 }
 
                 continue;
+            }
+
+            // The word that enters the line starts its hyphen on the first note that can bear a
+            // syllable, which has none of its own.
+            if (state.hyphenEnters && columnCanBearSyllable(columns, columnIndex)) {
+                state.pendingHyphen = new PendingHyphen(column.getNoteheadLeftEdgeXSs(), columnIndex);
+                state.hyphenEnters = false;
             }
 
             if (lyric == null) {
@@ -438,7 +458,8 @@ public final class LyricLayoutBuilder {
     /**
      * A barline, a rest, a key change and the host of a paired grace note are passed over: a hyphen
      * belongs between two syllables. A hyphen with no syllable after it on the line continues onto
-     * the next line, which draws nothing in front of its first syllable.
+     * the next line. That line draws a hyphen in front of its first syllable only when its first
+     * note that can bear a syllable has none: from that note's notehead to the syllable.
      *
      * @param nextLineEndXSs where a hyphen into the next line ends
      */
@@ -491,11 +512,13 @@ public final class LyricLayoutBuilder {
     private static final class ExtenderState {
         @Nullable ActiveExtender activeExtender;
         @Nullable PendingHyphen pendingHyphen = null;
+        boolean hyphenEnters;
 
         ExtenderState(LineEdges edges) {
-            activeExtender = edges.hasLeadingContinuation()
+            activeExtender = edges.enteringMark() == EnteringMark.EXTENDER
                 ? ActiveExtender.leadingContinuation(edges.entryXSs())
                 : null;
+            hyphenEnters = edges.enteringMark() == EnteringMark.HYPHEN;
         }
 
         void closeExtender(List<? super LyricConnectorLayout> connectors, Song.Script script, double endXSs) {

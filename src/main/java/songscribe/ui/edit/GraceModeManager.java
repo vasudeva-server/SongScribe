@@ -591,16 +591,8 @@ public final class GraceModeManager {
 
             line.modifyElement(graceNoteIndex, ElementField.SLIDE, () -> note.setSlide(Slide.GLISSANDO));
 
-            if (connectNext) {
-                // The syllable of a grace-host pair belongs to the grace note, so an
-                // existing host lyric moves onto it. A host note inserted just above has
-                // no lyric to hand over.
-                line.moveHostSyllablesToGrace(graceNoteIndex);
-            }
-
-            // Runs after the glissando so the pair is established and the sync converges
-            // to a melisma running from the grace across its host.
-            line.syncGraceHostMelisma(graceNoteIndex);
+            // Runs after the glissando: the pair must be established for the sync to converge.
+            line.normalizeGracePair(graceNoteIndex);
 
             selectionCoordinator.getActionReflector().reflectElement(hostNote);
         });

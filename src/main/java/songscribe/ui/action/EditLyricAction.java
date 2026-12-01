@@ -24,7 +24,6 @@ import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
 import songscribe.ui.component.LyricEditor;
-import songscribe.ui.component.LyricTargetResolver;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 
@@ -66,7 +65,7 @@ public final class EditLyricAction extends UIAction {
             return false;
         }
 
-        return LyricTargetResolver.resolveLyricTarget(range.line(), range.range().begin()) != null;
+        return range.line().syllableHolderIndex(range.range().begin()) != null;
     }
 
     @Override
@@ -80,7 +79,7 @@ public final class EditLyricAction extends UIAction {
         }
 
         var line = element.requireParentLine();
-        var targetIndex = LyricTargetResolver.resolveLyricTarget(line, line.getElementIndex(element));
+        var targetIndex = line.syllableHolderIndex(line.getElementIndex(element));
 
         if (targetIndex == null) {
             throw new IllegalStateException(

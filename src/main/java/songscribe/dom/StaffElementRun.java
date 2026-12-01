@@ -441,6 +441,17 @@ public interface StaffElementRun {
     }
 
     /**
+     * A grace-host pair's lyric lives on the grace note, so a gesture on the host resolves
+     * to the grace note.
+     *
+     * @return {@code null} when the element the gesture resolves to can bear no syllable
+     */
+    default @Nullable Integer syllableHolderIndex(int index) {
+        var targetIndex = isPairedGraceNoteTarget(index) ? index - 1 : index;
+        return canBearSyllableAt(targetIndex) ? targetIndex : null;
+    }
+
+    /**
      * Returns the index of the nearest element before {@code fromIndex} that is not a grace
      * note. {@code fromIndex} itself is not examined.
      *

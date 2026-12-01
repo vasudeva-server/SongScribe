@@ -33,6 +33,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.SyllabicSequence;
 import songscribe.error.RuntimeError;
 import songscribe.io.LyricNumbers;
+import songscribe.io.StoredLyric;
 
 /**
  * Builds the {@code <lyric>} children of a {@link Note} from a {@link StaffElement}'s per-script
@@ -52,7 +53,7 @@ final class LyricBuilder {
         BuildContext context,
         StaffElement element,
         Note pmNote,
-        Map<Song.Script, Lyric.Syllabic> syllabics
+        Map<Song.Script, songscribe.dom.Syllabic> syllabics
     ) {
         var lyrics = element.getLyrics();
 
@@ -88,7 +89,7 @@ final class LyricBuilder {
                 choiceList.add(Syllabic.fromValue(SyllabicMapping.forSyllabic(syllabic)));
 
                 var pmText = factory.createTextElementData();
-                pmText.setValue(syllableText(syllable));
+                pmText.setValue(StoredLyric.storedText(syllable));
                 choiceList.add(pmText);
 
                 if (syllable.end().startsMelisma()) {
@@ -110,11 +111,5 @@ final class LyricBuilder {
         pmExtend.setType(type);
 
         return pmExtend;
-    }
-
-    private static String syllableText(Lyric.Syllable syllable) {
-        var text = syllable.text().value();
-
-        return syllable.end().isCompound() ? text + Lyric.COMPOUND_WORD_MARKER : text;
     }
 }

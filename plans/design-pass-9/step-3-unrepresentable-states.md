@@ -123,7 +123,7 @@ In `dom`:
 | 7 | [The test tree](#-phase-7-the-test-tree) | ✅ Complete |
 | 8 | [Guides](#-phase-8-guides) | ✅ Complete |
 | 9 | [Gate](#-phase-9-gate) | ✅ Complete |
-| 10 | [Manual verification](#-phase-10-manual-verification) | ⏳ Pending |
+| 10 | [Manual verification](#-phase-10-manual-verification) | ✅ Complete |
 
 ## ✅ Phase 0: References
 
@@ -540,9 +540,9 @@ references are in `plans/design-pass-9/step-3-references.md`. Read
   the schema.
 - `LyricEditorAcrossLineBreakTest` (e2e): 1 passed.
 
-## ⏳ Phase 10: Manual verification
+## ✅ Phase 10: Manual verification
 
-**Status:** Pending  <br>
+**Status:** Complete  <br>
 **Recommended model/effort:** Sonnet, low effort — the user runs the checks
 
 ### Tasks

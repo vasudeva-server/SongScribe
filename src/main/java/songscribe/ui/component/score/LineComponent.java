@@ -59,7 +59,6 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.LyricEditor;
-import songscribe.ui.component.LyricTargetResolver;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.dialog.AttachmentDialogController;
@@ -624,7 +623,7 @@ public class LineComponent extends ScoreComponent
             return false;
         }
 
-        var targetIndex = LyricTargetResolver.resolveLyricTarget(line, hitIndex);
+        var targetIndex = line.syllableHolderIndex(hitIndex);
 
         if (targetIndex == null) {
             return false;

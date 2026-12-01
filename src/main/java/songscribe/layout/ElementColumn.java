@@ -244,6 +244,14 @@ public final class ElementColumn {
         return xSs + noteheadWidthSs;
     }
 
+    /**
+     * Anchors a hyphen that enters a line, so an accidental never shifts where it starts. Only
+     * valid after X position has been set by the spacing calculator.
+     */
+    public double getNoteheadLeftEdgeXSs() {
+        return xSs;
+    }
+
     public double getStemTopSs() {
         return extents.stemTopSs();
     }

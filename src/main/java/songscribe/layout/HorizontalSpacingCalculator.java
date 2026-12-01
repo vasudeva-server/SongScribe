@@ -29,14 +29,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.ElementType;
 import songscribe.dom.GracePairLyrics;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.LyricRun.PairMelisma;
+import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -338,8 +337,8 @@ public final class HorizontalSpacingCalculator {
 
     /**
      * An accidental does not move the notehead; LilyPond measures to the notehead's left edge. A
-     * wide first syllable does still push the origin right, so the lyric does not crowd the clef
-     * or key signature.
+     * first syllable that reaches further left than the column does still push the origin right,
+     * so the lyric does not crowd the clef or key signature.
      */
     public static double calculateAnchorXSs(ElementColumn firstColumn, Line line) {
         return calculateAnchorXSs(firstColumn, line.getRunningKey());
@@ -351,9 +350,12 @@ public final class HorizontalSpacingCalculator {
         var firstXSs = firstElementXSs;
 
         if (firstColumn.hasSyllable()) {
+            // The syllable may reach as far left as the column itself already does at the
+            // anchor, so an accidental wider than the syllable's overhang leaves the note where
+            // it is.
             var syllableAnchorXSs = firstElementXSs
-                - firstColumn.getRightExtentExcludingAugmentationSs() / 2
-                + firstColumn.getSyllableWidthSs() / 2;
+                + firstColumn.getLeftExtentSs()
+                + lyricLeftExtentSs(firstColumn, null);
             firstXSs = Math.max(firstXSs, syllableAnchorXSs);
         }
 

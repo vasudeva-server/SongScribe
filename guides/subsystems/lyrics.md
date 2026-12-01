@@ -16,6 +16,7 @@ Read `LyricChain` first.
 - `LyricBoxLayout`
 - `LyricConnectorLayout`
 - `LyricBuilder`
+- `StoredLyric`
 - `MissingLyricCheck`
 
 ## Rules

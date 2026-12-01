@@ -64,18 +64,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.dom.AtRepeat;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.LyricAt;
 import songscribe.dom.LyricChain;
 import songscribe.dom.LyricPosition;
-import songscribe.dom.LyricRun;
 import songscribe.dom.LyricWrite;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
-import songscribe.error.RuntimeError;
 import songscribe.layout.InsetsSs;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.message.MessageCenter;
@@ -933,8 +932,6 @@ public final class LyricEditor extends MyJTextField {
      * mutations.
      */
     private void commitInner(CommitSpec commitSpec) {
-        var existingLyric = element.getLyricForScript(activeScript);
-
         if (LogUtils.isTracingLyrics(LOG)) {
             logState("commit " + commitSpec);
         }
@@ -960,40 +957,7 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        var write = commitSpec.write(commitText());
-        var newLyric = write instanceof LyricWrite.Stored stored ? stored.lyric(activeScript) : null;
-
-        if (newLyric != null && newLyric.equals(existingLyric)) {
-            trace("commit: no-op, the stored lyric already matches");
-            return;
-        }
-
-        if (newLyric == null && existingLyric == null) {
-            trace("commit: no-op, nothing typed on an element with no lyric");
-            return;
-        }
-
-        var index = line.getElementIndex(element);
-
-        // This commit stops the element sustaining a melisma, so the carriers it fed are now
-        // orphaned. Clear them before the write below, so the boundary fix that follows sees
-        // the first real syllable ahead rather than a carrier that is about to disappear.
-        if (existingLyric != null
-                && existingLyric.sustainsMelisma()
-                && (newLyric == null || !newLyric.sustainsMelisma())) {
-            trace("commit: melisma dropped ({} -> {}), clearing the carriers it fed", existingLyric, newLyric);
-            lyricChain.clearForwardCarriers(index);
-        }
-
-        lyricChain.write(index, write);
-
-        // A syllable on a paired grace note implies a melisma across its host, so the
-        // extender follows the text: established by this commit, torn down when the text
-        // is deleted. Guarded on the pairing because the sync tears down the two-element
-        // chain at index/index + 1, which for an unpaired element is an ordinary melisma.
-        if (line.isPairedGraceNote(index)) {
-            line.syncGraceHostMelisma(index);
-        }
+        lyricChain.write(line.getElementIndex(element), commitSpec.write(commitText()));
 
         logState("commit done");
     }
@@ -1040,7 +1004,7 @@ public final class LyricEditor extends MyJTextField {
 
         var currentIndex = line.getElementIndex(element);
         line.getSong().withModification(commitOpName(), () -> {
-            lyricChain.breakChainAtCurrentElement(currentIndex);
+            lyricChain.breakChainAt(currentIndex);
             suppressDismissAdjustment = true;
             commitInner(commitSpec);
             applyDismissAdjustment();
@@ -1124,15 +1088,15 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private @Nullable LyricPosition<Line> findNextEligible() {
-        return LyricTargetResolver.findNextEligible(position());
+        return position().nextSyllableSlot(AtRepeat.CROSS);
     }
 
     private @Nullable LyricPosition<Line> findPreviousEligible() {
-        return LyricTargetResolver.findPreviousEligible(position());
+        return position().previousSyllableSlot(AtRepeat.CROSS);
     }
 
     private @Nullable LyricPosition<Line> nextSyllableSlot() {
-        return lyricChain.nextSyllableSlot(position());
+        return position().nextSyllableSlot(AtRepeat.STOP);
     }
 
     private @Nullable Lyric lyricAt(LyricPosition<Line> position) {
@@ -1290,7 +1254,7 @@ public final class LyricEditor extends MyJTextField {
             if (openedAsExtender) {
                 // Text typed over a carrier: end the chain that ran through this element
                 // before starting a new one from it.
-                lyricChain.breakChainAtCurrentElement(currentIndex);
+                lyricChain.breakChainAt(currentIndex);
                 suppressDismissAdjustment = true;
             }
 
@@ -1307,7 +1271,7 @@ public final class LyricEditor extends MyJTextField {
             logState("startMelismaOnNextElement done, carrier at " + describe(next));
         }
 
-        openOrDismiss(LyricTargetResolver.findNextEligible(next));
+        openOrDismiss(next.nextSyllableSlot(AtRepeat.CROSS));
     }
 
     private void extendChainBackward(String noPredecessorReason) {
@@ -1385,7 +1349,7 @@ public final class LyricEditor extends MyJTextField {
             // carriers up to the next STOP or text-bearing element.
             trace("dismissAdjustment: text replaced the carrier at {}, breaking its chain",
                 currentIndex);
-            lyricChain.breakChainAtCurrentElement(currentIndex);
+            lyricChain.breakChainAt(currentIndex);
             return;
         }
 

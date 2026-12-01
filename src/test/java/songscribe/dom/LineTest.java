@@ -152,7 +152,7 @@ class LineTest extends UnitTest {
     private record InsertedRunCase(
         String description,
         List<StaffElement> run,
-        Lyric.Syllabic expectedSyllabic
+        Syllabic expectedSyllabic
     ) {}
 
     static Stream<InsertedRunCase> insertedRunCases() {
@@ -160,9 +160,9 @@ class LineTest extends UnitTest {
             // The discriminating case: judged element by element, one interrupting element in the
             // run is enough. A run judged by its every element would leave this one transparent.
             new InsertedRunCase("a run mixing a transparent element with a note interrupts the word",
-                List.of(singleBarline(), crotchet()), Lyric.Syllabic.BEGIN),
+                List.of(singleBarline(), crotchet()), Syllabic.BEGIN),
             new InsertedRunCase("a run carrying no syllable slot leaves the word whole",
-                List.of(singleBarline(), keyChange(Key.NO_ACCIDENTALS)), Lyric.Syllabic.MIDDLE));
+                List.of(singleBarline(), keyChange(Key.NO_ACCIDENTALS)), Syllabic.MIDDLE));
     }
 
     @ParameterizedTest(name = "{0}")

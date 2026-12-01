@@ -18,7 +18,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.ui.component;
+package songscribe.dom;
 
 import java.util.List;
 import java.util.function.Function;
@@ -29,10 +29,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Line;
-import songscribe.dom.LyricPosition;
-import songscribe.dom.SongPlace;
-import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.songOfLines;
@@ -42,10 +38,10 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
- * Where Tab and Shift-Tab take the lyric editor: {@link LyricTargetResolver#findNextEligible} and
- * {@link LyricTargetResolver#findPreviousEligible} cross a line break and a repeat.
+ * Where Tab and Shift-Tab take the lyric editor: {@link LyricPosition#nextSyllableSlot} and
+ * {@link LyricPosition#previousSyllableSlot} cross a line break and a repeat.
  */
-class LyricTargetResolverTest extends UnitTest {
+class LyricPositionTest extends UnitTest {
 
     /**
      * A search from one element of a song, and where it must land.
@@ -89,7 +85,7 @@ class LyricTargetResolverTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("nextCases")
     void testTheNextElementThatCanBearASyllableIsFoundOnWhateverLineItIs(SearchCase testCase) {
-        assertLandsWhereExpected(testCase, LyricTargetResolver::findNextEligible);
+        assertLandsWhereExpected(testCase, from -> from.nextSyllableSlot(AtRepeat.CROSS));
     }
 
     static Stream<SearchCase> previousCases() {
@@ -107,7 +103,7 @@ class LyricTargetResolverTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("previousCases")
     void testThePreviousElementThatCanBearASyllableIsFoundOnWhateverLineItIs(SearchCase testCase) {
-        assertLandsWhereExpected(testCase, LyricTargetResolver::findPreviousEligible);
+        assertLandsWhereExpected(testCase, from -> from.previousSyllableSlot(AtRepeat.CROSS));
     }
 
     private static void assertLandsWhereExpected(

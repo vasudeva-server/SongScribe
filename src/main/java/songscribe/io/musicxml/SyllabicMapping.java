@@ -23,12 +23,14 @@ import org.audiveris.proxymusic.StartStopContinue;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Lyric;
+import songscribe.dom.Syllabic;
+import songscribe.io.StoredLyric;
 
 /**
  * Lookup table between SongScribe lyric values and their MusicXML {@code <syllabic>} text
  * content / {@code <extend type>} attribute values.
  *
- * <p>{@link Lyric.Extend#NONE} has <b>no</b> MusicXML value: it is the absence of an
+ * <p>{@link StoredLyric.Extend#NONE} has <b>no</b> MusicXML value: it is the absence of an
  * {@code <extend>} child, and {@link #forExtendType} never produces it.
  */
 final class SyllabicMapping {
@@ -40,7 +42,7 @@ final class SyllabicMapping {
 
     private SyllabicMapping() {}
 
-    static String forSyllabic(Lyric.Syllabic syllabic) {
+    static String forSyllabic(Syllabic syllabic) {
         return switch (syllabic) {
             case SINGLE -> SYLLABIC_SINGLE;
             case BEGIN -> SYLLABIC_BEGIN;
@@ -55,10 +57,12 @@ final class SyllabicMapping {
      *
      * @throws MusicXmlReader.InvalidFormatException if {@code token} is none of the four values
      */
-    static boolean continuesWord(String token) throws MusicXmlReader.InvalidFormatException {
+    static Syllabic forToken(String token) throws MusicXmlReader.InvalidFormatException {
         return switch (token) {
-            case SYLLABIC_BEGIN, SYLLABIC_MIDDLE -> true;
-            case SYLLABIC_SINGLE, SYLLABIC_END -> false;
+            case SYLLABIC_SINGLE -> Syllabic.SINGLE;
+            case SYLLABIC_BEGIN -> Syllabic.BEGIN;
+            case SYLLABIC_MIDDLE -> Syllabic.MIDDLE;
+            case SYLLABIC_END -> Syllabic.END;
             default -> throw new MusicXmlReader.InvalidFormatException(
                 "Unrecognized <syllabic> token '" + token + "'");
         };
@@ -72,18 +76,18 @@ final class SyllabicMapping {
     }
 
     /**
-     * An absent type defaults to {@link Lyric.Extend#START}, as for a legacy self-closed
+     * An absent type defaults to {@link StoredLyric.Extend#START}, as for a legacy self-closed
      * {@code <extend/>}.
      */
-    static Lyric.Extend forExtendType(@Nullable StartStopContinue type) {
+    static StoredLyric.Extend forExtendType(@Nullable StartStopContinue type) {
         if (type == null) {
-            return Lyric.Extend.START;
+            return StoredLyric.Extend.START;
         }
 
         return switch (type) {
-            case START -> Lyric.Extend.START;
-            case STOP -> Lyric.Extend.STOP;
-            case CONTINUE -> Lyric.Extend.CONTINUE;
+            case START -> StoredLyric.Extend.START;
+            case STOP -> StoredLyric.Extend.STOP;
+            case CONTINUE -> StoredLyric.Extend.CONTINUE;
         };
     }
 }

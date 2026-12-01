@@ -48,8 +48,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
-import songscribe.dom.SyllableEnd;
-import songscribe.dom.SyllableText;
+import songscribe.dom.Syllabic;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.PitchOutOfRangeException;
 import songscribe.engraving.StaffPosition;
@@ -198,17 +197,17 @@ public final class StaffElementIO {
 
     /**
      * A null or unrecognized value (including the legacy self-closed {@code <extend/>}
-     * written by pre-enum versions) defaults to {@link Lyric.Extend#START}.
+     * written by pre-enum versions) defaults to {@link StoredLyric.Extend#START}.
      */
-    static Lyric.Extend parseExtendType(@Nullable String typeAttr) {
+    static StoredLyric.Extend parseExtendType(@Nullable String typeAttr) {
         if (typeAttr == null) {
-            return Lyric.Extend.START;
+            return StoredLyric.Extend.START;
         }
 
         return switch (typeAttr) {
-            case "stop" -> Lyric.Extend.STOP;
-            case "continue" -> Lyric.Extend.CONTINUE;
-            default -> Lyric.Extend.START;
+            case "stop" -> StoredLyric.Extend.STOP;
+            case "continue" -> StoredLyric.Extend.CONTINUE;
+            default -> StoredLyric.Extend.START;
         };
     }
 
@@ -250,7 +249,7 @@ public final class StaffElementIO {
         private int lyricNumber;
         private String lyricSyllabic = "";
         private String lyricText = "";
-        private Lyric.Extend lyricExtend = Lyric.Extend.NONE;
+        private StoredLyric.Extend lyricExtend = StoredLyric.Extend.NONE;
 
         /**
          * @param changes the changes of the read this reader is part of
@@ -342,7 +341,7 @@ public final class StaffElementIO {
                         lyricNumber = numberStr != null ? Integer.parseInt(numberStr) : 1;
                         lyricSyllabic = "";
                         lyricText = "";
-                        lyricExtend = Lyric.Extend.NONE;
+                        lyricExtend = StoredLyric.Extend.NONE;
                     }
                     case XML_DYNAMIC -> {
                         if (element != null) {
@@ -422,43 +421,17 @@ public final class StaffElementIO {
 
                     if (script == null) {
                         droppedLyric = true;
-                    } else if (lyricExtend == Lyric.Extend.STOP || lyricExtend == Lyric.Extend.CONTINUE) {
-                        if (!lyricText.isBlank()) {
+                    } else {
+                        var lyric = StoredLyric.toLyric(script, lyricExtend, lyricText, this::storedSyllabic);
+
+                        if (lyric instanceof Lyric.Carrier && !lyricText.isBlank()) {
                             LOG.warn("Dropping text of a lyric carrier for lyric number {}", lyricNumber);
                         }
 
-                        var carrierEnd = lyricExtend == Lyric.Extend.STOP
-                            ? Lyric.Carrier.End.STOPS
-                            : Lyric.Carrier.End.CONTINUES;
-                        element.putLyric(new Lyric.Carrier(script, carrierEnd));
-                    } else {
-                        var continuesWord = syllableContinuesWord();
-                        var compound = false;
-
-                        // A trailing compound-word marker is only meaningful on a
-                        // syllable that continues into the next (BEGIN/MIDDLE).
-                        if (continuesWord) {
-                            var stripped = Lyric.stripCompoundMarker(lyricText);
-                            lyricText = stripped.text();
-                            compound = stripped.hadMarker();
-                        }
-
-                        var syllableText = SyllableText.of(lyricText);
-
-                        if (syllableText == null) {
+                        if (lyric == null) {
                             LOG.warn("Dropping blank lyric syllable for lyric number {}", lyricNumber);
                         } else {
-                            SyllableEnd end;
-
-                            if (continuesWord) {
-                                end = compound ? SyllableEnd.CONTINUES_COMPOUND : SyllableEnd.CONTINUES;
-                            } else if (lyricExtend == Lyric.Extend.START) {
-                                end = SyllableEnd.MELISMA;
-                            } else {
-                                end = SyllableEnd.WORD_END;
-                            }
-
-                            element.putLyric(new Lyric.Syllable(script, syllableText, end));
+                            element.putLyric(lyric);
                         }
                     }
 
@@ -576,11 +549,13 @@ public final class StaffElementIO {
             return true;
         }
 
-        private boolean syllableContinuesWord() {
+        private Syllabic storedSyllabic() {
             return switch (lyricSyllabic) {
-                case "begin", "middle" -> true;
+                case "begin" -> Syllabic.BEGIN;
+                case "middle" -> Syllabic.MIDDLE;
+                case "end" -> Syllabic.END;
                 // An absent <syllabic> reads as "single": a legacy file can omit it.
-                default -> false;
+                default -> Syllabic.SINGLE;
             };
         }
 

@@ -20,8 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.List;
-
 /**
  * A per-note lyric: either a syllable, or a text-less carrier of a melisma.
  *
@@ -30,41 +28,33 @@ import java.util.List;
  */
 public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
 
-    /**
-     * Compound-word boundary marker: a non-breaking hyphen (U+2011) appended to a syllable's
-     * text signals that the syllable joins the next via SongScribe's {@code =}/{@code +}
-     * operator. Shared by every serializer.
-     */
-    String COMPOUND_WORD_MARKER = "‑";
-
-    /** Legacy compound marker (zero-width space, U+200B); still recognized on load. */
-    String LEGACY_COMPOUND_WORD_MARKER = "​";
-
-    List<String> COMPOUND_WORD_MARKERS = List.of(COMPOUND_WORD_MARKER, LEGACY_COMPOUND_WORD_MARKER);
-
     Song.Script script();
 
     boolean sustainsMelisma();
 
-    /**
-     * Only meaningful for a syllable that continues its word; callers apply it only to such a
-     * syllable.
-     */
-    static StrippedText stripCompoundMarker(String text) {
-        for (var marker : COMPOUND_WORD_MARKERS) {
-            if (text.endsWith(marker)) {
-                return new StrippedText(text.substring(0, text.length() - marker.length()), true);
-            }
-        }
+    Lyric withMelismaClosed();
 
-        return new StrippedText(text, false);
-    }
+    /**
+     * A syllable whose end starts a melisma or continues its word. The elements a span covers are
+     * sung on the syllable that opened it, so they hold no syllable of their own.
+     */
+    boolean opensLyricSpan();
 
     record Syllable(Song.Script script, SyllableText text, SyllableEnd end) implements Lyric {
 
         @Override
         public boolean sustainsMelisma() {
-            return end == SyllableEnd.MELISMA;
+            return end.startsMelisma();
+        }
+
+        @Override
+        public Lyric withMelismaClosed() {
+            return sustainsMelisma() ? withEnd(SyllableEnd.WORD_END) : this;
+        }
+
+        @Override
+        public boolean opensLyricSpan() {
+            return end.opensLyricSpan();
         }
 
         public Syllable withEnd(SyllableEnd end) {
@@ -79,6 +69,16 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
             return end == End.CONTINUES;
         }
 
+        @Override
+        public Lyric withMelismaClosed() {
+            return sustainsMelisma() ? withEnd(End.STOPS) : this;
+        }
+
+        @Override
+        public boolean opensLyricSpan() {
+            return false;
+        }
+
         public Carrier withEnd(End end) {
             return this.end == end ? this : new Carrier(script, end);
         }
@@ -86,12 +86,4 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
         public enum End { CONTINUES, STOPS }
     }
 
-    record StrippedText(String text, boolean hadMarker) {}
-
-    /**
-     * The MusicXML {@code <extend>} value of a lyric.
-     */
-    enum Extend { NONE, START, STOP, CONTINUE }
-
-    enum Syllabic { SINGLE, BEGIN, MIDDLE, END }
 }
