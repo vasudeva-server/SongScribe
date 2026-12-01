@@ -558,7 +558,7 @@ public final class SongIO {
                 parseLegacyAttributionBlob();
             }
 
-            var ctx = new MigrationContext(song);
+            var ctx = new MigrationContext(song, changes);
             ctx.lines = parsedLines;
             ctx.majorVersion = majorVersion;
             ctx.minorVersion = minorVersion;

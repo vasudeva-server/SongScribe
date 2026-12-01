@@ -34,6 +34,7 @@ import songscribe.dom.Song;
 final class MigrationContext {
 
     final Song song;
+    final ReaderChanges changes;
 
     List<Line> lines = new ArrayList<>();
 
@@ -42,8 +43,9 @@ final class MigrationContext {
 
     String lyrics = "";
 
-    MigrationContext(Song song) {
+    MigrationContext(Song song, ReaderChanges changes) {
         this.song = song;
+        this.changes = changes;
     }
 
     boolean isBefore(int major, int minor) {

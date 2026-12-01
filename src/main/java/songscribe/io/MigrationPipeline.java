@@ -54,7 +54,7 @@ final class MigrationPipeline {
     }
 
     private static void applyLegacyLyrics(MigrationContext ctx) {
-        LegacyLyricsImporter.importLegacyLyrics(ctx.song.getLines(), ctx.lyrics);
+        LegacyLyricsImporter.importLegacyLyrics(ctx.song.getLines(), ctx.lyrics, ctx.changes);
     }
 
     static void runPreAssembly(MigrationContext ctx) {

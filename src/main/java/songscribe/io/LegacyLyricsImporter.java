@@ -22,162 +22,264 @@ package songscribe.io;
 
 import java.util.List;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
 
 /**
- * Populates per-note {@code Properties.lyrics} records from a legacy
- * {@code <lyrics>} blob.
+ * Populates per-note lyrics from a legacy {@code <lyrics>} blob, placing syllables on notes
+ * exactly as the pre-2.0 program did.
+ *
+ * <p>Each line of the blob belongs to the score line at the same index. Within a line, a space,
+ * a hyphen, an underscore and the line end each close a token, and every closed token takes the
+ * next note or grace note, skipping every other element. An empty token takes its note without
+ * text: it carries an open melisma, or passes under an open word. An underscore that closes a
+ * syllable and leads, past further underscores, to a word character closes it with a hyphen and
+ * takes one more note without text. {@code --} joins a compound word; at the start of a line it
+ * continues the previous line's word.
  */
 public final class LegacyLyricsImporter {
 
-    private static final Logger LOG = LoggerFactory.getLogger(LegacyLyricsImporter.class);
+    private static final String LINE_CONTINUATION_MARKER = "--";
 
-    private static final String COMPOUND_WORD_MARKER = "--";
+    private static final char LINE_END = '\n';
+    private static final char WORD_BREAK = ' ';
+    private static final char HYPHEN = '-';
+    private static final char EXTENDER = '_';
 
     private LegacyLyricsImporter() {
     }
 
-    public static void importLegacyLyrics(List<? extends Line> lines, String lyricsBlock) {
+    /**
+     * @param changes receives one dropped lyric for each syllable that lands on an element that
+     *     cannot bear one
+     */
+    public static void importLegacyLyrics(List<? extends Line> lines, String lyricsBlock, ReaderChanges changes) {
         if (lyricsBlock.isBlank()) {
             return;
         }
 
-        var tokenLines = lyricsBlock.split("\n", -1);
-        var lineCount = Math.min(lines.size(), tokenLines.length);
+        var writer = new LyricWriter(changes);
+        var lineStart = 0;
 
-        for (var i = 0; i < lineCount; i++) {
-            importLine(lines.get(i), tokenLines[i]);
+        for (var line : lines) {
+            if (lineStart > lyricsBlock.length()) {
+                break;
+            }
+
+            var lineEnd = lyricsBlock.indexOf(LINE_END, lineStart);
+
+            if (lineEnd < 0) {
+                lineEnd = lyricsBlock.length();
+            }
+
+            if (lineEnd > lineStart) {
+                importLine(new SlotCursor(line), lyricsBlock, lineStart, lineEnd, writer);
+            }
+
+            lineStart = lineEnd + 1;
+
+            if (!lyricsBlock.startsWith(String.valueOf(EXTENDER), lineStart)) {
+                writer.closeMelisma();
+            }
         }
+
+        writer.closeMelisma();
     }
 
-    private static void importLine(Line line, String text) {
-        // A leading "--" means the first word continues a compound from the previous line.
-        if (text.startsWith(COMPOUND_WORD_MARKER)) {
-            text = text.substring(COMPOUND_WORD_MARKER.length());
-        }
+    private static void importLine(SlotCursor cursor, String block, int lineStart, int lineEnd, LyricWriter writer) {
+        var textStart = block.startsWith(LINE_CONTINUATION_MARKER, lineStart)
+            ? lineStart + LINE_CONTINUATION_MARKER.length()
+            : lineStart;
+        var tokenStart = textStart;
 
-        var elementCount = line.effectiveElementCount();
-        var elementIdx = 0;
-        var i = 0;
-        var n = text.length();
+        for (var i = textStart; i <= lineEnd && cursor.hasNext(); i++) {
+            var c = charInLine(block, i, lineEnd);
 
-        while (i < n && elementIdx < elementCount) {
-            var c = text.charAt(i);
-
-            if (c == ' ' || c == '\t') {
-                i++;
+            if (c != WORD_BREAK && c != LINE_END && c != HYPHEN && c != EXTENDER) {
                 continue;
             }
 
-            if (c == '_') {
-                var runStart = i;
+            var token = block.substring(tokenStart, i);
 
-                while (i < n && text.charAt(i) == '_') {
+            if (c == HYPHEN) {
+                var next = charInLine(block, i + 1, lineEnd);
+
+                if (next == HYPHEN) {
+                    writer.place(cursor, token, SyllableEnd.CONTINUES_COMPOUND);
                     i++;
-                }
-
-                var runLen = i - runStart;
-
-                // A trailing `_` that directly abuts a word char is absorbed
-                // into that word's position (it does not produce its own
-                // continuation element).
-                if (i < n && isWordChar(text.charAt(i)) && runLen > 0) {
-                    runLen--;
-                }
-
-                elementIdx += runLen;
-                continue;
-            }
-
-            if (c == '-' || c == '=') {
-                if (c == '-' && text.startsWith(COMPOUND_WORD_MARKER, i)) {
-                    i += COMPOUND_WORD_MARKER.length();
+                } else if (next == LINE_END) {
+                    writer.place(cursor, token, SyllableEnd.CONTINUES);
+                    i++;
                 } else {
-                    i++;
+                    writer.place(cursor, token, SyllableEnd.CONTINUES);
+                }
+            } else if (c == EXTENDER) {
+                var end = extenderEnd(block, i + 1);
+
+                // The pre-2.0 program gave a line-initial underscore no note: it only continued
+                // the previous line's chain.
+                if (i > textStart) {
+                    writer.place(cursor, token, end);
                 }
 
-                continue;
-            }
-
-            var wordStart = i;
-
-            while (i < n && isWordChar(text.charAt(i))) {
-                i++;
-            }
-
-            var word = text.substring(wordStart, i);
-
-            var runStart = i;
-
-            while (i < n && text.charAt(i) == '_') {
-                i++;
-            }
-
-            var extenderRun = i - runStart;
-
-            // Each `_` in the trailing run = 1 continuation element, except
-            // a `_` immediately followed by a word char is absorbed into
-            // that word's position. This mirrors the legacy convention for
-            // inputs like `heart_ _ _garden` (the final `_garden` token).
-            var continuations = extenderRun;
-
-            if (continuations > 0 && i < n && isWordChar(text.charAt(i))) {
-                continuations--;
-            }
-
-            var compound = false;
-            var hasDelimiter = false;
-
-            if (i < n) {
-                var next = text.charAt(i);
-
-                if (next == '=') {
-                    compound = true;
-                    hasDelimiter = true;
-                    i++;
-                } else if (next == '-') {
-                    if (text.startsWith(COMPOUND_WORD_MARKER, i)) {
-                        compound = true;
-                        hasDelimiter = true;
-                        i += COMPOUND_WORD_MARKER.length();
-                    } else {
-                        hasDelimiter = true;
-                        i++;
-                    }
+                if (!token.isEmpty() && end == SyllableEnd.CONTINUES && cursor.hasNext()) {
+                    writer.place(cursor, "", SyllableEnd.CONTINUES);
                 }
-            }
-
-            var syllableText = SyllableText.of(word);
-
-            if (syllableText == null) {
-                LOG.warn("Dropping blank lyric syllable in legacy lyrics block");
             } else {
-                SyllableEnd end;
-
-                if (hasDelimiter) {
-                    end = compound ? SyllableEnd.CONTINUES_COMPOUND : SyllableEnd.CONTINUES;
-                } else if (extenderRun > 0) {
-                    end = SyllableEnd.MELISMA;
-                } else {
-                    end = SyllableEnd.WORD_END;
-                }
-
-                line.getElement(elementIdx).putLyric(new Lyric.Syllable(Song.Script.LATIN, syllableText, end));
+                writer.place(cursor, token, SyllableEnd.WORD_END);
             }
 
-            elementIdx++;
-            elementIdx += continuations;
+            tokenStart = i + 1;
         }
     }
 
-    private static boolean isWordChar(char c) {
-        return c != ' ' && c != '\t' && c != '_' && c != '-' && c != '=' && c != '\n';
+    private static char charInLine(String block, int index, int lineEnd) {
+        return index >= lineEnd ? LINE_END : block.charAt(index);
+    }
+
+    /**
+     * How a syllable closed by an underscore ends: the run of underscores, including one that
+     * continues on the next line, leads either to a word, which the syllable continues through a
+     * hyphen, or to anything else, over which it holds a melisma.
+     */
+    private static SyllableEnd extenderEnd(String block, int from) {
+        var index = from;
+
+        while (index < block.length() && (block.charAt(index) == EXTENDER || startsContinuedExtender(block, index))) {
+            index++;
+        }
+
+        if (index >= block.length()) {
+            return SyllableEnd.MELISMA;
+        }
+
+        var c = block.charAt(index);
+
+        return c == WORD_BREAK || c == LINE_END || c == HYPHEN ? SyllableEnd.MELISMA : SyllableEnd.CONTINUES;
+    }
+
+    private static boolean startsContinuedExtender(String block, int index) {
+        return block.charAt(index) == LINE_END && index + 1 < block.length() && block.charAt(index + 1) == EXTENDER;
+    }
+
+    /**
+     * The notes and grace notes of one line, in order: the elements a legacy token can take.
+     */
+    private static final class SlotCursor {
+
+        private final Line line;
+        private final int elementCount;
+        private int nextIndex = 0;
+
+        SlotCursor(Line line) {
+            this.line = line;
+            elementCount = line.effectiveElementCount();
+            skipToSlot();
+        }
+
+        boolean hasNext() {
+            return nextIndex < elementCount;
+        }
+
+        Line line() {
+            return line;
+        }
+
+        Slot next() {
+            var predecessor = nextIndex > 0 ? line.getElement(nextIndex - 1) : null;
+            var slot = new Slot(line.getElement(nextIndex), predecessor);
+            nextIndex++;
+            skipToSlot();
+            return slot;
+        }
+
+        private void skipToSlot() {
+            while (nextIndex < elementCount && !line.getElement(nextIndex).getType().bearsSyllableText()) {
+                nextIndex++;
+            }
+        }
+    }
+
+    /**
+     * @param predecessor {@code null} when the element is first in its line
+     */
+    private record Slot(StaffElement element, @Nullable StaffElement predecessor) {
+
+        boolean bearsSyllable() {
+            return element.canBearSyllable(predecessor);
+        }
+    }
+
+    /**
+     * Writes tokens onto slots, holding the melisma that is open across tokens and lines.
+     */
+    private static final class LyricWriter {
+
+        private final ReaderChanges changes;
+
+        private @Nullable StaffElement melismaStart = null;
+        private @Nullable StaffElement lastCarrier = null;
+
+        LyricWriter(ReaderChanges changes) {
+            this.changes = changes;
+        }
+
+        /**
+         * @param token empty for a slot without text
+         * @param end ignored for an empty token
+         */
+        void place(SlotCursor cursor, String token, SyllableEnd end) {
+            var slot = cursor.next();
+
+            if (token.isEmpty()) {
+                if (melismaStart != null) {
+                    slot.element().putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES));
+                    lastCarrier = slot.element();
+                }
+
+                return;
+            }
+
+            closeMelisma();
+            var text = SyllableText.of(token);
+
+            if (text == null || !slot.bearsSyllable()) {
+                changes.lyricDropped(cursor.line());
+                return;
+            }
+
+            slot.element().putLyric(new Lyric.Syllable(Song.Script.LATIN, text, end));
+
+            if (end == SyllableEnd.MELISMA) {
+                melismaStart = slot.element();
+            }
+        }
+
+        /**
+         * Stops the open melisma on its last carrier, or ends the word of a melisma that carried
+         * over no note.
+         */
+        void closeMelisma() {
+            var start = melismaStart;
+
+            if (start == null) {
+                return;
+            }
+
+            if (lastCarrier != null) {
+                lastCarrier.putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS));
+            } else if (start.getLyricForScript(Song.Script.LATIN) instanceof Lyric.Syllable syllable) {
+                start.putLyric(syllable.withEnd(SyllableEnd.WORD_END));
+            }
+
+            melismaStart = null;
+            lastCarrier = null;
+        }
     }
 }
