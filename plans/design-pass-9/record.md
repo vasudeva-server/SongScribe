@@ -10,7 +10,7 @@ Run by `/design-pass 9` — register row `9`, *Lyrics*.
 | 2 Class design | ✅ | ✅ | [step-2-class-design.md](step-2-class-design.md) | |
 | 3 Unrepresentable states | ✅ | ✅ | [step-3-unrepresentable-states.md](step-3-unrepresentable-states.md) | |
 | 4 Extraction | ✅ | ✅ | [step-4-extraction-and-placement.md](step-4-extraction-and-placement.md) | |
-| 5 Contracts | ⏳ | ⏳ | — | |
+| 5 Contracts | ✅ | ✅ | — | |
 | 6 Test triage | ⏳ | ⏳ | — | |
 | 7 Test-only surface | ⏳ | ⏳ | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
@@ -134,7 +134,6 @@ register at step 12, before this file is deleted.
   (phase 4, task 3) retires it: the method takes the position to start from.
 - **→ Step 3.** `settleMelismaAcross` and `settleWordAcross` take a mode-selecting
   `boolean mayCross` (`LyricRun.java:84`, `:107`).
-- **→ Steps 3 and 5.** The dead guards in `findings-1-2.md`, *Every guard*.
 - **→ Step 4.** `Lyric.syllabicContinues(Syllabic)` and `Lyric.isCarrier(Extend)`
   are functions of one enum value, written as statics on `Lyric`.
 - **→ Step 4.** `LyricRun.opensLyricSpan` and `LyricRun.pairMelisma` are
@@ -163,11 +162,6 @@ register at step 12, before this file is deleted.
   `lyric.equals` (`LyricChain.java:240`).
 - **→ Step 4.** `Lyric.Extend` is a file-edge value that lives in `Lyric`; after step 3 only the
   readers, the writer and `SyllabicMapping` use it.
-- **→ Step 5.** `LyricChain.melismaStopAt` tests `hostIndex < run.elementCount()`
-  (`dom/LyricChain.java:721`) after `isPairedGraceNote(index)`. Not yet checked: whether a paired
-  grace note with no host after it can occur.
-- **→ Step 5.** `storesSameLyric`'s Javadoc says `text` is not blank; a carrier
-  write passes blank text (`LyricRun.java:395`).
 - **→ Step 6.** Phase 7 deleted `SongLoadTest.orderCases` "the syllabic backfill sees the
   grace-host melisma repair's result": it checked `LyricChain.backfillSyllabic`, which does not
   exist. Its `pairedGrace`, `withLyric` and `SYLLABLE` helpers went with it.
@@ -187,3 +181,27 @@ register at step 12, before this file is deleted.
   `AtRepeat.STOP` except `LyricChainTest.testTheNextSyllableSlotCrossesALineBreakAndStopsAtARepeat`
   (next only); `previousSyllableSlot(AtRepeat.STOP)` has none. No test covers `StoredLyric.toLyric`
   directly.
+- **→ Step 6.** `LyricChain.deleteLyric` erases through `write`, then repairs the neighbors
+  (`findings-5.md`, item 1). No test covers it. The proposed row: deleting a syllable that starts
+  a melisma removes its carriers, and deleting a paired grace note's syllable removes its host's
+  carrier.
+- **→ Step 6.** `LyricRun.repairChainsAfterUntrackedInsertion` breaks the chains only when the
+  inserted element interrupts them (`findings-5.md`, item 5). No test calls it directly.
+- **→ Step 6.** No chain repair has a full contract (`findings-5.md`, *Resolved*): the rules are
+  relied on by the user, not by a caller. `LyricRunTest` derives from `insertRun`'s lyric half,
+  `LyricChainTest.writeCases` from `write`, and `LineDeletionTest.lyricCases` from `deleteRange`'s
+  lyric `@invariant` clauses; each is a corpus test or goes.
+- **→ Step 6.** The rule text that step 5 removed is written nowhere now: the grace-pair rules
+  (`syncGraceHostMelisma`, `repairGraceHostMelismas`, `moveHostSyllableToGrace`), the insertion
+  rule (`repairNeighborsBeforeInsertion`), the two stretch rules (`buildBackwardChain`,
+  `markMelismaCarrierRun`) and `endDanglingChains`'s promise. The source text is in snapshot
+  `5aa55661`. `syncGraceHostMelisma`, `normalizeGracePair`, `breakChainAt` and
+  `DetachedRun.endDanglingChains` have no test. Open question for the user: does the grace-pair
+  rule belong in `guides/subsystems/lyrics.md`?
+- **→ Step 12.** `EditableRun` extends `LyricRun` and still states the bracket obligation on
+  `removeGlissandoInto`, `repairNeighborsAfterInsertion` and
+  `repairNeighborsAfterUntrackedInsertion`. Step 5's item 3 stated it once on `LyricRun` and
+  `LyricChain` only.
+- **→ Step 6.** `LyricPosition.melismaStop` on a paired grace note with no host after it now
+  throws, where it returned the grace note. The class invariant on `LyricRun` rests on step 3's
+  search, which found no producer but did not name the file readers.

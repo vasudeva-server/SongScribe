@@ -22,9 +22,6 @@ package songscribe.dom;
 
 /**
  * A per-note lyric: either a syllable, or a text-less carrier of a melisma.
- *
- * <p>A syllable bears text, so erasing a syllable removes its {@link Lyric} rather than storing
- * one with blank text.
  */
 public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
 
@@ -35,8 +32,8 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
     Lyric withMelismaClosed();
 
     /**
-     * A syllable whose end starts a melisma or continues its word. The elements a span covers are
-     * sung on the syllable that opened it, so they hold no syllable of their own.
+     * The elements a span covers are sung on the syllable that opened it, so they hold no syllable
+     * of their own.
      */
     boolean opensLyricSpan();
 
@@ -83,7 +80,12 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
             return this.end == end ? this : new Carrier(script, end);
         }
 
-        public enum End { CONTINUES, STOPS }
+        public enum End {
+            /** The melisma runs on past this element. */
+            CONTINUES,
+            /** The melisma ends on this element. */
+            STOPS
+        }
     }
 
 }

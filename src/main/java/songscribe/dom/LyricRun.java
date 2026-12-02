@@ -32,48 +32,38 @@ import org.jspecify.annotations.Nullable;
 import songscribe.message.mutation.ElementField;
 
 /**
- * A run of {@link StaffElement}s carrying lyric chains. It gives out one {@link LyricChain} per
- * script, records each write of a chain repair through {@link #modifyElement}, and gives the runs
- * on either side of it, so that a chain is followed across a line break.
+ * A run of {@link StaffElement}s that carries lyric chains, and that reaches the runs on either
+ * side of it, so that a chain is followed across a line break.
  *
- * <p>Two chains run through a script's lyrics, both stored on the individual syllables rather
- * than as spans, so both are repaired element by element whenever an edit changes who a
- * syllable's neighbors are: the <b>syllabic chain</b> ({@link SyllableEnd}) and the <b>melisma
- * chain</b> ({@link SyllableEnd#MELISMA} and {@link Lyric.Carrier.End}).
+ * <p>On a run that records edits, {@link #modifyElement} and every method that writes a lyric must
+ * be called inside a modification bracket.
  *
- * <p><b>Mutation contract:</b> every repair goes through
- * {@link #modifyElement(int, ElementField, Runnable)}, and on a {@code Line} that method must be
- * called inside an open modification bracket. The per-method "must be called inside a
- * modification bracket" notes are that requirement, and they bind every caller holding a
- * {@code Line}.
+ * <p>A paired grace note on the run has its host directly after it.
  */
 public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
 
-    /**
-     * Makes the change recoverable if the run requires it.
-     */
     void modifyElement(int index, ElementField field, Runnable mutator);
 
+    /**
+     * {@code null} for the song's first line, and for a run that belongs to no line.
+     */
     @Nullable R previousRun();
 
+    /**
+     * {@code null} for the song's last line, and for a run that belongs to no line.
+     */
     @Nullable R nextRun();
 
     /**
-     * @throws IllegalArgumentException when this run does not hold {@code element}
+     * {@code element} is on this run.
      */
     int indexOf(StaffElement element);
 
     LyricChain<R> lyricChain(Song.Script script);
 
     /**
-     * A chain may cross the gap only where the caller says so. An element that holds no lyric for
-     * a script is no neighbor in that script, so the sides are found past any rest, barline,
-     * breath mark or key change.
-     *
-     * <p>Every script is settled, not only those {@link #scripts()} finds: a chain that crosses a
-     * gap at a line edge can belong to a script that no element of this run holds.
-     *
-     * <p>Must be called inside a modification bracket.
+     * Every script is settled, not only those that this run's elements hold: a chain that crosses
+     * a gap at a line edge can belong to a script that no element of this run holds.
      */
     private void settleChainsAcross(int gapIndex, Function<Song.Script, LyricChain.GapCrossing> crossingOf) {
         for (var script : Song.Script.values()) {
@@ -86,16 +76,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called inside a modification bracket, <em>before</em>
-     * {@link Line#addElement(int, StaffElement)}, while the pre-insertion indices still hold.
-     *
-     * <p>The run is judged by {@link ElementType#interruptsLyricChain()} as a whole: one
-     * interrupting element in it breaks the chains for the run.
-     *
-     * <p>Only the lyric half of the repair belongs here. A path that inserts first and records
-     * later wants {@link #repairChainsAfterUntrackedInsertion} instead.
-     *
-     * @param insertedRun must not be empty
+     * Must be called <em>before</em> {@link Line#addElement(int, StaffElement)}, while the
+     * pre-insertion indices still hold.
      */
     default void repairNeighborsBeforeInsertion(int insertionIndex, List<? extends StaffElement> insertedRun) {
         if (!interruptsLyricChains(insertedRun)) {
@@ -105,22 +87,21 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         settleChainsAcross(insertionIndex, script -> LyricChain.GapCrossing.BREAKS);
     }
 
-    /**
-     * @param run must not be empty
-     */
     private static boolean interruptsLyricChains(List<? extends StaffElement> run) {
         return run.stream().anyMatch(element -> element.getType().interruptsLyricChain());
     }
 
     /**
-     * Settles the gap in front of the element at {@code insertedIndex} and the gap after it. A
-     * chain walk that starts on a repeat ends there, so the gap in front alone leaves open the
-     * chain after an inserted repeat; for an element that is not a repeat the second settle
-     * writes nothing.
+     * Must be called after the element is on the run.
      *
-     * <p>Must be called inside a modification bracket, after the element is on the run.
+     * <p>The gap after the element is settled too, because a chain walk that starts on a repeat
+     * ends there, so the gap in front alone leaves open the chain after an inserted repeat.
      */
     default void repairChainsAfterUntrackedInsertion(int insertedIndex) {
+        if (!interruptsLyricChains(List.of(getElement(insertedIndex)))) {
+            return;
+        }
+
         settleChainsAcross(insertedIndex, script -> LyricChain.GapCrossing.BREAKS);
         settleChainsAcross(insertedIndex + 1, script -> LyricChain.GapCrossing.BREAKS);
     }
@@ -140,8 +121,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called inside a modification bracket, <em>after</em> the removal. The repairs are
-     * recorded after the removal they belong to, which reverse-order undo needs.
+     * Must be called <em>after</em> the removal. The repairs are recorded after the removal they
+     * belong to, which reverse-order undo needs.
      *
      * @param scriptsWithWordEnd what {@link #scriptsWithWordEndIn} answered for the range before
      *     it was removed
@@ -168,19 +149,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * When a grace-host pair carries a lyric the syllable belongs to the grace and the host may
-     * not carry one of its own. A melisma runs from a word-final grace syllable across its host,
-     * and the host of a grace syllable that continues its word holds no lyric.
-     *
-     * <p>Idempotent, and derived from live state rather than from a transition: a call site only
-     * invokes this inside the bracket that changed the pairing.
-     *
-     * <p>Melismas that merely pass through the pair are left alone: a host already holding a
-     * {@link Lyric.Carrier.End#CONTINUES} carrier keeps carrying its chain onward, and a host
-     * {@link Lyric.Carrier.End#STOPS} carrier whose chain began before the grace is not this
-     * pair's to tear down.
-     *
-     * <p>Must be called inside a modification bracket.
+     * An element follows {@code graceIndex} on this run.
      */
     default void syncGraceHostMelisma(int graceIndex) {
         var hostIndex = graceIndex + 1;
@@ -205,16 +174,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Normalizes every grace-host pair in this run to the automatic grace-host melisma.
-     *
-     * <p>When <em>both</em> elements carry a syllable, the grace's wins and the host's is
-     * discarded. The grace is left alone when it holds a text-less carrier, since that carrier
-     * belongs to a melisma that began before the pair.
-     *
-     * <p>Convergence is {@link #syncGraceHostMelisma}'s, so a repaired file lands in exactly the
-     * state editing would have produced, and a second load is a no-op.
-     *
-     * <p>Must be called during a load.
+     * Must be called during a load.
      */
     default void repairGraceHostMelismas() {
         for (var index = 0; index < elementCount(); index++) {
@@ -227,7 +187,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called inside a modification bracket.
+     * The element at {@code graceIndex} is a paired grace note.
      */
     default void normalizeGracePair(int graceIndex) {
         moveHostSyllablesToGrace(graceIndex);
@@ -235,10 +195,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Ends on the lyric before it every melisma that stops on a paired grace note. A file can hold
-     * one.
-     *
-     * <p>Must be called during a load. Idempotent.
+     * Must be called during a load. Idempotent.
      */
     default void endMelismasBeforePairedGraceNotes() {
         for (var index = 0; index < elementCount(); index++) {
@@ -252,40 +209,10 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         }
     }
 
-    /**
-     * Must be called inside a modification bracket.
-     */
-    default void moveHostSyllablesToGrace(int graceIndex) {
+    private void moveHostSyllablesToGrace(int graceIndex) {
         // Snapshot the scripts first: moveHostSyllableToGrace mutates the host's lyric list.
         for (var script : getElement(graceIndex + 1).lyricScripts()) {
             lyricChain(script).moveHostSyllableToGrace(graceIndex);
         }
-    }
-
-    /**
-     * Ends every lyric chain that runs off either end of this run, so no syllable and no melisma
-     * carrier is left pointing at an element the run does not contain. A run lifted out of a
-     * longer one, such as a clipboard {@link songscribe.ui.clipboard.Fragment}, would otherwise
-     * attach itself to whatever now sits next to it.
-     *
-     * <p>Idempotent.
-     */
-    default void endDanglingChains() {
-        for (var script : scripts()) {
-            lyricChain(script).endDanglingChains();
-        }
-    }
-
-    /**
-     * Each script once, in first-seen order.
-     */
-    default List<Song.Script> scripts() {
-        var scripts = new LinkedHashSet<Song.Script>();
-
-        for (var index = 0; index < elementCount(); index++) {
-            scripts.addAll(getElement(index).lyricScripts());
-        }
-
-        return List.copyOf(scripts);
     }
 }

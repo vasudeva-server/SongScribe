@@ -35,6 +35,9 @@ public final class SyllableText {
         this.value = value;
     }
 
+    /**
+     * @return {@code null} when the cleaned text is blank
+     */
     public static @Nullable SyllableText of(String raw) {
         var text = StringUtils.processText(raw, ShortA.STRIP);
         return text.isBlank() ? null : new SyllableText(text);

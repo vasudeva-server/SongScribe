@@ -81,7 +81,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      * validation.
      *
      * <p>The captured lyrics are then repaired as a run of their own
-     * ({@link LyricRun#endDanglingChains}): a word hyphenated across the
+     * ({@link DetachedRun#endDanglingChains}): a word hyphenated across the
      * boundary ends at the boundary, and a melisma that crosses it is closed or dropped, so
      * a paste can never join the copied syllables to whatever they land next to.
      *

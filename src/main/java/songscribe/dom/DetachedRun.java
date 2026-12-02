@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -27,13 +28,29 @@ import org.jspecify.annotations.Nullable;
 import songscribe.message.mutation.ElementField;
 
 /**
- * A run over a bare list of elements that belongs to no {@link Line}, which has no neighbors and
- * records nothing — the form a clipboard {@link songscribe.ui.clipboard.Fragment} takes.
+ * A run over a bare list of elements that belongs to no {@link Line}: it has no neighbors and
+ * records no edit.
  *
  * <p>The list is used live, not copied: every repair is applied to the caller's elements.
  * Nothing here inserts or removes an element, so the list may be immutable.
  */
 public record DetachedRun(List<StaffElement> elements) implements LyricRun<DetachedRun> {
+
+    public void endDanglingChains() {
+        for (var script : scripts()) {
+            lyricChain(script).endDanglingChains();
+        }
+    }
+
+    private List<Song.Script> scripts() {
+        var scripts = new LinkedHashSet<Song.Script>();
+
+        for (var element : elements) {
+            scripts.addAll(element.lyricScripts());
+        }
+
+        return List.copyOf(scripts);
+    }
 
     @Override
     public StaffElement getElement(int index) {
@@ -58,26 +75,16 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         return false;
     }
 
-    /**
-     * Records nothing: there is no modification bracket, and no undo entry could point at these
-     * clones.
-     */
     @Override
     public void modifyElement(int index, ElementField field, Runnable mutator) {
         mutator.run();
     }
 
-    /**
-     * A run that belongs to no line has no neighbors.
-     */
     @Override
     public @Nullable DetachedRun previousRun() {
         return null;
     }
 
-    /**
-     * A run that belongs to no line has no neighbors.
-     */
     @Override
     public @Nullable DetachedRun nextRun() {
         return null;

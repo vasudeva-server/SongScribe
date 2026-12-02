@@ -24,6 +24,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The lyrics of one script on a grace note and on the note it precedes.
+ *
+ * @param grace the grace note's lyric, or {@code null} when it holds none for the script
+ * @param host the host's lyric, or {@code null} when it holds none for the script
  */
 public record GracePairLyrics(@Nullable Lyric grace, @Nullable Lyric host) {
 
@@ -39,7 +42,9 @@ public record GracePairLyrics(@Nullable Lyric grace, @Nullable Lyric host) {
     }
 
     public enum PairMelisma {
+        /** The grace note's syllable starts a melisma that a carrier on the host ends. */
         CARRIED,
+        /** The pair holds no melisma of its own. */
         NONE
     }
 }

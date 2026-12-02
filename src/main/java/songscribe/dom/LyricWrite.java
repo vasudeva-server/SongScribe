@@ -21,7 +21,7 @@
 package songscribe.dom;
 
 /**
- * What {@link LyricChain#write} writes on one element: an erasure, a carrier or a syllable.
+ * A write of one script's lyric on one element: an erasure, a carrier or a syllable.
  */
 public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Stored {
 

@@ -64,8 +64,8 @@ public enum SyllableEnd {
     }
 
     /**
-     * The MusicXML syllabic of a syllable with this end whose previous syllable in the chain has
-     * the end {@code previous}, or none when {@code previous} is null.
+     * @param previous the end of the syllable before this one in its chain, or {@code null} when
+     *     there is none
      */
     public Syllabic syllabicAfter(@Nullable SyllableEnd previous) {
         var beginsWord = previous == null || !previous.continuesWord();

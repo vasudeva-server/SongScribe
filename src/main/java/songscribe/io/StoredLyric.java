@@ -42,14 +42,14 @@ public final class StoredLyric {
     /**
      * Compound-word boundary marker: a non-breaking hyphen (U+2011) appended to a syllable's
      * text signals that the syllable joins the next via SongScribe's {@code =}/{@code +}
-     * operator. Shared by every serializer.
+     * operator.
      */
     public static final String COMPOUND_WORD_MARKER = "‑";
 
     /** Legacy compound marker (zero-width space, U+200B); still recognized on load. */
-    public static final String LEGACY_COMPOUND_WORD_MARKER = "​";
+    private static final String LEGACY_COMPOUND_WORD_MARKER = "​";
 
-    public static final List<String> COMPOUND_WORD_MARKERS =
+    private static final List<String> COMPOUND_WORD_MARKERS =
         List.of(COMPOUND_WORD_MARKER, LEGACY_COMPOUND_WORD_MARKER);
 
     private StoredLyric() {}
@@ -118,8 +118,7 @@ public final class StoredLyric {
     }
 
     /**
-     * Only meaningful for a syllable that continues its word; callers apply it only to such a
-     * syllable.
+     * {@code text} is the stored text of a syllable that continues its word.
      */
     private static StrippedText stripCompoundMarker(String text) {
         for (var marker : COMPOUND_WORD_MARKERS) {

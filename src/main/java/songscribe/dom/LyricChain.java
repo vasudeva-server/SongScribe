@@ -30,9 +30,13 @@ import songscribe.message.mutation.ElementField;
 import songscribe.util.LogUtils;
 
 /**
- * The syllabic chain and the melisma chain of one script's lyrics on one {@link LyricRun}.
+ * The syllabic chain and the melisma chain of one script's lyrics, reached from one
+ * {@link LyricRun} and followed across line breaks.
  *
- * @param <R> the kind of run the chain lives on
+ * <p>On a run that records edits, every method that writes a lyric must be called inside a
+ * modification bracket.
+ *
+ * @param <R> the kind of run the chain is reached from
  */
 public final class LyricChain<R extends LyricRun<R>> {
 
@@ -42,18 +46,11 @@ public final class LyricChain<R extends LyricRun<R>> {
 
     private final Song.Script script;
 
-    public LyricChain(R run, Song.Script script) {
+    LyricChain(R run, Song.Script script) {
         this.run = run;
         this.script = script;
     }
 
-    /**
-     * A chain may cross the gap only where the caller says so. An element that holds no lyric for
-     * the script is no neighbor, so the sides are found past any rest, barline, breath mark or key
-     * change.
-     *
-     * <p>Must be called inside a modification bracket.
-     */
     void settleMelismaAcross(int gapIndex, GapCrossing crossing) {
         var before = previousLyricBearing(gapIndex);
         var after = lyricBearingAtOrAfter(LyricPosition.atOrAfterGap(run, gapIndex));
@@ -73,9 +70,6 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
     }
 
-    /**
-     * Must be called inside a modification bracket.
-     */
     void settleWordAcross(int gapIndex, GapCrossing crossing) {
         var before = syllableAtOrBefore(LyricPosition.beforeGap(run, gapIndex));
 
@@ -83,7 +77,7 @@ public final class LyricChain<R extends LyricRun<R>> {
             return;
         }
 
-        var crosses = crossing == GapCrossing.CROSSES && hasFollowingTextBearingLyric(before.position());
+        var crosses = crossing == GapCrossing.CROSSES && hasSyllableAfter(before.position());
 
         if (!crosses) {
             endWordAt(before);
@@ -99,7 +93,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     private void removeCarriersFrom(@Nullable LyricPosition<R> start) {
-        for (var position = inChain(start); position != null; position = position.nextInChain()) {
+        for (var position = LyricPosition.inChain(start); position != null; position = position.nextInChain()) {
             var lyric = lyricAt(position);
 
             if (lyric == null) {
@@ -129,12 +123,6 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
     }
 
-    /**
-     * Rewrites that would not change the stored value are skipped, so no redundant
-     * {@code ElementModification} is emitted.
-     *
-     * <p>Must be called from inside a {@link Song#withModification(Runnable)} bracket.
-     */
     private void endWordAt(LyricAt<R, Lyric.Syllable> found) {
         var syllable = found.lyric();
         var end = syllable.end();
@@ -149,9 +137,6 @@ public final class LyricChain<R extends LyricRun<R>> {
         replaceLyric(position, syllable.withEnd(SyllableEnd.WORD_END));
     }
 
-    /**
-     * Must be called from inside a {@link Song#withModification(Runnable)} bracket.
-     */
     public void write(int index, LyricWrite write) {
         var existing = lyricAt(at(index));
         var stored = switch (write) {
@@ -190,42 +175,35 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     private @Nullable LyricAt<R, Lyric> lyricBearingAtOrAfter(@Nullable LyricPosition<R> start) {
-        return find(start, Direction.FORWARD);
+        return find(start, LyricPosition.Direction.FORWARD);
     }
 
     private @Nullable LyricAt<R, Lyric> lyricBearingAtOrBefore(@Nullable LyricPosition<R> start) {
-        return find(start, Direction.BACKWARD);
+        return find(start, LyricPosition.Direction.BACKWARD);
     }
 
     /**
-     * {@code null} if there is none.
+     * {@code null} when the start of the song or a repeat comes first.
      */
     public @Nullable LyricAt<R, Lyric> previousLyricBearing(int fromIndex) {
         return lyricBearingAtOrBefore(LyricPosition.beforeGap(run, fromIndex));
     }
 
-    /**
-     * {@code null} if there is none. Melisma carriers are skipped: they hold no syllable, and
-     * so no syllabic chain position, of their own.
-     */
     private @Nullable LyricAt<R, Lyric.Syllable> syllableAtOrBefore(@Nullable LyricPosition<R> start) {
-        return findSyllable(start, Direction.BACKWARD);
+        return findSyllable(start, LyricPosition.Direction.BACKWARD);
     }
 
-    /**
-     * {@code null} if there is none. Melisma carriers
-     * are skipped, as {@link #syllableAtOrBefore} skips them going backward.
-     */
     private @Nullable LyricAt<R, Lyric.Syllable> syllableAtOrAfter(@Nullable LyricPosition<R> start) {
-        return findSyllable(start, Direction.FORWARD);
+        return findSyllable(start, LyricPosition.Direction.FORWARD);
     }
 
     /**
      * @param start the first position the search tests; {@code null} when there is none
      * @return {@code null} when the search meets a repeat or an end of the song first
      */
-    private @Nullable LyricAt<R, Lyric> find(@Nullable LyricPosition<R> start, Direction direction) {
-        for (var position = inChain(start); position != null; position = step(position, direction)) {
+    private @Nullable LyricAt<R, Lyric> find(@Nullable LyricPosition<R> start, LyricPosition.Direction direction) {
+        for (var position = LyricPosition.inChain(start); position != null;
+                position = position.step(direction, AtRepeat.STOP)) {
             var lyric = lyricAt(position);
 
             if (lyric != null) {
@@ -241,8 +219,9 @@ public final class LyricChain<R extends LyricRun<R>> {
      * @return {@code null} when the search meets a repeat or an end of the song first
      */
     private @Nullable LyricAt<R, Lyric.Syllable> findSyllable(@Nullable LyricPosition<R> start,
-            Direction direction) {
-        for (var position = inChain(start); position != null; position = step(position, direction)) {
+            LyricPosition.Direction direction) {
+        for (var position = LyricPosition.inChain(start); position != null;
+                position = position.step(direction, AtRepeat.STOP)) {
             switch (lyricAt(position)) {
                 case Lyric.Syllable syllable -> {
                     return new LyricAt<>(position, syllable);
@@ -257,35 +236,13 @@ public final class LyricChain<R extends LyricRun<R>> {
         return null;
     }
 
-    private static <T extends LyricRun<T>> @Nullable LyricPosition<T> step(LyricPosition<T> position,
-            Direction direction) {
-        return switch (direction) {
-            case FORWARD -> position.nextInChain();
-            case BACKWARD -> position.previousInChain();
-        };
-    }
-
-    /**
-     * {@code null} when {@code position} is {@code null} or a repeat.
-     */
-    private static <T extends LyricRun<T>> @Nullable LyricPosition<T> inChain(
-            @Nullable LyricPosition<T> position) {
-        return position != null && position.carriesChain() ? position : null;
-    }
-
-    private enum Direction {
-        FORWARD,
-        BACKWARD
-    }
-
-    /**
-     * Melisma carriers between the two neither count nor hide it: a word runs on past its own
-     * melisma.
-     */
-    public boolean hasFollowingTextBearingLyric(LyricPosition<R> from) {
+    private boolean hasSyllableAfter(LyricPosition<R> from) {
         return syllableAtOrAfter(from.next()) != null;
     }
 
+    /**
+     * @return {@code null} when the lyric at {@code opener} opens no span
+     */
     public @Nullable Span<R> lyricSpan(LyricPosition<R> opener) {
         var lyric = lyricAt(opener);
 
@@ -398,8 +355,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * Must be called inside a modification bracket, after the lyric at {@code index}
-     * has already been cleared.
+     * The element at {@code index} holds no lyric for this chain's script.
      */
     public void adjustNeighborsForLyricDeletion(int index) {
         var back = previousLyricBearing(index);
@@ -417,13 +373,10 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
     }
 
-    /**
-     * Must be called inside a modification bracket.
-     */
     private void endDanglingWord(LyricAt<R, Lyric.Syllable> found) {
         var position = found.position();
 
-        if (!found.lyric().end().continuesWord() || hasFollowingTextBearingLyric(position)) {
+        if (!found.lyric().end().continuesWord() || hasSyllableAfter(position)) {
             return;
         }
 
@@ -432,19 +385,14 @@ public final class LyricChain<R extends LyricRun<R>> {
         endWordAt(found);
     }
 
-    /**
-     * Must be called inside a modification bracket.
-     */
     public void deleteLyric(int index) {
-        removeLyric(index);
+        write(index, new LyricWrite.Erase());
         adjustNeighborsForLyricDeletion(index);
     }
 
     /**
      * Stronger than closing a lyric's melisma, which keeps a lyric that still counts as
      * lyric-bearing for lyric navigation.
-     *
-     * <p>Must be called inside a modification bracket.
      */
     void removeLyric(int index) {
         var position = at(index);
@@ -456,15 +404,6 @@ public final class LyricChain<R extends LyricRun<R>> {
         eraseLyric(position);
     }
 
-    /**
-     * The melisma is not carried across: the grace receives the syllable with its melisma
-     * closed, and {@link LyricRun#syncGraceHostMelisma} re-establishes one if the pairing still
-     * calls for it.
-     *
-     * <p>A script the grace already occupies — with a syllable or with a carrier — is left
-     * untouched, and so is a host that holds no syllable. Must be called inside a modification
-     * bracket.
-     */
     void moveHostSyllableToGrace(int graceIndex) {
         var gracePosition = at(graceIndex);
         var hostPosition = at(graceIndex + 1);
@@ -478,9 +417,6 @@ public final class LyricChain<R extends LyricRun<R>> {
         eraseLyric(hostPosition);
     }
 
-    /**
-     * Must be called inside a modification bracket.
-     */
     void establishPairMelisma(int graceIndex) {
         var gracePosition = at(graceIndex);
         var hostPosition = at(graceIndex + 1);
@@ -502,11 +438,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * A melisma that stops on the paired grace note at {@code graceIndex} ends on the lyric before
-     * the grace note instead, because a melisma never ends under a grace note that slides into its
-     * host.
-     *
-     * <p>Must be called during a load.
+     * Must be called during a load.
      */
     void endMelismaBeforeGrace(int graceIndex) {
         @Nullable LyricPosition<R> stop = at(graceIndex);
@@ -533,9 +465,6 @@ public final class LyricChain<R extends LyricRun<R>> {
             && carrier.end() == Lyric.Carrier.End.STOPS;
     }
 
-    /**
-     * Must be called inside a modification bracket.
-     */
     void tearDownPairMelisma(int graceIndex) {
         var hostIndex = graceIndex + 1;
         var gracePosition = at(graceIndex);
@@ -561,12 +490,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * Ends every lyric chain that runs off either end of this run, so no syllable and no melisma
-     * carrier is left pointing at an element the run does not contain. A run lifted out of a
-     * longer one, such as a clipboard {@link songscribe.ui.clipboard.Fragment}, would otherwise
-     * attach itself to whatever now sits next to it.
-     *
-     * <p>The run must belong to no line, so that its walks stop at its own ends. Idempotent.
+     * The run belongs to no line, so that its walks stop at its own ends. Idempotent.
      */
     void endDanglingChains() {
         var first = lyricBearingAtOrAfter(LyricPosition.atOrAfterGap(run, 0));
@@ -596,10 +520,8 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * The continuing syllable before the element at {@code index}, when that element
-     * carries no syllable of its own but sits between that syllable and the one it lands on;
-     * otherwise {@code null}. A gap with no syllable after it is not inside a chain: the chain
-     * dangles there, for the editor's dismiss adjustment to repair.
+     * @return the syllable before {@code index} whose word runs across the element at
+     *     {@code index}, or {@code null} when that element holds a lyric or no word runs across it
      */
     public @Nullable LyricAt<R, Lyric.Syllable> hyphenChainPredecessor(int index) {
         var current = at(index);
@@ -613,7 +535,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         if (back != null
                 && back.lyric() instanceof Lyric.Syllable backSyllable
                 && backSyllable.end().continuesWord()
-                && hasFollowingTextBearingLyric(current)) {
+                && hasSyllableAfter(current)) {
             return new LyricAt<>(back.position(), backSyllable);
         }
 
@@ -653,10 +575,13 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
     }
 
-    public void clearForwardCarriers(int index) {
+    private void clearForwardCarriers(int index) {
         removeCarriersFrom(at(index).nextInChain());
     }
 
+    /**
+     * @return {@code null} when the start of the song or a repeat comes before any lyric
+     */
     public @Nullable BackwardStretch<R> backwardStretch(LyricPosition<R> current) {
         var back = lyricBearingAtOrBefore(current.previous());
 
@@ -680,14 +605,6 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
     }
 
-    /**
-     * Opens no modification bracket of its own: a chain on a detached run has no song, so the
-     * caller brackets the call.
-     *
-     * <p>A syllable at the stretch's back opens a melisma and ends its word; a carrier there
-     * continues its melisma. The stretch's current element holds the carrier that closes the
-     * melisma.
-     */
     public void buildBackwardChain(BackwardStretch<R> stretch) {
         var back = stretch.back;
         var backPosition = back.position();
@@ -710,6 +627,10 @@ public final class LyricChain<R extends LyricRun<R>> {
         replaceLyric(current, new Lyric.Carrier(script, Lyric.Carrier.End.STOPS));
     }
 
+    /**
+     * @return {@code null} when the end of the song or a repeat comes before any element that can
+     *     bear a syllable
+     */
     public @Nullable ForwardStretch<R> forwardStretch(LyricPosition<R> current) {
         var host = current.melismaStop();
         var reached = host.equals(current) ? current.nextSyllableSlot(AtRepeat.STOP) : host;
@@ -754,11 +675,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * The start itself is the editor's commit, so it is not written here.
-     *
-     * <p>The stretch's next element holds the carrier that closes the melisma, on whatever line
-     * it is, and each element between the two that holds a lyric or can bear a syllable holds a
-     * carrier that continues it.
+     * Writes nothing on the stretch's current element.
      */
     public void markMelismaCarrierRun(ForwardStretch<R> stretch) {
         var next = stretch.next;

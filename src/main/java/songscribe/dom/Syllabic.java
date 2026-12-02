@@ -20,6 +20,10 @@
 
 package songscribe.dom;
 
+/**
+ * Where a syllable stands in its word, as a MusicXML {@code <syllabic>} states it. The model
+ * derives it and does not store it.
+ */
 public enum Syllabic {
     SINGLE,
     BEGIN,
