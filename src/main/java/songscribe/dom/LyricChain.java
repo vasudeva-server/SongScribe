@@ -465,13 +465,22 @@ public final class LyricChain<R extends LyricRun<R>> {
             && carrier.end() == Lyric.Carrier.End.STOPS;
     }
 
-    void tearDownPairMelisma(int graceIndex) {
+    /**
+     * The element at {@code graceIndex} was a grace note paired with the element after it, and is
+     * no longer paired.
+     */
+    void dissolvePair(int graceIndex) {
         var hostIndex = graceIndex + 1;
         var gracePosition = at(graceIndex);
         var graceLyric = lyricAt(gracePosition);
         var hostLyric = lyricAt(at(hostIndex));
 
-        trace("tearDownPairMelisma(grace={}): grace={} host={}", graceIndex, graceLyric, hostLyric);
+        trace("dissolvePair(grace={}): grace={} host={}", graceIndex, graceLyric, hostLyric);
+
+        if (graceLyric instanceof Lyric.Syllable continuing && continuing.end().continuesWord()) {
+            endWordAt(new LyricAt<>(gracePosition, continuing));
+            return;
+        }
 
         // Tear down only this pair's own two-element chain: a STOP reached by a chain that
         // began before the grace belongs to that chain, not to the pair.

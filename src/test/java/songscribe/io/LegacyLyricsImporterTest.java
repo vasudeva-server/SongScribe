@@ -123,6 +123,10 @@ class LegacyLyricsImporterTest extends UnitTest {
                 "a\n\nb", List.of(List.of("a"), List.of(""), List.of("b"))));
     }
 
+    /**
+     * The corpus is the pre-2.0 program's spelling of a {@code <lyrics>} blob, the same corpus
+     * {@link #testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem} reads from a file.
+     */
     @ParameterizedTest(name = "{0}")
     @MethodSource("slotCases")
     void testEachTokenTakesTheNextNote(SlotCase testCase) {

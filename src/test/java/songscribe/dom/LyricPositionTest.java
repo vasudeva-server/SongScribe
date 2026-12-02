@@ -21,10 +21,11 @@
 package songscribe.dom;
 
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -38,10 +39,28 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
- * Where Tab and Shift-Tab take the lyric editor: {@link LyricPosition#nextSyllableSlot} and
- * {@link LyricPosition#previousSyllableSlot} cross a line break and a repeat.
+ * Where Tab and Shift-Tab, and the keys that continue a chain, take the lyric editor:
+ * {@link LyricPosition#nextSyllableSlot} and {@link LyricPosition#previousSyllableSlot} cross a
+ * line break, and cross a repeat or stop at it as {@link AtRepeat} says. This is a corpus test of
+ * the rule in {@code guides/subsystems/lyrics.md} that the keys that continue a chain stop at a
+ * repeat, and Tab does not.
  */
 class LyricPositionTest extends UnitTest {
+
+    private enum Direction {
+        NEXT((position, atRepeat) -> position.nextSyllableSlot(atRepeat)),
+        PREVIOUS((position, atRepeat) -> position.previousSyllableSlot(atRepeat));
+
+        private final BiFunction<LyricPosition<Line>, AtRepeat, @Nullable LyricPosition<Line>> search;
+
+        Direction(BiFunction<LyricPosition<Line>, AtRepeat, @Nullable LyricPosition<Line>> search) {
+            this.search = search;
+        }
+
+        @Nullable LyricPosition<Line> from(LyricPosition<Line> start, AtRepeat atRepeat) {
+            return search.apply(start, atRepeat);
+        }
+    }
 
     /**
      * A search from one element of a song, and where it must land.
@@ -49,10 +68,13 @@ class LyricPositionTest extends UnitTest {
      * @param description the case, as the test's display name
      * @param lines       the song's lines, in order
      * @param from        where the search starts
+     * @param direction   which way the search goes
+     * @param atRepeat    whether the search crosses a repeat or stops at it
      * @param expected    where it lands, or {@code null} when it lands nowhere
      */
     private record SearchCase(
-        String description, List<List<StaffElement>> lines, SongPlace from, @Nullable SongPlace expected
+        String description, List<List<StaffElement>> lines, SongPlace from, Direction direction,
+        AtRepeat atRepeat, @Nullable SongPlace expected
     ) {
 
         @Override
@@ -61,57 +83,82 @@ class LyricPositionTest extends UnitTest {
         }
     }
 
+    /** One direction searched with one {@link AtRepeat}. */
+    private record Pairing(Direction direction, AtRepeat atRepeat) {
+    }
+
     private static final int SECOND_LINE = 1;
 
     private static final SongPlace FIRST_NOTE = new SongPlace(0, 0);
+
+    private static final SongPlace FIRST_OF_SECOND_LINE = new SongPlace(SECOND_LINE, 0);
+
+    private static final SongPlace SECOND_OF_SECOND_LINE = new SongPlace(SECOND_LINE, 1);
 
     /** A first line closing on a right repeat, and a second line opening on a left one. */
     private static List<List<StaffElement>> linesAroundARepeat() {
         return List.of(List.of(crotchet(), repeatRight()), List.of(repeatLeft(), crotchet()));
     }
 
-    static Stream<SearchCase> nextCases() {
+    static Stream<SearchCase> cases() {
         return Stream.of(
-            new SearchCase("it crosses the line break, past a rest that can bear no syllable",
+            new SearchCase("Tab crosses the line break, past a rest that can bear no syllable",
                 List.of(List.of(crotchet()), List.of(crotchetRest(), crotchet())),
-                FIRST_NOTE, new SongPlace(SECOND_LINE, 1)),
-            new SearchCase("it crosses a repeat on either side of the line break",
-                linesAroundARepeat(), FIRST_NOTE, new SongPlace(SECOND_LINE, 1)),
-            new SearchCase("the end of the song ends it",
-                List.of(List.of(crotchet())), FIRST_NOTE, null)
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("nextCases")
-    void testTheNextElementThatCanBearASyllableIsFoundOnWhateverLineItIs(SearchCase testCase) {
-        assertLandsWhereExpected(testCase, from -> from.nextSyllableSlot(AtRepeat.CROSS));
-    }
-
-    static Stream<SearchCase> previousCases() {
-        return Stream.of(
-            new SearchCase("it crosses the line break, past a rest that can bear no syllable",
+                FIRST_NOTE, Direction.NEXT, AtRepeat.CROSS, SECOND_OF_SECOND_LINE),
+            new SearchCase("Tab crosses a repeat on either side of the line break",
+                linesAroundARepeat(), FIRST_NOTE, Direction.NEXT, AtRepeat.CROSS, SECOND_OF_SECOND_LINE),
+            new SearchCase("Tab ends at the end of the song",
+                List.of(List.of(crotchet())), FIRST_NOTE, Direction.NEXT, AtRepeat.CROSS, null),
+            new SearchCase("Shift-Tab crosses the line break, past a rest that can bear no syllable",
                 List.of(List.of(crotchet(), crotchetRest()), List.of(crotchet())),
-                new SongPlace(SECOND_LINE, 0), FIRST_NOTE),
-            new SearchCase("it crosses a repeat on either side of the line break",
-                linesAroundARepeat(), new SongPlace(SECOND_LINE, 1), FIRST_NOTE),
-            new SearchCase("the start of the song ends it",
-                List.of(List.of(crotchet())), FIRST_NOTE, null)
+                FIRST_OF_SECOND_LINE, Direction.PREVIOUS, AtRepeat.CROSS, FIRST_NOTE),
+            new SearchCase("Shift-Tab crosses a repeat on either side of the line break",
+                linesAroundARepeat(), SECOND_OF_SECOND_LINE, Direction.PREVIOUS, AtRepeat.CROSS, FIRST_NOTE),
+            new SearchCase("Shift-Tab ends at the start of the song",
+                List.of(List.of(crotchet())), FIRST_NOTE, Direction.PREVIOUS, AtRepeat.CROSS, null),
+            new SearchCase("forward, a chain crosses the line break, past a rest that can bear no syllable",
+                List.of(List.of(crotchet()), List.of(crotchetRest(), crotchet())),
+                FIRST_NOTE, Direction.NEXT, AtRepeat.STOP, SECOND_OF_SECOND_LINE),
+            new SearchCase("forward, a repeat opening the next line ends the chain",
+                List.of(List.of(crotchet()), List.of(repeatLeft(), crotchet())),
+                FIRST_NOTE, Direction.NEXT, AtRepeat.STOP, null),
+            new SearchCase("forward, a repeat closing the line ends the chain",
+                List.of(List.of(crotchet(), repeatRight()), List.of(crotchet())),
+                FIRST_NOTE, Direction.NEXT, AtRepeat.STOP, null),
+            new SearchCase("forward, the end of the song ends the chain",
+                List.of(List.of(crotchet())), FIRST_NOTE, Direction.NEXT, AtRepeat.STOP, null),
+            new SearchCase("backward, a chain crosses the line break, past a rest that can bear no syllable",
+                List.of(List.of(crotchet(), crotchetRest()), List.of(crotchet())),
+                FIRST_OF_SECOND_LINE, Direction.PREVIOUS, AtRepeat.STOP, FIRST_NOTE),
+            new SearchCase("backward, a repeat closing the line before ends the chain",
+                List.of(List.of(crotchet(), repeatRight()), List.of(crotchet())),
+                FIRST_OF_SECOND_LINE, Direction.PREVIOUS, AtRepeat.STOP, null),
+            new SearchCase("backward, a repeat opening its own line ends the chain",
+                List.of(List.of(crotchet()), List.of(repeatLeft(), crotchet())),
+                SECOND_OF_SECOND_LINE, Direction.PREVIOUS, AtRepeat.STOP, null),
+            new SearchCase("backward, the start of the song ends the chain",
+                List.of(List.of(crotchet())), FIRST_NOTE, Direction.PREVIOUS, AtRepeat.STOP, null)
         );
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("previousCases")
-    void testThePreviousElementThatCanBearASyllableIsFoundOnWhateverLineItIs(SearchCase testCase) {
-        assertLandsWhereExpected(testCase, from -> from.previousSyllableSlot(AtRepeat.CROSS));
+    @Test
+    void testTheCasesHoldEveryDirectionWithEveryRepeatBehavior() {
+        var held = cases().map(testCase -> new Pairing(testCase.direction(), testCase.atRepeat())).distinct().toList();
+        var every = Stream.of(Direction.values())
+                          .flatMap(direction -> Stream.of(AtRepeat.values()).map(atRepeat -> new Pairing(direction, atRepeat)))
+                          .toList();
+
+        assertThat(held).containsExactlyInAnyOrderElementsOf(every);
     }
 
-    private static void assertLandsWhereExpected(
-        SearchCase testCase, Function<LyricPosition<Line>, @Nullable LyricPosition<Line>> search
-    ) {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cases")
+    void testASyllableSlotSearchLandsOnTheSlotTheRepeatBehaviorAllows(SearchCase testCase) {
         var song = songOfLines(testCase.lines());
         var expected = testCase.expected();
 
-        assertThat(search.apply(testCase.from().in(song))).isEqualTo(expected == null ? null : expected.in(song));
+        var landed = testCase.direction().from(testCase.from().in(song), testCase.atRepeat());
+
+        assertThat(landed).isEqualTo(expected == null ? null : expected.in(song));
     }
 }

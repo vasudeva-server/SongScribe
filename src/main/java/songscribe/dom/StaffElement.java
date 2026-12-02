@@ -22,6 +22,7 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -46,7 +47,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     private @Nullable Line parentLine;
 
-    private final List<Lyric> lyrics = new ArrayList<>();
+    private final EnumMap<Song.Script, Lyric> lyrics = new EnumMap<>(Song.Script.class);
 
     private final List<Attachment> attachments = new ArrayList<>();
 
@@ -88,7 +89,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     private void applyConversionFrom(StaffElement source) {
         copyBaseStateFrom(source);
-        lyrics.addAll(source.lyrics);
+        lyrics.putAll(source.lyrics);
         // The copy is born detached: only Line.attach parents a staff element, so a
         // copy reports null until a line actually takes it.
 
@@ -134,7 +135,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
         }
 
         lyrics.clear();
-        lyrics.addAll(source.lyrics);
+        lyrics.putAll(source.lyrics);
 
         copySubtypeStateFrom(source);
     }
@@ -264,44 +265,27 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
             && !(predecessor instanceof NoteElement note && note.isPairedGraceNote());
     }
 
-    private @Nullable Integer indexOfLyricForScript(Song.Script script) {
-        for (var i = 0; i < lyrics.size(); i++) {
-            if (lyrics.get(i).script() == script) {
-                return i;
-            }
-        }
-
-        return null;
-    }
-
     /**
      * @return {@code null} when nothing is written on this element in that script
      */
     public @Nullable Lyric getLyricForScript(Song.Script script) {
-        var index = indexOfLyricForScript(script);
-        return index == null ? null : lyrics.get(index);
+        return lyrics.get(script);
     }
 
     /**
      * Returns every lyric written on this element, across all scripts.
      *
-     * @return an unmodifiable view holding at most one lyric per script, in no promised order
+     * @return an unmodifiable list holding at most one lyric per script, in script order
      */
     public List<Lyric> getLyrics() {
-        return Collections.unmodifiableList(lyrics);
+        return List.copyOf(lyrics.values());
     }
 
     /**
      * Returns the script of each lyric that {@link #getLyrics} returns, in that order.
      */
     public List<Song.Script> lyricScripts() {
-        var scripts = new ArrayList<Song.Script>();
-
-        for (var lyric : lyrics) {
-            scripts.add(lyric.script());
-        }
-
-        return scripts;
+        return List.copyOf(lyrics.keySet());
     }
 
     /**
@@ -323,16 +307,9 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * tracking suspended, and for test setup that mirrors {@code song.withoutMutationTracking}.
      *
      * @param lyric the lyric to hold for its script
-     * @invariant {@link #getLyrics()} holds at most one lyric per script
      */
     public void putLyric(Lyric lyric) {
-        var index = indexOfLyricForScript(lyric.script());
-
-        if (index == null) {
-            lyrics.add(lyric);
-        } else {
-            lyrics.set(index, lyric);
-        }
+        lyrics.put(lyric.script(), lyric);
     }
 
     /**
@@ -344,7 +321,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * @param script the script whose lyric is removed
      */
     public void removeLyricForScript(Song.Script script) {
-        lyrics.removeIf(lyric -> lyric.script() == script);
+        lyrics.remove(script);
     }
 
     public int writtenDuration() {

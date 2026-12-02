@@ -729,14 +729,6 @@ public final class Song implements Disposable {
     /**
      * Deletes the line at {@code lineIndex} with {@link #removeLine} and repairs the words and
      * melismas that ran across it, on the lines that now stand on either side of the gap.
-     * <p>
-     * The words and melismas that the line held part of come out as
-     * {@link EditableRun#deleteRange} leaves those that its range ran through, with the gap
-     * between the line before and the line after: a word that lost its end on the line ends on
-     * the line before, one that lost its beginning begins on the line after, and one that lost
-     * only middle syllables stays one word across the gap. A melisma that lost only notes under
-     * its extender closes across the gap, and one that lost its syllable leaves its notes on the
-     * line after with no lyric.
      *
      * <p>Sweeps no stranded key change and asks nothing. A line deletion that moves a key owes a
      * stranding sweep over every line that key reaches, so the caller runs it before calling this.

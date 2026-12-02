@@ -86,6 +86,7 @@ final class MusicXmlRoundTripSupport {
     static final String LYRIC_TEXT     = "text";
     static final String BEAM           = "beam";
     static final String TIED           = "tied";
+    static final String SLIDE          = "slide";
     static final String TIME_MOD       = "time-modification";
     static final String ACTUAL_NOTES   = "actual-notes";
     static final String NORMAL_NOTES   = "normal-notes";

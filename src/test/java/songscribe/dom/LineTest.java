@@ -38,8 +38,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
-import static songscribe.dom.LyricNotes.syllabicAt;
-import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -70,8 +68,6 @@ class LineTest extends UnitTest {
 
     /** The index the run lands at in every fixture here: after the line's first element. */
     private static final int RUN_INDEX = 1;
-
-    private static final String SYLLABLE = "la";
 
     private static final int TIED = 3;
 
@@ -139,42 +135,6 @@ class LineTest extends UnitTest {
         var expectedSlide = hasTarget && !testCase.edit().leavesNoteBehind() ? null : testCase.slide();
 
         assertThat(source.getSlide()).isEqualTo(expectedSlide);
-    }
-
-    /**
-     * One run inserted between a syllable and the syllable that continues its word, and what that
-     * leaves the successor reading as.
-     *
-     * @param description      the case, as the test's display name
-     * @param run              the elements inserted, in the order they land
-     * @param expectedSyllabic what the successor's syllable then is
-     */
-    private record InsertedRunCase(
-        String description,
-        List<StaffElement> run,
-        Syllabic expectedSyllabic
-    ) {}
-
-    static Stream<InsertedRunCase> insertedRunCases() {
-        return Stream.of(
-            // The discriminating case: judged element by element, one interrupting element in the
-            // run is enough. A run judged by its every element would leave this one transparent.
-            new InsertedRunCase("a run mixing a transparent element with a note interrupts the word",
-                List.of(singleBarline(), crotchet()), Syllabic.BEGIN),
-            new InsertedRunCase("a run carrying no syllable slot leaves the word whole",
-                List.of(singleBarline(), keyChange(Key.NO_ACCIDENTALS)), Syllabic.MIDDLE));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("insertedRunCases")
-    void testTheSuccessorsSyllabicChainBreaksOnlyForARunHoldingASyllableSlot(InsertedRunCase testCase) {
-        var line = detachedLine();
-        line.addElement(syllable(SYLLABLE, SyllableEnd.CONTINUES));
-        line.addElement(syllable(SYLLABLE, SyllableEnd.CONTINUES));
-
-        insertRun(line, testCase.run());
-
-        assertThat(syllabicAt(line, RUN_INDEX + testCase.run().size())).isEqualTo(testCase.expectedSyllabic());
     }
 
     /**

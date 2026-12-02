@@ -93,6 +93,9 @@ public interface EditableRun<R extends EditableRun<R>> extends LyricRun<R> {
      * applied but never recorded; it defers the repairs to the bracket that makes the grace-host
      * pairing undoable and calls this from there.
      *
+     * <p>The element at {@code insertedIndex} is on the run, and it interrupts lyric chains
+     * ({@link ElementType#interruptsLyricChain()}).
+     *
      * <p>Must be called inside a modification bracket. The repairs are recorded after the
      * insertion they belong to, which reverse-order undo needs.
      */
@@ -130,12 +133,7 @@ public interface EditableRun<R extends EditableRun<R>> extends LyricRun<R> {
     }
 
     /**
-     * Deletes the elements {@code range} covers and repairs what the removal leaves behind: an
-     * incoming glissando whose target is going, and the words and melismas the range ran
-     * through.
-     * <p>
-     * A syllable goes with its note, a paired grace note's syllable included: deleting the grace
-     * note alone leaves its host an ordinary note with no lyric.
+     * Deletes the elements {@code range} covers and repairs what the removal leaves behind.
      * <p>
      * The range is the one {@link StaffElementRun#effectiveRange} widened, so the breath mark
      * directly after the caller's elements goes with them. Nothing past the widened range goes.
@@ -151,20 +149,9 @@ public interface EditableRun<R extends EditableRun<R>> extends LyricRun<R> {
      * computed at, so the caller runs it before calling this.
      *
      * @param effectiveRange the range to delete
-     * @invariant in every script, a word that lost syllables to the range closes up around the
-     *     gap: one that lost its end ends on the syllable before the range, one that lost its
-     *     beginning begins on the syllable after it, one that lost only middle syllables stays
-     *     one word, and one left with a single syllable is a single-syllable word
-     * @invariant in every script, a melisma that lost its syllable to the range loses its
-     *     extender, and the notes it ran under are left with no lyric; one that lost only notes
-     *     under its extender closes on the last note that remains under it, and one left with
-     *     none is an ordinary syllable
-     * @invariant an element holding no lyric is no neighbor to a word or a melisma: deleting a
-     *     rest, a barline, a breath mark or a key change changes no lyric, and one standing
-     *     beside the range does not stop the two repairs above
      * @invariant the note in front of the range keeps no glissando into it
-     * @effects removes the elements {@code effectiveRange} covers and applies the repairs the
-     *     invariants state
+     * @effects removes the elements {@code effectiveRange} covers, and the glissando into them
+     *     from the note in front of the range
      */
     default void deleteRange(EffectiveRange effectiveRange) {
         var range = effectiveRange.range();

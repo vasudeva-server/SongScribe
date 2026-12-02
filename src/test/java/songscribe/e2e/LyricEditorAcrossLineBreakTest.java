@@ -22,21 +22,21 @@ package songscribe.e2e;
 
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.Objects;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
-import songscribe.dom.Lyric;
+import songscribe.dom.Line;
+import songscribe.dom.LyricNotes;
 import songscribe.dom.Song;
-import songscribe.io.StoredLyric;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.LyricEditor;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.LyricNotes.extendAt;
 
 /**
  * The lyric editor's keys across a line break, with real key events on the editor and a real
@@ -60,6 +60,12 @@ class LyricEditorAcrossLineBreakTest extends E2ETest {
 
     private static final String SYLLABLE = "la";
 
+    /** What {@link LyricNotes#notation(Line)} writes after a syllable that starts a melisma. */
+    private static final String MELISMA_MARK = "_";
+
+    /** What {@link LyricNotes#notation(Line)} writes for a carrier that stops a melisma. */
+    private static final String STOPS_MARK = "|";
+
     @Test
     void testTheEditorsKeysCrossALineBreak() {
         buildThreeLines();
@@ -80,9 +86,9 @@ class LyricEditorAcrossLineBreakTest extends E2ETest {
         assertThat(firstLineLayout).as("the line before is laid out before the gesture").isNotNull();
         type("_");
         assertEditorOn(SECOND_LINE, LAST_OF_TWO, "the editor moves on past the carrier it laid");
-        assertThat(extendOn(FIRST_LINE, LAST_OF_TWO))
+        assertThat(notationOn(FIRST_LINE, LAST_OF_TWO))
             .as("an underscore in an empty editor on a line's first note extends a melisma from the line before")
-            .isEqualTo(StoredLyric.Extend.START);
+            .isEqualTo(SYLLABLE + MELISMA_MARK);
         robot.waitForIdle();
         assertThat(layoutResultOf(FIRST_LINE))
             .as("the line the melisma now starts on is laid out again")
@@ -90,9 +96,9 @@ class LyricEditorAcrossLineBreakTest extends E2ETest {
 
         type(SYLLABLE);
         type("_");
-        assertThat(extendOn(THIRD_LINE, 0))
+        assertThat(notationOn(THIRD_LINE, 0))
             .as("an underscore on a line's last note closes the melisma on the next line's first note")
-            .isEqualTo(StoredLyric.Extend.STOP);
+            .isEqualTo(STOPS_MARK);
 
         openLyricEditorOn(SECOND_LINE, LAST_OF_TWO);
         GuiActionRunner.execute(() -> {
@@ -180,10 +186,9 @@ class LyricEditorAcrossLineBreakTest extends E2ETest {
         });
     }
 
-    private StoredLyric.Extend extendOn(int lineIndex, int elementIndex) {
-        var extend = GuiActionRunner.execute(() -> extendAt(song().getLine(lineIndex), elementIndex));
-        assertThat(extend).isNotNull();
-
-        return extend;
+    /** The notation of the lyric on one element, as {@link LyricNotes#notation(Line)} reads it. */
+    private String notationOn(int lineIndex, int elementIndex) {
+        return Objects.requireNonNull(
+            GuiActionRunner.execute(() -> LyricNotes.notation(song().getLine(lineIndex)).get(elementIndex)));
     }
 }

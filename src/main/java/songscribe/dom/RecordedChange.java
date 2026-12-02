@@ -61,6 +61,16 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     }
 
     /**
+     * Each line that lost a glissando gets one entry, however many it lost.
+     */
+    public static RecordedChange glissandoRemoved(Line line) {
+        return new RecordedChange(
+            ChangeHeading.GLISSANDOS_REMOVED,
+            Strings.get(Strings.REPORT_REASON_GRACE_GLISSANDO_HOST),
+            ChangeLines.on(line));
+    }
+
+    /**
      * Each line on which a lyric was rewritten gets one entry, however many were.
      */
     public static RecordedChange melismasShortened(Line line) {

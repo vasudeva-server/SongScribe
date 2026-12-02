@@ -29,28 +29,22 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.io.StoredLyric;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
-import static songscribe.dom.LyricNotes.extendAt;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
-import static songscribe.dom.LyricNotes.syllabicAt;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
-import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
- * Where a chain goes from one line to the next: {@link LyricPosition#nextSyllableSlot} and
- * {@link LyricChain#coveringLyricSpan} cross a line break and stop at a repeat, and
- * {@link LyricChain#write}, {@link LyricChain#markMelismaCarrierRun} and
- * {@link LyricChain#buildBackwardChain} carry a word or a melisma across one. A melisma that an
- * edit runs on or extends back never stops on a paired grace note.
+ * Where a chain goes from one line to the next, what a melisma does at a paired grace note, and what
+ * deleting a lyric leaves. This is a corpus test of the rules in {@code guides/subsystems/lyrics.md}
+ * on line breaks, repeats, paired grace notes, extending a melisma, and removing a melisma's carriers
+ * with its deleted syllable.
  */
 class LyricChainTest extends UnitTest {
 
@@ -87,29 +81,6 @@ class LyricChainTest extends UnitTest {
 
     private static final SongPlace LAST_OF_ONE_NOTE_LINE = new SongPlace(0, 0);
 
-    static Stream<WalkCase> nextSyllableSlotCases() {
-        return Stream.of(
-            new WalkCase("it crosses the line break, past a rest that can bear no syllable",
-                List.of(List.of(crotchet()), List.of(crotchetRest(), crotchet())),
-                LAST_OF_ONE_NOTE_LINE, new SongPlace(SECOND_LINE, 1)),
-            new WalkCase("a repeat opening the next line ends it",
-                List.of(List.of(crotchet()), List.of(repeatLeft(), crotchet())),
-                LAST_OF_ONE_NOTE_LINE, null),
-            new WalkCase("a repeat closing the line ends it",
-                List.of(List.of(crotchet(), repeatRight()), List.of(crotchet())),
-                LAST_OF_ONE_NOTE_LINE, null),
-            new WalkCase("the end of the song ends it",
-                List.of(List.of(crotchet())),
-                LAST_OF_ONE_NOTE_LINE, null)
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("nextSyllableSlotCases")
-    void testTheNextSyllableSlotCrossesALineBreakAndStopsAtARepeat(WalkCase testCase) {
-        assertLandsWhereExpected(testCase, (chain, start) -> start.nextSyllableSlot(AtRepeat.STOP));
-    }
-
     static Stream<WalkCase> coveringOpenerCases() {
         return Stream.of(
             new WalkCase("a carrier on the next line is covered by the syllable that opened the melisma",
@@ -138,123 +109,6 @@ class LyricChainTest extends UnitTest {
 
     private static final SongPlace FIRST_OF_SECOND_LINE = new SongPlace(SECOND_LINE, 0);
 
-    private static final SongPlace SECOND_OF_SECOND_LINE = new SongPlace(SECOND_LINE, 1);
-
-    /**
-     * A syllable written on the first line's last note, and what the next syllable reads as.
-     *
-     * @param description       the case, as the test's display name
-     * @param lines             the song's lines; the first line holds one bare note
-     * @param syllableEnd       how the written syllable relates to the next one
-     * @param successor         the next syllable
-     * @param expectedSuccessor what the next syllable reads as afterwards
-     */
-    private record WriteCase(
-        String description, List<List<StaffElement>> lines, SyllableEnd syllableEnd, SongPlace successor,
-        Syllabic expectedSuccessor
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<WriteCase> writeCases() {
-        return Stream.of(
-            new WriteCase("a syllable that continues makes the next line's first syllable continue the word",
-                List.of(List.of(crotchet()), List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))),
-                SyllableEnd.CONTINUES, FIRST_OF_SECOND_LINE, Syllabic.END),
-            new WriteCase("a syllable that ends its word makes the next line's first syllable begin one",
-                List.of(List.of(crotchet()), List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))),
-                SyllableEnd.WORD_END, FIRST_OF_SECOND_LINE, Syllabic.SINGLE),
-            new WriteCase("a repeat opening the next line leaves the syllable after it alone",
-                List.of(List.of(crotchet()), List.of(repeatLeft(), syllable(SYLLABLE, SyllableEnd.WORD_END))),
-                SyllableEnd.CONTINUES, SECOND_OF_SECOND_LINE, Syllabic.SINGLE)
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("writeCases")
-    void testAWrittenSyllableSetsTheNextSyllableOnTheNextLineToContinueOrBeginAWord(WriteCase testCase) {
-        var song = songOfLines(testCase.lines());
-        var firstLine = song.getLine(0);
-        var successor = testCase.successor();
-
-        song.withModification(() -> firstLine.lyricChain(Song.Script.LATIN)
-            .write(0, LyricWrite.syllable(SYLLABLE, testCase.syllableEnd())));
-
-        assertThat(syllabicAt(song, successor)).isEqualTo(testCase.expectedSuccessor());
-    }
-
-    @Test
-    void testAMelismaFromALinesLastNoteClosesOnTheNextLine() {
-        var song = songOfLines(List.of(
-            List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)),
-            List.of(crotchet())));
-        var chain = song.getLine(0).lyricChain(Song.Script.LATIN);
-        var stretch = chain.forwardStretch(LAST_OF_ONE_NOTE_LINE.in(song));
-
-        assertThat(stretch).isNotNull();
-        assertThat(stretch.next()).isEqualTo(FIRST_OF_SECOND_LINE.in(song));
-
-        song.withModification(() -> chain.markMelismaCarrierRun(stretch));
-
-        assertThat(extendAt(song.getLine(SECOND_LINE), 0)).isEqualTo(StoredLyric.Extend.STOP);
-    }
-
-    /**
-     * A melisma extended back from the second line's first note onto the lyric before it.
-     *
-     * @param description    the case, as the test's display name
-     * @param lines          the song's lines; the second line holds one bare note
-     * @param back           the lyric the melisma extends from
-     * @param expectedBack   what the lyric at {@code back} reads as afterwards
-     */
-    private record BackwardCase(
-        String description, List<List<StaffElement>> lines, SongPlace back, Lyric expectedBack
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<BackwardCase> backwardCases() {
-        return Stream.of(
-            new BackwardCase("a syllable that continued its word ends the word and opens the melisma",
-                List.of(List.of(syllable(SYLLABLE, SyllableEnd.CONTINUES)), List.of(crotchet())),
-                LAST_OF_ONE_NOTE_LINE,
-                new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.MELISMA)),
-            new BackwardCase("a carrier that closed a melisma continues it",
-                List.of(
-                    List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS)),
-                    List.of(crotchet())),
-                new SongPlace(0, 1),
-                new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES))
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("backwardCases")
-    void testAMelismaExtendedBackFromALinesFirstNoteRunsFromTheLyricOnTheLineBefore(BackwardCase testCase) {
-        var song = songOfLines(testCase.lines());
-        var secondLine = song.getLine(SECOND_LINE);
-        var back = testCase.back();
-
-        var chain = secondLine.lyricChain(Song.Script.LATIN);
-        var stretch = chain.backwardStretch(FIRST_OF_SECOND_LINE.in(song));
-
-        assertThat(stretch).isNotNull();
-
-        song.withModification(() -> chain.buildBackwardChain(stretch));
-
-        assertThat(song.getLine(back.lineIndex()).getElement(back.elementIndex()).getLyricForScript(Song.Script.LATIN))
-            .isEqualTo(testCase.expectedBack());
-        assertThat(extendAt(secondLine, 0)).as("the note the melisma closes on").isEqualTo(StoredLyric.Extend.STOP);
-    }
-
     private static final SongPlace FIRST_NOTE = new SongPlace(0, 0);
 
     private static final SongPlace SECOND_NOTE = new SongPlace(0, 1);
@@ -263,10 +117,17 @@ class LyricChainTest extends UnitTest {
         new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.MELISMA);
 
     /**
-     * A melisma run on from one note of a one-line song, and the line's lyrics afterwards, in
-     * the notation of {@link LyricNotes#notation(Line)}.
+     * A melisma run on from one note, and every line's lyrics afterwards, in the notation of
+     * {@link LyricNotes#notation(Song)}.
+     *
+     * @param description the case, as the test's display name
+     * @param lines       the song's lines, in order
+     * @param from        the note the melisma runs on from
+     * @param expected    each line's lyrics afterwards
      */
-    private record StretchCase(String description, List<StaffElement> elements, SongPlace from, List<String> expected) {
+    private record StretchCase(
+        String description, List<List<StaffElement>> lines, SongPlace from, List<List<String>> expected
+    ) {
 
         @Override
         public String toString() {
@@ -277,38 +138,30 @@ class LyricChainTest extends UnitTest {
     static Stream<StretchCase> forwardStretchCases() {
         return Stream.of(
             new StretchCase("a melisma from a paired grace note stops on its host",
-                List.of(pairedGrace(MELISMA_START), crotchet(), crotchet()),
-                FIRST_NOTE, List.of("la_", "|", "")),
+                List.of(List.of(pairedGrace(MELISMA_START), crotchet(), crotchet())),
+                FIRST_NOTE, List.of(List.of("la_", "|", ""))),
             new StretchCase("a melisma that reaches an empty paired grace note runs over it and stops on its host",
-                List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), pairedGrace(null), crotchet(), crotchet()),
-                FIRST_NOTE, List.of("la_", "~", "|", "")));
+                List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.MELISMA), pairedGrace(null), crotchet(), crotchet())),
+                FIRST_NOTE, List.of(List.of("la_", "~", "|", ""))),
+            new StretchCase("a melisma from a line's last note closes on the next line",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)), List.of(crotchet())),
+                FIRST_NOTE, List.of(List.of("la_"), List.of("|")))
+        );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("forwardStretchCases")
-    void testAMelismaRunOnNeverStopsOnAPairedGraceNote(StretchCase testCase) {
-        var song = songOfLines(testCase.elements());
-        var chain = song.getLine(0).lyricChain(Song.Script.LATIN);
+    void testAMelismaRunOnStopsOnTheNextNoteThatCanTakeASyllableNeverOnAPairedGraceNote(StretchCase testCase) {
+        var song = songOfLines(testCase.lines());
+        var chain = song.getLine(testCase.from().lineIndex()).lyricChain(Song.Script.LATIN);
         var stretch = chain.forwardStretch(testCase.from().in(song));
 
         assertThat(stretch).isNotNull();
 
         song.withModification(() -> chain.markMelismaCarrierRun(stretch));
 
-        assertThat(notation(song.getLine(0))).isEqualTo(testCase.expected());
-    }
-
-    @Test
-    void testAMelismaExtendedBackOntoAPairedGraceNoteStopsOnItsHost() {
-        var song = songOfLines(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(null), crotchet()));
-        var chain = song.getLine(0).lyricChain(Song.Script.LATIN);
-        var stretch = chain.backwardStretch(SECOND_NOTE.in(song));
-
-        assertThat(stretch).isNotNull();
-
-        song.withModification(() -> chain.buildBackwardChain(stretch));
-
-        assertThat(notation(song.getLine(0))).containsExactly("la_", "~", "|");
+        assertThat(notation(song)).isEqualTo(testCase.expected());
     }
 
     @Test
@@ -322,17 +175,108 @@ class LyricChainTest extends UnitTest {
         assertThat(stretch.reached()).isEqualTo(SECOND_NOTE.in(song));
     }
 
-    @Test
-    void testAPairedGraceNoteInsertedBeforeAMelismasStopLeavesNoStopOnTheGraceNote() {
-        var song = songOfLines(List.of(
-            syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS), crotchet()));
+    /**
+     * A melisma extended back from one note, and every line's lyrics afterwards, in the notation of
+     * {@link LyricNotes#notation(Song)}.
+     *
+     * @param description the case, as the test's display name
+     * @param lines       the song's lines, in order
+     * @param from        the place the melisma extends back from
+     * @param expected    each line's lyrics afterwards
+     */
+    private record BackwardCase(
+        String description, List<List<StaffElement>> lines, SongPlace from, List<List<String>> expected
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<BackwardCase> backwardCases() {
+        return Stream.of(
+            new BackwardCase("a syllable that continued its word ends the word and opens the melisma",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.CONTINUES)), List.of(crotchet())),
+                FIRST_OF_SECOND_LINE, List.of(List.of("la_"), List.of("|"))),
+            new BackwardCase("a carrier that closed a melisma continues it",
+                List.of(
+                    List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS)),
+                    List.of(crotchet())),
+                FIRST_OF_SECOND_LINE, List.of(List.of("la_", "~"), List.of("|"))),
+            new BackwardCase("a melisma extended back onto a paired grace note stops on its host",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(null), crotchet())),
+                SECOND_NOTE, List.of(List.of("la_", "~", "|")))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("backwardCases")
+    void testAMelismaExtendedBackRunsFromTheLyricBeforeAndStopsOnAnEditableNote(BackwardCase testCase) {
+        var song = songOfLines(testCase.lines());
+        var chain = song.getLine(testCase.from().lineIndex()).lyricChain(Song.Script.LATIN);
+        var stretch = chain.backwardStretch(testCase.from().in(song));
+
+        assertThat(stretch).isNotNull();
+
+        song.withModification(() -> chain.buildBackwardChain(stretch));
+
+        assertThat(notation(song)).isEqualTo(testCase.expected());
+    }
+
+    private static final int GRACE_NOTE = 0;
+
+    private static final int MIDDLE_OF_WORD = 1;
+
+    /**
+     * A lyric deleted from a one-line song, and the line's lyrics afterwards, in the notation of
+     * {@link LyricNotes#notation(Line)}.
+     *
+     * @param description the case, as the test's display name
+     * @param elements    the line's elements, in order
+     * @param index       the element whose lyric is deleted
+     * @param expected    the line's lyrics afterwards
+     */
+    private record DeleteCase(
+        String description, List<StaffElement> elements, int index, List<String> expected
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<DeleteCase> deleteCases() {
+        return Stream.of(
+            new DeleteCase("deleting a syllable that starts a melisma removes its carriers",
+                List.of(
+                    syllable(SYLLABLE, SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.End.CONTINUES),
+                    carrier(Lyric.Carrier.End.STOPS),
+                    crotchet()),
+                0, List.of("", "", "", "")),
+            new DeleteCase("deleting a paired grace note's word-final syllable removes the carrier on its host",
+                List.of(pairedGrace(MELISMA_START), carrier(Lyric.Carrier.End.STOPS), crotchet()),
+                GRACE_NOTE, List.of("", "", "")),
+            new DeleteCase("deleting a syllable in the middle of a word leaves the word whole across the empty note",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    syllable("le", SyllableEnd.CONTINUES),
+                    syllable("lu", SyllableEnd.WORD_END)),
+                MIDDLE_OF_WORD, List.of("hal-", "", "lu"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("deleteCases")
+    void testDeletingALyricRemovesTheMelismaItStartsAndLeavesItsWordWhole(DeleteCase testCase) {
+        var song = songOfLines(List.of(testCase.elements()));
         var line = song.getLine(0);
-        var graceIndex = SECOND_NOTE.elementIndex();
 
-        song.withoutMutationTracking(() -> line.addElement(graceIndex, pairedGrace(null)));
-        song.withModification(() -> line.repairNeighborsAfterUntrackedInsertion(graceIndex));
+        song.withModification(() -> line.lyricChain(Song.Script.LATIN).deleteLyric(testCase.index()));
 
-        assertThat(notation(line)).containsExactly("la", "", "", "");
+        assertThat(notation(line)).isEqualTo(testCase.expected());
     }
 
     private static @Nullable LyricPosition<Line> openerOfCoveringSpan(

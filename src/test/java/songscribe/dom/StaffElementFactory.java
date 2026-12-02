@@ -105,8 +105,24 @@ public final class StaffElementFactory {
         return (NoteElement) ElementType.SEMIBREVE.newInstance();
     }
 
+    public static NoteElement minim() {
+        return (NoteElement) ElementType.MINIM.newInstance();
+    }
+
     public static NoteElement crotchet() {
         return (NoteElement) ElementType.CROTCHET.newInstance();
+    }
+
+    public static RestElement semibreveRest() {
+        return (RestElement) ElementType.SEMIBREVE_REST.newInstance();
+    }
+
+    public static RestElement semiquaverRest() {
+        return (RestElement) ElementType.SEMIQUAVER_REST.newInstance();
+    }
+
+    public static RestElement demiSemiquaverRest() {
+        return (RestElement) ElementType.DEMI_SEMIQUAVER_REST.newInstance();
     }
 
     public static RestElement crotchetRest() {

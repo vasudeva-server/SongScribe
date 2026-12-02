@@ -11,7 +11,7 @@ Run by `/design-pass 9` — register row `9`, *Lyrics*.
 | 3 Unrepresentable states | ✅ | ✅ | [step-3-unrepresentable-states.md](step-3-unrepresentable-states.md) | |
 | 4 Extraction | ✅ | ✅ | [step-4-extraction-and-placement.md](step-4-extraction-and-placement.md) | |
 | 5 Contracts | ✅ | ✅ | — | |
-| 6 Test triage | ⏳ | ⏳ | — | |
+| 6 Test triage | 🔄 | ✅ | [step-6-test-triage.md](step-6-test-triage.md) | |
 | 7 Test-only surface | ⏳ | ⏳ | — | |
 | 8a Suite gate | ⏳ | n/a | — | |
 | 8b Visual gate | ⏳ | n/a | — | |

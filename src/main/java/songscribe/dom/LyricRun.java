@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -92,18 +91,11 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called after the element is on the run.
-     *
-     * <p>The gap after the element is settled too, because a chain walk that starts on a repeat
-     * ends there, so the gap in front alone leaves open the chain after an inserted repeat.
+     * The element at {@code insertedIndex} is on the run, and it interrupts lyric chains
+     * ({@link ElementType#interruptsLyricChain()}).
      */
     default void repairChainsAfterUntrackedInsertion(int insertedIndex) {
-        if (!interruptsLyricChains(List.of(getElement(insertedIndex)))) {
-            return;
-        }
-
         settleChainsAcross(insertedIndex, script -> LyricChain.GapCrossing.BREAKS);
-        settleChainsAcross(insertedIndex + 1, script -> LyricChain.GapCrossing.BREAKS);
     }
 
     default Set<Song.Script> scriptsWithWordEndIn(ElementRange range) {
@@ -168,7 +160,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
                     chain.establishPairMelisma(graceIndex);
                 }
             } else {
-                chain.tearDownPairMelisma(graceIndex);
+                chain.dissolvePair(graceIndex);
             }
         }
     }

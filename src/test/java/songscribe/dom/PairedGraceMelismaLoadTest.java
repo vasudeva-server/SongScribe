@@ -31,10 +31,11 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.melismaStoppingOnAPairedGraceNote;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
-import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.ReportedChanges.linesReportedUnder;
 import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
@@ -59,11 +60,7 @@ class PairedGraceMelismaLoadTest extends UnitTest {
     private static Stream<LoadCase> loadCases() {
         return Stream.of(
             new LoadCase("a melisma from a grace syllable over its host ends on the host",
-                List.of(
-                    pairedGrace(melismaSyllable("strei")),
-                    carrier(Lyric.Carrier.End.CONTINUES),
-                    pairedGrace(stopCarrier()),
-                    crotchet()),
+                melismaStoppingOnAPairedGraceNote(),
                 List.of("strei_", "|", "", "", "")),
             new LoadCase("a melisma over several notes ends on the last carrier before the grace note",
                 List.of(
@@ -96,7 +93,7 @@ class PairedGraceMelismaLoadTest extends UnitTest {
     }
 
     @Test
-    void testEachChangedLineIsReportedOnceAndASecondRepairChangesNothing() throws StrandedKeyChangeException {
+    void testEachChangedLineIsReportedOnce() throws StrandedKeyChangeException {
         var loaded = loadSong(
             line -> {
                 line.addElement(syllable("a", SyllableEnd.MELISMA));
@@ -107,21 +104,9 @@ class PairedGraceMelismaLoadTest extends UnitTest {
                 line.addElement(crotchet());
             },
             line -> line.addElement(crotchet()));
-        var song = loaded.song();
 
-        assertThat(loaded.report().changes())
-            .filteredOn(change -> change.heading() == ChangeHeading.MELISMAS_SHORTENED)
-            .extracting(ReportedChange::where)
+        assertThat(linesReportedUnder(loaded.report(), ChangeHeading.MELISMAS_SHORTENED))
             .containsExactly(new LineRange(FIRST_LINE, FIRST_LINE), new LineRange(SECOND_LINE, SECOND_LINE));
-
-        var repaired = notation(song);
-        song.withoutMutationTracking(() -> song.getLines().forEach(Line::endMelismasBeforePairedGraceNotes));
-
-        assertThat(notation(song)).isEqualTo(repaired);
-    }
-
-    private static Lyric melismaSyllable(String raw) {
-        return new Lyric.Syllable(Song.Script.LATIN, text(raw), SyllableEnd.MELISMA);
     }
 
     private static Lyric stopCarrier() {

@@ -26,8 +26,6 @@ import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.io.StoredLyric;
-
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -59,6 +57,19 @@ public final class LyricNotes {
     }
 
     /**
+     * A line whose stored melisma runs from a paired grace note's syllable over its host and stops
+     * on the next paired grace note, a stop a load moves before that grace note. Each call makes
+     * new elements.
+     */
+    public static List<StaffElement> melismaStoppingOnAPairedGraceNote() {
+        return List.of(
+            pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text("strei"), SyllableEnd.MELISMA)),
+            carrier(Lyric.Carrier.End.CONTINUES),
+            pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS)),
+            crotchet());
+    }
+
+    /**
      * Each line's Latin lyrics, one entry for each element, in the notation of
      * {@link #notation(Line)}.
      */
@@ -76,6 +87,13 @@ public final class LyricNotes {
         return IntStream.range(0, line.elementCount())
                         .mapToObj(index -> notation(lyricAt(line, index)))
                         .toList();
+    }
+
+    /** The notation of {@link #notation(Line)} for each of {@code elements}, in order. */
+    public static List<String> notation(List<? extends StaffElement> elements) {
+        return elements.stream()
+                       .map(element -> notation(element.getLyricForScript(Song.Script.LATIN)))
+                       .toList();
     }
 
     private static String notation(@Nullable Lyric lyric) {
@@ -120,53 +138,4 @@ public final class LyricNotes {
         return line.getElement(index).getLyricForScript(Song.Script.LATIN);
     }
 
-    /** {@code null} when the element holds no syllable. */
-    public static @Nullable SyllableEnd endAt(Line line, int index) {
-        return lyricAt(line, index) instanceof Lyric.Syllable syllable ? syllable.end() : null;
-    }
-
-    /**
-     * The MusicXML syllabic of the syllable at {@code index}, read from the line alone, or
-     * {@code null} when the element holds no Latin syllable.
-     */
-    public static @Nullable Syllabic syllabicAt(Line line, int index) {
-        return syllabicAt(List.of(line), line, index);
-    }
-
-    /**
-     * The MusicXML syllabic of the syllable at {@code place}, read through every line of
-     * {@code song} in order, or {@code null} when the element holds no Latin syllable.
-     */
-    public static @Nullable Syllabic syllabicAt(Song song, SongPlace place) {
-        return syllabicAt(song.getLines(), song.getLine(place.lineIndex()), place.elementIndex());
-    }
-
-    /** {@code null} when the element holds no lyric. */
-    public static StoredLyric.@Nullable Extend extendAt(Line line, int index) {
-        return switch (lyricAt(line, index)) {
-            case null -> null;
-            case Lyric.Syllable syllable -> syllable.sustainsMelisma() ? StoredLyric.Extend.START : StoredLyric.Extend.NONE;
-            case Lyric.Carrier carrier -> carrier.sustainsMelisma() ? StoredLyric.Extend.CONTINUE : StoredLyric.Extend.STOP;
-        };
-    }
-
-    private static @Nullable Syllabic syllabicAt(List<Line> lines, Line target, int index) {
-        var sequence = new SyllabicSequence();
-        Syllabic found = null;
-
-        for (var line : lines) {
-            var elements = line.getElements();
-
-            for (var elementIndex = 0; elementIndex < elements.size(); elementIndex++) {
-                var syllabics = sequence.advance(elements.get(elementIndex));
-
-                //noinspection ObjectEquality
-                if (line == target && elementIndex == index) {
-                    found = syllabics.get(Song.Script.LATIN);
-                }
-            }
-        }
-
-        return found;
-    }
 }

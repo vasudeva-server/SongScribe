@@ -33,14 +33,19 @@ import songscribe.dom.Ending;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.Lyric;
+import songscribe.dom.LyricNotes;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
+import songscribe.dom.SyllableEnd;
 import songscribe.dom.Trill;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
@@ -374,6 +379,58 @@ class FragmentTest extends UnitTest {
                     assertThat(stranded.covered())
                         .containsExactlyElementsOf(elements.subList(LEADING_BAR_INDEX, FIRST_ENDING_END_INDEX + 1));
                 });
+    }
+
+    /**
+     * A range captured from a line of lyrics, and the lyrics the fragment holds.
+     *
+     * @param description the case, as the test's display name
+     * @param elements    the line's elements, in order
+     * @param range       the range captured
+     * @param expected    what {@link LyricNotes#notation(List)} must read off the fragment's elements
+     */
+    private record LyricCase(
+        String description, List<StaffElement> elements, ElementRange range, List<String> expected
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<LyricCase> lyricCases() {
+        return Stream.of(
+            new LyricCase("a word hyphenated across the tail ends on the last captured syllable",
+                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.CONTINUES),
+                    syllable("c", SyllableEnd.WORD_END)),
+                new ElementRange(0, 1),
+                List.of("a-", "b")),
+            new LyricCase("a word hyphenated across the head begins on the first captured syllable",
+                List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.WORD_END)),
+                ElementRange.single(1),
+                List.of("lo")),
+            new LyricCase("a melisma that runs out at the tail closes on the last captured lyric",
+                List.of(syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.CONTINUES),
+                    carrier(Lyric.Carrier.End.STOPS)),
+                new ElementRange(0, 1),
+                List.of("la_", "|")),
+            new LyricCase("a melisma that runs in at the head loses its carriers",
+                List.of(syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.CONTINUES),
+                    carrier(Lyric.Carrier.End.STOPS)),
+                new ElementRange(1, 2),
+                List.of("", ""))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lyricCases")
+    void testCapturedLyricsDoNotJoinWhatTheyAreCopiedNextTo(LyricCase testCase) {
+        var line = buildSong(builder -> testCase.elements().forEach(builder::addElement)).getLine(0);
+
+        var fragment = Fragment.capture(line, testCase.range());
+
+        assertThat(LyricNotes.notation(fragment.elements())).isEqualTo(testCase.expected());
     }
 
     private static Span<?> spanAnchoredOn(Fragment fragment, StaffElement anchor) {

@@ -33,7 +33,9 @@ import java.util.function.Function;
 record PlacedLoad(Song song) {
 
     /**
-     * The terminal stage runs after the placements, so a span on a final barline it removes, or
+     * The grace-note glissando stage runs first, before the terminal stage can add a barline
+     * after the last line's last element, because the grace-note repairs after it read the host
+     * of every paired grace note. The terminal stage runs after the placements, so a span on a final barline it removes, or
      * on a last element it replaces, is judged by the span sweep and reported. The shortening
      * of a melisma that stops on a paired grace note, the grace-host melisma repair and then the
      * ending of the chains at a repeat come first; the shortening precedes the grace-host repair
@@ -43,6 +45,7 @@ record PlacedLoad(Song song) {
      * what the chain walk reads.
      */
     void repair() {
+        GraceGlissandoLoadPass.run(song);
         TerminalLoadPass.run(song);
 
         var lines = song.getLines();
