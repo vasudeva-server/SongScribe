@@ -9,7 +9,7 @@ Run by `/design-pass 9` — register row `9`, *Lyrics*.
 | 1 Inventory | ✅ | with 2 | — | |
 | 2 Class design | ✅ | ✅ | [step-2-class-design.md](step-2-class-design.md) | |
 | 3 Unrepresentable states | ✅ | ✅ | [step-3-unrepresentable-states.md](step-3-unrepresentable-states.md) | |
-| 4 Extraction | 🔄 | ✅ | [step-4-extraction-and-placement.md](step-4-extraction-and-placement.md) | |
+| 4 Extraction | ✅ | ✅ | [step-4-extraction-and-placement.md](step-4-extraction-and-placement.md) | |
 | 5 Contracts | ⏳ | ⏳ | — | |
 | 6 Test triage | ⏳ | ⏳ | — | |
 | 7 Test-only surface | ⏳ | ⏳ | — | |

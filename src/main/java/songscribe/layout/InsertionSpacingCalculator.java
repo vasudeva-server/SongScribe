@@ -162,7 +162,7 @@ public final class InsertionSpacingCalculator {
         double insertedElementXSs;
 
         if (splicedIndex == 0) {
-            insertedElementXSs = HorizontalSpacingCalculator.calculateFirstElementXSs(line);
+            insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(insertedColumn, line);
         } else {
             var prevElement = columns.get(splicedIndex - 1).getElement();
             insertedElementXSs = layout.getElementXSs(prevElement) + springs.get(splicedIndex - 1).naturalLengthSs();

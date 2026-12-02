@@ -206,7 +206,7 @@ public final class LayoutHitTester {
         var elementCount = line.effectiveElementCount();
 
         if (elementCount == 0) {
-            return HorizontalSpacingCalculator.calculateFirstElementXSs(line);
+            return HorizontalSpacingCalculator.calculateFirstInkXSs(line);
         }
 
         // The loop includes the terminal so hovering over it snaps the preview to its position.
@@ -248,7 +248,7 @@ public final class LayoutHitTester {
             var firstColumn = layoutResult.getElementColumn(firstElement);
 
             if (firstColumn == null) {
-                return HorizontalSpacingCalculator.calculateFirstElementXSs(line);
+                return HorizontalSpacingCalculator.calculateFirstInkXSs(line);
             }
 
             return firstColumn.getXSs() - PREVIEW_BEFORE_FIRST_OFFSET_SS;
@@ -259,7 +259,7 @@ public final class LayoutHitTester {
             var lastColumn = layoutResult.getElementColumn(lastElement);
 
             if (lastColumn == null) {
-                return HorizontalSpacingCalculator.calculateFirstElementXSs(line);
+                return HorizontalSpacingCalculator.calculateFirstInkXSs(line);
             }
 
             var insertionColumn = ElementColumnBuilder.buildLightweightColumn(previewElement);
@@ -304,7 +304,7 @@ public final class LayoutHitTester {
         var currColumn = layoutResult.getElementColumn(currElement);
 
         if (prevColumn == null || currColumn == null) {
-            return HorizontalSpacingCalculator.calculateFirstElementXSs(line);
+            return HorizontalSpacingCalculator.calculateFirstInkXSs(line);
         }
 
         // The room runs from the previous element's drawn right edge to the next element's origin,

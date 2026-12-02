@@ -80,16 +80,16 @@ public final class HorizontalSpacingCalculator {
     private HorizontalSpacingCalculator() {
     }
 
-    public static double calculateFirstElementXSs(Line line) {
-        return calculateFirstElementXSs(line.getRunningKey());
+    public static double calculateFirstInkXSs(Line line) {
+        return calculateFirstInkXSs(line.getRunningKey());
     }
 
     /**
-     * LilyPond measures this from a different edge depending on what the note follows: a key
-     * signature's right edge, or, for a bare clef, a floor on the span from the clef's <em>left</em>
-     * edge.
+     * The first-note gap starts at a different edge depending on what the note follows, as in
+     * LilyPond: a key signature's right edge, or, for a bare clef, the clef's <em>left</em> edge,
+     * with a floor on the whole span.
      */
-    public static double calculateFirstElementXSs(Key key) {
+    public static double calculateFirstInkXSs(Key key) {
         if (key.signatureWidthSs() == 0) {
             return LayoutEngine.CLEF_X_POSITION_SS
                 + Math.max(SMuFLMetadata.advanceWidthSs(SMuFLGlyph.G_CLEF), StaffHeaderMetrics.CLEF_FIRST_NOTE_SPAN_SS);
@@ -336,9 +336,11 @@ public final class HorizontalSpacingCalculator {
     }
 
     /**
-     * An accidental does not move the notehead; LilyPond measures to the notehead's left edge. A
-     * first syllable that reaches further left than the column does still push the origin right,
-     * so the lyric does not crowd the clef or key signature.
+     * The first-note gap ends at the first column's leftmost ink, its accidentals included, so a
+     * note with an accidental has the same visible gap as a bare note. A first syllable stays at
+     * least {@link StaffHeaderMetrics#FIRST_SYLLABLE_CLEARANCE_SS} clear of the header, and moves
+     * the column right only when the gap alone does not give that clearance. So removing an
+     * accidental or a syllable never moves the first note right.
      */
     public static double calculateAnchorXSs(ElementColumn firstColumn, Line line) {
         return calculateAnchorXSs(firstColumn, line.getRunningKey());
@@ -346,20 +348,12 @@ public final class HorizontalSpacingCalculator {
 
     /** The same anchor against a stated header key, so a re-header can be measured before commit ({@link KeyEditFitCalculator}). */
     public static double calculateAnchorXSs(ElementColumn firstColumn, Key headerKey) {
-        var firstElementXSs = calculateFirstElementXSs(headerKey);
-        var firstXSs = firstElementXSs;
+        var inkClearedXSs = calculateFirstInkXSs(headerKey) - firstColumn.getLeftExtentSs();
+        var syllableClearedXSs = calculateHeaderRightEdgeSs(headerKey)
+            + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS
+            + lyricLeftExtentSs(firstColumn, null);
 
-        if (firstColumn.hasSyllable()) {
-            // The syllable may reach as far left as the column itself already does at the
-            // anchor, so an accidental wider than the syllable's overhang leaves the note where
-            // it is.
-            var syllableAnchorXSs = firstElementXSs
-                + firstColumn.getLeftExtentSs()
-                + lyricLeftExtentSs(firstColumn, null);
-            firstXSs = Math.max(firstXSs, syllableAnchorXSs);
-        }
-
-        return firstXSs;
+        return Math.max(inkClearedXSs, syllableClearedXSs);
     }
 
     /**

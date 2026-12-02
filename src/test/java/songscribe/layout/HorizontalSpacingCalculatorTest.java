@@ -31,10 +31,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.StaffHeaderMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -47,8 +49,9 @@ import static songscribe.dom.StaffElementFactory.note;
  * A line whose last note carries a syllable that opens a hyphen or a melisma into the next line is
  * solved at every staff width in a range: wherever the solve fits, the connector laid out after the
  * syllable is at least its minimum length, so it shows inside the staff that clips everything past
- * its end. A line's first syllable moves its note right only as far as it reaches left of the
- * note's own column.
+ * its end. A line's first note keeps the first-note gap before its ink, its accidental included,
+ * and its syllable keeps its clearance from the header; removing the accidental or the syllable
+ * never moves the note right.
  */
 class HorizontalSpacingCalculatorTest extends UnitTest {
 
@@ -144,18 +147,21 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     /**
-     * A line's first note carrying a syllable.
+     * A line's first note, after a header with or without a key signature.
      *
-     * @param description the case, which doubles as the parameterized display name
-     * @param accidental  the accidental the note carries, or {@code null} for none
-     * @param syllable    the note's syllable
-     * @param moves       whether the syllable reaches left of the column, so the note moves right
+     * @param description      the case, which doubles as the parameterized display name
+     * @param key              the line's key, which decides the header's shape
+     * @param accidental       the accidental the note carries, or {@code null} for none
+     * @param syllable         the note's syllable, or {@code null} for none
+     * @param syllableDecides  whether the syllable's clearance, rather than the first-note gap,
+     *                         decides where the note goes
      */
-    private record FirstSyllableCase(
+    private record FirstNoteCase(
         String description,
+        Key key,
         @Nullable Accidental accidental,
-        String syllable,
-        boolean moves
+        @Nullable String syllable,
+        boolean syllableDecides
     ) {
 
         @Override
@@ -164,44 +170,95 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         }
     }
 
-    static Stream<FirstSyllableCase> firstSyllableCases() {
-        return Stream.of(
-            new FirstSyllableCase("a short syllable under an accidental", Accidental.DOUBLE_FLAT, SHORT_SYLLABLE, false),
-            new FirstSyllableCase("a long syllable under an accidental", Accidental.DOUBLE_FLAT, LONG_SYLLABLE, true),
-            new FirstSyllableCase("a long syllable under a bare note", null, LONG_SYLLABLE, true)
-        );
+    static Stream<FirstNoteCase> firstNoteCases() {
+        return Stream.of(Key.NO_ACCIDENTALS, Key.TWO_SHARPS).flatMap(key -> Stream.of(
+            new FirstNoteCase("a bare note after " + key, key, null, null, false),
+            new FirstNoteCase("an accidental after " + key, key, Accidental.DOUBLE_FLAT, null, false),
+            new FirstNoteCase("a short syllable under a bare note after " + key, key, null, SHORT_SYLLABLE, false),
+            new FirstNoteCase("a short syllable under an accidental after " + key,
+                key, Accidental.DOUBLE_FLAT, SHORT_SYLLABLE, false),
+            new FirstNoteCase("a long syllable under a bare note after " + key, key, null, LONG_SYLLABLE, true),
+            new FirstNoteCase("a long syllable under an accidental after " + key,
+                key, Accidental.DOUBLE_FLAT, LONG_SYLLABLE, true)
+        ));
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("firstSyllableCases")
-    void testAFirstSyllableMovesItsNoteOnlyAsFarAsItReachesLeftOfTheColumn(FirstSyllableCase testCase) {
-        var script = Song.Script.LATIN;
-        var song = buildSong(line -> {
-            var first = note(STAFF_POSITION, testCase.accidental());
-            first.putLyric(new Lyric.Syllable(script, text(testCase.syllable()), SyllableEnd.WORD_END));
-            line.addElement(first);
-        });
-        var line = song.getLine(0);
-        var column = new ElementColumnBuilder(LYRIC_RENDER_METRICS).buildColumns(line).getFirst();
+    @MethodSource("firstNoteCases")
+    void testTheFirstNoteKeepsTheGapToItsInkAndItsSyllableKeepsItsClearance(FirstNoteCase testCase) {
+        var line = lineWithFirstNote(testCase.key(), testCase.accidental(), testCase.syllable());
+        var column = firstColumn(line);
 
-        var firstElementXSs = HorizontalSpacingCalculator.calculateFirstElementXSs(line);
         var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(column, line);
+        var gapEndXSs = HorizontalSpacingCalculator.calculateFirstInkXSs(line);
+        var inkLeftXSs = anchorXSs + column.getLeftExtentSs();
         // The syllable is centered under the notehead.
         var syllableLeftXSs = anchorXSs + column.getNoteheadWidthSs() / 2 - column.getSyllableWidthSs() / 2;
-        var columnLeftXSs = firstElementXSs + column.getLeftExtentSs();
+        var syllableLimitXSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line)
+            + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS;
 
-        assertThat(anchorXSs > firstElementXSs + TOLERANCE_SS)
-            .as("the fixture reaches the case only if the note moves exactly when the case says")
-            .isEqualTo(testCase.moves());
-        assertThat(syllableLeftXSs)
-            .as("the syllable reaches no further left than the column does unmoved")
-            .isGreaterThanOrEqualTo(columnLeftXSs - TOLERANCE_SS);
+        assertThat(inkLeftXSs)
+            .as("the note's ink, its accidental included, keeps the first-note gap")
+            .isGreaterThanOrEqualTo(gapEndXSs - TOLERANCE_SS);
 
-        if (testCase.moves()) {
+        if (testCase.syllable() != null) {
             assertThat(syllableLeftXSs)
-                .as("a moved note moves only as far as the syllable needs")
-                .isCloseTo(columnLeftXSs, within(TOLERANCE_SS));
+                .as("the syllable keeps its clearance from the header")
+                .isGreaterThanOrEqualTo(syllableLimitXSs - TOLERANCE_SS);
         }
+
+        if (testCase.syllableDecides()) {
+            assertThat(syllableLeftXSs)
+                .as("a note the syllable moves moves only as far as the syllable needs")
+                .isCloseTo(syllableLimitXSs, within(TOLERANCE_SS));
+        } else {
+            assertThat(inkLeftXSs)
+                .as("a note the syllable does not move has exactly the first-note gap before its ink")
+                .isCloseTo(gapEndXSs, within(TOLERANCE_SS));
+        }
+    }
+
+    static Stream<String> firstSyllables() {
+        return Stream.of(SHORT_SYLLABLE, LONG_SYLLABLE);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("firstSyllables")
+    void testRemovingTheAccidentalOrTheSyllableNeverMovesTheFirstNoteRight(String syllable) {
+        var key = Key.TWO_SHARPS;
+        var bothXSs = anchorXSs(lineWithFirstNote(key, Accidental.DOUBLE_FLAT, syllable));
+        var withoutAccidentalXSs = anchorXSs(lineWithFirstNote(key, null, syllable));
+        var withoutSyllableXSs = anchorXSs(lineWithFirstNote(key, Accidental.DOUBLE_FLAT, null));
+
+        assertThat(withoutAccidentalXSs)
+            .as("the note without its accidental")
+            .isLessThanOrEqualTo(bothXSs + TOLERANCE_SS);
+        assertThat(withoutSyllableXSs)
+            .as("the note without its syllable")
+            .isLessThanOrEqualTo(bothXSs + TOLERANCE_SS);
+    }
+
+    private static Line lineWithFirstNote(Key key, @Nullable Accidental accidental, @Nullable String syllable) {
+        var song = buildSong(line -> {
+            line.setKey(key);
+            var first = note(STAFF_POSITION, accidental);
+
+            if (syllable != null) {
+                first.putLyric(new Lyric.Syllable(Song.Script.LATIN, text(syllable), SyllableEnd.WORD_END));
+            }
+
+            line.addElement(first);
+        });
+
+        return song.getLine(0);
+    }
+
+    private static ElementColumn firstColumn(Line line) {
+        return new ElementColumnBuilder(LYRIC_RENDER_METRICS).buildColumns(line).getFirst();
+    }
+
+    private static double anchorXSs(Line line) {
+        return HorizontalSpacingCalculator.calculateAnchorXSs(firstColumn(line), line);
     }
 
     /**

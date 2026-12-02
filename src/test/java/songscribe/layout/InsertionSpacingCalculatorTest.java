@@ -25,21 +25,25 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.Accidental;
 import songscribe.dom.Key;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.StaffElement;
+import songscribe.font.DocumentFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * {@link InsertionSpacingCalculator#calculateFragmentInsertion} measures the line in the keys the
- * edit leaves it in: a key change already on the line is measured against the key a pasted key
- * change in front of it establishes, as the committed layout measures it.
+ * {@link InsertionSpacingCalculator} measures the line as the committed layout will: a key change
+ * already on the line is measured against the key a pasted key change in front of it establishes,
+ * and a note inserted first lands where the committed layout puts it.
  */
 class InsertionSpacingCalculatorTest extends UnitTest {
 
@@ -52,6 +56,13 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
     /** Where {@link songscribe.dom.SongFactory#notesAroundKeyChange} puts its key change. */
     private static final int EXISTING_KEY_CHANGE_INDEX = 2;
+
+    /** Wide enough that a line of two notes fits at natural spacing. */
+    private static final double STAFF_RIGHT_MARGIN_SS = 60.0;
+
+    private static final int STAFF_POSITION = 3;
+
+    private static final double TOLERANCE_SS = 0.0001;
 
     @Test
     void testAnExistingKeyChangeIsMeasuredAgainstThePastedKeyInFrontOfIt() {
@@ -77,5 +88,27 @@ class InsertionSpacingCalculatorTest extends UnitTest {
             .as("the fixture reaches the case only if the pasted key changes what the existing key change draws")
             .isNotEqualTo(widthBeforePasteSs);
         assertThat(projectedWidthSs).isEqualTo(committedWidthSs);
+    }
+
+    @Test
+    void testANoteWithAnAccidentalInsertedFirstLandsWhereTheCommittedLayoutPutsIt() {
+        var song = buildSong(line -> line.addElement(crotchet()));
+        var line = song.getLine(0);
+        var fonts = DocumentFonts.defaultFonts();
+        var lyricRenderMetrics = LyricRenderMetrics.forFont(fonts.getLyricsFont());
+        var engine = new LayoutEngine(lyricRenderMetrics, STAFF_RIGHT_MARGIN_SS, fonts);
+        var inserted = note(STAFF_POSITION, Accidental.DOUBLE_FLAT);
+
+        var insertion = InsertionSpacingCalculator.calculateInsertion(
+            line, inserted, 0, engine.layout(line, false, LayoutEngine.TempoMark.OMITTED), lyricRenderMetrics);
+
+        song.withModification(() -> line.insertRun(0, List.of(inserted)));
+
+        var committedXSs = engine.layout(line, false, LayoutEngine.TempoMark.OMITTED).getElementXSs(inserted);
+
+        assertThat(committedXSs)
+            .as("the fixture reaches the case only if the accidental moves the note past the gap end")
+            .isGreaterThan(HorizontalSpacingCalculator.calculateFirstInkXSs(line));
+        assertThat(insertion.insertedElementXSs()).isCloseTo(committedXSs, within(TOLERANCE_SS));
     }
 }

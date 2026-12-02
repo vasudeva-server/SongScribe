@@ -34,14 +34,22 @@ public final class StaffHeaderMetrics {
     public static final double CLEF_GAP_SS = 0.82;
 
     /**
-     * Gap from the key signature's right edge to the first note, at natural spacing: a crowded
-     * line may compress it but never stretches it.
+     * Gap from the key signature's right edge to the first column's leftmost ink, its
+     * accidentals included. A first syllable can widen it ({@link #FIRST_SYLLABLE_CLEARANCE_SS}).
+     * Line spacing neither compresses nor stretches it.
      */
     public static final double KEY_SIGNATURE_FIRST_NOTE_GAP_SS = 2.5;
 
     /**
-     * Span from the clef's <em>left</em> edge to the first note when no key signature
-     * intervenes. A floor on the whole span, not a gap added past the clef.
+     * Least space from the header's right edge to the first syllable's left edge. The syllable
+     * sits below the staff, so it may hang into the first-note gap as far as this.
+     */
+    public static final double FIRST_SYLLABLE_CLEARANCE_SS = 0.3;
+
+    /**
+     * Span from the clef's <em>left</em> edge to the first column's leftmost ink, its accidentals
+     * included, when no key signature intervenes. A floor on the whole span, not a gap added past
+     * the clef.
      */
     public static final double CLEF_FIRST_NOTE_SPAN_SS = 5.0;
 
