@@ -36,6 +36,7 @@ import static songscribe.dom.ReportedChanges.linesReportedUnder;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
 
 /**
  * A load removes the glissando from a grace note that ends its line, and reports the line, as
@@ -79,7 +80,10 @@ class GraceGlissandoLoadPassTest extends UnitTest {
                 null, List.of(new LineRange(FIRST_LINE, FIRST_LINE))),
             new GraceCase("a grace note with an element after it keeps its glissando",
                 List.of(pairedGrace(null), crotchet()), GRACE_BEFORE_NOTE,
-                Slide.GLISSANDO, List.of())
+                Slide.GLISSANDO, List.of()),
+            new GraceCase("a grace note with no glissando that ends its line leaves its line unreported",
+                List.of(crotchet(), graceQuaver()), GRACE_AT_LINE_END,
+                null, List.of())
         );
     }
 

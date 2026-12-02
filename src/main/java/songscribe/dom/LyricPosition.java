@@ -103,19 +103,21 @@ public record LyricPosition<R extends LyricRun<R>>(R run, StaffElement element) 
     }
 
     /**
-     * {@code null} when the element reached is a repeat, when this position itself is a repeat,
-     * and past the end of the song.
+     * This position is not a repeat.
+     *
+     * @return {@code null} when the element reached is a repeat, and past the end of the song
      */
     @Nullable LyricPosition<R> nextInChain() {
-        return inChain(carriesChain() ? next() : null);
+        return inChain(next());
     }
 
     /**
-     * {@code null} when the element reached is a repeat, when this position itself is a repeat,
-     * and before the start of the song.
+     * This position is not a repeat.
+     *
+     * @return {@code null} when the element reached is a repeat, and before the start of the song
      */
     @Nullable LyricPosition<R> previousInChain() {
-        return inChain(carriesChain() ? previous() : null);
+        return inChain(previous());
     }
 
     boolean canBearSyllable() {

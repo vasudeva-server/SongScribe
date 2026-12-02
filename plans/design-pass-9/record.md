@@ -11,11 +11,11 @@ Run by `/design-pass 9` — register row `9`, *Lyrics*.
 | 3 Unrepresentable states | ✅ | ✅ | [step-3-unrepresentable-states.md](step-3-unrepresentable-states.md) | |
 | 4 Extraction | ✅ | ✅ | [step-4-extraction-and-placement.md](step-4-extraction-and-placement.md) | |
 | 5 Contracts | ✅ | ✅ | — | |
-| 6 Test triage | 🔄 | ✅ | [step-6-test-triage.md](step-6-test-triage.md) | |
-| 7 Test-only surface | ⏳ | ⏳ | — | |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
-| 9 Coverage | ⏳ | n/a | — | |
+| 6 Test triage | ✅ | ✅ | [step-6-test-triage.md](step-6-test-triage.md) | |
+| 7 Test-only surface | ✅ | ✅ | — | |
+| 8a Suite gate | ✅ | n/a | — | full unit suite: 2021 passed |
+| 8b Visual gate | ✅ | n/a | [visual-gate.md](visual-gate.md) | |
+| 9 Coverage | ✅ | n/a | — | full unit suite: 2036 passed |
 | 10 Mutation | ⏳ | n/a | — | opportunistic |
 | 11 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 12 Close out | ⏳ | ⏳ | — | |
@@ -162,46 +162,7 @@ register at step 12, before this file is deleted.
   `lyric.equals` (`LyricChain.java:240`).
 - **→ Step 4.** `Lyric.Extend` is a file-edge value that lives in `Lyric`; after step 3 only the
   readers, the writer and `SyllabicMapping` use it.
-- **→ Step 6.** Phase 7 deleted `SongLoadTest.orderCases` "the syllabic backfill sees the
-  grace-host melisma repair's result": it checked `LyricChain.backfillSyllabic`, which does not
-  exist. Its `pairedGrace`, `withLyric` and `SYLLABLE` helpers went with it.
-- **→ Step 6.** Phase 7 deleted five `LineDeletionTest.lyricCases` rows, each of which holds a
-  syllable that continues its word and starts a melisma (a middle or begin syllabic with a
-  melisma start), which `SyllableEnd` cannot hold: "a pair that goes whole counts as the note of
-  its grace note's syllable", "a rest deleted after a melisma inside a word changes no lyric",
-  "a melisma inside a word that loses a note under it stays inside the word", "a word that loses
-  the syllable after its melisma ends on the melisma's syllable" and "a rest deleted after a pair
-  inside a word changes no lyric". A word whose last syllable starts a melisma is not covered by
-  any line-deletion row now.
-- **→ Step 6.** Phase 7 rewrote `LineTest.testTheSuccessorsSyllabicChainBreaksOnlyForARunHoldingASyllableSlot`
-  because its fixture held a middle syllable with no syllable before it, a state the model cannot
-  hold; it now holds two continuing syllables. `LyricChainTest.writeCases` now asserts the
-  successor's derived syllabic (`SyllabicSequence`), since the successor stores no syllabic.
-- **→ Step 6.** No test covers `LyricPosition.nextSyllableSlot` or `previousSyllableSlot` with
-  `AtRepeat.STOP` except `LyricChainTest.testTheNextSyllableSlotCrossesALineBreakAndStopsAtARepeat`
-  (next only); `previousSyllableSlot(AtRepeat.STOP)` has none. No test covers `StoredLyric.toLyric`
-  directly.
-- **→ Step 6.** `LyricChain.deleteLyric` erases through `write`, then repairs the neighbors
-  (`findings-5.md`, item 1). No test covers it. The proposed row: deleting a syllable that starts
-  a melisma removes its carriers, and deleting a paired grace note's syllable removes its host's
-  carrier.
-- **→ Step 6.** `LyricRun.repairChainsAfterUntrackedInsertion` breaks the chains only when the
-  inserted element interrupts them (`findings-5.md`, item 5). No test calls it directly.
-- **→ Step 6.** No chain repair has a full contract (`findings-5.md`, *Resolved*): the rules are
-  relied on by the user, not by a caller. `LyricRunTest` derives from `insertRun`'s lyric half,
-  `LyricChainTest.writeCases` from `write`, and `LineDeletionTest.lyricCases` from `deleteRange`'s
-  lyric `@invariant` clauses; each is a corpus test or goes.
-- **→ Step 6.** The rule text that step 5 removed is written nowhere now: the grace-pair rules
-  (`syncGraceHostMelisma`, `repairGraceHostMelismas`, `moveHostSyllableToGrace`), the insertion
-  rule (`repairNeighborsBeforeInsertion`), the two stretch rules (`buildBackwardChain`,
-  `markMelismaCarrierRun`) and `endDanglingChains`'s promise. The source text is in snapshot
-  `5aa55661`. `syncGraceHostMelisma`, `normalizeGracePair`, `breakChainAt` and
-  `DetachedRun.endDanglingChains` have no test. Open question for the user: does the grace-pair
-  rule belong in `guides/subsystems/lyrics.md`?
 - **→ Step 12.** `EditableRun` extends `LyricRun` and still states the bracket obligation on
   `removeGlissandoInto`, `repairNeighborsAfterInsertion` and
   `repairNeighborsAfterUntrackedInsertion`. Step 5's item 3 stated it once on `LyricRun` and
   `LyricChain` only.
-- **→ Step 6.** `LyricPosition.melismaStop` on a paired grace note with no host after it now
-  throws, where it returned the grace note. The class invariant on `LyricRun` rests on step 3's
-  search, which found no producer but did not name the file readers.

@@ -57,7 +57,8 @@ public final class LyricRenderMetrics {
         hyphenWidthSs = TextMeasurement.textWidthSs(lyricsFont, "-").value();
         layoutWidths = new LyricLayoutBuilder.Widths(
             TextMeasurement.textWidthSs(placeholderFont, LyricLayoutBuilder.PLACEHOLDER_TEXT).value(),
-            TextMeasurement.textWidthSs(lyricsFont, " ").value());
+            TextMeasurement.textWidthSs(lyricsFont, " ").value(),
+            HYPHEN_WIDENING_FACTOR * hyphenWidthSs);
         rowGeometry = new LyricRowGeometry(
             fontHeightSs(lyricsFont),
             LineSpacing.LYRICS_ROW_MARGIN_SS + fontAboveBaselineSs(lyricsFont));
@@ -102,7 +103,7 @@ public final class LyricRenderMetrics {
     }
 
     public double preferredHyphenCellWidthSs() {
-        return HYPHEN_WIDENING_FACTOR * hyphenWidthSs;
+        return layoutWidths.hyphenCellWidthSs();
     }
 
     public double lyricBoxWidthSs(String text) {

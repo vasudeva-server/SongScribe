@@ -95,6 +95,15 @@ class LyricPositionTest extends UnitTest {
 
     private static final SongPlace SECOND_OF_SECOND_LINE = new SongPlace(SECOND_LINE, 1);
 
+    private static final int THIRD_LINE = 2;
+
+    private static final SongPlace FIRST_OF_THIRD_LINE = new SongPlace(THIRD_LINE, 0);
+
+    /** A note, an empty line, and a note. */
+    private static List<List<StaffElement>> linesAroundAnEmptyLine() {
+        return List.of(List.of(crotchet()), List.of(), List.of(crotchet()));
+    }
+
     /** A first line closing on a right repeat, and a second line opening on a left one. */
     private static List<List<StaffElement>> linesAroundARepeat() {
         return List.of(List.of(crotchet(), repeatRight()), List.of(repeatLeft(), crotchet()));
@@ -119,6 +128,8 @@ class LyricPositionTest extends UnitTest {
             new SearchCase("forward, a chain crosses the line break, past a rest that can bear no syllable",
                 List.of(List.of(crotchet()), List.of(crotchetRest(), crotchet())),
                 FIRST_NOTE, Direction.NEXT, AtRepeat.STOP, SECOND_OF_SECOND_LINE),
+            new SearchCase("forward, a chain crosses an empty line",
+                linesAroundAnEmptyLine(), FIRST_NOTE, Direction.NEXT, AtRepeat.STOP, FIRST_OF_THIRD_LINE),
             new SearchCase("forward, a repeat opening the next line ends the chain",
                 List.of(List.of(crotchet()), List.of(repeatLeft(), crotchet())),
                 FIRST_NOTE, Direction.NEXT, AtRepeat.STOP, null),
@@ -130,6 +141,8 @@ class LyricPositionTest extends UnitTest {
             new SearchCase("backward, a chain crosses the line break, past a rest that can bear no syllable",
                 List.of(List.of(crotchet(), crotchetRest()), List.of(crotchet())),
                 FIRST_OF_SECOND_LINE, Direction.PREVIOUS, AtRepeat.STOP, FIRST_NOTE),
+            new SearchCase("backward, a chain crosses an empty line",
+                linesAroundAnEmptyLine(), FIRST_OF_THIRD_LINE, Direction.PREVIOUS, AtRepeat.STOP, FIRST_NOTE),
             new SearchCase("backward, a repeat closing the line before ends the chain",
                 List.of(List.of(crotchet(), repeatRight()), List.of(crotchet())),
                 FIRST_OF_SECOND_LINE, Direction.PREVIOUS, AtRepeat.STOP, null),

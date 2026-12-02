@@ -56,7 +56,7 @@ public enum SyllableEnd {
         };
     }
 
-    public boolean opensLyricSpan() {
+    boolean opensLyricSpan() {
         return switch (this) {
             case MELISMA, CONTINUES, CONTINUES_COMPOUND -> true;
             case WORD_END -> false;
@@ -67,7 +67,7 @@ public enum SyllableEnd {
      * @param previous the end of the syllable before this one in its chain, or {@code null} when
      *     there is none
      */
-    public Syllabic syllabicAfter(@Nullable SyllableEnd previous) {
+    Syllabic syllabicAfter(@Nullable SyllableEnd previous) {
         var beginsWord = previous == null || !previous.continuesWord();
         var continuesOn = continuesWord();
 

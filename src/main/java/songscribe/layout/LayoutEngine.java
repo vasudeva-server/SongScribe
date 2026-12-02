@@ -149,9 +149,10 @@ public class LayoutEngine {
     public enum TempoMark { STACKED, OMITTED }
 
     /**
-     * A word that continues from before the line, past no repeat, onto a first note that can bear
-     * a syllable and holds none, is drawn as a hyphen from that note's notehead to the next
-     * syllable.
+     * A word that continues from before the line, past no repeat, onto its first note that can
+     * bear a syllable is drawn as a hyphen into the line: from that note's notehead to the next
+     * syllable when the note holds no lyric, and as one hyphen in front of the note's syllable when
+     * it holds the word's next syllable.
      *
      * @param line                        must be in its song, since its position is read from
      *                                    {@link Line#isFirst()} and {@link Line#isLast()}
@@ -216,7 +217,7 @@ public class LayoutEngine {
 
         for (var index = 0; index < line.elementCount(); index++) {
             if (line.canBearSyllableAt(index)) {
-                return line.lyricChain(script).hyphenChainPredecessor(index) != null
+                return line.lyricChain(script).wordContinuesInto(index)
                     ? LyricLayoutBuilder.EnteringMark.HYPHEN
                     : LyricLayoutBuilder.EnteringMark.NONE;
             }

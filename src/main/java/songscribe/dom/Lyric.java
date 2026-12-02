@@ -76,7 +76,7 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
             return false;
         }
 
-        public Carrier withEnd(End end) {
+        Carrier withEnd(End end) {
             return this.end == end ? this : new Carrier(script, end);
         }
 

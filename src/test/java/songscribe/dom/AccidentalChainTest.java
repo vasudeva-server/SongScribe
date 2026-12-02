@@ -82,6 +82,7 @@ class AccidentalChainTest extends UnitTest {
             graceNoteInterveningCase(),
             keyChangeEndsInForceCase(),
             ownLineKeyEndsInForceCase(),
+            emptyLineOwnKeyEndsInForceCase(),
             chainCrossesLineBreakCase());
     }
 
@@ -151,6 +152,20 @@ class AccidentalChainTest extends UnitTest {
 
         return new SongCase("a line with its own key ending what is in force", song,
             List.of(ChainType.ANCHOR, ChainType.IMPLICIT, ChainType.IN_KEY));
+    }
+
+    /** A line with its own key and no elements ends what was in force, and keys the line that inherits from it. */
+    private static SongCase emptyLineOwnKeyEndsInForceCase() {
+        var song = SongFactory.buildSong(
+            line -> {
+                line.setKey(Key.NO_ACCIDENTALS);
+                SongFactory.addCompactElements(line, B + "f");
+            },
+            line -> line.setKey(Key.ONE_FLAT),
+            line -> SongFactory.addCompactElements(line, "" + B));
+
+        return new SongCase("an empty line with its own key ending what is in force", song,
+            List.of(ChainType.ANCHOR, ChainType.IN_KEY));
     }
 
     /** A chain crosses a line break: nothing about the break resets what is in force. */

@@ -33,14 +33,19 @@ Read `LyricChain` first.
   stored one on the lyric before the grace note and reports it.
 - Give a paired grace note and its host one syllable, the grace note's: a word-final syllable on
   the grace note sustains a melisma that stops on the host, one that continues its word leaves the
-  host empty, and a melisma that only passes through the pair stays as it is.
+  host empty, and a melisma that began before the grace note stays as it is, whether it runs past
+  the host or stops on it.
 - When a grace note stops being paired, remove its melisma to the former host and end its
   syllable's word.
 - On a load, move a host's syllable onto its empty paired grace note, and keep the grace note's
   syllable when both hold one.
 - Extend a melisma back onto the lyric before it by ending that syllable's word and starting the
-  melisma there, or by continuing the melisma whose carrier stopped there, and run a melisma on
-  only as far as the next note that can take a syllable.
+  melisma there, or by continuing the melisma whose carrier stopped there; stop it on the note it
+  extends to and remove the carriers after that note; and run a melisma on only as far as the next
+  note that can take a syllable.
+- In the lyric editor, end the word on the syllable before a cleared hyphen, and end the melisma
+  on the lyric before a cleared or overtyped carrier and remove the carriers after it.
+- Record no undo step for a lyric commit that leaves the lyric as it was.
 - Close a word up around deleted elements: one that lost its end ends on the syllable before the
   gap, one that lost its beginning begins on the syllable after it, one that lost only middle
   syllables stays one word, and one left with a single syllable is a single-syllable word.

@@ -65,6 +65,9 @@ class LyricLayoutBuilderTest extends UnitTest {
 
     private static final double SYLLABLE_WIDTH_SS = 0.8;
 
+    /** No case here draws a hyphen into a syllable on the line's first note, so any width serves. */
+    private static final double HYPHEN_CELL_WIDTH_SS = 0.5;
+
     private static final double TOLERANCE_SS = 0.0001;
 
     /** A fixture line has no staff header, so a mark entering it begins at its left edge. */
@@ -409,7 +412,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         return LyricLayoutBuilder.build(
             columns,
             Song.Script.LATIN,
-            new LyricLayoutBuilder.Widths(placeholderWidthSs, SPACE_WIDTH_SS),
+            new LyricLayoutBuilder.Widths(placeholderWidthSs, SPACE_WIDTH_SS, HYPHEN_CELL_WIDTH_SS),
             edges);
     }
 

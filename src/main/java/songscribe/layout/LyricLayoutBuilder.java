@@ -43,6 +43,9 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  * <ul>
  *   <li>note-with-Lyric(relation = SYLLABLE/COMPOUND_WORD) → HYPHEN span to next syllable, or
  *       to the line's right edge when the next syllable is on the next line</li>
+ *   <li>a word entering the line ({@link EnteringMark#HYPHEN}) → HYPHEN span from the first note
+ *       that can bear a syllable to the next syllable when that note is bare, or one hyphen cell in
+ *       front of that note's syllable when it holds one</li>
  *   <li>note-with-Lyric(extend = START) → EXTENDER span from end of syllable onward</li>
  *   <li>note-with-Lyric(extend = STOP) → active EXTENDER ends at
  *       {@code max(syllable end + }{@value MIN_MELISMA_LENGTH_SS}{@code , note's notehead right edge)},
@@ -112,8 +115,9 @@ public final class LyricLayoutBuilder {
     /**
      * @param placeholderWidthSs the width of {@link #PLACEHOLDER_TEXT} in the placeholder font
      * @param spaceWidthSs       the width of a word space in the lyrics font
+     * @param hyphenCellWidthSs  the room one hyphen takes between two syllables
      */
-    public record Widths(double placeholderWidthSs, double spaceWidthSs) {}
+    public record Widths(double placeholderWidthSs, double spaceWidthSs, double hyphenCellWidthSs) {}
 
     /**
      * The connector that enters a line through its left edge.
@@ -123,8 +127,11 @@ public final class LyricLayoutBuilder {
         /** The previous line ended with an active extender that continues on this line. */
         EXTENDER,
         /**
-         * A word continues from before the line, and the line's first note that can bear a
-         * syllable has none.
+         * A word continues from before the line onto the line's first note that can bear a
+         * syllable. When that note holds no lyric, the hyphen runs from its notehead to the next
+         * syllable; when it holds the word's next syllable, one hyphen cell
+         * ({@link Widths#hyphenCellWidthSs}) stands in front of that syllable, whatever the room
+         * between the syllable and the staff header.
          */
         HYPHEN
     }
@@ -202,11 +209,14 @@ public final class LyricLayoutBuilder {
                 continue;
             }
 
-            // The word that enters the line starts its hyphen on the first note that can bear a
-            // syllable, which has none of its own.
-            if (state.hyphenEnters && columnCanBearSyllable(columns, columnIndex)) {
-                state.pendingHyphen = new PendingHyphen(column.getNoteheadLeftEdgeXSs(), columnIndex);
+            var hyphenEntersHere = state.hyphenEnters && columnCanBearSyllable(columns, columnIndex);
+
+            if (hyphenEntersHere) {
                 state.hyphenEnters = false;
+
+                if (lyric == null) {
+                    state.pendingHyphen = new PendingHyphen(column.getNoteheadLeftEdgeXSs(), columnIndex);
+                }
             }
 
             if (lyric == null) {
@@ -253,6 +263,10 @@ public final class LyricLayoutBuilder {
             boxesByElement.computeIfAbsent(element, e -> new ArrayList<>()).add(box);
 
             var pendingHyphen = state.pendingHyphen;
+
+            if (hyphenEntersHere) {
+                pendingHyphen = new PendingHyphen(boxXSs - widths.hyphenCellWidthSs(), columnIndex);
+            }
 
             if (pendingHyphen != null) {
                 connectors.add(new LyricConnectorLayout(

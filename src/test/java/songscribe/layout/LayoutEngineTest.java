@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -43,8 +44,9 @@ import static songscribe.dom.StaffElementFactory.repeatLeft;
 
 /**
  * A word that continues from the line before onto a first note that holds no syllable is drawn as
- * a hyphen from that note's notehead to the next syllable; no hyphen enters a line whose first
- * note holds a syllable, after a word that ended, or past a repeat.
+ * a hyphen from that note's notehead to the next syllable, and onto a first note that holds the
+ * word's next syllable as one hyphen cell in front of it; no hyphen enters a line after a word that
+ * ended, or past a repeat.
  */
 class LayoutEngineTest extends UnitTest {
 
@@ -95,10 +97,6 @@ class LayoutEngineTest extends UnitTest {
                 List.of(syllable("je", SyllableEnd.CONTINUES)),
                 List.of(accidentalBare, accidentalLanding),
                 accidentalBare, accidentalLanding, true),
-            new EnteringHyphenCase("a word continued onto a first note that holds its syllable",
-                List.of(syllable("je", SyllableEnd.CONTINUES)),
-                List.of(syllable("na", SyllableEnd.WORD_END), crotchet()),
-                null, null, false),
             new EnteringHyphenCase("a word that ended before a bare first note",
                 List.of(syllable("je", SyllableEnd.WORD_END)),
                 List.of(crotchet(), syllable("na", SyllableEnd.WORD_END)),
@@ -150,5 +148,32 @@ class LayoutEngineTest extends UnitTest {
         assertThat(hyphen.endXSs())
             .as("the hyphen ends at the next syllable")
             .isCloseTo(boxes.getFirst().xSs(), within(TOLERANCE_SS));
+    }
+
+    @Test
+    void testAWordContinuedOntoAFirstNoteThatHoldsItsSyllableDrawsOneHyphenCellInFrontOfIt() {
+        var continuation = syllable("na", SyllableEnd.WORD_END);
+        var song = songOfLines(List.of(syllable("je", SyllableEnd.CONTINUES)), List.of(continuation, crotchet()));
+        var fonts = DocumentFonts.defaultFonts();
+        var metrics = LyricRenderMetrics.forFont(fonts.getLyricsFont());
+        var engine = new LayoutEngine(metrics, STAFF_RIGHT_MARGIN_SS, fonts);
+
+        var result = engine.layout(song.getLine(1), false, LayoutEngine.TempoMark.OMITTED);
+        var hyphens = result.getLyricConnectors().stream()
+            .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.HYPHEN)
+            .toList();
+        var boxes = result.getLyricBoxes(continuation);
+
+        assertThat(hyphens).as("one hyphen enters the line").hasSize(1);
+        assertThat(boxes).as("the first note holds the continued syllable").hasSize(1);
+
+        var hyphen = hyphens.getFirst();
+
+        assertThat(hyphen.endXSs())
+            .as("the hyphen ends at the continued syllable")
+            .isCloseTo(boxes.getFirst().xSs(), within(TOLERANCE_SS));
+        assertThat(hyphen.endXSs() - hyphen.startXSs())
+            .as("the hyphen spans one hyphen cell")
+            .isCloseTo(metrics.preferredHyphenCellWidthSs(), within(TOLERANCE_SS));
     }
 }

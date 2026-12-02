@@ -48,6 +48,9 @@ class SongAccidentalWalkTest extends UnitTest {
     private static final int F = 3;
     private static final int OTHER = 4;
 
+    /** A staff position at the pitch class {@link PitchClass#B}, which {@link Key#ONE_FLAT} alters. */
+    private static final int B = 0;
+
     /** One note's decided state, independent of the note object's identity. */
     private record NoteSnapshot(int staffPosition, ChainedAccidental chained) {}
 
@@ -109,7 +112,9 @@ class SongAccidentalWalkTest extends UnitTest {
             new WalkCase("a key change's key altered in place", SongAccidentalWalkTest::keyChangeAlteredCase),
             new WalkCase("a line holding a key change removed", SongAccidentalWalkTest::lineRemovalWithKeyChangeCase),
             new WalkCase("a key change deleted on its own", SongAccidentalWalkTest::keyChangeDeletionCase),
-            new WalkCase("an empty line inserted with no key of its own", SongAccidentalWalkTest::emptyLineInsertionCase));
+            new WalkCase("an empty line inserted with no key of its own", SongAccidentalWalkTest::emptyLineInsertionCase),
+            new WalkCase("a note inserted on a line inheriting an empty line's own key",
+                SongAccidentalWalkTest::insertionAfterEmptyKeyedLineCase));
     }
 
     private static Fixture noteInsertionCase() {
@@ -182,6 +187,24 @@ class SongAccidentalWalkTest extends UnitTest {
         return new Fixture(song,
             () -> song.addLine(1, insertedLine),
             () -> song.removeLine(1));
+    }
+
+    /** The line that holds its own key has no elements, and neither has the line the note goes on. */
+    private static Fixture insertionAfterEmptyKeyedLineCase() {
+        var song = SongFactory.buildSong(
+            line -> {
+                line.setKey(Key.NO_ACCIDENTALS);
+                SongFactory.addCompactElements(line, B + " " + OTHER);
+            },
+            line -> line.setKey(Key.ONE_FLAT),
+            line -> { },
+            line -> SongFactory.addCompactElements(line, "" + B));
+        var line = song.getLine(2);
+        var inserted = StaffElementFactory.note(B);
+
+        return new Fixture(song,
+            () -> line.addElement(0, inserted),
+            () -> line.removeElement(line.getElementIndex(inserted)));
     }
 
     private static Fixture lineDeletionCase() {

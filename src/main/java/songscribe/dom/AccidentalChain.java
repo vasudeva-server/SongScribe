@@ -116,19 +116,18 @@ public final class AccidentalChain {
     public static List<Restamp> walkSong(Song song) {
         var view = new AccidentalScanView.Live(song);
         var restamps = new ArrayList<Restamp>();
-        var first = true;
 
         for (var lineIndex = 0; lineIndex < view.lineCount(); lineIndex++) {
+            if ((lineIndex == 0) || (view.ownKey(lineIndex) != null)) {
+                restamps.addAll(walk(view, ChainEdit.rekeyingFrom(new Cursor(lineIndex, 0))));
+            }
+
             var run = view.run(lineIndex);
 
             for (var index = 0; index < run.elementCount(); index++) {
-                var startsOwnKey = (index == 0) && (view.ownKey(lineIndex) != null);
-
-                if (first || startsOwnKey || (run.getElement(index) instanceof KeyChangeElement)) {
+                if (run.getElement(index) instanceof KeyChangeElement) {
                     restamps.addAll(walk(view, ChainEdit.rekeyingFrom(new Cursor(lineIndex, index))));
                 }
-
-                first = false;
             }
         }
 
@@ -164,30 +163,25 @@ public final class AccidentalChain {
 
         List<Restamp> run() {
             var cursor = firstWalked;
-            var first = true;
+            var nextLineToEnter = (rangeStart.index() == 0) ? rangeStart.lineIndex() : rangeStart.lineIndex() + 1;
 
             while (cursor != null) {
+                // The cursor visits elements only, so a line with no elements is entered here too:
+                // its own key still holds for the lines that inherit it.
+                for (; nextLineToEnter <= cursor.lineIndex(); nextLineToEnter++) {
+                    if (!enterLine(nextLineToEnter)) {
+                        return restamps;
+                    }
+                }
+
                 var element = view.run(cursor.lineIndex()).getElement(cursor.index());
 
-                if (cursor.index() == 0) {
-                    previous = null;
-                }
+                if (element instanceof KeyChangeElement keyChange) {
+                    if (keyEndsWalk(cursor)) {
+                        break;
+                    }
 
-                // A line's own key takes effect before its first element, which is still to be
-                // decided under it; a key change is an element of its own and decides nothing.
-                var ownKey = (cursor.index() == 0) ? view.ownKey(cursor.lineIndex()) : null;
-                var keyChange = (element instanceof KeyChangeElement keyChangeElement) ? keyChangeElement.getKey() : null;
-
-                if (((ownKey != null) || (keyChange != null)) && !first && !inRange(cursor)) {
-                    break;
-                }
-
-                if (ownKey != null) {
-                    rekey(ownKey);
-                }
-
-                if (keyChange != null) {
-                    rekey(keyChange);
+                    rekey(keyChange.getKey());
                 } else if (element instanceof NoteElement note) {
                     decide(cursor, note);
                 }
@@ -195,8 +189,6 @@ public final class AccidentalChain {
                 if (!skipped(element)) {
                     previous = element;
                 }
-
-                first = false;
 
                 if (stopsAfter(cursor)) {
                     break;
@@ -206,6 +198,34 @@ public final class AccidentalChain {
             }
 
             return restamps;
+        }
+
+        /**
+         * @return false when the line's own key ends the walk
+         */
+        private boolean enterLine(int lineIndex) {
+            previous = null;
+
+            var ownKey = view.ownKey(lineIndex);
+
+            if (ownKey == null) {
+                return true;
+            }
+
+            if (keyEndsWalk(new Cursor(lineIndex, 0))) {
+                return false;
+            }
+
+            rekey(ownKey);
+            return true;
+        }
+
+        /**
+         * A key at the edit's start or inside its range is part of the edit, so the walk decides
+         * under it; a later key ends what is in force, so nothing past it depends on the edit.
+         */
+        private boolean keyEndsWalk(Cursor keyAt) {
+            return (keyAt.compareTo(rangeStart) > 0) && !inRange(keyAt);
         }
 
         private void decide(Cursor cursor, NoteElement note) {

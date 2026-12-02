@@ -178,9 +178,18 @@ public interface StaffElementRun {
         return hasIndex(index) && getElement(index).getType().isDuration();
     }
 
+    /**
+     * @return {@code null} when the element before {@code index} is not a note with a glissando,
+     *     or when there is no element before it
+     */
+    default @Nullable NoteElement noteWithGlissandoInto(int index) {
+        return hasIndex(index - 1) && getElement(index - 1) instanceof NoteElement note && note.hasGlissando()
+            ? note
+            : null;
+    }
+
     default boolean hasGlissandoInto(int index) {
-        return hasIndex(index - 1) && getElement(index - 1) instanceof NoteElement note
-            && note.hasGlissando();
+        return noteWithGlissandoInto(index) != null;
     }
 
     /**

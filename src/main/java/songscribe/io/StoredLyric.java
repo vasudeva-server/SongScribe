@@ -44,7 +44,7 @@ public final class StoredLyric {
      * text signals that the syllable joins the next via SongScribe's {@code =}/{@code +}
      * operator.
      */
-    public static final String COMPOUND_WORD_MARKER = "‑";
+    private static final String COMPOUND_WORD_MARKER = "‑";
 
     /** Legacy compound marker (zero-width space, U+200B); still recognized on load. */
     private static final String LEGACY_COMPOUND_WORD_MARKER = "​";

@@ -38,13 +38,15 @@ import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 
 /**
- * Where a chain goes from one line to the next, what a melisma does at a paired grace note, and what
- * deleting a lyric leaves. This is a corpus test of the rules in {@code guides/subsystems/lyrics.md}
- * on line breaks, repeats, paired grace notes, extending a melisma, and removing a melisma's carriers
- * with its deleted syllable.
+ * Where a chain goes from one line to the next, what a melisma does at a paired grace note, what
+ * deleting a lyric leaves, and what the lyric editor's edits leave. This is a corpus test of the
+ * rules in {@code guides/subsystems/lyrics.md} on line breaks, repeats, paired grace notes,
+ * extending a melisma, removing a melisma's carriers with its deleted syllable, the lyric editor's
+ * cleared hyphens and carriers, and a commit that leaves the lyric as it was.
  */
 class LyricChainTest extends UnitTest {
 
@@ -112,6 +114,8 @@ class LyricChainTest extends UnitTest {
     private static final SongPlace FIRST_NOTE = new SongPlace(0, 0);
 
     private static final SongPlace SECOND_NOTE = new SongPlace(0, 1);
+
+    private static final SongPlace THIRD_NOTE = new SongPlace(0, 2);
 
     private static final Lyric MELISMA_START =
         new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.MELISMA);
@@ -206,7 +210,15 @@ class LyricChainTest extends UnitTest {
                 FIRST_OF_SECOND_LINE, List.of(List.of("la_", "~"), List.of("|"))),
             new BackwardCase("a melisma extended back onto a paired grace note stops on its host",
                 List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(null), crotchet())),
-                SECOND_NOTE, List.of(List.of("la_", "~", "|")))
+                SECOND_NOTE, List.of(List.of("la_", "~", "|"))),
+            new BackwardCase("a melisma extended back from an empty note it already ran over stops there",
+                List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.End.CONTINUES),
+                    crotchet(),
+                    carrier(Lyric.Carrier.End.STOPS),
+                    crotchet())),
+                THIRD_NOTE, List.of(List.of("la_", "~", "|", "", "")))
         );
     }
 
@@ -256,6 +268,14 @@ class LyricChainTest extends UnitTest {
                     carrier(Lyric.Carrier.End.STOPS),
                     crotchet()),
                 0, List.of("", "", "", "")),
+            new DeleteCase("deleting a syllable that starts a melisma removes its carriers past a rest inside it",
+                List.of(
+                    syllable(SYLLABLE, SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.End.CONTINUES),
+                    crotchetRest(),
+                    carrier(Lyric.Carrier.End.STOPS),
+                    crotchet()),
+                0, List.of("", "", "", "", "")),
             new DeleteCase("deleting a paired grace note's word-final syllable removes the carrier on its host",
                 List.of(pairedGrace(MELISMA_START), carrier(Lyric.Carrier.End.STOPS), crotchet()),
                 GRACE_NOTE, List.of("", "", "")),
@@ -277,6 +297,97 @@ class LyricChainTest extends UnitTest {
         song.withModification(() -> line.lyricChain(Song.Script.LATIN).deleteLyric(testCase.index()));
 
         assertThat(notation(line)).isEqualTo(testCase.expected());
+    }
+
+    private static final int FIRST_CARRIER = 1;
+
+    private static final int SECOND_CARRIER = 2;
+
+    /** What the lyric editor does to the chain of a one-line song, inside a bracket the test opens. */
+    @FunctionalInterface
+    private interface EditorStep {
+        void apply(LyricChain<Line> chain);
+    }
+
+    /**
+     * A chain the lyric editor breaks, and the line's lyrics afterwards, in the notation of
+     * {@link LyricNotes#notation(Line)}.
+     *
+     * @param description the case, as the test's display name
+     * @param elements    the line's elements, in order
+     * @param step        what the editor does
+     * @param expected    the line's lyrics afterwards
+     */
+    private record EditorBreakCase(
+        String description, List<StaffElement> elements, EditorStep step, List<String> expected
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** A melisma on four notes: its syllable, two carriers that continue it, and its stop. */
+    private static List<StaffElement> fourNoteMelisma() {
+        return List.of(
+            syllable(SYLLABLE, SyllableEnd.MELISMA),
+            carrier(Lyric.Carrier.End.CONTINUES),
+            carrier(Lyric.Carrier.End.CONTINUES),
+            carrier(Lyric.Carrier.End.STOPS));
+    }
+
+    static Stream<EditorBreakCase> editorBreakCases() {
+        return Stream.of(
+            new EditorBreakCase("clearing the hyphen on an empty note inside a word ends the word on the syllable before it",
+                List.of(syllable("hal", SyllableEnd.CONTINUES), crotchet(), syllable("le", SyllableEnd.WORD_END)),
+                LyricChainTest::clearHyphenInMiddleOfWord, List.of("hal", "", "le")),
+            new EditorBreakCase("clearing a carrier ends the melisma on the carrier before it and removes the carriers after it",
+                fourNoteMelisma(), chain -> chain.breakMelismaChain(SECOND_CARRIER), List.of("la_", "|", "", "")),
+            new EditorBreakCase("clearing a melisma's first carrier ends the melisma on its syllable and removes the carriers after it",
+                fourNoteMelisma(), chain -> chain.breakMelismaChain(FIRST_CARRIER), List.of("la", "", "", "")),
+            new EditorBreakCase("typing a syllable over a carrier ends the melisma on the carrier before it",
+                fourNoteMelisma(),
+                chain -> {
+                    chain.breakChainAt(SECOND_CARRIER);
+                    chain.write(SECOND_CARRIER, LyricWrite.syllable("ta", SyllableEnd.WORD_END));
+                },
+                List.of("la_", "|", "ta", ""))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("editorBreakCases")
+    void testAChainTheLyricEditorBreaksEndsOnTheLyricBefore(EditorBreakCase testCase) {
+        var song = songOfLines(List.of(testCase.elements()));
+        var line = song.getLine(0);
+
+        song.withModification(() -> testCase.step().apply(line.lyricChain(Song.Script.LATIN)));
+
+        assertThat(notation(line)).isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testAWriteOfTheLyricAlreadyStoredRecordsNoChange() {
+        var song = songOfLines(List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))));
+        var chain = song.getLine(0).lyricChain(Song.Script.LATIN);
+        var recorder = new BatchReplay.BatchRecorder();
+
+        try {
+            song.withModification(() -> chain.write(0, LyricWrite.syllable(SYLLABLE, SyllableEnd.WORD_END)));
+
+            assertThat(recorder.batches()).allMatch(List::isEmpty);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    private static void clearHyphenInMiddleOfWord(LyricChain<Line> chain) {
+        var predecessor = chain.hyphenChainPredecessor(MIDDLE_OF_WORD);
+
+        assertThat(predecessor).isNotNull();
+
+        chain.breakHyphenChain(predecessor);
     }
 
     private static @Nullable LyricPosition<Line> openerOfCoveringSpan(

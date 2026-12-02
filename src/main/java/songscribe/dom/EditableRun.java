@@ -56,16 +56,14 @@ public interface EditableRun<R extends EditableRun<R>> extends LyricRun<R> {
     /**
      * Must be called from inside a {@link Song#withModification(Runnable)} bracket.
      *
-     * @param index any value {@link #hasGlissandoInto} accepts
+     * @param index any value {@link #noteWithGlissandoInto} accepts
      */
     default void removeGlissandoInto(int index) {
-        if (hasGlissandoInto(index) && getElement(index - 1) instanceof NoteElement note) {
+        var note = noteWithGlissandoInto(index);
+
+        if (note != null) {
             modifyElement(index - 1, ElementField.SLIDE, note::removeSlide);
         }
-    }
-
-    default void repairNeighborsAfterInsertion(int insertedIndex, StaffElement inserted) {
-        repairNeighborsAfterInsertion(insertedIndex, List.of(inserted));
     }
 
     /**

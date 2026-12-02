@@ -50,9 +50,13 @@ class GracePairLyricsTest extends UnitTest {
 
     private static final int GRACE_NOTE = 0;
 
+    private static final int GRACE_AFTER_A_SYLLABLE = 1;
+
     private static final String GRACE_SYLLABLE = "la";
 
     private static final String HOST_SYLLABLE = "ta";
+
+    private static final String EARLIER_SYLLABLE = "ma";
 
     /** Makes the one-line song of {@code elements} whose lyrics a row asserts. */
     @FunctionalInterface
@@ -99,15 +103,29 @@ class GracePairLyricsTest extends UnitTest {
                 List.of("la-", "", "ta")),
             new PairCase("removing the slide from a paired grace note removes its melisma to the former host and ends its word",
                 List.of(pairedGrace(graceSyllable(SyllableEnd.MELISMA)), carrier(Lyric.Carrier.End.STOPS)),
-                edited(GracePairLyricsTest::removeGraceSlide),
+                edited(slideRemovedAt(GRACE_NOTE)),
                 List.of("la", "")),
             new PairCase("removing the slide from a paired grace note whose syllable continues its word ends its word",
                 List.of(
                     pairedGrace(graceSyllable(SyllableEnd.CONTINUES)),
                     crotchet(),
                     syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
-                edited(GracePairLyricsTest::removeGraceSlide),
+                edited(slideRemovedAt(GRACE_NOTE)),
                 List.of("la", "", "ta")),
+            new PairCase("removing the slide from a paired grace note leaves a melisma that began before it",
+                List.of(
+                    syllable(EARLIER_SYLLABLE, SyllableEnd.MELISMA),
+                    pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES)),
+                    carrier(Lyric.Carrier.End.STOPS)),
+                edited(slideRemovedAt(GRACE_AFTER_A_SYLLABLE)),
+                List.of("ma_", "~", "|")),
+            new PairCase("a load keeps the stop on the host of a melisma that began before an empty paired grace note",
+                List.of(
+                    syllable(EARLIER_SYLLABLE, SyllableEnd.MELISMA),
+                    pairedGrace(null),
+                    carrier(Lyric.Carrier.End.STOPS)),
+                GracePairLyricsTest::loaded,
+                List.of("ma_", "", "|", "")),
             new PairCase("a load moves a host's syllable onto its empty paired grace note",
                 List.of(pairedGrace(null), syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
                 GracePairLyricsTest::loaded,
@@ -149,11 +167,13 @@ class GracePairLyricsTest extends UnitTest {
         line.lyricChain(Song.Script.LATIN).write(GRACE_NOTE, LyricWrite.syllable(GRACE_SYLLABLE, end));
     }
 
-    private static void removeGraceSlide(Line line) {
-        var grace = (NoteElement) line.getElement(GRACE_NOTE);
+    private static EditStep slideRemovedAt(int graceIndex) {
+        return line -> {
+            var grace = (NoteElement) line.getElement(graceIndex);
 
-        line.modifyElement(GRACE_NOTE, ElementField.SLIDE, grace::removeSlide);
-        line.syncGraceHostMelisma(GRACE_NOTE);
+            line.modifyElement(graceIndex, ElementField.SLIDE, grace::removeSlide);
+            line.syncGraceHostMelisma(graceIndex);
+        };
     }
 
     private static Lyric graceSyllable(SyllableEnd end) {

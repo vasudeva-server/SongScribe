@@ -482,20 +482,18 @@ public final class LyricChain<R extends LyricRun<R>> {
             return;
         }
 
-        // Tear down only this pair's own two-element chain: a STOP reached by a chain that
-        // began before the grace belongs to that chain, not to the pair.
+        // Tear down only this pair's own two-element chain, which exists only when the grace note
+        // holds a syllable: a STOP reached by a chain that began before the grace note belongs to
+        // that chain, not to the pair.
         var hostStops = hostLyric instanceof Lyric.Carrier hostCarrier
             && hostCarrier.end() == Lyric.Carrier.End.STOPS;
 
-        if (graceLyric instanceof Lyric.Carrier || !hostStops) {
+        if (!(graceLyric instanceof Lyric.Syllable syllable) || !hostStops) {
             return;
         }
 
         removeLyric(hostIndex);
-
-        if (graceLyric instanceof Lyric.Syllable syllable) {
-            closeMelismaAt(new LyricAt<>(gracePosition, syllable));
-        }
+        closeMelismaAt(new LyricAt<>(gracePosition, syllable));
     }
 
     /**
@@ -539,12 +537,31 @@ public final class LyricChain<R extends LyricRun<R>> {
             return null;
         }
 
+        var back = continuingSyllableBefore(index);
+        return ((back != null) && hasSyllableAfter(current)) ? back : null;
+    }
+
+    /**
+     * @return whether a word that begins before {@code index} continues onto the element at
+     *     {@code index}: that element holds the word's next syllable, or holds no lyric and the word
+     *     runs across it
+     */
+    public boolean wordContinuesInto(int index) {
+        var lyric = lyricAt(at(index));
+
+        if (lyric == null) {
+            return hyphenChainPredecessor(index) != null;
+        }
+
+        return (lyric instanceof Lyric.Syllable) && (continuingSyllableBefore(index) != null);
+    }
+
+    private @Nullable LyricAt<R, Lyric.Syllable> continuingSyllableBefore(int index) {
         var back = previousLyricBearing(index);
 
-        if (back != null
-                && back.lyric() instanceof Lyric.Syllable backSyllable
-                && backSyllable.end().continuesWord()
-                && hasSyllableAfter(current)) {
+        if ((back != null)
+                && (back.lyric() instanceof Lyric.Syllable backSyllable)
+                && backSyllable.end().continuesWord()) {
             return new LyricAt<>(back.position(), backSyllable);
         }
 
@@ -633,6 +650,9 @@ public final class LyricChain<R extends LyricRun<R>> {
         forEachBetween(backPosition, current, position ->
             replaceLyric(position, new Lyric.Carrier(script, Lyric.Carrier.End.CONTINUES)));
 
+        // A carrier after the current element carried a melisma over it, and that melisma now
+        // stops here, so the carrier would stop or continue a melisma that no longer exists.
+        removeCarriersFrom(current.nextInChain());
         replaceLyric(current, new Lyric.Carrier(script, Lyric.Carrier.End.STOPS));
     }
 
