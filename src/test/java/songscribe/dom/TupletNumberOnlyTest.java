@@ -81,9 +81,9 @@ class TupletNumberOnlyTest extends UnitTest {
     @MethodSource("anchorCases")
     void testOnlyAStemmedNoteWithAnUpwardStemDrawsAnUpwardStem(AnchorCase testCase) {
         var song = buildSong(line -> {
-            line.addElement(testCase.anchor().get());
-            line.addElement(testCase.follower().get());
-            line.addElement(testCase.follower().get());
+            line.append(testCase.anchor().get());
+            line.append(testCase.follower().get());
+            line.append(testCase.follower().get());
         });
         var line = song.getLine(FIRST_LINE);
         var tuplet = addWithoutTracking(song, () -> tripletOver(line, ANCHOR_RANGE, testCase.share()));
@@ -127,7 +127,7 @@ class TupletNumberOnlyTest extends UnitTest {
     void testOnlyTheNumberIsDrawnWhenOneBeamCoversTheTupletWithAnUpwardAnchorStem(NumberOnlyCase testCase) {
         var song = buildSong(line -> {
             for (var i = 0; i < LINE_LENGTH; i++) {
-                line.addElement(i == TRIPLET.begin()
+                line.append(i == TRIPLET.begin()
                     ? quaver(NOTE_POSITION, testCase.anchorStem())
                     : quaver(NOTE_POSITION, Stem.AUTO));
             }

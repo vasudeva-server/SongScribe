@@ -176,9 +176,9 @@ class TieTest extends UnitTest {
     void testATieWalksPastEveryNonDurationTypeThatIsALegalSeparator(ElementType separatorType) {
         var song = SongFactory.buildSong(
             line -> {
-                line.setKey(Key.NO_ACCIDENTALS);
+                line.line().setKey(Key.NO_ACCIDENTALS);
                 SongFactory.addCompactElements(line, "" + PITCH);
-                line.addElement(separator(separatorType));
+                line.append(separator(separatorType));
                 SongFactory.addCompactElements(line, "" + PITCH);
             },
             line -> SongFactory.addCompactElements(line, "" + PITCH));
@@ -250,9 +250,9 @@ class TieTest extends UnitTest {
                 notated(PITCH + " " + PITCH), new Held(new Cursor(FIRST_LINE, SECOND_ELEMENT))),
             new JudgeCase("two notes at one staff position with other durations and other stems hold",
                 () -> SongFactory.buildSong(line -> {
-                    line.setKey(Key.NO_ACCIDENTALS);
-                    line.addElement(quaver(PITCH, new Stem.Forced(Direction.UP)));
-                    line.addElement(note(PITCH, new Stem.Forced(Direction.DOWN)));
+                    line.line().setKey(Key.NO_ACCIDENTALS);
+                    line.append(quaver(PITCH, new Stem.Forced(Direction.UP)));
+                    line.append(note(PITCH, new Stem.Forced(Direction.DOWN)));
                 }),
                 new Held(new Cursor(FIRST_LINE, SECOND_ELEMENT))),
             new JudgeCase("an end that sounds the sharp it inherits from the anchor holds",
@@ -343,9 +343,9 @@ class TieTest extends UnitTest {
         var right = testCase.right().at(testCase.staffPosition());
 
         SongFactory.buildSong(line -> {
-            line.setKey(Key.NO_ACCIDENTALS);
-            line.addElement(left);
-            line.addElement(right);
+            line.line().setKey(Key.NO_ACCIDENTALS);
+            line.append(left);
+            line.append(right);
         });
 
         var tie = Tie.startingOn(left);

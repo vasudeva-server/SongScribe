@@ -38,6 +38,8 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.NoteElement;
+import songscribe.dom.ProjectedEdit;
+import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
@@ -81,7 +83,16 @@ public final class GraceModeManager {
     private State state = State.INACTIVE;
 
     /** Present whenever {@link #state} is not {@link State#INACTIVE}. */
-    private record ActiveGrace(NoteElement note, int index, Line line, LineComponent component) {}
+    private record ActiveGrace(ProvisionalInsertion insertion, NoteElement note, LineComponent component) {
+
+        Line line() {
+            return insertion.line();
+        }
+
+        int index() {
+            return insertion.index();
+        }
+    }
 
     @Nullable
     private ActiveGrace activeGrace = null;
@@ -100,10 +111,6 @@ public final class GraceModeManager {
     private boolean pendingCancel = false;
 
     private boolean pendingConnect = false;
-
-    private record SavedAccidentalState(Line line, NoteElement.SavedAccidental saved) {}
-
-    private final List<SavedAccidentalState> savedAccidentalStates = new ArrayList<>();
 
     public GraceModeManager(SelectionCoordinator selectionCoordinator) {
         this.selectionCoordinator = selectionCoordinator;
@@ -409,39 +416,19 @@ public final class GraceModeManager {
             return;
         }
 
-        // Insert the grace note through the note-entry gate, but WITHOUT recording a
-        // mutation: a lone grace note is not undoable. It only becomes part of an undo step
-        // once it is paired with a host note (see enterGraceNotePaired, which retroactively
-        // records the insertion into the pairing's bracket). The insertion's repairs to the
-        // neighboring elements would be lost the same way, so they are left to the pairing
-        // bracket, not made here.
-        var inserted = line.getSong().withoutMutationTrackingResult(accepted::landWithoutRepairs);
+        // A lone grace note is not undoable: it becomes part of an undo step only once it is
+        // paired with a host note, whose bracket commits the provisional insertion.
+        var provisional = accepted.landProvisionally();
 
-        // No SongDidChangeNotification fires while tracking is suspended, so invalidate
+        // No SongDidChangeNotification fires for a provisional insertion, so invalidate
         // the line's layout directly to lay out and render the new grace note.
         lineComponent.invalidateLayout();
 
-        if (!(inserted instanceof NoteElement insertedGraceNote)) {
-            throw new IllegalStateException("grace insertion landed a non-note: " + inserted);
+        if (!(provisional.element() instanceof NoteElement insertedGraceNote)) {
+            throw new IllegalStateException("grace insertion landed a non-note: " + provisional.element());
         }
 
-        var graceNoteIndex = line.getElementIndex(insertedGraceNote);
-
-        activeGrace = new ActiveGrace(insertedGraceNote, graceNoteIndex, line, lineComponent);
-
-        // The suspended insertion ran no chain walk, so the grace note and every note its
-        // landing reaches are still undecided. Walk now and stamp them plainly — this is not
-        // yet an undo step — keeping what each held so the pairing can record the restamp.
-        var song = line.getSong();
-
-        var restamps = AccidentalChain.walk(
-            song, ChainEdit.inserted(new Cursor(line.index(), graceNoteIndex), List.of(insertedGraceNote)));
-
-        for (var restamp : restamps) {
-            savedAccidentalStates.add(
-                new SavedAccidentalState(restamp.line(), restamp.note().saveAccidentalState()));
-            restamp.stamp();
-        }
+        activeGrace = new ActiveGrace(provisional, insertedGraceNote, lineComponent);
 
         // Deselect all embellishment actions. This must precede the duration selection
         // below: that selection synchronously rebuilds the preview element, decorating it
@@ -506,30 +493,29 @@ public final class GraceModeManager {
         var graceNoteIndex = grace.index();
         var hostNoteIndex = getHostInsertionIndex();
 
-        // Determine the host note's pitch up front. For a drag-right connection the host
-        // already exists on the line; for a host-note insertion the pitch comes from the
-        // preview element about to be inserted. Validating before opening the modification
-        // bracket lets a same-pitch pairing be rejected leaving no undo step.
-        StaffPosition hostStaffPosition;
+        // Checking the host's pitch before the modification bracket opens refuses a same-pitch
+        // pairing leaving no undo step. For a drag-right connection the host already exists on
+        // the line; for a host-note insertion it is the preview element about to be inserted.
+        boolean samePitch;
 
         if (connectNext) {
             if (hostNoteIndex >= line.elementCount()
-                || !(line.getElement(hostNoteIndex) instanceof NoteElement host)) {
+                || !(line.getElement(hostNoteIndex) instanceof NoteElement)) {
                 abort();
                 return;
             }
 
-            hostStaffPosition = host.getStaffPosition();
+            samePitch = grace.insertion().soundsPitchOfNextNote();
         } else {
             if (!(EditModeManager.getPreviewElement() instanceof NoteElement previewNote)) {
                 abort();
                 return;
             }
 
-            hostStaffPosition = previewNote.getStaffPosition();
+            samePitch = grace.insertion().soundsPitchOfHostToInsert(previewNote);
         }
 
-        if (note.getStaffPosition().equals(hostStaffPosition)) {
+        if (samePitch) {
             // abort() removes the grace note before showErrorMessage pumps the EDT, so no
             // intervening repaint renders its (never-added) connecting slide.
             abort();
@@ -554,35 +540,9 @@ public final class GraceModeManager {
         }
 
         line.getSong().withModification(() -> {
-            // The grace note was inserted without tracking; record its insertion now so
-            // undo removes it too. The element is already on the line, so the mutator is
-            // empty (the PitchShifter pattern) — the record exists only to drive undo/redo.
-            line.applyChange(new ElementInsertion(line, graceNoteIndex, note), () -> {});
-
-            // The states the insertion's untracked walk decided are already on the notes, so
-            // the song's own walk after that record changes nothing. Each is put back to what
-            // it replaced and recorded from there, so undo restores the state the walk
-            // replaced, not the one it decided.
-            for (var savedState : savedAccidentalStates) {
-                var saved = savedState.saved();
-                var restampedNote = saved.note();
-                var restampedLine = savedState.line();
-                var decided = restampedNote.saveAccidentalState();
-                saved.restore();
-
-                restampedLine.modifyElement(
-                    restampedLine.getElementIndex(restampedNote),
-                    ElementField.ACCIDENTAL,
-                    decided::restore
-                );
-            }
-
-            // The repairs the insertion deferred, recorded here so undo can put back the
-            // syllabic and melisma chains the grace note broke, and the connecting glissando
-            // it took away from the note in front of it. They run before the host insertion
-            // below, while the element after the grace note is still the one the grace note
-            // was inserted in front of.
-            line.repairNeighborsAfterUntrackedInsertion(graceNoteIndex);
+            // Before the host insertion below, while the element after the grace note is still
+            // the one the grace note was inserted in front of.
+            grace.insertion().commit();
 
             // The preview element was built undecorated on entry to grace mode (see
             // enterGraceNote), so the host carries only what the user chose while the mode
@@ -605,17 +565,9 @@ public final class GraceModeManager {
         var grace = activeGrace;
 
         if (grace != null) {
-            var line = grace.line();
-            var idx = grace.index();
-            var song = line.getSong();
-            song.withoutMutationTracking(() -> line.removeElement(idx));
+            grace.insertion().abort();
 
-            // The suspended removal ran no chain walk either; the notes the insertion's walk
-            // restamped are walked back the same way, plainly, leaving no undo step.
-            AccidentalChain.walk(song, ChainEdit.removed(new Cursor(line.index(), idx), List.of(grace.note())))
-                .forEach(AccidentalChain.Restamp::stamp);
-
-            // No SongDidChangeNotification fires while tracking is suspended, so
+            // No SongDidChangeNotification fires for an aborted provisional insertion, so
             // invalidate the line's layout directly to reflect the removal.
             grace.component().invalidateLayout();
         }
@@ -653,7 +605,6 @@ public final class GraceModeManager {
         justEnteredInsert = false;
         pendingCancel = false;
         pendingConnect = false;
-        savedAccidentalStates.clear();
 
         // The host preview's connecting glissando is gated on the state cleared just above, and
         // nothing else takes the overlays down on the way out of grace mode: a commit would leave

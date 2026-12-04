@@ -118,16 +118,16 @@ class SongLoadTest extends UnitTest {
 
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song,
-                leadingLine -> leadingLine.addElement(crotchet()),
+                leadingLine -> leadingLine.append(crotchet()),
                 line -> {
                     for (var i = 0; i < BARLINE_INDEX; i++) {
-                        line.addElement(crotchet());
+                        line.append(crotchet());
                     }
 
-                    line.addElement(singleBarline());
-                    line.addElement(breathMark());
-                    line.addElement(crotchet());
-                    line.addElement(crotchetRest());
+                    line.append(singleBarline());
+                    line.append(breathMark());
+                    line.append(crotchet());
+                    line.append(crotchetRest());
                 });
             song.report(RecordedChange.accidentalsConverted());
 
@@ -175,9 +175,9 @@ class SongLoadTest extends UnitTest {
     @Test
     void testACleanLoadGivesAnEmptyReport() throws StrandedKeyChangeException {
         var loaded = loadSong(line -> {
-            line.addElement(crotchet());
-            line.addElement(singleBarline());
-            line.addElement(crotchet());
+            line.append(crotchet());
+            line.append(singleBarline());
+            line.append(crotchet());
         });
 
         assertThat(loaded.report().isEmpty()).isTrue();
@@ -274,19 +274,19 @@ class SongLoadTest extends UnitTest {
             new StrandedCase("a key change restating its own line's key",
                 new LineBuilder[] {
                     line -> {
-                        line.setKey(DOCUMENT_KEY);
-                        line.addElement(crotchet());
+                        line.line().setKey(DOCUMENT_KEY);
+                        line.append(crotchet());
                     },
                     line -> {
-                        line.setKey(OWN_KEY);
+                        line.line().setKey(OWN_KEY);
                         notesAroundKeyChange(line, OWN_KEY);
                     }},
                 2),
             new StrandedCase("a key change restating the key the line before it left off in",
                 new LineBuilder[] {
                     line -> {
-                        line.setKey(DOCUMENT_KEY);
-                        line.addElement(crotchet());
+                        line.line().setKey(DOCUMENT_KEY);
+                        line.append(crotchet());
                     },
                     line -> notesAroundKeyChange(line, CHANGED_KEY),
                     line -> notesAroundKeyChange(line, CHANGED_KEY)},
@@ -297,8 +297,8 @@ class SongLoadTest extends UnitTest {
     void testAKeyChangeThatChangesTheKeyInEffectSurvivesTheLoad() throws StrandedKeyChangeException {
         var loaded = loadSong(
             line -> {
-                line.setKey(DOCUMENT_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(DOCUMENT_KEY);
+                line.append(crotchet());
             },
             line -> notesAroundKeyChange(line, CHANGED_KEY));
 
@@ -313,16 +313,16 @@ class SongLoadTest extends UnitTest {
     void testALineWhoseOwnKeyEqualsItsInheritedKeyLoadsWithNoKeyOfItsOwn() throws StrandedKeyChangeException {
         var loaded = loadSong(
             line -> {
-                line.setKey(DOCUMENT_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(DOCUMENT_KEY);
+                line.append(crotchet());
             },
             line -> {
-                line.setKey(DOCUMENT_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(DOCUMENT_KEY);
+                line.append(crotchet());
             },
             line -> {
-                line.setKey(OWN_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(OWN_KEY);
+                line.append(crotchet());
             });
 
         assertThat(loaded.song().getLine(FIRST_LINE).getKey()).isEqualTo(DOCUMENT_KEY);

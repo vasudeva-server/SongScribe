@@ -153,7 +153,7 @@ public final class SpanFactory {
      * @throws AssertionError if {@link Beam#spanning} refuses the range
      */
     public static Song beamedSong(List<NoteElement> notes) {
-        var song = buildSong(line -> notes.forEach(line::addElement));
+        var song = buildSong(line -> notes.forEach(line::append));
         var line = song.getLine(0);
 
         addWithoutTracking(song, () -> beamOver(line, new ElementRange(0, notes.size() - 1)));

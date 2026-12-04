@@ -381,7 +381,31 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     public int getPitch() {
-        return DiatonicPitch.at(staffPosition.value()).midi(accidentalState.sounding());
+        return pitchUnder(accidentalState);
+    }
+
+    private int pitchUnder(AccidentalState state) {
+        return DiatonicPitch.at(staffPosition.value()).midi(state.sounding());
+    }
+
+    /**
+     * The one definition of "the same pitch" for a grace note and its follower and for the two
+     * notes of a glissando: the sounding pitch, so an F sharp and a G flat are the same pitch.
+     * Ask it only of two notes that are not {@link AccidentalState.Adopting}.
+     */
+    public boolean soundsSamePitchAs(NoteElement other) {
+        return soundsSamePitchAs(other, other.accidentalState);
+    }
+
+    /**
+     * {@link #soundsSamePitchAs(NoteElement)} with {@code other} pitched under
+     * {@code otherState}, such as the state {@link ProjectedEdit#decidedFor} gives a note
+     * before it lands.
+     *
+     * @param otherState not {@link AccidentalState.Adopting}
+     */
+    public boolean soundsSamePitchAs(NoteElement other, AccidentalState otherState) {
+        return getPitch() == other.pitchUnder(otherState);
     }
 
     @Override

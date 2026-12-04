@@ -130,7 +130,7 @@ class MusicXmlLyricChainTest extends UnitTest {
 
     @Test
     void testASongRepairedOnLoadLoadsCleanAfterASave() throws Exception {
-        var loaded = loadSong(line -> melismaStoppingOnAPairedGraceNote().forEach(line::addElement));
+        var loaded = loadSong(line -> melismaStoppingOnAPairedGraceNote().forEach(line::append));
         assertThat(linesReportedUnder(loaded.report(), ChangeHeading.MELISMAS_SHORTENED))
             .as("the fixture is repaired on its first load")
             .isNotEmpty();

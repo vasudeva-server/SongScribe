@@ -233,14 +233,13 @@ public final class ScoreViewController {
     @Handler
     public void handleInsertLine(InsertLineCommand message) {
         var song = score.getSong();
-        var line = new Line(song);
 
         // The two relative variants are disabled without a line selection,
         // so requireSelectedLine() is only called where it is known to be valid.
         switch (message.getType()) {
-            case ADD_AT_END -> song.addLine(line);
-            case INSERT_BEFORE -> song.addLine(requireSelectedLine(), line);
-            case INSERT_AFTER -> song.addLine(requireSelectedLine() + 1, line);
+            case ADD_AT_END -> song.insertEmptyLine(song.lineCount());
+            case INSERT_BEFORE -> song.insertEmptyLine(requireSelectedLine());
+            case INSERT_AFTER -> song.insertEmptyLine(requireSelectedLine() + 1);
         }
 
         score.deselect();

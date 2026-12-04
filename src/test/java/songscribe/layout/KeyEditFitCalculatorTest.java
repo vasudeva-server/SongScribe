@@ -96,12 +96,12 @@ class KeyEditFitCalculatorTest extends UnitTest {
         LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE));
 
     /** A first line holding one note. */
-    private static final LineBuilder ONE_NOTE = line -> line.addElement(crotchet());
+    private static final LineBuilder ONE_NOTE = line -> line.append(crotchet());
 
     /** A first line holding two notes and nothing between them. */
     private static final LineBuilder TWO_NOTES = line -> {
-        line.addElement(crotchet());
-        line.addElement(crotchet());
+        line.append(crotchet());
+        line.append(crotchet());
     };
 
     /**
@@ -163,16 +163,16 @@ class KeyEditFitCalculatorTest extends UnitTest {
     private static Song songWithDenseSecondLine(LineBuilder firstLine, @Nullable Key followerOwnKey) {
         return buildSong(
             line -> {
-                line.setKey(DOCUMENT_KEY);
+                line.line().setKey(DOCUMENT_KEY);
                 firstLine.build(line);
             },
             line -> {
                 if (followerOwnKey != null) {
-                    line.setKey(followerOwnKey);
+                    line.line().setKey(followerOwnKey);
                 }
 
                 for (var noteCount = 0; noteCount < DENSE_NOTE_COUNT; noteCount++) {
-                    line.addElement(crotchet());
+                    line.append(crotchet());
                 }
             });
     }

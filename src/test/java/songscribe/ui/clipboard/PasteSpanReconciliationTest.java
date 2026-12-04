@@ -61,6 +61,7 @@ import songscribe.message.notification.SongDidChangeNotification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
+import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
@@ -348,9 +349,15 @@ class PasteSpanReconciliationTest extends UnitTest {
         var source = lineOfNotation(ENDING_LINE);
         addWithoutTracking(source.getSong(), () -> endingOver(source, wholeRangeOf(source)));
 
-        var destination = lineOfNotation(EMPTY_LINE);
-        destination.getSong().withoutMutationTracking(
-            () -> lineOf(destination, testCase.elements().get().toArray(StaffElement[]::new)));
+        var elements = testCase.elements().get();
+        var destination = buildSong(
+            line -> {
+                line.line().setKey(Key.NO_ACCIDENTALS);
+                elements.forEach(line::append);
+            },
+            line -> { },
+            line -> { }
+        ).getLine(FIRST_LINE);
 
         var pasted = paste(
             Fragment.capture(source, wholeRangeOf(source)).instantiate(),

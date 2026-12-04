@@ -253,7 +253,7 @@ class EndingTest extends UnitTest {
 
     /** A line of a real song whose elements are {@code anchor} through {@code end}, in a song of one line. */
     private static Supplier<Line> lineOfEnding(StaffElement end) {
-        return () -> buildSong(line -> addEnding(line, crotchet(), repeatRight(), end)).getLine(0);
+        return () -> buildSong(line -> addEnding(line.line(), crotchet(), repeatRight(), end)).getLine(0);
     }
 
     private static final Supplier<StaffElement> NOTE = StaffElementFactory::crotchet;
@@ -511,7 +511,7 @@ class EndingTest extends UnitTest {
      * runs inside {@link Song#withModification}.
      */
     private static Fixture fixtureOf(ElementRange endingRange, StaffElement... elements) {
-        var song = buildSong(line -> Arrays.stream(elements).forEach(line::addElement), line -> { });
+        var song = buildSong(line -> Arrays.stream(elements).forEach(line::append), line -> { });
         var line = song.getLine(0);
         var ending = addWithoutTracking(song, () -> endingOver(line, endingRange));
 

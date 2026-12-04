@@ -30,8 +30,8 @@ import songscribe.message.mutation.Mutation;
 interface ModificationRule {
 
     /**
-     * Each removal it makes is reported to the user, into {@code report} or through
-     * {@link Song#report}.
+     * Each removal it makes that loses information is reported to the user, into
+     * {@code report} or through {@link Song#report}.
      *
      * @param batch never empty
      */

@@ -439,7 +439,7 @@ public interface StaffElementRun {
 
         return getElement(index) instanceof NoteElement note
             && getElement(index + 1) instanceof NoteElement follower
-            && note.getPitch() == follower.getPitch();
+            && note.soundsSamePitchAs(follower);
     }
 
     /**
@@ -537,7 +537,7 @@ public interface StaffElementRun {
      *     and the barline it sits behind is taken with it
      * @invariant A caller deleting these itself must work from the last range to the first, since
      *     removing an earlier range shifts the indices of every later one.
-     *     {@link EditableRun#deleteRanges} discharges that obligation.
+     *     {@link Line#deleteRanges} discharges that obligation.
      */
     default List<EffectiveRange> redundantKeyChangeRanges(int fromIndex, Key keyInEffect) {
         var ranges = new ArrayList<EffectiveRange>();

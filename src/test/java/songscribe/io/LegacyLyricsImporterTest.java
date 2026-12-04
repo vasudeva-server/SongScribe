@@ -142,9 +142,9 @@ class LegacyLyricsImporterTest extends UnitTest {
     void testASyllableOnTheNoteAfterAPairedGraceNoteIsDroppedAndReported() throws StrandedKeyChangeException {
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song, line -> {
-                line.addElement(pairedGrace(null));
-                line.addElement(crotchet());
-                line.addElement(crotchet());
+                line.append(pairedGrace(null));
+                line.append(crotchet());
+                line.append(crotchet());
             });
 
             var changes = new ReaderChanges();

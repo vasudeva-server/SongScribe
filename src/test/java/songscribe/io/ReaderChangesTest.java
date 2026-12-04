@@ -96,9 +96,9 @@ class ReaderChangesTest extends UnitTest {
     void testReportedEntriesFollowTheFixedOrder(ReportCase testCase) throws StrandedKeyChangeException {
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song,
-                line -> line.addElement(crotchet()),
-                line -> line.addElement(crotchet()),
-                line -> line.addElement(crotchet()));
+                line -> line.append(crotchet()),
+                line -> line.append(crotchet()),
+                line -> line.append(crotchet()));
 
             var changes = new ReaderChanges();
             testCase.recording().record(changes, song);

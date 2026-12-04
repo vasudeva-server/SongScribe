@@ -317,7 +317,7 @@ class TupletTest extends UnitTest {
     private static Fixture fixtureOf(ElementRange range, StaffElement... elements) {
         var song = buildSong(line -> {
             for (var element : elements) {
-                line.addElement(element);
+                line.append(element);
             }
         });
         var line = song.getLine(FIRST_LINE);
@@ -328,7 +328,7 @@ class TupletTest extends UnitTest {
 
     /** A duplet of quavers on a line of two quavers. */
     private static Tuplet dupletOfQuavers() {
-        var song = buildSong(line -> quavers(DUPLET_RANGE.size()).forEach(line::addElement));
+        var song = buildSong(line -> quavers(DUPLET_RANGE.size()).forEach(line::append));
         var line = song.getLine(FIRST_LINE);
 
         return addWithoutTracking(song, () -> dupletOver(line, DUPLET_RANGE, NoteValue.EIGHTH));

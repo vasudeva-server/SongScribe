@@ -47,8 +47,10 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
+import songscribe.dom.SongMockChanges;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -280,10 +282,7 @@ public abstract class UnitTest {
             .when(songMock).withoutMutationTracking(any(Runnable.class));
         doAnswer(invocation -> invocation.<Supplier<?>>getArgument(0).get())
             .when(songMock).withoutMutationTrackingResult(any());
-        // Every element primitive posts its mutation through Song.applyChange, which is the
-        // only place that runs a mutator, since Line.applyChange forwards to it unconditionally.
-        doAnswer(answerVoid((Mutation mutation, Runnable mutator) -> mutator.run()))
-            .when(songMock).applyChange(any(Mutation.class), any(Runnable.class));
+        SongMockChanges.runEveryChange(songMock);
         return songMock;
     }
 
@@ -353,23 +352,27 @@ public abstract class UnitTest {
      *             establishing the line's key is a tracked change
      */
     public static Line detachedLine(Song song) {
-        var line = new Line(song);
-        line.setKey(Key.NO_ACCIDENTALS);
-        return line;
+        return detachedDraft(song).line();
+    }
+
+    /**
+     * A {@link #detachedLine(Song)} that is still being built, so a fixture can append to it.
+     */
+    public static LineDraft detachedDraft(Song song) {
+        var draft = new LineDraft(song);
+        draft.line().setKey(Key.NO_ACCIDENTALS);
+        return draft;
     }
 
     /** Creates a {@link #detachedLine()} holding {@code elements}, in order. */
     protected static Line lineOf(StaffElement... elements) {
-        return lineOf(detachedLine(), elements);
-    }
+        var draft = detachedDraft(minimalSongMock());
 
-    /** Adds {@code elements} to the end of {@code line}, in order, and returns {@code line}. */
-    protected static Line lineOf(Line line, StaffElement... elements) {
         for (var element : elements) {
-            line.addElement(element);
+            draft.append(element);
         }
 
-        return line;
+        return draft.line();
     }
 
     /** The range of every element of {@code line}. */
@@ -379,10 +382,10 @@ public abstract class UnitTest {
 
     /** Creates a line containing a single crotchet with the given annotation text. */
     protected static Line lineWithAnnotation(String text) {
-        var line = detachedLine();
+        var draft = detachedDraft(minimalSongMock());
         var note = crotchet();
-        line.addElement(note);
+        draft.append(note);
         note.addAttachment(new AnnotationAttachment(new Annotation(text)));
-        return line;
+        return draft.line();
     }
 }

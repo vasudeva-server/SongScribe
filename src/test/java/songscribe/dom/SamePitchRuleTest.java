@@ -1,0 +1,186 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.dom;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.dom.BatchReplay.ReportRecorder;
+import songscribe.message.mutation.ElementField;
+import songscribe.undo.MutationReplayer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
+import static songscribe.dom.LyricNotes.notation;
+import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.LyricNotes.withLyric;
+import static songscribe.dom.SongFactory.compactElement;
+import static songscribe.dom.SongFactory.songOfLines;
+
+/**
+ * {@link SamePitchRule}'s promise, kept by every edit: a grace note that an edit brings onto the
+ * pitch of the note after it is deleted with the repairs of {@link Line#deleteRange} and reported
+ * once, a glissando that an edit brings between two notes of one pitch is removed unreported, and
+ * undo of the edit restores both.
+ */
+class SamePitchRuleTest extends UnitTest {
+
+    private static final int GLISSANDO_OWNER_INDEX = 0;
+
+    private static final int MIDDLE_INDEX = 1;
+
+    private static final int LAST_INDEX = 2;
+
+    private static final List<String> THREE_SYLLABLE_WORD = List.of("hal-", "ri-", "le");
+
+    /** The edit, inside a modification bracket. */
+    @FunctionalInterface
+    private interface Edit {
+        void apply(Line line);
+    }
+
+    /**
+     * One edit in a one-line song whose first note holds a glissando into the middle element, and
+     * whose three elements hold the word {@link #THREE_SYLLABLE_WORD}.
+     *
+     * @param description      the case, as the test's display name
+     * @param elements         the line's elements, in order
+     * @param edit             the edit
+     * @param expectedNotation the line's {@link LyricNotes#notation(Line)} after the edit
+     * @param expectedSlide    the first note's slide after the edit
+     * @param expectedHeadings the headings of the edit's report
+     */
+    private record SamePitchCase(
+        String description,
+        Supplier<List<StaffElement>> elements,
+        Edit edit,
+        List<String> expectedNotation,
+        @Nullable Slide expectedSlide,
+        List<ChangeHeading> expectedHeadings
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("samePitchCases")
+    void testAnEditThatBringsTwoNotesOntoOnePitchKeepsTheSamePitchRuleAndUndoRestoresTheLine(
+        SamePitchCase testCase
+    ) {
+        var original = testCase.elements().get();
+        var song = songOfLines(original);
+        var line = song.getLine(0);
+        var glissandoOwner = (NoteElement) line.getElement(GLISSANDO_OWNER_INDEX);
+        var batches = new BatchRecorder();
+
+        try {
+            ReportRecorder.whileRecording(reports -> {
+                song.withModification(() -> testCase.edit().apply(line));
+
+                assertThat(notation(line)).containsExactlyElementsOf(testCase.expectedNotation());
+                assertThat(glissandoOwner.getSlide()).isEqualTo(testCase.expectedSlide());
+                assertThat(reports.reports().stream().flatMap(List::stream).map(ReportedChange::heading))
+                    .containsExactlyElementsOf(testCase.expectedHeadings());
+            });
+
+            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batches.batches().getFirst());
+
+            assertThat(line.getElements()).hasSameSizeAs(original)
+                .zipSatisfy(original, (actual, expected) -> assertThat(actual).isSameAs(expected));
+            assertThat(notation(line)).as("undo restores the lyrics").containsExactlyElementsOf(THREE_SYLLABLE_WORD);
+            assertThat(glissandoOwner.getSlide()).as("undo restores the glissando").isEqualTo(Slide.GLISSANDO);
+        } finally {
+            batches.dispose();
+        }
+    }
+
+    static Stream<SamePitchCase> samePitchCases() {
+        return Stream.of(
+            graceNoteDeletion("a grace note moved onto its host's pitch is deleted",
+                () -> word("g3", "5"), line -> moveOnto(line, MIDDLE_INDEX, LAST_INDEX)),
+            graceNoteDeletion("a host moved onto its grace note's pitch deletes the grace note",
+                () -> word("g3", "5"), line -> moveOnto(line, LAST_INDEX, MIDDLE_INDEX)),
+            graceNoteDeletion("a host whose accidental brings it onto its grace note's pitch deletes the grace note",
+                () -> word("g3n", "3s"), SamePitchRuleTest::chooseNaturalOnTheHost),
+            new SamePitchCase("a host moved to a pitch other than its grace note's deletes nothing and reports nothing",
+                () -> word("g3", "5"), line -> moveOnto(line, LAST_INDEX, GLISSANDO_OWNER_INDEX),
+                THREE_SYLLABLE_WORD, Slide.GLISSANDO, List.of()),
+            new SamePitchCase("a note moved onto the pitch of the note gliding into it loses the glissando, unreported",
+                () -> word("3", "5"), line -> moveOnto(line, MIDDLE_INDEX, GLISSANDO_OWNER_INDEX),
+                THREE_SYLLABLE_WORD, null, List.of())
+        );
+    }
+
+    /**
+     * A grace note deleted from the middle of the word: the word closes up across the gap, and
+     * the glissando into it goes, as on a deletion.
+     */
+    private static SamePitchCase graceNoteDeletion(String description, Supplier<List<StaffElement>> elements, Edit edit) {
+        return new SamePitchCase(description, elements, edit,
+            List.of("hal-", "le"), null, List.of(ChangeHeading.GRACE_NOTES_REMOVED));
+    }
+
+    /**
+     * The word {@link #THREE_SYLLABLE_WORD} over a note on staff position 1 that glides into the
+     * middle element.
+     *
+     * @param middleToken the compact token of the middle element
+     * @param lastToken   the compact token of the last element
+     */
+    private static List<StaffElement> word(String middleToken, String lastToken) {
+        var first = syllableOn("1", "hal", SyllableEnd.CONTINUES);
+        first.setSlide(Slide.GLISSANDO);
+
+        return List.of(first, syllableOn(middleToken, "ri", SyllableEnd.CONTINUES),
+            syllableOn(lastToken, "le", SyllableEnd.WORD_END));
+    }
+
+    private static NoteElement syllableOn(String token, String syllable, SyllableEnd end) {
+        return withLyric((NoteElement) compactElement(token), new Lyric.Syllable(Song.Script.LATIN, text(syllable), end));
+    }
+
+    /** Moves the note at {@code index} to the staff position of the note at {@code targetIndex}, as a pitch shift does. */
+    private static void moveOnto(Line line, int index, int targetIndex) {
+        var note = line.noteAt(index);
+        var target = line.noteAt(targetIndex).getStaffPosition();
+
+        line.modifyElement(index, EnumSet.of(ElementField.PITCH, ElementField.ACCIDENTAL), () -> {
+            note.setStaffPosition(target);
+            note.adopt();
+        });
+    }
+
+    private static void chooseNaturalOnTheHost(Line line) {
+        var host = line.noteAt(LAST_INDEX);
+        line.modifyElement(LAST_INDEX, ElementField.ACCIDENTAL, () -> host.choose(Accidental.NATURAL));
+    }
+}

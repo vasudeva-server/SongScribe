@@ -21,5 +21,5 @@
 package songscribe.message.mutation;
 
 public record LyricsChange(LyricsField field, String oldText, String newText)
-    implements Mutation {
+    implements DocumentMutation {
 }

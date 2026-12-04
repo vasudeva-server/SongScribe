@@ -234,8 +234,8 @@ class FragmentTest extends UnitTest {
     @Test
     void testACapturedFinalBarlineBecomesAPlainDoubleBarline() {
         var song = buildSong(line -> {
-            line.addElement(crotchet());
-            line.addElement(finalDoubleBarline());
+            line.append(crotchet());
+            line.append(finalDoubleBarline());
         });
         var line = song.getLine(0);
 
@@ -426,7 +426,7 @@ class FragmentTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("lyricCases")
     void testCapturedLyricsDoNotJoinWhatTheyAreCopiedNextTo(LyricCase testCase) {
-        var line = buildSong(builder -> testCase.elements().forEach(builder::addElement)).getLine(0);
+        var line = buildSong(builder -> testCase.elements().forEach(builder::append)).getLine(0);
 
         var fragment = Fragment.capture(line, testCase.range());
 

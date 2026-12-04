@@ -112,9 +112,9 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             line -> {
                 var note = crotchet();
                 note.putLyric(new Lyric.Syllable(script, text(LONG_SYLLABLE), testCase.end()));
-                line.addElement(note);
+                line.append(note);
             },
-            line -> line.addElement(crotchet()));
+            line -> line.append(crotchet()));
         var line = song.getLine(0);
 
         assertThat(line.getElement(line.elementCount() - 1).getLyricForScript(script))
@@ -240,14 +240,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     private static Line lineWithFirstNote(Key key, @Nullable Accidental accidental, @Nullable String syllable) {
         var song = buildSong(line -> {
-            line.setKey(key);
+            line.line().setKey(key);
             var first = note(STAFF_POSITION, accidental);
 
             if (syllable != null) {
                 first.putLyric(new Lyric.Syllable(Song.Script.LATIN, text(syllable), SyllableEnd.WORD_END));
             }
 
-            line.addElement(first);
+            line.append(first);
         });
 
         return song.getLine(0);

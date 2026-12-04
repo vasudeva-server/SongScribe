@@ -23,7 +23,7 @@ package songscribe.message.mutation;
 import org.jspecify.annotations.Nullable;
 
 public record LayoutChange(LayoutField field, @Nullable Object oldValue, @Nullable Object newValue)
-    implements Mutation {
+    implements DocumentMutation {
 
     public LayoutChange {
         FieldTypeValidator.validate("LayoutChange", field, field.getExpectedType(), oldValue, newValue);

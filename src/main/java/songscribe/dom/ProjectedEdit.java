@@ -228,6 +228,20 @@ public final class ProjectedEdit {
         return AccidentalChain.walk(new Projected(), edit);
     }
 
+    /**
+     * The state the chain walk gives {@code note} once this edit lands, so the pitch a note
+     * that adopts what is in force will sound is known before it lands. Touches no note.
+     *
+     * @param note one of the elements this edit inserts
+     */
+    AccidentalState decidedFor(NoteElement note) {
+        return walk().stream()
+            .filter(restamp -> restamp.note() == note)
+            .<AccidentalState>map(AccidentalChain.Restamp::state)
+            .findFirst()
+            .orElse(note.accidentalState());
+    }
+
     private boolean movesKey() {
         return !startKey.equals(line.getRunningKey());
     }

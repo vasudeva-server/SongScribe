@@ -186,7 +186,7 @@ class HairpinSweepTest extends UnitTest {
      */
     private static void editAndAssert(HairpinEdit testCase, BiConsumer<Line, ReportRecorder> assertions) {
         var elements = testCase.elements().get();
-        var song = buildSong(line -> elements.forEach(line::addElement));
+        var song = buildSong(line -> elements.forEach(line::append));
         var line = song.getLine(FIRST_LINE);
 
         addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, testCase.hairpin()));

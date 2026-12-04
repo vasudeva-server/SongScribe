@@ -61,17 +61,17 @@ public final class SongFactory {
      * @param line the line to populate
      * @param key the key the key change establishes
      */
-    public static void notesAroundKeyChange(Line line, Key key) {
-        line.addElement(crotchet());
-        line.addElement(singleBarline());
-        line.addElement(keyChange(key));
-        line.addElement(crotchet());
+    public static void notesAroundKeyChange(LineDraft line, Key key) {
+        line.append(crotchet());
+        line.append(singleBarline());
+        line.append(keyChange(key));
+        line.append(crotchet());
     }
 
     /** Populates one line of a song under construction. */
     @FunctionalInterface
     public interface LineBuilder {
-        void build(Line line);
+        void build(LineDraft draft);
     }
 
     /**
@@ -102,12 +102,7 @@ public final class SongFactory {
         song.withoutMutationTracking(() -> {
             song.removeLine(0);
 
-            for (var builder : builders) {
-                var line = new Line(song);
-                builder.build(line);
-                song.addLine(line);
-            }
-
+            addLines(song, builders);
             song.keyInheritance().rebuildAfterParsing();
         });
 
@@ -203,7 +198,7 @@ public final class SongFactory {
      */
     public static Song songOfLines(List<? extends List<? extends StaffElement>> lines) {
         var builders = lines.stream()
-                            .map(elements -> (LineBuilder) line -> elements.forEach(line::addElement))
+                            .map(elements -> (LineBuilder) line -> elements.forEach(line::append))
                             .toArray(LineBuilder[]::new);
 
         return buildSong(builders);
@@ -235,7 +230,7 @@ public final class SongFactory {
 
             builders[lineIndex] = line -> {
                 if (currentLineIndex == 0) {
-                    line.setKey(startingKey);
+                    line.line().setKey(startingKey);
                 }
 
                 addCompactElements(line, currentLineIndex, notation, reader);
@@ -312,14 +307,15 @@ public final class SongFactory {
      * Adds to {@code song}, in order, one line for each of {@code builders}. A builder's elements
      * are added before its line is, so no builder runs with its line as the song's last.
      *
-     * @param song     a song in a load, as {@link SongLoad.SongBuild#build} receives it
+     * @param song     a song in a load, as {@link SongLoad.SongBuild#build} receives it, or one
+     *                 with mutation tracking suspended
      * @param builders one per line, in song order
      */
     public static void addLines(Song song, LineBuilder... builders) {
         for (var builder : builders) {
-            var line = new Line(song);
-            builder.build(line);
-            song.addLine(line);
+            var draft = new LineDraft(song);
+            builder.build(draft);
+            song.addLine(draft);
         }
     }
 
@@ -423,11 +419,12 @@ public final class SongFactory {
      * @param line     the line to populate
      * @param notation the line's compact notation
      */
-    static void addCompactElements(Line line, String notation) {
+    static void addCompactElements(LineDraft line, String notation) {
         addCompactElements(line, 0, notation, (lineIndex, ignored, token) -> compactElement(token));
     }
 
-    private static void addCompactElements(Line line, int lineIndex, String notation, TokenReader reader) {
+    private static void addCompactElements(LineDraft draft, int lineIndex, String notation, TokenReader reader) {
+        var line = draft.line();
         NoteElement previousNote = null;
 
         for (var token : compactTokens(notation)) {
@@ -441,7 +438,7 @@ public final class SongFactory {
 
             var element = reader.read(lineIndex, line, token);
 
-            line.addElement(element);
+            draft.append(element);
 
             if (element instanceof NoteElement note) {
                 previousNote = note;

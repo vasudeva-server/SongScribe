@@ -34,6 +34,7 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
 import songscribe.dom.PendingBeam;
 import songscribe.dom.PendingEnding;
 import songscribe.dom.PendingHairpin;
@@ -92,7 +93,7 @@ public final class LineIO {
         private final Song song;
 
         @Nullable
-        private Line line = null;
+        private LineDraft draft = null;
 
         private final LeafTagText leaf = new LeafTagText();
 
@@ -299,7 +300,7 @@ public final class LineIO {
             if (where == null) {
                 if (qName.equals(XML_LINE)) {
                     where = Where.LINE;
-                    line = new Line(song);
+                    draft = new LineDraft(song);
                     noteReader = new StaffElementIO.StaffElementReader(changes);
                     parsedKeyAccidentalCount = 0;
                     parsedKeyType = null;
@@ -317,10 +318,14 @@ public final class LineIO {
         }
 
         @Nullable
-        public Line endElement11(String qName) throws SAXException {
-            if (line == null || noteReader == null) {
+        public LineDraft endElement11(String qName) throws SAXException {
+            var currentDraft = draft;
+
+            if (currentDraft == null || noteReader == null) {
                 return null;
             }
+
+            var line = currentDraft.line();
 
             if (qName.equals(XML_NOTES)) {
                 where = Where.LINE;
@@ -338,7 +343,7 @@ public final class LineIO {
                         changes.lyricDropped(line);
                     }
 
-                    line.addElement(n);
+                    currentDraft.append(n);
                 }
             } else if (where == Where.LINE) {
                 if (qName.equals(XML_LINE)) {
@@ -350,7 +355,7 @@ public final class LineIO {
                     recordPendingHairpins(line);
                     createTupletsFromPending(line);
                     createBeamsFromPending(line);
-                    return line;
+                    return currentDraft;
                 }
 
                 leaf.close(qName, (tag, str) -> {
@@ -430,11 +435,6 @@ public final class LineIO {
                 var segment = parseSegmentAB(str, begin, end);
                 pendingTrillPairs.add(new TrillPair(segment.a(), segment.b()));
             });
-        }
-
-        @Nullable
-        Line getLine() {
-            return line;
         }
 
         @Nullable

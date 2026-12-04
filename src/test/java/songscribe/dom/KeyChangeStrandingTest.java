@@ -97,16 +97,16 @@ class KeyChangeStrandingTest extends UnitTest {
     void buildSongWithKeyChanges() {
         song = buildSong(
             line -> {
-                line.setKey(DOCUMENT_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(DOCUMENT_KEY);
+                line.append(crotchet());
             },
             line -> notesAroundKeyChange(line, CHANGED_KEY),
             line -> notesAroundKeyChange(line, DOCUMENT_KEY),
             line -> {
-                line.setKey(OWN_KEY);
+                line.line().setKey(OWN_KEY);
                 notesAroundKeyChange(line, CHANGED_KEY);
             },
-            line -> line.addElement(crotchet()));
+            line -> line.append(crotchet()));
     }
 
     /** The range a stranded key change goes with: itself and the barline in front of it. */

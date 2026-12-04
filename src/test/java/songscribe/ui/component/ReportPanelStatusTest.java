@@ -60,7 +60,7 @@ class ReportPanelStatusTest extends UnitTest {
      * no syllable.
      */
     private static Song cleanSong() {
-        return SongFactory.buildSong(line -> line.addElement(StaffElementFactory.crotchetRest()));
+        return SongFactory.buildSong(line -> line.append(StaffElementFactory.crotchetRest()));
     }
 
     /**

@@ -354,10 +354,6 @@ final class PreviewElementInserter {
         // a replacement preserves the element index.
         if (line.isPairedGraceNoteTarget(elementIndex)
                 && !previewType.isPitchedNote()) {
-            // line.replace carried the old host's lyrics onto the replacement, which is not a
-            // pitched note and has no business holding a melisma carrier. The grace note's
-            // syllable goes with it, and the deletion takes the carrier its melisma left on the
-            // replacement along.
             line.deleteRange(line.effectiveRange(StaffElementRun.ElementRange.single(elementIndex - 1)));
             elementIndex--;
         }

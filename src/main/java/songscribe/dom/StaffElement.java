@@ -62,6 +62,9 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * still apply under that type — what a type-change action leaves standing when the notator
      * turns a crotchet into a quaver, a note into a rest, or a barline into a repeat.
      *
+     * <p>The lyrics of {@code source} are kept only when {@code targetType} can bear a syllable
+     * ({@link ElementType#bearsSyllableText()}).
+     *
      * <p>A tied note converted to a type that can carry a tie keeps its tie. A tied note
      * converted to a type that cannot, such as a grace note, is not tied.
      *
@@ -89,7 +92,11 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     private void applyConversionFrom(StaffElement source) {
         copyBaseStateFrom(source);
-        lyrics.putAll(source.lyrics);
+
+        if (getType().bearsSyllableText()) {
+            lyrics.putAll(source.lyrics);
+        }
+
         // The copy is born detached: only Line.attach parents a staff element, so a
         // copy reports null until a line actually takes it.
 

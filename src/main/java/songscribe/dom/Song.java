@@ -25,6 +25,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -39,6 +40,7 @@ import songscribe.lint.Linter;
 import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LayoutField;
@@ -459,9 +461,9 @@ public final class Song implements Disposable {
     }
 
     /**
-     * Read-only, because outside this class every change to which lines exist goes through
-     * {@link #addLine} or {@link #removeLine}: a change made around them records no undo step and leaves the
-     * inherited keys and the terminal element wrong.
+     * Read-only, because every change to which lines exist goes through this class's line
+     * operations: a change made around them records no undo step and leaves the inherited keys
+     * and the terminal element wrong.
      *
      * @return a live view, which follows later additions and removals
      */
@@ -658,8 +660,32 @@ public final class Song implements Disposable {
             () -> applyChange(new LyricsChange(field, current, newValue), apply));
     }
 
-    public void addLine(Line line) {
-        addLine(lines.size(), line);
+    /**
+     * An empty line breaks no lyric chain: a word or a melisma crosses a line that holds no
+     * element as it crosses a line break.
+     *
+     * @param index {@code 0..}{@link #lineCount()}
+     */
+    public Line insertEmptyLine(int index) {
+        var line = new Line(this);
+        addLine(index, line);
+        return line;
+    }
+
+    /**
+     * The song is not open for editing ({@link #enforcesEditInvariants()} is false): during a load
+     * or a suspension of mutation tracking. The placement repairs nothing at the line break in
+     * front of the line, so in an edit it would leave a word or a melisma that crosses that break
+     * unrepaired.
+     *
+     * @param draft built for this song, and not placed before
+     */
+    public void addLine(LineDraft draft) {
+        if (enforcesEditInvariants()) {
+            throw new IllegalStateException("A drafted line is placed only during a load or a suspension");
+        }
+
+        addLine(lines.size(), draft.place());
     }
 
     /**
@@ -672,7 +698,7 @@ public final class Song implements Disposable {
      * move the end of a tie crossing out of the line before {@code line} or out of {@code line};
      * the tie rule ({@link TieRule}) judges both lines.
      */
-    public void addLine(int index, Line line) {
+    void addLine(int index, Line line) {
         if (line.getSong() != this) {
             throw new IllegalArgumentException("Line must be constructed with this Song");
         }
@@ -702,7 +728,7 @@ public final class Song implements Disposable {
      * <p>Repairs no lyric chain, so undo and redo can replay it. {@link #deleteLine} is the
      * deletion an edit performs.
      */
-    public void removeLine(int index) {
+    void removeLine(int index) {
         var deletedLine = lines.get(index);
         var wasLast = index == lines.size() - 1;
 
@@ -844,9 +870,12 @@ public final class Song implements Disposable {
      * replayed batch, which already carries every removal the rules made when it was first
      * recorded. Replay mode outside and the edit inside is what keeps undo and redo from judging
      * the song a second time.
+     *
+     * @param body receives the structural changes a replay applies; it must not keep them past
+     *     its own return
      */
-    public void replay(Runnable body) {
-        modifications.replay(body);
+    public void replay(Consumer<Replay> body) {
+        modifications.replay(() -> body.accept(new Replay(this)));
     }
 
     /**
@@ -931,7 +960,7 @@ public final class Song implements Disposable {
      *     open; during a load or under a suspension no bracket is required
      * @see ModificationSession#applyChange
      */
-    public void applyChange(Mutation mutation, Runnable mutator) {
+    void applyChange(Mutation mutation, Runnable mutator) {
         var startingKeyBefore = keyInheritance.startingKeyBefore(mutation);
 
         modifications.applyChange(mutation, mutator);
@@ -952,6 +981,15 @@ public final class Song implements Disposable {
             var line = restamp.line();
             line.modifyElement(line.getElementIndex(restamp.note()), ElementField.ACCIDENTAL, restamp::stamp);
         }
+    }
+
+    /**
+     * Takes only a change to the document as a whole, because a change to a line or an element
+     * is recorded only by the model's own operations, which make the repairs the change needs.
+     * The rules of {@link #applyChange(Mutation, Runnable)} apply.
+     */
+    public void applyChange(DocumentMutation mutation, Runnable mutator) {
+        applyChange((Mutation) mutation, mutator);
     }
 
     /**

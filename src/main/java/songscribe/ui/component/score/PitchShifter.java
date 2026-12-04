@@ -167,10 +167,6 @@ public final class PitchShifter {
      * recorded: the song restamps between recorded moves, so only the restored notes give each
      * record the note's real prior state. A note on another staff position is recorded
      * {@link AccidentalState.Adopting Adopting}.
-     * <p>
-     * A connected glissando whose two notes land on the same pitch is removed, because a
-     * same-pitch glissando is not a state the document may hold. The removal joins this
-     * bracket, so one undo brings back both the shift and the glissando.
      */
     static void commitPitchShift(Line line, List<PitchShiftEntry> group) {
         line.getSong().withModification(Strings.get(Strings.ACTION_EDIT_OP_MOVE_NOTE), () -> {
@@ -203,79 +199,6 @@ public final class PitchShifter {
                         }
                 );
             }
-
-            // Runs before the grace-note cleanup, while every group index is still the one the
-            // group was built with — the removals below shift them. A shifted note can be either
-            // end of a glissando, so both the one it owns and the one pointing at it are checked.
-            // A group moving as a whole keeps its internal intervals, so only its edges can come
-            // together with an outside note; the two checks cover exactly those.
-            for (var entry : group) {
-                removeSamePitchGlissando(entry.line(), entry.index());
-                removeSamePitchGlissando(entry.line(), entry.index() - 1);
-            }
-
-            // Grace note validity checks, one line at a time. Within a line, iterate in reverse
-            // index order so a removal never shifts an index this loop has not visited yet; that
-            // ordering only holds within one line, since indices from two different lines are
-            // unrelated numbers, so each line's entries are sorted and processed independently.
-            var entriesByLine = new LinkedHashMap<Line, List<PitchShiftEntry>>();
-
-            for (var entry : group) {
-                entriesByLine.computeIfAbsent(entry.line(), key -> new ArrayList<>()).add(entry);
-            }
-
-            for (var lineEntries : entriesByLine.entrySet()) {
-                var entryLine = lineEntries.getKey();
-
-                var sortedEntries = lineEntries.getValue().stream()
-                        .sorted((a, b) -> Integer.compare(b.index(), a.index()))
-                        .toList();
-
-                for (var entry : sortedEntries) {
-                    var idx = entry.index();
-                    var element = entryLine.getElement(idx);
-
-                    if (element.getType().isGraceNote() && entryLine.isSamePitchAsFollower(idx)) {
-                        // Grace note shifted to the same pitch as its following note — remove the grace note
-                        OptionDialogs.showWarningMessage(
-                                null,
-                                Strings.ALERT_TITLE_GRACE_NOTE_WARNING,
-                                Strings.WARNING_GRACE_NOTE_SAME_PITCH
-                        );
-                        entryLine.removeElement(idx);
-                    } else if (!element.getType().isGraceNote()) {
-                        // Host note shifted to the same pitch as its preceding grace note — remove the grace note
-                        // The preceding grace note sits immediately before idx, so asking whether it
-                        // matches its follower asks about this element.
-                        var graceIdx = entryLine.precedingGraceNoteIndex(idx);
-
-                        if (graceIdx != null && entryLine.isSamePitchAsFollower(graceIdx)) {
-                            OptionDialogs.showWarningMessage(
-                                    null,
-                                    Strings.ALERT_TITLE_GRACE_NOTE_WARNING,
-                                    Strings.WARNING_GRACE_NOTE_SAME_PITCH
-                            );
-                            entryLine.removeElement(graceIdx);
-                        }
-                    }
-                }
-            }
         });
-    }
-
-    /**
-     * Only the same-pitch case is handled here; a glissando pointing at a non-note is repaired by
-     * {@link Line}.
-     */
-    private static void removeSamePitchGlissando(Line line, int ownerIndex) {
-        if (ownerIndex < 0 || !line.isSamePitchAsFollower(ownerIndex)) {
-            return;
-        }
-
-        if (!(line.getElement(ownerIndex) instanceof NoteElement owner) || !owner.hasGlissando()) {
-            return;
-        }
-
-        line.modifyElement(ownerIndex, ElementField.SLIDE, owner::removeSlide);
     }
 }

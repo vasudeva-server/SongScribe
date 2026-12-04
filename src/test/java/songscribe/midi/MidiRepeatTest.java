@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
 import songscribe.dom.NoteElement;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -76,10 +77,10 @@ class MidiRepeatTest extends UnitTest {
     @BeforeAll
     void computeLetterPitches() {
         var song = SongFactory.buildSong(line -> {
-            line.setKey(Key.NO_ACCIDENTALS);
-            line.addElement(note(A_POSITION));
-            line.addElement(note(B_POSITION));
-            line.addElement(note(C_POSITION));
+            line.line().setKey(Key.NO_ACCIDENTALS);
+            line.append(note(A_POSITION));
+            line.append(note(B_POSITION));
+            line.append(note(C_POSITION));
         });
         var line = song.getLine(FIRST_LINE);
 
@@ -152,9 +153,9 @@ class MidiRepeatTest extends UnitTest {
         throw new AssertionError("a note-on at an unexpected pitch: " + pitch);
     }
 
-    private static SongFactory.LineBuilder firstLine(Consumer<Line> populate) {
+    private static SongFactory.LineBuilder firstLine(Consumer<LineDraft> populate) {
         return line -> {
-            line.setKey(Key.NO_ACCIDENTALS);
+            line.line().setKey(Key.NO_ACCIDENTALS);
             populate.accept(line);
         };
     }
@@ -164,10 +165,10 @@ class MidiRepeatTest extends UnitTest {
             new RepeatCase("|: A :| B plays A A B",
                 new SongFactory.LineBuilder[] {
                     firstLine(line -> {
-                        line.addElement(repeatLeft());
-                        line.addElement(note(A_POSITION));
-                        line.addElement(repeatRight());
-                        line.addElement(note(B_POSITION));
+                        line.append(repeatLeft());
+                        line.append(note(A_POSITION));
+                        line.append(repeatRight());
+                        line.append(note(B_POSITION));
                     })
                 },
                 "AAB"),
@@ -175,9 +176,9 @@ class MidiRepeatTest extends UnitTest {
             new RepeatCase("A :| B plays A A B",
                 new SongFactory.LineBuilder[] {
                     firstLine(line -> {
-                        line.addElement(note(A_POSITION));
-                        line.addElement(repeatRight());
-                        line.addElement(note(B_POSITION));
+                        line.append(note(A_POSITION));
+                        line.append(repeatRight());
+                        line.append(note(B_POSITION));
                     })
                 },
                 "AAB"),
@@ -185,10 +186,10 @@ class MidiRepeatTest extends UnitTest {
             new RepeatCase("A :| B :| plays A A B, the second :| having no open section",
                 new SongFactory.LineBuilder[] {
                     firstLine(line -> {
-                        line.addElement(note(A_POSITION));
-                        line.addElement(repeatRight());
-                        line.addElement(note(B_POSITION));
-                        line.addElement(repeatRight());
+                        line.append(note(A_POSITION));
+                        line.append(repeatRight());
+                        line.append(note(B_POSITION));
+                        line.append(repeatRight());
                     })
                 },
                 "AAB"),
@@ -196,10 +197,10 @@ class MidiRepeatTest extends UnitTest {
             new RepeatCase("A || B :| plays A B, the || having closed the section before the :|",
                 new SongFactory.LineBuilder[] {
                     firstLine(line -> {
-                        line.addElement(note(A_POSITION));
-                        line.addElement(doubleBarline());
-                        line.addElement(note(B_POSITION));
-                        line.addElement(repeatRight());
+                        line.append(note(A_POSITION));
+                        line.append(doubleBarline());
+                        line.append(note(B_POSITION));
+                        line.append(repeatRight());
                     })
                 },
                 "AB"),
@@ -207,12 +208,12 @@ class MidiRepeatTest extends UnitTest {
             new RepeatCase("|: A :|: B :| C plays A A B B C",
                 new SongFactory.LineBuilder[] {
                     firstLine(line -> {
-                        line.addElement(repeatLeft());
-                        line.addElement(note(A_POSITION));
-                        line.addElement(repeatLeftRight());
-                        line.addElement(note(B_POSITION));
-                        line.addElement(repeatRight());
-                        line.addElement(note(C_POSITION));
+                        line.append(repeatLeft());
+                        line.append(note(A_POSITION));
+                        line.append(repeatLeftRight());
+                        line.append(note(B_POSITION));
+                        line.append(repeatRight());
+                        line.append(note(C_POSITION));
                     })
                 },
                 "AABBC"),
@@ -220,13 +221,13 @@ class MidiRepeatTest extends UnitTest {
             new RepeatCase("|: A on one line, B :| C on the next, plays A B A B C",
                 new SongFactory.LineBuilder[] {
                     firstLine(line -> {
-                        line.addElement(repeatLeft());
-                        line.addElement(note(A_POSITION));
+                        line.append(repeatLeft());
+                        line.append(note(A_POSITION));
                     }),
                     line -> {
-                        line.addElement(note(B_POSITION));
-                        line.addElement(repeatRight());
-                        line.addElement(note(C_POSITION));
+                        line.append(note(B_POSITION));
+                        line.append(repeatRight());
+                        line.append(note(C_POSITION));
                     }
                 },
                 "ABABC"),
@@ -246,11 +247,11 @@ class MidiRepeatTest extends UnitTest {
     private static SongFactory.LineBuilder[] endingLines() {
         return new SongFactory.LineBuilder[] {
             firstLine(line -> {
-                line.addElement(repeatLeft());
-                line.addElement(note(A_POSITION));
-                line.addElement(note(B_POSITION));
-                line.addElement(repeatRight());
-                line.addElement(note(C_POSITION));
+                line.append(repeatLeft());
+                line.append(note(A_POSITION));
+                line.append(note(B_POSITION));
+                line.append(repeatRight());
+                line.append(note(C_POSITION));
             })
         };
     }

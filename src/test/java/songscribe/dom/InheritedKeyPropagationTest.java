@@ -110,13 +110,13 @@ class InheritedKeyPropagationTest extends UnitTest {
         var builders = new ArrayList<LineBuilder>();
 
         builders.add(line -> {
-            line.setKey(DOCUMENT_KEY);
-            line.addElement(crotchet());
+            line.line().setKey(DOCUMENT_KEY);
+            line.append(crotchet());
         });
 
         builders.add(line -> {
             if (ownKey != null) {
-                line.setKey(ownKey);
+                line.line().setKey(ownKey);
             }
 
             notesAroundKeyChange(line, MID_LINE_KEY);
@@ -129,14 +129,14 @@ class InheritedKeyPropagationTest extends UnitTest {
 
     /** A line that establishes no key of its own and holds a single note. */
     private static LineBuilder inheritingLine() {
-        return line -> line.addElement(crotchet());
+        return line -> line.append(crotchet());
     }
 
     /** A line that establishes {@link #FOLLOWER_KEY} and holds a single note. */
     private static LineBuilder keyedLine() {
         return line -> {
-            line.setKey(FOLLOWER_KEY);
-            line.addElement(crotchet());
+            line.line().setKey(FOLLOWER_KEY);
+            line.append(crotchet());
         };
     }
 

@@ -118,9 +118,9 @@ class SongFileLoaderTest extends UnitTest {
 
     private static String musicXmlDocument() {
         var song = buildSong(line -> {
-            line.setKey(DOCUMENT_KEY);
+            line.line().setKey(DOCUMENT_KEY);
             notesAroundKeyChange(line, DOCUMENT_KEY);
-            line.addElement(crotchet());
+            line.append(crotchet());
         });
         var text = new StringWriter();
         var writer = new PrintWriter(text);

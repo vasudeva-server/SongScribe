@@ -241,14 +241,14 @@ class VoltaAlignmentFixtureTest extends UnitTest {
     private static SongFactory.LineBuilder lineBuilderOf(VoltaCase voltaCase, boolean isFirstLine) {
         return line -> {
             if (!isFirstLine) {
-                line.addElement(repeatLeft());
+                line.append(repeatLeft());
             }
 
             for (var element : voltaCase.elements()) {
-                line.addElement(element);
+                line.append(element);
             }
 
-            labelFirstNote(line, voltaCase.label());
+            labelFirstNote(line.line(), voltaCase.label());
         };
     }
 

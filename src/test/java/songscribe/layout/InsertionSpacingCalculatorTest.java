@@ -67,7 +67,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     @Test
     void testAnExistingKeyChangeIsMeasuredAgainstThePastedKeyInFrontOfIt() {
         var song = buildSong(line -> {
-            line.setKey(LINE_KEY);
+            line.line().setKey(LINE_KEY);
             notesAroundKeyChange(line, EXISTING_CHANGE_KEY);
         });
         var line = song.getLine(0);
@@ -92,7 +92,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
     @Test
     void testANoteWithAnAccidentalInsertedFirstLandsWhereTheCommittedLayoutPutsIt() {
-        var song = buildSong(line -> line.addElement(crotchet()));
+        var song = buildSong(line -> line.append(crotchet()));
         var line = song.getLine(0);
         var fonts = DocumentFonts.defaultFonts();
         var lyricRenderMetrics = LyricRenderMetrics.forFont(fonts.getLyricsFont());

@@ -8,7 +8,6 @@ Read `LyricChain` first.
 - `LyricChain`
 - `LyricPosition`
 - `LyricRun`
-- `EditableRun`
 - `DetachedRun`
 - `LyricsChange`
 - `LyricEditor`

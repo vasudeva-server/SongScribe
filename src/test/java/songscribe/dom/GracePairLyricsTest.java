@@ -160,7 +160,7 @@ class GracePairLyricsTest extends UnitTest {
     }
 
     private static Song loaded(List<StaffElement> elements) throws StrandedKeyChangeException {
-        return loadSong(line -> elements.forEach(line::addElement)).song();
+        return loadSong(line -> elements.forEach(line::append)).song();
     }
 
     private static void writeGraceSyllable(Line line, SyllableEnd end) {

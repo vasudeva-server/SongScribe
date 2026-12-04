@@ -27,6 +27,8 @@ import songscribe.engraving.StaffPosition;
 /** Shared factory methods for {@link StaffElement} instances used across test classes. */
 public final class StaffElementFactory {
 
+    private static final int GRACE_STAFF_POSITION = 1;
+
     private StaffElementFactory() {}
 
     /**
@@ -156,8 +158,13 @@ public final class StaffElementFactory {
         return note;
     }
 
+    /**
+     * A grace quaver one staff position above a note at its type's default position, because no
+     * grace note may sound the pitch of the note after it ({@link SamePitchRule}), and a test
+     * that puts this grace note in front of such a note must not lose it to the rule.
+     */
     public static NoteElement graceQuaver() {
-        return (NoteElement) ElementType.GRACE_QUAVER.newInstance();
+        return placed((NoteElement) ElementType.GRACE_QUAVER.newInstance(), GRACE_STAFF_POSITION);
     }
 
     public static BreathMarkElement breathMark() {

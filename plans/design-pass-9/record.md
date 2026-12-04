@@ -16,7 +16,7 @@ Run by `/design-pass 9` — register row `9`, *Lyrics*.
 | 8a Suite gate | ✅ | n/a | — | full unit suite: 2021 passed |
 | 8b Visual gate | ✅ | n/a | [visual-gate.md](visual-gate.md) | |
 | 9 Coverage | ✅ | n/a | — | full unit suite: 2036 passed |
-| 10 Mutation | ⏳ | n/a | — | opportunistic |
+| 10 Mutation | ⏭️ | n/a | — | skipped by the user |
 | 11 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 12 Close out | ⏳ | ⏳ | — | |
 

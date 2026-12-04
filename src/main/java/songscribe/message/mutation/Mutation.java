@@ -38,5 +38,5 @@ public sealed interface Mutation
             SpanAddition,
             SpanRemoval,
             TieAddition, TieRemoval,
-            MetadataChange, FontChange, LayoutChange, LyricsChange {
+            DocumentMutation {
 }

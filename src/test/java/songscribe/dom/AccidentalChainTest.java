@@ -142,11 +142,11 @@ class AccidentalChainTest extends UnitTest {
     private static SongCase ownLineKeyEndsInForceCase() {
         var song = SongFactory.buildSong(
             line -> {
-                line.setKey(Key.NO_ACCIDENTALS);
+                line.line().setKey(Key.NO_ACCIDENTALS);
                 SongFactory.addCompactElements(line, F + "f " + F);
             },
             line -> {
-                line.setKey(Key.ONE_SHARP);
+                line.line().setKey(Key.ONE_SHARP);
                 SongFactory.addCompactElements(line, "" + F);
             });
 
@@ -158,10 +158,10 @@ class AccidentalChainTest extends UnitTest {
     private static SongCase emptyLineOwnKeyEndsInForceCase() {
         var song = SongFactory.buildSong(
             line -> {
-                line.setKey(Key.NO_ACCIDENTALS);
+                line.line().setKey(Key.NO_ACCIDENTALS);
                 SongFactory.addCompactElements(line, B + "f");
             },
-            line -> line.setKey(Key.ONE_FLAT),
+            line -> line.line().setKey(Key.ONE_FLAT),
             line -> SongFactory.addCompactElements(line, "" + B));
 
         return new SongCase("an empty line with its own key ending what is in force", song,
@@ -306,11 +306,11 @@ class AccidentalChainTest extends UnitTest {
             new EditCase("what is in force arriving at the edit stops at the start of a line with its own key",
                 () -> SongFactory.buildSong(
                     line -> {
-                        line.setKey(Key.NO_ACCIDENTALS);
+                        line.line().setKey(Key.NO_ACCIDENTALS);
                         SongFactory.addCompactElements(line, F + "f");
                     },
                     line -> {
-                        line.setKey(Key.ONE_SHARP);
+                        line.line().setKey(Key.ONE_SHARP);
                         SongFactory.addCompactElements(line, OTHER + " " + F);
                     }),
                 song -> choose(song, new Cursor(1, 1), Accidental.FLAT),

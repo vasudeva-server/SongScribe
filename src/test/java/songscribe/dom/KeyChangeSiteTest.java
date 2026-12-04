@@ -135,10 +135,10 @@ class KeyChangeSiteTest extends UnitTest {
     private static Line inheritingLine() {
         var song = buildSong(
             line -> {
-                line.setKey(INHERITED_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(INHERITED_KEY);
+                line.append(crotchet());
             },
-            line -> line.addElement(crotchet()));
+            line -> line.append(crotchet()));
 
         return song.getLine(1);
     }

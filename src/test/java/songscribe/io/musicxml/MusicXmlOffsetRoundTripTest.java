@@ -215,14 +215,14 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
     /** The fixture line's elements, in the order {@link #FIRST_NOTE} and the indices after it name. */
     private static Song fixtureSong() {
         return buildSong(line -> {
-            line.addElement(crotchet());
-            line.addElement(crotchet());
-            line.addElement(crotchet());
-            line.addElement(repeatRight());
-            line.addElement(crotchet());
-            line.addElement(crotchet());
-            line.addElement(quaver());
-            line.addElement(quaver());
+            line.append(crotchet());
+            line.append(crotchet());
+            line.append(crotchet());
+            line.append(repeatRight());
+            line.append(crotchet());
+            line.append(crotchet());
+            line.append(quaver());
+            line.append(quaver());
         });
     }
 
@@ -254,7 +254,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
         return buildSong(line -> {
             var note = crotchet();
             note.setUserXOffsetSs(xOffsetSs);
-            line.addElement(note);
+            line.append(note);
         });
     }
 }

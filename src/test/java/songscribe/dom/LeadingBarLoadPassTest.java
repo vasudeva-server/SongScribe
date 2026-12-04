@@ -116,8 +116,8 @@ class LeadingBarLoadPassTest extends UnitTest {
 
             new LoadCase("a song that holds only its terminal keeps it and reports nothing",
                 () -> loadSong(line -> {
-                    line.setKey(Key.NO_ACCIDENTALS);
-                    line.addElement(finalDoubleBarline());
+                    line.line().setKey(Key.NO_ACCIDENTALS);
+                    line.append(finalDoubleBarline());
                 }),
                 FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
                 List.of(), Strings.REPORT_REASON_LEADING_BAR),
@@ -150,18 +150,18 @@ class LeadingBarLoadPassTest extends UnitTest {
             new LoadCase("a later line with its own key keeps it when the first line's key moves",
                 () -> loadSong(
                     first -> {
-                        first.setKey(Key.NO_ACCIDENTALS);
+                        first.line().setKey(Key.NO_ACCIDENTALS);
                         addCompactElements(first, "| K:TWO_SHARPS 3 3");
                     },
                     second -> {
-                        second.setKey(Key.FOUR_SHARPS);
+                        second.line().setKey(Key.FOUR_SHARPS);
                         addCompactElements(second, "3 3 F");
                     }),
                 SECOND_LINE, TWO_NOTES_AND_FINAL_BAR, Key.FOUR_SHARPS, Key.FOUR_SHARPS,
                 List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR_KEY),
 
             new LoadCase("a song built with no element loads holding only its terminal and reports nothing",
-                () -> loadSong(line -> line.setKey(Key.NO_ACCIDENTALS)),
+                () -> loadSong(line -> line.line().setKey(Key.NO_ACCIDENTALS)),
                 FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
                 List.of(), Strings.REPORT_REASON_LEADING_BAR)
         );

@@ -25,6 +25,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
+import songscribe.dom.Replay;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -57,9 +58,6 @@ import songscribe.message.mutation.TieRemoval;
  *
  * <p>That the batch is whole, was recorded against this document, and has no edit
  * interleaved is the caller's obligation; nothing here checks it.
- *
- * <p>{@link ElementModification} restores in place, never via {@code setElement}, so anchor
- * references held inside other stacked records stay valid, and so does the selection.
  */
 public final class MutationReplayer {
 
@@ -87,9 +85,9 @@ public final class MutationReplayer {
      *                          recoverable error.
      */
     public static void undoBatch(Song song, FontTarget fonts, List<Mutation> mutations) {
-        song.replay(() -> {
+        song.replay(replay -> {
             for (var i = mutations.size() - 1; i >= 0; i--) {
-                applyUndo(song, fonts, mutations.get(i));
+                applyUndo(song, replay, fonts, mutations.get(i));
             }
         });
     }
@@ -110,32 +108,28 @@ public final class MutationReplayer {
      * @throws RuntimeException under the conditions given for {@link #undoBatch}
      */
     public static void redoBatch(Song song, FontTarget fonts, List<Mutation> mutations) {
-        song.replay(() -> {
+        song.replay(replay -> {
             for (var mutation : mutations) {
-                applyRedo(song, fonts, mutation);
+                applyRedo(song, replay, fonts, mutation);
             }
         });
     }
 
-    private static void applyUndo(Song song, FontTarget fonts, Mutation mutation) {
+    private static void applyUndo(Song song, Replay replay, FontTarget fonts, Mutation mutation) {
         switch (mutation) {
-            case ElementInsertion(var line, var index, var _) -> line.removeElement(index);
+            case ElementInsertion(var line, var index, var _) ->
+                replay.removeElements(line, ElementRange.single(index));
             case ElementDeletion(var line, var range, var deletedElements) -> {
                 for (var i = 0; i < deletedElements.size(); i++) {
-                    line.addElement(range.begin() + i, deletedElements.get(i));
+                    replay.insertElement(line, range.begin() + i, deletedElements.get(i));
                 }
             }
-            case ElementReplacement(var line, var index, var oldElement, var _) -> line.setElement(index, oldElement);
-            case ElementModification modification -> {
-                var line = modification.line();
-                // Recorded via applyChange so the replay's close posts a
-                // SongDidChangeNotification and the view repaints. copyStateFrom keeps
-                // element identity; never use setElement here.
-                line.applyChange(modification, () ->
-                    line.getElement(modification.index()).copyStateFrom(modification.beforeElement()));
-            }
-            case LineInsertion(var lineIndex, var _) -> song.removeLine(lineIndex);
-            case LineDeletion(var lineIndex, var deletedLine) -> song.addLine(lineIndex, deletedLine);
+            case ElementReplacement(var line, var index, var oldElement, var _) ->
+                replay.replaceElement(line, index, oldElement);
+            case ElementModification modification ->
+                replay.restoreElementState(modification, modification.beforeElement());
+            case LineInsertion(var lineIndex, var _) -> replay.removeLine(lineIndex);
+            case LineDeletion(var lineIndex, var deletedLine) -> replay.insertLine(lineIndex, deletedLine);
             case LineKeyChange(var line, var oldKey, var _) -> line.setKey(oldKey);
             case LineLayoutChange(var line, var field, var oldValue, var _) ->
                 applyLineLayoutField(line, field, oldValue);
@@ -150,19 +144,16 @@ public final class MutationReplayer {
         }
     }
 
-    private static void applyRedo(Song song, FontTarget fonts, Mutation mutation) {
+    private static void applyRedo(Song song, Replay replay, FontTarget fonts, Mutation mutation) {
         switch (mutation) {
-            case ElementInsertion(var line, var index, var element) -> line.addElement(index, element);
-            case ElementDeletion(var line, var range, var _) -> line.removeRange(range);
-            case ElementReplacement(var line, var index, var _, var newElement) -> line.setElement(index, newElement);
-            case ElementModification modification -> {
-                var line = modification.line();
-                // Recorded via applyChange for the same reason as in applyUndo.
-                line.applyChange(modification, () ->
-                    line.getElement(modification.index()).copyStateFrom(modification.afterElement()));
-            }
-            case LineInsertion(var lineIndex, var line) -> song.addLine(lineIndex, line);
-            case LineDeletion(var lineIndex, var _) -> song.removeLine(lineIndex);
+            case ElementInsertion(var line, var index, var element) -> replay.insertElement(line, index, element);
+            case ElementDeletion(var line, var range, var _) -> replay.removeElements(line, range);
+            case ElementReplacement(var line, var index, var _, var newElement) ->
+                replay.replaceElement(line, index, newElement);
+            case ElementModification modification ->
+                replay.restoreElementState(modification, modification.afterElement());
+            case LineInsertion(var lineIndex, var line) -> replay.insertLine(lineIndex, line);
+            case LineDeletion(var lineIndex, var _) -> replay.removeLine(lineIndex);
             case LineKeyChange(var line, var _, var newKey) -> line.setKey(newKey);
             case LineLayoutChange(var line, var field, var _, var newValue) ->
                 applyLineLayoutField(line, field, newValue);

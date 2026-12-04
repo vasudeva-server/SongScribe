@@ -398,7 +398,7 @@ class EndingBracketGeometryTest extends UnitTest {
     private static Fixture fixtureOf(List<StaffElement> elements, int anchorIndex, int endIndex) {
         var song = SongFactory.buildSong(line -> {
             for (var element : elements) {
-                line.addElement(element);
+                line.append(element);
             }
         });
         var line = song.getLine(0);

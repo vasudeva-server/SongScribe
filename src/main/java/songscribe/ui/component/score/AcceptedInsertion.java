@@ -23,6 +23,7 @@ package songscribe.ui.component.score;
 import java.util.List;
 
 import songscribe.dom.Line;
+import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.StaffElement;
 import songscribe.ui.edit.EditModeManager;
 
@@ -55,13 +56,12 @@ public final class AcceptedInsertion {
     }
 
     /**
-     * For a caller that inserts with mutation tracking suspended, where a repair would never be
-     * recorded. The caller owes the repairs and runs them inside the bracket that records the
-     * insertion — see {@link songscribe.dom.EditableRun#repairNeighborsAfterUntrackedInsertion}.
+     * Lands the element with no undo record and no repairs, which the returned insertion owes.
      */
-    public StaffElement landWithoutRepairs() {
-        line.addElement(index, element);
-        return landed();
+    public ProvisionalInsertion landProvisionally() {
+        var provisional = line.insertProvisionally(index, element);
+        landed();
+        return provisional;
     }
 
     private StaffElement landed() {

@@ -84,6 +84,44 @@ class ProjectedEditTest extends UnitTest {
             .isEqualTo(expected);
     }
 
+    /**
+     * One note inserted at the end of a one-line song in {@link Key#NO_ACCIDENTALS}.
+     *
+     * @param description the case, as the test's display name
+     * @param notation    the line's compact notation
+     * @param inserted    the note to insert
+     * @param expected    the alteration the inserted note sounds once the edit lands
+     */
+    private record DecidedCase(
+        String description, String notation, Supplier<NoteElement> inserted, Accidental expected
+    ) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("decidedCases")
+    void testAnInsertedNoteIsDecidedBeforeItLandsAsTheChainWalkWillDecideIt(DecidedCase testCase) {
+        var line = compactSong(Key.NO_ACCIDENTALS, testCase.notation()).getLine(0);
+        var inserted = testCase.inserted().get();
+        var edit = ProjectedEdit.inserting(line, line.elementCount(), List.of(inserted));
+
+        assertThat(edit.decidedFor(inserted).sounding()).isEqualTo(testCase.expected());
+    }
+
+    static Stream<DecidedCase> decidedCases() {
+        return Stream.of(
+            new DecidedCase("a bare note adopts the sharp in force at its staff position",
+                F + "s " + OTHER, () -> StaffElementFactory.note(F), Accidental.SHARP),
+            new DecidedCase("a bare note with nothing in force at its staff position sounds the key's alteration",
+                String.valueOf(OTHER), () -> StaffElementFactory.note(F), Accidental.NATURAL),
+            new DecidedCase("a note with its own accidental keeps it",
+                F + "s " + OTHER, () -> StaffElementFactory.note(F, Accidental.FLAT), Accidental.FLAT)
+        );
+    }
+
     static Stream<ProjectionCase> projectionCases() {
         return Stream.of(
             new ProjectionCase("a note replaced by a key change", ProjectedEditTest::replacementCase),

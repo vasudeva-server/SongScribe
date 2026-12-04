@@ -8,6 +8,7 @@ Read `ModificationSession` first.
 - `EditSession`
 - `LoadSession`
 - `Mutation`
+- `DocumentMutation`
 - `ModificationRule`
 - `ModificationRules`
 - `SongStartRule`
@@ -17,6 +18,7 @@ Read `ModificationSession` first.
 - `UndoStateDidChangeNotification`
 - `UndoController`
 - `MutationReplayer`
+- `Replay`
 - `ReplayTarget`
 - `FontTarget`
 - `OpNames`

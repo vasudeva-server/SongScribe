@@ -20,7 +20,6 @@
 package songscribe.io.musicxml;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -55,6 +54,7 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
 import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
@@ -215,7 +215,7 @@ final class MeasureMapper {
     private final Song song;
 
     @Nullable
-    private Line currentLine = null;
+    private LineDraft currentDraft = null;
 
     // The measure index at which the current line started, or null before any line has. A <key>
     // in that measure establishes the line's own key; a <key> in any other measure is a mid-line
@@ -339,7 +339,11 @@ final class MeasureMapper {
                 walkNote(site, pmNote);
             }
 
-            site.line = currentLine;
+            var draft = currentDraft;
+
+            if (draft != null) {
+                site.line = draft.line();
+            }
         }
 
         commitCurrentLine();
@@ -352,13 +356,13 @@ final class MeasureMapper {
     private void startNewLine(int measureIndex) {
         commitCurrentLine();
 
-        currentLine = new Line(song);
+        currentDraft = new LineDraft(song);
         lineStartMeasureIndex = measureIndex;
     }
 
     private void commitCurrentLine() {
-        if (currentLine != null) {
-            song.addLine(currentLine);
+        if (currentDraft != null) {
+            song.addLine(currentDraft);
         }
     }
 
@@ -385,11 +389,13 @@ final class MeasureMapper {
      * line has started is ignored.
      */
     private void applyFifths(int fifths, int measureIndex) throws SAXException {
-        var line = currentLine;
+        var draft = currentDraft;
 
-        if (line == null) {
+        if (draft == null) {
             return;
         }
+
+        var line = draft.line();
 
         // Converted, not clamped: clamping would load a document as a song silently in the wrong
         // key, and the count reaches Key.altersPitchClass, which is indexed per note during pitch
@@ -412,7 +418,7 @@ final class MeasureMapper {
         }
 
         requireKeyChangePosition(line);
-        line.addElement(new KeyChangeElement(key));
+        draft.append(new KeyChangeElement(key));
     }
 
     /**
@@ -529,14 +535,14 @@ final class MeasureMapper {
     }
 
     private StaffElement appendToCurrentLine(ElementType elementType) throws SAXException {
-        var line = requireCurrentLine("barline element");
+        var draft = requireCurrentDraft("barline element");
         var element = elementType.newInstance();
-        line.addElement(element);
+        draft.append(element);
         return element;
     }
 
-    private Line requireCurrentLine(String construct) throws SAXException {
-        var line = currentLine;
+    private LineDraft requireCurrentDraft(String construct) throws SAXException {
+        var line = currentDraft;
 
         if (line == null) {
             throw DocumentValidation.corrupt(
@@ -547,8 +553,9 @@ final class MeasureMapper {
     }
 
     private void walkNote(ChildSite site, Note pmNote) throws SAXException {
-        var line = requireCurrentLine("<note>");
-        var mapped = NoteMapper.map(pmNote, line, features);
+        var draft = requireCurrentDraft("<note>");
+        var line = draft.line();
+        var mapped = NoteMapper.map(pmNote, draft, features);
         var element = mapped.element();
 
         if (mapped.usedLegacyAccidental()) {

@@ -100,7 +100,7 @@ class MusicXmlAnnotationTest extends UnitTest {
     private static Song songWith(Annotation annotation, double userYOffsetSs) {
         return buildSong(line -> {
             var note = crotchet();
-            line.addElement(note);
+            line.append(note);
 
             var attachment = new AnnotationAttachment(annotation);
             attachment.setUserYOffsetSs(userYOffsetSs);

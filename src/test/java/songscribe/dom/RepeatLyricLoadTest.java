@@ -71,7 +71,7 @@ class RepeatLyricLoadTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("loadCases")
     void testAChainThatCrossesARepeatEndsBeforeIt(LoadCase testCase) throws StrandedKeyChangeException {
-        var loaded = loadSong(line -> testCase.elements().forEach(line::addElement));
+        var loaded = loadSong(line -> testCase.elements().forEach(line::append));
 
         assertThat(notation(loaded.song())).containsExactly(testCase.expected());
     }
@@ -80,16 +80,16 @@ class RepeatLyricLoadTest extends UnitTest {
     void testEachChangedLineIsReportedOnce() throws StrandedKeyChangeException {
         var loaded = loadSong(
             line -> {
-                line.addElement(syllable("a", SyllableEnd.CONTINUES));
-                line.addElement(repeatRight());
-                line.addElement(syllable("b", SyllableEnd.WORD_END));
+                line.append(syllable("a", SyllableEnd.CONTINUES));
+                line.append(repeatRight());
+                line.append(syllable("b", SyllableEnd.WORD_END));
             },
             line -> {
-                line.addElement(syllable("a", SyllableEnd.MELISMA));
-                line.addElement(repeatRight());
-                line.addElement(carrier(Lyric.Carrier.End.STOPS));
+                line.append(syllable("a", SyllableEnd.MELISMA));
+                line.append(repeatRight());
+                line.append(carrier(Lyric.Carrier.End.STOPS));
             },
-            line -> line.addElement(crotchet()));
+            line -> line.append(crotchet()));
 
         assertThat(linesReportedUnder(loaded.report(), ChangeHeading.LYRIC_CHAINS_ENDED))
             .containsExactly(new LineRange(FIRST_LINE, FIRST_LINE), new LineRange(SECOND_LINE, SECOND_LINE));

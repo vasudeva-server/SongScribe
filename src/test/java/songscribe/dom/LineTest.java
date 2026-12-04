@@ -408,10 +408,10 @@ class LineTest extends UnitTest {
     void testSetKeyHoldsNoKeyWhereTheLineWouldInheritTheOneGiven(SetKeyCase testCase) {
         var song = SongFactory.buildSong(
             line -> {
-                line.setKey(RUNNING_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(RUNNING_KEY);
+                line.append(crotchet());
             },
-            line -> line.addElement(crotchet()));
+            line -> line.append(crotchet()));
         var inheriting = song.getLine(1);
 
         song.withModification(() -> inheriting.setKey(testCase.given()));

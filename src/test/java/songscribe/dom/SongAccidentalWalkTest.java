@@ -193,10 +193,10 @@ class SongAccidentalWalkTest extends UnitTest {
     private static Fixture insertionAfterEmptyKeyedLineCase() {
         var song = SongFactory.buildSong(
             line -> {
-                line.setKey(Key.NO_ACCIDENTALS);
+                line.line().setKey(Key.NO_ACCIDENTALS);
                 SongFactory.addCompactElements(line, B + " " + OTHER);
             },
-            line -> line.setKey(Key.ONE_FLAT),
+            line -> line.line().setKey(Key.ONE_FLAT),
             line -> { },
             line -> SongFactory.addCompactElements(line, "" + B));
         var line = song.getLine(2);
@@ -231,7 +231,7 @@ class SongAccidentalWalkTest extends UnitTest {
         var song = SongFactory.buildSong(
             line -> SongFactory.addCompactElements(line, F + "f " + F),
             line -> {
-                line.setKey(Key.ONE_SHARP);
+                line.line().setKey(Key.ONE_SHARP);
                 SongFactory.addCompactElements(line, "" + F);
             });
         var removedLine = song.getLine(1);
@@ -244,11 +244,12 @@ class SongAccidentalWalkTest extends UnitTest {
     /** The inserted line carries its own key, so {@link ChainEdit#of} maps the edit to an insertion that reaches the next key change. */
     private static Fixture lineInsertionWithOwnKeyCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F);
-        var insertedLine = new Line(song);
+        var draft = new LineDraft(song);
+        var insertedLine = draft.line();
 
         song.withoutMutationTracking(() -> {
             insertedLine.setKey(Key.ONE_SHARP);
-            SongFactory.addCompactElements(insertedLine, "" + F);
+            SongFactory.addCompactElements(draft, "" + F);
         });
 
         return new Fixture(song,

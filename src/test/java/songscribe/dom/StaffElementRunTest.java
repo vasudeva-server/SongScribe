@@ -247,8 +247,8 @@ class StaffElementRunTest extends UnitTest {
     private static final LineSource SONG_STARTING_WITH_GRACE_PAIR = test -> buildSong(line -> {
         var pairedGrace = graceQuaver();
         pairedGrace.setSlide(Slide.GLISSANDO);
-        line.addElement(pairedGrace);
-        line.addElement(crotchet());
+        line.append(pairedGrace);
+        line.append(crotchet());
     }).getLine(FIRST_LINE);
 
     /** Every place the first element of the song may land: the lines that precede any element. */

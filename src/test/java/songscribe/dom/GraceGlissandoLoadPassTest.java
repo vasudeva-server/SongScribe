@@ -91,7 +91,7 @@ class GraceGlissandoLoadPassTest extends UnitTest {
     @MethodSource("graceCases")
     void testAGraceNoteThatEndsItsLineLosesItsGlissandoAndTheLineIsReported(GraceCase testCase)
         throws StrandedKeyChangeException {
-        var loaded = loadSong(line -> testCase.elements().forEach(line::addElement));
+        var loaded = loadSong(line -> testCase.elements().forEach(line::append));
         var grace = (NoteElement) loaded.song().getLine(FIRST_LINE).getElement(testCase.graceIndex());
         var report = loaded.report();
         var reason = Strings.get(Strings.REPORT_REASON_GRACE_GLISSANDO_HOST);

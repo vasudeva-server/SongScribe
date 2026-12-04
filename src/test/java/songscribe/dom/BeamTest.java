@@ -230,8 +230,8 @@ class BeamTest extends UnitTest {
     private static Line tiedLine(int tiedFrom) {
         var notes = Stream.generate(StaffElementFactory::quaver).limit(LINE_LENGTH).toList();
         var song = buildSong(line -> {
-            notes.forEach(line::addElement);
-            line.addTie(notes.get(tiedFrom));
+            notes.forEach(line::append);
+            line.line().addTie(notes.get(tiedFrom));
         });
 
         return song.getLine(FIRST_LINE);

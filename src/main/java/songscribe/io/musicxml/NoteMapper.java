@@ -53,7 +53,7 @@ import songscribe.dom.Dottable;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.FermataAttachment;
-import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
@@ -69,7 +69,7 @@ import songscribe.io.StoredLyric;
 
 /**
  * Maps one unmarshalled {@code <note>} onto a {@link StaffElement} appended to a
- * {@link Line}, together with its per-note attachments and lyrics.
+ * {@link LineDraft}, together with its per-note attachments and lyrics.
  *
  * <p>Three children are deliberately not read: {@code <duration>} (recomputed from
  * {@code <type>} and its dots), {@code <alter>} (the written pitch comes from
@@ -121,7 +121,7 @@ final class NoteMapper {
      * declares it. A {@code <lyric>} whose number names no script is dropped, not refused, and
      * the result says so.
      */
-    static MappedNote map(Note pmNote, Line line, Set<SupportedFeature> features) throws SAXException {
+    static MappedNote map(Note pmNote, LineDraft line, Set<SupportedFeature> features) throws SAXException {
         var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote).trim();
         var isRest = ProxyMusicAccess.isRest(pmNote);
         var elementType = NoteTypeMapping.forTypeToken(typeToken, isRest, ProxyMusicAccess.isGrace(pmNote));
@@ -180,7 +180,7 @@ final class NoteMapper {
         }
 
         // Append before adding attachments so each attachment's parent line is wired.
-        line.addElement(element);
+        line.append(element);
 
         var notations = readNotations(pmNote);
         applyNotationAttachments(notations, element);

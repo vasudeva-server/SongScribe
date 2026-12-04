@@ -275,8 +275,8 @@ class LyricRunTest extends UnitTest {
         return new InsertionCase("a paired grace note inserted untracked before a melisma's stop leaves no stop on it",
             List.of(syllable(RUN_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS), crotchet()),
             (song, line) -> {
-                song.withoutMutationTracking(() -> line.addElement(INSERTION_INDEX, pairedGrace(null)));
-                song.withModification(() -> line.repairNeighborsAfterUntrackedInsertion(INSERTION_INDEX));
+                var provisional = line.insertProvisionally(INSERTION_INDEX, pairedGrace(null));
+                song.withModification(provisional::commit);
             },
             List.of("la", "", "", ""));
     }

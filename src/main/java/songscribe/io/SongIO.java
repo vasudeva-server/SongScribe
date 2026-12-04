@@ -35,6 +35,7 @@ import org.xml.sax.helpers.DefaultHandler;
 import songscribe.Strings;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.LineDraft;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PendingBeam;
@@ -176,7 +177,7 @@ public final class SongIO {
         private int documentKeyAccidentalCount = Key.DEFAULT.accidentalCount();
         private LegacyKeyType documentKeyType = LegacyKeyType.forKey(Key.DEFAULT);
         private boolean hasBeenDynamicallyLaidOut = false;
-        private final List<Line> parsedLines = new ArrayList<>();
+        private final List<LineDraft> parsedLines = new ArrayList<>();
 
         /**
          * @param song empty, and in a load
@@ -279,7 +280,7 @@ public final class SongIO {
                 }
 
                 if (noteReader.startElement10(qName, attributes)) {
-                    parsedLines.add(new Line(song));
+                    parsedLines.add(new LineDraft(song));
                 }
             } else if (where == Where.TEMPO_CHANGE) {
                 if (tempoReader == null) {
@@ -366,10 +367,10 @@ public final class SongIO {
                     if (parsedLines.isEmpty()) {
                         // v1.0 carries no per-line key; the auto-created line takes the document
                         // key at the end of the load, with every other keyless first line.
-                        parsedLines.add(new Line(song));
+                        parsedLines.add(new LineDraft(song));
                     }
 
-                    parsedLines.getLast().addElement(note);
+                    parsedLines.getLast().append(note);
                 }
             } else if (where == Where.TEMPO_CHANGE) {
                 if (tempoReader == null) {
@@ -384,7 +385,9 @@ public final class SongIO {
                     } else {
                         var firstElementInLine = 0;
 
-                        for (var line : parsedLines) {
+                        for (var draft : parsedLines) {
+                            var line = draft.line();
+
                             if (
                                 tempoReader.getPos10() <
                                     (firstElementInLine + line.elementCount())
@@ -559,7 +562,7 @@ public final class SongIO {
             }
 
             var ctx = new MigrationContext(song, changes);
-            ctx.lines = parsedLines;
+            ctx.lines = parsedLines.stream().map(LineDraft::line).toList();
             ctx.majorVersion = majorVersion;
             ctx.minorVersion = minorVersion;
             ctx.lyrics = lyrics;
@@ -589,7 +592,7 @@ public final class SongIO {
             song.setBanglaLyrics(banglaLyrics);
             song.setTranslatedLyrics(translatedLyrics);
             song.setFootnotes(footnotes);
-            ctx.lines.forEach(song::addLine);
+            parsedLines.forEach(song::addLine);
             song.setHasBeenDynamicallyLaidOut(hasBeenDynamicallyLaidOut);
             song.setFormatVersion(CURRENT_FORMAT_VERSION);
 

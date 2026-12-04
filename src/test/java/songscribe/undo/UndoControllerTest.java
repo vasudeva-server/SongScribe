@@ -90,7 +90,7 @@ class UndoControllerTest extends UnitTest {
         var collector = new ReportCollector();
 
         try {
-            song.withModification(() -> line.addElement(INSERTED_INDEX, note(OTHER)));
+            song.withModification(() -> line.insertRun(INSERTED_INDEX, List.of(note(OTHER))));
 
             assertThat(collector.reports.getFirst().isEmpty()).as("the edit breaks the tie and reports it").isFalse();
 

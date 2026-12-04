@@ -26,6 +26,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 
 import org.jspecify.annotations.Nullable;
 
@@ -43,15 +45,17 @@ import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 
 /**
- * One system of the score: an {@link EditableRun element run} that belongs to a {@link Song} and
+ * One system of the score: an {@link LyricRun element run} that belongs to a {@link Song} and
  * posts every change to its elements as a mutation through that song's modification bracket.
  *
- * <p><b>Elements.</b> The five primitives — insertion, replacement, modification of one element's
- * fields, single removal and range removal — each hand their pending change to the span sweep,
- * post one mutation, and repair nothing around the element; an edit goes through the run
- * operations {@link EditableRun} states. The four that place or take away an element first ask
- * the song whether they may touch the terminal position, because the last element of the last
- * line is the song's to maintain: see {@link TerminalMaintainer}.
+ * <p><b>Elements.</b> An edit places or takes away an element through {@link #insertRun},
+ * {@link #deleteRange}, {@link #deleteRanges} and {@link #replace}, which repair what the change
+ * breaks around it. Three other routes repair nothing, each for a caller that must not repair: a
+ * {@link LineDraft} builds a line that is in no song yet, a {@link ProvisionalInsertion} owes its
+ * repairs to its commit, and a {@link Replay} applies a batch that already holds its repairs. An
+ * edit that took one of them would skip the repairs. Every placement or removal first asks the
+ * song whether it may touch the terminal position, because the last element of the last line is
+ * the song's to maintain: see {@link TerminalMaintainer}.
  *
  * <p><b>Ties.</b> A tie is a note's own state; the line is where it is recorded
  * ({@link #addTie}, {@link #removeTie}).
@@ -64,7 +68,7 @@ import songscribe.message.mutation.TieRemoval;
  * <em>inherits</em> is held by {@link KeyInheritance} ({@link KeyInheritance#inheritedKeyOf}), so a line cannot carry
  * a stale inherited key out of the song it was removed from.
  */
-public final class Line implements EditableRun<Line> {
+public final class Line implements LyricRun<Line> {
 
     private final LineSpans spans = new LineSpans(this);
 
@@ -98,7 +102,7 @@ public final class Line implements EditableRun<Line> {
      */
     private double lyricsYPosSs = LYRICS_DEFAULT_Y_SS;
 
-    public Line(Song song) {
+    Line(Song song) {
         this.song = song;
     }
 
@@ -131,7 +135,7 @@ public final class Line implements EditableRun<Line> {
         return index() == song.lineCount() - 1;
     }
 
-    public void applyChange(Mutation mutation, Runnable mutator) {
+    void applyChange(Mutation mutation, Runnable mutator) {
         song.applyChange(mutation, mutator);
     }
 
@@ -318,7 +322,7 @@ public final class Line implements EditableRun<Line> {
      * @throws IllegalStateException if the insertion breaks the song's terminal policy — see
      *     {@link Song#checkTerminalPolicyForInsertion}
      */
-    public void addElement(StaffElement element) {
+    void addElement(StaffElement element) {
         addElement(effectiveElementCount(), element);
     }
 
@@ -339,8 +343,7 @@ public final class Line implements EditableRun<Line> {
      * @throws IndexOutOfBoundsException if {@code index} is outside
      *     {@code 0..}{@link #elementCount()}
      */
-    @Override
-    public void addElement(int index, StaffElement element) {
+    void addElement(int index, StaffElement element) {
         song.checkTerminalPolicyForInsertion(this, index, element.getType());
 
         // Companion span changes precede the primary insertion so reverse-order undo restores
@@ -357,13 +360,55 @@ public final class Line implements EditableRun<Line> {
     }
 
     /**
+     * A replacement that keeps the replaced element's lyrics and its place in a lyric chain
+     * changes no chain. After any other replacement, a new element that interrupts lyric chains
+     * ({@link ElementType#interruptsLyricChain()}) ends every word and melisma on both sides of
+     * it, and any other new element closes them up across it as a deletion of the replaced
+     * element would. So a repeat that takes the place of a barline ends a word that ran over the
+     * barline.
+     * <p>
+     * A span is judged against the line with every pair applied, never against a line with only
+     * some of them applied, so no span answers for an intermediate state the edit never shows.
+     * Every span whose anchor or end was a replaced element is re-pointed at its replacement.
+     * <p>
+     * Must be called inside a modification bracket.
+     *
+     * @param replacement the pairs to apply, built against this line in its current state; a new
+     *     element holds lyrics only when its type can bear a syllable
+     *     ({@link ElementType#bearsSyllableText()}), as {@link StaffElement#convertedFrom} builds it
+     */
+    public void replace(ElementChange.Replacement replacement) {
+        var scriptsWithWordEndByIndex = new TreeMap<Integer, Set<Song.Script>>();
+
+        replacement.newElements().forEach((index, element) -> {
+            if (changesLyricChains(elements.get(index), element)) {
+                scriptsWithWordEndByIndex.put(index, scriptsWithWordEndIn(ElementRange.single(index)));
+            }
+        });
+
+        replaceStructurally(replacement);
+        scriptsWithWordEndByIndex.forEach(this::repairChainsAfterReplacement);
+    }
+
+    private static boolean changesLyricChains(StaffElement replaced, StaffElement replacing) {
+        var replacedType = replaced.getType();
+        var replacingType = replacing.getType();
+
+        return !replaced.getLyrics().equals(replacing.getLyrics())
+            || replacedType.bearsSyllableText() != replacingType.bearsSyllableText()
+            || replacedType.interruptsLyricChain() != replacingType.interruptsLyricChain();
+    }
+
+    /**
+     * The structural replacement beneath {@link #replace}: it repairs no lyric chain.
+     * <p>
      * A span is judged against the line with every pair applied, never against a line with only
      * some of them applied, so no span answers for an intermediate state the edit never shows.
      * Every span whose anchor or end was a replaced element is re-pointed at its replacement.
      *
      * @param replacement the pairs to apply, built against this line in its current state
      */
-    public void replace(ElementChange.Replacement replacement) {
+    void replaceStructurally(ElementChange.Replacement replacement) {
         if (replacement.line() != this) {
             throw new IllegalArgumentException("replacement is for another line");
         }
@@ -409,6 +454,13 @@ public final class Line implements EditableRun<Line> {
      */
     public void setElement(int index, StaffElement element) {
         replace(ElementChange.Replacement.single(this, index, element));
+    }
+
+    /**
+     * {@link #setElement} without the lyric repair of {@link #replace}.
+     */
+    void setElementStructurally(int index, StaffElement element) {
+        replaceStructurally(ElementChange.Replacement.single(this, index, element));
     }
 
     /**
@@ -509,8 +561,7 @@ public final class Line implements EditableRun<Line> {
      *     see {@link Song#checkTerminalPolicyForRemoval}
      * @throws IndexOutOfBoundsException if {@code range} reaches past {@link #elementCount()}
      */
-    @Override
-    public void removeRange(ElementRange range) {
+    void removeRange(ElementRange range) {
         song.checkTerminalPolicyForRemoval(this, range);
 
         var from = range.begin();
@@ -530,6 +581,144 @@ public final class Line implements EditableRun<Line> {
                 elements.subList(from, to + 1).clear();
             }
         );
+    }
+
+    void removeElement(int index) {
+        removeRange(ElementRange.single(index));
+    }
+
+    /**
+     * Must be called from inside a {@link Song#withModification(Runnable)} bracket.
+     *
+     * @param index any value {@link #noteWithGlissandoInto} accepts
+     */
+    private void removeGlissandoInto(int index) {
+        var note = noteWithGlissandoInto(index);
+
+        if (note != null) {
+            modifyElement(index - 1, ElementField.SLIDE, note::removeSlide);
+        }
+    }
+
+    /**
+     * The glissando is broken by the <em>first</em> element of the run, which is now standing
+     * behind the predecessor. It does not read the rule the lyric chains read: a barline between
+     * a note and its glissando target orphans it however transparent it is to a word.
+     *
+     * <p>Must be called inside a modification bracket, <em>after</em> every
+     * {@link #addElement(int, StaffElement)} of the run.
+     *
+     * @param insertedRun must not be empty
+     */
+    private void repairNeighborsAfterInsertion(int firstInsertedIndex, List<? extends StaffElement> insertedRun) {
+        // A connecting glissando joins a note to the note that immediately follows it.
+        // Inserting another pitched note simply re-targets it, but inserting anything else
+        // (rest, breath mark, grace note, barline, key change) leaves it with no valid
+        // target, so remove it from the preceding note.
+        if (!getElement(firstInsertedIndex).getType().isPitchedNote()) {
+            removeGlissandoInto(firstInsertedIndex);
+        }
+    }
+
+    /**
+     * Grace mode inserts its grace note with mutation tracking suspended, where a repair would be
+     * applied but never recorded; {@link ProvisionalInsertion} defers the repairs to the bracket
+     * that makes the grace-host pairing undoable and calls this from there.
+     *
+     * <p>The element at {@code insertedIndex} is on the run, and it interrupts lyric chains
+     * ({@link ElementType#interruptsLyricChain()}).
+     *
+     * <p>Must be called inside a modification bracket. The repairs are recorded after the
+     * insertion they belong to, which reverse-order undo needs.
+     */
+    void repairNeighborsAfterUntrackedInsertion(int insertedIndex) {
+        repairChainsAfterUntrackedInsertion(insertedIndex);
+        repairNeighborsAfterInsertion(insertedIndex, List.of(getElement(insertedIndex)));
+    }
+
+    /**
+     * Inserts {@code run} at {@code index} as one run, and repairs what the run breaks on either
+     * side.
+     *
+     * <p><b>This is the whole of a multi-element insertion, and it exists so that no caller
+     * assembles one out of parts.</b> The repairs depend on the order of the insertion steps; a
+     * caller that open-codes the sequence can leave out a step, and leaving one out shows up as a
+     * glissando pointing at a barline or a word hyphenated into an empty note, neither of which
+     * fails anywhere near the insertion.
+     *
+     * @param index the index the first element lands at, {@code 0..}{@link #elementCount()}
+     * @param run the elements to insert, in the order they land; must not be empty
+     * @invariant {@code index} satisfies {@link #canInsertElementAt}, so no insertion lands
+     *     between a mid-line key change and its barline, or between a paired grace note and
+     *     its host
+     * @effects this run holds the elements of {@code run} from {@code index}, with the neighbor
+     *     repairs applied
+     */
+    public void insertRun(int index, List<? extends StaffElement> run) {
+        repairNeighborsBeforeInsertion(index, run);
+
+        for (var i = 0; i < run.size(); i++) {
+            addElement(index + i, run.get(i));
+        }
+
+        repairNeighborsAfterInsertion(index, run);
+    }
+
+    /**
+     * The element is on the line at once, but no undo step records it and nothing around it is
+     * repaired until the returned insertion is committed. The caller ends it in exactly one of
+     * {@link ProvisionalInsertion#commit} and {@link ProvisionalInsertion#abort}.
+     *
+     * @param index the position {@code element} will occupy, {@code 0..}{@link #elementCount()}
+     * @param element an element that interrupts lyric chains
+     *     ({@link ElementType#interruptsLyricChain()})
+     */
+    public ProvisionalInsertion insertProvisionally(int index, StaffElement element) {
+        return new ProvisionalInsertion(this, index, element);
+    }
+
+    /**
+     * Deletes the elements {@code range} covers and repairs what the removal leaves behind.
+     * <p>
+     * The range is the one {@link StaffElementRun#effectiveRange} widened, so the breath mark
+     * directly after the caller's elements goes with them. Nothing past the widened range goes.
+     * <p>
+     * Deleting several ranges on one run means working from the last to the first: removing an
+     * earlier range shifts the indices of every later one. {@link #deleteRanges} discharges that.
+     * <p>
+     * Sweeps no stranded key change and asks nothing. A deletion that moves a key owes a stranding
+     * sweep over every line that key reaches, and this line's share of it names the indices it was
+     * computed at, so the caller runs it before calling this.
+     *
+     * @param effectiveRange the range to delete
+     * @invariant the note in front of the range keeps no glissando into it
+     * @effects removes the elements {@code effectiveRange} covers, and the glissando into them
+     *     from the note in front of the range
+     */
+    public void deleteRange(EffectiveRange effectiveRange) {
+        var range = effectiveRange.range();
+        var scriptsWithWordEnd = scriptsWithWordEndIn(range);
+
+        // Recorded like every other change here — stripping it raw would leave undo restoring the
+        // deleted elements but not the glissando.
+        removeGlissandoInto(range.begin());
+
+        removeRange(range);
+        repairChainsAfterDeletion(range.begin(), scriptsWithWordEnd);
+    }
+
+    /**
+     * Deletes every range in {@code ranges} as {@link #deleteRange} deletes one; no removal
+     * invalidates the indices of a range still to come.
+     *
+     * @param ranges the ranges to delete, ascending and pairwise disjoint
+     * @effects removes every range in {@code ranges}, with the repairs {@link #deleteRange}
+     *     states for each
+     */
+    public void deleteRanges(List<EffectiveRange> ranges) {
+        for (var i = ranges.size() - 1; i >= 0; i--) {
+            deleteRange(ranges.get(i));
+        }
     }
 
     /**

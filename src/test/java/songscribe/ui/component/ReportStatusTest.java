@@ -62,7 +62,7 @@ class ReportStatusTest extends UnitTest {
     static Stream<StatusCase> statusCases() {
         // Built here, not in a static field: a Song subscribes to the class's message bus,
         // which UnitTest installs in @BeforeAll, after the class initializer has run.
-        var oneFinding = lintedReport(line -> line.addElement(StaffElementFactory.crotchet()));
+        var oneFinding = lintedReport(line -> line.append(StaffElementFactory.crotchet()));
 
         return Stream.of(
             new StatusCase("no finding and no change is empty",

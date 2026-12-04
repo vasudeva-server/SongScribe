@@ -98,7 +98,7 @@ class TupletValidatorTest extends UnitTest {
     @MethodSource("validationCases")
     void testASpanIsValidOrNamesTheFirstReasonItFails(ValidationCase testCase) {
         var elements = testCase.elements().get();
-        var song = buildSong(line -> elements.forEach(line::addElement));
+        var song = buildSong(line -> elements.forEach(line::append));
         var line = song.getLine(FIRST_LINE);
         var context = TupletValidator.measure(Tuplet.Site.at(line, new ElementRange(0, elements.size() - 1)));
         var stated = testCase.stated();

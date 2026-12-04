@@ -87,7 +87,7 @@ class PairedGraceMelismaLoadTest extends UnitTest {
     @MethodSource("loadCases")
     void testAMelismaThatStopsOnAPairedGraceNoteEndsBeforeIt(LoadCase testCase)
         throws StrandedKeyChangeException {
-        var loaded = loadSong(line -> testCase.elements().forEach(line::addElement));
+        var loaded = loadSong(line -> testCase.elements().forEach(line::append));
 
         assertThat(notation(loaded.song())).containsExactly(testCase.expected());
     }
@@ -96,14 +96,14 @@ class PairedGraceMelismaLoadTest extends UnitTest {
     void testEachChangedLineIsReportedOnce() throws StrandedKeyChangeException {
         var loaded = loadSong(
             line -> {
-                line.addElement(syllable("a", SyllableEnd.MELISMA));
-                line.addElement(carrier(Lyric.Carrier.End.CONTINUES));
+                line.append(syllable("a", SyllableEnd.MELISMA));
+                line.append(carrier(Lyric.Carrier.End.CONTINUES));
             },
             line -> {
-                line.addElement(pairedGrace(stopCarrier()));
-                line.addElement(crotchet());
+                line.append(pairedGrace(stopCarrier()));
+                line.append(crotchet());
             },
-            line -> line.addElement(crotchet()));
+            line -> line.append(crotchet()));
 
         assertThat(linesReportedUnder(loaded.report(), ChangeHeading.MELISMAS_SHORTENED))
             .containsExactly(new LineRange(FIRST_LINE, FIRST_LINE), new LineRange(SECOND_LINE, SECOND_LINE));

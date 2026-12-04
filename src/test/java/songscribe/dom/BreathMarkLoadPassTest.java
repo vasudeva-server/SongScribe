@@ -57,21 +57,21 @@ class BreathMarkLoadPassTest extends UnitTest {
         var builders = new LineBuilder[lineIndex + 1];
 
         for (var i = 0; i < lineIndex; i++) {
-            builders[i] = line -> line.addElement(crotchet());
+            builders[i] = line -> line.append(crotchet());
         }
 
         builders[lineIndex] = line -> {
-            line.addElement(breathMark());       // leads the line — removed
-            line.addElement(crotchet());
-            line.addElement(singleBarline());
-            line.addElement(breathMark());       // follows a barline — removed
-            line.addElement(crotchet());
-            line.addElement(breathMark());       // follows a note — kept
-            line.addElement(crotchet());
-            line.addElement(breathMark());       // first of a consecutive pair, follows a note — kept
-            line.addElement(breathMark());       // second of the pair, follows a breath mark — removed
-            line.addElement(crotchet());
-            line.addElement(finalDoubleBarline());
+            line.append(breathMark());       // leads the line — removed
+            line.append(crotchet());
+            line.append(singleBarline());
+            line.append(breathMark());       // follows a barline — removed
+            line.append(crotchet());
+            line.append(breathMark());       // follows a note — kept
+            line.append(crotchet());
+            line.append(breathMark());       // first of a consecutive pair, follows a note — kept
+            line.append(breathMark());       // second of the pair, follows a breath mark — removed
+            line.append(crotchet());
+            line.append(finalDoubleBarline());
         };
 
         var loaded = SongFactory.loadSong(builders);
@@ -88,22 +88,22 @@ class BreathMarkLoadPassTest extends UnitTest {
     @Test
     void testEachLineThatLosesABreathMarkIsReportedOnceInLineOrder() throws StrandedKeyChangeException {
         LineBuilder losesTwo = line -> {
-            line.addElement(breathMark());       // leads the line — removed
-            line.addElement(crotchet());
-            line.addElement(singleBarline());
-            line.addElement(breathMark());       // follows a barline — removed
-            line.addElement(crotchet());
+            line.append(breathMark());       // leads the line — removed
+            line.append(crotchet());
+            line.append(singleBarline());
+            line.append(breathMark());       // follows a barline — removed
+            line.append(crotchet());
         };
         LineBuilder losesNone = line -> {
-            line.addElement(crotchet());
-            line.addElement(breathMark());       // follows a note — kept
+            line.append(crotchet());
+            line.append(breathMark());       // follows a note — kept
         };
         LineBuilder losesOne = line -> {
-            line.addElement(crotchet());
-            line.addElement(singleBarline());
-            line.addElement(breathMark());       // follows a barline — removed
-            line.addElement(crotchet());
-            line.addElement(finalDoubleBarline());
+            line.append(crotchet());
+            line.append(singleBarline());
+            line.append(breathMark());       // follows a barline — removed
+            line.append(crotchet());
+            line.append(finalDoubleBarline());
         };
 
         var loaded = SongFactory.loadSong(losesTwo, losesNone, losesOne);

@@ -71,6 +71,17 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     }
 
     /**
+     * Each line that lost a grace note on its follower's pitch gets one entry, however many it
+     * lost.
+     */
+    public static RecordedChange samePitchGraceNoteRemoved(Line line) {
+        return new RecordedChange(
+            ChangeHeading.GRACE_NOTES_REMOVED,
+            Strings.get(Strings.REPORT_REASON_GRACE_NOTE_SAME_PITCH),
+            ChangeLines.on(line));
+    }
+
+    /**
      * Each line on which a lyric was rewritten gets one entry, however many were.
      */
     public static RecordedChange melismasShortened(Line line) {

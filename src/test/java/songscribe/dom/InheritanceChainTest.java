@@ -136,16 +136,16 @@ class InheritanceChainTest extends UnitTest {
     private static Song fiveLineSong() {
         return buildSong(
             line -> {
-                line.setKey(DOCUMENT_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(DOCUMENT_KEY);
+                line.append(crotchet());
             },
             line -> notesAroundKeyChange(line, MID_LINE_KEY),
-            line -> line.addElement(crotchet()),
+            line -> line.append(crotchet()),
             line -> {
-                line.setKey(OWN_KEY);
-                line.addElement(crotchet());
+                line.line().setKey(OWN_KEY);
+                line.append(crotchet());
             },
-            line -> line.addElement(crotchet()));
+            line -> line.append(crotchet()));
     }
 
     static Stream<ChainCase> chainCases() {

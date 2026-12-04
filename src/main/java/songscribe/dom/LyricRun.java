@@ -126,6 +126,26 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
+     * An element at {@code index} that interrupts lyric chains
+     * ({@link ElementType#interruptsLyricChain()}) ends every word and melisma on both sides of
+     * it. Any other element at {@code index} closes them up across it as a deletion of the
+     * element it replaced would.
+     *
+     * <p>Must be called <em>after</em> the replacement, inside its bracket.
+     *
+     * @param scriptsWithWordEnd what {@link #scriptsWithWordEndIn} answered for the replaced
+     *     element before the replacement
+     */
+    default void repairChainsAfterReplacement(int index, Set<Song.Script> scriptsWithWordEnd) {
+        if (getElement(index).getType().interruptsLyricChain()) {
+            settleChainsAcross(index, script -> LyricChain.GapCrossing.BREAKS);
+            settleChainsAcross(index + 1, script -> LyricChain.GapCrossing.BREAKS);
+        } else {
+            repairChainsAfterDeletion(index, scriptsWithWordEnd);
+        }
+    }
+
+    /**
      * Ends every word and every melisma that runs across a repeat, which a chain walk does not
      * cross. A file can hold one that does.
      *
