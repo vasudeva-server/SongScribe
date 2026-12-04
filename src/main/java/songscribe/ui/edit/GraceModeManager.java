@@ -581,10 +581,7 @@ public final class GraceModeManager {
     }
 
     private void resetState() {
-        // Restore only the actions grace mode disabled — those lacking ENABLED_IN_GRACE_MODE —
-        // to their pre-grace-mode state. The actions that stayed live (duration, embellishments,
-        // etc.) keep the state the user gave them during the mode.
-        selectionCoordinator.getActionReflector().restoreActionStatesLackingFlag(UIAction.Flag.ENABLED_IN_GRACE_MODE);
+        selectionCoordinator.getActionReflector().restoreEnabledStatesLackingFlag(UIAction.Flag.ENABLED_IN_GRACE_MODE);
 
         // Set INACTIVE before posting the message so that enableFromGraceModeState()
         // sees the correct state when re-enabling the actions lacking ENABLED_IN_GRACE_MODE.

@@ -168,10 +168,12 @@ public final class ActionReflector implements Disposable {
 
     /**
      * The restore for a mode that disables every action lacking {@code flag}, such as grace mode
-     * with {@link UIAction.Flag#ENABLED_IN_GRACE_MODE}; actions carrying it keep their current
-     * state.
+     * with {@link UIAction.Flag#ENABLED_IN_GRACE_MODE}: each such action gets back the enabled
+     * state it had when the states were saved. Selection is not restored, because the mode does
+     * not change the selection of an action it disables, and a selection it does change, such as
+     * the duration group's, is the user's current choice.
      */
-    public void restoreActionStatesLackingFlag(UIAction.Flag flag) {
+    public void restoreEnabledStatesLackingFlag(UIAction.Flag flag) {
         if (savedActionStates.isEmpty()) {
             return;
         }
@@ -179,17 +181,9 @@ public final class ActionReflector implements Disposable {
         for (var entry : savedActionStates.entrySet()) {
             var action = entry.getKey();
 
-            if (action.hasFlag(flag)) {
-                continue;
+            if (!action.hasFlag(flag)) {
+                action.setEnabled(entry.getValue().enabled());
             }
-
-            var state = entry.getValue();
-
-            if (action instanceof UIAction.Selectable selectable) {
-                selectable.setSelected(state.selected());
-            }
-
-            action.setEnabled(state.enabled());
         }
 
         savedActionStates.clear();
