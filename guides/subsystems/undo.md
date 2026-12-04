@@ -11,9 +11,6 @@ Read `ModificationSession` first.
 - `DocumentMutation`
 - `ModificationRule`
 - `ModificationRules`
-- `SongStartRule`
-- `TieRule`
-- `EndingSectionRule`
 - `SongDidChangeNotification`
 - `UndoStateDidChangeNotification`
 - `UndoController`
