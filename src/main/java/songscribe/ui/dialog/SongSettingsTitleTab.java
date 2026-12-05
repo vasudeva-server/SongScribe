@@ -36,6 +36,9 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.text.JTextComponent;
 
 import songscribe.Strings;
+import songscribe.binding.Property;
+import songscribe.binding.ValueProperty;
+import songscribe.binding.WritableValue;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
@@ -45,11 +48,8 @@ import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
-import songscribe.binding.Property;
 import songscribe.ui.binding.Timing;
-import songscribe.binding.ValueProperty;
 import songscribe.ui.binding.Widgets;
-import songscribe.binding.WritableValue;
 import songscribe.ui.component.InputUtils;
 import songscribe.ui.component.MyJTextField;
 import songscribe.ui.component.NonBlankTextArea;
@@ -129,6 +129,13 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
 
     SongSettingsTitleTab(SongSettingsDialog dialog) {
         dialog.super(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
+        titleField.setName(SongSettingsDialog.TITLE_FIELD);
+        numberField.setName(SongSettingsDialog.NUMBER_FIELD);
+        subtitleField.setName(SongSettingsDialog.SUBTITLE_FIELD);
+        titlePreview.setName(SongSettingsDialog.TITLE_PREVIEW);
+        subtitlePreview.setName(SongSettingsDialog.SUBTITLE_PREVIEW);
+        titleFontLabel.setName(SongSettingsDialog.TITLE_FONT_LABEL);
+        takeButton.setName(SongSettingsDialog.TAKE_BUTTON);
         takeButton.addActionListener(_ -> takeTitleFromLyrics());
 
         // Line wrap stays off so the area's visible rows map one-to-one onto the title's
@@ -288,7 +295,15 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
 
         section.add(FontSettingRow.create(
             getMainFrame(),
-            new FontSettingRow.Spec(titleFontLabel, FontKey.TITLE, titleFont)
+            new FontSettingRow.Spec(
+                titleFontLabel,
+                FontKey.TITLE,
+                titleFont,
+                new FontSettingRow.ButtonNames(
+                    SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.TITLE_FONT_RESET_BUTTON
+                )
+            )
         ));
 
         BaseDialog.addLargeSeparator(section);
@@ -312,7 +327,15 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         BaseDialog.addSeparator(section);
         section.add(FontSettingRow.create(
             getMainFrame(),
-            new FontSettingRow.Spec(subtitleFontLabel, FontKey.SUBTITLE, subtitleFont)
+            new FontSettingRow.Spec(
+                subtitleFontLabel,
+                FontKey.SUBTITLE,
+                subtitleFont,
+                new FontSettingRow.ButtonNames(
+                    SongSettingsDialog.SUBTITLE_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.SUBTITLE_FONT_RESET_BUTTON
+                )
+            )
         ));
 
         UIUtils.setFlexibleWidth(section);

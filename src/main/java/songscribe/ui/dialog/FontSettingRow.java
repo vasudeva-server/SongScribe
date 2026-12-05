@@ -62,8 +62,14 @@ final class FontSettingRow {
      * @param fontKey the font this row sets, which is also the key Reset restores from
      * @param font holds the chosen font. The row reads it to seed the chooser. Choose writes
      *     the chosen font to it, and Reset writes the system default for {@code fontKey}.
+     * @param buttonNames the component names of the row's Choose and Reset buttons
      */
-    record Spec(DescriptionLabel description, FontKey fontKey, Property<Font> font) {}
+    record Spec(DescriptionLabel description, FontKey fontKey, Property<Font> font, ButtonNames buttonNames) {}
+
+    /**
+     * Each name is unique within its dialog.
+     */
+    record ButtonNames(String choose, String reset) {}
 
     /**
      * Its own type so that it cannot be passed where a row's caption belongs.
@@ -101,9 +107,12 @@ final class FontSettingRow {
         constraints.fill = GridBagConstraints.HORIZONTAL;
         row.add(fontDescription, constraints);
 
+        var buttonNames = spec.buttonNames();
         var chooseButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_CHOOSE));
+        chooseButton.setName(buttonNames.choose());
         chooseButton.addActionListener(_ -> font.set(FontDialog.showDialog(mainFrame, font.get())));
         var resetButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_RESET));
+        resetButton.setName(buttonNames.reset());
         resetButton.addActionListener(_ -> font.set(defaultFont(fontKey)));
 
         var buttons = new JPanel();

@@ -32,6 +32,8 @@ import songscribe.ui.component.MainFrame;
 @TestName("tempo-change")
 public class TempoChangeDialog extends AttachmentDialog<Tempo> {
 
+    public static final String TEMPO_TYPE_COMBO = TempoSection.TEMPO_TYPE_COMBO;
+
     private final TempoSection tempoSection;
 
     public TempoChangeDialog(MainFrame mainFrame, DialogOps<? extends @Nullable Tempo, Tempo> ops) {

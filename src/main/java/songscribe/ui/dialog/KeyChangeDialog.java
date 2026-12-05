@@ -47,6 +47,8 @@ import songscribe.util.UIUtils;
 @TestName("key-change")
 public class KeyChangeDialog extends StandardDialog<Key, Key> {
 
+    public static final String KEYS_COMBO = "keys-combo";
+
     private final Property<Key> selectedKey;
 
     public KeyChangeDialog(MainFrame mainFrame, DialogOps<Key, Key> ops) {
@@ -55,6 +57,7 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
         // The fifteen keys are the whole domain and never vary by gesture, so the model
         // is fixed here and populate() only chooses within it.
         var keysCombo = new JComboBox<>(Key.allKeys().toArray(Key[]::new));
+        keysCombo.setName(KEYS_COMBO);
         selectedKey = Controls.item(keysCombo);
 
         addLabeledField(contentPanel, Strings.get(Strings.LABEL_KEY_SELECT_PROMPT), keysCombo, LabelPosition.TOP);

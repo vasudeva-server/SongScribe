@@ -53,6 +53,9 @@ import songscribe.ui.component.MainFrame;
 @TestName("annotation")
 public class AnnotationDialog extends AttachmentDialog<Annotation> {
 
+    public static final String ALIGN_LEFT_RADIO = "align-left-radio";
+    public static final String ALIGN_RIGHT_RADIO = "align-right-radio";
+
     private static final String DEFAULT_ANNOTATION = "Fine";
     private static final String ANNOTATION_FILE = "annotations";
 
@@ -75,10 +78,12 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
 
         var alignmentButtons = new EnumMap<LeftCenterRight, AbstractButton>(LeftCenterRight.class);
         var leftRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_LEFT));
+        leftRadio.setName(ALIGN_LEFT_RADIO);
         alignmentButtons.put(LeftCenterRight.LEFT, leftRadio);
         var centerRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_CENTER));
         alignmentButtons.put(LeftCenterRight.CENTER, centerRadio);
         var rightRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_RIGHT));
+        rightRadio.setName(ALIGN_RIGHT_RADIO);
         alignmentButtons.put(LeftCenterRight.RIGHT, rightRadio);
         alignment = Controls.radioGroup(alignmentButtons);
 

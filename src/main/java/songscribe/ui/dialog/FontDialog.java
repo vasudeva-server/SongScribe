@@ -35,6 +35,8 @@ import songscribe.util.UIUtils;
 @TestName("font")
 public class FontDialog extends StandardDialog<FontChoice, Font> {
 
+    public static final String SIZE_LIST = "size-list";
+
     private static final int EXTRA_PREVIEW_HEIGHT = 200;
 
     private final FontChooser chooser = new FontChooser();

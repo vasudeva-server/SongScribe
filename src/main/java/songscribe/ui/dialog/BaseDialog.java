@@ -57,6 +57,9 @@ import com.formdev.flatlaf.FlatClientProperties;
 import org.intellij.lang.annotations.MagicConstant;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.binding.Bindings;
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ValueProperty;
 import songscribe.checks.RequiresTestName;
 import songscribe.checks.TestNames;
 import songscribe.lifecycle.Disposable;
@@ -64,14 +67,9 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
-import songscribe.binding.Bindings;
-import songscribe.binding.ObservableValue;
-import songscribe.binding.ValueProperty;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ThemeAwareMatteBorder;
-import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
-
 
 /**
  * The base class for all application dialogs.
@@ -97,6 +95,8 @@ import songscribe.util.UIUtils;
  */
 @RequiresTestName
 public abstract class BaseDialog implements Disposable {
+
+    public static final String TAB_LIST = "tab-list";
 
     public enum LabelPosition {
         LEFT,
@@ -239,6 +239,7 @@ public abstract class BaseDialog implements Disposable {
                 setBackground(FlatLafProps.getColor(FlatLafKey.DIALOG_SIDEBAR_BACKGROUND));
             }
         };
+        list.setName(TAB_LIST);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setOpaque(true);
         list.setFixedCellHeight(FlatLafProps.getInt(FlatLafKey.DIALOG_LIST_CELL_HEIGHT));

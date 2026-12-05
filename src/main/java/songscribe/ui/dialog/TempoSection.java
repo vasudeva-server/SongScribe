@@ -66,6 +66,8 @@ import songscribe.ui.component.InputUtils;
  */
 class TempoSection extends JPanel {
 
+    static final String TEMPO_TYPE_COMBO = "tempo-type-combo";
+
     private static final int BPM_MIN = 40;
     private static final int BPM_MAX = 220;
 
@@ -89,6 +91,7 @@ class TempoSection extends JPanel {
      */
     TempoSection(Bindings bindings, List<String> fileNames) {
         tempoTypeCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
+        tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
 
         showOnlyDescriptionCheckBox = new JCheckBox(
             Strings.get(Strings.DIALOG_TEMPO_SHOW_ONLY_DESCRIPTION)

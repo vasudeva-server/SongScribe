@@ -41,6 +41,34 @@ import songscribe.ui.component.MainFrame;
 @TestName("song-settings")
 public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSettingsOutput> {
 
+    public static final String TITLE_FIELD = "title-field";
+    public static final String NUMBER_FIELD = "number-field";
+    public static final String SUBTITLE_FIELD = "subtitle-field";
+    public static final String TITLE_PREVIEW = "title-preview";
+    public static final String SUBTITLE_PREVIEW = "subtitle-preview";
+    public static final String TITLE_FONT_LABEL = "title-font-label";
+    public static final String TAKE_BUTTON = "take-button";
+    public static final String PLACE_FIELD = "place-field";
+    public static final String MUSIC_YEAR_FIELD = "music-year-field";
+    public static final String MUSIC_MONTH_COMBO = "music-month-combo";
+    public static final String MUSIC_DAY_COMBO = "music-day-combo";
+    public static final String WORDS_YEAR_FIELD = "words-year-field";
+    public static final String WORDS_MONTH_COMBO = "words-month-combo";
+    public static final String WORDS_DAY_COMBO = "words-day-combo";
+    public static final String ATTRIBUTION_PREVIEW = "attribution-preview";
+    public static final String TITLE_FONT_CHOOSE_BUTTON = "title-font-choose-button";
+    public static final String TITLE_FONT_RESET_BUTTON = "title-font-reset-button";
+    public static final String SUBTITLE_FONT_CHOOSE_BUTTON = "subtitle-font-choose-button";
+    public static final String SUBTITLE_FONT_RESET_BUTTON = "subtitle-font-reset-button";
+    public static final String ATTRIBUTION_FONT_CHOOSE_BUTTON = "attribution-font-choose-button";
+    public static final String ATTRIBUTION_FONT_RESET_BUTTON = "attribution-font-reset-button";
+    public static final String SUB_ATTRIBUTION_FONT_CHOOSE_BUTTON = "sub-attribution-font-choose-button";
+    public static final String SUB_ATTRIBUTION_FONT_RESET_BUTTON = "sub-attribution-font-reset-button";
+    public static final String LYRICS_FONT_CHOOSE_BUTTON = "lyrics-font-choose-button";
+    public static final String LYRICS_FONT_RESET_BUTTON = "lyrics-font-reset-button";
+    public static final String ANNOTATION_FONT_CHOOSE_BUTTON = "annotation-font-choose-button";
+    public static final String ANNOTATION_FONT_RESET_BUTTON = "annotation-font-reset-button";
+
     /**
      * Names a part of the song rather than a tab: {@link #TITLE} and {@link #SUBTITLE} share one
      * tab but land on different fields. {@link #show(Section)} owns the mapping; the constant

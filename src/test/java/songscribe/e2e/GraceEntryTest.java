@@ -34,7 +34,6 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.ui.action.Actions;
 import songscribe.ui.edit.GraceModeManager;
-import songscribe.undo.UndoController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
@@ -211,10 +210,6 @@ class GraceEntryTest extends E2ETest {
         var button = findButtonByName(name);
 
         return Boolean.TRUE.equals(GuiActionRunner.execute(button::isSelected));
-    }
-
-    private static String undoLabel() {
-        return Objects.requireNonNull(GuiActionRunner.execute(UndoController::undoLabel));
     }
 
     private List<StaffElement> lineNotes() {

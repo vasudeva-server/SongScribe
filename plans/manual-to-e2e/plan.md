@@ -1,7 +1,6 @@
 # Promote Manual Checks to E2E Tests
 
-Abbreviations: MP `component/MessagesPanel.md`, Ann `dialog/Annotation.md`, BC
-`dialog/BeatChange.md`, TC `dialog/TempoChange.md`, KC `dialog/KeyChange.md`, SS
+Abbreviations: MP `component/MessagesPanel.md`, KC `dialog/KeyChange.md`, SS
 `dialog/SongSettings.md`, Pref `dialog/Preferences.md`, all under
 `src/test/manual/songscribe/ui/`.
 
@@ -26,72 +25,25 @@ Abbreviations: MP `component/MessagesPanel.md`, Ann `dialog/Annotation.md`, BC
   number unused. Delete a checklist that becomes empty.
 - Record no result of a run in this plan.
 
-## Phase 1: Messages panel tests
-
-Find the report list and the shown tooltip by type with the robot's finder. Change rows and lint
-rows cannot be told apart through public API; assert row counts and the selected index only.
-
-| Test | Promotes | Observe |
-|---|---|---|
-| Selecting a lint row shows its tooltip and scrolls the whole line into view; one row is selected at a time; Down and Up move the tooltip | MP 1–7, 32 except the position clauses | the shown `JToolTip` and its text; the view rect against the line component's bounds; `getSelectedIndices()` |
-| Zoom, a focus loss, hiding the panel, the pointer leaving the list, Undo and selecting a change row each clear the selection and hide the tooltip | MP 8, 9, 10, 11, 12, 13, 33 | selection empty; no `JToolTip` showing |
-| A hover tooltip on a mark shows the selection tooltip's text; zoom or Delete hides it | MP 18 text clause, 21, 22 | `LineComponent.getToolTipText(MouseEvent)`; no `JToolTip` showing |
-| "No" on Save, Save As and window close writes nothing and keeps the panel's rows and selection | MP 23, 24, 25 | extend `SaveBlockedByLintTest` |
-| The toolbar button, the Window menu item and Shift-Command-M toggle the panel, and the other two follow | MP 34, 35, 36 | `MainFrame.isMessagesPanelVisible()`; button `isSelected()` and `getToolTipText()`; menu item `isSelected()` |
-| The status icon follows the report status, with the panel shown or hidden, and the theme | MP 37–41 | `capture(button icon)` against `ReportStatus.X.icon(size)` painted the same way |
-| The "?" takes no space; a double-click opens the editor; unbalanced repeats disable Play with its reason; a file with findings opens the panel; a barline left first in the song is removed and one Undo restores it | MP 16, 17, 26, 28, 31 model clause | element x in `getLayoutResult()`; `getActiveLyricEditor()`; `PlayStopAction` enabled state and `SHORT_DESCRIPTION` equal to `ACTION_PLAY_BLOCKED_TOOLTIP`; `isMessagesPanelVisible()` |
-| The repeat bar is drawn in the lint color, and in the selection or hover color while selected or hovered | MP 14 repeat-bar clause, 15 select and hover clauses | `containsColor(capture(scoreView()), barBounds, ScoreView.getLintColor())` |
-
-## Phase 2: Dialog tests
-
-| Test | Promotes | Observe |
-|---|---|---|
-| Annotation, Beat Change, Tempo Change: open, populate and commit twice; an unchanged OK or a changed-and-reverted OK adds no undo step and no `•` title mark; a change adds exactly one; Add on a bare element always writes; one test parameterized over the three | Ann, BC, TC 1–8; KC 7–10 | `UndoController.canUndo()`, `undoLabel()`; `MainFrame.getTitle()` |
-| Cancel or a changed-and-reverted OK on Beat Change and Tempo Change loses no tuplet and adds no change to the Messages panel | BC 9, TC 9 | tuplet count; the report list's row count is unchanged |
-| A hand-placed annotation keeps its offset through an edit, Undo, Redo and Undo | Ann 9 | the annotation's y offset |
-| Key Change: the combo lists fifteen keys and shows the key in effect; the popup fits the screen and opens scrolled to that key; a mid-line key change is edited in place, with the next line's inherited key; OK on an inherited header adds *Add Key Change* | KC 1–5, 11–13 | combo model; popup bounds against the screen bounds less `Toolkit.getScreenInsets`; `getFirstVisibleIndex`/`getLastVisibleIndex`; `undoLabel()` |
-| Key Change: edits through the dialog strand and remove a key change, with Undo and Redo | KC 14–17 | add to `KeyMoveStrandsKeyChangeTest`, same fixture |
-| Song Settings: title tab, attribution dates, commit, cancel, reopen values and bounds, double-click on a title | SS 1–23 | field text; `isEnabled()`; `getWindow().getBounds()`; `JTabbedPane.getSelectedIndex()`; focus owner; `capture` for the two previews |
-| Preferences: radios select on one click and keep their value on reopen; one window only; page size re-lays out the score; an outside change moves the radio; sliders change only at stops; the stored instrument is selected and visible | Pref 1, 3, 6, 7, 7a, 8a, 9, 10, 15 | radio and slider state; `Prefs` values; the list's visible rect |
-
-## Phase 3: Gate for the tests
-
-1. Run `./scripts/compile.sh --test`.
-2. Run every new and changed e2e class by name.
-3. Make `remaining-manual-checks.md` list only checks that are still in a checklist.
-
 ## Phase 4: Findings
 
 1. Propose unit tests for `KeyChangeDialogController`, `SongSettingsController` and the logic in
    `PreferencesDialog` in one table, and write them after approval.
-2. Move the row order of `ReportPanel` (change rows before lint rows) onto a public Swing-free
-   model of the report rows, with a unit test of the order, and delete MP 27 and its row in
-   `remaining-manual-checks.md`.
-
-## To decide
-
-1. **MP 9, focus loss.** The robot cannot switch to another application. A test can post
-   `WINDOW_LOST_FOCUS` to the main frame, which reaches the real listener but is not a real
-   switch. Promote it that way, or keep it manual.
-2. **MP 18, 21, 22, hover tooltips.** Swing shows a hover tooltip after `ToolTipManager`'s
-   initial delay, which is process-global. The test either sets the delay to zero and restores
-   it in `@AfterAll`, or waits the real delay. Choose one, or keep the three checks manual.
-3. **MP 25, window close.** The test sends `WINDOW_CLOSING` to the main frame and answers "No".
-   A "Yes" answer quits the test JVM, so only "No" is tested. Accept that, or keep it manual.
-4. **MP 28, a file with findings opens the panel.** `loadFixture` calls `ScoreView.setSong`, not
-   the File > Open path, and the native file chooser cannot be driven. Name the call that opens
-   a file the way File > Open does, if one exists, or keep the check manual.
-5. **Theme switching (MP 39, 41; Pref 7).** `E2ETest` boots with `UIUtils.initMinimalTheme()`. A
-   test that switches the appearance changes the look and feel for every later class in the same
-   JVM. Decide how the theme is put back: by switching back through the application at the end
-   of the class, or by running these tests in a class of their own as the last one.
-6. **Preferences storage.** A Preferences test writes through `Prefs`. Confirm that e2e runs set
-   `songscribe.prefsDir` to a temporary directory; if they do not, decide where the e2e prefs
-   file lives before any Preferences test runs.
-7. **Fixtures you make in the app.** These need a fixture that is easier to make by hand in
-   SongScribe than to write as XML:
-   - a song whose tuplets load leniently (BC 9, TC 9);
-   - an annotation placed by hand, with a non-zero `relative-y` (Ann 9).
-8. **The report-row model (Phase 4 item 2).** It moves a responsibility out of `ReportPanel`, so
-   it needs a short design review: the type's name, its package, and what else of the panel's
-   row logic moves with the order.
+2. Move the row logic out of `ReportPanel` into a new package, `songscribe.report`:
+   - Add the record `ReportRows`, which holds `List<ReportRow>`. Its only factory is
+     `ReportRows.of(Song song, ChangeReport changes)`.
+   - Move the private sealed `Row` and its records `ChangeRow` and `LintRow` there as the public
+     sealed `ReportRow`. A `LintRow` keeps its `LintMark`.
+   - Move `CHANGE_ORDER`, the order that puts change rows before lint rows, and `changeRow`,
+     `lintRow` and `lineLocation` into `ReportRows`. A row keeps its location as the display
+     string from `Strings.get`.
+   - State the order in the contract of `ReportRows.of`: changes with no place first, then by
+     first line, changes at one line in report order, and every change row before every lint
+     row.
+   - Change `ReportStatus.of` to take `ReportRows`: `FINDINGS` when a `LintRow` is present, else
+     `CHANGES` when a `ChangeRow` is present, else `EMPTY`. `ReportPanel.showRows` gets the rows
+     and the status from one `ReportRows`. Rewrite `ReportStatusTest` for the new signature.
+   - Keep in `ReportPanel`: the list model, the restore of a selected change row, the renderer
+     and its badges, the selected-mark notification, and the show or hide on load.
+   - Propose the unit tests of `ReportRows.of` from its contract, and write them after approval.
+   - Delete MP 27 and its row in `remaining-manual-checks.md`.

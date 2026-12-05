@@ -13,6 +13,7 @@ blocks an e2e test for it. To automate a row, remove its blocker first.
 | `dialog/KeyChange.md` | 6 | It needs a second monitor of a different height. |
 | `dialog/SongSettings.md` | 24 | "No perceptible delay" is a judgment of time. |
 | `dialog/Preferences.md` | 2, 8 | Each needs a restart of the application. |
+| `dialog/Preferences.md` | 7, 7a, 8a | Each switches the theme of the main window, and every e2e class of a run shares that one window. |
 | `dialog/Preferences.md` | 4 | The macOS application menu is native, so the robot cannot open it. |
 | `dialog/Preferences.md` | 5 | "No perceptible delay" is a judgment of time. |
 | `dialog/Preferences.md` | 11, 12, 13, 14 | Each promise is audible, and `MidiController` exposes no state that shows which instrument or volume played. |

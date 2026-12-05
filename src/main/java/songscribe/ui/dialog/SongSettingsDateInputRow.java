@@ -29,15 +29,14 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
-import songscribe.ui.binding.Controls;
 import songscribe.binding.Property;
-import songscribe.ui.binding.Timing;
 import songscribe.binding.ValueProperty;
 import songscribe.dom.PartialDate;
+import songscribe.ui.binding.Controls;
+import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.NumericRange;
 import songscribe.ui.component.NumericTextField;
-
 
 /**
  * A date-input row (year, month, day). It owns no {@code Bindings} of its own: it takes one from
@@ -124,12 +123,21 @@ final class SongSettingsDateInputRow {
     private final Property<@Nullable Integer> day = Controls.itemIndex(dayCombo);
 
     /**
+     * The component names of a row's three controls, each unique within its dialog.
+     */
+    record Names(String year, String month, String day) {}
+
+    /**
      * The row announces nothing of its own: its getters read the properties, so a caller inside a
      * {@code Bindings.computed} is re-derived when the user edits it. Clearing the year clears the
      * month and day with it, so one gesture notifies three times; a reader that cannot afford the
      * repeats derives through a {@link ValueProperty}.
      */
-    SongSettingsDateInputRow(Bindings bindings) {
+    SongSettingsDateInputRow(Bindings bindings, Names names) {
+        yearField.setName(names.year());
+        monthCombo.setName(names.month());
+        dayCombo.setName(names.day());
+
         // The month combo is enabled exactly when the year is valid; the day combo
         // additionally needs a month. Both read the year through the property, never
         // off the field, so the derivation records the dependency.

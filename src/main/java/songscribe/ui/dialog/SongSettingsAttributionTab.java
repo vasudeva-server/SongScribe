@@ -40,6 +40,9 @@ import com.formdev.flatlaf.FlatClientProperties;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.binding.Property;
+import songscribe.binding.ValueProperty;
+import songscribe.binding.WritableValue;
 import songscribe.dom.AttributionFormatter;
 import songscribe.dom.AttributionLine;
 import songscribe.dom.DocumentScale;
@@ -54,11 +57,8 @@ import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
-import songscribe.binding.Property;
 import songscribe.ui.binding.Timing;
-import songscribe.binding.ValueProperty;
 import songscribe.ui.binding.Widgets;
-import songscribe.binding.WritableValue;
 import songscribe.ui.component.MyJTextArea;
 import songscribe.ui.component.MyJTextField;
 import songscribe.ui.renderer.AttributionRenderer;
@@ -76,7 +76,14 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final MyJTextField placeField = new MyJTextField(PLACE_FIELD_COLUMNS);
     // dialog.super(...) completes before any field initializer here runs, so the
     // inherited bindings() already answers.
-    private final SongSettingsDateInputRow musicDate = new SongSettingsDateInputRow(bindings());
+    private final SongSettingsDateInputRow musicDate = new SongSettingsDateInputRow(
+        bindings(),
+        new SongSettingsDateInputRow.Names(
+            SongSettingsDialog.MUSIC_YEAR_FIELD,
+            SongSettingsDialog.MUSIC_MONTH_COMBO,
+            SongSettingsDialog.MUSIC_DAY_COMBO
+        )
+    );
 
     private final MyJTextField composerField = new MyJTextField(COMPOSER_FIELD_COLUMNS);
     private final MyJTextArea lyricistField = new MyJTextArea(LYRICIST_ROWS, LYRICIST_COLUMNS);
@@ -85,7 +92,14 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final JCheckBox differentDateCheckbox = new JCheckBox(
         Strings.get(Strings.DIALOG_SONG_SETTINGS_DIFFERENT_DATE)
     );
-    private final SongSettingsDateInputRow wordsDate = new SongSettingsDateInputRow(bindings());
+    private final SongSettingsDateInputRow wordsDate = new SongSettingsDateInputRow(
+        bindings(),
+        new SongSettingsDateInputRow.Names(
+            SongSettingsDialog.WORDS_YEAR_FIELD,
+            SongSettingsDialog.WORDS_MONTH_COMBO,
+            SongSettingsDialog.WORDS_DAY_COMBO
+        )
+    );
     private final JPanel wordsDatePanel = new JPanel();
     private final JCheckBox unofficialTranslationCheck = new JCheckBox(
         Strings.get(Strings.DIALOG_SONG_SETTINGS_UNOFFICIAL_TRANSLATION)
@@ -143,6 +157,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     SongSettingsAttributionTab(SongSettingsDialog dialog) {
         dialog.super(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
+        placeField.setName(SongSettingsDialog.PLACE_FIELD);
+        attributionPreview.setName(SongSettingsDialog.ATTRIBUTION_PREVIEW);
 
         sourceCombo.setEditable(false);
         composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Song.SRI_CHINMOY);
@@ -332,7 +348,15 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         section.add(FontSettingRow.create(
             mainFrame,
             wordsMusicLabel,
-            new FontSettingRow.Spec(attributionFontLabel, FontKey.ATTRIBUTION, attributionFont)
+            new FontSettingRow.Spec(
+                attributionFontLabel,
+                FontKey.ATTRIBUTION,
+                attributionFont,
+                new FontSettingRow.ButtonNames(
+                    SongSettingsDialog.ATTRIBUTION_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.ATTRIBUTION_FONT_RESET_BUTTON
+                )
+            )
         ));
 
         BaseDialog.addSeparator(section);
@@ -340,7 +364,15 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         section.add(FontSettingRow.create(
             mainFrame,
             datePlaceLabel,
-            new FontSettingRow.Spec(subAttributionFontLabel, FontKey.SUB_ATTRIBUTION, subAttributionFont)
+            new FontSettingRow.Spec(
+                subAttributionFontLabel,
+                FontKey.SUB_ATTRIBUTION,
+                subAttributionFont,
+                new FontSettingRow.ButtonNames(
+                    SongSettingsDialog.SUB_ATTRIBUTION_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.SUB_ATTRIBUTION_FONT_RESET_BUTTON
+                )
+            )
         ));
 
         UIUtils.setFlexibleWidth(section);

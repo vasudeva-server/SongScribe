@@ -21,7 +21,6 @@
 package songscribe.e2e;
 
 import java.awt.Point;
-import java.util.List;
 import java.util.Objects;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -35,32 +34,12 @@ import songscribe.ui.action.Actions;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The score edits that move a key and leave a mid-line key change restating the key already in
- * effect: deleting a line and pasting a key change. Each removes the stranded key change with the
- * barline in front of it, and one Undo restores what the edit removed. Which key changes a move
- * strands is unit-tested in {@code KeyChangeStrandingTest}.
- * <p>
- * The fixture's lines: line 1 in C; line 2 in A♭, holding C, D♭, a barline, a key change to D♭,
- * E♭, F; line 3 inheriting D♭, holding E♭, F, a barline, a key change to C, then six notes; line
- * 4 inheriting C.
+ * The edits that move a key and leave a mid-line key change restating the key already in effect:
+ * deleting a line, pasting a key change, and each commit of the Key Change dialog. Each removes the
+ * stranded key change with the barline in front of it, and one Undo restores what the edit
+ * removed. Which key changes a move strands is unit-tested in {@code KeyChangeStrandingTest}.
  */
-class KeyMoveStrandsKeyChangeTest extends E2ETest {
-
-    private static final String FIXTURE = "redundant-key-changes";
-
-    private static final int MIDDLE_STAFF_LINE = 0;
-
-    private static final int SECOND_LINE = 1;
-
-    private static final int THIRD_LINE = 2;
-
-    private static final int SECOND_NOTE = 1;
-
-    /** The fifth element of lines 2 and 3, the first note after the line's key change. */
-    private static final int NOTE_AFTER_KEY_CHANGE = 4;
-
-    /** A barline and a key change. */
-    private static final int STRANDED_ELEMENT_COUNT = 2;
+class KeyMoveStrandsKeyChangeTest extends KeyChangeE2ETest {
 
     /** The two notes of a copied run that also holds a barline and a key change. */
     private static final int NOTES_IN_COPIED_RUN = 2;
@@ -131,6 +110,86 @@ class KeyMoveStrandsKeyChangeTest extends E2ETest {
             .hasSize(1);
     }
 
+    @Test
+    void testALineKeyThatStrandsItsKeyChangeRemovesItAndOneUndoRestoresIt() {
+        loadFixture(FIXTURE);
+
+        var secondLine = elementsOf(SECOND_LINE);
+        var lineKey = ownKeyOf(SECOND_LINE);
+        var strandedKey = keyAt(SECOND_LINE, MID_LINE_KEY_CHANGE);
+
+        var dialog = openOnHeader(SECOND_LINE);
+        choose(dialog, strandedKey);
+        pressOk(dialog);
+
+        var stranded = secondLine.size() - STRANDED_ELEMENT_COUNT;
+        assertThat(elementsOf(SECOND_LINE))
+            .as("the key change that restates the new line key goes with its barline")
+            .hasSize(stranded)
+            .noneMatch(element -> element.startsWith(KeyChangeElement.class.getSimpleName()))
+            .noneMatch(element -> element.equals(BarElement.class.getSimpleName()));
+        assertThat(ownKeyOf(SECOND_LINE)).as("the line takes the chosen key").isEqualTo(strandedKey);
+        assertThat(runningKeyOf(THIRD_LINE)).as("the next line still inherits it").isEqualTo(strandedKey);
+
+        undo();
+        assertThat(elementsOf(SECOND_LINE)).as("one Undo restores the key change and its barline").isEqualTo(secondLine);
+        assertThat(ownKeyOf(SECOND_LINE)).as("and the line key").isEqualTo(lineKey);
+        assertThat(canUndo()).as("the edit was one undo step").isFalse();
+
+        redo();
+        assertThat(elementsOf(SECOND_LINE)).as("Redo removes them again").hasSize(stranded);
+        assertThat(ownKeyOf(SECOND_LINE)).as("Redo sets the line key again").isEqualTo(strandedKey);
+    }
+
+    @Test
+    void testAKeyChangeToTheKeyInFrontOfItIsRemovedAndTheNextLineFollows() {
+        loadFixture(FIXTURE);
+
+        var secondLine = elementsOf(SECOND_LINE);
+        var keyInFront = Objects.requireNonNull(ownKeyOf(SECOND_LINE));
+
+        var dialog = openOnKeyChange(SECOND_LINE, MID_LINE_KEY_CHANGE);
+        choose(dialog, keyInFront);
+        pressOk(dialog);
+
+        assertThat(elementsOf(SECOND_LINE))
+            .as("the key change is removed with its barline rather than rewritten")
+            .hasSize(secondLine.size() - STRANDED_ELEMENT_COUNT)
+            .noneMatch(element -> element.startsWith(KeyChangeElement.class.getSimpleName()));
+        assertThat(runningKeyOf(THIRD_LINE)).as("the next line inherits the key in front").isEqualTo(keyInFront);
+    }
+
+    @Test
+    void testANewKeyChangeRemovesTheOneItStrandsFurtherAlongTheLine() {
+        loadFixture(FIXTURE);
+
+        var secondLineSize = elementsOf(SECOND_LINE).size();
+        var laterKey = keyAt(SECOND_LINE, MID_LINE_KEY_CHANGE);
+
+        var dialog = openAtNewPosition(SECOND_LINE, SECOND_NOTE);
+        choose(dialog, laterKey);
+        pressOk(dialog);
+
+        var secondLine = elementsOf(SECOND_LINE);
+        var keyChanges = secondLine.stream()
+            .filter(element -> element.startsWith(KeyChangeElement.class.getSimpleName()))
+            .toList();
+        assertThat(keyChanges)
+            .as("exactly one key change to that key stays on the line")
+            .containsExactly(describeKeyChange(laterKey));
+        assertThat(secondLine.get(secondLine.indexOf(keyChanges.getFirst()) - 1))
+            .as("the new key change lands with a barline of its own")
+            .isEqualTo(BarElement.class.getSimpleName());
+        assertThat(secondLine.indexOf(keyChanges.getFirst()))
+            .as("the key change that stays is the new one, behind the barline placed before the second note")
+            .isEqualTo(SECOND_NOTE + 1);
+        assertThat(secondLine)
+            .as("the stranded key change goes with its barline")
+            .hasSize(secondLineSize)
+            .filteredOn(element -> element.equals(BarElement.class.getSimpleName()))
+            .hasSize(1);
+    }
+
     /** Selects the run from one note to another on a line and copies it. */
     private void copyRun(int lineIndex, int firstElementIndex, int lastElementIndex) {
         enterSelectMode();
@@ -147,24 +206,12 @@ class KeyMoveStrandsKeyChangeTest extends E2ETest {
         performLayout(THIRD_LINE);
     }
 
+    private Key keyAt(int lineIndex, int elementIndex) {
+        return Objects.requireNonNull(GuiActionRunner.execute(
+            () -> ((KeyChangeElement) song().getLine(lineIndex).getElement(elementIndex)).getKey()));
+    }
+
     private int lineCount() {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLines().size()));
-    }
-
-    private Key runningKeyOf(int lineIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(lineIndex).getRunningKey()));
-    }
-
-    /** Each element of a line by its class, with the key of a key change. */
-    private List<String> elementsOf(int lineIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(lineIndex).getElements().stream()
-            .map(element -> element instanceof KeyChangeElement keyChange
-                ? describeKeyChange(keyChange.getKey())
-                : element.getClass().getSimpleName())
-            .toList()));
-    }
-
-    private static String describeKeyChange(Key key) {
-        return KeyChangeElement.class.getSimpleName() + " " + key;
     }
 }

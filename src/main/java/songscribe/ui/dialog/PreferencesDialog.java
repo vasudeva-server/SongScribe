@@ -29,7 +29,6 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -67,23 +66,22 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.binding.Transform;
 import songscribe.checks.TestName;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
 import songscribe.midi.MidiEventFactory;
 import songscribe.midi.MidiSequenceBuilder;
-import songscribe.binding.Transform;
-import songscribe.ui.binding.Controls;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
-
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.binding.Controls;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.TickSlider;
 import songscribe.ui.playback.MidiController;
@@ -102,6 +100,20 @@ import songscribe.util.UIUtils;
  */
 @TestName("preferences")
 public class PreferencesDialog extends BaseDialog {
+
+    public static final String LETTER_RADIO = "letter-radio";
+    public static final String A4_RADIO = "a4-radio";
+    public static final String INCHES_RADIO = "inches-radio";
+    public static final String CENTIMETERS_RADIO = "centimeters-radio";
+    public static final String DO_NOTHING_RADIO = "do-nothing-radio";
+    public static final String SHOW_FILE_CHOOSER_RADIO = "show-file-chooser-radio";
+    public static final String OPEN_MOST_RECENT_RADIO = "open-most-recent-radio";
+    public static final String PLAY_INSERTED_NOTE_CHECK = "play-inserted-note-check";
+    public static final String PLAY_SELECTED_NOTE_CHECK = "play-selected-note-check";
+    public static final String DURATION_SLIDER = "duration-slider";
+    public static final String VOLUME_SLIDER = "volume-slider";
+    public static final String TEMPO_SLIDER = "tempo-slider";
+    public static final String INSTRUMENT_LIST = "instrument-list";
 
     private static String[] instrumentStrings = new String[0];
     private static int[] instrumentPrograms = new int[0];
@@ -242,6 +254,14 @@ public class PreferencesDialog extends BaseDialog {
 
         @Override
         protected void initContents() {
+            letterRadio.setName(LETTER_RADIO);
+            a4Radio.setName(A4_RADIO);
+            inchesRadio.setName(INCHES_RADIO);
+            centimetersRadio.setName(CENTIMETERS_RADIO);
+            doNothingRadio.setName(DO_NOTHING_RADIO);
+            showFileChooserRadio.setName(SHOW_FILE_CHOOSER_RADIO);
+            openMostRecentRadio.setName(OPEN_MOST_RECENT_RADIO);
+
             add(createPageSizeAndUnitsRow());
             addSectionSeparator(this);
             add(createAppearanceSection());
@@ -399,6 +419,12 @@ public class PreferencesDialog extends BaseDialog {
 
         @Override
         protected void initContents() {
+            playInsertingNoteCheck.setName(PLAY_INSERTED_NOTE_CHECK);
+            playSelectedNoteCheck.setName(PLAY_SELECTED_NOTE_CHECK);
+            durationSlider.setName(DURATION_SLIDER);
+            volumeSlider.setName(VOLUME_SLIDER);
+            tempoSlider.setName(TEMPO_SLIDER);
+
             add(createFeedbackSection());
             addSectionSeparator(this);
             add(createPlaybackSection());
@@ -514,6 +540,7 @@ public class PreferencesDialog extends BaseDialog {
             panel.add(selectHintLabel, gc);
 
             ensureInstrumentsLoaded();
+            instrumentList.setName(INSTRUMENT_LIST);
             instrumentList.setListData(instrumentStrings);
             instrumentList.setVisibleRowCount(instrumentStrings.length);
             instrumentList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);

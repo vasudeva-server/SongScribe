@@ -37,6 +37,7 @@ import javax.swing.event.ListSelectionListener;
 import javax.swing.plaf.UIResource;
 
 import songscribe.ui.component.InputUtils;
+import songscribe.ui.dialog.FontDialog;
 
 public class SizePane extends JPanel {
 
@@ -108,6 +109,7 @@ public class SizePane extends JPanel {
     }
 
     private void initSizeList() {
+        sizeList.setName(FontDialog.SIZE_LIST);
         sizeList.setModel(sizeListModel);
         sizeList
             .getSelectionModel()

@@ -48,6 +48,8 @@ import songscribe.ui.component.MainFrame;
 @TestName("beat-change")
 public class BeatChangeDialog extends AttachmentDialog<BeatChange> {
 
+    public static final String DURATION_COMBO = "duration-combo";
+
     /**
      * What the controls start at when the element carries no beat change.
      */
@@ -61,6 +63,7 @@ public class BeatChangeDialog extends AttachmentDialog<BeatChange> {
         super(mainFrame, Strings.get(Strings.DIALOG_BEAT_CHANGE_TITLE), ops);
 
         var durationCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
+        durationCombo.setName(DURATION_COMBO);
         var beatCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
         duration = Controls.item(durationCombo);
         beat = Controls.item(beatCombo);

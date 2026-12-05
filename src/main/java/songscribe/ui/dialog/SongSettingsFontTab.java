@@ -29,12 +29,12 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 
 import songscribe.Strings;
+import songscribe.binding.ValueProperty;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
-import songscribe.binding.ValueProperty;
 import songscribe.ui.binding.Widgets;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
@@ -106,7 +106,16 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
             Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_LYRICS_TRANSLATION)
         );
         lyricsSection.add(FontSettingRow.create(
-            mainFrame, new FontSettingRow.Spec(lyricsFontLabel, FontKey.LYRICS, lyricsFont)
+            mainFrame,
+            new FontSettingRow.Spec(
+                lyricsFontLabel,
+                FontKey.LYRICS,
+                lyricsFont,
+                new FontSettingRow.ButtonNames(
+                    SongSettingsDialog.LYRICS_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.LYRICS_FONT_RESET_BUTTON
+                )
+            )
         ));
         BaseDialog.addLargeSeparator(lyricsSection);
         lyricsSection.add(SongSettingsLayout.createPreviewWrapper(lyricsFontPreview, previewPadding));
@@ -120,7 +129,15 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         );
         annotationSection.add(FontSettingRow.create(
             mainFrame,
-            new FontSettingRow.Spec(annotationFontLabel, FontKey.ANNOTATION, annotationFont)
+            new FontSettingRow.Spec(
+                annotationFontLabel,
+                FontKey.ANNOTATION,
+                annotationFont,
+                new FontSettingRow.ButtonNames(
+                    SongSettingsDialog.ANNOTATION_FONT_CHOOSE_BUTTON,
+                    SongSettingsDialog.ANNOTATION_FONT_RESET_BUTTON
+                )
+            )
         ));
         BaseDialog.addLargeSeparator(annotationSection);
         annotationSection.add(SongSettingsLayout.createPreviewWrapper(annotationFontPreview, previewPadding));

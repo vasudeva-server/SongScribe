@@ -75,6 +75,7 @@ import org.assertj.swing.finder.WindowFinder;
 import org.assertj.swing.fixture.AbstractContainerFixture;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.FrameFixture;
+import org.assertj.swing.fixture.JButtonFixture;
 import org.assertj.swing.fixture.JOptionPaneFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -105,6 +106,8 @@ import songscribe.ui.component.BasePopupButton;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.LineComponent;
+import songscribe.ui.dialog.BaseDialog;
+import songscribe.undo.UndoController;
 import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -149,6 +152,9 @@ public abstract class E2ETest {
     private static final int BEFORE_ELEMENT_X_VIEW_PX = 10;
 
     private static final int DIALOG_TIMEOUT_MS = 10_000;
+
+    /** The click count of a double-click. */
+    protected static final int DOUBLE_CLICK = 2;
 
     /** How far past the clef's left edge a click on a staff header lands. */
     private static final double INTO_CLEF_SS = 1.0;
@@ -990,15 +996,65 @@ public abstract class E2ETest {
         });
     }
 
-    /** Clicks the button labeled {@code text} in {@code window} and waits for what the click posts. */
-    protected void pressButton(AbstractContainerFixture<?, ?, ?> window, String text) {
-        window.button(new GenericTypeMatcher<JButton>(JButton.class) {
+    /** The button labeled {@code text} in {@code window}. */
+    protected static JButtonFixture button(AbstractContainerFixture<?, ?, ?> window, String text) {
+        return window.button(new GenericTypeMatcher<>(JButton.class) {
             @Override
             protected boolean isMatching(JButton candidate) {
                 return text.equals(candidate.getText());
             }
-        }).click();
+        });
+    }
 
+    /** Clicks the button labeled {@code text} in {@code window} and waits for what the click posts. */
+    protected void pressButton(AbstractContainerFixture<?, ?, ?> window, String text) {
+        button(window, text).click();
+
+        robot.waitForIdle();
+        pause();
+    }
+
+    protected static boolean canUndo() {
+        return Boolean.TRUE.equals(GuiActionRunner.execute(UndoController::canUndo));
+    }
+
+    protected static String undoLabel() {
+        return Objects.requireNonNull(GuiActionRunner.execute(UndoController::undoLabel));
+    }
+
+    /** The undo label of a step that records the operation {@code opKey} names. */
+    protected static String undoLabelOf(String opKey) {
+        return Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, Strings.get(opKey));
+    }
+
+    protected static String title() {
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> MainFrame.getInstance().getTitle()));
+    }
+
+    /**
+     * Asserts that the document has no undo step and shows {@code cleanTitle}, the title it had
+     * when it was clean.
+     */
+    protected static void assertUnmodified(String cleanTitle, String description) {
+        assertThat(canUndo()).as(description + ": no undo step").isFalse();
+        assertThat(title()).as(description + ": no unsaved-changes mark").isEqualTo(cleanTitle);
+    }
+
+    /**
+     * Asserts that the top undo step records {@code opKey} and the document is modified, then
+     * undoes it and asserts that it was the only step since {@code cleanTitle} showed.
+     */
+    protected void assertOneUndoStep(String opKey, String cleanTitle) {
+        assertThat(undoLabel()).as("the commit adds an undo step").isEqualTo(undoLabelOf(opKey));
+        assertThat(title()).as("the commit marks the document modified").isNotEqualTo(cleanTitle);
+
+        clickAction(Actions.UNDO_ACTION);
+        assertUnmodified(cleanTitle, "one Undo takes the commit back");
+    }
+
+    /** Clicks the row of a tabbed dialog's sidebar that shows the title of a tab. */
+    protected void selectTab(DialogFixture dialog, String titleKey) {
+        dialog.list(BaseDialog.TAB_LIST).clickItem(Strings.get(titleKey));
         robot.waitForIdle();
         pause();
     }
