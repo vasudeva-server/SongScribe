@@ -20,19 +20,14 @@
 
 package songscribe.e2e;
 
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JMenuItem;
-import javax.swing.MenuElement;
-import javax.swing.SwingUtilities;
+import java.util.Objects;
 import javax.swing.UIManager;
 
-import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
-import org.assertj.swing.finder.WindowFinder;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -42,24 +37,24 @@ import songscribe.Strings;
 import songscribe.lint.LintRule;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.SaveAction;
+import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.component.MainFrame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The path from an edit to the save confirmation: a real click inserts a note with no lyric, the
- * linter reports it, and the File menu's Save item then asks before it writes. "No"
- * writes nothing and leaves the window's current file as it was; "Yes" writes the file. The
+ * linter reports it, and Save, Save As and the close of the window then ask before they write.
+ * "No" writes nothing, leaves the window's current file as it was and keeps the Messages panel's
+ * rows; "Yes" writes the file. The
  * checks are unit-tested; which rule blocks what is a declaration in {@link LintRule}.
  */
-class SaveBlockedByLintTest extends E2ETest {
+class SaveBlockedByLintTest extends MessagesPanelE2ETest {
 
     private static final String UNTOUCHED_CONTENT = "the file Save must not write";
 
     /** What a written MusicXML file holds and {@link #UNTOUCHED_CONTENT} does not. */
     private static final String WRITTEN_FILE_MARKER = "score-partwise";
-
-    private static final int MIDDLE_STAFF_LINE = 0;
 
     @AfterAll
     void clearTheCurrentFile() {
@@ -87,6 +82,38 @@ class SaveBlockedByLintTest extends E2ETest {
 
         assertThat(Files.readString(file)).as("the file is written").contains(WRITTEN_FILE_MARKER);
         assertThat(song().isModified()).as("the song is saved").isFalse();
+    }
+
+    @Test
+    void testNoOnSaveSaveAsAndWindowCloseWritesNothingAndKeepsTheRows(@TempDir Path directory)
+        throws IOException {
+        var file = openAFileWithANoteWithNoLyric(directory);
+        var rows = rowCount();
+        var no = UIManager.getString("OptionPane.noButtonText");
+
+        saveThroughTheMenuAnswering(no);
+        assertThat(rowCount()).as("No on Save keeps the rows").isEqualTo(rows);
+
+        var saveAsItem = GuiActionRunner.execute(
+            () -> findMenuItem(null, item -> item.getAction() instanceof SaveAsAction));
+        assertThat(saveAsItem).as("the File menu has a Save As item").isNotNull();
+        var saveAsAlert = awaitAlert(saveAsItem::doClick);
+        saveAsAlert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
+        pressButton(saveAsAlert, Objects.requireNonNull(no));
+        assertThat(rowCount()).as("No on Save As keeps the rows").isEqualTo(rows);
+
+        // "Don't Save" here quits the process; "Save" leads to the lint confirmation, and its "No"
+        // cancels the quit.
+        var frame = MainFrame.getInstance();
+        var saveChanges = awaitAlert(() -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
+        saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        pressButton(saveChanges, Strings.get(Strings.BUTTON_SAVE));
+        var closeAlert = awaitAlert();
+        closeAlert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
+        pressButton(closeAlert, Objects.requireNonNull(no));
+        assertThat(rowCount()).as("No on the close keeps the rows").isEqualTo(rows);
+
+        assertThat(Files.readString(file)).as("no answer writes the file").isEqualTo(UNTOUCHED_CONTENT);
     }
 
     /**

@@ -52,7 +52,7 @@ public final class Fixtures {
      * everything else goes through {@link #load}.
      */
     public static File legacyFile(String fixtureName) throws URISyntaxException {
-        var file = file(fixtureName, LEGACY_EXTENSION);
+        var file = resource(fixtureName, LEGACY_EXTENSION);
 
         if (file == null) {
             throw new IllegalArgumentException("Fixture not found: " + fixtureName);
@@ -67,22 +67,31 @@ public final class Fixtures {
     }
 
     /**
-     * Reads a fixture with the document fonts and the change report its load produced. A MusicXML
-     * fixture wins over a legacy one of the same name, so a new fixture is written in the current
-     * storage format and read back through the current reader.
+     * The file of a fixture. A MusicXML fixture wins over a legacy one of the same name, so a new
+     * fixture is written in the current storage format and read back through the current reader.
+     */
+    public static File file(String fixtureName) throws URISyntaxException {
+        var musicXmlFile = resource(fixtureName, MUSICXML_EXTENSION);
+
+        return musicXmlFile != null ? musicXmlFile : legacyFile(fixtureName);
+    }
+
+    /**
+     * Reads the {@linkplain #file file} of a fixture with the document fonts and the change report
+     * its load produced.
      */
     public static SongLoadResult.Success load(String fixtureName) throws URISyntaxException {
-        var musicXmlFile = file(fixtureName, MUSICXML_EXTENSION);
+        var file = file(fixtureName);
 
-        if (musicXmlFile != null) {
+        if (file.getName().endsWith(MUSICXML_EXTENSION)) {
             try {
-                return MusicXmlReader.read(musicXmlFile);
+                return MusicXmlReader.read(file);
             } catch (IOException | SAXException | StrandedKeyChangeException e) {
                 throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);
             }
         }
 
-        var result = SongLoader.load(legacyFile(fixtureName));
+        var result = SongLoader.load(file);
 
         if (result instanceof SongLoadResult.Success success) {
             return success;
@@ -92,7 +101,7 @@ public final class Fixtures {
     }
 
     /** Null when no fixture of that name has that extension. */
-    private static @Nullable File file(String fixtureName, String extension) throws URISyntaxException {
+    private static @Nullable File resource(String fixtureName, String extension) throws URISyntaxException {
         var url = Fixtures.class.getClassLoader().getResource("fixtures/" + fixtureName + extension);
 
         if (url == null) {

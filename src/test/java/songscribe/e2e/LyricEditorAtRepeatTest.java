@@ -21,7 +21,6 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -34,7 +33,6 @@ import org.mockito.Mockito;
 import songscribe.dom.ElementType;
 import songscribe.dom.LyricNotes;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.ElementTypeAction;
 import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -104,20 +102,13 @@ class LyricEditorAtRepeatTest extends LyricEditorE2ETest {
         resetSong();
         buildNotes(LINE, Actions.QUARTER_NOTE_ACTION,
             MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-        selectDuration(leftRightRepeatAction());
+        selectDuration(actionFor(Actions.REPEAT_ACTIONS, ElementType.REPEAT_LEFT_RIGHT));
         clickAt(insertionPointBefore(LINE, REPEAT, MIDDLE_STAFF_LINE));
         performLayout(LINE);
 
         assertThat(GuiActionRunner.execute(() -> song().getLine(LINE).getElement(REPEAT).getType()))
             .as("the repeat stands between the two pairs of notes")
             .isEqualTo(ElementType.REPEAT_LEFT_RIGHT);
-    }
-
-    private static ElementTypeAction leftRightRepeatAction() {
-        return Arrays.stream(Actions.REPEAT_ACTIONS)
-            .filter(action -> action.getType() == ElementType.REPEAT_LEFT_RIGHT)
-            .findFirst()
-            .orElseThrow();
     }
 
     private List<List<String>> songNotation() {

@@ -39,11 +39,13 @@ import java.awt.event.WindowEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
+import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -55,6 +57,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JWindow;
+import javax.swing.KeyStroke;
 import javax.swing.MenuElement;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -84,18 +87,19 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.TestWatcher;
 
-import songscribe.SongScribe;
 import songscribe.Fixtures;
+import songscribe.SongScribe;
+import songscribe.Strings;
 import songscribe.checks.TestNames;
 import songscribe.dom.ChangeReport;
+import songscribe.dom.ElementType;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.engraving.Staff;
 import songscribe.font.DocumentFonts;
-import songscribe.layout.PageModel;
-import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BasePopupButton;
 import songscribe.ui.component.MainFrame;
@@ -389,6 +393,17 @@ public abstract class E2ETest {
         }
     }
 
+    /** Selects the note with a click in select mode. */
+    protected void selectNote(int lineIndex, int elementIndex) {
+        enterSelectMode();
+        clickAt(noteScreenPosition(lineIndex, elementIndex));
+    }
+
+    protected void addLineAtEnd() {
+        var label = Strings.get(Strings.MENU_SONG_LINE_AT_END);
+        clickMenuItem("the item that adds a line at the end", item -> label.equals(item.getText()));
+    }
+
     /**
      * Clicks the toolbar button for a duration action (e.g. quarter note, eighth note).
      */
@@ -532,29 +547,46 @@ public abstract class E2ETest {
      */
     protected Point noteScreenPosition(int lineIndex, int noteIndex) {
         var result = GuiActionRunner.execute(() -> {
-            var lc = scoreView().getLineComponent(lineIndex);
-            assertThat(lc).isNotNull();
-            var line = lc.getLine();
-            var note = line.getElement(noteIndex);
-
-            var layoutResult = lc.getLayoutResult();
+            var lineComponent = scoreView().getLineComponent(lineIndex);
+            assertThat(lineComponent).isNotNull();
+            var layoutResult = lineComponent.getLayoutResult();
             assertThat(layoutResult).isNotNull();
 
-            var hitRect = layoutResult.elementHitRectSs(note);
-
-            // The hit rect is in layout space, whose Y origin is the staff midline; a click
-            // position is relative to the top of the component, so put the origin back.
-            var centerYSs = hitRect.y + (hitRect.height / 2) + lc.getMiddleLineYSs();
-
-            var locationOnScreen = lc.getLocationOnScreen();
-            return new Point(
-                locationOnScreen.x + positionViewPx(hitRect.x + hitRect.width / 2),
-                locationOnScreen.y + positionViewPx(centerYSs)
-            );
+            return layoutCenterOnScreen(lineComponent, layoutResult.elementHitRectSs(lineComponent.getLine().getElement(noteIndex)));
         });
         assertThat(result).isNotNull();
 
         return result;
+    }
+
+    /**
+     * Converts a rectangle of a line's layout to the line component's own pixels. Call it on the
+     * event thread.
+     *
+     * @param rectSs a rectangle in the layout's line-local, midline-relative staff spaces, as
+     *     {@link songscribe.layout.LayoutResult#elementHitRectSs} answers one
+     */
+    protected Rectangle layoutRectInLine(LineComponent lineComponent, Rectangle2D rectSs) {
+        // The layout's Y origin is the staff midline; the component's is its top edge.
+        var leftPx = positionViewPx(rectSs.getMinX());
+        var topPx = positionViewPx(rectSs.getMinY() + lineComponent.getMiddleLineYSs());
+        var rightPx = positionViewPx(rectSs.getMaxX());
+        var bottomPx = positionViewPx(rectSs.getMaxY() + lineComponent.getMiddleLineYSs());
+
+        return new Rectangle(leftPx, topPx, rightPx - leftPx, bottomPx - topPx);
+    }
+
+    /**
+     * The screen point at the center of a rectangle of a line's layout, where a robot click or
+     * hover lands on what the rectangle bounds. Call it on the event thread.
+     *
+     * @param rectSs as {@link #layoutRectInLine} takes it
+     */
+    protected Point layoutCenterOnScreen(LineComponent lineComponent, Rectangle2D rectSs) {
+        var rect = layoutRectInLine(lineComponent, rectSs);
+        var locationOnScreen = lineComponent.getLocationOnScreen();
+
+        return new Point(locationOnScreen.x + (int) rect.getCenterX(), locationOnScreen.y + (int) rect.getCenterY());
     }
 
     /**
@@ -699,6 +731,16 @@ public abstract class E2ETest {
     }
 
     /**
+     * Clicks at an absolute screen position with the menu shortcut key (Command on macOS) held.
+     * <p>
+     * Uses synthetic events because the robot does not reliably carry
+     * keyboard modifiers on synthesized click events.
+     */
+    protected void menuShortcutClickAt(Point screenPoint) {
+        dispatchSyntheticClick(screenPoint, UIUtils.MENU_SHORTCUT_MASK);
+    }
+
+    /**
      * Alt-clicks at an absolute screen position.
      * <p>
      * Uses synthetic events because the robot does not reliably carry
@@ -805,6 +847,22 @@ public abstract class E2ETest {
                 keyCode, KeyEvent.CHAR_UNDEFINED));
         });
         pause();
+    }
+
+    /** Presses the keyboard shortcut of {@code action}, as {@link #pressKey} presses a key. */
+    protected void pressShortcut(UIAction action) {
+        var keyStroke = (KeyStroke) action.getValue(Action.ACCELERATOR_KEY);
+        assertThat(keyStroke).as(action.getName() + " has a keyboard shortcut").isNotNull();
+
+        pressKey(keyStroke.getKeyCode(), keyStroke.getModifiers());
+    }
+
+    /** The action in {@code actions} that inserts an element of {@code type}. */
+    protected static ElementTypeAction actionFor(ElementTypeAction[] actions, ElementType type) {
+        return Arrays.stream(actions)
+            .filter(action -> action.getType() == type)
+            .findFirst()
+            .orElseThrow();
     }
 
     /**

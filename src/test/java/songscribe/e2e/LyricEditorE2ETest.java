@@ -27,7 +27,6 @@ import java.util.Objects;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.LyricNotes;
 import songscribe.layout.LayoutResult;
@@ -46,17 +45,6 @@ abstract class LyricEditorE2ETest extends E2ETest {
     protected static final int MIDDLE_STAFF_LINE = 0;
 
     protected static final String SYLLABLE = "la";
-
-    protected void addLineAtEnd() {
-        var label = Strings.get(Strings.MENU_SONG_LINE_AT_END);
-        clickMenuItem("the item that adds a line at the end", item -> label.equals(item.getText()));
-    }
-
-    /** Selects the note with a click in select mode. */
-    protected void selectNote(int lineIndex, int elementIndex) {
-        enterSelectMode();
-        clickAt(noteScreenPosition(lineIndex, elementIndex));
-    }
 
     /** Selects the note with a click and opens the editor on it through Edit Lyric. */
     protected void openLyricEditorOn(int lineIndex, int elementIndex) {
