@@ -61,12 +61,17 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
     void testALongSyllableOnALinesLastNoteClosesTheLineUpSoAHyphenShowsInsideTheStaff() {
         loadFixture(LONG_LAST_SYLLABLE_FIXTURE);
         var lastNote = Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(LINE).elementCount() - 1));
+        var lastNoteXSsBefore = elementXSs(LINE, lastNote);
 
         openLyricEditorOn(LINE, lastNote);
         type(LONG_SYLLABLE);
         typeExpectingNoAlert('-');
         assertEditorOn(NEXT_LINE, 0, "the hyphen fits, so the editor moves on to the next line's first note");
         closeEditor();
+
+        assertThat(elementXSs(LINE, lastNote))
+            .as("the line closes up: the last note moves left to make room for the syllable and its hyphen")
+            .isLessThan(lastNoteXSsBefore);
 
         var layout = freshLayoutOf(LINE);
         var lineWidthSs = Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLineWidthSs().value()));
@@ -108,6 +113,17 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
         assertEditorOn(LINE, LAST_OF_TWO, "the editor stays open on the note");
         assertThat(notationOf(LINE)).as("the refused syllable leaves the line's lyrics as they were").isEqualTo(before);
         closeEditor();
+    }
+
+    /**
+     * The element's x in a fresh layout of its line. The element is read again on each call,
+     * because a lyric edit can replace it.
+     */
+    private double elementXSs(int lineIndex, int elementIndex) {
+        var layout = freshLayoutOf(lineIndex);
+
+        return Objects.requireNonNull(GuiActionRunner.execute(() ->
+            layout.requireElementColumn(song().getLine(lineIndex).getElement(elementIndex)).getXSs()));
     }
 
     /**

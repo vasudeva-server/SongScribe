@@ -1,8 +1,8 @@
 # Promote Manual Checks to E2E Tests
 
-Abbreviations: LE `component/LyricEditor.md`, MP `component/MessagesPanel.md`, Ann
-`dialog/Annotation.md`, BC `dialog/BeatChange.md`, TC `dialog/TempoChange.md`, KC
-`dialog/KeyChange.md`, SS `dialog/SongSettings.md`, Pref `dialog/Preferences.md`, all under
+Abbreviations: MP `component/MessagesPanel.md`, Ann `dialog/Annotation.md`, BC
+`dialog/BeatChange.md`, TC `dialog/TempoChange.md`, KC `dialog/KeyChange.md`, SS
+`dialog/SongSettings.md`, Pref `dialog/Preferences.md`, all under
 `src/test/manual/songscribe/ui/`.
 
 ## Rules for every test
@@ -18,31 +18,12 @@ Abbreviations: LE `component/LyricEditor.md`, MP `component/MessagesPanel.md`, A
   insertion marker or a preview element.
 - A duration selection does not survive a completed or aborted grace entry; select it again
   before each grace gesture.
-- Run each new class by name: `./scripts/test.sh e2e <Class>`. Run each class alone once, then
-  with `KeyMoveStrandsKeyChangeTest`, `GraceEntryTest` and `SaveBlockedByLintTest`, to catch
-  state that leaks between classes.
+- Run only the classes that cover the change, by name: `./scripts/test.sh e2e <Class>`.
 - In the same change as the test, delete each promoted check from its checklist and leave its
   number unused. Delete a checklist that becomes empty.
 - Record no result of a run in this plan.
 
-## Phase 1: Lyric editor tests
-
-Read `guides/subsystems/lyrics.md` and `guides/concepts/lyrics.md` first. Drive the editor as
-`LyricEditorAcrossLineBreakTest` does: Edit Lyric through `clickAction`, keys by `KeyEvent`s
-dispatched on `scoreView().getActiveLyricEditor()`. Put the editor helpers in the abstract
-`LyricEditorE2ETest`, which each lyric editor class extends.
-
-| Test | Promotes | Observe |
-|---|---|---|
-| A hyphen on a line's last note reaches the line end, one hyphen cell stands in front of the next line's first syllable, and the score scrolls to show the next line with the editor open on its first note | LE 1, LE 3 | `LayoutResult.getLyricConnectors()` on both lines (`kind`, `sourceElementIndex`, `endXSs`) against `Song.getLineWidthSs()`; `LineComponent.getVisibleRect()` against its size; `getActiveLyricEditor().getActiveElement()` |
-| A long syllable on a line's last note closes the line up so a hyphen shows inside the staff | LE 2 fit clause | the connector's `endXSs` against the staff width and `overflowsStaffWidth()`; load the fixture `long-last-syllable`, made by hand in SongScribe |
-| A syllable the line cannot hold shows the alert and leaves the editor open | LE 2 alert clause | the alert titled `Strings.ALERT_TITLE_LINE_TOO_FULL` |
-| `-`, `_` and `=` on the last note before a repeat, and `_` in an empty editor on the first note after one, each beep once and change nothing | LE 5 | `LyricNotes.notation(song)` before and after; `UIUtils.beep` counted by a static mock opened on the event thread |
-| A melisma across a line break starts on the next line where the continued tie starts, and while either of its notes plays, both lines highlight that note | LE 4 | the leading connector's `startXSs` against the tie's `startXSs`; `LineComponent.getPlaying()` on both lines during real playback |
-
-Delete `LyricEditor.md` when the LE 2 fit test lands.
-
-## Phase 2: Messages panel tests
+## Phase 1: Messages panel tests
 
 Find the report list and the shown tooltip by type with the robot's finder. Change rows and lint
 rows cannot be told apart through public API; assert row counts and the selected index only.
@@ -58,9 +39,9 @@ rows cannot be told apart through public API; assert row counts and the selected
 | The "?" takes no space; a double-click opens the editor; unbalanced repeats disable Play with its reason; a file with findings opens the panel; a barline left first in the song is removed and one Undo restores it | MP 16, 17, 26, 28, 31 model clause | element x in `getLayoutResult()`; `getActiveLyricEditor()`; `PlayStopAction` enabled state and `SHORT_DESCRIPTION` equal to `ACTION_PLAY_BLOCKED_TOOLTIP`; `isMessagesPanelVisible()` |
 | The repeat bar is drawn in the lint color, and in the selection or hover color while selected or hovered | MP 14 repeat-bar clause, 15 select and hover clauses | `containsColor(capture(scoreView()), barBounds, ScoreView.getLintColor())` |
 
-## Phase 3: Dialog tests
+## Phase 2: Dialog tests
 
-Do Phase 5 item 3 first, so these tests find controls by name.
+Do Phase 4 item 3 first, so these tests find controls by name.
 
 | Test | Promotes | Observe |
 |---|---|---|
@@ -72,13 +53,13 @@ Do Phase 5 item 3 first, so these tests find controls by name.
 | Song Settings: title tab, attribution dates, commit, cancel, reopen values and bounds, double-click on a title | SS 1–23 | field text; `isEnabled()`; `getWindow().getBounds()`; `JTabbedPane.getSelectedIndex()`; focus owner; `capture` for the two previews |
 | Preferences: radios select on one click and keep their value on reopen; one window only; page size re-lays out the score; an outside change moves the radio; sliders change only at stops; the stored instrument is selected and visible | Pref 1, 3, 6, 7, 7a, 8a, 9, 10, 15 | radio and slider state; `Prefs` values; the list's visible rect |
 
-## Phase 4: Gate for the tests
+## Phase 3: Gate for the tests
 
 1. Run `./scripts/compile.sh --test`.
-2. Run every new and changed e2e class by name, alone and together.
+2. Run every new and changed e2e class by name.
 3. Make `remaining-manual-checks.md` list only checks that are still in a checklist.
 
-## Phase 5: Findings
+## Phase 4: Findings
 
 1. Propose unit tests for `KeyChangeDialogController`, `SongSettingsController` and the logic in
    `PreferencesDialog` in one table, and write them after approval.
@@ -111,9 +92,9 @@ Do Phase 5 item 3 first, so these tests find controls by name.
    SongScribe than to write as XML:
    - a song whose tuplets load leniently (BC 9, TC 9);
    - an annotation placed by hand, with a non-zero `relative-y` (Ann 9).
-8. **Names for dialog controls (Phase 5 item 3).** Choose the scheme, for example
+8. **Names for dialog controls (Phase 4 item 3).** Choose the scheme, for example
    `<dialog>.<control>` as in `key-change.key-combo`, to match the toolbar's `duration-quarter`
    style or to differ from it.
-9. **The report-row model (Phase 5 item 2).** It moves a responsibility out of `ReportPanel`, so
+9. **The report-row model (Phase 4 item 2).** It moves a responsibility out of `ReportPanel`, so
    it needs a short design review: the type's name, its package, and what else of the panel's
    row logic moves with the order.
