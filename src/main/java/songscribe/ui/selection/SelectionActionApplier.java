@@ -34,6 +34,7 @@ import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.ui.FitRefusals;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ScoreView;
@@ -108,16 +109,13 @@ public final class SelectionActionApplier {
 
     private static void refuse(Plan plan, ScoreView score) {
         switch (plan.refusal()) {
-            case INSERTION -> OptionDialogs.showErrorMessage(
-                score,
-                Strings.ALERT_TITLE_INSERT_ERROR,
-                Strings.ERROR_LINE_FULL_ELEMENT,
-                plan.changes().getFirst().standIn().getType().kind().label()
+            case INSERTION -> FitRefusals.tellElementDoesNotFit(
+                score, plan.changes().getFirst().standIn().getType().kind()
             );
             case REMOVAL -> OptionDialogs.showErrorMessage(
                 score,
                 Strings.ALERT_TITLE_LINE_TOO_FULL,
-                Strings.ERROR_LINE_FULL_REMOVAL
+                new LocalizedMessage(Strings.ERROR_LINE_FULL_REMOVAL)
             );
         }
     }

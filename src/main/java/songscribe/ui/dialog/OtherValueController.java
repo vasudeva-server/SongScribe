@@ -20,7 +20,7 @@
 package songscribe.ui.dialog;
 
 import songscribe.Strings;
-import songscribe.ui.component.MainFrame;
+import songscribe.ui.LocalizedMessage;
 
 /**
  * The controller behind {@link OtherValueDialog}. Writes one {@link OtherValueComboBox} and

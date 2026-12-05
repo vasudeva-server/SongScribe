@@ -36,6 +36,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.layout.KeyEditFitCalculator;
 import songscribe.message.mutation.ElementField;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
 /**

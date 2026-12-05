@@ -63,9 +63,7 @@ class GraceNoteSamePitchHostTest extends E2ETest {
 
         clickAt(insertionPoint(0, MIDDLE_STAFF_LINE));
 
-        var dialog = awaitDialog(Strings.get(Strings.ALERT_TITLE_GRACE_NOTE_ERROR));
-
-        var optionPane = dialog.optionPane();
+        var optionPane = awaitAlert();
         optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_SAME_PITCH));
         optionPane.okButton().click();
 

@@ -81,6 +81,7 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.undo.OpNames;
@@ -850,7 +851,7 @@ public final class LyricEditor extends MyJTextField {
         showingLyricFitAlert = true;
 
         try {
-            OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_LINE_TOO_FULL, Strings.ERROR_LINE_FULL_LYRIC);
+            OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_LINE_TOO_FULL, new LocalizedMessage(Strings.ERROR_LINE_FULL_LYRIC));
         } finally {
             showingLyricFitAlert = false;
         }

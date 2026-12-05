@@ -17,9 +17,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.ui.dialog;
+package songscribe.ui;
 
 import java.util.List;
+
+import songscribe.Strings;
 
 /**
  * A user-facing string named but not resolved: a {@link songscribe.Strings} key together with
@@ -49,5 +51,27 @@ public record LocalizedMessage(String key, List<Object> args) {
      */
     public LocalizedMessage(String key) {
         this(key, List.of());
+    }
+
+    /**
+     * @param key  a {@link songscribe.Strings} constant, never a raw string literal
+     * @param args the pattern arguments, in the order {@code key}'s pattern indexes them
+     */
+    public static LocalizedMessage of(String key, Object... args) {
+        return new LocalizedMessage(key, List.of(args));
+    }
+
+    public String resolve() {
+        if (args.isEmpty()) {
+            return Strings.get(key);
+        }
+
+        // A nested message carries no arguments of its own, so one level is the whole of it.
+        var resolvedArgs = args
+            .stream()
+            .map(arg -> arg instanceof LocalizedMessage nested ? Strings.get(nested.key()) : arg)
+            .toArray();
+
+        return Strings.get(key, resolvedArgs);
     }
 }

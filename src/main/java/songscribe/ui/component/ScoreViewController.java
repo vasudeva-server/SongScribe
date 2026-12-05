@@ -106,6 +106,7 @@ import songscribe.ui.MusicEditOperations;
 import songscribe.ui.playback.PlaybackState;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
 import songscribe.ui.FitRefusals;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.SlideOperations;
 import songscribe.ui.action.Actions;
@@ -1063,7 +1064,7 @@ public final class ScoreViewController {
     private static boolean confirmRemoveLeadingBreathMark() {
         var choice = new OptionDialogs.Choice(
             Strings.CONFIRM_TITLE_PASTE,
-            Strings.CONFIRM_PASTE_LEADING_BREATH_MARK,
+            new LocalizedMessage(Strings.CONFIRM_PASTE_LEADING_BREATH_MARK),
             OptionDialogs.MessageType.WARNING,
             List.of(Strings.get(Strings.BUTTON_REMOVE_AND_PASTE), Strings.get(Strings.BUTTON_CANCEL)),
             REMOVE_AND_PASTE_OPTION
@@ -1168,7 +1169,7 @@ public final class ScoreViewController {
         if (leadsWithBreathMark && !line.canLeadRunAt(insertIndex)) {
             if (instantiated.elements().size() == 1) {
                 OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_PASTE, Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE);
+                    null, Strings.ALERT_TITLE_PASTE, new LocalizedMessage(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
                 return FragmentInsertOutcome.DECLINED_BY_ALERT;
             }
 
@@ -1188,7 +1189,7 @@ public final class ScoreViewController {
 
         if (!line.canTrailRunAt(insertIndex, clones.getLast().getType())) {
             OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_PASTE, Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK);
+                null, Strings.ALERT_TITLE_PASTE, new LocalizedMessage(Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK));
             return FragmentInsertOutcome.DECLINED_BY_ALERT;
         }
 
@@ -1215,7 +1216,7 @@ public final class ScoreViewController {
         var committed = FitRefusals.accepts(
             verdict, null,
             () -> OptionDialogs.showErrorMessage(
-                null, Strings.ALERT_TITLE_INSERT_ERROR, Strings.ERROR_LINE_FULL_PASTE));
+                null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(Strings.ERROR_LINE_FULL_PASTE)));
 
         if (!committed) {
             return FragmentInsertOutcome.LINE_FULL;

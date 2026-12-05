@@ -44,6 +44,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.lifecycle.Shutdown;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
 @SuppressWarnings("StaticNonFinalField")
@@ -99,11 +100,7 @@ public final class MidiController {
         var soundbank = loadBundledSoundbank();
 
         if (soundbank == null) {
-            MainFrame.enqueueStartupError(new MainFrame.StartupError(
-                Strings.ALERT_TITLE_SOUND,
-                Strings.get(Strings.ALERT_SOUND_MISSING),
-                true
-            ));
+            MainFrame.enqueueStartupError(new MainFrame.StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
             return;
         }
 
@@ -121,10 +118,9 @@ public final class MidiController {
             Shutdown.registerJVMTask("midi", MidiController::closeMidi);
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
-            MainFrame.enqueueStartupError(new MainFrame.StartupError(
+            MainFrame.enqueueStartupError(new MainFrame.StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
-                Strings.ALERT_SOUND_INIT_FAILED,
-                false
+                new LocalizedMessage(Strings.ALERT_SOUND_INIT_FAILED)
             ));
         }
     }

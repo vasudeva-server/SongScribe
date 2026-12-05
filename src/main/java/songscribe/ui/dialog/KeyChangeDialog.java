@@ -22,6 +22,7 @@ package songscribe.ui.dialog;
 import javax.swing.JComboBox;
 
 import songscribe.Strings;
+import songscribe.checks.TestName;
 import songscribe.dom.Key;
 import songscribe.ui.KeyCellRenderer;
 import songscribe.ui.binding.Controls;
@@ -43,6 +44,7 @@ import songscribe.util.UIUtils;
  * <p>There is no entry meaning "inherit the previous line's key": {@link songscribe.dom.Line#setKey}
  * normalizes a key equal to the inherited one back to inheritance on its own.
  */
+@TestName("key-change")
 public class KeyChangeDialog extends StandardDialog<Key, Key> {
 
     private final Property<Key> selectedKey;

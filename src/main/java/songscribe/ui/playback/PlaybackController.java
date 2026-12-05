@@ -41,6 +41,7 @@ import songscribe.midi.MidiSequenceBuilder;
 import songscribe.midi.PlaybackSettings;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -373,7 +374,7 @@ public final class PlaybackController {
             OptionDialogs.showErrorMessage(
                 null,
                 Strings.ALERT_TITLE_PLAYBACK_ERROR,
-                Strings.ERROR_PLAYBACK_UNEXPECTED
+                new LocalizedMessage(Strings.ERROR_PLAYBACK_UNEXPECTED)
             );
         }
     }

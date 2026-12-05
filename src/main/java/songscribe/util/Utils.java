@@ -30,6 +30,7 @@ import javax.swing.KeyStroke;
 import com.formdev.flatlaf.util.SystemInfo;
 
 import songscribe.Strings;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 
 public final class Utils {
@@ -83,7 +84,7 @@ public final class Utils {
         void perform(DesktopUtils desktop) throws Exception;
     }
 
-    public static void withDesktop(DesktopOperation operation, String title, String message) {
+    public static void withDesktop(DesktopOperation operation, String titleKey, LocalizedMessage message) {
         if (!DesktopUtils.isDesktopSupported()) {
             return;
         }
@@ -97,7 +98,7 @@ public final class Utils {
         try {
             operation.perform(desktop);
         } catch (Exception e) {
-            OptionDialogs.showErrorMessage(null, title, message);
+            OptionDialogs.showErrorMessage(null, titleKey, message);
         }
     }
 
@@ -105,7 +106,7 @@ public final class Utils {
         withDesktop(
             desktop -> desktop.browse(new URI(webPage)),
             Strings.ALERT_TITLE_BROWSER_ERROR,
-            Strings.ERROR_WEBPAGE_OPEN
+            new LocalizedMessage(Strings.ERROR_WEBPAGE_OPEN)
         );
     }
 
@@ -113,7 +114,7 @@ public final class Utils {
         withDesktop(
             desktop -> desktop.mail(new URI("mailto", email, null)),
             Strings.ALERT_TITLE_EMAIL_ERROR,
-            Strings.ERROR_EMAIL_OPEN
+            new LocalizedMessage(Strings.ERROR_EMAIL_OPEN)
         );
     }
 

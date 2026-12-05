@@ -44,10 +44,10 @@ import songscribe.util.UIUtils;
  * route through this class, which handles suppression in headless and
  * test contexts.
  *
- * <p><strong>Titles and messages are {@code Strings} keys, not text.</strong> A key is a
- * {@code String}, so passing literal text compiles and then fails to resolve. The two
- * exceptions take already-resolved text: the {@code WithString} error variant, and the button
- * labels of the multi-option dialog.
+ * <p><strong>A title is a {@code Strings} key, not text.</strong> A key is a {@code String},
+ * so passing literal text compiles and then fails to resolve. The two exceptions take
+ * already-resolved text: the fatal error message, and the button labels of the multi-option
+ * dialog.
  *
  * <p>A dismissed confirm window answers {@link Answer#CANCEL} where the dialog offered Cancel,
  * and {@link Answer#NO} otherwise.
@@ -59,6 +59,8 @@ import songscribe.util.UIUtils;
 public final class OptionDialogs {
 
     private static final Logger LOG = LoggerFactory.getLogger(OptionDialogs.class);
+
+    private static final String FATAL_ERROR_TITLE = "Fatal Error";
 
     // Extra width added to each JOptionPane message label so FlatLaf's fractional/LCD
     // glyph ink, which extends past the integer advance width, is never clipped.
@@ -72,50 +74,33 @@ public final class OptionDialogs {
         suppressDialogs = suppress;
     }
 
-    public static void showInfoMessage(
-        @Nullable Component parent,
-        String titleKey,
-        String messageKey,
-        Object... messageArgs
-    ) {
+    public static void showInfoMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
         showMessageDialog(
-            parent, Strings.get(titleKey), resolveMessage(messageKey, messageArgs),
-            MessageType.INFORMATION, LOG::trace, false
+            parent, Strings.get(titleKey), message.resolve(), MessageType.INFORMATION, LOG::trace, false
         );
     }
 
-    public static void showErrorMessage(
-        @Nullable Component parent,
-        String titleKey,
-        String messageKey,
-        Object... messageArgs
-    ) {
-        showErrorMessageWithString(parent, Strings.get(titleKey), resolveMessage(messageKey, messageArgs));
+    public static void showErrorMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
+        showMessageDialog(parent, Strings.get(titleKey), message.resolve(), MessageType.ERROR, LOG::error, true);
     }
 
-    public static void showErrorMessageWithString(
-        @Nullable Component parent,
-        String title,
-        String message
-    ) {
-        showMessageDialog(parent, title, message, MessageType.ERROR, LOG::error, true);
+    /**
+     * Takes resolved text and resolves nothing itself, because a fatal error can be that the
+     * string resources are missing.
+     */
+    public static void showFatalErrorMessage(String message) {
+        showMessageDialog(null, FATAL_ERROR_TITLE, message, MessageType.ERROR, LOG::error, true);
     }
 
-    public static void showWarningMessage(
-        @Nullable Component parent,
-        String titleKey,
-        String messageKey,
-        Object... messageArgs
-    ) {
+    public static void showWarningMessage(@Nullable Component parent, String titleKey, LocalizedMessage message) {
         showMessageDialog(
-            parent, Strings.get(titleKey), resolveMessage(messageKey, messageArgs),
-            MessageType.WARNING, LOG::warn, false
+            parent, Strings.get(titleKey), message.resolve(), MessageType.WARNING, LOG::warn, false
         );
     }
 
     public static Answer showConfirmDialog(@Nullable Component parent, Confirm confirm) {
         var title = Strings.get(confirm.titleKey());
-        var message = resolveMessage(confirm.messageKey(), confirm.messageArgs());
+        var message = confirm.message().resolve();
         LOG.trace(message);
 
         if (isSuppressed()) {
@@ -137,19 +122,19 @@ public final class OptionDialogs {
     public static @Nullable String showInputDialog(
         @Nullable Component parent,
         String titleKey,
-        String messageKey
+        LocalizedMessage message
     ) {
-        return showInputDialog(parent, titleKey, messageKey, null);
+        return showInputDialog(parent, titleKey, message, null);
     }
 
     public static @Nullable String showInputDialog(
         @Nullable Component parent,
         String titleKey,
-        String messageKey,
+        LocalizedMessage prompt,
         @Nullable String suppressedDefault
     ) {
         var title = Strings.get(titleKey);
-        var message = Strings.get(messageKey);
+        var message = prompt.resolve();
         LOG.trace(message);
 
         if (isSuppressed()) {
@@ -181,7 +166,7 @@ public final class OptionDialogs {
         }
 
         var title = Strings.get(choice.titleKey());
-        var message = resolveMessage(choice.messageKey(), choice.messageArgs());
+        var message = choice.message().resolve();
         LOG.trace("{}", message);
 
         try {
@@ -279,10 +264,6 @@ public final class OptionDialogs {
         }
     }
 
-    private static String resolveMessage(String key, Object[] args) {
-        return args.length == 0 ? Strings.get(key) : Strings.get(key, args);
-    }
-
     /** Public so windows not built from {@code JOptionPane} honor the same flag. */
     public static boolean isSuppressed() {
         return GraphicsEnvironment.isHeadless() || suppressDialogs;
@@ -291,21 +272,19 @@ public final class OptionDialogs {
     /** The content of a confirm dialog. */
     public record Confirm(
         String titleKey,
-        String messageKey,
+        LocalizedMessage message,
         ConfirmButtons buttons,
         MessageType messageType,
-        Answer suppressedDefault,
-        Object... messageArgs
+        Answer suppressedDefault
     ) {}
 
     /** The content of a dialog whose buttons the caller names. */
     public record Choice(
         String titleKey,
-        String messageKey,
+        LocalizedMessage message,
         MessageType messageType,
         List<String> buttonLabels,
-        int defaultButton,
-        Object... messageArgs
+        int defaultButton
     ) {
         public Choice {
             buttonLabels = List.copyOf(buttonLabels);

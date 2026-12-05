@@ -83,18 +83,18 @@ public enum Output {
         var questionKey = questionKey();
 
         if (questionKey == null) {
-            OptionDialogs.showWarningMessage(parent, titleKey, Strings.ALERT_OUTPUT_WITH_ERRORS, blockedOutput, "");
+            OptionDialogs.showWarningMessage(
+                parent, titleKey, LocalizedMessage.of(Strings.ALERT_OUTPUT_WITH_ERRORS, blockedOutput, "")
+            );
             return false;
         }
 
         var confirm = new OptionDialogs.Confirm(
             titleKey,
-            Strings.ALERT_OUTPUT_WITH_ERRORS,
+            LocalizedMessage.of(Strings.ALERT_OUTPUT_WITH_ERRORS, blockedOutput, Strings.get(questionKey)),
             OptionDialogs.ConfirmButtons.YES_NO,
             OptionDialogs.MessageType.WARNING,
-            OptionDialogs.Answer.YES,
-            blockedOutput,
-            Strings.get(questionKey)
+            OptionDialogs.Answer.YES
         );
 
         return OptionDialogs.showConfirmDialog(parent, confirm) == OptionDialogs.Answer.YES;

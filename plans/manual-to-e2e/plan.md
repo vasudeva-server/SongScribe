@@ -11,8 +11,11 @@ Abbreviations: MP `component/MessagesPanel.md`, Ann `dialog/Annotation.md`, BC
   check.
 - Build preconditions with real clicks or `loadFixture`. Load a fixture through `Fixtures` only.
 - Call `performLayout(line)` after each mutation and before reading layout or coordinates.
-- Open a modal dialog with `awaitDialog(trigger, title)`. Wait for one that a robot click opens
-  with `awaitDialog(title)`. Answer it with `pressButton`.
+- Open a modal dialog with `awaitDialog(trigger, dialogClass)`, or wait for one that a robot click
+  opens with `awaitDialog(dialogClass)`. Do the same for an alert with `awaitAlert(trigger)` or
+  `awaitAlert()`. Answer either with `pressButton`.
+- Give each dialog control that the test drives a component name, in the same change as the test,
+  as `guides/conventions/dialogs.md` states.
 - Assert a color or an icon with `capture` and `containsColor` or `samePixels`, against the
   production color or icon. Capture `scoreView()` for anything an overlay paints, such as the
   insertion marker or a preview element.
@@ -41,12 +44,10 @@ rows cannot be told apart through public API; assert row counts and the selected
 
 ## Phase 2: Dialog tests
 
-Do Phase 4 item 3 first, so these tests find controls by name.
-
 | Test | Promotes | Observe |
 |---|---|---|
 | Annotation, Beat Change, Tempo Change: open, populate and commit twice; an unchanged OK or a changed-and-reverted OK adds no undo step and no `•` title mark; a change adds exactly one; Add on a bare element always writes; one test parameterized over the three | Ann, BC, TC 1–8; KC 7–10 | `UndoController.canUndo()`, `undoLabel()`; `MainFrame.getTitle()` |
-| Cancel or a changed-and-reverted OK on Beat Change and Tempo Change loses no tuplet and shows no "Changes Made" window | BC 9, TC 9 | tuplet count; no dialog with that title |
+| Cancel or a changed-and-reverted OK on Beat Change and Tempo Change loses no tuplet and adds no change to the Messages panel | BC 9, TC 9 | tuplet count; the report list's row count is unchanged |
 | A hand-placed annotation keeps its offset through an edit, Undo, Redo and Undo | Ann 9 | the annotation's y offset |
 | Key Change: the combo lists fifteen keys and shows the key in effect; the popup fits the screen and opens scrolled to that key; a mid-line key change is edited in place, with the next line's inherited key; OK on an inherited header adds *Add Key Change* | KC 1–5, 11–13 | combo model; popup bounds against the screen bounds less `Toolkit.getScreenInsets`; `getFirstVisibleIndex`/`getLastVisibleIndex`; `undoLabel()` |
 | Key Change: edits through the dialog strand and remove a key change, with Undo and Redo | KC 14–17 | add to `KeyMoveStrandsKeyChangeTest`, same fixture |
@@ -66,7 +67,6 @@ Do Phase 4 item 3 first, so these tests find controls by name.
 2. Move the row order of `ReportPanel` (change rows before lint rows) onto a public Swing-free
    model of the report rows, with a unit test of the order, and delete MP 27 and its row in
    `remaining-manual-checks.md`.
-3. Give every dialog control that a test drives a component name.
 
 ## To decide
 
@@ -92,9 +92,6 @@ Do Phase 4 item 3 first, so these tests find controls by name.
    SongScribe than to write as XML:
    - a song whose tuplets load leniently (BC 9, TC 9);
    - an annotation placed by hand, with a non-zero `relative-y` (Ann 9).
-8. **Names for dialog controls (Phase 4 item 3).** Choose the scheme, for example
-   `<dialog>.<control>` as in `key-change.key-combo`, to match the toolbar's `duration-quarter`
-   style or to differ from it.
-9. **The report-row model (Phase 4 item 2).** It moves a responsibility out of `ReportPanel`, so
+8. **The report-row model (Phase 4 item 2).** It moves a responsibility out of `ReportPanel`, so
    it needs a short design review: the type's name, its package, and what else of the panel's
    row logic moves with the order.

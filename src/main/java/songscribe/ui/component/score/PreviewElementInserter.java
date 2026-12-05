@@ -37,7 +37,6 @@ import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.FitRefusals;
-import songscribe.ui.OptionDialogs;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.undo.OpNames;
 
@@ -291,12 +290,7 @@ final class PreviewElementInserter {
     }
 
     private static void showLineFull(StaffElement element) {
-        OptionDialogs.showErrorMessage(
-            null,
-            Strings.ALERT_TITLE_INSERT_ERROR,
-            Strings.ERROR_LINE_FULL_ELEMENT,
-            element.getType().kind().label()
-        );
+        FitRefusals.tellElementDoesNotFit(null, element.getType().kind());
     }
 
     /**

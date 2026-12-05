@@ -11,6 +11,8 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
   is proved by one e2e test per path (see [E2E Test Guide](./testing-e2e.md)).
 - Give every control that a test drives a component name, because an e2e test finds a control by
   its name.
+- Name a control with a public `String` constant on its dialog class whose value is lower-case
+  words joined by hyphens, such as `key-combo`, and unique within that dialog only.
 - Make `I` implement `Copyable`, and wrap a JDK type that cannot, as `FontChoice` wraps `java.awt.Font`, because a bound that admits an escape hatch is the whole rule again as a convention.
 - Make an immutable `I` answer `this` from `copy()`, because that is how it states it is immutable.
 - Do not copy in `read()`; `DialogController.ops()` copies once for every dialog.

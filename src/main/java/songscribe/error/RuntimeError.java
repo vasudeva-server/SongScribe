@@ -34,7 +34,6 @@ public final class RuntimeError {
 
     private static final Logger LOG = LoggerFactory.getLogger(RuntimeError.class);
 
-    private static final String FATAL_ALERT_TITLE = "Fatal Error";
     private static final String FATAL_USER_MESSAGE =
         "Sorry, but a fatal error has occurred and the application must quit.";
     private static final String MISSING_RESOURCE_USER_MESSAGE =
@@ -93,7 +92,7 @@ public final class RuntimeError {
             throw new ExitInProgressError();
         }
 
-        OptionDialogs.showErrorMessageWithString(null, FATAL_ALERT_TITLE, userMessage);
+        OptionDialogs.showFatalErrorMessage(userMessage);
 
         exitHandler.accept(EXIT_STATUS);
         throw new AssertionError("unreachable");

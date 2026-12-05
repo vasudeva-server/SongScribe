@@ -55,6 +55,7 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.LintMarkWasHoveredNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.ViewScale;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
@@ -309,7 +310,7 @@ public class LineComponent extends ScoreComponent
         overflowWarningShown = true;
 
         SwingUtilities.invokeLater(() -> OptionDialogs.showWarningMessage(
-            null, Strings.ALERT_TITLE_LINES_DO_NOT_FIT, Strings.ALERT_LINES_DO_NOT_FIT));
+            null, Strings.ALERT_TITLE_LINES_DO_NOT_FIT, new LocalizedMessage(Strings.ALERT_LINES_DO_NOT_FIT)));
     }
 
     @Override

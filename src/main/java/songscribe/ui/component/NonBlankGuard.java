@@ -24,6 +24,7 @@ import javax.swing.JComponent;
 import javax.swing.text.JTextComponent;
 
 import songscribe.Strings;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 
 /**
@@ -84,7 +85,7 @@ public final class NonBlankGuard extends InputVerifier {
             rememberCurrentText();
         } else {
             // Beeps as well as showing the alert; see OptionDialogs.
-            OptionDialogs.showErrorMessage(field, Strings.ALERT_TITLE_INVALID_ENTRY, Strings.ALERT_FIELD_EMPTY);
+            OptionDialogs.showErrorMessage(field, Strings.ALERT_TITLE_INVALID_ENTRY, new LocalizedMessage(Strings.ALERT_FIELD_EMPTY));
             field.setText(previousText);
         }
 

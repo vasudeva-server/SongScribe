@@ -27,6 +27,7 @@ import songscribe.Strings;
 import songscribe.message.MessageCenter;
 import songscribe.message.command.OpenFileCommand;
 import songscribe.prefs.RecentDocumentsManager;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 
@@ -46,8 +47,7 @@ public class OpenRecentAction extends UIAction {
             OptionDialogs.showErrorMessage(
                 getMainFrame(),
                 Strings.ALERT_TITLE_FILE_ERROR,
-                Strings.ERROR_FILE_NOT_FOUND,
-                path.getFileName()
+                LocalizedMessage.of(Strings.ERROR_FILE_NOT_FOUND, path.getFileName())
             );
             RecentDocumentsManager.remove(path);
             return;

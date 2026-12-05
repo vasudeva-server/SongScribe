@@ -111,9 +111,9 @@ class GraceEntryTest extends E2ETest {
 
         selectGraceEighth();
         clickAt(insertionPointBefore(FIRST_LINE, 0, MIDDLE_STAFF_LINE));
-        var dialog = awaitDialog(Strings.get(Strings.ALERT_TITLE_INSERT_ERROR));
-        dialog.optionPane().requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM));
-        dialog.optionPane().okButton().click();
+        var optionPane = awaitAlert();
+        optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM));
+        optionPane.okButton().click();
         robot.waitForIdle();
         performLayout(FIRST_LINE);
 

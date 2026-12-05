@@ -95,6 +95,7 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.prefs.StartupAction;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.action.Actions;
@@ -136,7 +137,7 @@ public class MainFrame extends JFrame {
             OptionDialogs.showErrorMessage(
                 null,
                 Strings.ALERT_TITLE_INITIALIZATION_ERROR,
-                Strings.ERROR_DIRECTORY_CREATE
+                new LocalizedMessage(Strings.ERROR_DIRECTORY_CREATE)
             );
         }
 
@@ -195,7 +196,13 @@ public class MainFrame extends JFrame {
      * A fatal error exits through {@link RuntimeError#exit(String)} before the window appears;
      * non-fatal errors are shown as warnings after it is revealed.
      */
-    public record StartupError(String title, String message, boolean fatal) {}
+    public sealed interface StartupError {
+
+        /** @param userMessage resolved text, because {@link RuntimeError} shows the text it is given */
+        record Fatal(String userMessage) implements StartupError {}
+
+        record Warning(String titleKey, LocalizedMessage message) implements StartupError {}
+    }
 
     private static final ConcurrentLinkedQueue<StartupError> STARTUP_ERRORS =
         new ConcurrentLinkedQueue<>();
@@ -205,11 +212,10 @@ public class MainFrame extends JFrame {
     }
 
     /** {@code null} if no fatal error is queued. */
-    @Nullable
-    public static StartupError firstFatal() {
+    private static StartupError.@Nullable Fatal firstFatal() {
         for (var error : STARTUP_ERRORS) {
-            if (error.fatal()) {
-                return error;
+            if (error instanceof StartupError.Fatal fatal) {
+                return fatal;
             }
         }
 
@@ -307,11 +313,7 @@ public class MainFrame extends JFrame {
             startStartupGate();
         } catch (Exception e) {
             LOG.error("Application startup failed", e);
-            enqueueStartupError(new StartupError(
-                Strings.ALERT_TITLE_INITIALIZATION_ERROR,
-                "Application startup failed",
-                true
-            ));
+            enqueueStartupError(new StartupError.Fatal("Application startup failed"));
             drainStartupErrors();
         }
     }
@@ -324,14 +326,16 @@ public class MainFrame extends JFrame {
 
         if (fatal != null) {
             hideSplash();
-            throw RuntimeError.exit("Fatal startup error", fatal.message());
+            throw RuntimeError.exit("Fatal startup error", fatal.userMessage());
         }
 
         if (!STARTUP_ERRORS.isEmpty()) {
             hideSplash();
 
             for (var error : STARTUP_ERRORS) {
-                OptionDialogs.showWarningMessage(null, error.title(), error.message());
+                if (error instanceof StartupError.Warning warning) {
+                    OptionDialogs.showWarningMessage(null, warning.titleKey(), warning.message());
+                }
             }
 
             STARTUP_ERRORS.clear();
@@ -437,8 +441,7 @@ public class MainFrame extends JFrame {
                     OptionDialogs.showErrorMessage(
                         getInstance(),
                         Strings.ALERT_TITLE_OPEN_RECENT_DOCUMENT,
-                        Strings.ERROR_RECENT_DOCUMENT_NOT_FOUND,
-                        mostRecentPath.getFileName()
+                        LocalizedMessage.of(Strings.ERROR_RECENT_DOCUMENT_NOT_FOUND, mostRecentPath.getFileName())
                     );
                 }
             }
@@ -834,15 +837,14 @@ public class MainFrame extends JFrame {
         var dontSaveIdx = 1;
         var choice = new OptionDialogs.Choice(
             Strings.CONFIRM_TITLE_SAVE_CHANGES,
-            Strings.CONFIRM_SAVE_MODIFIED,
+            LocalizedMessage.of(Strings.CONFIRM_SAVE_MODIFIED, docName),
             OptionDialogs.MessageType.QUESTION,
             List.of(
                 Strings.get(Strings.BUTTON_SAVE),
                 Strings.get(Strings.BUTTON_DONT_SAVE),
                 Strings.get(Strings.BUTTON_CANCEL)
             ),
-            saveIdx,
-            docName
+            saveIdx
         );
         var answer = OptionDialogs.showChoiceDialog(this, choice);
 
@@ -1009,7 +1011,7 @@ public class MainFrame extends JFrame {
 
         var confirm = new OptionDialogs.Confirm(
             Strings.CONFIRM_TITLE_REVERT_TO_SAVED,
-            Strings.CONFIRM_REVERT_TO_SAVED,
+            new LocalizedMessage(Strings.CONFIRM_REVERT_TO_SAVED),
             OptionDialogs.ConfirmButtons.YES_NO,
             OptionDialogs.MessageType.QUESTION,
             OptionDialogs.Answer.NO
@@ -1088,7 +1090,7 @@ public class MainFrame extends JFrame {
         OptionDialogs.showErrorMessage(
             this,
             Strings.ALERT_TITLE_FILE_ERROR,
-            Strings.ERROR_FILE_SAVE
+            new LocalizedMessage(Strings.ERROR_FILE_SAVE)
         );
         return false;
     }

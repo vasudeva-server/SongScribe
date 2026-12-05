@@ -24,7 +24,7 @@ import java.util.Objects;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.edt.GuiActionRunner;
-import org.assertj.swing.fixture.DialogFixture;
+import org.assertj.swing.fixture.JOptionPaneFixture;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
@@ -103,8 +103,7 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
         var before = notationOf(LINE);
 
         paste(syllable);
-        var dialog = awaitDialog(() -> typeNow('-'), Strings.get(Strings.ALERT_TITLE_LINE_TOO_FULL));
-        var optionPane = dialog.optionPane();
+        var optionPane = awaitAlert(() -> typeNow('-'));
         optionPane.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_LYRIC));
         optionPane.okButton().click();
         robot.waitForIdle();
@@ -136,8 +135,8 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
         robot.waitForIdle();
         pause();
 
-        var alerts = robot.finder().findAll(showingDialogTitled(Strings.get(Strings.ALERT_TITLE_LINE_TOO_FULL)));
-        alerts.forEach(alert -> new DialogFixture(robot, alert).optionPane().okButton().click());
+        var alerts = showingAlerts();
+        alerts.forEach(alert -> new JOptionPaneFixture(robot, alert).okButton().click());
         assertThat(alerts).as("'" + character + "' shows no alert that the line is too full").isEmpty();
     }
 

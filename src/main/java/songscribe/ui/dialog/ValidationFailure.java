@@ -19,6 +19,8 @@
  */
 package songscribe.ui.dialog;
 
+import songscribe.ui.LocalizedMessage;
+
 /**
  * One reason a {@link DialogController} refused the values a dialog gathered: an alert title and
  * an alert message, both carried unresolved — see {@link LocalizedMessage}. A failure is a

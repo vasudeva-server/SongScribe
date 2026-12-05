@@ -47,6 +47,7 @@ import songscribe.lint.LintReport;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.Mode;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlayThread;
@@ -354,7 +355,7 @@ class LineSelectionHandler {
                 OptionDialogs.showWarningMessage(
                     null,
                     Strings.ALERT_TITLE_GRACE_NOTE_WARNING,
-                    Strings.WARNING_GRACE_GLISSANDO_NOT_SELECTABLE
+                    new LocalizedMessage(Strings.WARNING_GRACE_GLISSANDO_NOT_SELECTABLE)
                 );
                 yield true;
             }

@@ -50,6 +50,7 @@ import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.notification.GraceModeStateDidChangeNotification;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
@@ -272,7 +273,7 @@ public final class GraceModeManager {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(lineComponent),
                 Strings.ALERT_TITLE_GRACE_NOTE_ERROR,
-                Strings.ERROR_GRACE_NOTE_NO_ROOM
+                new LocalizedMessage(Strings.ERROR_GRACE_NOTE_NO_ROOM)
             );
             return true;
         }
@@ -476,7 +477,7 @@ public final class GraceModeManager {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(grace.component()),
                 Strings.ALERT_TITLE_INSERT_ERROR,
-                Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM
+                new LocalizedMessage(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM)
             );
             return;
         }
@@ -523,7 +524,7 @@ public final class GraceModeManager {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(component),
                 Strings.ALERT_TITLE_GRACE_NOTE_ERROR,
-                Strings.ERROR_GRACE_NOTE_SAME_PITCH
+                new LocalizedMessage(Strings.ERROR_GRACE_NOTE_SAME_PITCH)
             );
 
             return;

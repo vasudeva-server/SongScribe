@@ -30,6 +30,7 @@ import songscribe.layout.LyricRenderMetrics;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.SongMetadataDidChangeNotification;
 import songscribe.message.notification.TempoDidChangeNotification;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
 /**

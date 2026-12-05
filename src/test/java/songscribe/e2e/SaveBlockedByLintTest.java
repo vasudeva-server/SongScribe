@@ -120,6 +120,8 @@ class SaveBlockedByLintTest extends E2ETest {
             () -> findMenuItem(null, item -> item.getAction() instanceof SaveAction));
         assertThat(saveItem).as("the File menu has a Save item").isNotNull();
 
-        pressButton(awaitDialog(saveItem::doClick, Strings.get(Strings.ALERT_TITLE_SAVE)), buttonText);
+        var alert = awaitAlert(saveItem::doClick);
+        alert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
+        pressButton(alert, buttonText);
     }
 }

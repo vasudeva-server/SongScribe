@@ -31,6 +31,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 
 public class LaunchAction extends AbstractAction {
@@ -77,7 +78,9 @@ public class LaunchAction extends AbstractAction {
             new ProcessBuilder(commandList).start();
         } catch (Exception ex) {
             LOG.error("Failed to spawn process for {}", app.command, ex);
-            OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_LAUNCH_ERROR, Strings.ERROR_LAUNCH_FAILED, Strings.get(app.nameKey));
+            OptionDialogs.showErrorMessage(
+                null, Strings.ALERT_TITLE_LAUNCH_ERROR, LocalizedMessage.of(Strings.ERROR_LAUNCH_FAILED, new LocalizedMessage(app.nameKey))
+            );
         }
     }
 }

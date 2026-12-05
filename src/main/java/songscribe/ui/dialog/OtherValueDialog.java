@@ -19,6 +19,7 @@
  */
 package songscribe.ui.dialog;
 
+import songscribe.checks.TestName;
 import songscribe.ui.binding.Controls;
 import songscribe.binding.Property;
 import songscribe.ui.binding.Timing;
@@ -38,6 +39,7 @@ import songscribe.ui.component.NonBlankTextField;
  * <p><strong>It opens while another modal dialog is already up</strong>: the combo it serves
  * lives inside a dialog.
  */
+@TestName("other-value")
 final class OtherValueDialog extends StandardDialog<OtherValue, String> {
 
     private static final int FIELD_COLUMNS = 24;

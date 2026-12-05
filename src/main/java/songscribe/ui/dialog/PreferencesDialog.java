@@ -67,6 +67,7 @@ import com.formdev.flatlaf.extras.FlatSVGIcon;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.checks.TestName;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
 import songscribe.midi.MidiEventFactory;
@@ -81,6 +82,7 @@ import songscribe.ui.Appearance;
 import songscribe.ui.AppearanceManager;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.TickSlider;
@@ -98,6 +100,7 @@ import songscribe.util.UIUtils;
  * control is bound two-way to its {@link Prefs} key, so an edit reaches the store the moment it is
  * made. A change made by anything else while the window is open moves the control that shows it.
  */
+@TestName("preferences")
 public class PreferencesDialog extends BaseDialog {
 
     private static String[] instrumentStrings = new String[0];
@@ -771,7 +774,7 @@ public class PreferencesDialog extends BaseDialog {
                     OptionDialogs.showErrorMessage(
                         getMainFrame(),
                         Strings.ALERT_TITLE_PLAYBACK_ERROR,
-                        Strings.ERROR_SCALE_PLAY
+                        new LocalizedMessage(Strings.ERROR_SCALE_PLAY)
                     );
                 }
             }

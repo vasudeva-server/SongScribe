@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Property;
+import songscribe.checks.TestName;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.ui.FlatLafKey;
@@ -44,6 +45,7 @@ import songscribe.ui.component.MainFrame;
  * <p><strong>Both combos always carry a selection</strong>, which is what lets {@link #gather()}
  * produce a {@link BeatChange} unconditionally.
  */
+@TestName("beat-change")
 public class BeatChangeDialog extends AttachmentDialog<BeatChange> {
 
     /**

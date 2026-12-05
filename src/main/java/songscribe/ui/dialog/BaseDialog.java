@@ -57,6 +57,8 @@ import com.formdev.flatlaf.FlatClientProperties;
 import org.intellij.lang.annotations.MagicConstant;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.checks.RequiresTestName;
+import songscribe.checks.TestNames;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
@@ -93,6 +95,7 @@ import songscribe.util.UIUtils;
  * <p>{@link #setVisible setVisible(false)} calls {@link #dispose()}, as does a show abandoned
  * before the window reached the screen. An instance is not reusable afterwards.
  */
+@RequiresTestName
 public abstract class BaseDialog implements Disposable {
 
     public enum LabelPosition {
@@ -565,6 +568,7 @@ public abstract class BaseDialog implements Disposable {
             // an owned window above its owner for as long as it exists, so a modeless dialog
             // cannot be pushed behind the score — that is the lesser of the two.
             dialog = new JDialog(mainFrame, dialogTitle, modality.isModal());
+            dialog.setName(TestNames.of(getClass()));
             dialog.setResizable(isResizable());
             dialog.addWindowListener(
                 new WindowAdapter() {

@@ -231,20 +231,6 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
      * @param failure resolved to text here and nowhere earlier
      */
     protected final void showFailure(ValidationFailure failure) {
-        var message = failure.message();
-        OptionDialogs.showErrorMessage(
-            contentPanel, failure.titleKey(), message.key(), resolveArgs(message)
-        );
-    }
-
-    /**
-     * Nested messages carry no arguments of their own, so one level is the whole of it.
-     */
-    private static Object[] resolveArgs(LocalizedMessage message) {
-        return message
-            .args()
-            .stream()
-            .map(arg -> arg instanceof LocalizedMessage nested ? Strings.get(nested.key()) : arg)
-            .toArray();
+        OptionDialogs.showErrorMessage(contentPanel, failure.titleKey(), failure.message());
     }
 }

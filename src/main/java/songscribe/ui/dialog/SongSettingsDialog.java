@@ -24,6 +24,7 @@ import java.awt.BorderLayout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.checks.TestName;
 import songscribe.dom.SongMetadata;
 import songscribe.error.RuntimeError;
 import songscribe.font.DocumentFonts;
@@ -37,6 +38,7 @@ import songscribe.ui.component.MainFrame;
  * <p><strong>Two of its records span tabs, which is why they are assembled here.</strong> The
  * metadata is split between the Title and Attribution tabs and the fonts across three tabs.
  */
+@TestName("song-settings")
 public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSettingsOutput> {
 
     /**

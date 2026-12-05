@@ -39,6 +39,7 @@ import java.awt.event.WindowEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Predicate;
@@ -50,6 +51,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JWindow;
@@ -65,9 +67,12 @@ import org.assertj.swing.edt.FailOnThreadViolationRepaintManager;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.exception.ComponentLookupException;
 import org.assertj.swing.exception.UnexpectedException;
+import org.assertj.swing.finder.JOptionPaneFinder;
 import org.assertj.swing.finder.WindowFinder;
+import org.assertj.swing.fixture.AbstractContainerFixture;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.FrameFixture;
+import org.assertj.swing.fixture.JOptionPaneFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -81,6 +86,7 @@ import org.junit.jupiter.api.extension.TestWatcher;
 
 import songscribe.SongScribe;
 import songscribe.Fixtures;
+import songscribe.checks.TestNames;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
@@ -874,35 +880,61 @@ public abstract class E2ETest {
     }
 
     /**
-     * Queues {@code trigger} on the event thread and waits for the showing dialog titled
-     * {@code title}. The trigger is queued rather than run because a modal dialog holds the event
-     * thread until it closes.
+     * Queues {@code trigger} on the event thread and waits for the showing window of
+     * {@code dialogClass}. The trigger is queued rather than run because a modal dialog holds the
+     * event thread until it closes.
+     *
+     * @param dialogClass a class that carries {@link songscribe.checks.TestName}
      */
-    protected DialogFixture awaitDialog(Runnable trigger, String title) {
+    protected DialogFixture awaitDialog(Runnable trigger, Class<?> dialogClass) {
         SwingUtilities.invokeLater(trigger);
 
-        return awaitDialog(title);
+        return awaitDialog(dialogClass);
     }
 
-    /** Waits for the showing dialog titled {@code title}, for a dialog that a robot gesture opens. */
-    protected DialogFixture awaitDialog(String title) {
-        return WindowFinder.findDialog(showingDialogTitled(title))
+    /**
+     * Waits for the showing window of {@code dialogClass}, for a dialog that a robot gesture opens.
+     *
+     * @param dialogClass a class that carries {@link songscribe.checks.TestName}
+     */
+    protected DialogFixture awaitDialog(Class<?> dialogClass) {
+        return WindowFinder.findDialog(TestNames.of(dialogClass))
             .withTimeout(DIALOG_TIMEOUT_MS)
             .using(robot);
     }
 
-    protected static GenericTypeMatcher<JDialog> showingDialogTitled(String title) {
-        return new GenericTypeMatcher<>(JDialog.class) {
-            @Override
-            protected boolean isMatching(JDialog candidate) {
-                return candidate.isShowing() && title.equals(candidate.getTitle());
-            }
-        };
+    /**
+     * Queues {@code trigger} on the event thread and waits for the alert it shows. The trigger is
+     * queued rather than run because an alert is modal and holds the event thread until it closes.
+     */
+    protected JOptionPaneFixture awaitAlert(Runnable trigger) {
+        SwingUtilities.invokeLater(trigger);
+
+        return awaitAlert();
     }
 
-    /** Clicks the button labeled {@code text} in {@code dialog} and waits for what the click posts. */
-    protected void pressButton(DialogFixture dialog, String text) {
-        dialog.button(new GenericTypeMatcher<JButton>(JButton.class) {
+    /**
+     * Waits for the showing alert, for an alert that a robot gesture opens. A user gesture cannot
+     * open a second alert while one shows, so the showing alert is the one the gesture opened.
+     */
+    protected JOptionPaneFixture awaitAlert() {
+        return JOptionPaneFinder.findOptionPane()
+            .withTimeout(DIALOG_TIMEOUT_MS)
+            .using(robot);
+    }
+
+    protected Collection<JOptionPane> showingAlerts() {
+        return robot.finder().findAll(new GenericTypeMatcher<>(JOptionPane.class, true) {
+            @Override
+            protected boolean isMatching(JOptionPane candidate) {
+                return true;
+            }
+        });
+    }
+
+    /** Clicks the button labeled {@code text} in {@code window} and waits for what the click posts. */
+    protected void pressButton(AbstractContainerFixture<?, ?, ?> window, String text) {
+        window.button(new GenericTypeMatcher<JButton>(JButton.class) {
             @Override
             protected boolean isMatching(JButton candidate) {
                 return text.equals(candidate.getText());

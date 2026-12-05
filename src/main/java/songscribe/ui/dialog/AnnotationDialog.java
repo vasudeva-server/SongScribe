@@ -37,6 +37,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Property;
+import songscribe.checks.TestName;
 import songscribe.dom.Annotation;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
@@ -49,6 +50,7 @@ import songscribe.ui.component.MainFrame;
  * <p><strong>The text is never blank.</strong> This dialog is where that is enforced; Remove,
  * not emptying a field, deletes an annotation.
  */
+@TestName("annotation")
 public class AnnotationDialog extends AttachmentDialog<Annotation> {
 
     private static final String DEFAULT_ANNOTATION = "Fine";

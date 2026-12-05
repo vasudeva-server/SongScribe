@@ -241,7 +241,7 @@ the reason for it is still in hand.
 - **→ Pass 30.** The fatal-error path assumes a display, and the open question is
   **how does an entry point without a display report and terminate a fatal
   error?** `RuntimeError.exit` routes unconditionally through
-  `OptionDialogs.showErrorMessageWithString`, i.e. a modal `JOptionPane`, and it
+  `OptionDialogs.showFatalErrorMessage`, i.e. a modal `JOptionPane`, and it
   is called from far more than a throwing `@Handler`. Answered once at the
   boundary, four production members stop being back doors:
   `OptionDialogs.setSuppressDialogs` — `public`, documented "for testing" —

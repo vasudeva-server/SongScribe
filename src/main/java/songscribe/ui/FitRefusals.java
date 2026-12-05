@@ -25,14 +25,24 @@ import java.awt.Component;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.ElementType;
 import songscribe.layout.AccidentalFitGate;
 
 /**
- * Tells the user why the fit gate refused an edit.
+ * Tells the user that an edit was refused because a line has no room for it.
  */
 public final class FitRefusals {
 
     private FitRefusals() {
+    }
+
+    /** @param parent {@code null} for the default */
+    public static void tellElementDoesNotFit(@Nullable Component parent, ElementType.Kind kind) {
+        OptionDialogs.showErrorMessage(
+            parent,
+            Strings.ALERT_TITLE_INSERT_ERROR,
+            LocalizedMessage.of(Strings.ERROR_LINE_FULL_ELEMENT, new LocalizedMessage(kind.labelKey()))
+        );
     }
 
     /** @param parent {@code null} for the default */
@@ -45,7 +55,7 @@ public final class FitRefusals {
             }
             case EDITED_LINE_FULL -> tellEditedLineFull.run();
             case OTHER_LINE_FULL -> OptionDialogs.showErrorMessage(
-                parent, Strings.ALERT_TITLE_LINE_TOO_FULL, Strings.ERROR_LINE_FULL_OTHER_LINE);
+                parent, Strings.ALERT_TITLE_LINE_TOO_FULL, new LocalizedMessage(Strings.ERROR_LINE_FULL_OTHER_LINE));
         }
 
         return false;

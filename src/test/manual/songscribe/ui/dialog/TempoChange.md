@@ -26,4 +26,4 @@ Exercises: `TempoChangeDialog`, `TempoChangeController`
 
 9. As for Beat Change: a tempo change carries the beat, so an unchanged commit would
    re-validate the same tuplets. Neither Cancel nor a changed-and-reverted OK may
-   drop one or raise the warning.
+   drop one or add a change to the Messages panel.

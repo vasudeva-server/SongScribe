@@ -119,7 +119,9 @@ public final class SlideOperations {
             label = OpNames.deleteSlideLabel(slide);
         } else {
             if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricRenderMetrics)) {
-                OptionDialogs.showErrorMessage(null, Strings.ALERT_TITLE_INSERT_ERROR, lineFullMessage(slide));
+                OptionDialogs.showErrorMessage(
+                    null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(lineFullMessage(slide))
+                );
 
                 return EditResult.REPORTED;
             }

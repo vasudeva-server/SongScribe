@@ -23,6 +23,7 @@ import javax.swing.InputVerifier;
 import javax.swing.JComponent;
 
 import songscribe.Strings;
+import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 
 /**
@@ -85,9 +86,7 @@ public class NumericTextField extends MyJTextField {
             OptionDialogs.showWarningMessage(
                 NumericTextField.this,
                 Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE,
-                Strings.ALERT_NUMBER_OUT_OF_RANGE,
-                range.min(),
-                range.max()
+                LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, range.min(), range.max())
             );
             return false;
         }

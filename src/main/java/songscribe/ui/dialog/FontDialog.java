@@ -25,12 +25,14 @@ import java.awt.Font;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.checks.TestName;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.fontchooser.FontChooser;
 import songscribe.util.UIUtils;
 
+@TestName("font")
 public class FontDialog extends StandardDialog<FontChoice, Font> {
 
     private static final int EXTRA_PREVIEW_HEIGHT = 200;

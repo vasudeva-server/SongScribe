@@ -24,6 +24,8 @@ here.
   because a hand-assembled model skips the UI updates and gives false positives and negatives.
 - Drive a modal dialog through `E2ETest`'s dialog driver, because the event thread does not
   return from a modal dialog until it closes, so the trigger must be queued rather than run.
+- Find a dialog by its class with `awaitDialog` and an alert with `awaitAlert`, never by its title,
+  because a title changes with its wording and its language.
 - Find a dialog control by its component name, never by its label text or its position in the
   container.
 - Assert a color or an icon by painting the component into an image with `E2ETest`'s capture

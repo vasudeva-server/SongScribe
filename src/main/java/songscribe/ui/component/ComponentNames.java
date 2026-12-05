@@ -21,9 +21,8 @@
 package songscribe.ui.component;
 
 /**
- * Centralized registry of Swing component names used for e2e test lookups.
- * Both production code and tests should reference these constants
- * to ensure compile-time safety.
+ * The names by which an e2e test finds components of the main window. Production code and tests
+ * both refer to these constants, so a changed name cannot leave a test looking for the old one.
  */
 public final class ComponentNames {
     public static final String SCORE = "score";

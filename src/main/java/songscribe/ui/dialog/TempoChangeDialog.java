@@ -25,9 +25,11 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.checks.TestName;
 import songscribe.dom.Tempo;
 import songscribe.ui.component.MainFrame;
 
+@TestName("tempo-change")
 public class TempoChangeDialog extends AttachmentDialog<Tempo> {
 
     private final TempoSection tempoSection;
