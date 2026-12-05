@@ -168,17 +168,15 @@ class KeyChangeSiteTest extends UnitTest {
     }
 
     /**
-     * The case the other two cannot reach: every row of the table runs against a line that has a
-     * key of its own, where the key in effect is the whole answer. A line that inherits its key
-     * takes one of its own when the dialog commits, so the commit changes the document even though
-     * the key it writes is the one already sounding.
+     * The case the table cannot reach: every row of the table runs against a line that has a key
+     * of its own.
      */
     @Test
-    void testAdoptingTheInheritedKeyStillChangesAnInheritingLine() {
+    void testWritingTheInheritedKeyToALineThatInheritsItChangesNothing() {
         var site = KeyChangeSite.lineKey(inheritingLine());
 
         assertThat(site.keyInEffect()).isEqualTo(INHERITED_KEY);
-        assertThat(site.wouldChangeAnything(INHERITED_KEY)).isTrue();
+        assertThat(site.wouldChangeAnything(INHERITED_KEY)).isFalse();
     }
 
     @Test

@@ -51,9 +51,6 @@ class KeyChangeDialogTest extends KeyChangeE2ETest {
     /** A key that no line or key change of the fixture carries or strands. */
     private static final Key UNUSED_KEY = Key.TWO_SHARPS;
 
-    /** Another such key, for a second edit. */
-    private static final Key OTHER_UNUSED_KEY = Key.THREE_SHARPS;
-
     @Test
     void testTheComboListsEveryKeyAndOpensOnTheKeyInEffectInAPopupThatFitsTheScreen() {
         loadFixture(FIXTURE);
@@ -129,35 +126,6 @@ class KeyChangeDialogTest extends KeyChangeE2ETest {
         assertThat(canUndo()).as("the edit was one undo step").isFalse();
     }
 
-    @Test
-    void testAnInheritedKeyConfirmedOnTheHeaderBecomesTheLinesOwn() {
-        loadFixture(FIXTURE);
-
-        var inherited = runningKeyOf(THIRD_LINE);
-        assertThat(ownKeyOf(THIRD_LINE)).as("line 3 inherits its key").isNull();
-
-        var header = openOnHeader(THIRD_LINE);
-        assertThat(shownKey(header)).as("the header shows the inherited key").isEqualTo(inherited);
-        pressOk(header);
-
-        assertThat(undoLabel())
-            .as("OK on the shown key adds a key of the line's own")
-            .isEqualTo(undoLabelOf(Strings.ACTION_EDIT_OP_ADD_KEY));
-        assertThat(ownKeyOf(THIRD_LINE)).as("the line establishes the key").isEqualTo(inherited);
-
-        var earlier = openOnKeyChange(SECOND_LINE, MID_LINE_KEY_CHANGE);
-        choose(earlier, OTHER_UNUSED_KEY);
-        pressOk(earlier);
-        assertThat(runningKeyOf(THIRD_LINE))
-            .as("a change to the key line 2 ends in no longer moves line 3")
-            .isEqualTo(inherited);
-    }
-
-    /**
-     * Opens the popup and checks that it fits the screen's usable bounds without covering the
-     * whole screen, that it scrolls when it cannot show every key, and that it shows the selected
-     * key without scrolling.
-     */
     private void requirePopupFitsTheScreenAndShowsTheKey(DialogFixture dialog, JComboBox<?> keys) {
         dialog.comboBox(KeyChangeDialog.KEYS_COMBO).click();
         robot.waitForIdle();

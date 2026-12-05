@@ -117,11 +117,6 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         return site.keyInEffect();
     }
 
-    /**
-     * The {@link KeyChangeSite} answers it, including the case where the chosen key is already in
-     * effect and the commit still changes the document: a line taking a key of its own for the
-     * first time.
-     */
     @Override
     protected boolean dataWasModified(Key values) {
         return site.wouldChangeAnything(values);

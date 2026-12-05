@@ -93,25 +93,15 @@ public record KeyChangeSite(Line line, int elementIndex, Binding binding) {
     }
 
     /**
-     * Whether writing {@code key} here would change the document.
-     *
-     * <p>Not simply {@code key != keyInEffect()}. A {@link Binding#LINE_KEY} site on a line that
-     * <em>inherits</em> its key has no key of its own, so writing the key the line already runs in
-     * still changes something: the line begins establishing that key instead of following the line
-     * before it, which is where {@code Song}'s inherited-key propagation stops and what decides
-     * whether a later change to an earlier line reaches this one. It is also the difference the
-     * undo step is named for — <em>Add</em> rather than <em>Change</em>.
+     * Whether writing {@code key} here would change the document. A line that inherits its key
+     * and is given the key it inherits stays inheriting, so that write changes nothing.
      *
      * @param key the key a commit would write
      * @return {@code true} when that commit would leave the document saying something it does not
      *         say now
      */
     public boolean wouldChangeAnything(Key key) {
-        return !key.equals(keyInEffect()) || establishesOwnKey();
-    }
-
-    private boolean establishesOwnKey() {
-        return binding == Binding.LINE_KEY && line.getKey() == null;
+        return !key.equals(keyInEffect());
     }
 
     /**
