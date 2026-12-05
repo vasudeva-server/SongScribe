@@ -19,7 +19,7 @@ to the stash. Committing is the user's, whenever they choose.
 
 **A step that decides something is reviewed before it is executed.** It writes
 what it found to a findings document, opens it for review, and stops — see *The
-review gate*.
+review gate*. The test triage of step 6 is the one exception.
 
 Paths in this file are relative to `.claude/skills/design-pass/`.
 
@@ -38,7 +38,8 @@ at the test step in volume means the earlier steps were skipped.**
 ### The review gate
 
 **A step that decides something writes its findings, opens them for review, and
-stops.** Nothing in the tree changes until that review is complete and every
+stops.** Step 6 is the one exception: it triages and writes tests with no review.
+Nothing in the tree changes until that review is complete and every
 question — the user's and yours — is resolved. A step that edits first and
 reports afterwards has spent the decision the review exists to make.
 
@@ -59,17 +60,17 @@ pass on row 3 writes `plans/design-pass-3/findings-1-2.md`, then
 
 **Steps 1 and 2 share one document**, because the inventory is what the
 class-design argument is made from and neither is reviewable without the other.
-Steps 3, 4, 5, 6, 7 and 12 each have their own.
+Steps 3, 4, 5, 7 and 12 each have their own.
 
-**Steps 8, 9, 10 and 11 have no findings document.** Steps 8, 9 and 10 run
-something and report what it says; there is nothing in them for a reviewer to
-decide. Step 11 is itself a review, and its marks come back on the code rather
-than on a document.
+**Steps 6, 8, 9, 10 and 11 have no findings document.** Step 6 writes and
+deletes tests with no review gate. Steps 8, 9 and 10 run something and report
+what it says; there is nothing in them for a reviewer to decide. Step 11 is
+itself a review, and its marks come back on the code rather than on a document.
 
 **A findings document covers its own step's axis and nothing else.** Step 3 asks
-what types can carry; step 5 asks what the Javadoc must state; step 6 asks what
-each test is for. A finding that belongs to a later step's axis is recorded in
-the record's *Findings raised* and picked up by that step's document — never
+what types can carry; step 5 asks what the Javadoc must state; step 7 asks what
+surface exists only for tests. A finding that belongs to a later step's axis is
+recorded in the record's *Findings raised* and picked up by that step — never
 argued early, because the earlier step's answer changes what the later question
 even is. This is also why the gate is per step and not one document up front: the
 tree step 5 reads is the tree step 3 left.
@@ -131,8 +132,8 @@ step 12 deletes them with it.
 
 - **`~/.claude/guides/design.md`** — the architecture gate and the order of
   attack, class design, types over tests, boundaries, guards, `@Nullable`,
-  scoped globals, extraction, what Javadoc states, the testing floor and the gate
-  that proposes tests before they are written. Everything here serves it.
+  scoped globals, extraction, what Javadoc states, and the testing floor.
+  Everything here serves it.
 - **`guides/conventions/contracts.md`** — what a Javadoc may state, and the form of
   a full contract.
 - **`guides/conventions/testing-common.md`** — where cases come from, triage,

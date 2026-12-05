@@ -20,23 +20,14 @@ Then **add only the cases the floor calls for and nothing asserts.** A clause
 with no case is not automatically a gap; ask first whether the design already
 enforces it.
 
-**One table, and it is the body of `plans/design-pass-<pass>/findings-6.md`.**
-Triage and proposal are one review: a test kept, a test rewritten, a test
-discarded and a case added are four dispositions of one list, and splitting them
-across two documents hides that a discard and an addition are usually the same
-case moving.
+**Settle all four dispositions together, then act on them with no review
+gate.** A test kept, a test rewritten, a test discarded and a case added are four
+dispositions of one list, and a discard and an addition are usually the same case
+moving.
 
-| Test | Kind | Disposition | Why |
-|---|---|---|---|
-| the promise being checked, in one line | which of the three kinds in `design.md` | keep · rewrite · discard · add | one line |
-
-**A discard is a row whose *Kind* cannot be filled.** It fits none of the three
-kinds, which is why it is going — so the column is the table's own check. A row
-you can justify only by naming a branch, a guard or a private helper is a
-discard, whatever you meant to put in it.
-
-**Then the review gate: open, review, resolve.** No `@Test` is written and none is
-deleted until the table has been through it.
+**A discard is a test whose kind cannot be named.** It fits none of the three
+kinds, which is why it is going. A test you can justify only by naming a branch,
+a guard or a private helper is a discard, whatever you meant it to check.
 
 Two traps, both here:
 

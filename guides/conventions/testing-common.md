@@ -10,9 +10,8 @@ test should exist at all.
 
 ## Before writing a test
 
-- Propose every test in one table before writing any test code, and wait for the user. The format
-  is *Propose the tests before writing them* in `~/.claude/guides/design.md`.
-- Include proposed deletions in the same table.
+- Settle the kind of every test before writing it, as *Settle the kind before writing a test* in
+  `~/.claude/guides/design.md` states.
 - Write a test in the same change that alters the contract or the implementation of non-UI code,
   because nothing else ever verifies that code against its contract.
 - Non-UI means any code whose risk is logic, computation, state, data transformation or model
