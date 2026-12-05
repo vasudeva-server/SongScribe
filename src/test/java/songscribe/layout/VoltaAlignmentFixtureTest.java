@@ -36,7 +36,7 @@ import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.dom.SongMetadata;
+import songscribe.dom.SongMetadataFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
@@ -172,20 +172,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
             }
         });
 
-        var metadata = song.getMetadata();
-        song.withoutMutationTracking(() -> song.setMetadata(new SongMetadata(
-            SONG_TITLE,
-            metadata.number(),
-            metadata.place(),
-            metadata.date(),
-            metadata.composer(),
-            metadata.lyricist(),
-            metadata.lyricsSource(),
-            metadata.arrangement(),
-            metadata.unofficialTranslation(),
-            metadata.subtitle(),
-            metadata.wordsDate()
-        )));
+        song.withoutMutationTracking(() -> song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), SONG_TITLE)));
 
         var fonts = DocumentFonts.defaultFonts();
         var out = new StringWriter();

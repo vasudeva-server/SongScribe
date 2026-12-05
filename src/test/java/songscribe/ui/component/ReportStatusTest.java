@@ -28,24 +28,33 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeReport;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReport;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.SongFactory;
-import songscribe.dom.StaffElementFactory;
-import songscribe.lint.LintReport;
+import songscribe.report.ReportRows;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * {@link ReportStatus#of}: a lint finding outranks a change, and a change outranks nothing.
+ * {@link ReportStatus#of}: a lint row outranks a change row, and a change row outranks nothing.
  */
 class ReportStatusTest extends UnitTest {
 
     private static final ChangeReport ONE_CHANGE = new ChangeReport(
         List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, "", null)));
 
-    private record StatusCase(String description, LintReport lint, ChangeReport changes, ReportStatus expected) {
+    private static final SongFactory.LineBuilder NO_NOTES = line -> { };
+
+    private static final SongFactory.LineBuilder ONE_UNSUNG_NOTE = line -> line.append(crotchet());
+
+    private record StatusCase(
+        String description,
+        SongFactory.LineBuilder line,
+        ChangeReport changes,
+        ReportStatus expected
+    ) {
 
         @Override
         public String toString() {
@@ -55,24 +64,25 @@ class ReportStatusTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("statusCases")
-    void testStatusNamesTheMostUrgentKindOfEntry(StatusCase testCase) {
-        assertThat(ReportStatus.of(testCase.lint(), testCase.changes())).isEqualTo(testCase.expected());
+    void testStatusNamesTheMostUrgentKindOfRow(StatusCase testCase) {
+        // Built here, not in a static field: a Song subscribes to the class's message bus,
+        // which UnitTest installs in @BeforeAll, after the class initializer has run.
+        var song = SongFactory.buildSong(testCase.line());
+        song.getLinter().lint();
+
+        assertThat(ReportStatus.of(ReportRows.of(song, testCase.changes()))).isEqualTo(testCase.expected());
     }
 
     static Stream<StatusCase> statusCases() {
-        // Built here, not in a static field: a Song subscribes to the class's message bus,
-        // which UnitTest installs in @BeforeAll, after the class initializer has run.
-        var oneFinding = lintedReport(line -> line.append(StaffElementFactory.crotchet()));
-
         return Stream.of(
-            new StatusCase("no finding and no change is empty",
-                LintReport.EMPTY, ChangeReport.EMPTY, ReportStatus.EMPTY),
-            new StatusCase("a change with no finding is changes",
-                LintReport.EMPTY, ONE_CHANGE, ReportStatus.CHANGES),
-            new StatusCase("a finding with no change is findings",
-                oneFinding, ChangeReport.EMPTY, ReportStatus.FINDINGS),
-            new StatusCase("a finding with a change is findings",
-                oneFinding, ONE_CHANGE, ReportStatus.FINDINGS)
+            new StatusCase("no lint row and no change row is empty",
+                NO_NOTES, ChangeReport.EMPTY, ReportStatus.EMPTY),
+            new StatusCase("a change row with no lint row is changes",
+                NO_NOTES, ONE_CHANGE, ReportStatus.CHANGES),
+            new StatusCase("a lint row with no change row is findings",
+                ONE_UNSUNG_NOTE, ChangeReport.EMPTY, ReportStatus.FINDINGS),
+            new StatusCase("a lint row with a change row is findings",
+                ONE_UNSUNG_NOTE, ONE_CHANGE, ReportStatus.FINDINGS)
         );
     }
 
@@ -80,12 +90,5 @@ class ReportStatusTest extends UnitTest {
     void testCasesCoverEveryStatus() {
         assertThat(statusCases().map(StatusCase::expected).distinct())
             .containsExactlyInAnyOrder(ReportStatus.values());
-    }
-
-    private static LintReport lintedReport(SongFactory.LineBuilder line) {
-        var linter = SongFactory.buildSong(line).getLinter();
-        linter.lint();
-
-        return linter.getReport();
     }
 }

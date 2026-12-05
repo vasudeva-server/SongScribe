@@ -29,8 +29,6 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -60,20 +58,19 @@ import songscribe.Strings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.dom.ChangeReport;
-import songscribe.dom.LineRange;
-import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.font.MusescoreIconFont;
-import songscribe.lint.LintFinding;
-import songscribe.lint.LintMark;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.LintCalloutWasDismissedNotification;
 import songscribe.message.notification.LintMarkSelectionDidChangeNotification;
-import songscribe.message.notification.LintingNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.report.ReportRow;
+import songscribe.report.ReportRow.ChangeRow;
+import songscribe.report.ReportRow.LintRow;
+import songscribe.report.ReportRows;
 import songscribe.ui.FlatLafKey;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
@@ -118,12 +115,9 @@ public final class ReportPanel extends JPanel {
 
     private static final int SEPARATOR_THICKNESS = 1;
 
-    private static final Comparator<ReportedChange> CHANGE_ORDER = Comparator.comparing(
-        ReportedChange::where, Comparator.nullsFirst(Comparator.comparingInt(LineRange::firstIndex)));
-
     private final MainFrame mainFrame;
-    private final DefaultListModel<Row> model = new DefaultListModel<>();
-    private final JList<Row> list = new ReportList(model, Strings.get(Strings.REPORT_NONE));
+    private final DefaultListModel<ReportRow> model = new DefaultListModel<>();
+    private final JList<ReportRow> list = new ReportList(model, Strings.get(Strings.REPORT_NONE));
 
     private final ValueProperty<ReportStatus> status = new ValueProperty<>(ReportStatus.EMPTY);
 
@@ -220,25 +214,13 @@ public final class ReportPanel extends JPanel {
         MessageCenter.post(new LintMarkSelectionDidChangeNotification(mark));
     }
 
-    /**
-     * Change rows at one line keep the order of their report.
-     */
     private void showRows(Song song) {
         var selected = list.getSelectedValue();
-        var rows = new ArrayList<Row>();
-
-        // Stream.sorted is stable on an ordered stream.
-        changeReport.changes().stream().sorted(CHANGE_ORDER).map(ReportPanel::changeRow).forEach(rows::add);
-
-        var lintReport = song.getLinter().getReport();
-
-        for (var finding : lintReport.findings()) {
-            rows.add(lintRow(song, finding));
-        }
+        var rows = ReportRows.of(song, changeReport);
 
         model.clear();
-        model.addAll(rows);
-        status.set(ReportStatus.of(lintReport, changeReport));
+        model.addAll(rows.rows());
+        status.set(ReportStatus.of(rows));
 
         // An edit dismisses the lint callout, which clears the selection, so a restored lint row
         // would only scroll the score and flash the callout.
@@ -250,55 +232,6 @@ public final class ReportPanel extends JPanel {
             }
         }
     }
-
-    private static Row changeRow(ReportedChange change) {
-        var where = change.where();
-        var location = where == null ? null : lineLocation(where);
-
-        return new ChangeRow(change.heading().text(), location, change.description());
-    }
-
-    /**
-     * {@code finding} is from the current lint report of {@code song}.
-     */
-    private static Row lintRow(Song song, LintFinding finding) {
-        var mark = finding.mark();
-        var elementLocation = song.locationOf(mark.element());
-
-        // Indices are 0-based in the model and shown 1-based, as the user counts them.
-        var location = Strings.get(Strings.REPORT_LOCATION_ELEMENT,
-                                   elementLocation.lineIndex() + 1,
-                                   elementLocation.elementIndex() + 1);
-        return new LintRow(finding.heading().text(), location, finding.description(), mark);
-    }
-
-    private static String lineLocation(LineRange range) {
-        var first = range.firstIndex() + 1;
-        var last = range.lastIndex() + 1;
-
-        if (first == last) {
-            return Strings.get(Strings.REPORT_LOCATION_LINE, first);
-        }
-
-        return Strings.get(Strings.REPORT_LOCATION_LINE_RANGE, first, last);
-    }
-
-    private sealed interface Row permits ChangeRow, LintRow {
-
-        String heading();
-
-        /** {@code null} when it names none. */
-        @Nullable String location();
-
-        String description();
-    }
-
-    /**
-     * @param location {@code null} for a change with no place
-     */
-    private record ChangeRow(String heading, @Nullable String location, String description) implements Row { }
-
-    private record LintRow(String heading, String location, String description, LintMark mark) implements Row { }
 
     /**
      * A text keeps the document of the text before it, unless that document ever held text needing
@@ -358,11 +291,11 @@ public final class ReportPanel extends JPanel {
     /**
      * Always as wide as its viewport, so its cells wrap their text to the panel's width.
      */
-    private static final class ReportList extends JList<Row> {
+    private static final class ReportList extends JList<ReportRow> {
 
         private final String emptyText;
 
-        ReportList(DefaultListModel<Row> model, String emptyText) {
+        ReportList(DefaultListModel<ReportRow> model, String emptyText) {
             super(model);
             this.emptyText = emptyText;
 
@@ -435,7 +368,7 @@ public final class ReportPanel extends JPanel {
     /**
      * Renders a report row as a cell.
      */
-    private static final class CellRenderer extends JPanel implements ListCellRenderer<Row> {
+    private static final class CellRenderer extends JPanel implements ListCellRenderer<ReportRow> {
 
         private final WrappingText headingText = new WrappingText(HEADING_LINE_SPACING);
         private final WrappingText locationText = new WrappingText(BODY_LINE_SPACING);
@@ -475,8 +408,8 @@ public final class ReportPanel extends JPanel {
 
         @Override
         public Component getListCellRendererComponent(
-            JList<? extends Row> list,
-            Row row,
+            JList<? extends ReportRow> list,
+            ReportRow row,
             int index,
             boolean isSelected,
             boolean cellHasFocus

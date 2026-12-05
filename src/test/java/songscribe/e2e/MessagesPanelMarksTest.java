@@ -37,6 +37,7 @@ import songscribe.Fixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.prefs.RecentDocumentsManager;
+import songscribe.report.ReportRows;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportStatus;
@@ -105,10 +106,10 @@ class MessagesPanelMarksTest extends MessagesPanelE2ETest {
         var file = Fixtures.file(FIXTURE_WITH_FINDINGS);
         var loadedStatus = GuiActionRunner.execute(() -> {
             var loaded = Fixtures.load(FIXTURE_WITH_FINDINGS);
-            var linter = loaded.song().getLinter();
-            linter.lint();
+            var song = loaded.song();
+            song.getLinter().lint();
 
-            return ReportStatus.of(linter.getReport(), loaded.report());
+            return ReportStatus.of(ReportRows.of(song, loaded.report()));
         });
         assertThat(loadedStatus).as("the fixture's load gives findings").isNotEqualTo(ReportStatus.EMPTY);
 

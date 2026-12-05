@@ -22,8 +22,8 @@ package songscribe.ui.component;
 import java.util.function.BiFunction;
 import javax.swing.Icon;
 
-import songscribe.dom.ChangeReport;
-import songscribe.lint.LintReport;
+import songscribe.report.ReportRow;
+import songscribe.report.ReportRows;
 import songscribe.util.GraphicUtils;
 
 /**
@@ -47,15 +47,17 @@ public enum ReportStatus {
     }
 
     /**
-     * @return {@link #FINDINGS} when {@code lint} has a finding, else {@link #CHANGES} when
-     *         {@code changes} has a change, else {@link #EMPTY}
+     * @return {@link #FINDINGS} when {@code rows} holds a {@link ReportRow.LintRow}, else
+     *         {@link #CHANGES} when it holds a {@link ReportRow.ChangeRow}, else {@link #EMPTY}
      */
-    public static ReportStatus of(LintReport lint, ChangeReport changes) {
-        if (!lint.isEmpty()) {
+    public static ReportStatus of(ReportRows rows) {
+        var list = rows.rows();
+
+        if (list.stream().anyMatch(ReportRow.LintRow.class::isInstance)) {
             return FINDINGS;
         }
 
-        if (!changes.isEmpty()) {
+        if (list.stream().anyMatch(ReportRow.ChangeRow.class::isInstance)) {
             return CHANGES;
         }
 

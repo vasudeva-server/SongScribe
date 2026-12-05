@@ -13,6 +13,8 @@ Read `ChangeReport` first.
 - `LineRange`
 - `ModificationRule`
 - `SongLoad`
+- `ReportRows`
+- `ReportRow`
 - `ReportPanel`
 
 ## Rules

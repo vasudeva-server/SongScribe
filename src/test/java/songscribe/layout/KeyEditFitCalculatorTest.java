@@ -36,9 +36,8 @@ import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
 import songscribe.dom.SongFactory.LineBuilder;
-import songscribe.dom.Ss;
-import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -87,7 +86,6 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
     private static final double WIDEST_LINE_WIDTH_SS = 200.0;
-    private static final double LINE_WIDTH_STEP_SS = 1.0;
 
     private static final int LYRICS_FONT_SIZE = 12;
 
@@ -178,10 +176,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     }
 
     private static DoubleStream lineWidths() {
-        return DoubleStream.iterate(
-            NARROWEST_LINE_WIDTH_SS,
-            lineWidthSs -> lineWidthSs <= WIDEST_LINE_WIDTH_SS,
-            lineWidthSs -> lineWidthSs + LINE_WIDTH_STEP_SS);
+        return SongFactory.lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS);
     }
 
     private static boolean lineKeyChangeFitsAt(Song song, double lineWidthSs) {

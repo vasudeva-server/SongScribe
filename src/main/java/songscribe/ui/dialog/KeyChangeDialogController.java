@@ -35,6 +35,7 @@ import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.layout.KeyEditFitCalculator;
+import songscribe.layout.LyricRenderMetrics;
 import songscribe.message.mutation.ElementField;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
@@ -55,19 +56,23 @@ import songscribe.ui.component.MainFrame;
  * claims horizontal space on every line it re-keys, and {@link #validate} measures all of them.
  * The dialog stays open on the refused choice.
  */
-public final class KeyChangeDialogController extends DocumentDialogController<Key, Key> {
+public final class KeyChangeDialogController extends DialogController<Key, Key> {
 
     private static final Logger LOG = LoggerFactory.getLogger(KeyChangeDialogController.class);
 
     private final KeyChangeSite site;
     private final Line line;
     private final int elementIndex;
+    private final LyricRenderMetrics lyricRenderMetrics;
 
-    private KeyChangeDialogController(MainFrame mainFrame, KeyChangeSite site) {
-        super(mainFrame);
+    /**
+     * @param lyricRenderMetrics the metrics the song's lyrics are drawn with
+     */
+    public KeyChangeDialogController(KeyChangeSite site, LyricRenderMetrics lyricRenderMetrics) {
         this.site = site;
         line = site.line();
         elementIndex = site.elementIndex();
+        this.lyricRenderMetrics = lyricRenderMetrics;
     }
 
     /**
@@ -76,7 +81,7 @@ public final class KeyChangeDialogController extends DocumentDialogController<Ke
      * about.
      */
     public static void editLineKey(MainFrame mainFrame, Line line) {
-        open(mainFrame, new KeyChangeDialogController(mainFrame, KeyChangeSite.lineKey(line)));
+        open(mainFrame, KeyChangeSite.lineKey(line));
     }
 
     /**
@@ -86,8 +91,7 @@ public final class KeyChangeDialogController extends DocumentDialogController<Ke
     public static void editKeyChange(MainFrame mainFrame, Line line, KeyChangeElement keyChange) {
         var keyChangeIndex = line.getElementIndex(keyChange);
 
-        open(mainFrame, new KeyChangeDialogController(
-            mainFrame, KeyChangeSite.existingKeyChange(line, keyChangeIndex)));
+        open(mainFrame, KeyChangeSite.existingKeyChange(line, keyChangeIndex));
     }
 
     /**
@@ -97,11 +101,11 @@ public final class KeyChangeDialogController extends DocumentDialogController<Ke
      * @param insertionIndex the index it will land at, an index the insertion predicate accepted
      */
     public static void addKeyChange(MainFrame mainFrame, Line line, int insertionIndex) {
-        open(mainFrame, new KeyChangeDialogController(
-            mainFrame, KeyChangeSite.newPosition(line, insertionIndex)));
+        open(mainFrame, KeyChangeSite.newPosition(line, insertionIndex));
     }
 
-    private static void open(MainFrame mainFrame, KeyChangeDialogController controller) {
+    private static void open(MainFrame mainFrame, KeyChangeSite site) {
+        var controller = new KeyChangeDialogController(site, mainFrame.getScoreView().getLyricRenderMetrics());
         new KeyChangeDialog(mainFrame, controller.ops()).setVisible(true);
     }
 
@@ -131,8 +135,6 @@ public final class KeyChangeDialogController extends DocumentDialogController<Ke
      */
     @Override
     protected ValidationResult validate(Key values) {
-        var lyricRenderMetrics = getScoreView().getLyricRenderMetrics();
-
         return switch (site.binding()) {
             case LINE_KEY -> refusalUnless(
                 KeyEditFitCalculator.lineKeyChangeFits(line, values, lyricRenderMetrics),
@@ -174,7 +176,7 @@ public final class KeyChangeDialogController extends DocumentDialogController<Ke
     private void changeLineKey(Key key) {
         var stranding = KeyChangeStranding.ofLineKeyChange(line, key);
 
-        withModification(lineKeyLabel(), () -> {
+        line.getSong().withModification(lineKeyLabel(), () -> {
             stranding.sweep();
             line.setKey(key);
         });
@@ -212,7 +214,7 @@ public final class KeyChangeDialogController extends DocumentDialogController<Ke
         var stranding = KeyChangeStranding.ofMidLineEdit(
             line, onLine, line.keyAtEndUnder(elementIndex + 1, key));
 
-        withModification(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY), () -> {
+        line.getSong().withModification(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY), () -> {
             stranding.sweep();
 
             if (!strandsItself) {
@@ -263,7 +265,7 @@ public final class KeyChangeDialogController extends DocumentDialogController<Ke
         var stranding = KeyChangeStranding.ofMidLineEdit(
             line, strandedAfter, line.keyAtEndUnder(elementIndex, key));
 
-        withModification(Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY), () -> {
+        line.getSong().withModification(Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY), () -> {
             // Swept before the elements land, so the ranges it removes name pre-insertion
             // indices.
             stranding.sweep();

@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -121,6 +122,18 @@ public final class SongFactory {
     public static void setLineWidth(Song song, double lineWidthSs) {
         song.withoutMutationTracking(() -> song.setLineWidthSs(new Ss(lineWidthSs)));
     }
+
+    /**
+     * Every line width from {@code narrowestSs} to {@code widestSs}, both included, in ascending
+     * order, {@value #LINE_WIDTH_STEP_SS} staff space apart.
+     */
+    public static DoubleStream lineWidths(double narrowestSs, double widestSs) {
+        return DoubleStream.iterate(
+            narrowestSs, lineWidthSs -> lineWidthSs <= widestSs, lineWidthSs -> lineWidthSs + LINE_WIDTH_STEP_SS);
+    }
+
+    /** The step between two line widths {@link #lineWidths} gives, in staff spaces. */
+    public static final double LINE_WIDTH_STEP_SS = 1.0;
 
     /** A note token: an optional grace marker, a staff position, and an optional accidental code. */
     private static final Pattern NOTE_TOKEN = Pattern.compile("(g)?(-?\\d+)(f|s|n|bf|ds)?");

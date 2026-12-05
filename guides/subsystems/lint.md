@@ -13,6 +13,8 @@ Read `LintRule` first.
 - `LintReport`
 - `Linter`
 - `LintingNotification`
+- `ReportRows`
+- `ReportRow`
 - `ReportPanel`
 - `LintCallout`
 - `LintCalloutController`

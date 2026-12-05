@@ -20,19 +20,12 @@
 
 package songscribe.undo;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeReport;
 import songscribe.dom.Key;
-import songscribe.dom.Song;
-import songscribe.font.DocumentFonts;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.SongDidChangeNotification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
@@ -53,59 +46,26 @@ class UndoControllerTest extends UnitTest {
     /** A line with a tie from its first note to its second, and a note after them. */
     private static final String TIED_PAIR = TIED + " ~ " + TIED + " " + OTHER;
 
-    /** A replay target over one song, which takes no font change. */
-    private record SongTarget(Song song) implements ReplayTarget {
-        @Override
-        public Song getSong() {
-            return song;
-        }
-
-        @Override
-        public void setFonts(DocumentFonts fonts) {
-            throw new AssertionError("a replayed test batch set the document fonts");
-        }
-    }
-
-    /** Takes the report of every song notification, empty or not, in arrival order. */
-    private static final class ReportCollector {
-        private final List<ChangeReport> reports = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
-
-        @Handler
-        void songDidChange(SongDidChangeNotification notification) {
-            reports.add(notification.getReport());
-        }
-
-        void dispose() {
-            subscription.dispose();
-        }
-    }
-
     @Test
     void testUndoAndRedoEachDeliverAnEmptyReport() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
-        var controller = new UndoController(() -> new SongTarget(song));
-        var controllerSubscription = new MessageSubscription(controller);
-        var collector = new ReportCollector();
 
-        try {
+        try (var undo = new SongUndo(song)) {
+            var changes = undo.changes();
             song.withModification(() -> line.insertRun(INSERTED_INDEX, List.of(note(OTHER))));
 
-            assertThat(collector.reports.getFirst().isEmpty()).as("the edit breaks the tie and reports it").isFalse();
+            assertThat(changes.getFirst().getReport().isEmpty()).as("the edit breaks the tie and reports it").isFalse();
 
-            controller.performUndo();
+            undo.undo();
 
-            assertThat(collector.reports).as("the undo delivers one report").hasSize(2);
-            assertThat(collector.reports.get(1).isEmpty()).as("the undo's report").isTrue();
+            assertThat(changes).as("the undo delivers one report").hasSize(2);
+            assertThat(changes.get(1).getReport().isEmpty()).as("the undo's report").isTrue();
 
-            controller.performRedo();
+            undo.redo();
 
-            assertThat(collector.reports).as("the redo delivers one report").hasSize(3);
-            assertThat(collector.reports.get(2).isEmpty()).as("the redo's report").isTrue();
-        } finally {
-            collector.dispose();
-            controllerSubscription.dispose();
+            assertThat(changes).as("the redo delivers one report").hasSize(3);
+            assertThat(changes.get(2).getReport().isEmpty()).as("the redo's report").isTrue();
         }
     }
 }

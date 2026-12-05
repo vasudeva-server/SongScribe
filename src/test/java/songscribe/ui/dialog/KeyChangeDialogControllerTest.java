@@ -1,0 +1,255 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package songscribe.ui.dialog;
+
+import java.awt.Font;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.Strings;
+import songscribe.UnitTest;
+import songscribe.dom.ElementType;
+import songscribe.dom.Key;
+import songscribe.dom.KeyChangeElement;
+import songscribe.dom.KeyChangeSite;
+import songscribe.dom.Line;
+import songscribe.dom.Song;
+import songscribe.layout.KeyEditFitCalculator;
+import songscribe.layout.LyricRenderMetrics;
+import songscribe.undo.SongUndo;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.lineWidths;
+import static songscribe.dom.SongFactory.setLineWidth;
+
+/**
+ * {@link KeyChangeDialogController}: what each commit route writes, that each is one undo step,
+ * and that an edit of an existing key change is measured as a swap.
+ */
+class KeyChangeDialogControllerTest extends UnitTest {
+
+    private static final int LYRICS_FONT_SIZE = 12;
+
+    private static final LyricRenderMetrics LYRIC_RENDER_METRICS =
+        LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE));
+
+    private static final Key DOCUMENT_KEY = Key.NO_ACCIDENTALS;
+
+    private static final Key OTHER_KEY = Key.ONE_SHARP;
+
+    /** The key an edit of the key change to {@link #OTHER_KEY} swaps in. */
+    private static final Key SWAPPED_IN_KEY = Key.ONE_FLAT;
+
+    private static final int FIRST_LINE = 0;
+
+    private static final int SECOND_LINE = 1;
+
+    /** The index of the key change in {@link #KEY_CHANGE_TO_OTHER_KEY}. */
+    private static final int KEY_CHANGE_INDEX = 2;
+
+    /** The index between the two notes of {@link #TWO_NOTES}. */
+    private static final int BETWEEN_TWO_NOTES = 1;
+
+    /** The index behind the barline of {@link #TWO_NOTES_AND_A_BARLINE}. */
+    private static final int BEHIND_THE_BARLINE = 2;
+
+    private static final String KEY_CHANGE_TO_OTHER_KEY = "N | K:" + OTHER_KEY.name() + " N";
+
+    private static final String TWO_NOTES = "N N";
+
+    private static final String TWO_NOTES_AND_A_BARLINE = "N | N";
+
+    private static final String TWO_NOTES_THEN_A_KEY_CHANGE_TO_OTHER_KEY =
+        "N N | K:" + OTHER_KEY.name() + " N";
+
+    private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
+
+    private static final double WIDEST_LINE_WIDTH_SS = 400.0;
+
+    /**
+     * What a line holds: its own key, and each element as its type, or as its key for a key change.
+     */
+    private record LineContents(@Nullable Key ownKey, List<Object> elements) {
+
+        static LineContents of(Line line) {
+            var elements = line.getElements().stream()
+                               .map(element -> element instanceof KeyChangeElement keyChange
+                                   ? (Object) keyChange.getKey()
+                                   : element.getType())
+                               .toList();
+
+            return new LineContents(line.getKey(), elements);
+        }
+    }
+
+    private record UndoLabelCase(String description, int lineIndex, String expectedKey) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private record InsertionCase(String description, String notation, int insertionIndex) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @Test
+    void testALineKeyChangeRemovesTheKeyChangesItStrandsAndOneUndoTakesAllBack() {
+        var song = compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY);
+        var line = song.getLine(FIRST_LINE);
+        var before = LineContents.of(line);
+
+        try (var undo = new SongUndo(song)) {
+            commit(KeyChangeSite.lineKey(line), OTHER_KEY);
+
+            assertThat(LineContents.of(line)).as("the line after the edit").isEqualTo(
+                new LineContents(OTHER_KEY, List.of(ElementType.CROTCHET, ElementType.CROTCHET)));
+            assertThat(undo.changes()).as("the edit's song changes").hasSize(1);
+
+            undo.undo();
+
+            assertThat(LineContents.of(line)).as("the line after one undo").isEqualTo(before);
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("undoLabelCases")
+    void testALineKeyChangeIsNamedAddOrChangeByWhetherTheLineHadAKeyOfItsOwn(UndoLabelCase testCase) {
+        var song = compactSong(DOCUMENT_KEY, TWO_NOTES, TWO_NOTES);
+        var line = song.getLine(testCase.lineIndex());
+
+        try (var undo = new SongUndo(song)) {
+            commit(KeyChangeSite.lineKey(line), OTHER_KEY);
+
+            assertThat(undo.changes()).as("the edit's song changes").hasSize(1);
+            assertThat(undo.changes().getFirst().getOpName()).isEqualTo(Strings.get(testCase.expectedKey()));
+        }
+    }
+
+    static Stream<UndoLabelCase> undoLabelCases() {
+        return Stream.of(
+            new UndoLabelCase("a line that inherits its key is named Add",
+                SECOND_LINE, Strings.ACTION_EDIT_OP_ADD_KEY),
+            new UndoLabelCase("a line with a key of its own is named Change",
+                FIRST_LINE, Strings.ACTION_EDIT_OP_CHANGE_KEY)
+        );
+    }
+
+    @Test
+    void testAKeyChangeSetToTheKeyBeforeItIsRemovedWithItsBarline() {
+        var song = compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY);
+        var line = song.getLine(FIRST_LINE);
+
+        commit(KeyChangeSite.existingKeyChange(line, KEY_CHANGE_INDEX), DOCUMENT_KEY);
+
+        assertThat(LineContents.of(line)).isEqualTo(
+            new LineContents(DOCUMENT_KEY, List.of(ElementType.CROTCHET, ElementType.CROTCHET)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("insertionCases")
+    void testAnInsertionStandsBehindABarlineAndOneUndoTakesItBack(InsertionCase testCase) {
+        var song = compactSong(DOCUMENT_KEY, testCase.notation());
+        var line = song.getLine(FIRST_LINE);
+        var before = LineContents.of(line);
+
+        try (var undo = new SongUndo(song)) {
+            commit(KeyChangeSite.newPosition(line, testCase.insertionIndex()), OTHER_KEY);
+
+            assertThat(LineContents.of(line)).as("the line after the insertion").isEqualTo(new LineContents(
+                DOCUMENT_KEY,
+                List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY, ElementType.CROTCHET)));
+            assertThat(undo.changes()).as("the insertion's song changes").hasSize(1);
+
+            undo.undo();
+
+            assertThat(LineContents.of(line)).as("the line after one undo").isEqualTo(before);
+        }
+    }
+
+    static Stream<InsertionCase> insertionCases() {
+        return Stream.of(
+            new InsertionCase("a position after a note takes a barline first",
+                TWO_NOTES, BETWEEN_TWO_NOTES),
+            new InsertionCase("a position after a barline takes the key change alone",
+                TWO_NOTES_AND_A_BARLINE, BEHIND_THE_BARLINE)
+        );
+    }
+
+    @Test
+    void testAnInsertionRemovesALaterKeyChangeItStrandsInTheSameUndoStep() {
+        var song = compactSong(DOCUMENT_KEY, TWO_NOTES_THEN_A_KEY_CHANGE_TO_OTHER_KEY);
+        var line = song.getLine(FIRST_LINE);
+
+        try (var undo = new SongUndo(song)) {
+            commit(KeyChangeSite.newPosition(line, BETWEEN_TWO_NOTES), OTHER_KEY);
+
+            assertThat(LineContents.of(line)).isEqualTo(new LineContents(
+                DOCUMENT_KEY,
+                List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY,
+                        ElementType.CROTCHET, ElementType.CROTCHET)));
+            assertThat(undo.changes()).as("the insertion's song changes").hasSize(1);
+        }
+    }
+
+    @Test
+    void testAKeyChangeEditedOnAFullLineIsMeasuredAsASwapNotAnInsertion() {
+        var song = compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY);
+        var line = song.getLine(FIRST_LINE);
+        var lineWidthSs = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS)
+            .filter(width -> swapFitsAt(song, line, width))
+            .findFirst()
+            .orElseThrow();
+        setLineWidth(song, lineWidthSs);
+
+        assertThat(KeyEditFitCalculator.midLineKeyChangeInsertionFits(
+            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS))
+            .as("measured as an insertion, the edit would not fit")
+            .isFalse();
+
+        var controller = new KeyChangeDialogController(
+            KeyChangeSite.existingKeyChange(line, KEY_CHANGE_INDEX), LYRIC_RENDER_METRICS);
+
+        assertThat(controller.ops().validate().apply(SWAPPED_IN_KEY).isValid()).isTrue();
+    }
+
+    private static void commit(KeyChangeSite site, Key key) {
+        new KeyChangeDialogController(site, LYRIC_RENDER_METRICS).ops().commit().accept(key);
+    }
+
+    private static boolean swapFitsAt(Song song, Line line, double lineWidthSs) {
+        setLineWidth(song, lineWidthSs);
+
+        return KeyEditFitCalculator.midLineKeyChangeSwapFits(
+            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS);
+    }
+}

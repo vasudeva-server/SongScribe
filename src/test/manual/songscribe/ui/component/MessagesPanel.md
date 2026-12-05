@@ -2,7 +2,7 @@
 
 Exercises: `ReportPanel`, `LintCallout`, `LintCalloutController`, `LineComponent`,
 `LineSelectionHandler`, `LintToolTipPlacement`, `MainFrame`, `ToggleMessagesAction`,
-`PlayStopAction`, `ScoreViewController`, `Fragment`, `SongStart`, `ReportStatus`
+`PlayStopAction`, `ScoreViewController`, `Fragment`, `SongStart`, `ReportStatus`, `ReportRows`
 
 ## Showing a finding in the score
 
@@ -47,11 +47,6 @@ step is done, because the selection clears when the pointer leaves the list.
     the item's left edge.
 20. A mark near the right edge of the screen shows its tooltip pushed left, back onto the
     screen.
-
-## Panel contents
-
-27. When the song has both change rows and lint rows, the change rows are listed before the
-    lint rows.
 
 ## Start of the song
 
