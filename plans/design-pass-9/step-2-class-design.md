@@ -643,19 +643,14 @@ that phases 1 to 3 deleted or moved.
 
 ### Tasks
 
-1. Run `./scripts/test.sh LyricChainTest LyricTargetResolverTest LyricRunTest LineDeletionTest
+1. Run `./scripts/test.sh LyricChainTest LyricPositionTest LyricRunTest LineDeletionTest
    LyricLayoutBuilderTest MusicXmlLyricChainTest`. It must be green.
-2. Ask the user for approval, then run `./scripts/test.sh e2e LyricEditorAcrossLineBreakTest`. It
-   must be green.
-3. Ask the user to run `./scripts/run.sh` and to do checks 1 to 5 in
-   `src/test/manual/songscribe/ui/component/LyricEditor.md`. Record here the date, the build, and
-   Pass or Fail for each check number. For a failure, record the gesture, what was expected and
-   what was seen.
-4. A test or a check that fails goes back to the phase whose code it is in.
+2. Ask the user for approval, then run `./scripts/test.sh e2e LyricEditorAcrossLineBreakTest
+   LyricEditorAtRepeatTest LyricEditorLineFitTest`. It must be green.
+3. A test that fails goes back to the phase whose code it is in.
 
 ### Results
 
-2026-11-30, branch `design-pass-9`, uncommitted working tree:
+2026-12-04, branch `design-pass-9`, uncommitted working tree:
 
 - Tasks 1 and 2: Pass.
-- Checks 1 to 5: Pass.

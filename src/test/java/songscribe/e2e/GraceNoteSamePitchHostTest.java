@@ -46,8 +46,6 @@ class GraceNoteSamePitchHostTest extends E2ETest {
 
     private static final int MIDDLE_STAFF_LINE = 0;
 
-    private static final int DIALOG_TIMEOUT_MS = 10_000;
-
     @Test
     void testABareHostOnTheGraceNotesPitchIsRefusedWithTheSamePitchErrorAndLeavesNoStep() {
         resetSong();
@@ -65,15 +63,7 @@ class GraceNoteSamePitchHostTest extends E2ETest {
 
         clickAt(insertionPoint(0, MIDDLE_STAFF_LINE));
 
-        var dialog = WindowFinder.findDialog(new GenericTypeMatcher<JDialog>(JDialog.class) {
-                @Override
-                protected boolean isMatching(JDialog candidate) {
-                    return candidate.isShowing()
-                        && Strings.get(Strings.ALERT_TITLE_GRACE_NOTE_ERROR).equals(candidate.getTitle());
-                }
-            })
-            .withTimeout(DIALOG_TIMEOUT_MS)
-            .using(robot);
+        var dialog = awaitDialog(Strings.get(Strings.ALERT_TITLE_GRACE_NOTE_ERROR));
 
         var optionPane = dialog.optionPane();
         optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_SAME_PITCH));

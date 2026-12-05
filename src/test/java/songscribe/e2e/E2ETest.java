@@ -22,11 +22,13 @@ package songscribe.e2e;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
@@ -35,11 +37,14 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -60,6 +65,8 @@ import org.assertj.swing.edt.FailOnThreadViolationRepaintManager;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.exception.ComponentLookupException;
 import org.assertj.swing.exception.UnexpectedException;
+import org.assertj.swing.finder.WindowFinder;
+import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.FrameFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -73,7 +80,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.TestWatcher;
 
 import songscribe.SongScribe;
-import songscribe.UnitTest;
+import songscribe.Fixtures;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
@@ -130,6 +137,14 @@ public abstract class E2ETest {
 
     /** How far left of an element's layout position a click lands, to insert before it. */
     private static final int BEFORE_ELEMENT_X_VIEW_PX = 10;
+
+    private static final int DIALOG_TIMEOUT_MS = 10_000;
+
+    /** How far past the clef's left edge a click on a staff header lands. */
+    private static final double INTO_CLEF_SS = 1.0;
+
+    /** The bits of an ARGB pixel that hold its color, without its alpha. */
+    private static final int RGB_MASK = 0xFF_FFFF;
 
     private static final Object INIT_LOCK = new Object();
     private static boolean frameInitialized = false;
@@ -573,6 +588,28 @@ public abstract class E2ETest {
     }
 
     /**
+     * Returns the screen point inside a line's clef on its middle staff line, where a click in
+     * select mode selects the whole line.
+     */
+    protected Point staffHeaderPoint(int lineIndex) {
+        var result = GuiActionRunner.execute(() -> {
+            var lineComponent = scoreView().getLineComponent(lineIndex);
+            assertThat(lineComponent).isNotNull();
+            var layoutResult = lineComponent.getLayoutResult();
+            assertThat(layoutResult).isNotNull();
+
+            var xViewPx = positionViewPx(layoutResult.staffHeader().clefXSs() + INTO_CLEF_SS);
+            var yViewPx = staffPositionYViewPx(lineComponent, 0);
+            var locationOnScreen = lineComponent.getLocationOnScreen();
+
+            return new Point(locationOnScreen.x + xViewPx, locationOnScreen.y + yViewPx);
+        });
+        assertThat(result).isNotNull();
+
+        return result;
+    }
+
+    /**
      * Computes a screen-coordinate insertion point just before the specified element.
      * The x coordinate is placed a few pixels to the left of the element's layout position.
      */
@@ -826,7 +863,7 @@ public abstract class E2ETest {
      */
     protected void loadFixture(String fixtureName) throws UnexpectedException {
         var song = GuiActionRunner.execute(() -> {
-            var result = UnitTest.loadFixtureResult(fixtureName);
+            var result = Fixtures.load(fixtureName);
             scoreView().setSong(result.song(), result.report());
             scoreView().installDocumentFonts(result.fonts());
             return result.song();
@@ -834,6 +871,111 @@ public abstract class E2ETest {
         assertThat(song).isNotNull();
 
         performLayout(0);
+    }
+
+    /**
+     * Queues {@code trigger} on the event thread and waits for the showing dialog titled
+     * {@code title}. The trigger is queued rather than run because a modal dialog holds the event
+     * thread until it closes.
+     */
+    protected DialogFixture awaitDialog(Runnable trigger, String title) {
+        SwingUtilities.invokeLater(trigger);
+
+        return awaitDialog(title);
+    }
+
+    /** Waits for the showing dialog titled {@code title}, for a dialog that a robot gesture opens. */
+    protected DialogFixture awaitDialog(String title) {
+        return WindowFinder.findDialog(showingDialogTitled(title))
+            .withTimeout(DIALOG_TIMEOUT_MS)
+            .using(robot);
+    }
+
+    protected static GenericTypeMatcher<JDialog> showingDialogTitled(String title) {
+        return new GenericTypeMatcher<>(JDialog.class) {
+            @Override
+            protected boolean isMatching(JDialog candidate) {
+                return candidate.isShowing() && title.equals(candidate.getTitle());
+            }
+        };
+    }
+
+    /** Clicks the button labeled {@code text} in {@code dialog} and waits for what the click posts. */
+    protected void pressButton(DialogFixture dialog, String text) {
+        dialog.button(new GenericTypeMatcher<JButton>(JButton.class) {
+            @Override
+            protected boolean isMatching(JButton candidate) {
+                return text.equals(candidate.getText());
+            }
+        }).click();
+
+        robot.waitForIdle();
+        pause();
+    }
+
+    /** Paints {@code component} into an image of its own size. */
+    protected BufferedImage capture(Component component) {
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+            var image = new BufferedImage(component.getWidth(), component.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            var graphics = image.createGraphics();
+
+            try {
+                component.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+
+            return image;
+        }));
+    }
+
+    /** Paints {@code icon} as {@code host} paints it, into an image of the icon's size. */
+    protected BufferedImage capture(Icon icon, Component host) {
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+            var image = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+            var graphics = image.createGraphics();
+
+            try {
+                icon.paintIcon(host, graphics, 0, 0);
+            } finally {
+                graphics.dispose();
+            }
+
+            return image;
+        }));
+    }
+
+    /** Whether a pixel of {@code image} inside {@code bounds} has the RGB of {@code color}. */
+    protected static boolean containsColor(BufferedImage image, Rectangle bounds, Color color) {
+        var area = bounds.intersection(new Rectangle(image.getWidth(), image.getHeight()));
+        var rgb = color.getRGB() & RGB_MASK;
+
+        for (var y = area.y; y < area.y + area.height; y++) {
+            for (var x = area.x; x < area.x + area.width; x++) {
+                if ((image.getRGB(x, y) & RGB_MASK) == rgb) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether two images have the same size and the same pixels. */
+    protected static boolean samePixels(BufferedImage first, BufferedImage second) {
+        if (first.getWidth() != second.getWidth() || first.getHeight() != second.getHeight()) {
+            return false;
+        }
+
+        for (var y = 0; y < first.getHeight(); y++) {
+            for (var x = 0; x < first.getWidth(); x++) {
+                if (first.getRGB(x, y) != second.getRGB(x, y)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     @SuppressWarnings({"AssignmentToStaticFieldFromInstanceMethod", "PackageVisibleInnerClass"})

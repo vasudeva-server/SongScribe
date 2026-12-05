@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.Key;
@@ -62,7 +63,7 @@ class LegacyLyricsImporterTest extends UnitTest {
      */
     @Test
     void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws URISyntaxException {
-        var result = SongLoader.load(fixtureFile(JATRA_PATHE));
+        var result = SongLoader.load(Fixtures.legacyFile(JATRA_PATHE));
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
         var success = (SongLoadResult.Success) result;

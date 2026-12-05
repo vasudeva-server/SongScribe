@@ -61,8 +61,6 @@ class SaveBlockedByLintTest extends E2ETest {
 
     private static final int MIDDLE_STAFF_LINE = 0;
 
-    private static final int DIALOG_TIMEOUT_MS = 10_000;
-
     @AfterAll
     void clearTheCurrentFile() {
         GuiActionRunner.execute(() -> MainFrame.getInstance().setCurrentFile(null));
@@ -113,8 +111,7 @@ class SaveBlockedByLintTest extends E2ETest {
 
     /**
      * Clicks the File menu's Save item and answers the confirmation it shows by pressing the
-     * button labeled {@code buttonText}. The click is queued rather than run to completion because
-     * the confirmation is modal: the event thread does not return from it until the dialog closes.
+     * button labeled {@code buttonText}.
      */
     private void saveThroughTheMenuAnswering(@Nullable String buttonText) {
         assertThat(buttonText).isNotNull();
@@ -123,26 +120,6 @@ class SaveBlockedByLintTest extends E2ETest {
             () -> findMenuItem(null, item -> item.getAction() instanceof SaveAction));
         assertThat(saveItem).as("the File menu has a Save item").isNotNull();
 
-        SwingUtilities.invokeLater(saveItem::doClick);
-
-        var dialog = WindowFinder.findDialog(new GenericTypeMatcher<JDialog>(JDialog.class) {
-                @Override
-                protected boolean isMatching(JDialog candidate) {
-                    return candidate.isShowing()
-                        && Strings.get(Strings.ALERT_TITLE_SAVE).equals(candidate.getTitle());
-                }
-            })
-            .withTimeout(DIALOG_TIMEOUT_MS)
-            .using(robot);
-
-        dialog.button(new GenericTypeMatcher<JButton>(JButton.class) {
-            @Override
-            protected boolean isMatching(JButton candidate) {
-                return buttonText.equals(candidate.getText());
-            }
-        }).click();
-
-        robot.waitForIdle();
-        pause();
+        pressButton(awaitDialog(saveItem::doClick, Strings.get(Strings.ALERT_TITLE_SAVE)), buttonText);
     }
 }

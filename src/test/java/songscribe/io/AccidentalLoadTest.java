@@ -25,6 +25,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.ChainedAccidental.ChainType;
@@ -52,7 +53,7 @@ class AccidentalLoadTest extends UnitTest {
 
     @BeforeAll
     void loadAccidentalNotes() throws Exception {
-        accidentalNotes = loadFixture(ACCIDENTAL_FIXTURE).getLine(LINE_INDEX).getElements().stream()
+        accidentalNotes = Fixtures.song(ACCIDENTAL_FIXTURE).getLine(LINE_INDEX).getElements().stream()
             .filter(NoteElement.class::isInstance)
             .map(NoteElement.class::cast)
             .toList();

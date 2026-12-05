@@ -330,8 +330,9 @@ public final class LineInvariants {
     /**
      * Tracks the anchor syllable's span-aware playing highlight.
      *
-     * @param sourceElementIndex null for a leading continuation, whose anchor syllable sits on an
-     *                           earlier line
+     * @param sourceElementIndex as {@link songscribe.layout.LyricConnectorLayout#sourceElementIndex}
+     *                           gives it; null for a continued melisma, whose anchor syllable sits
+     *                           on an earlier line
      */
     public Color getLyricConnectorColor(@Nullable Integer sourceElementIndex, Song.Script script) {
         if (sourceElementIndex == null) {

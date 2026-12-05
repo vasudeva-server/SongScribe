@@ -16,9 +16,10 @@ a test.
   `find_implementations` or `type_hierarchy`, because the header is a reference site, not a
   declaration.
 - Write a check as one present-tense line naming the gesture and the promised result.
-- Write only a check that a person observes at the running application; a behavior assertable with
-  collaborators mocked is a unit test.
-- Group checks under `##` headings naming the part of the surface they exercise.
+- Write only a check that no e2e test can observe under
+  [Choosing the level](./testing-common.md#choosing-the-level); a behavior assertable with
+  collaborators mocked is a unit test, and one readable from public component or model state after
+  real events is an e2e test.- Group checks under `##` headings naming the part of the surface they exercise.
 - Write no check that a surface merely works ("opens and closes without error"), because it can
   only fail when something is badly broken; put such a check inline in the plan's manual
   verification phase.

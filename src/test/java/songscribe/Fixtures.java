@@ -1,0 +1,104 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
+
+import org.jspecify.annotations.Nullable;
+import org.xml.sax.SAXException;
+
+import songscribe.dom.Song;
+import songscribe.dom.StrandedKeyChangeException;
+import songscribe.io.SongLoadResult;
+import songscribe.io.SongLoader;
+import songscribe.io.musicxml.MusicXmlReader;
+
+/**
+ * The song fixtures in {@code src/test/resources/fixtures/}, named without their extension.
+ * Loading one changes no process-global state, so an e2e test loads fixtures through this class
+ * without taking on {@link UnitTest}'s setup, which suppresses every dialog in the process.
+ */
+public final class Fixtures {
+
+    private static final String LEGACY_EXTENSION = ".mssw";
+
+    private static final String MUSICXML_EXTENSION = ".musicxml";
+
+    private Fixtures() {
+    }
+
+    /**
+     * Resolves a legacy {@code .mssw} fixture. Only a test of the legacy reader itself calls this;
+     * everything else goes through {@link #load}.
+     */
+    public static File legacyFile(String fixtureName) throws URISyntaxException {
+        var file = file(fixtureName, LEGACY_EXTENSION);
+
+        if (file == null) {
+            throw new IllegalArgumentException("Fixture not found: " + fixtureName);
+        }
+
+        return file;
+    }
+
+    /** The parsed song of a fixture, as {@link #load} reads it. */
+    public static Song song(String fixtureName) throws URISyntaxException {
+        return load(fixtureName).song();
+    }
+
+    /**
+     * Reads a fixture with the document fonts and the change report its load produced. A MusicXML
+     * fixture wins over a legacy one of the same name, so a new fixture is written in the current
+     * storage format and read back through the current reader.
+     */
+    public static SongLoadResult.Success load(String fixtureName) throws URISyntaxException {
+        var musicXmlFile = file(fixtureName, MUSICXML_EXTENSION);
+
+        if (musicXmlFile != null) {
+            try {
+                return MusicXmlReader.read(musicXmlFile);
+            } catch (IOException | SAXException | StrandedKeyChangeException e) {
+                throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);
+            }
+        }
+
+        var result = SongLoader.load(legacyFile(fixtureName));
+
+        if (result instanceof SongLoadResult.Success success) {
+            return success;
+        }
+
+        throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load: " + result);
+    }
+
+    /** Null when no fixture of that name has that extension. */
+    private static @Nullable File file(String fixtureName, String extension) throws URISyntaxException {
+        var url = Fixtures.class.getClassLoader().getResource("fixtures/" + fixtureName + extension);
+
+        if (url == null) {
+            return null;
+        }
+
+        return new File(url.toURI());
+    }
+}

@@ -160,16 +160,23 @@ public final class PlaybackController {
     }
 
     private static void handleMetaMessage(MetaMessage meta) {
+        // The MIDI system calls this back on the sequencer's own thread, and both branches
+        // change Swing state: the highlight repaints line components, and stop() posts
+        // synchronously to subscribers such as the Play/Stop button, which derives its whole
+        // label from that notification.
         if (meta.getType() == MidiMetaMessageTypes.SEQUENCE_NUMBER) {
             var data = meta.getData();
             var lineIndex = (data[0] << 8) | data[1];
             var noteIndex = (data[2] << 8) | data[3];
-            updatePlayingNote(lineIndex, noteIndex);
+
+            // A stop queued ahead of this message has already cleared the highlight; drawing
+            // it now would leave a note highlighted after playback ends.
+            EventQueue.invokeLater(() -> {
+                if (isPlaying()) {
+                    updatePlayingNote(lineIndex, noteIndex);
+                }
+            });
         } else if (meta.getType() == MidiMetaMessageTypes.END_OF_TRACK) {
-            // The MIDI system calls this back on the sequencer's own thread. stop() posts
-            // synchronously, so its subscribers — including the Play/Stop button, which
-            // derives its whole label from that notification — would otherwise mutate
-            // Swing state off the EDT.
             EventQueue.invokeLater(PlaybackController::stop);
         }
     }

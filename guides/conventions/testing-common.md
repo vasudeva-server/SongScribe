@@ -17,11 +17,12 @@ test should exist at all.
   because nothing else ever verifies that code against its contract.
 - Non-UI means any code whose risk is logic, computation, state, data transformation or model
   mutation: `dom`, `layout`, `io`, controllers, mutation records and actions.
-- Never propose a test for UI behavior, and never propose a way to make UI testable: say the
+- Choose the level of a UI behavior by [Choosing the level](#choosing-the-level), and never
+  propose a way to make UI testable: when the behavior needs new surface to be observed, say the
   verification is manual and stop, because a test that needs injection, a mocked singleton, a
   suppressed dialog or a test-only accessor verifies the scaffolding.
-- Write no test for wiring; a dialog's controller carries the tests (see
-  [dialogs.md](./dialogs.md#rules)).
+- Write no unit test for wiring: a dialog's controller carries the unit tests (see
+  [dialogs.md](./dialogs.md#rules)), and an e2e test proves the wiring along one path.
 
 ## When the code under a test changes
 
@@ -65,13 +66,19 @@ test should exist at all.
 - Verify a behavior in exactly one place.
 - Write a unit test when the risk is logic, computation, state, data transformation or model
   mutation, even when it needs an injected mock `MainFrame` or collaborators built by a test helper.
-- Escalate to e2e only when the risk is the integration and the behavior cannot be verified with
+- Escalate to e2e when the risk is the integration and the behavior cannot be verified with
   collaborators mocked: real event dispatch, wiring across components, behavior observable only
   after a real layout and repaint, or application lifecycle (see
   [E2E Test Guide](./testing-e2e.md)).
-- Write a manual check for what only a person can observe: geometry, focus, tab selection, how a
-  message reads, and a dialog's populate-gather-ops path (see
-  [Manual Verification Guide](./testing-manual.md)).
+- Write an e2e test for any UI promise that a test reads from public component or model state
+  after real events: a dialog's open, OK and Cancel path, a selection, a scroll position, a
+  component's bounds, the selected tab, the focus owner, an enabled state, and a color or an icon
+  read by painting the component into an image and comparing its pixels with the production
+  color or icon.
+- Write a manual check only for what no e2e test can observe: audio, a restart, an OS-native menu,
+  a second monitor, a judgment of time ("no perceptible delay"), a visual judgment (whether two
+  marks look different, how a message reads), and a promise whose result needs new surface to be
+  read (see [Manual Verification Guide](./testing-manual.md)).
 - Write no test for trivial accessors, pure data holders, display wiring with no branching,
   framework behavior, or pure rendering to a `Graphics2D` with no computed geometry.
 - Run an e2e test by name, never as a suite, and never without the user's approval.
@@ -149,7 +156,8 @@ test should exist at all.
 
 - Write every new fixture in `.musicxml` format; add or use an `.mssw` fixture only when the subject
   is the legacy reader or the format migration (see [CLAUDE.md](../../CLAUDE.md)).
-- Use `UnitTest.fixtureFile` only when the legacy reader itself is the subject.
+- Load a fixture through `Fixtures`, in a unit test and in an e2e test alike, and use
+  `Fixtures.legacyFile` only when the legacy reader itself is the subject.
 - Keep a table of inputs and expected outputs inline in the test class, in Java, because a resource
   file turns the columns into string parsing and needs an untested parser.
 - Keep a fixture file for a document only: a song the reader under test must read.

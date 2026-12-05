@@ -7,7 +7,10 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 - Give a dialog's constructor only `MainFrame`, a `DialogOps` and presentation constants, and name no `Song`, `Line`, `StaffElement`, `ScoreView` or controller in a dialog field, because a dialog is a widget shell over `I` to `O` with no collaborator it can query.
 - Use `getMainFrame()` for window parenting only.
 - Import `songscribe.dom` knowledge (enums, value types, constants, pure functions) into a dialog freely, and never the document's state.
-- Put tests on the controller, not on a dialog's populate, gather and ops wiring.
+- Put unit tests on the controller, not on a dialog's populate, gather and ops wiring; that wiring
+  is proved by one e2e test per path (see [E2E Test Guide](./testing-e2e.md)).
+- Give every control that a test drives a component name, because an e2e test finds a control by
+  its name.
 - Make `I` implement `Copyable`, and wrap a JDK type that cannot, as `FontChoice` wraps `java.awt.Font`, because a bound that admits an escape hatch is the whole rule again as a convention.
 - Make an immutable `I` answer `this` from `copy()`, because that is how it states it is immutable.
 - Do not copy in `read()`; `DialogController.ops()` copies once for every dialog.

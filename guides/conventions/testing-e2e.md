@@ -22,5 +22,13 @@ here.
   the mutation.
 - Insert notes with real clicks to build preconditions, never by assembling a `Song` directly,
   because a hand-assembled model skips the UI updates and gives false positives and negatives.
+- Drive a modal dialog through `E2ETest`'s dialog driver, because the event thread does not
+  return from a modal dialog until it closes, so the trigger must be queued rather than run.
+- Find a dialog control by its component name, never by its label text or its position in the
+  container.
+- Assert a color or an icon by painting the component into an image with `E2ETest`'s capture
+  helper and comparing its pixels with the production color or with the production icon painted
+  the same way, never with a stored image, because fonts and anti-aliasing differ between
+  machines.
 - Add no save/load round-trip helper to `E2ETest`; assert save and load fidelity in the unit tests
   in `songscribe.io.musicxml`.

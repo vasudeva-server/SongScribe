@@ -29,8 +29,10 @@ import songscribe.dom.Song;
  * staff spaces relative to the line's left edge. A dangling extender reaches the end of the line
  * without a closing element and is anchored to the last eligible element, not the line width.
  *
- * @param sourceElementIndex index of the element that opened this connector within its line, or
- *                           {@code null} for a leading continuation from the previous line
+ * @param sourceElementIndex the element whose playing and selected colors the connector takes:
+ *                           the element that opened it within its line; for the hyphen of a word
+ *                           that enters the line, the line's first element that can bear a
+ *                           syllable; {@code null} for a melisma continued from the previous line
  */
 public record LyricConnectorLayout(
     double startXSs,

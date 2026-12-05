@@ -23,7 +23,7 @@ Each line names what to open, what to look at, and what a regression looks like.
 11. **Play a song with a melisma that crosses a line break.** While the notes under the melisma play on the second line, the opening syllable on the first line, its extender, and the entering extender on the second line stay highlighted. When the next syllable plays, the first line's highlight clears. Stop clears every highlight. Regression: a highlight stays on an earlier line, or the note with the same index on another line highlights.
 12. **With the Messages panel open, a song with a melisma that crosses a line break, followed by an empty note.** The notes the melisma covers on the second line carry no missing-lyric mark, and the empty note after it does. Regression: a missing-lyric mark at the start of the second line.
 13. **Double-click a syllable, then double-click the host of a paired grace note.** The first opens the lyric editor on that syllable. The second opens it on the grace note. Regression: the editor opens on the host, or does not open on the syllable.
-14. **The lyric editor at a line's ends.** Run the checks in `src/test/manual/songscribe/ui/component/LyricEditor.md`. Regression: `-` or `_` on a line's last note, or `_` on a line's first note, does nothing.
+14. **The lyric editor at a line's ends.** Run `./scripts/test.sh e2e LyricEditorAcrossLineBreakTest LyricEditorAtRepeatTest LyricEditorLineFitTest`. Regression: a test fails, for example because `-` or `_` on a line's last note, or `_` on a line's first note, does nothing.
 
 ## Loaded songs
 
