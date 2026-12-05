@@ -4,7 +4,7 @@ Paths are relative to the repository root. Production code is under `src/main/ja
 
 Every phase follows these rules:
 
-- Use the Serena `jet_brains_*` tools for Java exploration, per `.claude/rules/serena.md`. Use `Edit` for every change, so the user sees a diff.
+- Use the Serena `jet_brains_*` tools for Java exploration, per `.claude/rules/ide.md`. Use `Edit` for every change, so the user sees a diff.
 - Do not compile and do not run tests, except in Phase 8.
 - Do not commit, stage or stash.
 - Before you write or change a Javadoc, read `guides/conventions/contracts.md`. Before you write or change a test, read `guides/conventions/testing-common.md` and `guides/conventions/testing-unit.md`.

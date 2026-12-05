@@ -18,13 +18,7 @@ get_symbols_overview(file)                       → what that class contains
 Use `jet_brains_type_hierarchy` for `extends` and `implements` relationships, not
 `jet_brains_find_referencing_symbols`.
 
-## Reading constructor bodies
-
-`jet_brains_find_symbol` with `include_body=true` does not return constructor bodies reliably.
-Instead:
-
-1. `rg -n "ClassName\s*\(" path/to/ClassName.java`
-2. `Read(file_path, offset: <line>, limit: <lines>)`, raising `limit` for a longer body.
+## Constructor signatures
 
 `jet_brains_find_symbol` with `depth=1` and `include_info=true` lists constructor signatures as
 `ClassName[0]`, `ClassName[1]`, and so on.

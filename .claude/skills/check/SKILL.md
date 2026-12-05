@@ -145,7 +145,7 @@ After resolving the scope in any mode, split it into three subsets:
 
 For each test in the test scope, identify its **production counterpart** (e.g.
 `StringUtilsTest` → `songscribe.util.StringUtils`) using Serena per
-`.claude/rules/serena.md`, and locate that counterpart's contract — the method
+`.claude/rules/ide.md`, and locate that counterpart's contract — the method
 Javadoc, the class Javadoc, and any cross-type rule in `guides/subsystems/` that
 names the counterpart. The Test
 Conformance axis is given the contract, not just the class.

@@ -229,7 +229,7 @@ See [reference/step-12-close-out.md](reference/step-12-close-out.md).
 - **No production surface exists solely for tests** — no method, no accessor, no
   widened field, no relaxed visibility, no reflection.
 - **Serena's `jet_brains_*` tools for all Java exploration and refactoring**, per
-  `.claude/rules/serena.md`.
+  `.claude/rules/ide.md`.
 - **Never commit.** The pass leaves everything in the working tree; when to
   commit, and in what shape, is the user's. Do not stage, do not amend, and do
   not invoke `/commit`.

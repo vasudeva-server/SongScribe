@@ -5,7 +5,7 @@ All paths are under `src/main/java/songscribe/` unless they start with `src/test
 
 Every phase:
 
-- Read `.claude/rules/serena.md` and follow it for all Java exploration and refactoring. Use
+- Read `.claude/rules/ide.md` and follow it for all Java exploration and refactoring. Use
   `jet_brains_find_referencing_symbols` to find the users of a symbol before you change it.
 - Read `guides/subsystems/lyrics.md` and `guides/concepts/lyrics.md`.
 - Read `.claude/rules/java.md`, `guides/conventions/comments.md` and
@@ -520,8 +520,8 @@ that phases 1 to 3 deleted or moved.
    deferred repairs always run. Correct the comment in `enterGraceNote` that says the repairs are
    owed only on an insertion that is not an append. `PreviewElementInserter.PreviewClick.appends()`
    is a different method; do not change it.
-6. **The rename.** Rename `DetachedLyricRun` to `DetachedRun` with `jet_brains_rename`
-   (`rename_in_comments: false`). Then run `git status --porcelain | grep -v '\.java$'` and restore
+6. **The rename.** Rename `DetachedLyricRun` to `DetachedRun` with `ide_refactor_rename`.
+   Then run `git status --porcelain | grep -v '\.java$'` and restore
    every Markdown change under `plans/` with `Edit`, never with git. Rewrite its type Javadoc: a
    run over a bare list of elements that belongs to no line, which has no neighbors and records
    nothing.

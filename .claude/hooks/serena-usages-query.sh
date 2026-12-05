@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deny rg/grep searches over Java source. Those are usages queries, and rg
-# answers them incompletely. See .claude/rules/serena.md.
+# answers them incompletely. See .claude/rules/ide.md.
 #
 # Classification is on the search *target*, not the pattern shape: everything we
 # want to catch (callers, field usages, symbol overviews, type relationships) is
@@ -17,7 +17,7 @@
 #     transcript cannot be faked the same way. If the identifier is genuinely
 #     just an English word that happens to be one token, running find_symbol on
 #     it and getting nothing back *is* the required evidence — that is exactly
-#     the documented fallback condition in .claude/rules/serena.md ("reach for
+#     the documented fallback condition in .claude/rules/ide.md ("reach for
 #     rg only when a jet_brains_* tool returns no results").
 #
 #   - A search whose pattern is "new SomeType(" is a constructor call-site
@@ -38,9 +38,9 @@
 # nothing (see the first check below) and is denied so it doesn't calcify into
 # a reflex prefix.
 #
-# sed, cat, head and tail on a .java path are denied outright, with no escape
-# hatch: they read or edit Java source past both serena and the Read hook, which
-# sees only the Read tool. Read with offset and limit is the route for raw lines.
+# cat on a .java path is denied outright, with no escape hatch: it prints a whole
+# file of any size past the Read hook, which sees only the Read tool. cat
+# redirected into the file writes it, so that is allowed.
 
 set -euo pipefail
 
@@ -104,10 +104,11 @@ deny() {
 
 # Judged per pipeline segment, so a .java path that is another command's argument
 # (`git diff -- Foo.java | head`) does not count against the text tool beside it.
-readonly TEXT_TOOL='(^|[[:space:]])(sed|cat|head|tail)([[:space:]]|$)'
+readonly TEXT_TOOL='(^|[[:space:]])cat([[:space:]]|$)'
 readonly JAVA_PATH='\.java\b'
+readonly CAT_INTO_JAVA='(^|[[:space:]])cat[[:space:]].*>[[:space:]]*[^[:space:]]*\.java\b'
 
-uses_text_tool_on_java() {
+cats_java_source() {
   local segments="$cmd" segment
   segments=${segments//&&/$'\n'}
   segments=${segments//||/$'\n'}
@@ -115,6 +116,10 @@ uses_text_tool_on_java() {
   segments=${segments//;/$'\n'}
 
   while IFS= read -r segment; do
+    if grep -qE "$CAT_INTO_JAVA" <<< "$segment"; then
+      continue
+    fi
+
     if grep -qE "$TEXT_TOOL" <<< "$segment" && grep -qE "$JAVA_PATH" <<< "$segment"; then
       return 0
     fi
@@ -123,16 +128,15 @@ uses_text_tool_on_java() {
   return 1
 }
 
-if uses_text_tool_on_java; then
+if cats_java_source; then
   read -r -d '' reason <<'EOF' || true
-This reads or edits Java source through sed, cat, head or tail, which bypasses
-serena and the Read hook. See .claude/rules/serena.md.
+This prints Java source through cat, which bypasses the Read hook. See .claude/rules/ide.md.
 
   find_symbol("Class/member", include_body=true) -> one member's source
   get_symbols_overview(file)                     -> what a class contains
-  Read(file, offset, limit)                      -> raw lines at a known place,
-                                                    such as a constructor body
-  Edit, or replace_in_files                      -> a change to Java source
+  Read(file, offset, limit)                      -> raw lines at a known place
+  ide_find_definition                            -> a constructor (see ide.md)
+  sed -n, head, tail                             -> raw lines in Bash
 EOF
 
   deny "$reason"
@@ -147,7 +151,7 @@ if ! matches '\b(rg|grep)\b'; then
   exit 0
 fi
 
-# The constructor-body lookup documented in .claude/rules/serena.md.
+# A search for a constructor declaration passes.
 if matches '\\s\*\\\('; then
   exit 0
 fi
@@ -265,9 +269,9 @@ if [[ -n "$query" && "$query" =~ $CTOR_CALL_SHAPE ]]; then
 
   deny "\"$query\" is a constructor call-site search for $class_name, not prose. PROSE=1 does not excuse this — it only covers phrase/text search, and a constructor call is a symbol query by shape.
 
-Try serena first:
+Use these first:
   find_symbol(\"$class_name\")
-  find_referencing_symbols(\"$class_name/$class_name\", file)   # Java constructors share the class's name
+  ide_find_references(language: \"Java\", symbol: \"<package>.$class_name#$class_name(ParamType)\")
 
 If \"$class_name\" is genuinely not a Java type, running find_symbol on it and getting nothing back is itself the evidence this hook looks for — run it, then retry the rg/grep command."
 fi

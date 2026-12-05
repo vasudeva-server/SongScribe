@@ -26,7 +26,7 @@ Produce:
 Subagent prompts must bound the search surface: absolute working directory,
 repo-relative paths for every directory to examine, Serena's `jet_brains_*` tools
 named explicitly, and an instruction to report and stop rather than widen the
-search. Include *"Read `.claude/rules/serena.md` and follow it for all Java
+search. Include *"Read `.claude/rules/ide.md` and follow it for all Java
 exploration and refactoring."*
 
 Write the inventory into `plans/design-pass-<pass>/findings-1-2.md` as *What it

@@ -22,7 +22,7 @@ Every agent this skill spawns gets this text at the top of its prompt, followed
 by its own axis brief and the material it is reviewing. Reproduce it as written;
 do not paraphrase it away.
 
-> Read `.claude/rules/serena.md` and follow it for all Java exploration.
+> Read `.claude/rules/ide.md` and follow it for all Java exploration.
 >
 > Read these two files in full before reporting anything; they govern how every
 > finding is written and what may be proposed:
@@ -280,7 +280,7 @@ should state, not merely that one is missing.
     states it. A name that overstates, understates, or misdescribes what the
     method does produces expectations that nothing repairs. Report the accurate
     name concretely.
-14. **Never soften a rename finding on the grounds of churn.** `jet_brains_rename`
+14. **Never soften a rename finding on the grounds of churn.** `ide_refactor_rename`
     updates the call sites. There is never a reason to resist a rename once a
     better name is determined; say what the name should be.
 

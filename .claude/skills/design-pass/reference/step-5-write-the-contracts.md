@@ -55,7 +55,7 @@ Two things that are not optional:
 
 - **The signature rules apply as you go** — more than four parameters or two
   transposable same-typed parameters take a `record`; a mode-selecting `boolean`
-  takes an enum; a misdescribing name gets renamed via `jet_brains_rename`. The
+  takes an enum; a misdescribing name gets renamed via `ide_refactor_rename`. The
   name is the only statement of what a method does.
 - **The tell of a real full contract or a clause of type 5 is that the
   implementation could in principle violate it.** If you cannot imagine the code

@@ -31,7 +31,7 @@ Two files for the same area have the same name in different subfolders. Get stru
 
 ### Spawning Fresh Subagents
 
-When spawning a fresh subagent (with `subagent_type`) for Java work, include in the prompt: *"Read `.claude/rules/serena.md` and follow it for all Java exploration and refactoring."* Forked subagents inherit this rule and need no reminder.
+When spawning a fresh subagent (with `subagent_type`) for Java work, include in the prompt: *"Read `.claude/rules/ide.md` and follow it for all Java exploration and refactoring."* Forked subagents inherit this rule and need no reminder.
 
 ### Required Reading by Task
 

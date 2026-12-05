@@ -11,7 +11,7 @@ Rules for adding or changing a file in `guides/`. The reader of these files is C
 - Put each file in the subfolder for its kind: `subsystems/`, `conventions/`, `concepts/` or
   `tool-references/`. Give two files for the same area the same name in different subfolders.
 - Write no frontmatter.
-- Enclose every type name and method name in backticks, so that `jet_brains_rename` updates it.
+- Enclose every type name and method name in backticks, so that `ide_refactor_rename` updates it.
 - Write a rule as one imperative sentence. Add one "because" clause only when a reader would
   otherwise "fix" the rule away, and one short code example only when the rule is a code shape
   that prose cannot state clearly.

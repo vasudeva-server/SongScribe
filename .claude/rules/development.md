@@ -10,14 +10,8 @@ This file holds only project-specific mechanics.
 
 ## Unused Imports
 
-Don't hunt for imports left stale by code you deleted, and never grep for them. Nothing
-in the build reports one — errorprone runs with `disableAllChecks` and only NullAway
-enabled, javac has no unused-import warning, and Checkstyle cannot parse this codebase's
-`import module` declarations — but they are harmless, and the IDE clears them all in one
-pass. Leave them.
-
-Removing an import you can see is dead while editing the surrounding lines is fine. Going
-looking is not.
+After you change Java code, run the `intellij-index` tool `ide_optimize_imports` on each Java
+file you changed. Never look or grep for unused imports by hand.
 
 ## Writing Tests
 

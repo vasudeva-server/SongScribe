@@ -2,7 +2,7 @@
 
 Paths are under `src/main/java/songscribe/` unless they start with `src/`, `plans/` or `guides/`.
 Use the Serena `jet_brains_*` tools for all Java exploration and refactoring, as
-`.claude/rules/serena.md` states. Pass `rename_in_comments: false` to every `jet_brains_rename`, and
+`.claude/rules/ide.md` states. Rename with `ide_refactor_rename`, and
 after each rename read the prose diff (`git status --porcelain | grep -v '\.java$'`) and restore any
 plan or findings file that records history. Use `Edit` for code changes. Do not commit. Do not
 compile or run tests before Phase 7.
@@ -181,7 +181,7 @@ shapes are decided below
 3. In `LyricChain.adjustNeighborsForLyricDeletion`, the two carrier cases become one:
    `case Lyric.Carrier _ -> closeMelismaAt(back);`. Delete the trace call of the old `CONTINUES`
    case.
-4. Rename in `LyricChain`, with `jet_brains_rename`:
+4. Rename in `LyricChain`, with `ide_refactor_rename`:
    - `breakChainAtCurrentElement` to `breakChainAt`.
    - `terminatePrecedingContinueChain` to `closeMelismaBefore`.
    - The parameter `currentIndex` to `index` in `breakChainAt`, `closeMelismaBefore`,

@@ -7,7 +7,7 @@ states". All paths are under `src/main/java/songscribe/` unless they start with 
 
 Every phase:
 
-- Read `.claude/rules/serena.md` and follow it for all Java exploration and refactoring. Use
+- Read `.claude/rules/ide.md` and follow it for all Java exploration and refactoring. Use
   `jet_brains_find_referencing_symbols` to find the users of a symbol before you change it.
 - Read `guides/subsystems/lyrics.md` and `guides/concepts/lyrics.md`.
 - Read `.claude/rules/java.md`, `guides/conventions/comments.md` and
