@@ -11,16 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Promised cases with no test
 
-#### Finding 32 — `GraceGlissandoLoadPass.run` promises one report entry per line in line order, and every test has one line
-
-**Where.** `GraceGlissandoLoadPassTest.java:76–87` and `GraceGlissandoReadTest`.
-
-**What is wrong.** If the pass reported two lines in reverse order, no test would fail.
-
-**What to do.** Add a row with two lines that each end with a grace note.
-
-Confidence: high.
-
 #### Finding 33 — The MusicXML round trip never carries a word or melisma through a rest, barline or breath mark, and the "loads clean after save" test covers one repair
 
 **Where.** `MusicXmlLyricChainTest`, including the test at lines 131–141.

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -39,12 +40,14 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 
 /**
- * A load removes the glissando from a grace note that ends its line, and reports the line, as
- * {@link GraceGlissandoLoadPass#run} promises.
+ * A load removes the glissando from a grace note that ends its line, and reports each changed line
+ * once, in line order, as {@link GraceGlissandoLoadPass#run} promises.
  */
 class GraceGlissandoLoadPassTest extends UnitTest {
 
     private static final int FIRST_LINE = 0;
+
+    private static final int THIRD_LINE = 2;
 
     private static final int GRACE_AT_LINE_END = 1;
 
@@ -100,5 +103,25 @@ class GraceGlissandoLoadPassTest extends UnitTest {
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED)).allMatch(reason::equals);
         assertThat(linesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactlyElementsOf(testCase.expectedLines());
+    }
+
+    @Test
+    void testEachChangedLineIsReportedOnceInLineOrder() throws StrandedKeyChangeException {
+        var loaded = loadSong(
+            line -> {
+                line.append(crotchet());
+                line.append(pairedGrace(null));
+            },
+            line -> {
+                line.append(pairedGrace(null));
+                line.append(crotchet());
+            },
+            line -> {
+                line.append(crotchet());
+                line.append(pairedGrace(null));
+            });
+
+        assertThat(linesReportedUnder(loaded.report(), ChangeHeading.GLISSANDOS_REMOVED))
+            .containsExactly(new LineRange(FIRST_LINE, FIRST_LINE), new LineRange(THIRD_LINE, THIRD_LINE));
     }
 }
