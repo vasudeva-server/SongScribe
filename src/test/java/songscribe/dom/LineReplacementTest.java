@@ -98,7 +98,7 @@ class LineReplacementTest extends UnitTest {
             @Override
             List<StaffElement> elements() {
                 return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), singleBarline(),
-                    afterBarline(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS)));
+                    afterBarline(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END)));
             }
 
             @Override
@@ -227,7 +227,7 @@ class LineReplacementTest extends UnitTest {
     }
 
     private static List<StaffElement> melismaOverThreeNotes() {
-        return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.CONTINUES),
-            carrier(Lyric.Carrier.End.STOPS));
+        return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA),
+            carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 }

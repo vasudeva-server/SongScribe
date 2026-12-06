@@ -123,13 +123,13 @@ final class LintSongs {
     }
 
     /**
-     * A crotchet that carries a melisma carrier in {@code script}.
+     * A crotchet that carries a carrier of {@code kind} in {@code script}.
      *
      * @return the note
      */
-    static NoteElement carrier(Song.Script script, Lyric.Carrier.End end) {
+    static NoteElement carrier(Song.Script script, Lyric.Carrier.Kind kind) {
         var note = StaffElementFactory.crotchet();
-        note.putLyric(new Lyric.Carrier(script, end));
+        note.putLyric(new Lyric.Carrier(script, kind));
 
         return note;
     }

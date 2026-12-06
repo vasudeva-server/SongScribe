@@ -37,8 +37,8 @@ public final class LyricNotes {
     private static final String CONTINUES_MARK = "-";
     private static final String COMPOUND_MARK = "--";
     private static final String MELISMA_MARK = "_";
-    private static final String CARRIER_CONTINUES_MARK = "~";
-    private static final String CARRIER_STOPS_MARK = "|";
+    private static final String MELISMA_CARRIER_MARK = "~";
+    private static final String MELISMA_END_CARRIER_MARK = "|";
     private static final String NO_LYRIC = "";
 
     private LyricNotes() {
@@ -64,8 +64,8 @@ public final class LyricNotes {
     public static List<StaffElement> melismaStoppingOnAPairedGraceNote() {
         return List.of(
             pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text("strei"), SyllableEnd.MELISMA)),
-            carrier(Lyric.Carrier.End.CONTINUES),
-            pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS)),
+            carrier(Lyric.Carrier.Kind.MELISMA),
+            pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END)),
             crotchet());
     }
 
@@ -80,8 +80,9 @@ public final class LyricNotes {
     /**
      * The Latin lyric of each element of {@code line}: a syllable is its text followed by
      * {@code -} when it continues its word, {@code --} when it continues a compound word, and
-     * {@code _} when it starts a melisma; {@code ~} is a carrier that continues a melisma,
-     * {@code |} one that stops it, and an empty string is no lyric.
+     * {@code _} when it starts a melisma; a carrier is {@code -} inside a hyphenated word,
+     * {@code --} inside a compound word, {@code ~} when it continues a melisma and {@code |} when it
+     * stops one; and an empty string is no lyric.
      */
     public static List<String> notation(Line line) {
         return IntStream.range(0, line.elementCount())
@@ -99,9 +100,12 @@ public final class LyricNotes {
     private static String notation(@Nullable Lyric lyric) {
         return switch (lyric) {
             case null -> NO_LYRIC;
-            case Lyric.Carrier carrier -> carrier.end() == Lyric.Carrier.End.STOPS
-                ? CARRIER_STOPS_MARK
-                : CARRIER_CONTINUES_MARK;
+            case Lyric.Carrier carrier -> switch (carrier.kind()) {
+                case HYPHEN -> CONTINUES_MARK;
+                case COMPOUND -> COMPOUND_MARK;
+                case MELISMA -> MELISMA_CARRIER_MARK;
+                case MELISMA_END -> MELISMA_END_CARRIER_MARK;
+            };
             case Lyric.Syllable syllable -> syllable.text().value() + endMark(syllable.end());
         };
     }
@@ -123,8 +127,8 @@ public final class LyricNotes {
         return withLyric(crotchet(), new Lyric.Syllable(Song.Script.LATIN, text(text), end));
     }
 
-    public static NoteElement carrier(Lyric.Carrier.End end) {
-        return withLyric(crotchet(), new Lyric.Carrier(Song.Script.LATIN, end));
+    public static NoteElement carrier(Lyric.Carrier.Kind kind) {
+        return withLyric(crotchet(), new Lyric.Carrier(Song.Script.LATIN, kind));
     }
 
     public static NoteElement withLyric(NoteElement note, Lyric lyric) {

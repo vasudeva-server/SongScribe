@@ -5,267 +5,58 @@ of it: lyric words and melismas now cross line breaks, illegal lyric states are
 unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 `LyricRun`.
 
-Four reviewers read the change: Design, Contract & API, Correctness & Efficiency, and
-Test Conformance. I checked each finding below against the code. Findings that I could
-not confirm say so, with the confidence.
-
-The reviewers found the core model sound. `Lyric` as a closed pair of `Syllable` and
-`Carrier`, `SyllableText` that cannot be blank, the derived `Syllabic`, `SyllableEnd`
-as one closed enum, and `LyricPosition` that names an element and not an index all fit
-the intent. Nobody found test-only production surface. The review did find two lyric states that
-the model allows and the domain forbids: a note inside a word that holds nothing (Finding 40), and a
-replaced element that keeps lyrics it cannot hold (Finding 39).
----
-
-## Production bugs
-
-### Finding 1 — A pitch shift deletes a grace note without the lyric and glissando repairs (fixed)
-
-**Where.** `ui/component/score/PitchShifter.java`, in `commitPitchShift`. There are two
-places: the branch where the shifted note is a grace note, and the branch where a host
-note moves onto the pitch of its grace note.
-
-**What the code does now.** When a pitch shift puts a grace note on the same pitch as the
-note after it, the program shows a warning and removes the grace note with
-`entryLine.removeElement(index)`. `removeElement` is the bare structural removal. It
-calls `removeRange` and repairs nothing.
-
-**What is wrong.** Every other deletion of an element goes through
-`EditableRun.deleteRange`. That method closes up the lyric words and melismas around the
-gap, and it removes the glissando into the deleted range. The pitch shift does neither.
-The user can see three results:
-
-1. The grace note held the middle syllable of a hyphenated word. The syllable before the
-   gap still continues its word, and the hyphen now joins it to the wrong syllable.
-2. The grace note held the start of a melisma. Its host keeps a melisma carrier with no
-   syllable at the start of the melisma.
-3. A glissando from the note before the grace note now points at an element that is not
-   there.
-
-The lyrics guide says that a deleted paired grace note leaves its host with no lyric and
-closes the word around the gap. A pitch shift breaks that rule. No test covers the
-removal of a grace note by a pitch shift.
-
-**What to do.** Make both branches delete through `deleteRange`, with the range from
-`effectiveRange`, as the other deletions do. Then nothing outside the load passes and the
-terminal-barline repair needs the bare `removeElement`, so make it non-public to edit code.
-An edit can then not remove an element without the repairs.
-
-**Fixed.** `SamePitchRule` deletes a grace note on its follower's pitch through
-`deleteRange`, after every edit, and reports it in the change report. `PitchShifter` deletes
-nothing. `Line.removeElement` is package-private. `SamePitchRuleTest` covers both branches.
-
-### Finding 2 — A line can keep a stale entering hyphen after an edit on another line
-
-**Where.** `layout/LayoutEngine.java`, in `enteringMark`. Also
-`ui/component/score/StaffPanel.java`, in `layOutLines`, and
-`ui/component/ScoreViewController.java`, in `songDidChange`.
-
-**What the code does now.** A line draws a mark in front of its first syllable when a
-chain enters it from an earlier line. There are two kinds of mark, and they come from two
-different places:
-
-- **An entering melisma line (extender).** The layout of the line before produces a flag,
-  `hasTrailingLyricContinuation`. `StaffPanel.layOutLines` passes it to the next line,
-  and the next line lays out again when the flag changes.
-- **An entering hyphen.** `enteringMark` reads it from the model during layout. It calls
-  `LyricChain.wordContinuesInto`, which walks back across the earlier lines to the last
-  syllable. Nothing passes this fact from line to line, and nothing lays out the next line
-  again when it changes.
-
-After an edit, `songDidChange` lays out again only the lines that a mutation wrote, plus
-the lines that a tie or a key move reaches. Syllabic is derived and not stored, so when the
-user adds or removes a hyphen on the last syllable of a line, no mutation writes the next
-line.
-
-**What is wrong.** Take a line that ends with "glo", and a next line whose first note has
-no syllable. The user types "-" after "glo". Only the first line is written and laid out
-again. The second line keeps its old layout and draws no entering hyphen. The opposite
-edit leaves a hyphen that should go. The same happens when a word passes through a line
-with no syllables. The picture becomes correct only when the second line lays out again
-for another reason, for example an edit on it, a resize or a zoom.
-
-The same lookup also costs time. Every line that is laid out walks back through the song to
-the last syllable. In a script with few or no lyrics, that walk crosses every earlier
-element, for every line. `PlaybackController.linesReached` does the same walk once per
-played note, and `LineInvariants.leadingContinuationColor` does it when it paints.
-
-**What to do.** This is a design flaw: one fact about the neighbor line is read from the
-model during layout, while the extender form of the same fact goes down the layout chain.
-Give the hyphen the same route:
-
-- Replace the boolean `hasLeadingLyricContinuation` with the `EnteringMark` value
-  (extender, hyphen or none). `LyricLayoutBuilder.Result` of the line before produces it.
-- `StaffPanel.layOutLines` passes it down, and `LineComponent` lays the line out again
-  when it changes, as it does for the flag today.
-- `enteringMark` and its model read go away. The walk back through the song goes away
-  from layout.
-
-The change touches `LayoutEngine`, `LyricLayoutBuilder`, `StaffPanel`, `LineComponent` and
-the `LineLayoutProvider` route between them. A cache or a second flag next to the boolean
-does not fix it, because the hyphen state must cascade from line to line as the extender
-does.
-
-**Decided:** a defect, so it is fixed.
-
-Finding 40 does not make this route unnecessary. With word carriers, an entering word puts hyphen
-carriers on the next line's notes before its first syllable, so that line is written and lays out
-again. But when the next line's first note holds the word's next syllable, no carrier is on that line,
-and `EnteringMark.HYPHEN` still draws one hyphen cell in front of that syllable. Only the line before
-knows that case, so the mark must come down the layout chain.
-
-Confidence: medium. I confirmed the two routes and the invalidation rule in the code. I did
-not reproduce the stale drawing in the app.
-
-### Finding 3 — A legacy import can leave a word with a hyphen to nothing, or to the wrong syllable
-
-**Where.** `io/LegacyLyricsImporter.java`, in `LyricWriter.place` and `importLine`. Also
-`dom/PlacedLoad.java`, in `repair`, and `layout/LyricLayoutBuilder.java`, in
-`danglingHyphen`.
-
-**What the code does now.**
-
-- `place` drops a syllable that has no text after cleaning, or that falls on an element
-  that cannot bear a syllable. It reports the drop and returns. It does not end the word of
-  the syllable it stored before.
-- A token at the end of a lyric block that ends with "-" is stored as a syllable that
-  continues its word. No syllable comes after it.
-- The load repairs in `PlacedLoad.repair` handle paired grace notes and repeats. None of
-  them ends a word that no later syllable continues. `endDanglingChains` runs only on
-  clipboard fragments.
-- `LyricLayoutBuilder.danglingHyphen` draws a hyphen to the right edge of the staff when a
-  continued word has no next syllable on its line. That is correct for a word that goes on
-  to the next line. It is also what the user sees for a word that goes on to nothing.
-
-**What is wrong.** If "glo-" comes before a syllable that is dropped, "glo" keeps its
-hyphen and joins the next syllable that was stored. The score shows a hyphen into an
-unrelated word. If the lyric block ends with "-", the last syllable of the song draws a
-hyphen to the edge of the staff. The MusicXML writer then writes a `begin` with no `end`,
-and the file reads back the same way, so the error stays in the file.
-
-**What to do.** Make `place` end the word of the syllable before when it drops a syllable,
-and end the open word at the end of the import. `LyricChain.endDanglingWord` already does
-that repair. Report each repair through the change report, as the other load repairs do.
-
-**Decided:** a defect, so it is fixed. The import ends such a word and reports it. It does not copy what the pre-2.0
-program drew.
-
-Confidence: medium. The code path is clear. I did not find a legacy file that has this
-input.
-
-### Finding 39 — A type change or a click replacement keeps the lyrics and repairs no chain
-
-**Where.** `dom/Line.java`, `replace`. Its two edit callers: `ui/action/UIAction.java`,
-`ElementReplaceable.plan` (used by `ElementTypeAction`), and
-`ui/component/score/PreviewElementInserter.java`, `modifyExistingElement`.
-`StaffElement.convertedFrom` builds the new element.
-
-**What the code does now.** An edit can replace an element in place with an element of
-another type:
-
-- `ElementTypeAction` turns a selected barline into a repeat or another barline, and a note
-  into a note of another duration.
-- A click with a preview element over an existing element replaces it with the preview type:
-  a note, a rest, a barline or a repeat. `canReplaceElementAt` refuses only a grace note, a key
-  change and its barline, and a barline at the song start.
-
-`convertedFrom` copies every lyric of the old element onto the new one, whatever the new type
-is. `Line.replace` then swaps the elements and repairs the spans. It does no lyric repair, and
-no modification rule handles lyrics.
-
-**What is wrong.** Three results that the model must not hold:
-
-1. **A chain runs across a repeat.** A word or a melisma passes over a barline. The user turns
-   that barline into a repeat. The chain now crosses the repeat, which the load and every other
-   edit forbid. This is the path Finding 6 asks about.
-2. **A rest, barline or repeat holds a syllable.** The user clicks a rest preview over a note
-   that holds "glo-". The rest keeps the syllable. Only a note or a grace note can bear one.
-3. **A word or melisma loses a note without a repair.** The note that held a syllable or a
-   carrier is now an element that cannot hold one, and the chain around it is not closed up.
-
-`modifyExistingElement` already knows half of this. Its comment says that `line.replace`
-carried the old host's lyrics onto the replacement, and it deletes the paired grace note so that
-the deletion removes the carrier. That handles only the paired-grace case.
-
-**What to do.** Give a replacement the same lyric repair as a deletion and an insertion. The
-lyric owner, `LyricRun`, settles the chains at each replaced element: a replacement by an element
-that cannot bear a syllable drops its lyrics and closes the chains around it, and a replacement by
-an element that interrupts a chain (a repeat) ends the chains at it. `convertedFrom` then copies
-lyrics only onto a type that can bear them. The paired-grace special case in
-`modifyExistingElement` stays only for the grace note itself.
-
-**Decided:** a defect, so it is fixed. Finding 6 depends on this fix.
-
-Confidence: high that the lyrics are copied and that no repair runs. I did not reproduce it in the
-app.
-
 ---
 
 ## Design findings
 
-### Finding 40 — A note inside a hyphenated word holds nothing, so "covered" and "empty" are the same state
+### Finding 2 — Layout reads the entering hyphen from the model, while the extender comes down the layout chain
 
-**The domain rule (stated by you).** A note always holds one of four things: a syllable, a
-hyphen, a compound join, or a melisma. A note that holds none of them is truly empty, and the
-lint reports it as a missing lyric.
+**Where.** `layout/LayoutEngine.java`, in `enteringMark`. Also `LyricChain.wordContinuesInto`,
+`ui/component/score/StaffPanel.java` in `layOutLines`, `PlaybackController.linesReached` and
+`LineInvariants.leadingContinuationColor`.
 
-**What the model does now.**
+**What the code does now.** A line draws a mark in front of its first syllable when a chain enters
+it from an earlier line. The two kinds of mark come from two different places:
 
-- A melisma follows the rule. Each note after the melisma syllable holds a `Lyric.Carrier`
-  (`CONTINUES`, and `STOPS` on the last note).
-- A word does not. The hyphen or compound join is stored only as the end of the syllable before
-  the gap (`SyllableEnd.CONTINUES` or `CONTINUES_COMPOUND`). A note between two syllables of one
-  word holds no lyric. `Lyric.Carrier.End` has no hyphen or compound kind.
-- `LyricChain.lyricSpanEnd` treats an element with no lyric (`case null`) as covered by the
-  syllable before it. `MissingLyricCheck` skips every covered element.
+- **An entering melisma line (extender).** The layout of the line before produces
+  `hasTrailingLyricContinuation`. `StaffPanel.layOutLines` passes it to the next line as
+  `hasLeadingLyricContinuation`, and the next line lays out again when it changes.
+- **An entering hyphen.** `enteringMark` reads it from the model during layout. It calls
+  `LyricChain.wordContinuesInto` at the line's first note that can bear a syllable. That call walks
+  back across the earlier lines to the last lyric, and, when the note is empty, forward to the next
+  syllable (`hasSyllableAfter`).
 
-For "glo - ri - a" over four notes, note 2 stores nothing. It is in the word only because note 1
-ends with a hyphen.
+After an edit that changes the entering hyphen, the next line lays out again, so the drawing is
+correct.
 
-The pre-2.0 program followed your rule. In `SongScribe-old/.../ui/MusicSheet.java` (about line
-1351), an underscore inside a word gives the next note an underscore syllable with the `DASH`
-relation. So the note between two syllables of a word held an explicit hyphen marker.
+**What is wrong.** One fact about the line before takes two routes. The extender is correct
+because the layout chain carries it. The hyphen is correct only while every edit that changes it
+also writes the next line, so that the invalidation rule in `ScoreViewController.songDidChange`
+reaches that line. Nothing in layout depends on that rule for the extender.
 
-**What is wrong.** "Sung on the syllable before" and "the user forgot a syllable" are one stored
-state, an element with no lyric. The model tells them apart only by what comes before. So:
+The model read also costs time. Each walk is bounded only by a repeat or the start or end of the
+song. In a script with few or no lyrics, every line that lays out walks across every earlier
+element. `PlaybackController.linesReached` calls `coveringLyricSpan` once per script for each
+played note, and `LineInvariants.leadingContinuationColor` calls it each time it paints a line.
+Both walk back to the last syllable in the same way.
 
-1. The lint cannot report a truly empty note inside a word. If the user deletes "ri" from
-   "glo - ri - a", note 3 is now empty, and the lint says nothing, because the hyphen on "glo"
-   now covers notes 2 and 3.
-2. The two chain kinds need two sets of rules. Every melisma repair writes and removes carriers;
-   every word repair works on the syllable ends only. The repairs in `LyricChain` and the walks in
-   `lyricSpanEnd`, `opensLyricSpan` and `SyllabicSequence` each carry the difference.
-3. `opensLyricSpan` exists to answer, for a word, what a carrier answers for a melisma. Finding
-   10 is a symptom of this.
+**Corrected design.** Give the hyphen the extender's route:
 
-**Corrected design.** Give a word the same shape as a melisma: every note between two syllables of
-a word holds a carrier that says so.
+- Replace the boolean `hasLeadingLyricContinuation` with the `EnteringMark` value (extender, hyphen
+  or none). `LyricLayoutBuilder.Result` of the line before produces it.
+- `StaffPanel.layOutLines` passes it down, and `LineComponent` lays the line out again when it
+  changes, as it does for the boolean today.
+- `enteringMark` and its model read go away from layout.
 
-- **Decided (approved):** one `Lyric.Carrier` type with one kind enum of four values: `HYPHEN`,
-  `COMPOUND`, `MELISMA` and `MELISMA_END`. The kind replaces `Carrier.End`, so no combination of
-  kind and end can be illegal.
-- An element with no lyric in a script is then empty, always. `MissingLyricCheck` reports every
-  empty slot, with no span walk. `lyricSpanEnd` and `opensLyricSpan` go away, or become a walk over
-  carriers that matches the melisma walk.
-- The chain repairs treat a word gap like a melisma: a deletion or insertion inside a word writes or
-  removes hyphen carriers, and a broken word removes them.
-- The MusicXML reader writes a hyphen or compound carrier on each note between a `begin` or `middle`
-  syllable and the next syllable. The writer writes no `<lyric>` for such a note, as it does today.
-  So the file format does not change, and files saved today read into the new model.
-- The legacy importer writes a hyphen carrier on each empty slot after a "glo-" token, as it writes a
-  melisma carrier after "glo_".
+Only the line before knows the hyphen case where the next line's first note holds the word's next
+syllable: no carrier is on that line, and `EnteringMark.HYPHEN` still draws one hyphen cell in front
+of that syllable. A word that passes over an empty first note needs the forward check
+(`hasSyllableAfter`) unless every continuing syllable reaches a later syllable before a repeat.
+Confirm that invariant before the forward check is removed. This change does not remove the walks in
+`linesReached` and `leadingContinuationColor`, which read spans and not the entering mark.
 
-**What the change touches.** `Lyric`, `LyricChain` (the repairs and the span walk), `LyricPosition`
-(`nextSyllableSlot`, `previousSyllableSlot`), `SyllabicSequence`, `MissingLyricCheck`,
-`PlaybackController`, `LineInvariants`, `LyricLayoutBuilder` (the hyphen drawing), the MusicXML
-lyric reader and `LegacyLyricsImporter`. The tests of words in `LyricChainTest`, `LyricRunTest`,
-`MissingLyricCheckTest` and `MusicXmlLyricChainTest` change their expected notation, because a word's
-gap notes then hold a carrier.
-
-**Decided (approved).** The model then follows the rule you stated, the lint can find every empty
-note, and the word and melisma repairs become one set of rules. This finding replaces Finding 10.
-
-Confidence: high on the current model. The corrected design follows your rule.
+Confidence: high for the two routes and the unbounded walks, which I confirmed in the code. The
+redraw after an edit is confirmed in the app. I did not measure the cost of the walks.
 
 ### Finding 4 — The melisma of a paired grace note is stored, and every slide removal must re-sync it by hand
 
@@ -371,19 +162,18 @@ against nothing; or some path can produce such a chain, and then the rule needs 
 one place that can be checked.
 
 **What I found.** Every load goes through `SongLoad.run`, which runs `PlacedLoad.repair` and so
-`endChainsAtRepeats`. Insertion, deletion, paste and line deletion settle the chains. One edit
-path does not: a replacement in place (Finding 39). Turning a barline that a word passes over into
-a repeat leaves the word across the repeat. So today the rule does not hold.
+`endChainsAtRepeats`. Insertion, deletion, paste and line deletion settle the chains, and a
+replacement in place ends the chains at a new repeat (`LyricRun.repairChainsAfterReplacement`). So
+every path into the song holds the rule.
 
-**Corrected design.** Fix Finding 39, so that a replacement ends the chains at a new repeat. Then
-every path into the song holds the rule. State it once as an invariant of the song's lyric chains,
+**Corrected design.** State the rule once as an invariant of the song's lyric chains,
 remove the repeat checks from `SyllabicSequence`, `MissingLyricCheck` and `LayoutEngine`, and delete
 the three tests (Finding 23). `LyricChain` keeps `AtRepeat`, because its walks must stop where a
 chain ends.
 
-**Decided (approved):** state the rule once, after the fix for Finding 39.
+**Decided (approved):** state the rule once.
 
-Confidence: high that the replacement path exists. Medium that no other path exists.
+Confidence: medium that no other path puts a chain across a repeat.
 
 ### Finding 7 — A `Lyric` holds its script, which the element also holds as the map key
 
@@ -464,7 +254,7 @@ contracts for several of these methods, and the code does not have them.
 
 I will write each clause from the guide's current words and show you the musical ones before they
 go in. Finding 5 is approved, so the editor clauses go on its new commit operation, not on
-`breakChainAt` and `write`. Finding 40 is approved, so the clauses describe word carriers.
+`breakChainAt` and `write`. The clauses describe word carriers.
 
 Confidence: high that the promises have no Javadoc. Medium on which methods carry a full contract.
 
@@ -486,40 +276,6 @@ disagree in form.
 `equals`, so `Lyric` then needs no promise about returning the same object.
 
 Confidence: high.
-
-### Finding 10 — `Lyric.opensLyricSpan` does not say which lyrics open a span
-
-**Decided: replaced by Finding 40, which is approved.** `opensLyricSpan` goes away or becomes a walk
-over carriers, so this finding has nothing left to fix. The text below records the state before
-Finding 40.
-
-**Where.** `dom/Lyric.java`, `opensLyricSpan`.
-
-**What the code does now.** It returns true for a syllable that starts a melisma or continues its
-word with a hyphen (`MELISMA`, `CONTINUES`, `CONTINUES_COMPOUND`). It returns false for a syllable
-that ends a word and for every carrier. The Javadoc says only that the elements a span covers are
-sung on the syllable that opened it.
-
-**What is wrong.** `MissingLyricCheck` and `PlaybackController` depend on the answer, but a caller
-cannot read it from the Javadoc. In particular, the Javadoc does not say that an empty note inside a
-hyphenated word is covered by the syllable before it, so it is not a missing lyric.
-`sustainsMelisma` and `script` have no Javadoc, and the `Carrier` record has no purpose sentence.
-
-**How the two kinds of span differ in the model.**
-
-- **Melisma.** Each note after the melisma's syllable holds a `Lyric.Carrier`: `CONTINUES`, and
-  `STOPS` on the last note. The note itself shows that it belongs to the melisma.
-- **Hyphenated word.** A note between two syllables of one word holds no lyric at all. Only
-  `opensLyricSpan` on the syllable before it says that the note is sung on that syllable. For
-  "glo - ri - a" over four notes, the note between "glo" and "ri" holds nothing, and the lint does
-  not report it because the span of "glo" covers it.
-
-**What to do.** State that a syllable opens a span when its word or its melisma goes on past it, and
-that a carrier never opens one. Add one sentence each to `sustainsMelisma` and `Carrier`. You
-rejected the hyphenated-word rule: a note between two syllables of a word holds a hyphen, so the
-answer is Finding 40.
-
-Confidence: medium-high.
 
 ### Finding 11 — `EditableRun.insertRun` and `deleteRange` hold clauses of the wrong kind
 
@@ -743,8 +499,7 @@ Confidence: high.
 never produce that. `SyllabicSequence`'s contract says nothing about repeats. Nothing breaks today, but
 each test keeps a check alive that guards against nothing.
 
-**Decided: follows the approved Finding 6.** Delete the three tests with the checks, after the fix
-for Finding 39.
+**Decided: follows the approved Finding 6.** Delete the three tests with the checks.
 
 Confidence: medium.
 
@@ -774,8 +529,8 @@ Confidence: medium.
 **What the test does now.** It runs the importer through a full load and checks the lyrics `a_ | c ""`.
 
 **What is wrong.** The `a_ |` comes from the grace-note load pass, not from the importer. The
-importer's contract says only that it reports one dropped lyric for each syllable that lands on an
-element that cannot bear one. A comment in the test says the same.
+importer's contract about this case says only that it reports a dropped syllable on the line of
+the syllable. A comment in the test says the same.
 
 **What to do.** Check only the report entry here. The lyric result belongs in the load tests, where
 `PairedGraceMelismaLoadTest` already covers it.

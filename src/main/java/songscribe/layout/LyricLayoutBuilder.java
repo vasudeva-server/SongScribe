@@ -44,7 +44,7 @@ import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
  *   <li>note-with-Lyric(relation = SYLLABLE/COMPOUND_WORD) → HYPHEN span to next syllable, or
  *       to the line's right edge when the next syllable is on the next line</li>
  *   <li>a word entering the line ({@link EnteringMark#HYPHEN}) → HYPHEN span from the first note
- *       that can bear a syllable to the next syllable when that note is bare, or one hyphen cell in
+ *       that can bear a syllable to the next syllable when that note holds the word's carrier, or one hyphen cell in
  *       front of that note's syllable when it holds one</li>
  *   <li>note-with-Lyric(extend = START) → EXTENDER span from end of syllable onward</li>
  *   <li>note-with-Lyric(extend = STOP) → active EXTENDER ends at
@@ -128,7 +128,7 @@ public final class LyricLayoutBuilder {
         EXTENDER,
         /**
          * A word continues from before the line onto the line's first note that can bear a
-         * syllable. When that note holds no lyric, the hyphen runs from its notehead to the next
+         * syllable. When that note holds the word's carrier, the hyphen runs from its notehead to the next
          * syllable; when it holds the word's next syllable, one hyphen cell
          * ({@link Widths#hyphenCellWidthSs}) stands in front of that syllable, whatever the room
          * between the syllable and the staff header.
@@ -181,7 +181,7 @@ public final class LyricLayoutBuilder {
             var element = column.getElement();
 
             var lyric = column.getLyric();
-            var stopsMelisma = lyric instanceof Lyric.Carrier carrier && carrier.end() == Lyric.Carrier.End.STOPS;
+            var stopsMelisma = lyric instanceof Lyric.Carrier carrier && carrier.kind() == Lyric.Carrier.Kind.MELISMA_END;
 
             // The host of a paired grace note never carries a syllable of its own, so it emits no
             // lyric box. A STOP carrier on it closes the automatic melisma that the grace started,
@@ -214,7 +214,7 @@ public final class LyricLayoutBuilder {
             if (hyphenEntersHere) {
                 state.hyphenEnters = false;
 
-                if (lyric == null) {
+                if (lyric instanceof Lyric.Carrier) {
                     state.pendingHyphen = new PendingHyphen(column.getNoteheadLeftEdgeXSs(), columnIndex);
                 }
             }

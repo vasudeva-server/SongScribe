@@ -40,16 +40,15 @@ import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
-import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.lint.LintSongs.carrier;
 import static songscribe.lint.LintSongs.pairedGraceNote;
 import static songscribe.lint.LintSongs.sung;
 
 /**
- * Which slots {@link MissingLyricCheck} reports: a slot no syllable of the active script is sung
- * on, and no slot that a melisma, a word, a tie or a paired grace note covers, or that only
- * another script leaves bare.
+ * Which slots {@link MissingLyricCheck} reports: a slot that holds no lyric of the active script,
+ * and no slot that holds a carrier of a word or a melisma, that a tie reaches, that is the host of a
+ * paired grace note, or that only another script leaves bare.
  */
 class MissingLyricCheckTest extends UnitTest {
 
@@ -83,8 +82,14 @@ class MissingLyricCheckTest extends UnitTest {
         return Stream.of(
             new LyricCase("a slot with no lyric and no open chain is flagged with its script",
                 MissingLyricCheckTest::bareSlotAfterSyllable),
-            new LyricCase("the inner notes of a melisma are not flagged", MissingLyricCheckTest::melisma),
-            new LyricCase("the inner notes of a hyphen run are not flagged", MissingLyricCheckTest::hyphenRun),
+            new LyricCase("the inner notes of a melisma, which hold its carriers, are not flagged",
+                MissingLyricCheckTest::melisma),
+            new LyricCase("the inner notes of a word, which hold its carriers, are not flagged",
+                MissingLyricCheckTest::hyphenRun),
+            new LyricCase("an empty note between two syllables of a word is flagged",
+                MissingLyricCheckTest::emptyNoteInsideWord),
+            new LyricCase("an empty note between a melisma's syllable and its carrier is flagged",
+                MissingLyricCheckTest::emptyNoteInsideMelisma),
             new LyricCase("a chain across a line break is not flagged", MissingLyricCheckTest::chainAcrossLineBreak),
             new LyricCase("after a chain across a line break, only the bare slot is flagged",
                 MissingLyricCheckTest::bareSlotAfterChainAcrossLineBreak),
@@ -103,11 +108,7 @@ class MissingLyricCheckTest extends UnitTest {
                 MissingLyricCheckTest::noLyricsAtAll),
             new LyricCase("a song with lyrics only in the other script flags every slot",
                 MissingLyricCheckTest::lyricsOnlyInOtherScript),
-            new LyricCase("a hyphenated word stops at a repeat", MissingLyricCheckTest::hyphenRunStopsAtRepeat),
-            new LyricCase("a melisma stops at a repeat", MissingLyricCheckTest::melismaStopsAtRepeat),
-            new LyricCase("an unpaired grace note is a slot", MissingLyricCheckTest::unpairedGraceNote),
-            new LyricCase("a melisma never closed covers to the end of the line",
-                MissingLyricCheckTest::unclosedMelisma)
+            new LyricCase("an unpaired grace note is a slot", MissingLyricCheckTest::unpairedGraceNote)
         );
     }
 
@@ -149,26 +150,25 @@ class MissingLyricCheckTest extends UnitTest {
                                     new LintMark.MissingLyric(second, Song.Script.LATIN)));
     }
 
-    private static Scenario hyphenRunStopsAtRepeat() {
-        var afterRepeat = crotchet();
+    private static Scenario emptyNoteInsideWord() {
+        var empty = crotchet();
         var song = songOfLine(
-            sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES),
-            crotchet(),
-            repeatRight(),
-            afterRepeat);
+            sung(Song.Script.LATIN, "glo", SyllableEnd.CONTINUES),
+            carrier(Song.Script.LATIN, Lyric.Carrier.Kind.HYPHEN),
+            empty,
+            sung(Song.Script.LATIN, "a", SyllableEnd.WORD_END));
 
-        return new Scenario(song, List.of(new LintMark.MissingLyric(afterRepeat, Song.Script.LATIN)));
+        return new Scenario(song, List.of(new LintMark.MissingLyric(empty, Song.Script.LATIN)));
     }
 
-    private static Scenario melismaStopsAtRepeat() {
-        var afterRepeat = crotchet();
+    private static Scenario emptyNoteInsideMelisma() {
+        var empty = crotchet();
         var song = songOfLine(
             sung(Song.Script.LATIN, "la", SyllableEnd.MELISMA),
-            crotchet(),
-            repeatRight(),
-            afterRepeat);
+            empty,
+            carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END));
 
-        return new Scenario(song, List.of(new LintMark.MissingLyric(afterRepeat, Song.Script.LATIN)));
+        return new Scenario(song, List.of(new LintMark.MissingLyric(empty, Song.Script.LATIN)));
     }
 
     private static Scenario unpairedGraceNote() {
@@ -176,16 +176,6 @@ class MissingLyricCheckTest extends UnitTest {
         var song = songOfLine(grace, sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END));
 
         return new Scenario(song, List.of(new LintMark.MissingLyric(grace, Song.Script.LATIN)));
-    }
-
-    private static Scenario unclosedMelisma() {
-        return new Scenario(
-            songOfLine(
-                sung(Song.Script.LATIN, "la", SyllableEnd.MELISMA),
-                crotchet(),
-                carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES),
-                crotchet()),
-            List.of());
     }
 
     private static Scenario bareSlotAfterSyllable() {
@@ -199,8 +189,8 @@ class MissingLyricCheckTest extends UnitTest {
         return new Scenario(
             songOfLine(
                 sung(Song.Script.LATIN, "la", SyllableEnd.MELISMA),
-                crotchet(),
-                carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS)),
+                carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA),
+                carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END)),
             List.of());
     }
 
@@ -208,14 +198,15 @@ class MissingLyricCheckTest extends UnitTest {
         return new Scenario(
             songOfLine(
                 sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES),
-                crotchet(),
+                carrier(Song.Script.LATIN, Lyric.Carrier.Kind.HYPHEN),
                 sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END)),
             List.of());
     }
 
     private static Scenario chainAcrossLineBreak() {
         var firstLine = List.<StaffElement>of(sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES));
-        var secondLine = List.<StaffElement>of(crotchet(), sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END));
+        var secondLine = List.<StaffElement>of(
+            carrier(Song.Script.LATIN, Lyric.Carrier.Kind.HYPHEN), sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END));
 
         return new Scenario(SongFactory.songOfLines(firstLine, secondLine), List.of());
     }
@@ -224,7 +215,7 @@ class MissingLyricCheckTest extends UnitTest {
         var bare = crotchet();
         var firstLine = List.<StaffElement>of(sung(Song.Script.LATIN, "ha", SyllableEnd.CONTINUES));
         var secondLine = List.<StaffElement>of(
-            crotchet(), sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END), bare);
+            carrier(Song.Script.LATIN, Lyric.Carrier.Kind.HYPHEN), sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END), bare);
 
         return new Scenario(SongFactory.songOfLines(firstLine, secondLine),
                             List.of(new LintMark.MissingLyric(bare, Song.Script.LATIN)));

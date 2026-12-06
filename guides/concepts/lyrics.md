@@ -8,12 +8,13 @@ It is not the note-attached script of [line layout](line-layout.md). Modeled by 
 
 ## Syllabic chain
 
-The run of syllables that make up one word, joined by hyphens. Modeled by `SyllableEnd`.
+The run of syllables that make up one word, joined by hyphens, with a word carrier on each note
+between two of them. Modeled by `SyllableEnd` and `Lyric.Carrier.Kind`.
 
 ## Melisma chain
 
 A start followed by text-less carriers and a close, which draws the extender under a syllable
-sung across several notes. Modeled by `SyllableEnd.MELISMA` and `Lyric.Carrier.End`.
+sung across several notes. Modeled by `SyllableEnd.MELISMA` and `Lyric.Carrier.Kind`.
 
 ## Bearing syllable text
 

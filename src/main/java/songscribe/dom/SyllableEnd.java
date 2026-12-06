@@ -56,10 +56,15 @@ public enum SyllableEnd {
         };
     }
 
-    boolean opensLyricSpan() {
+    /**
+     * The carrier that each note between this syllable and its word's next syllable holds, or
+     * {@code null} when the syllable ends its word.
+     */
+    Lyric.Carrier.@Nullable Kind wordGapKind() {
         return switch (this) {
-            case MELISMA, CONTINUES, CONTINUES_COMPOUND -> true;
-            case WORD_END -> false;
+            case CONTINUES -> Lyric.Carrier.Kind.HYPHEN;
+            case CONTINUES_COMPOUND -> Lyric.Carrier.Kind.COMPOUND;
+            case WORD_END, MELISMA -> null;
         };
     }
 

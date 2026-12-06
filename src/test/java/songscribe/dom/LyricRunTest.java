@@ -163,7 +163,8 @@ class LyricRunTest extends UnitTest {
             melismaRows(),
             distantNeighborRows(),
             insertedRunRows(),
-            Stream.of(untrackedInsertionRow())
+            Stream.of(untrackedInsertionRow()),
+            wordCarrierRows()
         ).flatMap(rows -> rows);
     }
 
@@ -231,7 +232,7 @@ class LyricRunTest extends UnitTest {
     }
 
     private static List<StaffElement> melisma() {
-        return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS));
+        return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
     private static Stream<InsertionCase> distantNeighborRows() {
@@ -248,7 +249,7 @@ class LyricRunTest extends UnitTest {
                 List.of("hal", "", "", "le")),
             new InsertionCase("the melisma breaks past a rest on either side of the insertion",
                 List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), crotchetRest(), crotchetRest(),
-                    carrier(Lyric.Carrier.End.STOPS)),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END)),
                 insertingAt(AFTER_SECOND_ELEMENT, List.of(crotchet())),
                 List.of("hal", "", "", "", ""))
         );
@@ -273,12 +274,35 @@ class LyricRunTest extends UnitTest {
 
     private static InsertionCase untrackedInsertionRow() {
         return new InsertionCase("a paired grace note inserted untracked before a melisma's stop leaves no stop on it",
-            List.of(syllable(RUN_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS), crotchet()),
+            List.of(syllable(RUN_SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END), crotchet()),
             (song, line) -> {
                 var provisional = line.insertProvisionally(INSERTION_INDEX, pairedGrace(null));
                 song.withModification(provisional::commit);
             },
             List.of("la", "", "", ""));
+    }
+
+    private static Stream<InsertionCase> wordCarrierRows() {
+        return Stream.of(
+            new InsertionCase("a note inserted after a word's carrier ends the word and removes its carriers",
+                wordWithCarrier(),
+                insertingAt(AFTER_SECOND_ELEMENT, List.of(crotchet())),
+                List.of("la", "", "", "la")),
+            new InsertionCase("a paired grace note inserted untracked inside a word ends the word and removes its carriers",
+                wordWithCarrier(),
+                (song, line) -> {
+                    var provisional = line.insertProvisionally(INSERTION_INDEX, pairedGrace(null));
+                    song.withModification(provisional::commit);
+                },
+                List.of("la", "", "", "la"))
+        );
+    }
+
+    private static List<StaffElement> wordWithCarrier() {
+        return List.of(
+            syllable(RUN_SYLLABLE, SyllableEnd.CONTINUES),
+            carrier(Lyric.Carrier.Kind.HYPHEN),
+            syllable(RUN_SYLLABLE, SyllableEnd.WORD_END));
     }
 
     private static InsertStep insertingAt(int index, List<StaffElement> run) {

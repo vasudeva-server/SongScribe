@@ -310,7 +310,7 @@ public final class LineInvariants {
      * The playback highlight extends across the syllable's span: a melisma anchor
      * ({@link songscribe.dom.SyllableEnd#MELISMA}) stays highlighted while any extender carrier of
      * its melisma plays, and an anchor that continues its word
-     * ({@link songscribe.dom.SyllableEnd#continuesWord}) while in-between unlyriced notes play, up to the next text-bearing syllable. The selection test
+     * ({@link songscribe.dom.SyllableEnd#continuesWord}) while any carrier of its word plays. The selection test
      * also holds when the syllable itself is selected.
      */
     public Color getLyricColor(int elementIndex, StaffElement element, Song.Script script) {

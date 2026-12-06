@@ -146,9 +146,9 @@ class ProvisionalInsertionTest extends UnitTest {
             new Lyric.Syllable(Song.Script.LATIN, text("hal"), SyllableEnd.MELISMA));
         melismaStart.setSlide(Slide.GLISSANDO);
         var melismaCarrier = withLyric((NoteElement) compactElement("4"),
-            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES));
+            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA));
         var melismaStop = withLyric((NoteElement) compactElement("3"),
-            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS));
+            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END));
         var original = List.<StaffElement>of(melismaStart, melismaCarrier, melismaStop);
         var song = songOfLines(original);
         var line = song.getLine(0);

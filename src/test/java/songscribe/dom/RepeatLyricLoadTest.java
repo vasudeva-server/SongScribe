@@ -66,7 +66,7 @@ class RepeatLyricLoadTest extends UnitTest {
                 List.of(syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.WORD_END)),
                 List.of("a", "", "b", "")),
             new LoadCase("a melisma that runs across a repeat ends before it",
-                List.of(syllable("a", SyllableEnd.MELISMA), repeatRight(), carrier(Lyric.Carrier.End.STOPS)),
+                List.of(syllable("a", SyllableEnd.MELISMA), repeatRight(), carrier(Lyric.Carrier.Kind.MELISMA_END)),
                 List.of("a", "", "", "")),
             new LoadCase("a word ended on a paired grace note before a repeat sustains a melisma that stops on the host",
                 List.of(
@@ -94,7 +94,7 @@ class RepeatLyricLoadTest extends UnitTest {
             line -> {
                 line.append(syllable("a", SyllableEnd.MELISMA));
                 line.append(repeatRight());
-                line.append(carrier(Lyric.Carrier.End.STOPS));
+                line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
             },
             line -> line.append(crotchet()));
 

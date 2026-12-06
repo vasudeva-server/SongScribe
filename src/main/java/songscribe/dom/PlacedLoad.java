@@ -32,7 +32,9 @@ import java.util.function.Function;
 record PlacedLoad(Song song) {
 
     /**
-     * The grace-note glissando stage runs first, before the terminal stage can add a barline
+     * The word gaps are filled first and unreported, because a file stores no lyric on a note
+     * inside a word, and every repair after them reads a word by its carriers. The grace-note
+     * glissando stage runs next, before the terminal stage can add a barline
      * after the last line's last element, because the grace-note repairs after it read the host
      * of every paired grace note. The terminal stage runs after the placements, so a span on a final barline it removes, or
      * on a last element it replaces, is judged by the span sweep and reported. The lyric repairs
@@ -48,10 +50,12 @@ record PlacedLoad(Song song) {
      * what the chain walk reads.
      */
     void repair() {
+        var lines = song.getLines();
+        lines.forEach(Line::fillWordGaps);
+
         GraceGlissandoLoadPass.run(song);
         TerminalLoadPass.run(song);
 
-        var lines = song.getLines();
         repairLyricsReported(lines, () -> lines.forEach(Line::endChainsAtRepeats), RecordedChange::lyricChainsEnded);
 
         if (!lines.isEmpty()) {

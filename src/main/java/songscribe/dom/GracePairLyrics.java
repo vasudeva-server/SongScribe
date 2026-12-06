@@ -34,7 +34,7 @@ public record GracePairLyrics(@Nullable Lyric grace, @Nullable Lyric host) {
         if (grace instanceof Lyric.Syllable syllable
                 && syllable.sustainsMelisma()
                 && host instanceof Lyric.Carrier carrier
-                && carrier.end() == Lyric.Carrier.End.STOPS) {
+                && carrier.kind() == Lyric.Carrier.Kind.MELISMA_END) {
             return PairMelisma.CARRIED;
         }
 

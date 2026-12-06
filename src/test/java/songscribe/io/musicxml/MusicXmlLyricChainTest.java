@@ -74,16 +74,23 @@ class MusicXmlLyricChainTest extends UnitTest {
             new ChainCase("a hyphenated word across a line break",
                 List.of(List.of(syllable("hel", SyllableEnd.CONTINUES)), List.of(syllable("lo", SyllableEnd.WORD_END)))),
             new ChainCase("a melisma across a line break",
-                List.of(List.of(syllable("la", SyllableEnd.MELISMA)), List.of(carrier(Lyric.Carrier.End.STOPS)))),
+                List.of(List.of(syllable("la", SyllableEnd.MELISMA)), List.of(carrier(Lyric.Carrier.Kind.MELISMA_END)))),
             new ChainCase("a syllable that starts a melisma, stopped by a carrier",
-                List.of(List.of(syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS)))),
+                List.of(List.of(syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)))),
             new ChainCase("a syllable that continues its word",
                 List.of(List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.WORD_END)))),
             new ChainCase("a syllable that continues a compound word",
                 List.of(List.of(syllable("sun", SyllableEnd.CONTINUES_COMPOUND), syllable("rise", SyllableEnd.WORD_END)))),
             new ChainCase("a carrier that continues a melisma",
-                List.of(List.of(syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.CONTINUES),
-                    carrier(Lyric.Carrier.End.STOPS))))
+                List.of(List.of(syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END)))),
+            new ChainCase("a carrier inside a hyphenated word",
+                List.of(List.of(syllable("hel", SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lo", SyllableEnd.WORD_END)))),
+            new ChainCase("a carrier inside a compound word, on the line after its syllable",
+                List.of(
+                    List.of(syllable("sun", SyllableEnd.CONTINUES_COMPOUND)),
+                    List.of(carrier(Lyric.Carrier.Kind.COMPOUND), syllable("rise", SyllableEnd.WORD_END))))
         );
     }
 
@@ -111,7 +118,7 @@ class MusicXmlLyricChainTest extends UnitTest {
     @Test
     void testCasesCoverEveryStoredEnd() {
         var syllableEnds = new HashSet<SyllableEnd>();
-        var carrierEnds = new HashSet<Lyric.Carrier.End>();
+        var carrierEnds = new HashSet<Lyric.Carrier.Kind>();
 
         chainCases().flatMap(chain -> chain.lines().stream())
                     .flatMap(List::stream)
@@ -119,13 +126,13 @@ class MusicXmlLyricChainTest extends UnitTest {
                     .forEach(lyric -> {
                         switch (lyric) {
                             case Lyric.Syllable syllable -> syllableEnds.add(syllable.end());
-                            case Lyric.Carrier carrier -> carrierEnds.add(carrier.end());
+                            case Lyric.Carrier carrier -> carrierEnds.add(carrier.kind());
                             case null -> { }
                         }
                     });
 
         assertThat(syllableEnds).containsExactlyInAnyOrder(SyllableEnd.values());
-        assertThat(carrierEnds).containsExactlyInAnyOrder(Lyric.Carrier.End.values());
+        assertThat(carrierEnds).containsExactlyInAnyOrder(Lyric.Carrier.Kind.values());
     }
 
     @Test

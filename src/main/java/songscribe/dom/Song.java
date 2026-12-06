@@ -334,7 +334,8 @@ public final class Song implements Disposable {
             for (var j = 0; j < line.effectiveElementCount(); j++) {
                 var lyric = line.getElement(j).getLyricForScript(activeScript);
 
-                if (lyric == null) {
+                // A word carrier writes no text: the hyphen after the word's syllable already joins it.
+                if (lyric == null || (lyric instanceof Lyric.Carrier carrier && carrier.kind().joinsWord())) {
                     continue;
                 }
 

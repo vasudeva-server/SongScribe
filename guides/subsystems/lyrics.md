@@ -42,8 +42,9 @@ Read `LyricChain` first.
   melisma there, or by continuing the melisma whose carrier stopped there; stop it on the note it
   extends to and remove the carriers after that note; and run a melisma on only as far as the next
   note that can take a syllable.
-- In the lyric editor, end the word on the syllable before a cleared hyphen, and end the melisma
-  on the lyric before a cleared or overtyped carrier and remove the carriers after it.
+- Store no word carrier in a file, and give one back on a load to each note inside a word.
+- In the lyric editor, end the word on the syllable before a cleared word carrier, and end a
+  melisma on the lyric before a cleared or overtyped carrier and remove the carriers after it.
 - Record no undo step for a lyric commit that leaves the lyric as it was.
 - Close a word up around deleted elements: one that lost its end ends on the syllable before the
   gap, one that lost its beginning begins on the syllable after it, one that lost only middle
@@ -55,5 +56,5 @@ Read `LyricChain` first.
   and let a deleted element with no lyric change no lyric and stop no repair beside it.
 - Treat a deleted line as a gap like any other, between the line before it and the line after it.
 - Remove a melisma's carriers with its deleted syllable, and the carrier on a paired grace note's
-  host with the grace note's deleted syllable; a word that loses a middle syllable stays one word
-  across the empty note.
+  host with the grace note's deleted syllable; leave the word's carrier in place of a deleted
+  middle syllable, and end the word on the syllable before a deleted last syllable or carrier.

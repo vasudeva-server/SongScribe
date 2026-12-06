@@ -46,12 +46,12 @@ public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Stored {
     }
 
     /**
-     * A write that stores a text-less carrier of a melisma.
+     * A write that stores a text-less carrier.
      */
-    record Carrier(Lyric.Carrier.End end) implements Stored {
+    record Carrier(Lyric.Carrier.Kind kind) implements Stored {
         @Override
         public Lyric lyric(Song.Script script) {
-            return new Lyric.Carrier(script, end);
+            return new Lyric.Carrier(script, kind);
         }
     }
 

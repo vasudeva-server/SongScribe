@@ -267,7 +267,7 @@ public final class LegacyLyricsImporter {
 
             if (token.isEmpty()) {
                 if (melismaStart != null) {
-                    slot.element().putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES));
+                    slot.element().putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA));
                     lastCarrier = slot.element();
                 }
 
@@ -320,7 +320,7 @@ public final class LegacyLyricsImporter {
             }
 
             if (lastCarrier != null) {
-                lastCarrier.putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS));
+                lastCarrier.putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END));
             } else if (start.getLyricForScript(Song.Script.LATIN) instanceof Lyric.Syllable syllable) {
                 start.putLyric(syllable.withEnd(SyllableEnd.WORD_END));
             }

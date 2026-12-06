@@ -165,7 +165,7 @@ public final class LyricEditor extends MyJTextField {
         String text();
 
         /**
-         * The stand-in for an element inside a hyphen chain, holding the syllable the chain runs from.
+         * The stand-in for a word carrier, holding the syllable of its word.
          */
         record Hyphen(LyricAt<Line, Lyric.Syllable> predecessor) implements Placeholder {
             @Override
@@ -277,7 +277,7 @@ public final class LyricEditor extends MyJTextField {
         lyricChain = line.lyricChain(activeScript);
 
         var openingLyric = element.getLyricForScript(activeScript);
-        openedAsExtender = openingLyric instanceof Lyric.Carrier;
+        openedAsExtender = openingLyric instanceof Lyric.Carrier carrier && carrier.kind().isMelisma();
 
         lineComponent = score.requireLineComponent(line);
 
@@ -349,12 +349,12 @@ public final class LyricEditor extends MyJTextField {
         LyricWrite write(String text);
 
         /**
-         * A commit that keeps the element a text-less carrier with the given end.
+         * A commit that keeps the element a text-less carrier of the given kind.
          */
-        record Carrier(Lyric.Carrier.End end) implements CommitSpec {
+        record Carrier(Lyric.Carrier.Kind kind) implements CommitSpec {
             @Override
             public LyricWrite write(String text) {
-                return new LyricWrite.Carrier(end);
+                return new LyricWrite.Carrier(kind);
             }
         }
 
@@ -1033,12 +1033,12 @@ public final class LyricEditor extends MyJTextField {
                 // A carrier holds no text of its own, so it survives only while the element is
                 // still empty; text typed over it makes the element a syllable in its own right.
                 if (text.isEmpty()) {
-                    trace("neutralCommitSpec: keeping the {} carrier", carrier.end());
-                    yield new CommitSpec.Carrier(carrier.end());
+                    trace("neutralCommitSpec: keeping the {} carrier", carrier.kind());
+                    yield new CommitSpec.Carrier(carrier.kind());
                 }
 
                 trace("neutralCommitSpec: text typed over a {} carrier, committing a plain syllable",
-                    carrier.end());
+                    carrier.kind());
                 yield plainWordFinal();
             }
             case Lyric.Syllable syllable -> {
@@ -1136,26 +1136,7 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        // Lone '-' on empty editor, not a carrier.
-
-        if (element.getLyricForScript(activeScript) != null) {
-            reject("lone hyphen on an element that already has a lyric");
-            return;
-        }
-
-        var currentIndex = line.getElementIndex(element);
-        var back = lyricChain.previousLyricBearing(currentIndex);
-
-        if (back == null) {
-            reject("lone hyphen with no preceding lyric to continue");
-            return;
-        }
-
-        if (!(back.lyric() instanceof Lyric.Syllable backSyllable)
-                || !backSyllable.end().continuesWord()) {
-            reject("lone hyphen after a carrier or a word-final syllable");
-            return;
-        }
+        // Lone '-' on empty editor, not a melisma carrier.
 
         var next = nextSyllableSlot();
 
@@ -1164,7 +1145,28 @@ public final class LyricEditor extends MyJTextField {
             return;
         }
 
-        trace("hyphen: skipping the gap at {}, advancing to {}", currentIndex, describe(next));
+        var currentIndex = line.getElementIndex(element);
+        var lyric = element.getLyricForScript(activeScript);
+
+        if (lyric instanceof Lyric.Carrier carrier && carrier.kind().joinsWord()) {
+            trace("hyphen: {} already lies inside a word, advancing to {}", currentIndex, describe(next));
+            openOrDismiss(next);
+            return;
+        }
+
+        if (lyric != null) {
+            reject("lone hyphen on an element that already has a lyric");
+            return;
+        }
+
+        line.getSong().withModification(commitOpName(), () -> lyricChain.continueWordOnto(currentIndex));
+
+        if (element.getLyricForScript(activeScript) == null) {
+            reject("lone hyphen with no word before it to continue");
+            return;
+        }
+
+        trace("hyphen: continuing the word onto {}, advancing to {}", currentIndex, describe(next));
         openOrDismiss(next);
     }
 
@@ -1401,7 +1403,7 @@ public final class LyricEditor extends MyJTextField {
 
     /**
      * Repaints the whole line: an unclosed hyphen chain starts left of the editor, outside the
-     * bounds the open and dismiss paths repaint, and a lone hyphen writes no mutation.
+     * bounds the open and dismiss paths repaint.
      */
     private void repaintHyphenChainPreview() {
         lineComponent.repaint();

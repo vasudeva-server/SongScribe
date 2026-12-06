@@ -77,14 +77,14 @@ class LegacyLyricsImporterTest extends UnitTest {
 
         var expected = List.of(
             List.of("Ja-", "tra", "pa-", "the", "na-", "", "i-", "ba", "pe-", "lam", "to-", "mar", "pra-",
-                "bhu", "de-", "", "", "", "kha"),
+                "bhu", "de-", "-", "-", "-", "kha"),
             List.of("Bhak-", "ti", "ba-", "re", "kar-", "", "bo", "sma-", "ran", "to-", "mar", "pra-", "bhu",
-                "re-", "", "", "", "kha"),
+                "re-", "-", "-", "-", "kha"),
             List.of("My", "Lord_", "|", "on", "my", "way_", "|", "to", "the", "goa-", "", "l", "if", "I",
                 "see_", "|", "You", "not_", "|"),
-            List.of("No", "harm", "no", "harm", "no_", "~", "|", "harm", "with", "a", "de-", "vo-", "",
+            List.of("No", "harm", "no", "harm", "no_", "~", "|", "harm", "with", "a", "de-", "vo-", "-",
                 "tion--", "heart_", "|"),
-            List.of("I", "shall", "re-", "mem-", "", "ber", "You_", "~", "|", "and", "Your", "foo-", "", "t-",
+            List.of("I", "shall", "re-", "mem-", "-", "ber", "You_", "~", "|", "and", "Your", "foo-", "-", "t-",
                 "steps", ""));
 
         assertThat(notation(song)).containsExactlyElementsOf(expected);

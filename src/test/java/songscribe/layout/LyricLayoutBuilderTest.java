@@ -173,7 +173,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             new OpenMelismaCase("a barline and a carrier follow the syllable", List.of(
                 () -> bareColumn(1, StaffElementFactory.singleBarline()),
                 () -> column(2, StaffElementFactory.crotchet(),
-                    new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES))))
+                    new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA))))
         );
     }
 
@@ -185,7 +185,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     @Test
     void testAMelismaContinuedFromThePreviousLineRunsFromPastTheHeaderToTheNoteheadThatEndsIt() {
         var stop = column(2, StaffElementFactory.crotchet(),
-            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS));
+            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END));
 
         var result = build(
             List.of(stop),

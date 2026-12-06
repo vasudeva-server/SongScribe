@@ -25,7 +25,6 @@ import java.util.List;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
-import songscribe.dom.LyricPosition;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 
@@ -34,12 +33,11 @@ import songscribe.dom.Song;
  * syllable.
  *
  * <p>A <em>slot</em> is an element a syllable can go on: a note or a grace note, but not the host
- * of a paired grace note, whose syllable is the grace note's. A slot is sung on a syllable when any of these holds for the script:
+ * of a paired grace note, whose syllable is the grace note's. A slot is sung on a syllable when
+ * either of these holds for the script:
  *
  * <ul>
- *   <li>it holds a lyric for the script, a melisma carrier included;</li>
- *   <li>a lyric span covers it: a melisma, or a word whose next syllable stands on a later note,
- *       runs over it. A span crosses a line break and stops at a repeat;</li>
+ *   <li>it holds a lyric for the script: a syllable, or a carrier of a word or a melisma;</li>
  *   <li>a tie from the note before it reaches it, so it continues a note already sung.</li>
  * </ul>
  *
@@ -66,32 +64,22 @@ final class MissingLyricCheck implements LintCheck {
         var script = song.getActiveScript();
         var description = Strings.get(Strings.LINT_REASON_LYRIC_MISSING);
         var found = new ArrayList<Violation>();
-        var lines = song.getLines();
-        var position = lines.isEmpty() ? null : LyricPosition.atOrAfterGap(lines.getFirst(), 0);
 
-        while (position != null) {
-            var element = position.element();
-            var lyric = element.getLyricForScript(script);
+        for (var line : song.getLines()) {
+            for (var index = 0; index < line.elementCount(); index++) {
+                var element = line.getElement(index);
 
-            var span = position.run().lyricChain(script).lyricSpan(position);
-
-            if (span != null) {
-                position = span.end().next();
-                continue;
+                if (element.getLyricForScript(script) == null && isUnsungSlot(line, index)) {
+                    found.add(new Violation(LintHeading.LYRIC_MISSING, description, new LintMark.MissingLyric(element, script)));
+                }
             }
-
-            if (lyric == null && isUnsungSlot(position)) {
-                found.add(new Violation(LintHeading.LYRIC_MISSING, description, new LintMark.MissingLyric(element, script)));
-            }
-
-            position = position.next();
         }
 
         return found;
     }
 
-    private static boolean isUnsungSlot(LyricPosition<Line> position) {
-        return position.run().canBearSyllableAt(position.index())
-            && !(position.element() instanceof NoteElement note && note.incomingTie() != null);
+    private static boolean isUnsungSlot(Line line, int index) {
+        return line.canBearSyllableAt(index)
+            && !(line.getElement(index) instanceof NoteElement note && note.incomingTie() != null);
     }
 }

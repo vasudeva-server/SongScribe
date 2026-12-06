@@ -65,8 +65,8 @@ class PairedGraceMelismaLoadTest extends UnitTest {
             new LoadCase("a melisma over several notes ends on the last carrier before the grace note",
                 List.of(
                     syllable("Sat", SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.End.CONTINUES),
-                    carrier(Lyric.Carrier.End.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
                     pairedGrace(stopCarrier()),
                     crotchet()),
                 List.of("Sat_", "~", "|", "", "", "")),
@@ -76,7 +76,7 @@ class PairedGraceMelismaLoadTest extends UnitTest {
             new LoadCase("a stop that moves onto an earlier paired grace note moves on again",
                 List.of(
                     syllable("a", SyllableEnd.MELISMA),
-                    pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES)),
+                    pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA)),
                     crotchet(),
                     pairedGrace(stopCarrier()),
                     crotchet()),
@@ -97,7 +97,7 @@ class PairedGraceMelismaLoadTest extends UnitTest {
         var loaded = loadSong(
             line -> {
                 line.append(syllable("a", SyllableEnd.MELISMA));
-                line.append(carrier(Lyric.Carrier.End.CONTINUES));
+                line.append(carrier(Lyric.Carrier.Kind.MELISMA));
             },
             line -> {
                 line.append(pairedGrace(stopCarrier()));
@@ -110,6 +110,6 @@ class PairedGraceMelismaLoadTest extends UnitTest {
     }
 
     private static Lyric stopCarrier() {
-        return new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.STOPS);
+        return new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END);
     }
 }

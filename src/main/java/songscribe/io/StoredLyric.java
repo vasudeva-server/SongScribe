@@ -35,7 +35,8 @@ import songscribe.dom.Syllabic;
  * <p>A stored lyric is a syllabic, an {@link Extend} value and a text. A syllable stores its
  * syllabic and its text, with a trailing compound-word marker when it joins the next syllable
  * through SongScribe's {@code =}/{@code +} operator, and an {@link Extend#START} when it opens a
- * melisma. A carrier stores only an {@link Extend#STOP} or {@link Extend#CONTINUE}.
+ * melisma. A melisma carrier stores only an {@link Extend#STOP} or {@link Extend#CONTINUE}. A
+ * word carrier is not stored: the load gives one to each note between two syllables of a word.
  */
 public final class StoredLyric {
 
@@ -76,11 +77,11 @@ public final class StoredLyric {
     public static <E extends Exception> @Nullable Lyric toLyric(
         Song.Script script, Extend extend, String text, SyllabicReader<E> syllabicReader) throws E {
         if (extend == Extend.STOP) {
-            return new Lyric.Carrier(script, Lyric.Carrier.End.STOPS);
+            return new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA_END);
         }
 
         if (extend == Extend.CONTINUE) {
-            return new Lyric.Carrier(script, Lyric.Carrier.End.CONTINUES);
+            return new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA);
         }
 
         var continuesWord = syllabicReader.read().continuesWord();

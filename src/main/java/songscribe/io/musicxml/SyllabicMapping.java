@@ -68,10 +68,15 @@ final class SyllabicMapping {
         };
     }
 
-    static StartStopContinue forCarrierEnd(Lyric.Carrier.End end) {
-        return switch (end) {
-            case CONTINUES -> StartStopContinue.CONTINUE;
-            case STOPS -> StartStopContinue.STOP;
+    /**
+     * @return {@code null} for a word carrier, which a file does not store: the load gives one back
+     *     to each note between two syllables of a word
+     */
+    static @Nullable StartStopContinue forCarrierKind(Lyric.Carrier.Kind kind) {
+        return switch (kind) {
+            case MELISMA -> StartStopContinue.CONTINUE;
+            case MELISMA_END -> StartStopContinue.STOP;
+            case HYPHEN, COMPOUND -> null;
         };
     }
 

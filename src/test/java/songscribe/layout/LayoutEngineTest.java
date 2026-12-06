@@ -30,21 +30,25 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.Lyric;
+import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.font.DocumentFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 
 /**
- * A word that continues from the line before onto a first note that holds no syllable is drawn as
- * a hyphen from that note's notehead to the next syllable, and onto a first note that holds the
+ * A word that continues from the line before onto a first note that holds the word's carrier is
+ * drawn as a hyphen from that note's notehead to the next syllable, and onto a first note that holds the
  * word's next syllable as one hyphen cell in front of it; no hyphen enters a line after a word that
  * ended, or past a repeat.
  */
@@ -83,20 +87,21 @@ class LayoutEngineTest extends UnitTest {
     }
 
     static Stream<EnteringHyphenCase> enteringHyphenCases() {
-        var bare = crotchet();
+        var carried = carrier(Lyric.Carrier.Kind.HYPHEN);
         var landing = syllable("na", SyllableEnd.WORD_END);
-        var accidentalBare = note(STAFF_POSITION, Accidental.DOUBLE_FLAT);
+        var accidentalCarried = withLyric(
+            note(STAFF_POSITION, Accidental.DOUBLE_FLAT), new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.HYPHEN));
         var accidentalLanding = syllable("na", SyllableEnd.WORD_END);
 
         return Stream.of(
-            new EnteringHyphenCase("a word continued onto a bare first note",
+            new EnteringHyphenCase("a word continued onto a first note that holds its carrier",
                 List.of(syllable("je", SyllableEnd.CONTINUES)),
-                List.of(bare, landing),
-                bare, landing, false),
-            new EnteringHyphenCase("a word continued onto a bare first note with an accidental",
+                List.of(carried, landing),
+                carried, landing, false),
+            new EnteringHyphenCase("a word continued onto a first note with an accidental that holds its carrier",
                 List.of(syllable("je", SyllableEnd.CONTINUES)),
-                List.of(accidentalBare, accidentalLanding),
-                accidentalBare, accidentalLanding, true),
+                List.of(accidentalCarried, accidentalLanding),
+                accidentalCarried, accidentalLanding, true),
             new EnteringHyphenCase("a word that ended before a bare first note",
                 List.of(syllable("je", SyllableEnd.WORD_END)),
                 List.of(crotchet(), syllable("na", SyllableEnd.WORD_END)),
@@ -110,7 +115,7 @@ class LayoutEngineTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("enteringHyphenCases")
-    void testAWordContinuedOntoABareFirstNoteDrawsAHyphenFromItsNotehead(EnteringHyphenCase testCase) {
+    void testAWordContinuedOntoACarrierOnTheFirstNoteDrawsAHyphenFromItsNotehead(EnteringHyphenCase testCase) {
         var song = songOfLines(testCase.firstLine(), testCase.secondLine());
         var fonts = DocumentFonts.defaultFonts();
         var engine = new LayoutEngine(
@@ -143,7 +148,7 @@ class LayoutEngineTest extends UnitTest {
 
         assertThat(boxes).as("the note the hyphen ends at holds a syllable").hasSize(1);
         assertThat(hyphen.startXSs())
-            .as("the hyphen starts at the notehead of the bare first note")
+            .as("the hyphen starts at the notehead of the first note")
             .isCloseTo(fromColumn.getNoteheadLeftEdgeXSs(), within(TOLERANCE_SS));
         assertThat(hyphen.endXSs())
             .as("the hyphen ends at the next syllable")

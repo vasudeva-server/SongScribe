@@ -85,13 +85,13 @@ class SongEndChainLoadTest extends UnitTest {
             new LoadCase("a melisma that stops on its last carrier stays as it is and gives no entry",
                 List.of(line -> {
                     line.append(syllable("a", SyllableEnd.MELISMA));
-                    line.append(carrier(Lyric.Carrier.End.STOPS));
+                    line.append(carrier(Lyric.Carrier.Kind.MELISMA_END));
                 }),
                 List.of(List.of("a_", "|", "")), List.of()),
             new LoadCase("a melisma whose last carrier continues stops on that carrier",
                 List.of(line -> {
                     line.append(syllable("a", SyllableEnd.MELISMA));
-                    line.append(carrier(Lyric.Carrier.End.CONTINUES));
+                    line.append(carrier(Lyric.Carrier.Kind.MELISMA));
                 }),
                 List.of(List.of("a_", "|", "")), List.of(melismaEntry(FIRST_LINE))),
             new LoadCase("a melisma with no carrier ends its syllable's word",
@@ -101,14 +101,14 @@ class SongEndChainLoadTest extends UnitTest {
                 List.of(
                     line -> {
                         line.append(syllable("a", SyllableEnd.MELISMA));
-                        line.append(carrier(Lyric.Carrier.End.CONTINUES));
+                        line.append(carrier(Lyric.Carrier.Kind.MELISMA));
                     },
                     line -> line.append(crotchet())),
                 List.of(List.of("a_", "|"), List.of("", "")), List.of(melismaEntry(FIRST_LINE))),
             new LoadCase("a melisma whose last carrier is on a paired grace note ends on the lyric before it",
                 List.of(line -> {
                     line.append(syllable("a", SyllableEnd.MELISMA));
-                    line.append(pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.End.CONTINUES)));
+                    line.append(pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA)));
                     line.append(crotchet());
                 }),
                 List.of(List.of("a", "", "", "")), List.of(melismaEntry(FIRST_LINE), shortenedEntry(FIRST_LINE))));

@@ -43,7 +43,7 @@ public final class SyllabicSequence {
             return syllabics;
         }
 
-        // A carrier changes nothing: it follows a MELISMA syllable, which already ended the word.
+        // A carrier changes nothing: the syllable before it already says whether its word goes on.
         for (var lyric : element.getLyrics()) {
             if (lyric instanceof Lyric.Syllable syllable) {
                 var script = syllable.script();

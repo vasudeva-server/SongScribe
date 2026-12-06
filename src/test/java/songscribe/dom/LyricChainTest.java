@@ -88,12 +88,12 @@ class LyricChainTest extends UnitTest {
             new WalkCase("a carrier on the next line is covered by the syllable that opened the melisma",
                 List.of(
                     List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)),
-                    List.of(carrier(Lyric.Carrier.End.CONTINUES), carrier(Lyric.Carrier.End.STOPS))),
+                    List.of(carrier(Lyric.Carrier.Kind.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END))),
                 new SongPlace(SECOND_LINE, 1), LAST_OF_ONE_NOTE_LINE),
             new WalkCase("a note after the carrier that closes the melisma is covered by none",
                 List.of(
                     List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)),
-                    List.of(carrier(Lyric.Carrier.End.STOPS), crotchet())),
+                    List.of(carrier(Lyric.Carrier.Kind.MELISMA_END), crotchet())),
                 new SongPlace(SECOND_LINE, 1), null),
             new WalkCase("a note after a repeat opening the next line is covered by none",
                 List.of(
@@ -203,9 +203,13 @@ class LyricChainTest extends UnitTest {
             new BackwardCase("a syllable that continued its word ends the word and opens the melisma",
                 List.of(List.of(syllable(SYLLABLE, SyllableEnd.CONTINUES)), List.of(crotchet())),
                 FIRST_OF_SECOND_LINE, List.of(List.of("la_"), List.of("|"))),
+            new BackwardCase("a melisma extended back from inside a word opens on the word's syllable",
+                List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN), crotchet())),
+                THIRD_NOTE, List.of(List.of("la_", "~", "|"))),
             new BackwardCase("a carrier that closed a melisma continues it",
                 List.of(
-                    List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.End.STOPS)),
+                    List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)),
                     List.of(crotchet())),
                 FIRST_OF_SECOND_LINE, List.of(List.of("la_", "~"), List.of("|"))),
             new BackwardCase("a melisma extended back onto a paired grace note stops on its host",
@@ -214,9 +218,9 @@ class LyricChainTest extends UnitTest {
             new BackwardCase("a melisma extended back from an empty note it already ran over stops there",
                 List.of(List.of(
                     syllable(SYLLABLE, SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.End.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
                     crotchet(),
-                    carrier(Lyric.Carrier.End.STOPS),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END),
                     crotchet())),
                 THIRD_NOTE, List.of(List.of("la_", "~", "|", "", "")))
         );
@@ -238,7 +242,11 @@ class LyricChainTest extends UnitTest {
 
     private static final int GRACE_NOTE = 0;
 
+    private static final int FIRST_OF_WORD = 0;
+
     private static final int MIDDLE_OF_WORD = 1;
+
+    private static final int LAST_OF_WORD = 2;
 
     /**
      * A lyric deleted from a one-line song, and the line's lyrics afterwards, in the notation of
@@ -264,33 +272,59 @@ class LyricChainTest extends UnitTest {
             new DeleteCase("deleting a syllable that starts a melisma removes its carriers",
                 List.of(
                     syllable(SYLLABLE, SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.End.CONTINUES),
-                    carrier(Lyric.Carrier.End.STOPS),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END),
                     crotchet()),
                 0, List.of("", "", "", "")),
             new DeleteCase("deleting a syllable that starts a melisma removes its carriers past a rest inside it",
                 List.of(
                     syllable(SYLLABLE, SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.End.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
                     crotchetRest(),
-                    carrier(Lyric.Carrier.End.STOPS),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END),
                     crotchet()),
                 0, List.of("", "", "", "", "")),
             new DeleteCase("deleting a paired grace note's word-final syllable removes the carrier on its host",
-                List.of(pairedGrace(MELISMA_START), carrier(Lyric.Carrier.End.STOPS), crotchet()),
+                List.of(pairedGrace(MELISMA_START), carrier(Lyric.Carrier.Kind.MELISMA_END), crotchet()),
                 GRACE_NOTE, List.of("", "", "")),
-            new DeleteCase("deleting a syllable in the middle of a word leaves the word whole across the empty note",
+            new DeleteCase("deleting a syllable in the middle of a word leaves its word's carrier in its place",
                 List.of(
                     syllable("hal", SyllableEnd.CONTINUES),
                     syllable("le", SyllableEnd.CONTINUES),
                     syllable("lu", SyllableEnd.WORD_END)),
-                MIDDLE_OF_WORD, List.of("hal-", "", "lu"))
+                MIDDLE_OF_WORD, List.of("hal-", "-", "lu")),
+            new DeleteCase("deleting a middle syllable gives the carriers after it the kind of the word before it",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    syllable("le", SyllableEnd.CONTINUES_COMPOUND),
+                    carrier(Lyric.Carrier.Kind.COMPOUND),
+                    syllable("lu", SyllableEnd.WORD_END)),
+                MIDDLE_OF_WORD, List.of("hal-", "-", "-", "lu")),
+            new DeleteCase("deleting the first syllable of a word removes the carriers after it",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END)),
+                FIRST_OF_WORD, List.of("", "", "lu")),
+            new DeleteCase("deleting the last syllable of a word ends the word on the syllable before it",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END),
+                    syllable("ja", SyllableEnd.WORD_END)),
+                LAST_OF_WORD, List.of("hal", "", "", "ja")),
+            new DeleteCase("deleting a word's carrier ends the word on the syllable before it",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END)),
+                MIDDLE_OF_WORD, List.of("hal", "", "lu"))
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("deleteCases")
-    void testDeletingALyricRemovesTheMelismaItStartsAndLeavesItsWordWhole(DeleteCase testCase) {
+    void testDeletingALyricRepairsTheMelismaAndTheWordAroundIt(DeleteCase testCase) {
         var song = songOfLines(List.of(testCase.elements()));
         var line = song.getLine(0);
 
@@ -332,16 +366,44 @@ class LyricChainTest extends UnitTest {
     private static List<StaffElement> fourNoteMelisma() {
         return List.of(
             syllable(SYLLABLE, SyllableEnd.MELISMA),
-            carrier(Lyric.Carrier.End.CONTINUES),
-            carrier(Lyric.Carrier.End.CONTINUES),
-            carrier(Lyric.Carrier.End.STOPS));
+            carrier(Lyric.Carrier.Kind.MELISMA),
+            carrier(Lyric.Carrier.Kind.MELISMA),
+            carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
     static Stream<EditorBreakCase> editorBreakCases() {
         return Stream.of(
-            new EditorBreakCase("clearing the hyphen on an empty note inside a word ends the word on the syllable before it",
-                List.of(syllable("hal", SyllableEnd.CONTINUES), crotchet(), syllable("le", SyllableEnd.WORD_END)),
+            new EditorBreakCase("clearing a word's carrier ends the word on the syllable before it",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("le", SyllableEnd.WORD_END)),
                 LyricChainTest::clearHyphenInMiddleOfWord, List.of("hal", "", "le")),
+            new EditorBreakCase("a lone hyphen on an empty note after a continuing syllable gives it the word's carrier",
+                List.of(syllable("hal", SyllableEnd.CONTINUES_COMPOUND), crotchet()),
+                chain -> chain.continueWordOnto(MIDDLE_OF_WORD), List.of("hal--", "--")),
+            new EditorBreakCase("a word-final syllable typed over a word's carrier removes the carriers after it",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END)),
+                chain -> chain.write(MIDDLE_OF_WORD, LyricWrite.syllable("le", SyllableEnd.WORD_END)),
+                List.of("hal-", "le", "", "lu")),
+            new EditorBreakCase("a compound syllable typed over a word's carrier gives the carriers after it its kind",
+                List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END)),
+                chain -> chain.write(MIDDLE_OF_WORD, LyricWrite.syllable("le", SyllableEnd.CONTINUES_COMPOUND)),
+                List.of("hal-", "le--", "--", "lu")),
+            new EditorBreakCase("an empty note left after a continuing syllable takes the word's carrier up to its next syllable",
+                List.of(syllable("hal", SyllableEnd.CONTINUES), crotchet(), crotchet(), syllable("lu", SyllableEnd.WORD_END)),
+                chain -> chain.adjustNeighborsForLyricDeletion(MIDDLE_OF_WORD), List.of("hal-", "-", "-", "lu")),
+            new EditorBreakCase("an empty note left after a continuing syllable with no syllable after it ends the word",
+                List.of(syllable("hal", SyllableEnd.CONTINUES), crotchet()),
+                chain -> chain.adjustNeighborsForLyricDeletion(MIDDLE_OF_WORD), List.of("hal", "")),
             new EditorBreakCase("clearing a carrier ends the melisma on the carrier before it and removes the carriers after it",
                 fourNoteMelisma(), chain -> chain.breakMelismaChain(SECOND_CARRIER), List.of("la_", "|", "", "")),
             new EditorBreakCase("clearing a melisma's first carrier ends the melisma on its syllable and removes the carriers after it",

@@ -20,22 +20,28 @@
 
 package songscribe.dom;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * A per-note lyric: either a syllable, or a text-less carrier of a melisma.
+ * What one note holds in one script: a syllable, or a text-less carrier that says the note is sung
+ * on a syllable before it. A note that can bear a syllable and holds neither is missing its lyric.
  */
 public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
 
     Song.Script script();
 
+    /**
+     * Whether a melisma runs on past this note.
+     */
     boolean sustainsMelisma();
 
     Lyric withMelismaClosed();
 
     /**
-     * The elements a span covers are sung on the syllable that opened it, so they hold no syllable
-     * of their own.
+     * The carrier that each note between this lyric and its word's next syllable holds, or
+     * {@code null} when no word continues past this lyric.
      */
-    boolean opensLyricSpan();
+    Carrier.@Nullable Kind wordGapKind();
 
     record Syllable(Song.Script script, SyllableText text, SyllableEnd end) implements Lyric {
 
@@ -50,8 +56,8 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
         }
 
         @Override
-        public boolean opensLyricSpan() {
-            return end.opensLyricSpan();
+        public Carrier.@Nullable Kind wordGapKind() {
+            return end.wordGapKind();
         }
 
         public Syllable withEnd(SyllableEnd end) {
@@ -59,32 +65,50 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
         }
     }
 
-    record Carrier(Song.Script script, End end) implements Lyric {
+    /**
+     * A note sung on the syllable before it, inside that syllable's word or under its melisma.
+     */
+    record Carrier(Song.Script script, Kind kind) implements Lyric {
 
         @Override
         public boolean sustainsMelisma() {
-            return end == End.CONTINUES;
+            return kind == Kind.MELISMA;
         }
 
         @Override
         public Lyric withMelismaClosed() {
-            return sustainsMelisma() ? withEnd(End.STOPS) : this;
+            return sustainsMelisma() ? withKind(Kind.MELISMA_END) : this;
         }
 
         @Override
-        public boolean opensLyricSpan() {
-            return false;
+        public @Nullable Kind wordGapKind() {
+            return kind.joinsWord() ? kind : null;
         }
 
-        Carrier withEnd(End end) {
-            return this.end == end ? this : new Carrier(script, end);
+        Carrier withKind(Kind kind) {
+            return this.kind == kind ? this : new Carrier(script, kind);
         }
 
-        public enum End {
-            /** The melisma runs on past this element. */
-            CONTINUES,
-            /** The melisma ends on this element. */
-            STOPS
+        public enum Kind {
+            /** The note lies inside a word whose syllables are joined by a hyphen. */
+            HYPHEN,
+            /** The note lies inside a compound word. */
+            COMPOUND,
+            /** The melisma runs on past this note. */
+            MELISMA,
+            /** The melisma ends on this note. */
+            MELISMA_END;
+
+            public boolean joinsWord() {
+                return switch (this) {
+                    case HYPHEN, COMPOUND -> true;
+                    case MELISMA, MELISMA_END -> false;
+                };
+            }
+
+            public boolean isMelisma() {
+                return !joinsWord();
+            }
         }
     }
 

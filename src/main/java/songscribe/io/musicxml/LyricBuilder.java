@@ -68,8 +68,14 @@ final class LyricBuilder {
             pmLyric.setNumber(Integer.toString(LyricNumbers.number(lyric.script())));
 
             if (lyric instanceof Lyric.Carrier carrier) {
+                var extend = SyllabicMapping.forCarrierKind(carrier.kind());
+
+                if (extend == null) {
+                    continue;
+                }
+
                 // A carrier has no text of its own: the <extend> is the whole element.
-                pmLyric.setExtend(buildExtend(factory, SyllabicMapping.forCarrierEnd(carrier.end())));
+                pmLyric.setExtend(buildExtend(factory, extend));
             } else if (lyric instanceof Lyric.Syllable syllable) {
                 // ORDER IS LOAD-BEARING, AND NOTHING BUT THE SCHEMA CHECK ENFORCES IT.
                 // getElisionAndSyllabicAndText() is a heterogeneous List<Object> whose

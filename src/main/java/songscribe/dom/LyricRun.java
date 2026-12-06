@@ -161,6 +161,23 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
+     * Gives, in each script, every note between a syllable on this run and its word's next
+     * syllable the word's carrier, because a file stores no lyric on those notes. A word that
+     * reaches no next syllable gets none.
+     *
+     * <p>Must be called during a load. Idempotent.
+     */
+    default void fillWordGaps() {
+        for (var script : Song.Script.values()) {
+            var chain = lyricChain(script);
+
+            for (var index = 0; index < elementCount(); index++) {
+                chain.fillWordGapAfter(index);
+            }
+        }
+    }
+
+    /**
      * Ends, in each script, the word that the song's last syllable continues, because no syllable
      * follows it. A file can hold one.
      *
