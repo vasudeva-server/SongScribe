@@ -203,27 +203,32 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
+     * A syllable that stays on a grace note this removal unpairs ends its word, and holds no
+     * melisma across the former host.
+     *
+     * @param index the index of a note that carries a slide
+     */
+    default void removeSlide(int index) {
+        // Read before the removal, which takes away the glissando that pairs the grace note.
+        var wasPairedGraceNote = isPairedGraceNote(index);
+        var note = (NoteElement) getElement(index);
+
+        modifyElement(index, ElementField.SLIDE, note::removeSlide);
+
+        if (wasPairedGraceNote) {
+            syncGraceHostMelisma(index);
+        }
+    }
+
+    /**
      * An element follows {@code graceIndex} on this run.
      */
-    default void syncGraceHostMelisma(int graceIndex) {
-        var hostIndex = graceIndex + 1;
-        var isPaired = isPairedGraceNote(graceIndex);
-        var grace = getElement(graceIndex);
-        var scripts = new LinkedHashSet<>(grace.lyricScripts());
-        scripts.addAll(getElement(hostIndex).lyricScripts());
+    private void syncGraceHostMelisma(int graceIndex) {
+        var scripts = new LinkedHashSet<>(getElement(graceIndex).lyricScripts());
+        scripts.addAll(getElement(graceIndex + 1).lyricScripts());
 
         for (var script : scripts) {
-            var chain = lyricChain(script);
-
-            if (isPaired && grace.getLyricForScript(script) instanceof Lyric.Syllable syllable) {
-                if (syllable.end().continuesWord()) {
-                    chain.removeLyric(hostIndex);
-                } else {
-                    chain.establishPairMelisma(graceIndex);
-                }
-            } else {
-                chain.dissolvePair(graceIndex);
-            }
+            lyricChain(script).syncGraceHostMelisma(graceIndex);
         }
     }
 

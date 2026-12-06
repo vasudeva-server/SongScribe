@@ -34,7 +34,6 @@ import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -226,7 +225,7 @@ class HairpinSweepTest extends UnitTest {
             new KeepCase("deleting the host of an unpaired grace note anchor moves it past the grace note",
                 HairpinSweepTest::pairedGraceNoteBeforeBarline, FROM_GRACE_NOTE,
                 line -> {
-                    line.modifyElement(GRACE_INDEX, ElementField.SLIDE, line.noteAt(GRACE_INDEX)::removeSlide);
+                    line.removeSlide(GRACE_INDEX);
                     line.deleteRange(line.effectiveRange(ElementRange.single(HOST_INDEX)));
                 },
                 PAST_THE_BARLINE)

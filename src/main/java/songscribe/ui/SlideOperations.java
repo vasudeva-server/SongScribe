@@ -134,20 +134,7 @@ public final class SlideOperations {
                 var element = line.noteAt(index);
 
                 if (removing) {
-                    // Capture before the removal: stripping the glissando un-pairs the grace
-                    // note, so by the time the sync runs there is no pairing left to read.
-                    // The add branch never needs this — indices there are required to be
-                    // pitched notes, and a grace note never is, so isPairedGraceNote cannot
-                    // hold there.
-                    var wasPairedGraceNote = line.isPairedGraceNote(index);
-
-                    line.modifyElement(index, ElementField.SLIDE, element::removeSlide);
-
-                    // Un-pairing dissolves the automatic melisma. Both elements survive, so
-                    // the syllable simply stays on the now-ordinary former grace note.
-                    if (wasPairedGraceNote) {
-                        line.syncGraceHostMelisma(index);
-                    }
+                    line.removeSlide(index);
                 } else if (element.getSlide() != slide) {
                     line.modifyElement(index, ElementField.SLIDE, () -> element.setSlide(slide));
                 }

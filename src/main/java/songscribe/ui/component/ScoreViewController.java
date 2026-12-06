@@ -20,7 +20,6 @@
 
 package songscribe.ui.component;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -29,7 +28,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
-import javax.swing.JOptionPane;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
@@ -44,11 +42,9 @@ import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
-import songscribe.dom.Key;
 import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.RecordedChange;
 import songscribe.dom.SongStart;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
@@ -101,12 +97,10 @@ import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.EditResult;
-import songscribe.ui.Mode;
-import songscribe.ui.MusicEditOperations;
-import songscribe.ui.playback.PlaybackState;
-import songscribe.ui.selection.RangeQueries.HairpinResolution;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.LocalizedMessage;
+import songscribe.ui.Mode;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.SlideOperations;
 import songscribe.ui.action.Actions;
@@ -121,6 +115,8 @@ import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.ui.playback.PlaybackState;
+import songscribe.ui.selection.RangeQueries.HairpinResolution;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletToggleInfo;
 import songscribe.undo.OpNames;
@@ -885,19 +881,9 @@ public final class ScoreViewController {
                 // A slide selection is only ever made on an element that carries a slide;
                 // guard anyway so the @Nullable getSlide() result isn't passed on unchecked.
                 if (slide != null) {
-                    // Capture before the removal: stripping the glissando un-pairs the grace
-                    // note, so by the time the sync runs there is no pairing left to read.
-                    var wasPairedGraceNote = line.isPairedGraceNote(elementIndex);
-
-                    line.getSong().withModification(OpNames.deleteSlideLabel(slide), () -> {
-                        line.modifyElement(elementIndex, ElementField.SLIDE, slideElement::removeSlide);
-
-                        // Un-pairing dissolves the automatic melisma. Both elements survive, so
-                        // the syllable simply stays on the now-ordinary former grace note.
-                        if (wasPairedGraceNote) {
-                            line.syncGraceHostMelisma(elementIndex);
-                        }
-                    });
+                    line.getSong().withModification(
+                        OpNames.deleteSlideLabel(slide), () -> line.removeSlide(elementIndex)
+                    );
                 }
             }
 

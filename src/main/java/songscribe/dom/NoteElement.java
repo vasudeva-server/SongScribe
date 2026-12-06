@@ -152,7 +152,7 @@ public final class NoteElement extends StaffElement implements Dottable {
         this.slide = slide;
     }
 
-    public void removeSlide() {
+    void removeSlide() {
         slide = null;
     }
 

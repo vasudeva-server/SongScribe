@@ -27,7 +27,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -183,12 +182,7 @@ class GracePairLyricsTest extends UnitTest {
     }
 
     private static EditStep slideRemovedAt(int graceIndex) {
-        return line -> {
-            var grace = (NoteElement) line.getElement(graceIndex);
-
-            line.modifyElement(graceIndex, ElementField.SLIDE, grace::removeSlide);
-            line.syncGraceHostMelisma(graceIndex);
-        };
+        return line -> line.removeSlide(graceIndex);
     }
 
     private static Lyric graceSyllable(SyllableEnd end) {

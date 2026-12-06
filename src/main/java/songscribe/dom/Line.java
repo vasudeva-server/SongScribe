@@ -593,10 +593,8 @@ public final class Line implements LyricRun<Line> {
      * @param index any value {@link #noteWithGlissandoInto} accepts
      */
     private void removeGlissandoInto(int index) {
-        var note = noteWithGlissandoInto(index);
-
-        if (note != null) {
-            modifyElement(index - 1, ElementField.SLIDE, note::removeSlide);
+        if (noteWithGlissandoInto(index) != null) {
+            removeSlide(index - 1);
         }
     }
 

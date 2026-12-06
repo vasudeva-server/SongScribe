@@ -9,60 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Design findings
 
-### Finding 4 — The melisma of a paired grace note is stored, and every slide removal must re-sync it by hand
-
-**Where.** `dom/LyricRun.java`, `syncGraceHostMelisma`. Its callers:
-`ui/SlideOperations.java` (about line 140), `ui/component/ScoreViewController.java`
-(about line 890), `ui/edit/GraceModeManager.java` (about line 595), and
-`LyricChain.write` and `LyricChain.breakChainAt`. The test
-`GracePairLyricsTest.java` (about line 173) writes the same sequence.
-
-**What the code does now.** A grace note is "paired" when a glissando slide joins it to its
-host. The syllable of a paired grace note implies a melisma over the host, and the model
-stores that melisma: the grace syllable becomes a melisma start, and the host gets a
-melisma carrier.
-
-The pairing is a fact about the slide. The melisma is a fact about the lyrics. Nothing makes
-the two change together. Every code path that removes a slide must do three steps in order:
-
-1. Read `isPairedGraceNote` before the removal, because the removal destroys the answer.
-2. Remove the slide.
-3. Call `syncGraceHostMelisma`.
-
-`SlideOperations` and `ScoreViewController` each hold a copy of this block, with nearly the
-same comments. The test holds a third copy. `PitchShifter.removeSamePitchGlissando` and
-`EditableRun.removeGlissandoInto` also remove slides and do not run the sync. Today that is
-harmless only because of the elements they are called on.
-
-**What is wrong.** One fact has two stored forms, and a rule that no type states keeps them
-equal. The next feature that removes a slide must find this rule by itself. If it does not,
-the song holds a melisma start on the grace note and a stale carrier on the host. That is the
-same bad state that the load pass `normalizeGracePair` repairs after the fact. `LyricChain`
-also calls back into `LyricRun.syncGraceHostMelisma` for this one rule, so the chain and the
-run depend on each other.
-
-**Corrected design.** Give slide removal one owner on the run, for example
-`EditableRun.removeSlide(index)`. It reads the pairing, removes the slide through
-`modifyElement`, and applies the lyric result itself. Then:
-
-- `SlideOperations`, `ScoreViewController` and the test call that one operation, and the two
-  copied blocks go away.
-- `removeGlissandoInto` and the pitch-shift glissando removal call it too.
-- `syncGraceHostMelisma` becomes private to the run.
-
-A further option is to store no host carrier at all, and derive it where it is read: in
-layout, in the MusicXML export and in `GracePairLyrics.pairMelisma`, which already derives
-the same fact from the same two lyrics. That removes the sync completely, and it also changes
-`LyricLayoutBuilder`, `HorizontalSpacingCalculator`, `LyricBuilder` and the load pass.
-
-**What the change touches.** For the single owner: `EditableRun`, `LyricRun`,
-`SlideOperations`, `ScoreViewController`, `PitchShifter` and `GracePairLyricsTest`. Two copied
-production blocks and one test copy go away.
-
-**Decided (approved):** the single-owner slide operation.
-
-Confidence: high.
-
 ### Finding 5 — The lyric editor decides the chain edits inside the Swing class, so no unit test can reach the rules
 
 **Where.** `ui/component/LyricEditor.java`: `commitInner`, `breakChainCommitAndAdvance`,
@@ -181,7 +127,7 @@ The methods that keep these promises say almost none of them:
   deletion does to a word or a melisma.
 - `LyricChain.write`, `deleteLyric`, `breakChainAt`, `breakMelismaChain`, `breakHyphenChain`
   and `buildBackwardChain` have no Javadoc.
-- `LyricRun.syncGraceHostMelisma`, `dissolvePair`, `establishPairMelisma`,
+- `LyricChain.syncGraceHostMelisma`, `dissolvePair`, `establishPairMelisma`,
   `endMelismaBeforeGrace` and `LyricPosition.melismaStop` have none either.
   `melismaStop` keeps the rule "never stop a melisma on a paired grace note".
 
@@ -196,7 +142,7 @@ contracts for several of these methods, and the code does not have them.
 
 1. Write full contracts for `LyricChain.write`, `deleteLyric`, `breakChainAt`,
    `breakMelismaChain`, `breakHyphenChain`, `buildBackwardChain` and `EditableRun.deleteRange`.
-2. Write a domain clause for `melismaStop`, `syncGraceHostMelisma`, `repairGraceHostMelismas`
+2. Write a domain clause for `melismaStop`, `LyricChain.syncGraceHostMelisma`, `repairGraceHostMelismas`
    and `dissolvePair`.
 3. Delete each moved rule from the guide. The guide keeps only the rules that no single type can
    keep: one script at a time, chains cross lines but not repeats, and the repairs live on

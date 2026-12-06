@@ -292,7 +292,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         // Guarded on the pairing because the sync tears down the two-element chain at
         // index/index + 1, which for an unpaired element is an ordinary melisma.
         if (run.isPairedGraceNote(index)) {
-            run.syncGraceHostMelisma(index);
+            syncGraceHostMelisma(index);
         }
     }
 
@@ -635,7 +635,22 @@ public final class LyricChain<R extends LyricRun<R>> {
         eraseLyric(hostPosition);
     }
 
-    void establishPairMelisma(int graceIndex) {
+    /**
+     * An element follows {@code graceIndex} on the run.
+     */
+    void syncGraceHostMelisma(int graceIndex) {
+        if (run.isPairedGraceNote(graceIndex) && lyricAt(at(graceIndex)) instanceof Lyric.Syllable syllable) {
+            if (syllable.end().continuesWord()) {
+                removeLyric(graceIndex + 1);
+            } else {
+                establishPairMelisma(graceIndex);
+            }
+        } else {
+            dissolvePair(graceIndex);
+        }
+    }
+
+    private void establishPairMelisma(int graceIndex) {
         var gracePosition = at(graceIndex);
         var hostPosition = at(graceIndex + 1);
         var hostLyric = lyricAt(hostPosition);
@@ -687,7 +702,7 @@ public final class LyricChain<R extends LyricRun<R>> {
      * The element at {@code graceIndex} was a grace note paired with the element after it, and is
      * no longer paired.
      */
-    void dissolvePair(int graceIndex) {
+    private void dissolvePair(int graceIndex) {
         var hostIndex = graceIndex + 1;
         var gracePosition = at(graceIndex);
         var graceLyric = lyricAt(gracePosition);
@@ -794,7 +809,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         // have been its host's, which would leave the grace's own melisma without its STOP.
         // The sync converges whichever state the clearing landed in.
         if (run.isPairedGraceNote(index)) {
-            run.syncGraceHostMelisma(index);
+            syncGraceHostMelisma(index);
         }
     }
 

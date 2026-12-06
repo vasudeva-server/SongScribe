@@ -22,7 +22,6 @@ package songscribe.dom;
 
 import java.util.List;
 
-import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -89,7 +88,7 @@ final class SamePitchRule implements ModificationRule {
         for (var i = 0; i < line.elementCount(); i++) {
             if (line.getElement(i) instanceof NoteElement owner && owner.hasGlissando()
                 && line.isSamePitchAsFollower(i)) {
-                line.modifyElement(i, ElementField.SLIDE, owner::removeSlide);
+                line.removeSlide(i);
             }
         }
     }
