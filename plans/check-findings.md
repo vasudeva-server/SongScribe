@@ -9,20 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Test Conformance
 
-### Promised cases with no test
-
-#### Finding 34 — `MissingLyricCheckTest` has no paired grace note without a syllable
-
-**Where.** `MissingLyricCheckTest`.
-
-**What is wrong.** A paired grace note takes the syllable, and its host does not. The test checks a paired
-grace note with a syllable and an unpaired grace note, but not a paired grace note with no syllable. A wrong
-answer there would mark the wrong note as missing a lyric.
-
-**What to do.** Add that row.
-
-Confidence: low to medium. I did not read `MissingLyricCheck` closely.
-
 ### Other test findings
 
 #### Finding 35 — `LintSongs` repeats the lyric note builders in `LyricNotes`

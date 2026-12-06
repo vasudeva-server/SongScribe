@@ -36,6 +36,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -47,8 +48,8 @@ import static songscribe.lint.LintSongs.sung;
 
 /**
  * Which slots {@link MissingLyricCheck} reports: a slot that holds no lyric of the active script,
- * and no slot that holds a carrier of a word or a melisma, that a tie reaches, that is the host of a
- * paired grace note, or that only another script leaves bare.
+ * including a paired grace note, and no slot that holds a carrier of a word or a melisma, that a tie
+ * reaches, that is the host of a paired grace note, or that only another script leaves bare.
  */
 class MissingLyricCheckTest extends UnitTest {
 
@@ -95,6 +96,8 @@ class MissingLyricCheckTest extends UnitTest {
                 MissingLyricCheckTest::bareSlotAfterChainAcrossLineBreak),
             new LyricCase("the host of a paired grace note is not flagged",
                 MissingLyricCheckTest::pairedGraceNoteHost),
+            new LyricCase("a paired grace note with no syllable is flagged and its host is not",
+                MissingLyricCheckTest::bareGraceNoteOfPair),
             new LyricCase("the note a tie from the note before it reaches is not flagged",
                 MissingLyricCheckTest::tiedNote),
             new LyricCase("rests and barlines are not flagged", MissingLyricCheckTest::restAndBarline),
@@ -223,6 +226,13 @@ class MissingLyricCheckTest extends UnitTest {
 
     private static Scenario pairedGraceNoteHost() {
         return new Scenario(songOfLine(pairedGraceNote(Song.Script.LATIN, "la"), crotchet()), List.of());
+    }
+
+    private static Scenario bareGraceNoteOfPair() {
+        var grace = pairedGrace(null);
+        var song = songOfLine(grace, crotchet());
+
+        return new Scenario(song, List.of(new LintMark.MissingLyric(grace, Song.Script.LATIN)));
     }
 
     private static Scenario tiedNote() {
