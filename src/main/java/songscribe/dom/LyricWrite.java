@@ -21,16 +21,16 @@
 package songscribe.dom;
 
 /**
- * A write of one script's lyric on one element: an erasure, a carrier or a syllable.
+ * A write of one script's lyric on one element: an erasure, or a lyric to store.
  */
-public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Stored {
+public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Store {
 
     /**
      * Whitespace-only text erases the syllable exactly as an empty string does.
      */
     static LyricWrite syllable(String rawText, SyllableEnd end) {
         var text = SyllableText.of(rawText);
-        return text == null ? new Erase() : new Syllable(text, end);
+        return text == null ? new Erase() : new Store(new Lyric.Syllable(text, end));
     }
 
     /**
@@ -39,29 +39,7 @@ public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Stored {
     record Erase() implements LyricWrite {}
 
     /**
-     * A write that stores a lyric on the element.
+     * A write that stores {@code lyric} on the element.
      */
-    sealed interface Stored extends LyricWrite permits LyricWrite.Carrier, LyricWrite.Syllable {
-        Lyric lyric(Song.Script script);
-    }
-
-    /**
-     * A write that stores a text-less carrier.
-     */
-    record Carrier(Lyric.Carrier.Kind kind) implements Stored {
-        @Override
-        public Lyric lyric(Song.Script script) {
-            return new Lyric.Carrier(script, kind);
-        }
-    }
-
-    /**
-     * A write that stores a syllable.
-     */
-    record Syllable(SyllableText text, SyllableEnd end) implements Stored {
-        @Override
-        public Lyric lyric(Song.Script script) {
-            return new Lyric.Syllable(script, text, end);
-        }
-    }
+    record Store(Lyric lyric) implements LyricWrite {}
 }

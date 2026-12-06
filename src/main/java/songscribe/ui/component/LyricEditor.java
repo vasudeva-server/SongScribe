@@ -343,7 +343,7 @@ public final class LyricEditor extends MyJTextField {
         record Carrier(Lyric.Carrier.Kind kind) implements CommitSpec {
             @Override
             public LyricWrite write(String text) {
-                return new LyricWrite.Carrier(kind);
+                return new LyricWrite.Store(new Lyric.Carrier(kind));
             }
         }
 
@@ -796,7 +796,7 @@ public final class LyricEditor extends MyJTextField {
 
         var text = commitText();
 
-        if (!(commitSpec.write(text) instanceof LyricWrite.Stored stored)) {
+        if (!(commitSpec.write(text) instanceof LyricWrite.Store(var lyric))) {
             trace("fit check: the commit erases the lyric, allowing it");
             return true;
         }
@@ -805,11 +805,11 @@ public final class LyricEditor extends MyJTextField {
         var marginSs = line.getSong().getLineWidthSs().value();
 
         var index = line.getElementIndex(element);
-        var candidate = stored.lyric(activeScript);
+        var candidate = new LyricEditFitCalculator.Candidate(index, activeScript, lyric);
 
         // Probe the candidate first: it accepts almost every real edit, and returning here spares the
         // already-overflowing check below its own full rebuild-and-solve of the line.
-        if (LyricEditFitCalculator.lyricEditFits(line, index, candidate, metrics, marginSs)) {
+        if (LyricEditFitCalculator.lyricEditFits(line, candidate, metrics, marginSs)) {
             return true;
         }
 

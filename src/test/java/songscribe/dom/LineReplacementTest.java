@@ -84,7 +84,7 @@ class LineReplacementTest extends UnitTest {
             @Override
             List<StaffElement> elements() {
                 return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.CONTINUES), singleBarline(),
-                    afterBarline(new Lyric.Syllable(Song.Script.LATIN, text(LAST_SYLLABLE), SyllableEnd.WORD_END)));
+                    afterBarline(new Lyric.Syllable(text(LAST_SYLLABLE), SyllableEnd.WORD_END)));
             }
 
             @Override
@@ -98,7 +98,7 @@ class LineReplacementTest extends UnitTest {
             @Override
             List<StaffElement> elements() {
                 return List.of(syllable(FIRST_SYLLABLE, SyllableEnd.MELISMA), singleBarline(),
-                    afterBarline(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END)));
+                    afterBarline(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)));
             }
 
             @Override
@@ -115,7 +115,7 @@ class LineReplacementTest extends UnitTest {
         abstract List<String> notationAfterReplacement(ElementType newType);
 
         private static NoteElement afterBarline(Lyric lyric) {
-            return withLyric(StaffElementFactory.note(AFTER_BARLINE_STAFF_POSITION), lyric);
+            return withLyric(StaffElementFactory.note(AFTER_BARLINE_STAFF_POSITION), Song.Script.LATIN, lyric);
         }
     }
 

@@ -38,14 +38,13 @@ public final class SyllabicSequence {
         var syllabics = new EnumMap<Song.Script, Syllabic>(Song.Script.class);
 
         // A carrier changes nothing: the syllable before it already says whether its word goes on.
-        for (var lyric : element.getLyrics()) {
+        element.getLyrics().forEach((script, lyric) -> {
             if (lyric instanceof Lyric.Syllable syllable) {
-                var script = syllable.script();
                 var end = syllable.end();
                 syllabics.put(script, end.syllabicAfter(lastEnd.get(script)));
                 lastEnd.put(script, end);
             }
-        }
+        });
 
         return syllabics;
     }

@@ -22,7 +22,7 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -91,14 +91,11 @@ record PlacedLoad(Song song) {
         }
     }
 
-    /**
-     * Each element's lyrics as a set, because {@link StaffElement#getLyrics} promises no order.
-     */
-    private static List<Set<Lyric>> lyricsOf(Line line) {
-        var lyrics = new ArrayList<Set<Lyric>>();
+    private static List<Map<Song.Script, Lyric>> lyricsOf(Line line) {
+        var lyrics = new ArrayList<Map<Song.Script, Lyric>>();
 
         for (var index = 0; index < line.elementCount(); index++) {
-            lyrics.add(Set.copyOf(line.getElement(index).getLyrics()));
+            lyrics.add(line.getElement(index).getLyrics());
         }
 
         return lyrics;

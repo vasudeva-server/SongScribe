@@ -167,7 +167,7 @@ public final class LyricChain<R extends LyricRun<R>> {
 
             switch (lyric) {
                 case Lyric.Syllable _ -> {
-                    var carrier = new Lyric.Carrier(script, kind);
+                    var carrier = new Lyric.Carrier(kind);
 
                     for (var gapPosition : gap) {
                         if (!carrier.equals(lyricAt(gapPosition))) {
@@ -240,7 +240,7 @@ public final class LyricChain<R extends LyricRun<R>> {
             return;
         }
 
-        var carrier = new Lyric.Carrier(script, kind);
+        var carrier = new Lyric.Carrier(kind);
 
         for (var following = position.nextInChain(); following != null; following = following.nextInChain()) {
             var lyric = lyricAt(following);
@@ -260,7 +260,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         var existing = lyricAt(position);
         var stored = switch (write) {
             case LyricWrite.Erase() -> null;
-            case LyricWrite.Stored storedWrite -> storedWrite.lyric(script);
+            case LyricWrite.Store(var lyric) -> lyric;
         };
 
         // A melisma carrier that the write replaces takes the element out of its melisma, so the
@@ -323,7 +323,7 @@ public final class LyricChain<R extends LyricRun<R>> {
                     }
                 } else if (wordBefore != null) {
                     var kind = wordBefore.kind();
-                    replaceLyric(position, new Lyric.Carrier(script, kind));
+                    replaceLyric(position, new Lyric.Carrier(kind));
                     resettleWordCarriersAfter(position, kind);
                 } else {
                     eraseLyric(position);
@@ -674,7 +674,7 @@ public final class LyricChain<R extends LyricRun<R>> {
             return;
         }
 
-        replaceLyric(hostPosition, new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA_END));
+        replaceLyric(hostPosition, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
     /**
@@ -823,7 +823,7 @@ public final class LyricChain<R extends LyricRun<R>> {
             return null;
         }
 
-        write(position.index(), new LyricWrite.Syllable(text, SyllableEnd.MELISMA));
+        write(position.index(), new LyricWrite.Store(new Lyric.Syllable(text, SyllableEnd.MELISMA)));
         markMelismaCarrierRun(stretch);
         return stretch.next;
     }
@@ -858,7 +858,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
 
         trace("continueWordOnto({}): carrier of the word from {}", current.index(), wordBefore.position().index());
-        replaceLyric(current, new Lyric.Carrier(script, wordBefore.kind()));
+        replaceLyric(current, new Lyric.Carrier(wordBefore.kind()));
         return true;
     }
 
@@ -934,7 +934,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
 
         forEachBetween(backPosition, current, position ->
-            replaceLyric(position, new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA)));
+            replaceLyric(position, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)));
 
         // A carrier after the current element carried a melisma or a word over it, and that melisma
         // now stops here and that word now ends at the melisma's syllable, so the carrier belongs to
@@ -942,7 +942,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         var after = current.nextInChain();
         removeMelismaCarriersFrom(after);
         removeWordCarriersFrom(after);
-        replaceLyric(current, new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA_END));
+        replaceLyric(current, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
     /**
@@ -987,11 +987,11 @@ public final class LyricChain<R extends LyricRun<R>> {
         // melisma runs past to its host — now sit inside the chain rather than ending it.
         forEachBetween(stretch.current, next, position -> {
             if (lyricAt(position) != null || position.canBearSyllable()) {
-                replaceLyric(position, new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA));
+                replaceLyric(position, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA));
             }
         });
 
-        replaceLyric(next, new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA_END));
+        replaceLyric(next, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
     /**
@@ -1046,7 +1046,7 @@ public final class LyricChain<R extends LyricRun<R>> {
 
     private void replaceLyric(LyricPosition<R> position, Lyric lyric) {
         var element = position.element();
-        position.modifyElement(ElementField.LYRIC, () -> element.putLyric(lyric));
+        position.modifyElement(ElementField.LYRIC, () -> element.putLyric(script, lyric));
     }
 
     private void eraseLyric(LyricPosition<R> position) {

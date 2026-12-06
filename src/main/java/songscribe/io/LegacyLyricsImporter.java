@@ -248,6 +248,8 @@ public final class LegacyLyricsImporter {
      */
     private static final class LyricWriter {
 
+        private static final Song.Script SCRIPT = Song.Script.LATIN;
+
         private final ReaderChanges changes;
 
         private @Nullable StaffElement melismaStart = null;
@@ -267,7 +269,7 @@ public final class LegacyLyricsImporter {
 
             if (token.isEmpty()) {
                 if (melismaStart != null) {
-                    slot.element().putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA));
+                    slot.element().putLyric(SCRIPT, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA));
                     lastCarrier = slot.element();
                 }
 
@@ -282,8 +284,8 @@ public final class LegacyLyricsImporter {
                 return;
             }
 
-            var syllable = new Lyric.Syllable(Song.Script.LATIN, text, end);
-            slot.element().putLyric(syllable);
+            var syllable = new Lyric.Syllable(text, end);
+            slot.element().putLyric(SCRIPT, syllable);
             openWord = end.continuesWord() ? new OpenWord(slot.element(), syllable, cursor.line()) : null;
 
             if (end == SyllableEnd.MELISMA) {
@@ -303,7 +305,7 @@ public final class LegacyLyricsImporter {
                 return;
             }
 
-            word.element().putLyric(word.syllable().withEnd(SyllableEnd.WORD_END));
+            word.element().putLyric(SCRIPT, word.syllable().withEnd(SyllableEnd.WORD_END));
             changes.wordEnded(word.line());
             openWord = null;
         }
@@ -320,9 +322,9 @@ public final class LegacyLyricsImporter {
             }
 
             if (lastCarrier != null) {
-                lastCarrier.putLyric(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END));
-            } else if (start.getLyricForScript(Song.Script.LATIN) instanceof Lyric.Syllable syllable) {
-                start.putLyric(syllable.withEnd(SyllableEnd.WORD_END));
+                lastCarrier.putLyric(SCRIPT, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
+            } else if (start.getLyricForScript(SCRIPT) instanceof Lyric.Syllable syllable) {
+                start.putLyric(SCRIPT, syllable.withEnd(SyllableEnd.WORD_END));
             }
 
             melismaStart = null;

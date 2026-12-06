@@ -31,7 +31,6 @@ import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Accidental;
-import songscribe.dom.AccidentalState;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.BeatChange;
@@ -422,7 +421,7 @@ public final class StaffElementIO {
                     if (script == null) {
                         droppedLyric = true;
                     } else {
-                        var lyric = StoredLyric.toLyric(script, lyricExtend, lyricText, this::storedSyllabic);
+                        var lyric = StoredLyric.toLyric(lyricExtend, lyricText, this::storedSyllabic);
 
                         if (lyric instanceof Lyric.Carrier && !lyricText.isBlank()) {
                             LOG.warn("Dropping text of a lyric carrier for lyric number {}", lyricNumber);
@@ -431,7 +430,7 @@ public final class StaffElementIO {
                         if (lyric == null) {
                             LOG.warn("Dropping blank lyric syllable for lyric number {}", lyricNumber);
                         } else {
-                            element.putLyric(lyric);
+                            element.putLyric(script, lyric);
                         }
                     }
 

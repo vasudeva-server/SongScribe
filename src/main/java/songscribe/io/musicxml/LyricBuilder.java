@@ -63,9 +63,11 @@ final class LyricBuilder {
 
         var factory = context.factory();
 
-        for (var lyric : lyrics) {
+        for (var entry : lyrics.entrySet()) {
+            var script = entry.getKey();
+            var lyric = entry.getValue();
             var pmLyric = factory.createLyric();
-            pmLyric.setNumber(Integer.toString(LyricNumbers.number(lyric.script())));
+            pmLyric.setNumber(Integer.toString(LyricNumbers.number(script)));
 
             if (lyric instanceof Lyric.Carrier carrier) {
                 var extend = SyllabicMapping.forCarrierKind(carrier.kind());
@@ -85,10 +87,10 @@ final class LyricBuilder {
                 // unmarshal reads straight back into the same object graph — so no
                 // round-trip test can see it. Only validation against the MusicXML schema
                 // does: "Element 'syllabic': This element is not expected."
-                var syllabic = syllabics.get(syllable.script());
+                var syllabic = syllabics.get(script);
 
                 if (syllabic == null) {
-                    throw RuntimeError.exit("No syllabic for the " + syllable.script() + " syllable");
+                    throw RuntimeError.exit("No syllabic for the " + script + " syllable");
                 }
 
                 var choiceList = pmLyric.getElisionAndSyllabicAndText();

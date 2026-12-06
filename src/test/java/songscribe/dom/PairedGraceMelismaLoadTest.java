@@ -76,7 +76,7 @@ class PairedGraceMelismaLoadTest extends UnitTest {
             new LoadCase("a stop that moves onto an earlier paired grace note moves on again",
                 List.of(
                     syllable("a", SyllableEnd.MELISMA),
-                    pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA)),
+                    pairedGrace(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)),
                     crotchet(),
                     pairedGrace(stopCarrier()),
                     crotchet()),
@@ -110,6 +110,6 @@ class PairedGraceMelismaLoadTest extends UnitTest {
     }
 
     private static Lyric stopCarrier() {
-        return new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END);
+        return new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END);
     }
 }

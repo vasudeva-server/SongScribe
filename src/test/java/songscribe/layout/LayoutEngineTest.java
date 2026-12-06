@@ -89,7 +89,7 @@ class LayoutEngineTest extends UnitTest {
         var carried = carrier(Lyric.Carrier.Kind.HYPHEN);
         var landing = syllable("na", SyllableEnd.WORD_END);
         var accidentalCarried = withLyric(
-            note(STAFF_POSITION, Accidental.DOUBLE_FLAT), new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.HYPHEN));
+            note(STAFF_POSITION, Accidental.DOUBLE_FLAT), Song.Script.LATIN, new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN));
         var accidentalLanding = syllable("na", SyllableEnd.WORD_END);
 
         return Stream.of(

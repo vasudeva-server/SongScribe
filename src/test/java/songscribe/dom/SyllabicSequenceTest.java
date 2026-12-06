@@ -104,10 +104,10 @@ class SyllabicSequenceTest extends UnitTest {
                 List.of(latin(Syllabic.BEGIN), NO_SYLLABIC, NO_SYLLABIC, NO_SYLLABIC, latin(Syllabic.END))),
             new SyllabicCase("two scripts on the same notes are derived each on its own",
                 List.of(List.of(
-                    withLyric(syllable("a", SyllableEnd.CONTINUES),
-                        new Lyric.Syllable(Song.Script.BENGALI, text("x"), SyllableEnd.MELISMA)),
-                    withLyric(syllable("b", SyllableEnd.WORD_END),
-                        new Lyric.Carrier(Song.Script.BENGALI, Lyric.Carrier.Kind.MELISMA_END)))),
+                    withLyric(syllable("a", SyllableEnd.CONTINUES), Song.Script.BENGALI,
+                        new Lyric.Syllable(text("x"), SyllableEnd.MELISMA)),
+                    withLyric(syllable("b", SyllableEnd.WORD_END), Song.Script.BENGALI,
+                        new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)))),
                 List.of(
                     Map.of(Song.Script.LATIN, Syllabic.BEGIN, Song.Script.BENGALI, Syllabic.SINGLE),
                     latin(Syllabic.END)))

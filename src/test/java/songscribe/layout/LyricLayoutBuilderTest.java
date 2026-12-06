@@ -140,7 +140,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     @Test
     void testAHyphenOpenedOnAGraceNoteReachesPastTheHostThatCanBearNoSyllable() {
         var opening = column(0, pairedGraceNote(),
-            new Lyric.Syllable(Song.Script.LATIN, text(FIRST_SYLLABLE), SyllableEnd.CONTINUES));
+            new Lyric.Syllable(text(FIRST_SYLLABLE), SyllableEnd.CONTINUES));
         var host = bareColumn(1, StaffElementFactory.crotchet());
         var slot = bareColumn(2, StaffElementFactory.crotchet());
 
@@ -277,8 +277,8 @@ class LyricLayoutBuilderTest extends UnitTest {
     void testAPlaceholderTakesNoSpaceAndTouchesNoConnector(OpeningSyllable testCase) {
         var opening = StaffElementFactory.crotchet();
         var closing = StaffElementFactory.crotchet();
-        var openingLyric = new Lyric.Syllable(Song.Script.LATIN, text(FIRST_SYLLABLE), testCase.end());
-        var closingLyric = new Lyric.Syllable(Song.Script.LATIN, text(LAST_SYLLABLE), SyllableEnd.WORD_END);
+        var openingLyric = new Lyric.Syllable(text(FIRST_SYLLABLE), testCase.end());
+        var closingLyric = new Lyric.Syllable(text(LAST_SYLLABLE), SyllableEnd.WORD_END);
 
         var withPlaceholder = build(List.of(
             column(0, opening, openingLyric),
@@ -429,7 +429,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static ElementColumn carrierColumn(int index, Lyric.Carrier.Kind kind) {
-        return column(index, StaffElementFactory.crotchet(), new Lyric.Carrier(Song.Script.LATIN, kind));
+        return column(index, StaffElementFactory.crotchet(), new Lyric.Carrier(kind));
     }
 
     /** A grace note paired with the note after it, which hosts it. */
@@ -441,7 +441,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     }
 
     private static Lyric lyricOf(String text) {
-        return new Lyric.Syllable(Song.Script.LATIN, text(text), SyllableEnd.WORD_END);
+        return new Lyric.Syllable(text(text), SyllableEnd.WORD_END);
     }
 
     static Stream<PlaceholderCase> placeholderCases() {
@@ -546,7 +546,7 @@ class LyricLayoutBuilderTest extends UnitTest {
         SyllableEnd end
     ) {
         return column(index, StaffElementFactory.crotchet(),
-            new Lyric.Syllable(Song.Script.LATIN, text(text), end));
+            new Lyric.Syllable(text(text), end));
     }
 
     private static ElementColumn bareColumn(int index, StaffElement element) {

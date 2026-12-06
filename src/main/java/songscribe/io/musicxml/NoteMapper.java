@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Set;
 
 import jakarta.xml.bind.JAXBElement;
-
 import org.audiveris.proxymusic.Articulations;
 import org.audiveris.proxymusic.BeamValue;
 import org.audiveris.proxymusic.Dynamics;
@@ -57,8 +56,6 @@ import songscribe.dom.LineDraft;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
-import songscribe.dom.SyllableEnd;
-import songscribe.dom.SyllableText;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.engraving.PitchOutOfRangeException;
@@ -480,7 +477,7 @@ final class NoteMapper {
             var lyric = mapLyric(pmLyric, script);
 
             if (lyric != null) {
-                element.putLyric(lyric);
+                element.putLyric(script, lyric);
             }
         }
 
@@ -511,8 +508,7 @@ final class NoteMapper {
             ? StoredLyric.Extend.NONE
             : SyllabicMapping.forExtendType(pmExtend.getType());
         var finalSyllabicToken = syllabicToken;
-        var lyric = StoredLyric.toLyric(
-            script, extend, text, () -> SyllabicMapping.forToken(finalSyllabicToken));
+        var lyric = StoredLyric.toLyric(extend, text, () -> SyllabicMapping.forToken(finalSyllabicToken));
 
         if (lyric == null) {
             LOG.warn("Dropping blank lyric syllable for script {}", script);

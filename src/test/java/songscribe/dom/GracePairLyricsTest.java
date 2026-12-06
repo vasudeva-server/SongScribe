@@ -122,7 +122,7 @@ class GracePairLyricsTest extends UnitTest {
             new PairCase("removing the slide from a paired grace note leaves a melisma that began before it",
                 List.of(
                     syllable(EARLIER_SYLLABLE, SyllableEnd.MELISMA),
-                    pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA)),
+                    pairedGrace(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)),
                     carrier(Lyric.Carrier.Kind.MELISMA_END)),
                 edited(slideRemovedAt(GRACE_AFTER_A_SYLLABLE)),
                 List.of("ma_", "~", "|")),
@@ -187,6 +187,6 @@ class GracePairLyricsTest extends UnitTest {
     }
 
     private static Lyric graceSyllable(SyllableEnd end) {
-        return new Lyric.Syllable(Song.Script.LATIN, text(GRACE_SYLLABLE), end);
+        return new Lyric.Syllable(text(GRACE_SYLLABLE), end);
     }
 }

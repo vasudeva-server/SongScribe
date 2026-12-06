@@ -370,7 +370,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
             var type = element.getType();
 
             if (type.isDuration() && !type.isRest()) {
-                element.putLyric(new Lyric.Syllable(Song.Script.LATIN, text(label), SyllableEnd.WORD_END));
+                element.putLyric(Song.Script.LATIN, new Lyric.Syllable(text(label), SyllableEnd.WORD_END));
 
                 return;
             }

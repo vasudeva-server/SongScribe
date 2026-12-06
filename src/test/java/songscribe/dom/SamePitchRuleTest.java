@@ -165,7 +165,7 @@ class SamePitchRuleTest extends UnitTest {
     }
 
     private static NoteElement syllableOn(String token, String syllable, SyllableEnd end) {
-        return withLyric((NoteElement) compactElement(token), new Lyric.Syllable(Song.Script.LATIN, text(syllable), end));
+        return withLyric((NoteElement) compactElement(token), Song.Script.LATIN, new Lyric.Syllable(text(syllable), end));
     }
 
     /** Moves the note at {@code index} to the staff position of the note at {@code targetIndex}, as a pitch shift does. */

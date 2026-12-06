@@ -7,38 +7,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ---
 
-## Design findings
-
-### Finding 7 — A `Lyric` holds its script, which the element also holds as the map key
-
-**Where.** `dom/Lyric.java` (`script()` on the interface and both records),
-`StaffElement.putLyric`, and `dom/LyricWrite.java`.
-
-**What the code does now.** `StaffElement` stores its lyrics in a map from script to lyric, and
-each `Lyric` also stores its own script. A separate type, `LyricWrite`, means "a lyric without
-its script, or an erase". `LyricChain.write` turns it into a `Lyric` by adding the chain's
-script.
-
-**What is wrong.** The key and the field cannot disagree today, because only `putLyric` writes
-the map. But the same concept has two shapes, and every writer must choose one. `LyricWrite`'s
-`Syllable` and `Carrier` are `Lyric`'s `Syllable` and `Carrier` without one field.
-
-**Corrected design.** Remove `script` from `Lyric`, and show an element's lyrics as a view keyed
-by script. A write is then a `Lyric`, or an erase of a script. `LyricWrite.Syllable` and
-`LyricWrite.Carrier` go away. The rule that blank text erases stays in `SyllableText.of`, which
-already returns null for it.
-
-**What the change touches.** `Lyric`, `LyricWrite`, `StaffElement`, `LyricChain`, and the
-production readers of `Lyric.script()` outside the model: `LyricBuilder`,
-`LyricEditFitCalculator`, `scriptsWithWordEndIn` and `SyllabicSequence`.
-
-**Decided (approved):** remove `script` from `Lyric`. The script stays the key of each note's lyric
-map, so each script keeps its own syllables and chains.
-
-Confidence: medium-low.
-
----
-
 ## Contract findings
 
 ### Finding 8 — The lyrics guide states promises of single methods, and no Javadoc states them

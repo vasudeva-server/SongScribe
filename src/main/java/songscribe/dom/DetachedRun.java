@@ -46,7 +46,7 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         var scripts = new LinkedHashSet<Song.Script>();
 
         for (var element : elements) {
-            scripts.addAll(element.lyricScripts());
+            scripts.addAll(element.getLyrics().keySet());
         }
 
         return List.copyOf(scripts);

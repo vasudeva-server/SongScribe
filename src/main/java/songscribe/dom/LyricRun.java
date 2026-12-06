@@ -102,11 +102,11 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         var scripts = EnumSet.noneOf(Song.Script.class);
 
         for (var index = range.begin(); index <= range.end(); index++) {
-            for (var lyric : getElement(index).getLyrics()) {
+            getElement(index).getLyrics().forEach((script, lyric) -> {
                 if (lyric instanceof Lyric.Syllable syllable && !syllable.end().continuesWord()) {
-                    scripts.add(lyric.script());
+                    scripts.add(script);
                 }
-            }
+            });
         }
 
         return scripts;
@@ -224,8 +224,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * An element follows {@code graceIndex} on this run.
      */
     private void syncGraceHostMelisma(int graceIndex) {
-        var scripts = new LinkedHashSet<>(getElement(graceIndex).lyricScripts());
-        scripts.addAll(getElement(graceIndex + 1).lyricScripts());
+        var scripts = new LinkedHashSet<>(getElement(graceIndex).getLyrics().keySet());
+        scripts.addAll(getElement(graceIndex + 1).getLyrics().keySet());
 
         for (var script : scripts) {
             lyricChain(script).syncGraceHostMelisma(graceIndex);
@@ -269,8 +269,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     private void moveHostSyllablesToGrace(int graceIndex) {
-        // Snapshot the scripts first: moveHostSyllableToGrace mutates the host's lyric list.
-        for (var script : getElement(graceIndex + 1).lyricScripts()) {
+        // moveHostSyllableToGrace changes the host's lyrics, so the loop reads a copy of them.
+        for (var script : getElement(graceIndex + 1).getLyrics().keySet()) {
             lyricChain(script).moveHostSyllableToGrace(graceIndex);
         }
     }

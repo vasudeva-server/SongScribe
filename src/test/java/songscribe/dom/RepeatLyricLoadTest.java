@@ -70,7 +70,7 @@ class RepeatLyricLoadTest extends UnitTest {
                 List.of("a", "", "", "")),
             new LoadCase("a word ended on a paired grace note before a repeat sustains a melisma that stops on the host",
                 List.of(
-                    pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text("a"), SyllableEnd.CONTINUES)),
+                    pairedGrace(new Lyric.Syllable(text("a"), SyllableEnd.CONTINUES)),
                     crotchet(), repeatRight(), syllable("b", SyllableEnd.WORD_END)),
                 List.of("a_", "|", "", "b", "")));
     }

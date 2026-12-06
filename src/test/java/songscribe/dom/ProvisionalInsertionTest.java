@@ -142,13 +142,13 @@ class ProvisionalInsertionTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Exit.class)
     void testTheExitOfAProvisionalInsertionLeavesTheSongAsBeforeTheInsertion(Exit exit) {
-        var melismaStart = withLyric((NoteElement) compactElement("3f"),
-            new Lyric.Syllable(Song.Script.LATIN, text("hal"), SyllableEnd.MELISMA));
+        var melismaStart = withLyric((NoteElement) compactElement("3f"), Song.Script.LATIN,
+            new Lyric.Syllable(text("hal"), SyllableEnd.MELISMA));
         melismaStart.setSlide(Slide.GLISSANDO);
-        var melismaCarrier = withLyric((NoteElement) compactElement("4"),
-            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA));
-        var melismaStop = withLyric((NoteElement) compactElement("3"),
-            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END));
+        var melismaCarrier = withLyric((NoteElement) compactElement("4"), Song.Script.LATIN,
+            new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA));
+        var melismaStop = withLyric((NoteElement) compactElement("3"), Song.Script.LATIN,
+            new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
         var original = List.<StaffElement>of(melismaStart, melismaCarrier, melismaStop);
         var song = songOfLines(original);
         var line = song.getLine(0);

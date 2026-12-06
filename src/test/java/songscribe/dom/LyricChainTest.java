@@ -118,7 +118,7 @@ class LyricChainTest extends UnitTest {
     private static final SongPlace FOURTH_NOTE = new SongPlace(0, 3);
 
     private static final Lyric MELISMA_START =
-        new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.MELISMA);
+        new Lyric.Syllable(text(SYLLABLE), SyllableEnd.MELISMA);
 
     private static final LyricEdit ERASE = new LyricEdit.Write(new LyricWrite.Erase());
 
@@ -347,7 +347,7 @@ class LyricChainTest extends UnitTest {
             new RefusalCase("a melisma run on onto a paired grace note that holds a syllable",
                 List.of(List.of(
                     crotchet(),
-                    pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.WORD_END)),
+                    pairedGrace(new Lyric.Syllable(text(SYLLABLE), SyllableEnd.WORD_END)),
                     crotchet(),
                     crotchet())),
                 FIRST_NOTE, RUN_MELISMA_ON),

@@ -29,8 +29,9 @@ import org.jspecify.annotations.Nullable;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * Notes that carry a {@link Song.Script#LATIN} lyric, and the lyric read back off a line, for
- * tests that arrange words and melismas.
+ * Notes that carry a lyric, and the {@link Song.Script#LATIN} lyric read back off a line, for
+ * tests that arrange words and melismas. Every helper except {@link #withLyric} writes and reads
+ * the Latin script.
  */
 public final class LyricNotes {
 
@@ -53,7 +54,7 @@ public final class LyricNotes {
         var grace = StaffElementFactory.graceQuaver();
         grace.setSlide(Slide.GLISSANDO);
 
-        return lyric == null ? grace : withLyric(grace, lyric);
+        return lyric == null ? grace : withLyric(grace, Song.Script.LATIN, lyric);
     }
 
     /**
@@ -63,9 +64,9 @@ public final class LyricNotes {
      */
     public static List<StaffElement> melismaStoppingOnAPairedGraceNote() {
         return List.of(
-            pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text("strei"), SyllableEnd.MELISMA)),
+            pairedGrace(new Lyric.Syllable(text("strei"), SyllableEnd.MELISMA)),
             carrier(Lyric.Carrier.Kind.MELISMA),
-            pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END)),
+            pairedGrace(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)),
             crotchet());
     }
 
@@ -124,15 +125,15 @@ public final class LyricNotes {
     }
 
     public static NoteElement syllable(String text, SyllableEnd end) {
-        return withLyric(crotchet(), new Lyric.Syllable(Song.Script.LATIN, text(text), end));
+        return withLyric(crotchet(), Song.Script.LATIN, new Lyric.Syllable(text(text), end));
     }
 
     public static NoteElement carrier(Lyric.Carrier.Kind kind) {
-        return withLyric(crotchet(), new Lyric.Carrier(Song.Script.LATIN, kind));
+        return withLyric(crotchet(), Song.Script.LATIN, new Lyric.Carrier(kind));
     }
 
-    public static NoteElement withLyric(NoteElement note, Lyric lyric) {
-        note.putLyric(lyric);
+    public static NoteElement withLyric(NoteElement note, Song.Script script, Lyric lyric) {
+        note.putLyric(script, lyric);
 
         return note;
     }

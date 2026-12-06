@@ -123,7 +123,7 @@ class MissingLyricCheckTest extends UnitTest {
 
     private static Scenario bengaliActiveLatinBare() {
         var complete = sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END);
-        complete.putLyric(new Lyric.Syllable(Song.Script.BENGALI, text("da"), SyllableEnd.WORD_END));
+        complete.putLyric(Song.Script.BENGALI, new Lyric.Syllable(text("da"), SyllableEnd.WORD_END));
 
         var onlyBengali = sung(Song.Script.BENGALI, "de", SyllableEnd.WORD_END);
         var song = songOfLine(complete, onlyBengali);
@@ -246,7 +246,7 @@ class MissingLyricCheckTest extends UnitTest {
 
     private static Scenario secondScriptMissingOnOneNote() {
         var complete = sung(Song.Script.LATIN, "la", SyllableEnd.WORD_END);
-        complete.putLyric(new Lyric.Syllable(Song.Script.BENGALI, text("da"), SyllableEnd.WORD_END));
+        complete.putLyric(Song.Script.BENGALI, new Lyric.Syllable(text("da"), SyllableEnd.WORD_END));
 
         var onlyFirstScript = sung(Song.Script.LATIN, "le", SyllableEnd.WORD_END);
 

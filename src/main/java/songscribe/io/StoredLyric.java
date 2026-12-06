@@ -24,10 +24,9 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Lyric;
-import songscribe.dom.Song;
+import songscribe.dom.Syllabic;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
-import songscribe.dom.Syllabic;
 
 /**
  * How both file formats store a lyric, and the decode of a stored lyric into a {@link Lyric}.
@@ -75,13 +74,13 @@ public final class StoredLyric {
      * @return the lyric, or null when the stored text is blank, so the caller drops the syllable
      */
     public static <E extends Exception> @Nullable Lyric toLyric(
-        Song.Script script, Extend extend, String text, SyllabicReader<E> syllabicReader) throws E {
+        Extend extend, String text, SyllabicReader<E> syllabicReader) throws E {
         if (extend == Extend.STOP) {
-            return new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA_END);
+            return new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END);
         }
 
         if (extend == Extend.CONTINUE) {
-            return new Lyric.Carrier(script, Lyric.Carrier.Kind.MELISMA);
+            return new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA);
         }
 
         var continuesWord = syllabicReader.read().continuesWord();
@@ -109,7 +108,7 @@ public final class StoredLyric {
             end = SyllableEnd.WORD_END;
         }
 
-        return new Lyric.Syllable(script, syllableText, end);
+        return new Lyric.Syllable(syllableText, end);
     }
 
     public static String storedText(Lyric.Syllable syllable) {

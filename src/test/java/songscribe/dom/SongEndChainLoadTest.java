@@ -78,7 +78,7 @@ class SongEndChainLoadTest extends UnitTest {
                 List.of(List.of("a"), List.of("", "")), List.of(songEndEntry(FIRST_LINE))),
             new LoadCase("a word ended on a paired grace note sustains a melisma that stops on the host",
                 List.of(line -> {
-                    line.append(pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text("a"), SyllableEnd.CONTINUES)));
+                    line.append(pairedGrace(new Lyric.Syllable(text("a"), SyllableEnd.CONTINUES)));
                     line.append(crotchet());
                 }),
                 List.of(List.of("a_", "|", "")), List.of(songEndEntry(FIRST_LINE))),
@@ -108,7 +108,7 @@ class SongEndChainLoadTest extends UnitTest {
             new LoadCase("a melisma whose last carrier is on a paired grace note ends on the lyric before it",
                 List.of(line -> {
                     line.append(syllable("a", SyllableEnd.MELISMA));
-                    line.append(pairedGrace(new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA)));
+                    line.append(pairedGrace(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)));
                     line.append(crotchet());
                 }),
                 List.of(List.of("a", "", "", "")), List.of(melismaEntry(FIRST_LINE), shortenedEntry(FIRST_LINE))));
@@ -125,13 +125,13 @@ class SongEndChainLoadTest extends UnitTest {
 
     @Test
     void testTheWordOfEachScriptEnds() throws StrandedKeyChangeException {
-        var note = withLyric(syllable("a", SyllableEnd.CONTINUES),
-            new Lyric.Syllable(Song.Script.BENGALI, text("b"), SyllableEnd.CONTINUES));
+        var note = withLyric(syllable("a", SyllableEnd.CONTINUES), Song.Script.BENGALI,
+            new Lyric.Syllable(text("b"), SyllableEnd.CONTINUES));
 
         var loaded = loadSong(line -> line.append(note));
         var lyrics = loaded.song().getLine(FIRST_LINE).getElement(0).getLyrics();
 
-        assertThat(lyrics).allSatisfy(lyric ->
+        assertThat(lyrics.values()).allSatisfy(lyric ->
             assertThat(lyric).isInstanceOfSatisfying(Lyric.Syllable.class, syllable ->
                 assertThat(syllable.end()).isEqualTo(SyllableEnd.WORD_END)));
         assertThat(lyrics).hasSize(Song.Script.values().length);

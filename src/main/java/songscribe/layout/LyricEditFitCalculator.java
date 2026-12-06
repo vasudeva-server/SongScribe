@@ -49,23 +49,27 @@ public final class LyricEditFitCalculator {
     }
 
     /**
+     * A lyric that an edit would write on the element at {@code index} for {@code script}.
+     */
+    public record Candidate(int index, Song.Script script, Lyric lyric) {}
+
+    /**
      * The candidate is written onto the element only for the duration of the solve and restored
-     * before returning; EDT-only, and no mutation is recorded. The candidate's end
+     * before returning; EDT-only, and no mutation is recorded. The end of a syllable candidate
      * need only carry the correct continues-status ({@link songscribe.dom.SyllableEnd#continuesWord}).
      */
     public static boolean lyricEditFits(
         Line line,
-        int index,
-        Lyric candidate,
+        Candidate candidate,
         LyricRenderMetrics lyricRenderMetrics,
         double staffRightMarginSs) {
 
-        var element = line.getElement(index);
+        var element = line.getElement(candidate.index());
         var script = candidate.script();
         var before = element.getLyricForScript(script);
 
         try {
-            applyLyric(element, script, candidate);
+            applyLyric(element, script, candidate.lyric());
             return lineFits(line, lyricRenderMetrics, staffRightMarginSs);
         } finally {
             applyLyric(element, script, before);
@@ -76,7 +80,7 @@ public final class LyricEditFitCalculator {
         if (lyric == null) {
             element.removeLyricForScript(script);
         } else {
-            element.putLyric(lyric);
+            element.putLyric(script, lyric);
         }
     }
 }

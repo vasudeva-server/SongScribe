@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
@@ -280,25 +281,19 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     }
 
     /**
-     * Returns every lyric written on this element, across all scripts.
+     * Returns every lyric written on this element, keyed by its script.
      *
-     * @return an unmodifiable list holding at most one lyric per script, in script order
+     * @return an unmodifiable copy in script order, which later writes to this element leave
+     *     unchanged
      */
-    public List<Lyric> getLyrics() {
-        return List.copyOf(lyrics.values());
+    public Map<Song.Script, Lyric> getLyrics() {
+        return Collections.unmodifiableMap(new EnumMap<>(lyrics));
     }
 
     /**
-     * Returns the script of each lyric that {@link #getLyrics} returns, in that order.
-     */
-    public List<Song.Script> lyricScripts() {
-        return List.copyOf(lyrics.keySet());
-    }
-
-    /**
-     * Stores {@code lyric} as this element's lyric for {@link Lyric#script()}, replacing the
-     * one held for that script if there is one. Afterwards
-     * {@link #getLyricForScript getLyricForScript(lyric.script())} returns {@code lyric}.
+     * Stores {@code lyric} as this element's lyric for {@code script}, replacing the one held for
+     * that script if there is one. Afterwards {@link #getLyricForScript getLyricForScript(script)}
+     * returns {@code lyric}.
      *
      * <p>Which combinations of text, extend and syllabic are legal is {@code Lyric}'s own
      * content model, enforced by its records — a syllable always bears text, so
@@ -313,10 +308,11 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * (no notification, no undo entry) and is permitted only for a reader running with mutation
      * tracking suspended, and for test setup that mirrors {@code song.withoutMutationTracking}.
      *
-     * @param lyric the lyric to hold for its script
+     * @param script the script whose lyric is stored
+     * @param lyric the lyric to hold for {@code script}
      */
-    public void putLyric(Lyric lyric) {
-        lyrics.put(lyric.script(), lyric);
+    public void putLyric(Song.Script script, Lyric lyric) {
+        lyrics.put(script, lyric);
     }
 
     /**

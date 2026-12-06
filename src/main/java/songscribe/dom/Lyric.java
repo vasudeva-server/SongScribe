@@ -28,8 +28,6 @@ import org.jspecify.annotations.Nullable;
  */
 public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
 
-    Song.Script script();
-
     /**
      * Whether a melisma runs on past this note.
      */
@@ -43,7 +41,7 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
      */
     Carrier.@Nullable Kind wordGapKind();
 
-    record Syllable(Song.Script script, SyllableText text, SyllableEnd end) implements Lyric {
+    record Syllable(SyllableText text, SyllableEnd end) implements Lyric {
 
         @Override
         public boolean sustainsMelisma() {
@@ -61,14 +59,14 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
         }
 
         public Syllable withEnd(SyllableEnd end) {
-            return this.end == end ? this : new Syllable(script, text, end);
+            return this.end == end ? this : new Syllable(text, end);
         }
     }
 
     /**
      * A note sung on the syllable before it, inside that syllable's word or under its melisma.
      */
-    record Carrier(Song.Script script, Kind kind) implements Lyric {
+    record Carrier(Kind kind) implements Lyric {
 
         @Override
         public boolean sustainsMelisma() {
@@ -86,7 +84,7 @@ public sealed interface Lyric permits Lyric.Syllable, Lyric.Carrier {
         }
 
         Carrier withKind(Kind kind) {
-            return this.kind == kind ? this : new Carrier(script, kind);
+            return this.kind == kind ? this : new Carrier(kind);
         }
 
         public enum Kind {
