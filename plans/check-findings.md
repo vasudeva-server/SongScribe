@@ -7,25 +7,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ---
 
-## Correctness & Efficiency
-
-### Finding 19 — Small costs that the cross-line walks add
-
-- `StaffElement.getLyrics()` and `lyricScripts()` build a new copy of the map on each call. The load
-  repairs call them once per element per line, four times per load.
-- `LyricPosition.next()` and `previous()` call `Song.indexOfLine`, a linear scan of the lines, at each
-  line boundary. A walk through the whole song, as in `MissingLyricCheck`, costs a number of steps
-  near the square of the line count.
-
-Nothing breaks. The costs are small at today's song sizes.
-
-**What to do.** Return a read-only view from `getLyrics()` and `lyricScripts()`. Give `LyricPosition`
-the line index when it crosses a line, so that it does not scan.
-
-Confidence: high on the facts. Low on their effect.
-
----
-
 ## Test Conformance
 
 ### Tests that pass while the code could be broken

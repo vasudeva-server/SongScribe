@@ -19,17 +19,13 @@
  */
 package songscribe.dom;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
@@ -173,9 +169,9 @@ public final class Song implements Disposable {
 
     private double lineWidthSs = defaultLineWidthProvider.getAsDouble();
 
-    private final ArrayList<Line> lines = new ArrayList<>();
+    private final IndexedList<Line> lineList = new IndexedList<>();
 
-    private final List<Line> linesView = Collections.unmodifiableList(lines);
+    private final List<Line> lines = lineList.view();
 
     private final KeyInheritance keyInheritance = new KeyInheritance(this);
 
@@ -228,7 +224,7 @@ public final class Song implements Disposable {
             var initialLine = new Line(this);
             initialLine.setKey(Key.DEFAULT);
             initialLine.addElement(newTerminalElement(ElementType.FINAL_DOUBLE_BARLINE));
-            lines.add(initialLine);
+            lineList.insert(0, initialLine);
         });
     }
 
@@ -469,7 +465,7 @@ public final class Song implements Disposable {
      * @return a live view, which follows later additions and removals
      */
     public List<Line> getLines() {
-        return linesView;
+        return lines;
     }
 
     public int lineCount() {
@@ -480,9 +476,7 @@ public final class Song implements Disposable {
      * @return {@code null} when {@code line} is not one of this song's lines
      */
     @Nullable Integer indexOfLine(Line line) {
-        var index = lines.indexOf(line);
-
-        return index < 0 ? null : index;
+        return lineList.positionOf(line);
     }
 
     public boolean contains(Line line) {
@@ -708,7 +702,7 @@ public final class Song implements Disposable {
         var previousLastLine = lines.isEmpty() ? null : lines.getLast();
 
         withModification(() -> autoMaintenance.during(() -> {
-            applyChange(new LineInsertion(index, line), () -> lines.add(index, line));
+            applyChange(new LineInsertion(index, line), () -> lineList.insert(index, line));
 
             if (willBecomeNewLast && enforcesEditInvariants() && !isReplaying()) {
                 terminal.maintainOnLastLineChange(previousLastLine, line);
@@ -740,7 +734,7 @@ public final class Song implements Disposable {
 
             applyChange(
                 new LineDeletion(index, deletedLine),
-                () -> lines.remove(index)
+                () -> lineList.remove(index)
             );
 
             if (wasLast && enforcesEditInvariants() && !isReplaying()) {

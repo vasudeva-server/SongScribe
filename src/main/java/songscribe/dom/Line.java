@@ -20,11 +20,8 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
@@ -79,21 +76,9 @@ public final class Line implements LyricRun<Line> {
      */
     private @Nullable Key key = null;
 
-    private final List<StaffElement> elements = new ArrayList<>();
+    private final IndexedList<StaffElement> elementList = new IndexedList<>();
 
-    private final List<StaffElement> elementsView = Collections.unmodifiableList(elements);
-
-    /**
-     * Lazily-built position index over {@link #elements}, or null when it must be rebuilt.
-     * <p>
-     * Identity-keyed, matching {@code ArrayList.indexOf}'s semantics: no {@code StaffElement}
-     * overrides {@code equals}/{@code hashCode}, and an override added later must not silently
-     * change what an element's position means.
-     * <p>
-     * Every write to {@link #elements} goes through {@code attach} or {@code detach}, which null
-     * this field out.
-     */
-    private volatile @Nullable Map<StaffElement, Integer> elementIndexMap = null;
+    private final List<StaffElement> elements = elementList.view();
 
     private static final double LYRICS_DEFAULT_Y_SS = 6.25;
 
@@ -301,12 +286,10 @@ public final class Line implements LyricRun<Line> {
      * its host's.
      */
     private void attach(StaffElement element) {
-        elementIndexMap = null;
         element.setParentLine(this);
     }
 
     private void detach(StaffElement element) {
-        elementIndexMap = null;
         element.setParentLine(null);
     }
 
@@ -354,7 +337,7 @@ public final class Line implements LyricRun<Line> {
             new ElementInsertion(this, index, element),
             () -> {
                 attach(element);
-                elements.add(index, element);
+                elementList.insert(index, element);
             }
         );
     }
@@ -434,7 +417,7 @@ public final class Line implements LyricRun<Line> {
                     // Detach first: a self-replace (element == oldElement) must end with the
                     // element attached, so detaching after attach would leave it detached.
                     detach(oldElement);
-                    elements.set(index, element);
+                    elementList.replace(index, element);
                     attach(element);
                     spans.repoint(oldElement, element);
                 }
@@ -526,7 +509,7 @@ public final class Line implements LyricRun<Line> {
      * changes them copies the list first. The terminal is included.
      */
     public List<StaffElement> getElements() {
-        return elementsView;
+        return elements;
     }
 
     public List<StaffElement> effectiveElements() {
@@ -539,9 +522,7 @@ public final class Line implements LyricRun<Line> {
      * {@link java.util.ConcurrentModificationException}.
      */
     public List<StaffElement> getElements(ElementRange range) {
-        // Wrapped per call because the bounds vary: a caller that could reorder or
-        // clear the sublist would move element positions behind the index's back.
-        return Collections.unmodifiableList(elements.subList(range.begin(), range.end() + 1));
+        return elements.subList(range.begin(), range.end() + 1);
     }
 
     /**
@@ -564,9 +545,7 @@ public final class Line implements LyricRun<Line> {
     void removeRange(ElementRange range) {
         song.checkTerminalPolicyForRemoval(this, range);
 
-        var from = range.begin();
-        var to = range.end();
-        var deletedElements = List.copyOf(elements.subList(from, to + 1));
+        var deletedElements = List.copyOf(getElements(range));
 
         // Companion tie and span changes precede the primary deletion so reverse-order undo
         // re-inserts the elements before re-tying the anchor and re-adding the spans anchored
@@ -578,7 +557,7 @@ public final class Line implements LyricRun<Line> {
             new ElementDeletion(this, range, deletedElements),
             () -> {
                 deletedElements.forEach(this::detach);
-                elements.subList(from, to + 1).clear();
+                elementList.remove(range);
             }
         );
     }
@@ -982,22 +961,7 @@ public final class Line implements LyricRun<Line> {
             throw new IllegalArgumentException("element is not in this line");
         }
 
-        var map = elementIndexMap;
-
-        if (map == null) {
-            var rebuilt = new IdentityHashMap<StaffElement, Integer>(elements.size());
-
-            for (var i = 0; i < elements.size(); i++) {
-                // First wins, matching ArrayList.indexOf: a duplicated element must
-                // resolve to its earliest position, not its latest.
-                rebuilt.putIfAbsent(elements.get(i), i);
-            }
-
-            map = rebuilt;
-            elementIndexMap = rebuilt;
-        }
-
-        var index = map.get(element);
+        var index = elementList.positionOf(element);
 
         if (index == null) {
             throw RuntimeError.exit("element's parent line is this line but it is not in the element list");
