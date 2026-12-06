@@ -51,49 +51,40 @@ class LyricChainTest extends UnitTest {
     private static final String SYLLABLE = "la";
 
     /**
-     * A walk from one element of a song, and where it must land.
+     * A note of a song, and the opener of the lyric span that covers it.
      *
-     * @param description the case, as the test's display name
-     * @param lines       the song's lines, in order
-     * @param from        where the walk starts
-     * @param expected    where it lands, or {@code null} when it lands nowhere
+     * @param description    the case, as the test's display name
+     * @param lines          the song's lines, in order
+     * @param covered        the note
+     * @param expectedOpener the opener of the span that covers it, or {@code null} when none does
      */
-    private record WalkCase(
-        String description, List<List<StaffElement>> lines, SongPlace from, @Nullable SongPlace expected
+    private record CoveringCase(
+        String description, List<List<StaffElement>> lines, SongPlace covered, @Nullable SongPlace expectedOpener
     ) {
 
         @Override
         public String toString() {
             return description;
         }
-
-        @Nullable LyricPosition<Line> walk(Song song, Walk walk) {
-            return walk.from(song.getLine(from.lineIndex()).lyricChain(Song.Script.LATIN), from.in(song));
-        }
-    }
-
-    @FunctionalInterface
-    private interface Walk {
-        @Nullable LyricPosition<Line> from(LyricChain<Line> chain, LyricPosition<Line> start);
     }
 
     private static final int SECOND_LINE = 1;
 
     private static final SongPlace LAST_OF_ONE_NOTE_LINE = new SongPlace(0, 0);
 
-    static Stream<WalkCase> coveringOpenerCases() {
+    static Stream<CoveringCase> coveringOpenerCases() {
         return Stream.of(
-            new WalkCase("a carrier on the next line is covered by the syllable that opened the melisma",
+            new CoveringCase("a carrier on the next line is covered by the syllable that opened the melisma",
                 List.of(
                     List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)),
                     List.of(carrier(Lyric.Carrier.Kind.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END))),
                 new SongPlace(SECOND_LINE, 1), LAST_OF_ONE_NOTE_LINE),
-            new WalkCase("a note after the carrier that closes the melisma is covered by none",
+            new CoveringCase("a note after the carrier that closes the melisma is covered by none",
                 List.of(
                     List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)),
                     List.of(carrier(Lyric.Carrier.Kind.MELISMA_END), crotchet())),
                 new SongPlace(SECOND_LINE, 1), null),
-            new WalkCase("a note after a repeat opening the next line is covered by none",
+            new CoveringCase("a note after a repeat opening the next line is covered by none",
                 List.of(
                     List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)),
                     List.of(repeatLeft(), crotchet())),
@@ -103,8 +94,13 @@ class LyricChainTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("coveringOpenerCases")
-    void testTheOpenerOfASpanOnAnEarlierLineCoversTheNotesItReaches(WalkCase testCase) {
-        assertLandsWhereExpected(testCase, LyricChainTest::openerOfCoveringSpan);
+    void testTheOpenerOfASpanOnAnEarlierLineCoversTheNotesItReaches(CoveringCase testCase) {
+        var song = songOfLines(testCase.lines());
+        var covered = testCase.covered();
+        var span = song.getLine(covered.lineIndex()).lyricChain(Song.Script.LATIN).coveringLyricSpan(covered.in(song));
+        var expected = testCase.expectedOpener();
+
+        assertThat(span == null ? null : span.opener()).isEqualTo(expected == null ? null : expected.in(song));
     }
 
     private static final SongPlace FIRST_OF_SECOND_LINE = new SongPlace(SECOND_LINE, 0);
@@ -458,20 +454,5 @@ class LyricChainTest extends UnitTest {
         return permitted == null || permitted.length == 0
             ? Stream.of(type)
             : Stream.of(permitted).flatMap(LyricChainTest::sealedLeaves);
-    }
-
-    private static @Nullable LyricPosition<Line> openerOfCoveringSpan(
-        LyricChain<Line> chain, LyricPosition<Line> position
-    ) {
-        var span = chain.coveringLyricSpan(position);
-
-        return span == null ? null : span.opener();
-    }
-
-    private static void assertLandsWhereExpected(WalkCase testCase, Walk walk) {
-        var song = songOfLines(testCase.lines());
-        var expected = testCase.expected();
-
-        assertThat(testCase.walk(song, walk)).isEqualTo(expected == null ? null : expected.in(song));
     }
 }

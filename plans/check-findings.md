@@ -11,17 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Other test findings
 
-#### Finding 37 — `LyricChainTest` has an interface layer for one three-row table
-
-**Where.** `LyricChainTest`: `WalkCase`, `Walk` and `assertLandsWhereExpected`.
-
-**What is wrong.** The indirection serves only the `coveringLyricSpan` table, which has three rows. A reader
-must follow three types to read three cases.
-
-**What to do.** Write the table as direct rows of input and expected position.
-
-Confidence: medium.
-
 #### Finding 38 — Three test names state the setup and not the result
 
 **Where.** `testEachTokenTakesTheNextNote`, `testEachSyllableIsGivenItsPlaceInItsWord` and
