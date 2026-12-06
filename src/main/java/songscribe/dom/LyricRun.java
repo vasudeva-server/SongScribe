@@ -161,6 +161,31 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
+     * Ends, in each script, the word that the song's last syllable continues, because no syllable
+     * follows it. A file can hold one.
+     *
+     * <p>Must be called during a load, on the song's last line. Idempotent.
+     */
+    default void endWordsAtSongEnd() {
+        for (var script : Song.Script.values()) {
+            lyricChain(script).settleWordAcross(elementCount(), LyricChain.GapCrossing.BREAKS);
+        }
+    }
+
+    /**
+     * Stops, in each script, the melisma that the song's last lyric sustains, because no note
+     * follows to carry it: on its last carrier, or, when it has none, by ending its syllable's word.
+     * A file can hold one.
+     *
+     * <p>Must be called during a load, on the song's last line. Idempotent.
+     */
+    default void stopMelismasAtSongEnd() {
+        for (var script : Song.Script.values()) {
+            lyricChain(script).settleMelismaAcross(elementCount(), LyricChain.GapCrossing.BREAKS);
+        }
+    }
+
+    /**
      * An element follows {@code graceIndex} on this run.
      */
     default void syncGraceHostMelisma(int graceIndex) {

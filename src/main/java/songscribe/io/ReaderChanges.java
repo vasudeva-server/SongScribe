@@ -21,6 +21,7 @@ package songscribe.io;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Function;
 
 import songscribe.dom.Line;
 import songscribe.dom.RecordedChange;
@@ -35,6 +36,8 @@ public final class ReaderChanges {
     private boolean accidentalConverted = false;
 
     private final Set<Line> linesThatDroppedLyrics = new LinkedHashSet<>();
+    private final Set<Line> linesThatDroppedSyllables = new LinkedHashSet<>();
+    private final Set<Line> linesThatEndedWords = new LinkedHashSet<>();
 
     /**
      * Records that the reader converted a retired accidental to its replacement.
@@ -51,20 +54,43 @@ public final class ReaderChanges {
     }
 
     /**
+     * Records that the reader dropped a syllable of a legacy lyric blob that belongs to
+     * {@code line}.
+     */
+    public void syllableDropped(Line line) {
+        linesThatDroppedSyllables.add(line);
+    }
+
+    /**
+     * Records that the reader ended a word on a syllable on {@code line} that continued it.
+     */
+    public void wordEnded(Line line) {
+        linesThatEndedWords.add(line);
+    }
+
+    /**
      * Must be called once, after the reader has read the whole file.
      *
      * @effects reports through {@link Song#report}, in this order, one
      *     {@link RecordedChange#accidentalsConverted} entry when any accidental was converted, then
-     *     one {@link RecordedChange#lyricDropped} entry for each line that lost a lyric, in the
-     *     order of each line's first dropped lyric
+     *     one {@link RecordedChange#lyricDropped} entry for each line that lost a lyric, then one
+     *     {@link RecordedChange#syllableDropped} entry for each line that lost a syllable, then one
+     *     {@link RecordedChange#wordEnded} entry for each line on which a word was ended; each group
+     *     is in the order in which its lines were first recorded
      */
     public void reportTo(Song song) {
         if (accidentalConverted) {
             song.report(RecordedChange.accidentalsConverted());
         }
 
-        for (var line : linesThatDroppedLyrics) {
-            song.report(RecordedChange.lyricDropped(line));
+        reportEach(song, linesThatDroppedLyrics, RecordedChange::lyricDropped);
+        reportEach(song, linesThatDroppedSyllables, RecordedChange::syllableDropped);
+        reportEach(song, linesThatEndedWords, RecordedChange::wordEnded);
+    }
+
+    private static void reportEach(Song song, Set<Line> lines, Function<Line, RecordedChange> changeOn) {
+        for (var line : lines) {
+            song.report(changeOn.apply(line));
         }
     }
 }

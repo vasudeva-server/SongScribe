@@ -42,6 +42,10 @@ import songscribe.dom.SyllableText;
  * syllable and leads, past further underscores, to a word character closes it with a hyphen and
  * takes one more note without text. {@code --} joins a compound word; at the start of a line it
  * continues the previous line's word.
+ *
+ * <p>A syllable that has no text, that lands on an element that cannot bear one, or that finds no
+ * note left in its line is dropped. A blob line past the last score line is ignored. A word whose
+ * next syllable is dropped ends on the syllable before it.
  */
 public final class LegacyLyricsImporter {
 
@@ -56,8 +60,8 @@ public final class LegacyLyricsImporter {
     }
 
     /**
-     * @param changes receives one dropped lyric for each syllable that lands on an element that
-     *     cannot bear one
+     * @param changes receives a dropped syllable on the line of each dropped syllable, and an ended
+     *     word on the line of each syllable that ends its word because its next syllable is dropped
      */
     public static void importLegacyLyrics(List<? extends Line> lines, String lyricsBlock, ReaderChanges changes) {
         if (lyricsBlock.isBlank()) {
@@ -137,10 +141,26 @@ public final class LegacyLyricsImporter {
 
             tokenStart = i + 1;
         }
+
+        if (!cursor.hasNext() && holdsSyllableText(block, tokenStart, lineEnd)) {
+            writer.dropSyllable(cursor.line());
+        }
     }
 
     private static char charInLine(String block, int index, int lineEnd) {
         return index >= lineEnd ? LINE_END : block.charAt(index);
+    }
+
+    private static boolean holdsSyllableText(String block, int from, int lineEnd) {
+        for (var i = from; i < lineEnd; i++) {
+            var c = block.charAt(i);
+
+            if (c != WORD_BREAK && c != HYPHEN && c != EXTENDER) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -217,7 +237,14 @@ public final class LegacyLyricsImporter {
     }
 
     /**
-     * Writes tokens onto slots, holding the melisma that is open across tokens and lines.
+     * The last syllable kept, while it continues its word and no later syllable has been kept.
+     */
+    private record OpenWord(StaffElement element, Lyric.Syllable syllable, Line line) {
+    }
+
+    /**
+     * Writes tokens onto slots, holding the melisma and the word that are open across tokens and
+     * lines.
      */
     private static final class LyricWriter {
 
@@ -225,6 +252,7 @@ public final class LegacyLyricsImporter {
 
         private @Nullable StaffElement melismaStart = null;
         private @Nullable StaffElement lastCarrier = null;
+        private @Nullable OpenWord openWord = null;
 
         LyricWriter(ReaderChanges changes) {
             this.changes = changes;
@@ -250,15 +278,34 @@ public final class LegacyLyricsImporter {
             var text = SyllableText.of(token);
 
             if (text == null || !slot.bearsSyllable()) {
-                changes.lyricDropped(cursor.line());
+                dropSyllable(cursor.line());
                 return;
             }
 
-            slot.element().putLyric(new Lyric.Syllable(Song.Script.LATIN, text, end));
+            var syllable = new Lyric.Syllable(Song.Script.LATIN, text, end);
+            slot.element().putLyric(syllable);
+            openWord = end.continuesWord() ? new OpenWord(slot.element(), syllable, cursor.line()) : null;
 
             if (end == SyllableEnd.MELISMA) {
                 melismaStart = slot.element();
             }
+        }
+
+        /**
+         * The word open before the dropped syllable ends there, because the syllable it continued
+         * into is gone and the next kept syllable belongs to another word.
+         */
+        void dropSyllable(Line line) {
+            changes.syllableDropped(line);
+            var word = openWord;
+
+            if (word == null) {
+                return;
+            }
+
+            word.element().putLyric(word.syllable().withEnd(SyllableEnd.WORD_END));
+            changes.wordEnded(word.line());
+            openWord = null;
         }
 
         /**

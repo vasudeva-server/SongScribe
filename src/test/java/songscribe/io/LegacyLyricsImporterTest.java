@@ -29,12 +29,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Fixtures;
+import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.LineRange;
 import songscribe.dom.LyricNotes;
 import songscribe.dom.ReportedChange;
+import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.SongLoad;
 import songscribe.dom.StrandedKeyChangeException;
@@ -54,6 +57,9 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 class LegacyLyricsImporterTest extends UnitTest {
 
     private static final String JATRA_PATHE = "jatra-pathe";
+
+    private static final int FIRST_LINE = 0;
+    private static final int SECOND_LINE = 1;
 
     /**
      * The corpus is {@code examples/Jatra Pathe.mssw} as the pre-2.0 program spelled it: every
@@ -121,7 +127,9 @@ class LegacyLyricsImporterTest extends UnitTest {
             new SlotCase("a melisma that reaches no note before its line ends is a plain word end",
                 List.of("N", "N"), "a_\nb", List.of(List.of("a"), List.of("b"))),
             new SlotCase("an empty blob line leaves its score line without lyrics", List.of("N", "N", "N"),
-                "a\n\nb", List.of(List.of("a"), List.of(""), List.of("b"))));
+                "a\n\nb", List.of(List.of("a"), List.of(""), List.of("b"))),
+            new SlotCase("a blob line past the last score line is ignored", List.of("N"), "a\nb",
+                List.of(List.of("a"))));
     }
 
     /**
@@ -163,4 +171,86 @@ class LegacyLyricsImporterTest extends UnitTest {
             .containsExactly(ChangeHeading.LYRICS_REMOVED);
     }
 
+    private record DanglingWordCase(
+        String description, List<LineBuilder> lines, String blob, List<List<String>> expected,
+        List<ReportedChange> report) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static Stream<DanglingWordCase> danglingWordCases() {
+        LineBuilder twoNotes = line -> {
+            line.append(crotchet());
+            line.append(crotchet());
+        };
+        LineBuilder oneNote = line -> line.append(crotchet());
+        LineBuilder threeNotes = line -> {
+            line.append(crotchet());
+            line.append(crotchet());
+            line.append(crotchet());
+        };
+        LineBuilder noteThenPairedGraceAndHost = line -> {
+            line.append(crotchet());
+            line.append(pairedGrace(null));
+            line.append(crotchet());
+            line.append(crotchet());
+        };
+        LineBuilder pairedGraceAndHostThenNote = line -> {
+            line.append(pairedGrace(null));
+            line.append(crotchet());
+            line.append(crotchet());
+        };
+
+        // The load adds the terminal barline, which each last line shows as its final "".
+        return Stream.of(
+            new DanglingWordCase("a word whose next syllable is kept stays open and gives no entry",
+                List.of(twoNotes), "a-b", List.of(List.of("a-", "b", "")), List.of()),
+            new DanglingWordCase("a syllable with no note left in its line is dropped, and the word before it ends",
+                List.of(twoNotes, oneNote), "a b-c\nd", List.of(List.of("a", "b"), List.of("d", "")),
+                List.of(syllableEntry(FIRST_LINE), wordEntry(FIRST_LINE))),
+            new DanglingWordCase(
+                "a syllable on the host of a paired grace note is dropped, and the word before it ends",
+                List.of(noteThenPairedGraceAndHost), "a- c d", List.of(List.of("a", "", "", "d", "")),
+                List.of(syllableEntry(FIRST_LINE), wordEntry(FIRST_LINE))),
+            new DanglingWordCase(
+                "a syllable dropped on a later line ends the word on the line of the syllable before it",
+                List.of(twoNotes, pairedGraceAndHostThenNote), "a b-\n c d",
+                List.of(List.of("a", "b"), List.of("", "", "d", "")),
+                List.of(syllableEntry(SECOND_LINE), wordEntry(FIRST_LINE))),
+            new DanglingWordCase("a syllable with no text is dropped, and the word before it ends",
+                List.of(threeNotes), "a-\t b", List.of(List.of("a", "", "b", "")),
+                List.of(syllableEntry(FIRST_LINE), wordEntry(FIRST_LINE))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("danglingWordCases")
+    void testAWordWithNoKeptNextSyllableEndsOnItsLastKeptSyllable(DanglingWordCase testCase)
+        throws StrandedKeyChangeException {
+        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+            addLines(song, testCase.lines().toArray(LineBuilder[]::new));
+
+            var changes = new ReaderChanges();
+            LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), changes);
+            changes.reportTo(song);
+
+            return new LoadBuild(noMarks());
+        });
+
+        assertThat(notation(loaded.song())).containsExactlyElementsOf(testCase.expected());
+        assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.report());
+    }
+
+    private static ReportedChange syllableEntry(int lineIndex) {
+        return new ReportedChange(
+            ChangeHeading.LYRICS_REMOVED, Strings.get(Strings.REPORT_SYLLABLES_DETAIL),
+            new LineRange(lineIndex, lineIndex));
+    }
+
+    private static ReportedChange wordEntry(int lineIndex) {
+        return new ReportedChange(
+            ChangeHeading.WORDS_ENDED, Strings.get(Strings.REPORT_WORDS_DETAIL), new LineRange(lineIndex, lineIndex));
+    }
 }

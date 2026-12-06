@@ -51,6 +51,38 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     }
 
     /**
+     * Each line that lost a syllable of a legacy lyric blob gets one entry, however many it lost.
+     */
+    public static RecordedChange syllableDropped(Line line) {
+        return new RecordedChange(
+            ChangeHeading.LYRICS_REMOVED,
+            Strings.get(Strings.REPORT_SYLLABLES_DETAIL),
+            ChangeLines.on(line));
+    }
+
+    /**
+     * Each line on which a word was ended, because the next syllable of the word was removed, gets
+     * one entry, however many were.
+     */
+    public static RecordedChange wordEnded(Line line) {
+        return new RecordedChange(
+            ChangeHeading.WORDS_ENDED,
+            Strings.get(Strings.REPORT_WORDS_DETAIL),
+            ChangeLines.on(line));
+    }
+
+    /**
+     * The line on which the word that the song's last syllable continued was ended gets one entry,
+     * however many scripts held such a word.
+     */
+    public static RecordedChange songEndWordEnded(Line line) {
+        return new RecordedChange(
+            ChangeHeading.WORDS_ENDED,
+            Strings.get(Strings.REPORT_WORDS_SONG_END_DETAIL),
+            ChangeLines.on(line));
+    }
+
+    /**
      * Each line on which a lyric was rewritten gets one entry, however many were.
      */
     public static RecordedChange lyricChainsEnded(Line line) {
@@ -78,6 +110,17 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
         return new RecordedChange(
             ChangeHeading.GRACE_NOTES_REMOVED,
             Strings.get(Strings.REPORT_REASON_GRACE_NOTE_SAME_PITCH),
+            ChangeLines.on(line));
+    }
+
+    /**
+     * The line on which the melisma that the song's last lyric sustained was stopped gets one
+     * entry, however many scripts held such a melisma.
+     */
+    public static RecordedChange songEndMelismaStopped(Line line) {
+        return new RecordedChange(
+            ChangeHeading.MELISMAS_ENDED,
+            Strings.get(Strings.REPORT_MELISMAS_SONG_END_DETAIL),
             ChangeLines.on(line));
     }
 

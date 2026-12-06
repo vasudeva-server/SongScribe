@@ -23,7 +23,6 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -36,10 +35,14 @@ record PlacedLoad(Song song) {
      * The grace-note glissando stage runs first, before the terminal stage can add a barline
      * after the last line's last element, because the grace-note repairs after it read the host
      * of every paired grace note. The terminal stage runs after the placements, so a span on a final barline it removes, or
-     * on a last element it replaces, is judged by the span sweep and reported. The shortening
-     * of a melisma that stops on a paired grace note, the grace-host melisma repair and then the
-     * ending of the chains at a repeat come first; the shortening precedes the grace-host repair
-     * because that repair moves a host's syllable only onto an empty grace note. The breath-mark
+     * on a last element it replaces, is judged by the span sweep and reported. The lyric repairs
+     * come next: the ending of the chains at a repeat, the ending of a word and the stopping of a
+     * melisma at the song's end, the shortening of a melisma that stops on a paired grace note, and
+     * last the grace-host melisma repair. The chain repairs come first because each can stop a
+     * melisma on a paired grace note, which the shortening then moves to the lyric before it. The
+     * grace-host repair is last because it moves a host's syllable only onto an empty grace note,
+     * and because it gives a word-final syllable on a paired grace note its melisma over the host,
+     * which an ended word can need. The breath-mark
      * stage precedes the leading-bar stage, because a breath mark that stands first is removed and
      * can leave a barline first. The final accidental stamp is last, because every removal changes
      * what the chain walk reads.
@@ -49,9 +52,17 @@ record PlacedLoad(Song song) {
         TerminalLoadPass.run(song);
 
         var lines = song.getLines();
-        repairLyricsReported(lines, Line::endMelismasBeforePairedGraceNotes, RecordedChange::melismasShortened);
+        repairLyricsReported(lines, () -> lines.forEach(Line::endChainsAtRepeats), RecordedChange::lyricChainsEnded);
+
+        if (!lines.isEmpty()) {
+            var lastLine = lines.getLast();
+            repairLyricsReported(lines, lastLine::endWordsAtSongEnd, RecordedChange::songEndWordEnded);
+            repairLyricsReported(lines, lastLine::stopMelismasAtSongEnd, RecordedChange::songEndMelismaStopped);
+        }
+
+        repairLyricsReported(
+            lines, () -> lines.forEach(Line::endMelismasBeforePairedGraceNotes), RecordedChange::melismasShortened);
         lines.forEach(Line::repairGraceHostMelismas);
-        repairLyricsReported(lines, Line::endChainsAtRepeats, RecordedChange::lyricChainsEnded);
 
         BreathMarkLoadPass.run(song);
         LeadingBarLoadPass.run(song);
@@ -63,10 +74,9 @@ record PlacedLoad(Song song) {
      * repeat that stands first or last on its line, so the lines whose lyrics changed are found by
      * comparing the whole song before and after.
      */
-    private void repairLyricsReported(
-        List<Line> lines, Consumer<Line> repair, Function<Line, RecordedChange> changeOn) {
+    private void repairLyricsReported(List<Line> lines, Runnable repair, Function<Line, RecordedChange> changeOn) {
         var before = lines.stream().map(PlacedLoad::lyricsOf).toList();
-        lines.forEach(repair);
+        repair.run();
 
         for (var i = 0; i < lines.size(); i++) {
             var line = lines.get(i);

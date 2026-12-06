@@ -85,6 +85,27 @@ class ReaderChangesTest extends UnitTest {
                 },
                 List.of(lyricEntry(SECOND_LINE))),
             new ReportCase(
+                "lost lyrics come before lost syllables, and lost syllables before ended words",
+                (changes, song) -> {
+                    changes.wordEnded(song.getLine(FIRST_LINE));
+                    changes.syllableDropped(song.getLine(SECOND_LINE));
+                    changes.lyricDropped(song.getLine(THIRD_LINE));
+                },
+                List.of(lyricEntry(THIRD_LINE), syllableEntry(SECOND_LINE), wordEntry(FIRST_LINE))),
+            new ReportCase(
+                "each line that lost syllables or ended words gives one entry of each, in the order of its first",
+                (changes, song) -> {
+                    changes.syllableDropped(song.getLine(THIRD_LINE));
+                    changes.wordEnded(song.getLine(SECOND_LINE));
+                    changes.syllableDropped(song.getLine(FIRST_LINE));
+                    changes.syllableDropped(song.getLine(THIRD_LINE));
+                    changes.wordEnded(song.getLine(FIRST_LINE));
+                    changes.wordEnded(song.getLine(SECOND_LINE));
+                },
+                List.of(
+                    syllableEntry(THIRD_LINE), syllableEntry(FIRST_LINE),
+                    wordEntry(SECOND_LINE), wordEntry(FIRST_LINE))),
+            new ReportCase(
                 "no recorded change gives no entry",
                 (_, _) -> {
                 },
@@ -111,9 +132,18 @@ class ReaderChangesTest extends UnitTest {
     }
 
     private static ReportedChange lyricEntry(int lineIndex) {
-        return new ReportedChange(
-            ChangeHeading.LYRICS_REMOVED,
-            Strings.get(Strings.REPORT_LYRICS_DETAIL),
-            new LineRange(lineIndex, lineIndex));
+        return entry(ChangeHeading.LYRICS_REMOVED, Strings.REPORT_LYRICS_DETAIL, lineIndex);
+    }
+
+    private static ReportedChange syllableEntry(int lineIndex) {
+        return entry(ChangeHeading.LYRICS_REMOVED, Strings.REPORT_SYLLABLES_DETAIL, lineIndex);
+    }
+
+    private static ReportedChange wordEntry(int lineIndex) {
+        return entry(ChangeHeading.WORDS_ENDED, Strings.REPORT_WORDS_DETAIL, lineIndex);
+    }
+
+    private static ReportedChange entry(ChangeHeading heading, String detailKey, int lineIndex) {
+        return new ReportedChange(heading, Strings.get(detailKey), new LineRange(lineIndex, lineIndex));
     }
 }

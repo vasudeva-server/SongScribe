@@ -32,7 +32,9 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.notation;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.ReportedChanges.linesReportedUnder;
 import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -65,7 +67,12 @@ class RepeatLyricLoadTest extends UnitTest {
                 List.of("a", "", "b", "")),
             new LoadCase("a melisma that runs across a repeat ends before it",
                 List.of(syllable("a", SyllableEnd.MELISMA), repeatRight(), carrier(Lyric.Carrier.End.STOPS)),
-                List.of("a", "", "", "")));
+                List.of("a", "", "", "")),
+            new LoadCase("a word ended on a paired grace note before a repeat sustains a melisma that stops on the host",
+                List.of(
+                    pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text("a"), SyllableEnd.CONTINUES)),
+                    crotchet(), repeatRight(), syllable("b", SyllableEnd.WORD_END)),
+                List.of("a_", "|", "", "b", "")));
     }
 
     @ParameterizedTest(name = "{0}")
