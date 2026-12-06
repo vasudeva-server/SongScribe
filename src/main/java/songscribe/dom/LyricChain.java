@@ -211,7 +211,7 @@ public final class LyricChain<R extends LyricRun<R>> {
         var lyric = found.lyric();
         var closed = lyric.withMelismaClosed();
 
-        if (closed != lyric) {
+        if (!closed.equals(lyric)) {
             replaceLyric(found.position(), closed);
         }
     }

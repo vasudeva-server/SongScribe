@@ -9,69 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Contract findings
 
-### Finding 8 — The lyrics guide states promises of single methods, and no Javadoc states them
-
-This needs your confirmation for the musical clauses before any Javadoc is written.
-
-**Where.** `guides/subsystems/lyrics.md`, the Rules list, against the methods that keep the rules.
-
-**What the code does now.** The guide states behavior such as:
-
-- "Close a word up around deleted elements: one that lost its end ends on the syllable before the
-  gap, one that lost its beginning begins on the syllable after it…"
-- "When deleted elements take a melisma's syllable, remove its carriers; when they take only
-  notes under it, close it on the last note left."
-- "Never stop a melisma on a paired grace note: an edit runs it on to the host, and a load ends
-  a stored one on the lyric before the grace note and reports it."
-- "When a grace note stops being paired, remove its melisma to the former host and end its
-  syllable's word."
-
-The methods that keep these promises say almost none of them:
-
-- `EditableRun.deleteRange` states only the glissando result. Nothing in Javadoc says what a
-  deletion does to a word or a melisma.
-- `LyricChain.syncGraceHostMelisma`, `dissolvePair`, `establishPairMelisma`,
-  `endMelismaBeforeGrace` and `LyricPosition.melismaStop` have no Javadoc. `melismaStop` keeps
-  the rule "never stop a melisma on a paired grace note".
-
-**What is wrong.** A caller of `deleteRange` cannot learn what happens to a hyphenated word whose
-middle is deleted without the guide. Nothing links the guide to the code, so a change to a method
-leaves the guide sentence wrong with no warning. The project rules say a guide states no
-behavior of one member.
-
-**What to do.**
-
-1. Write a full contract for `EditableRun.deleteRange`.
-2. Write a domain clause for `melismaStop`, `LyricChain.syncGraceHostMelisma`, `repairGraceHostMelismas`
-   and `dissolvePair`.
-3. Delete each moved rule from the guide. The guide keeps only the rules that no single type can
-   keep: one script at a time, chains cross lines but not repeats, the repairs live on
-   `LyricChain`, and every edit of a single lyric goes through `LyricChain.commit`.
-
-I will write each clause from the guide's current words and show you the musical ones before they
-go in. The clauses describe word carriers.
-
-Confidence: high that the promises have no Javadoc. Medium on which methods carry a full contract.
-
-### Finding 9 — `closeMelismaAt` decides "nothing changed" by object identity
-
-**Where.** `dom/LyricChain.java`, `closeMelismaAt`, against `Lyric.withMelismaClosed` and
-`Lyric.Syllable.withEnd`.
-
-**What the code does now.** `closeMelismaAt` asks the lyric for its closed form, and writes it
-only when `closed != lyric`. That works because `withMelismaClosed` returns the same object when
-nothing changes. `LyricChain.write` makes the same test with `equals`.
-
-**What is wrong.** Nothing tells a person who edits `Lyric` that the same object must come back.
-If `withMelismaClosed` built a new record every time, every melisma close would write the element,
-which costs two element copies and an undo entry. The two sibling checks in one class also
-disagree in form.
-
-**What to do.** Compare with `equals` in `closeMelismaAt`, as `write` does. Records already have
-`equals`, so `Lyric` then needs no promise about returning the same object.
-
-Confidence: high.
-
 ### Finding 11 — `EditableRun.insertRun` and `deleteRange` hold clauses of the wrong kind
 
 **Where.** `dom/EditableRun.java`, the Javadoc of `insertRun` and `deleteRange`.
