@@ -9,24 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Test Conformance
 
-### Tests that assert nothing the contract promises
-
-#### Finding 27 — The e2e test repeats the unit cases of where each key lands
-
-**Where.** `LyricEditorAcrossLineBreakTest.java:70–114`.
-
-**What the test does now.** It checks where Tab, Shift-Tab, `_` and `-` land across a line break. Its own
-Javadoc says each landing is unit-tested in `LyricChainTest` and `LyricPositionTest`.
-
-**What is wrong.** The testing guide says an e2e test proves one wiring path, not each case. The wiring
-only this test proves is the real key event, the editor opening on the right element, and the new layout
-of the line. The name `testTheEditorsKeysCrossALineBreak` names no result.
-
-**What to do.** Keep one key path that crosses a line break and checks that the editor opens on the
-element in the next line. Name it for that result.
-
-Confidence: medium.
-
 ### Promised cases with no test
 
 #### Finding 28 — The syllabic of a syllable is sampled, not enumerated
@@ -127,10 +109,10 @@ must follow three types to read three cases.
 
 Confidence: medium.
 
-#### Finding 38 — Four test names state the setup and not the result
+#### Finding 38 — Three test names state the setup and not the result
 
-**Where.** `testEachTokenTakesTheNextNote`, `testEachSyllableIsGivenItsPlaceInItsWord`,
-`testALyricChainIsReadBackAsWritten` and `testTheEditorsKeysCrossALineBreak`.
+**Where.** `testEachTokenTakesTheNextNote`, `testEachSyllableIsGivenItsPlaceInItsWord` and
+`testALyricChainIsReadBackAsWritten`.
 
 **What to do.** Rename each to state the condition and the promised result.
 

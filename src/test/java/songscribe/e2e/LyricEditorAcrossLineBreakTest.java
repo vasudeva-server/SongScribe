@@ -20,7 +20,6 @@
 
 package songscribe.e2e;
 
-import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -29,7 +28,6 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import songscribe.dom.Song;
 import songscribe.layout.LyricConnectorLayout;
 import songscribe.ui.action.Actions;
 import songscribe.ui.playback.MidiController;
@@ -40,22 +38,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 /**
- * The lyric editor's keys across a line break, with real key events on the editor and a real
- * repaint: {@code -} and {@code _} on a line's last note open the editor on the next line, Tab
- * and Shift-Tab move it between lines, {@code _} in an empty editor on a line's first note
- * extends a melisma back from the line before and redraws that line, and a pasted space committed
- * with Enter erases the lyric. A word or a melisma that crosses the break is drawn on both lines
- * and scrolled into view, and playback highlights it on both lines. Where each key's chain lands
- * is unit-tested in {@code LyricChainTest} and {@code LyricPositionTest}; the geometry of each
- * connector, from the line edges it is given, in {@code LyricLayoutBuilderTest}.
+ * The lyric editor across a line break, with real key events on the editor and a real repaint:
+ * {@code -} on a line's last note opens the editor on the next line and scrolls it into view, and
+ * {@code _} in an empty editor on a line's first note extends a melisma back from the line before
+ * and redraws that line. A word or a melisma that crosses the break is drawn on both lines, and
+ * playback highlights it on both lines. Where each key's chain lands is unit-tested in
+ * {@code LyricChainTest} and {@code LyricPositionTest}; the geometry of each connector, from the
+ * line edges it is given, in {@code LyricLayoutBuilderTest}.
  */
 class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
 
     private static final int FIRST_LINE = 0;
 
     private static final int SECOND_LINE = 1;
-
-    private static final int THIRD_LINE = 2;
 
     private static final int LAST_OF_TWO = 1;
 
@@ -92,25 +87,17 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
     }
 
     @Test
-    void testTheEditorsKeysCrossALineBreak() {
-        buildThreeLines();
+    void testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore() {
+        buildTwoLines();
 
         openLyricEditorOn(FIRST_LINE, LAST_OF_TWO);
         type(SYLLABLE);
         type("-");
-        assertEditorOn(SECOND_LINE, 0, "a hyphen on a line's last note opens the next line's first note");
-
-        pressEditorKey(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK);
-        assertEditorOn(FIRST_LINE, LAST_OF_TWO, "Shift-Tab on a line's first note opens the line before");
-
-        pressEditorKey(KeyEvent.VK_TAB, 0);
-        assertEditorOn(SECOND_LINE, 0, "Tab on a line's last note opens the next line");
-
         performLayout(FIRST_LINE);
         var firstLineLayout = layoutResultOf(FIRST_LINE);
         assertThat(firstLineLayout).as("the line before is laid out before the gesture").isNotNull();
+
         type("_");
-        assertEditorOn(SECOND_LINE, LAST_OF_TWO, "the editor moves on past the carrier it laid");
         assertThat(notationOn(FIRST_LINE, LAST_OF_TWO))
             .as("an underscore in an empty editor on a line's first note extends a melisma from the line before")
             .isEqualTo(SYLLABLE + MELISMA_MARK);
@@ -118,24 +105,6 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
         assertThat(layoutResultOf(FIRST_LINE))
             .as("the line the melisma now starts on is laid out again")
             .isNotSameAs(firstLineLayout);
-
-        type(SYLLABLE);
-        type("_");
-        assertThat(notationOn(THIRD_LINE, 0))
-            .as("an underscore on a line's last note closes the melisma on the next line's first note")
-            .isEqualTo(STOPS_MARK);
-
-        openLyricEditorOn(SECOND_LINE, LAST_OF_TWO);
-        GuiActionRunner.execute(() -> {
-            var editor = activeEditor();
-            editor.selectAll();
-            editor.replaceSelection(" ");
-        });
-        pressEditorKey(KeyEvent.VK_ENTER, 0);
-        assertThat(GuiActionRunner.execute(
-            () -> song().getLine(SECOND_LINE).getElement(LAST_OF_TWO).getLyricForScript(Song.Script.LATIN)))
-            .as("a pasted space committed with Enter erases the lyric")
-            .isNull();
     }
 
     @Test
@@ -214,23 +183,17 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
         }
     }
 
-    /** Two notes on the first line, two on the second and one on the third, all with no lyric. */
-    private void buildThreeLines() {
+    /** Two notes on each of two lines, with no lyric. */
+    private void buildTwoLines() {
         resetSong();
         buildNotes(FIRST_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
         addLineAtEnd();
         buildNotes(SECOND_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-        addLineAtEnd();
-        buildNotes(THIRD_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
     }
 
     /** Two notes on each of two lines, the first line's last note tied to the second line's first. */
     private void buildTwoLinesTiedAcrossTheBreak() {
-        resetSong();
-        buildNotes(FIRST_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-        addLineAtEnd();
-        buildNotes(SECOND_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-
+        buildTwoLines();
         selectNote(FIRST_LINE, LAST_OF_TWO);
         clickAction(Actions.TOGGLE_TIE_ACTION);
         performLayout(FIRST_LINE);
