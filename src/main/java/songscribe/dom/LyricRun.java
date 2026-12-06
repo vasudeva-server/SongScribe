@@ -78,7 +78,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * Must be called <em>before</em> {@link Line#addElement(int, StaffElement)}, while the
      * pre-insertion indices still hold.
      */
-    default void repairNeighborsBeforeInsertion(int insertionIndex, List<? extends StaffElement> insertedRun) {
+    default void settleLyricChainsBeforeInsertion(int insertionIndex, List<? extends StaffElement> insertedRun) {
         if (!interruptsLyricChains(insertedRun)) {
             return;
         }

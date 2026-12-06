@@ -9,24 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Contract findings
 
-### Finding 12 — `repairNeighborsAfterInsertion` names a lyric repair that it does not do
-
-**Where.** `dom/EditableRun.java`, `repairNeighborsAfterInsertion`, beside
-`LyricRun.repairNeighborsBeforeInsertion`.
-
-**What the code does now.** `repairNeighborsAfterInsertion` removes the glissando into the first
-inserted element, and nothing else. `repairNeighborsBeforeInsertion` does only the lyric repair.
-
-**What is wrong.** A reader sees "before insertion" and "after insertion" and expects a symmetric
-pair. One repairs only lyrics and the other only glissandos. A person who adds a repair does not
-know which method to extend.
-
-**What to do.** Rename `repairNeighborsAfterInsertion` to `removeGlissandoIntoInserted`, and
-`repairNeighborsBeforeInsertion` to `settleLyricChainsBeforeInsertion`. The rename tool updates the
-call sites.
-
-Confidence: high that the names mislead. The new names are a proposal.
-
 ### Finding 13 — `LyricPosition` states no precondition and no lifetime
 
 **Where.** `dom/LyricPosition.java`, the record and `at`.

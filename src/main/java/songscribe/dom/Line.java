@@ -605,10 +605,8 @@ public final class Line implements LyricRun<Line> {
      *
      * <p>Must be called inside a modification bracket, <em>after</em> every
      * {@link #addElement(int, StaffElement)} of the run.
-     *
-     * @param insertedRun must not be empty
      */
-    private void repairNeighborsAfterInsertion(int firstInsertedIndex, List<? extends StaffElement> insertedRun) {
+    private void removeGlissandoOrphanedByInsertion(int firstInsertedIndex) {
         // A connecting glissando joins a note to the note that immediately follows it.
         // Inserting another pitched note simply re-targets it, but inserting anything else
         // (rest, breath mark, grace note, barline, key change) leaves it with no valid
@@ -631,7 +629,7 @@ public final class Line implements LyricRun<Line> {
      */
     void repairNeighborsAfterUntrackedInsertion(int insertedIndex) {
         repairChainsAfterUntrackedInsertion(insertedIndex);
-        repairNeighborsAfterInsertion(insertedIndex, List.of(getElement(insertedIndex)));
+        removeGlissandoOrphanedByInsertion(insertedIndex);
     }
 
     /**
@@ -646,13 +644,13 @@ public final class Line implements LyricRun<Line> {
      *     repairs applied
      */
     public void insertRun(int index, List<? extends StaffElement> run) {
-        repairNeighborsBeforeInsertion(index, run);
+        settleLyricChainsBeforeInsertion(index, run);
 
         for (var i = 0; i < run.size(); i++) {
             addElement(index + i, run.get(i));
         }
 
-        repairNeighborsAfterInsertion(index, run);
+        removeGlissandoOrphanedByInsertion(index);
     }
 
     /**

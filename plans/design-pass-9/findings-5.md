@@ -41,7 +41,7 @@ Counted in members. **Write** 23 · **update** 20 · **remove** 19.
 
 - Write: `previousRun` and `nextRun` (null at the song's first and last line, and on a run that belongs to no line); `syncGraceHostMelisma` and `normalizeGracePair` (full contracts, items 10 and 11).
 - Update: `indexOf` states its precondition as `@throws`, which `contracts.md` allows only in a full contract. `repairChainsAfterUntrackedInsertion` (item 5). `repairGraceHostMelismas` states the per-pair rules, which belong on `normalizeGracePair`.
-- Remove: the class Javadoc lists what the type holds and restates the two chains from `guides/concepts/lyrics.md`. `modifyElement` ("Makes the change recoverable if the run requires it") describes the implementation. `settleChainsAcross` (`:68`) restates its parameter and the concepts guide's _Carrying a chain onward_. `repairNeighborsBeforeInsertion` names another method's caller, and its `@param insertedRun must not be empty` is no precondition: an empty run breaks nothing. `interruptsLyricChains` has the same false `@param`. `endMelismasBeforePairedGraceNotes` restates the guide's paired-grace rule. `scripts` promises "first-seen order", and its one caller does not rely on the order.
+- Remove: the class Javadoc lists what the type holds and restates the two chains from `guides/concepts/lyrics.md`. `modifyElement` ("Makes the change recoverable if the run requires it") describes the implementation. `settleChainsAcross` (`:68`) restates its parameter and the concepts guide's _Carrying a chain onward_. `settleLyricChainsBeforeInsertion` names another method's caller, and its `@param insertedRun must not be empty` is no precondition: an empty run breaks nothing. `interruptsLyricChains` has the same false `@param`. `endMelismasBeforePairedGraceNotes` restates the guide's paired-grace rule. `scripts` promises "first-seen order", and its one caller does not rely on the order.
 
 `LyricChain`**.**
 
@@ -52,7 +52,7 @@ Counted in members. **Write** 23 · **update** 20 · **remove** 19.
 ### Members whose promise lives on another member
 
 - `LyricRun.repairChainsAfterDeletion` gets no full contract. Its two callers carry the outcome: `EditableRun.deleteRange` in its `@invariant` clauses, and `Song.deleteLine`, which states it relative to `deleteRange`.
-- `LyricRun.repairNeighborsBeforeInsertion` gets no full contract. `EditableRun.insertRun` is its one caller and the method that `LyricRunTest` derives from (item 12).
+- `LyricRun.settleLyricChainsBeforeInsertion` gets no full contract. `EditableRun.insertRun` is its one caller and the method that `LyricRunTest` derives from (item 12).
 
 ### The step 5 items in the record, read against the tree
 
@@ -109,7 +109,7 @@ Delete the `hostIndex < run.elementCount()` test. State on `LyricRun`'s class Ja
 
 5. An untracked insertion always breaks the chains
 
-`repairChainsAfterUntrackedInsertion` (`dom/LyricRun.java:123`) settles both gaps with `BREAKS`. The tracked path, `repairNeighborsBeforeInsertion`, breaks only when an inserted element interrupts lyric chains. The one caller of the untracked path inserts a grace note (`EditableRun.repairNeighborsAfterUntrackedInsertion`, from `GraceModeManager.enterGraceNotePaired`), and a grace note interrupts (`ElementType.interruptsLyricChain`, `dom/ElementType.java:327`), so the two paths agree today.
+`repairChainsAfterUntrackedInsertion` (`dom/LyricRun.java:123`) settles both gaps with `BREAKS`. The tracked path, `settleLyricChainsBeforeInsertion`, breaks only when an inserted element interrupts lyric chains. The one caller of the untracked path inserts a grace note (`EditableRun.repairNeighborsAfterUntrackedInsertion`, from `GraceModeManager.enterGraceNotePaired`), and a grace note interrupts (`ElementType.interruptsLyricChain`, `dom/ElementType.java:327`), so the two paths agree today.
 
 - **A.** State the precondition: the inserted element interrupts lyric chains. No real downside.
 - **B.** Judge the element with `interruptsLyricChain`, as the tracked path does, and break only when it interrupts. No real downside.
@@ -185,7 +185,7 @@ Correct structure: private where the one caller is in the type; package-private 
 
 ## Resolved
 
-- Items 7 to 12 are withdrawn. No caller acts on the rule that a chain repair applies, so none of `write`, `adjustNeighborsForLyricDeletion`, `deleteLyric`, `breakChainAt`, `breakMelismaChain`, `syncGraceHostMelisma`, `normalizeGracePair`, `endDanglingChains` or `insertRun`'s lyric half gets a full contract. The rule text that `syncGraceHostMelisma`, `repairGraceHostMelismas`, `repairNeighborsBeforeInsertion`, `moveHostSyllableToGrace`, `buildBackwardChain` and `markMelismaCarrierRun` already state is removed. They keep their preconditions only.
+- Items 7 to 12 are withdrawn. No caller acts on the rule that a chain repair applies, so none of `write`, `adjustNeighborsForLyricDeletion`, `deleteLyric`, `breakChainAt`, `breakMelismaChain`, `syncGraceHostMelisma`, `normalizeGracePair`, `endDanglingChains` or `insertRun`'s lyric half gets a full contract. The rule text that `syncGraceHostMelisma`, `repairGraceHostMelismas`, `settleLyricChainsBeforeInsertion`, `moveHostSyllableToGrace`, `buildBackwardChain` and `markMelismaCarrierRun` already state is removed. They keep their preconditions only.
 - `nextSyllableSlot`, `previousSyllableSlot`, `SyllabicSequence.advance` and `StoredLyric.toLyric` get no full contract. Each keeps its precondition or its null clause.
 - `Span.end()` keeps its Javadoc: `MissingLyricCheck` acts on what a span covers.
 - Item 1: `deleteLyric` erases through `write`, then calls `adjustNeighborsForLyricDeletion`.
