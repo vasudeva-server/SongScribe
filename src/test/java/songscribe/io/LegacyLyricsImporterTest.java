@@ -138,7 +138,7 @@ class LegacyLyricsImporterTest extends UnitTest {
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("slotCases")
-    void testEachTokenTakesTheNextNote(SlotCase testCase) {
+    void testABlobsSyllablesLandWhereThePreTwoProgramPutThem(SlotCase testCase) {
         var song = compactSong(Key.NO_ACCIDENTALS,testCase.notations().toArray(String[]::new));
 
         song.withoutMutationTracking(() ->

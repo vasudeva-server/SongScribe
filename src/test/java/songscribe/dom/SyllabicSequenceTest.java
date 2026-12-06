@@ -116,7 +116,7 @@ class SyllabicSequenceTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("syllabicCases")
-    void testEachSyllableIsGivenItsPlaceInItsWord(SyllabicCase testCase) {
+    void testTheStoredEndsInSongOrderGiveEachSyllableItsSyllabic(SyllabicCase testCase) {
         var sequence = new SyllabicSequence();
         var derived = new ArrayList<Map<Song.Script, Syllabic>>();
 

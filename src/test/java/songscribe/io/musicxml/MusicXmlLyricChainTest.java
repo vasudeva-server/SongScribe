@@ -114,7 +114,7 @@ class MusicXmlLyricChainTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("chainCases")
-    void testALyricChainIsReadBackAsWritten(ChainCase testCase) throws Exception {
+    void testAWriteAndAReadLeaveEveryWordAndMelismaAsItWas(ChainCase testCase) throws Exception {
         var song = songOfLines(testCase.lines());
 
         var read = roundTrip(song);
