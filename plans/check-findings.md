@@ -11,14 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Other test findings
 
-#### Finding 36 — `LyricNotes.lyricAt` is public and only `LyricNotes` reads it
-
-**Where.** `src/test/java/songscribe/dom/LyricNotes.java`, `lyricAt`.
-
-**What to do.** Make it private.
-
-Confidence: high. I confirmed the only reference.
-
 #### Finding 37 — `LyricChainTest` has an interface layer for one three-row table
 
 **Where.** `LyricChainTest`: `WalkCase`, `Walk` and `assertLandsWhereExpected`.

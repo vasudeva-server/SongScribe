@@ -147,7 +147,7 @@ public final class LyricNotes {
     }
 
     /** {@code null} when the element holds no lyric. */
-    public static @Nullable Lyric lyricAt(Line line, int index) {
+    private static @Nullable Lyric lyricAt(Line line, int index) {
         return line.getElement(index).getLyricForScript(Song.Script.LATIN);
     }
 
