@@ -1,5 +1,6 @@
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import javax.inject.Inject
 import net.ltgt.gradle.errorprone.errorprone
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.semver4j.Semver
@@ -184,6 +185,11 @@ val addOpensArgs = listOf(
     "--add-opens", "java.base/java.util=ALL-UNNAMED",
 )
 
+interface TestPrefsFiles {
+    @get:Inject
+    val fs: FileSystemOperations
+}
+
 fun Test.applyCommonTestConfig() {
     useJUnitPlatform()
     // Gradle fails a test task that discovers nothing, on the assumption that an empty run means
@@ -209,12 +215,20 @@ fun Test.applyCommonTestConfig() {
         )
     }
 
-    // Isolate preferences from the real per-user prefs.json so tests that reset
-    // or overwrite prefs (RecentDocumentsManagerTest, PrefsTest) never clobber it.
-    systemProperty(
-        "songscribe.prefsDir",
-        layout.buildDirectory.dir("test-prefs").get().asFile.absolutePath
-    )
+    // Every preferences file a test run reads or writes lives in this directory, so no run
+    // touches the user's own files. Each run starts with no stored preferences, so no run
+    // sees what an earlier run stored, and with src/test/prefs/default-overrides.json
+    // replacing the shipped defaults it names.
+    val testPrefsDir = layout.buildDirectory.dir("test-prefs").get().asFile
+    val testPrefsSeed = project.file("src/test/prefs")
+    val testPrefsFiles = project.objects.newInstance<TestPrefsFiles>()
+    systemProperty("songscribe.prefsDir", testPrefsDir.absolutePath)
+    doFirst {
+        testPrefsFiles.fs.sync {
+            from(testPrefsSeed)
+            into(testPrefsDir)
+        }
+    }
     systemProperty("e2e.failFast", if (project.hasProperty("noFailFast")) "false" else "true")
 
     if (project.hasProperty("e2eDebug")) {

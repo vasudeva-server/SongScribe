@@ -54,8 +54,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * tab, a reopening, a second invocation, a slider drag and the Instruments tab. No test clicks an
  * appearance radio, because a theme switch retints the whole application under the other tests.
  * <p>
- * Every key a test writes is reset after the class, because the e2e JVM shares its preferences
- * file with the unit tests and never clears it.
+ * Every key a test writes is reset after the class, because every later e2e class in the JVM
+ * reads the same preferences store.
  */
 class PreferencesDialogTest extends E2ETest {
 

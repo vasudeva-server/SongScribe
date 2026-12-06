@@ -19,13 +19,12 @@
 */
 package songscribe.prefs;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -33,11 +32,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Set;
 import java.util.function.Function;
 
-import com.formdev.flatlaf.util.SystemInfo;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -52,7 +49,6 @@ import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PrefsDidChangeNotification;
-import songscribe.util.LengthUnit;
 
 /**
  * The user's preferences: the store, the file behind it, and the observable views of it.
@@ -77,8 +73,6 @@ public final class Prefs {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String USER_DEFAULTS_RESOURCE = "/conf/user-defaults.json";
     private static final String SYSTEM_DEFAULTS_RESOURCE = "/conf/system-defaults.json";
-    private static final File OLD_PROPS_FILE =
-            new File(System.getProperty("user.home"), ".songscribe/props");
 
     // Initialized last to ensure all static fields above are ready before the constructor runs.
     private static final Prefs INSTANCE = new Prefs();
@@ -94,7 +88,8 @@ public final class Prefs {
     private final Map<PrefsKey, ViewProperty<Object>> properties = new EnumMap<>(PrefsKey.class);
 
     private Prefs() {
-        prefsFile = resolvePrefsFile();
+        var location = PrefsLocation.resolve();
+        prefsFile = location.prefsFile();
 
         try {
             Files.createDirectories(prefsFile.getParent());
@@ -103,6 +98,12 @@ public final class Prefs {
         }
 
         var userDefaults = loadDefaultsResource(USER_DEFAULTS_RESOURCE);
+        var defaultOverrides = location.defaultOverrides();
+
+        if (defaultOverrides != null) {
+            userDefaults.putAll(loadDefaultOverrides(defaultOverrides));
+        }
+
         var systemDefaults = loadDefaultsResource(SYSTEM_DEFAULTS_RESOURCE);
 
         if (!Collections.disjoint(userDefaults.keySet(), systemDefaults.keySet())) {
@@ -120,7 +121,7 @@ public final class Prefs {
         // Everything a stored file needs on the way in, and the only place the order of
         // those steps matters. Saved once here rather than by each step, so a startup
         // that changes several things writes the file once.
-        if (new PrefsUpgrade(store, defaults, systemDefaultKeys).apply(OLD_PROPS_FILE)) {
+        if (new PrefsUpgrade(store, defaults, systemDefaultKeys).apply(location.oldPropsFile())) {
             writeToFile();
         }
     }
@@ -371,29 +372,6 @@ public final class Prefs {
         INSTANCE.save(PrefsKey.ALL);
     }
 
-    private static Path resolvePrefsFile() {
-        // A directory override (set by the test harness) keeps unit/e2e runs from
-        // reading or writing the real per-user preferences file. Unset in
-        // production, so the OS-specific resolution below is used normally.
-        var override = System.getProperty("songscribe.prefsDir");
-
-        if (override != null && !override.isBlank()) {
-            return Paths.get(override).resolve("prefs.json");
-        }
-
-        Path dir;
-
-        if (SystemInfo.isMacOS) {
-            dir = Paths.get(System.getProperty("user.home"), "Library", "Preferences", "SongScribe");
-        } else if (SystemInfo.isWindows) {
-            dir = Paths.get(System.getenv("APPDATA"), "SongScribe");
-        } else {
-            dir = Paths.get(System.getProperty("user.home"), ".songscribe");
-        }
-
-        return dir.resolve("prefs.json");
-    }
-
     private Map<String, Object> loadDefaultsResource(String resource) {
         var stream = Prefs.class.getResourceAsStream(resource);
 
@@ -402,12 +380,30 @@ public final class Prefs {
             return new HashMap<>();
         }
 
-        try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+        return parseDefaults(new InputStreamReader(stream, StandardCharsets.UTF_8), resource);
+    }
+
+    private Map<String, Object> loadDefaultOverrides(Path file) {
+        if (!Files.exists(file)) {
+            return new HashMap<>();
+        }
+
+        try {
+            return parseDefaults(Files.newBufferedReader(file, StandardCharsets.UTF_8), file);
+        } catch (IOException e) {
+            LOG.error("Failed to open default overrides: {}", file, e);
+            return new HashMap<>();
+        }
+    }
+
+    /** @param reader closed by this method */
+    private Map<String, Object> parseDefaults(Reader reader, Object source) {
+        try (reader) {
             var result = parseJsonObject(JsonParser.parseReader(reader).getAsJsonObject());
-            LOG.info("Default preferences loaded from: {}", resource);
+            LOG.info("Default preferences loaded from: {}", source);
             return result;
         } catch (IOException e) {
-            LOG.error("Failed to load defaults from: {}", resource, e);
+            LOG.error("Failed to load defaults from: {}", source, e);
             return new HashMap<>();
         }
     }
