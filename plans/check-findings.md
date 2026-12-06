@@ -9,29 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Contract findings
 
-### Finding 11 — `EditableRun.insertRun` and `deleteRange` hold clauses of the wrong kind
-
-**Where.** `dom/EditableRun.java`, the Javadoc of `insertRun` and `deleteRange`.
-
-**What the code does now and what is wrong.**
-
-- `insertRun` has `@invariant index satisfies canInsertElementAt…`. That is a requirement on the
-  argument, not a property that stays true. It belongs in `@param index` as a precondition.
-- `insertRun` has a bold paragraph that says the method "is the whole of a multi-element
-  insertion, and it exists so that no caller assembles one out of parts". Half of it is a reason
-  for the design. The part a caller needs is what breaks if a caller builds an insertion from
-  parts.
-- `deleteRange` says the range is the one `effectiveRange` widened. That describes how another
-  method makes the argument. The caller already has the range.
-- `deleteRange` points at `deleteRanges` for several ranges. That is a precondition of order that
-  a caller must meet, so it must say so as a precondition, or go.
-- `deleteRange` does not state its lyric repair. Finding 8 covers that.
-
-**What to do.** Move the `@invariant` into `@param index`. Cut the paragraph to the fact a caller
-needs. Delete the `effectiveRange` sentence. State the order rule as a precondition.
-
-Confidence: high on the `@invariant`. Medium on the others.
-
 ### Finding 12 — `repairNeighborsAfterInsertion` names a lyric repair that it does not do
 
 **Where.** `dom/EditableRun.java`, `repairNeighborsAfterInsertion`, beside

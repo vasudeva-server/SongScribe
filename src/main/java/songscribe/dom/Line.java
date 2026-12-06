@@ -635,20 +635,13 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Inserts {@code run} at {@code index} as one run, and repairs what the run breaks on either
-     * side.
+     * An insertion assembled from {@link #addElement(int, StaffElement)} calls instead leaves its
+     * neighbors unrepaired: a glissando that points at a barline, or a word hyphenated into an
+     * empty note.
      *
-     * <p><b>This is the whole of a multi-element insertion, and it exists so that no caller
-     * assembles one out of parts.</b> The repairs depend on the order of the insertion steps; a
-     * caller that open-codes the sequence can leave out a step, and leaving one out shows up as a
-     * glissando pointing at a barline or a word hyphenated into an empty note, neither of which
-     * fails anywhere near the insertion.
-     *
-     * @param index the index the first element lands at, {@code 0..}{@link #elementCount()}
+     * @param index the index the first element lands at, {@code 0..}{@link #elementCount()}, at
+     *     which {@link #canInsertElementAt} is true
      * @param run the elements to insert, in the order they land; must not be empty
-     * @invariant {@code index} satisfies {@link #canInsertElementAt}, so no insertion lands
-     *     between a mid-line key change and its barline, or between a paired grace note and
-     *     its host
      * @effects this run holds the elements of {@code run} from {@code index}, with the neighbor
      *     repairs applied
      */
@@ -676,20 +669,12 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Deletes the elements {@code range} covers and repairs what the removal leaves behind.
-     * <p>
-     * The range is the one {@link StaffElementRun#effectiveRange} widened, so the breath mark
-     * directly after the caller's elements goes with them. Nothing past the widened range goes.
-     * <p>
-     * Deleting several ranges on one run means working from the last to the first: removing an
-     * earlier range shifts the indices of every later one. {@link #deleteRanges} discharges that.
-     * <p>
      * Sweeps no stranded key change and asks nothing. A deletion that moves a key owes a stranding
      * sweep over every line that key reaches, and this line's share of it names the indices it was
      * computed at, so the caller runs it before calling this.
      *
-     * @param effectiveRange the range to delete
-     * @invariant the note in front of the range keeps no glissando into it
+     * @param effectiveRange the range to delete, in the indices this line holds now: a range
+     *     computed before another deletion on this line does not qualify
      * @effects removes the elements {@code effectiveRange} covers, and the glissando into them
      *     from the note in front of the range
      */
