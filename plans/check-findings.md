@@ -11,25 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Promised cases with no test
 
-#### Finding 28 — The syllabic of a syllable is sampled, not enumerated
-
-**Where.** `SyllabicSequenceTest.java:75–120`, against `SyllableEnd.syllabicAfter(previous)`.
-
-**What the test does now.** It checks 9 of the 4 × 5 pairs of "this syllable's end" and "the previous
-syllable's end".
-
-**What is wrong.** Missing pairs include a melisma syllable that ends a word ("hel-" then "lo_"), which
-must be `end`, and a compound join in the middle of a word. If `syllabicAfter` got a word-ending melisma
-wrong, the MusicXML file would hold the wrong `<syllabic>`, and `MusicXmlLyricChainTest` has no such row
-either. The row name "a melisma's syllable is single" can make a reader think a melisma syllable is
-always single.
-
-**What to do.** Derive the rows from `SyllableEnd.values()` × (no previous plus `SyllableEnd.values()`),
-and check the property: the syllable begins its word unless the previous one continued, and it ends or
-continues by `continuesWord`.
-
-Confidence: high.
-
 #### Finding 31 — `RepeatLyricLoadTest` uses one of the three repeat types
 
 **Where.** `RepeatLyricLoadTest`.

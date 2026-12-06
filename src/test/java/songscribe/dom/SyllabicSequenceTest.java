@@ -91,7 +91,7 @@ class SyllabicSequenceTest extends UnitTest {
                 List.of(List.of(syllable("sun", SyllableEnd.CONTINUES_COMPOUND),
                     syllable("rise", SyllableEnd.WORD_END))),
                 List.of(latin(Syllabic.BEGIN), latin(Syllabic.END))),
-            new SyllabicCase("a melisma's syllable is single and its carriers have no syllabic",
+            new SyllabicCase("a melisma on a one-syllable word is single and its carriers have no syllabic",
                 List.of(List.of(syllable("la", SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA),
                     carrier(Lyric.Carrier.Kind.MELISMA_END))),
                 List.of(latin(Syllabic.SINGLE), NO_SYLLABIC, NO_SYLLABIC)),
