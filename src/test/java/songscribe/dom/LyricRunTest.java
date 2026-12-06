@@ -21,10 +21,10 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -115,15 +115,41 @@ class LyricRunTest extends UnitTest {
     }
 
     /**
-     * An {@link InsertionCase} that inserts one element of {@code type}.
+     * One element inserted between the two syllables of a hyphenated word, on one line or at a line
+     * break that the word crosses.
      *
-     * @param type the type of the inserted element
-     * @param row  the case
+     * @param inserted        the inserted element
+     * @param leadingContext  the elements that must stand directly in front of {@code inserted} for
+     *                        the line to admit it, such as the barline a key change stands behind
+     * @param openingNotation the word's first syllable afterwards
      */
-    private record ElementTypeRow(ElementType type, InsertionCase row) {}
+    private record ElementTypeRow(StaffElement inserted, List<StaffElement> leadingContext, String openingNotation) {
 
-    /** One element to insert, with the name its row reports. */
-    private record InsertedElement(String description, Supplier<StaffElement> element) {}
+        ElementType type() {
+            return inserted.getType();
+        }
+
+        /** This row inside one line: the word's two syllables with the leading context between them. */
+        InsertionCase insertionCase() {
+            var elements = new ArrayList<StaffElement>();
+
+            elements.add(syllable(FIRST_SYLLABLE, SyllableEnd.CONTINUES));
+            elements.addAll(leadingContext);
+            elements.add(syllable(LAST_SYLLABLE, SyllableEnd.WORD_END));
+
+            var expected = new ArrayList<String>();
+
+            expected.add(openingNotation);
+            expected.addAll(Collections.nCopies(leadingContext.size() + 1, ""));
+            expected.add(LAST_SYLLABLE);
+
+            return new InsertionCase(
+                type() + " inserted inside a hyphenated word",
+                elements,
+                insertingAt(INSERTION_INDEX + leadingContext.size(), List.of(inserted)),
+                expected);
+        }
+    }
 
     /**
      * The types whose rows are missing from {@link #elementTypeRows()}: a final double barline may
@@ -159,7 +185,7 @@ class LyricRunTest extends UnitTest {
 
     static Stream<InsertionCase> insertionCases() {
         return Stream.of(
-            elementTypeRows().map(ElementTypeRow::row),
+            elementTypeRows().map(ElementTypeRow::insertionCase),
             melismaRows(),
             distantNeighborRows(),
             insertedRunRows(),
@@ -170,52 +196,39 @@ class LyricRunTest extends UnitTest {
 
     private static Stream<ElementTypeRow> elementTypeRows() {
         return Stream.of(
-            typeRow(semibreve(), List.of("hal", "", "le")),
-            typeRow(minim(), List.of("hal", "", "le")),
-            typeRow(crotchet(), List.of("hal", "", "le")),
-            typeRow(quaver(), List.of("hal", "", "le")),
-            typeRow(semiquaver(), List.of("hal", "", "le")),
-            typeRow(demiSemiquaver(), List.of("hal", "", "le")),
-            typeRow(graceQuaver(), List.of("hal", "", "le")),
-            typeRow(repeatLeft(), List.of("hal", "", "le")),
-            typeRow(repeatRight(), List.of("hal", "", "le")),
-            typeRow(repeatLeftRight(), List.of("hal", "", "le")),
-            typeRow(semibreveRest(), List.of("hal-", "", "le")),
-            typeRow(minimRest(), List.of("hal-", "", "le")),
-            typeRow(crotchetRest(), List.of("hal-", "", "le")),
-            typeRow(quaverRest(), List.of("hal-", "", "le")),
-            typeRow(semiquaverRest(), List.of("hal-", "", "le")),
-            typeRow(demiSemiquaverRest(), List.of("hal-", "", "le")),
-            typeRow(breathMark(), List.of("hal-", "", "le")),
-            typeRow(singleBarline(), List.of("hal-", "", "le")),
-            typeRow(doubleBarline(), List.of("hal-", "", "le")),
-            typeRow(keyChange(Key.TWO_SHARPS), List.of("hal-", "", "", "le"), singleBarline())
+            typeRow(semibreve(), OPENING_BROKEN),
+            typeRow(minim(), OPENING_BROKEN),
+            typeRow(crotchet(), OPENING_BROKEN),
+            typeRow(quaver(), OPENING_BROKEN),
+            typeRow(semiquaver(), OPENING_BROKEN),
+            typeRow(demiSemiquaver(), OPENING_BROKEN),
+            typeRow(graceQuaver(), OPENING_BROKEN),
+            typeRow(repeatLeft(), OPENING_BROKEN),
+            typeRow(repeatRight(), OPENING_BROKEN),
+            typeRow(repeatLeftRight(), OPENING_BROKEN),
+            typeRow(semibreveRest(), OPENING_CONTINUING),
+            typeRow(minimRest(), OPENING_CONTINUING),
+            typeRow(crotchetRest(), OPENING_CONTINUING),
+            typeRow(quaverRest(), OPENING_CONTINUING),
+            typeRow(semiquaverRest(), OPENING_CONTINUING),
+            typeRow(demiSemiquaverRest(), OPENING_CONTINUING),
+            typeRow(breathMark(), OPENING_CONTINUING),
+            typeRow(singleBarline(), OPENING_CONTINUING),
+            typeRow(doubleBarline(), OPENING_CONTINUING),
+            typeRow(keyChange(Key.TWO_SHARPS), OPENING_CONTINUING, singleBarline())
         );
     }
 
     /**
-     * @param inserted       the element inserted between the word's two syllables
-     * @param expected       the line afterwards
-     * @param leadingContext the elements that must stand in front of {@code inserted} for the line to
-     *                       admit it, such as the barline a key change stands behind
+     * @param inserted        the element inserted between the word's two syllables
+     * @param openingNotation the word's first syllable afterwards
+     * @param leadingContext  the elements that must stand directly in front of {@code inserted} for
+     *                        the line to admit it
      */
     private static ElementTypeRow typeRow(
-        StaffElement inserted, List<String> expected, StaffElement... leadingContext
+        StaffElement inserted, String openingNotation, StaffElement... leadingContext
     ) {
-        var context = List.of(leadingContext);
-        var elements = new ArrayList<StaffElement>();
-
-        elements.add(syllable(FIRST_SYLLABLE, SyllableEnd.CONTINUES));
-        elements.addAll(context);
-        elements.add(syllable(LAST_SYLLABLE, SyllableEnd.WORD_END));
-
-        var type = inserted.getType();
-
-        return new ElementTypeRow(type, new InsertionCase(
-            type + " inserted inside a hyphenated word",
-            elements,
-            insertingAt(INSERTION_INDEX + context.size(), List.of(inserted)),
-            expected));
+        return new ElementTypeRow(inserted, List.of(leadingContext), openingNotation);
     }
 
     private static Stream<InsertionCase> melismaRows() {
@@ -309,76 +322,94 @@ class LyricRunTest extends UnitTest {
         return (song, line) -> song.withModification(() -> line.insertRun(index, run));
     }
 
-    static Stream<InsertedElement> transparentElements() {
-        return Stream.of(
-            new InsertedElement("a rest bears a carrier but never a syllable", StaffElementFactory::crotchetRest),
-            new InsertedElement("a barline", StaffElementFactory::singleBarline),
-            new InsertedElement("a breath mark", StaffElementFactory::breathMark),
-            new InsertedElement("a key change", () -> keyChange(Key.NO_ACCIDENTALS))
-        );
-    }
-
-    static Stream<InsertedElement> interruptingElements() {
-        return Stream.of(
-            new InsertedElement("a note is a syllable slot arriving empty", StaffElementFactory::crotchet),
-            new InsertedElement("a grace note is one too", StaffElementFactory::graceQuaver),
-            new InsertedElement("a repeat ends a section, so nothing runs through it",
-                StaffElementFactory::repeatLeft)
-        );
-    }
-
     /** The gap at a line break that an insertion lands in. */
     private enum LineBreakGap {
         END_OF_FIRST_LINE {
             @Override
-            void insert(Song song, StaffElement element) {
+            List<List<StaffElement>> lines(
+                StaffElement opening, List<StaffElement> leadingContext, StaffElement closing
+            ) {
+                return List.of(joined(List.of(opening), leadingContext), List.of(closing));
+            }
+
+            @Override
+            void insert(Song song, int leadingContextSize, StaffElement element) {
                 var line = song.getLine(FIRST_LINE);
                 line.insertRun(line.elementCount(), List.of(element));
             }
 
             @Override
-            int closingIndexAfterInsertion() {
+            int closingIndexBeforeInsertion(int leadingContextSize) {
+                return 0;
+            }
+
+            @Override
+            int closingIndexAfterInsertion(int leadingContextSize) {
                 return 0;
             }
         },
         START_OF_SECOND_LINE {
             @Override
-            void insert(Song song, StaffElement element) {
-                song.getLine(SECOND_LINE).insertRun(0, List.of(element));
+            List<List<StaffElement>> lines(
+                StaffElement opening, List<StaffElement> leadingContext, StaffElement closing
+            ) {
+                return List.of(List.of(opening), joined(leadingContext, List.of(closing)));
             }
 
             @Override
-            int closingIndexAfterInsertion() {
-                return 1;
+            void insert(Song song, int leadingContextSize, StaffElement element) {
+                song.getLine(SECOND_LINE).insertRun(leadingContextSize, List.of(element));
+            }
+
+            @Override
+            int closingIndexBeforeInsertion(int leadingContextSize) {
+                return leadingContextSize;
+            }
+
+            @Override
+            int closingIndexAfterInsertion(int leadingContextSize) {
+                return leadingContextSize + 1;
             }
         };
 
-        abstract void insert(Song song, StaffElement element);
+        /**
+         * The two lines of a song that a word crosses from {@code opening} to {@code closing}, with
+         * {@code leadingContext} standing at this gap.
+         */
+        abstract List<List<StaffElement>> lines(
+            StaffElement opening, List<StaffElement> leadingContext, StaffElement closing);
+
+        /** Inserts {@code element} at this gap, directly behind a leading context of the given size. */
+        abstract void insert(Song song, int leadingContextSize, StaffElement element);
+
+        /** Where the second line's syllable stands before the element is in. */
+        abstract int closingIndexBeforeInsertion(int leadingContextSize);
 
         /** Where the second line's syllable stands once the element is in. */
-        abstract int closingIndexAfterInsertion();
+        abstract int closingIndexAfterInsertion(int leadingContextSize);
+
+        private static List<StaffElement> joined(List<StaffElement> first, List<StaffElement> second) {
+            return Stream.concat(first.stream(), second.stream()).toList();
+        }
     }
 
     /**
-     * One element inserted at a line break that a word crosses, and what the word's first syllable
-     * then reads as.
+     * One row of {@link #elementTypeRows()} inserted at a line break that the word crosses.
      *
-     * @param gap             where the element lands
-     * @param element         the element
-     * @param openingNotation the first line's syllable afterwards
+     * @param gap where the element lands
+     * @param row the element, and what the word's first syllable then reads as
      */
-    private record LineBreakInsertion(LineBreakGap gap, InsertedElement element, String openingNotation) {
+    private record LineBreakInsertion(LineBreakGap gap, ElementTypeRow row) {
 
         @Override
         public String toString() {
-            return element.description() + ", at the " + gap;
+            return row.type() + " inserted at the " + gap;
         }
     }
 
     static Stream<LineBreakInsertion> lineBreakInsertions() {
-        return Stream.of(LineBreakGap.values()).flatMap(gap -> Stream.concat(
-            interruptingElements().map(element -> new LineBreakInsertion(gap, element, OPENING_BROKEN)),
-            transparentElements().map(element -> new LineBreakInsertion(gap, element, OPENING_CONTINUING))));
+        return Stream.of(LineBreakGap.values())
+            .flatMap(gap -> elementTypeRows().map(row -> new LineBreakInsertion(gap, row)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -386,15 +417,18 @@ class LyricRunTest extends UnitTest {
     void testAnInsertionAtALineBreakBreaksAWordCrossingItAsWithinALineAndUndoRestoresTheWord(
         LineBreakInsertion testCase
     ) {
-        var song = songOfLines(List.of(List.of(syllable(FIRST_SYLLABLE, SyllableEnd.CONTINUES)),
-            List.of(syllable(LAST_SYLLABLE, SyllableEnd.WORD_END))));
+        var gap = testCase.gap();
+        var row = testCase.row();
+        var leadingContextSize = row.leadingContext().size();
+        var song = songOfLines(gap.lines(syllable(FIRST_SYLLABLE, SyllableEnd.CONTINUES), row.leadingContext(),
+            syllable(LAST_SYLLABLE, SyllableEnd.WORD_END)));
         var recorder = new BatchRecorder();
 
         try {
-            song.withModification(() -> testCase.gap().insert(song, testCase.element().element().get()));
+            song.withModification(() -> gap.insert(song, leadingContextSize, row.inserted()));
 
-            assertThat(notation(song.getLine(FIRST_LINE)).getFirst()).isEqualTo(testCase.openingNotation());
-            assertThat(notation(song.getLine(SECOND_LINE)).get(testCase.gap().closingIndexAfterInsertion()))
+            assertThat(notation(song.getLine(FIRST_LINE)).getFirst()).isEqualTo(row.openingNotation());
+            assertThat(notation(song.getLine(SECOND_LINE)).get(gap.closingIndexAfterInsertion(leadingContextSize)))
                 .isEqualTo(LAST_SYLLABLE);
 
             MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
@@ -402,7 +436,7 @@ class LyricRunTest extends UnitTest {
             assertThat(notation(song.getLine(FIRST_LINE)).getFirst())
                 .as("undo reopens the word")
                 .isEqualTo(OPENING_CONTINUING);
-            assertThat(notation(song.getLine(SECOND_LINE)).getFirst())
+            assertThat(notation(song.getLine(SECOND_LINE)).get(gap.closingIndexBeforeInsertion(leadingContextSize)))
                 .as("and closes it on the next line")
                 .isEqualTo(LAST_SYLLABLE);
         } finally {
