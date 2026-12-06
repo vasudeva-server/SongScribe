@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -60,19 +61,37 @@ class RepeatLyricLoadTest extends UnitTest {
         }
     }
 
+    private static final List<Supplier<BarElement>> REPEATS = List.of(
+        StaffElementFactory::repeatLeft, StaffElementFactory::repeatRight, StaffElementFactory::repeatLeftRight);
+
     private static Stream<LoadCase> loadCases() {
+        return REPEATS.stream().flatMap(RepeatLyricLoadTest::loadCasesAt);
+    }
+
+    private static Stream<LoadCase> loadCasesAt(Supplier<BarElement> repeat) {
+        var type = repeat.get().getType();
         return Stream.of(
-            new LoadCase("a word that continues across a repeat ends before it",
-                List.of(syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.WORD_END)),
+            new LoadCase("a word that continues across a " + type + " ends before it",
+                List.of(syllable("a", SyllableEnd.CONTINUES), repeat.get(), syllable("b", SyllableEnd.WORD_END)),
                 List.of("a", "", "b", "")),
-            new LoadCase("a melisma that runs across a repeat ends before it",
-                List.of(syllable("a", SyllableEnd.MELISMA), repeatRight(), carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LoadCase("a melisma that runs across a " + type + " ends before it",
+                List.of(syllable("a", SyllableEnd.MELISMA), repeat.get(), carrier(Lyric.Carrier.Kind.MELISMA_END)),
                 List.of("a", "", "", "")),
-            new LoadCase("a word ended on a paired grace note before a repeat sustains a melisma that stops on the host",
+            new LoadCase("a word ended on a paired grace note before a " + type
+                + " sustains a melisma that stops on the host",
                 List.of(
                     pairedGrace(new Lyric.Syllable(text("a"), SyllableEnd.CONTINUES)),
-                    crotchet(), repeatRight(), syllable("b", SyllableEnd.WORD_END)),
+                    crotchet(), repeat.get(), syllable("b", SyllableEnd.WORD_END)),
                 List.of("a_", "|", "", "b", "")));
+    }
+
+    /** Fails when a repeat {@link ElementType} has no entry in {@link #REPEATS}. */
+    @Test
+    void testTheLoadCasesCoverEveryRepeatType() {
+        var expected = Stream.of(ElementType.values()).filter(ElementType::isRepeat).toList();
+
+        assertThat(REPEATS.stream().map(repeat -> repeat.get().getType()))
+            .containsExactlyInAnyOrderElementsOf(expected);
     }
 
     @ParameterizedTest(name = "{0}")

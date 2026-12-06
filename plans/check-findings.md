@@ -11,17 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Promised cases with no test
 
-#### Finding 31 — `RepeatLyricLoadTest` uses one of the three repeat types
-
-**Where.** `RepeatLyricLoadTest`.
-
-**What is wrong.** Both rows use a right repeat. The load rule covers left, right and left-right repeats.
-`LyricRunTest` enumerates all three; this test does not.
-
-**What to do.** Drive the rows from the three repeat types.
-
-Confidence: medium.
-
 #### Finding 32 — `GraceGlissandoLoadPass.run` promises one report entry per line in line order, and every test has one line
 
 **Where.** `GraceGlissandoLoadPassTest.java:76–87` and `GraceGlissandoReadTest`.
