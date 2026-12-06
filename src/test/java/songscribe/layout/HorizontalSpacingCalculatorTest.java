@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.util.List;
 import java.util.OptionalDouble;
 import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
@@ -63,8 +64,12 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     /** Far wider than a notehead and the line rest after it, so its reach decides where the line ends. */
     private static final String LONG_SYLLABLE = "supercalifragilistic";
 
-    /** Narrower than a double flat and a notehead, so the accidental reaches further left. */
-    private static final String SHORT_SYLLABLE = "na";
+    /**
+     * Narrower than a notehead, which the test checks, so it reaches less far left than the note's
+     * ink. The first-note gap is far wider than the syllable's clearance from the header, so the
+     * gap decides where the note goes.
+     */
+    private static final String SHORT_SYLLABLE = "i";
 
     private static final int STAFF_POSITION = 3;
 
@@ -187,35 +192,42 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @MethodSource("firstNoteCases")
     void testTheFirstNoteKeepsTheGapToItsInkAndItsSyllableKeepsItsClearance(FirstNoteCase testCase) {
         var line = lineWithFirstNote(testCase.key(), testCase.accidental(), testCase.syllable());
-        var column = firstColumn(line);
-
+        var columns = new ElementColumnBuilder(LYRIC_RENDER_METRICS).buildColumns(line);
+        var column = columns.getFirst();
         var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(column, line);
         var gapEndXSs = HorizontalSpacingCalculator.calculateFirstInkXSs(line);
         var inkLeftXSs = anchorXSs + column.getLeftExtentSs();
-        // The syllable is centered under the notehead.
-        var syllableLeftXSs = anchorXSs + column.getNoteheadWidthSs() / 2 - column.getSyllableWidthSs() / 2;
-        var syllableLimitXSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line)
-            + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS;
+
+        column.setXSs(anchorXSs);
 
         assertThat(inkLeftXSs)
             .as("the note's ink, its accidental included, keeps the first-note gap")
             .isGreaterThanOrEqualTo(gapEndXSs - TOLERANCE_SS);
 
         if (testCase.syllable() != null) {
-            assertThat(syllableLeftXSs)
+            var headerRightEdgeXSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line);
+            var syllableBox = firstSyllableBox(columns, line, headerRightEdgeXSs);
+            var syllableLimitXSs = headerRightEdgeXSs + StaffHeaderMetrics.FIRST_SYLLABLE_CLEARANCE_SS;
+
+            assertThat(syllableBox.xSs())
                 .as("the syllable keeps its clearance from the header")
                 .isGreaterThanOrEqualTo(syllableLimitXSs - TOLERANCE_SS);
+
+            if (testCase.syllableDecides()) {
+                assertThat(syllableBox.xSs())
+                    .as("a note the syllable moves moves only as far as the syllable needs")
+                    .isCloseTo(syllableLimitXSs, within(TOLERANCE_SS));
+                return;
+            }
+
+            assertThat(syllableBox.widthSs())
+                .as("the fixture reaches the case only if the syllable is narrower than the notehead")
+                .isLessThan(column.getNoteheadWidthSs());
         }
 
-        if (testCase.syllableDecides()) {
-            assertThat(syllableLeftXSs)
-                .as("a note the syllable moves moves only as far as the syllable needs")
-                .isCloseTo(syllableLimitXSs, within(TOLERANCE_SS));
-        } else {
-            assertThat(inkLeftXSs)
-                .as("a note the syllable does not move has exactly the first-note gap before its ink")
-                .isCloseTo(gapEndXSs, within(TOLERANCE_SS));
-        }
+        assertThat(inkLeftXSs)
+            .as("a note the syllable does not move has exactly the first-note gap before its ink")
+            .isCloseTo(gapEndXSs, within(TOLERANCE_SS));
     }
 
     static Stream<String> firstSyllables() {
@@ -255,6 +267,21 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
 
     private static ElementColumn firstColumn(Line line) {
         return new ElementColumnBuilder(LYRIC_RENDER_METRICS).buildColumns(line).getFirst();
+    }
+
+    /** The syllable box of the line's first note, laid out after the first column is placed. */
+    private static LyricBoxLayout firstSyllableBox(List<ElementColumn> columns, Line line, double headerRightEdgeXSs) {
+        var edges = new LyricLayoutBuilder.LineEdges(
+            LyricLayoutBuilder.EnteringMark.NONE, headerRightEdgeXSs, WIDEST_MARGIN_SS);
+        var result = LyricLayoutBuilder.build(columns, Song.Script.LATIN, LYRIC_RENDER_METRICS.layoutWidths(), edges);
+
+        var boxes = result.boxes().get(line.getElement(0));
+
+        if (boxes == null) {
+            throw new IllegalStateException("the line's first note has no syllable box");
+        }
+
+        return boxes.getFirst();
     }
 
     private static double anchorXSs(Line line) {

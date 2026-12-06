@@ -9,45 +9,7 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Test Conformance
 
-### Tests that pass while the code could be broken
-
-#### Finding 22 — "A commit that changes nothing records no undo step" uses one example and can pass with no recording at all
-
-**Where.** `LyricChainTest.testAWriteOfTheLyricAlreadyStoredRecordsNoChange`.
-
-**What the test does now.** It commits one word-final syllable with the same content, and checks that
-every recorded batch is empty.
-
-**What is wrong.** The check is "all batches are empty". It also passes if the recorder records nothing
-at all, for example if it is not attached. The rule also covers an erase on an empty note and an
-unchanged carrier, melisma start or hyphenated syllable, and the test has only one case.
-
-**What to do.** Make a small table of writes that change nothing (a syllable, a carrier, an erase on an
-empty note). Add one first row with a write that does change the lyric, and check that it records a
-batch.
-
-Confidence: high.
-
 ### Tests that assert nothing the contract promises
-
-#### Finding 24 — A spacing test copies the centering arithmetic, and its rows depend on a font
-
-**Where.** `HorizontalSpacingCalculatorTest.java`, about line 196.
-
-**What the test does now.** It computes the left edge of a syllable as
-`anchor + noteheadWidth/2 - syllableWidth/2`.
-
-**What is wrong.** That is the implementation's arithmetic. The contract of `calculateAnchorXSs`
-promises that a first syllable stays `FIRST_SYLLABLE_CLEARANCE_SS` clear of the header, and that the
-first-note gap ends at the leftmost ink. It does not promise that a syllable is centered. A legitimate
-change in alignment that keeps the clearance would fail this test. Also, whether the syllable decides
-the gap in each row depends on the real width of "na" in the AWT sans-serif font. Only a comment
-records that.
-
-**What to do.** Read the position of the syllable from the layout result. Choose syllable widths that
-are clearly wider or narrower than the accidental, so that the font does not decide the row.
-
-Confidence: medium.
 
 #### Finding 25 — The legacy importer test checks the output of a load pass
 
