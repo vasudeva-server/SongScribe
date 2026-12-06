@@ -36,7 +36,8 @@ import songscribe.util.LogUtils;
  *
  * <p>Every note between two syllables of one word holds a carrier of the word's kind, and every
  * note after a melisma's syllable holds a melisma carrier, the last one ending it. A note that can
- * bear a syllable and holds no lyric is outside every word and every melisma.
+ * bear a syllable and holds no lyric is outside every word and every melisma. No word and no
+ * melisma runs across a repeat.
  *
  * <p>On a run that records edits, every method that writes a lyric must be called inside a
  * modification bracket.

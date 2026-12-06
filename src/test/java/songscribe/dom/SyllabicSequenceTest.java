@@ -37,7 +37,6 @@ import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
-import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -99,10 +98,6 @@ class SyllabicSequenceTest extends UnitTest {
             new SyllabicCase("a word across a line break begins on the first line and ends on the next",
                 List.of(List.of(syllable("hel", SyllableEnd.CONTINUES)), List.of(syllable("lo", SyllableEnd.WORD_END))),
                 List.of(latin(Syllabic.BEGIN), latin(Syllabic.END))),
-            new SyllabicCase("a syllable after a repeat is single when it ends its word",
-                List.of(List.of(syllable("a", SyllableEnd.CONTINUES), repeatRight(),
-                    syllable("b", SyllableEnd.WORD_END))),
-                List.of(latin(Syllabic.BEGIN), NO_SYLLABIC, latin(Syllabic.SINGLE))),
             new SyllabicCase("a rest, a barline or a breath mark inside a word leaves it one word",
                 List.of(List.of(syllable("hel", SyllableEnd.CONTINUES), crotchetRest(), singleBarline(), breathMark(),
                     syllable("lo", SyllableEnd.WORD_END))),

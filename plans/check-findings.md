@@ -9,35 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Design findings
 
-### Finding 6 — "No chain crosses a repeat" is guarded in four places, and the tests build a state the song never holds
-
-**Where.** The rule is made true by the load pass (`endChainsAtRepeats`), the edit repairs and
-paste. It is then checked again in `LyricChain` walks (`AtRepeat`), `SyllabicSequence` and
-`MissingLyricCheck`. The tests for those checks: `SyllabicSequenceTest.java:102–105` and
-`MissingLyricCheckTest.java:152–172`.
-
-**What the code does now.** Each consumer stops its own walk at a repeat. Each test of that stop
-builds a song where a word or melisma runs into a repeat, which the load and the edits never
-produce.
-
-**What is wrong.** Either the song holds the rule, and the consumer checks and their tests guard
-against nothing; or some path can produce such a chain, and then the rule needs one statement in
-one place that can be checked.
-
-**What I found.** Every load goes through `SongLoad.run`, which runs `PlacedLoad.repair` and so
-`endChainsAtRepeats`. Insertion, deletion, paste and line deletion settle the chains, and a
-replacement in place ends the chains at a new repeat (`LyricRun.repairChainsAfterReplacement`). So
-every path into the song holds the rule.
-
-**Corrected design.** State the rule once as an invariant of the song's lyric chains,
-remove the repeat checks from `SyllabicSequence` and `MissingLyricCheck`, and delete
-the two tests (Finding 23). `LyricChain` keeps `AtRepeat`, because its walks must stop where a
-chain ends.
-
-**Decided (approved):** state the rule once.
-
-Confidence: medium that no other path puts a chain across a repeat.
-
 ### Finding 7 — A `Lyric` holds its script, which the element also holds as the map key
 
 **Where.** `dom/Lyric.java` (`script()` on the interface and both records),
@@ -314,19 +285,6 @@ batch.
 Confidence: high.
 
 ### Tests that assert nothing the contract promises
-
-#### Finding 23 — Two tests check a chain that runs into a repeat, which the song never holds
-
-**Where.** `SyllabicSequenceTest.java:102–105` ("a syllable after a repeat is single"),
-`MissingLyricCheckTest.java:152–172` (a word and a melisma that stop at a repeat).
-
-**What is wrong.** Each builds a word or melisma that runs into a repeat. The load, the edits and paste
-never produce that. `SyllabicSequence`'s contract says nothing about repeats. Nothing breaks today, but
-each test keeps a check alive that guards against nothing.
-
-**Decided: follows the approved Finding 6.** Delete the two tests with the checks.
-
-Confidence: medium.
 
 #### Finding 24 — A spacing test copies the centering arithmetic, and its rows depend on a font
 

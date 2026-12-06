@@ -30,18 +30,12 @@ public final class SyllabicSequence {
     private final EnumMap<Song.Script, SyllableEnd> lastEnd = new EnumMap<>(Song.Script.class);
 
     /**
-     * Called once for every element of every line, in order, repeats included.
+     * Called once for every element of every line, in order.
      *
      * @return the syllabic of each syllable on {@code element}, keyed by script
      */
     public Map<Song.Script, Syllabic> advance(StaffElement element) {
         var syllabics = new EnumMap<Song.Script, Syllabic>(Song.Script.class);
-
-        // A word does not run across a repeat.
-        if (!element.getType().bearsLyricChain()) {
-            lastEnd.clear();
-            return syllabics;
-        }
 
         // A carrier changes nothing: the syllable before it already says whether its word goes on.
         for (var lyric : element.getLyrics()) {
