@@ -11,20 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Promised cases with no test
 
-#### Finding 33 — The MusicXML round trip never carries a word or melisma through a rest, barline or breath mark, and the "loads clean after save" test covers one repair
-
-**Where.** `MusicXmlLyricChainTest`, including the test at lines 131–141.
-
-**What is wrong.** No row puts a non-syllable element inside a word or melisma, so the write-and-read of a
-melisma through a rest is not checked. The "a repaired song loads clean after a save" test covers only the
-melisma-on-grace repair. If the repeat repair or the glissando repair were reported again after a save,
-nothing would show it.
-
-**What to do.** Add a row with a rest inside a melisma and a barline inside a word. Make the "loads clean"
-test cover each load repair.
-
-Confidence: medium.
-
 #### Finding 34 — `MissingLyricCheckTest` has no paired grace note without a syllable
 
 **Where.** `MissingLyricCheckTest`.

@@ -32,26 +32,34 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.Lyric;
-import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.melismaStoppingOnAPairedGraceNote;
 import static songscribe.dom.LyricNotes.notation;
+import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.ReportedChanges.linesReportedUnder;
-import static songscribe.dom.SongFactory.loadSong;
+import static songscribe.dom.SongFactory.loadSongOfLines;
 import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.StaffElementFactory.breathMark;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
+import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
- * A word and a melisma, in each form a syllable and a carrier can store, read back as written, and
- * a song repaired on load that loads clean after a save. The lyrics are compared in the notation of
- * {@code LyricNotes.notation}.
+ * A word and a melisma, in each form a syllable and a carrier can store and through a rest, a
+ * breath mark and a single barline, read back as written. A song that one repair of
+ * {@code PlacedLoad.repair} changed and reported loads clean after a save, for each repair that
+ * stage reports. The lyrics are compared in the notation of {@code LyricNotes.notation}.
  */
 class MusicXmlLyricChainTest extends UnitTest {
 
@@ -59,9 +67,10 @@ class MusicXmlLyricChainTest extends UnitTest {
      * A song whose lyrics a write and a read must leave as they were.
      *
      * @param description the case, as the test's display name
-     * @param lines       the song's lines, each holding the notes that open and close the chain
+     * @param lines       the song's lines, each holding the elements that open, continue and close
+     *                    the chain
      */
-    private record ChainCase(String description, List<List<NoteElement>> lines) {
+    private record ChainCase(String description, List<List<StaffElement>> lines) {
 
         @Override
         public String toString() {
@@ -90,7 +99,16 @@ class MusicXmlLyricChainTest extends UnitTest {
             new ChainCase("a carrier inside a compound word, on the line after its syllable",
                 List.of(
                     List.of(syllable("sun", SyllableEnd.CONTINUES_COMPOUND)),
-                    List.of(carrier(Lyric.Carrier.Kind.COMPOUND), syllable("rise", SyllableEnd.WORD_END))))
+                    List.of(carrier(Lyric.Carrier.Kind.COMPOUND), syllable("rise", SyllableEnd.WORD_END)))),
+            new ChainCase("a melisma through a rest",
+                List.of(List.of(syllable("la", SyllableEnd.MELISMA), crotchetRest(),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END)))),
+            new ChainCase("a melisma through a breath mark",
+                List.of(List.of(syllable("la", SyllableEnd.MELISMA), breathMark(),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END)))),
+            new ChainCase("a hyphenated word through a barline",
+                List.of(List.of(syllable("hel", SyllableEnd.CONTINUES), singleBarline(),
+                    syllable("lo", SyllableEnd.WORD_END))))
         );
     }
 
@@ -135,15 +153,62 @@ class MusicXmlLyricChainTest extends UnitTest {
         assertThat(carrierEnds).containsExactlyInAnyOrder(Lyric.Carrier.Kind.values());
     }
 
-    @Test
-    void testASongRepairedOnLoadLoadsCleanAfterASave() throws Exception {
-        var loaded = loadSong(line -> melismaStoppingOnAPairedGraceNote().forEach(line::append));
-        assertThat(linesReportedUnder(loaded.report(), ChangeHeading.MELISMAS_SHORTENED))
+    /**
+     * A song that one reported load repair changes on its first load.
+     *
+     * @param description the case, as the test's display name
+     * @param lines       the song's lines, as a reader leaves them
+     * @param heading     the heading the repair reports under
+     */
+    private record RepairCase(String description, List<List<StaffElement>> lines, ChangeHeading heading) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** One row for each repair of {@code PlacedLoad.repair} that reports what it changed. */
+    static Stream<RepairCase> repairCases() {
+        return Stream.of(
+            new RepairCase("a glissando from a grace note that ends its line",
+                List.of(List.of(crotchet(), pairedGrace(null)), List.of(crotchet())),
+                ChangeHeading.GLISSANDOS_REMOVED),
+            new RepairCase("a final barline that is not the song's last element",
+                List.of(List.of(crotchet(), finalDoubleBarline()), List.of(crotchet())),
+                ChangeHeading.FINAL_BARLINES_REMOVED),
+            new RepairCase("a word that continues across a repeat",
+                List.of(List.of(syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.WORD_END))),
+                ChangeHeading.LYRIC_CHAINS_ENDED),
+            new RepairCase("a word that continues past the song's end",
+                List.of(List.of(syllable("a", SyllableEnd.CONTINUES))),
+                ChangeHeading.WORDS_ENDED),
+            new RepairCase("a melisma that runs past the song's end",
+                List.of(List.of(syllable("a", SyllableEnd.MELISMA))),
+                ChangeHeading.MELISMAS_ENDED),
+            new RepairCase("a melisma that stops on a paired grace note",
+                List.of(melismaStoppingOnAPairedGraceNote()),
+                ChangeHeading.MELISMAS_SHORTENED),
+            new RepairCase("a breath mark after a breath mark",
+                List.of(List.of(crotchet(), breathMark(), breathMark(), crotchet())),
+                ChangeHeading.BREATH_MARKS_REMOVED),
+            new RepairCase("a barline that stands first in the song",
+                List.of(List.of(singleBarline(), crotchet())),
+                ChangeHeading.LEADING_BARS_REMOVED)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("repairCases")
+    void testASongRepairedOnLoadLoadsCleanAndUnchangedAfterASave(RepairCase testCase) throws Exception {
+        var loaded = loadSongOfLines(testCase.lines());
+        assertThat(linesReportedUnder(loaded.report(), testCase.heading()))
             .as("the fixture is repaired on its first load")
             .isNotEmpty();
 
         var reloaded = parseResult(writeToString(loaded.song()));
 
-        assertThat(linesReportedUnder(reloaded.report(), ChangeHeading.MELISMAS_SHORTENED)).isEmpty();
+        assertThat(reloaded.report().changes()).isEmpty();
+        assertThat(notation(reloaded.song())).isEqualTo(notation(loaded.song()));
     }
 }

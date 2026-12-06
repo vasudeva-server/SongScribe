@@ -210,11 +210,13 @@ public final class SongFactory {
      * @return the song
      */
     public static Song songOfLines(List<? extends List<? extends StaffElement>> lines) {
-        var builders = lines.stream()
-                            .map(elements -> (LineBuilder) line -> elements.forEach(line::append))
-                            .toArray(LineBuilder[]::new);
+        return buildSong(buildersOf(lines));
+    }
 
-        return buildSong(builders);
+    private static LineBuilder[] buildersOf(List<? extends List<? extends StaffElement>> lines) {
+        return lines.stream()
+                    .map(elements -> (LineBuilder) line -> elements.forEach(line::append))
+                    .toArray(LineBuilder[]::new);
     }
 
     /** Reads one token of a compact notation into the element it stands for. */
@@ -271,6 +273,19 @@ public final class SongFactory {
     public static SongLoad.LoadedSong<LoadBuild> loadSong(LineBuilder... builders)
         throws StrandedKeyChangeException {
         return loadSongWithMarks(song -> noMarks(), builders);
+    }
+
+    /**
+     * Loads the song {@link #songOfLines(List)} would build, through {@link SongLoad#run}, with no
+     * pending marks.
+     *
+     * @param lines the elements of each line, in song order
+     * @return the loaded song, its report, and the build
+     * @throws StrandedKeyChangeException when a line holds a key change that restates the key in effect
+     */
+    public static SongLoad.LoadedSong<LoadBuild> loadSongOfLines(List<? extends List<? extends StaffElement>> lines)
+        throws StrandedKeyChangeException {
+        return loadSong(buildersOf(lines));
     }
 
     /**
