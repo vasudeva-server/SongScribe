@@ -11,18 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Tests that assert nothing the contract promises
 
-#### Finding 26 — The Jatra Pathe fixture is a second copy of an example file
-
-**Where.** `src/test/resources/fixtures/jatra-pathe.mssw`.
-
-**What is wrong.** It is byte-for-byte the same as `examples/Jatra Pathe.mssw`, and the test Javadoc
-names the example file as the corpus. The two copies can drift. The expected tokens come from the
-pre-2.0 program, so the test is a valid corpus test.
-
-**What to do.** Load the example file, or keep only the fixture and name it in the Javadoc.
-
-Confidence: high.
-
 #### Finding 27 — The e2e test repeats the unit cases of where each key lands
 
 **Where.** `LyricEditorAcrossLineBreakTest.java:70–114`.
