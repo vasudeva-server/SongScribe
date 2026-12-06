@@ -11,9 +11,8 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Finding 2 — Layout reads the entering hyphen from the model, while the extender comes down the layout chain
 
-**Where.** `layout/LayoutEngine.java`, in `enteringMark`. Also `LyricChain.wordContinuesInto`,
-`ui/component/score/StaffPanel.java` in `layOutLines`, `PlaybackController.linesReached` and
-`LineInvariants.leadingContinuationColor`.
+**Where.** `layout/LayoutEngine.java`, in `enteringMark`. Also `LyricChain.wordContinuesInto` and
+`ui/component/score/StaffPanel.java` in `layOutLines`.
 
 **What the code does now.** A line draws a mark in front of its first syllable when a chain enters
 it from an earlier line. The two kinds of mark come from two different places:
@@ -22,9 +21,10 @@ it from an earlier line. The two kinds of mark come from two different places:
   `hasTrailingLyricContinuation`. `StaffPanel.layOutLines` passes it to the next line as
   `hasLeadingLyricContinuation`, and the next line lays out again when it changes.
 - **An entering hyphen.** `enteringMark` reads it from the model during layout. It calls
-  `LyricChain.wordContinuesInto` at the line's first note that can bear a syllable. That call walks
-  back across the earlier lines to the last lyric, and, when the note is empty, forward to the next
-  syllable (`hasSyllableAfter`).
+  `LyricChain.wordContinuesInto` at the line's first note that can bear a syllable. When that note
+  holds a word carrier, the answer is yes. When it holds a syllable, the call walks back across the
+  earlier lines, over word carriers and elements that cannot bear a syllable, to the syllable
+  before it. An empty note, a melisma carrier or a repeat ends the walk.
 
 After an edit that changes the entering hyphen, the next line lays out again, so the drawing is
 correct.
@@ -34,29 +34,24 @@ because the layout chain carries it. The hyphen is correct only while every edit
 also writes the next line, so that the invalidation rule in `ScoreViewController.songDidChange`
 reaches that line. Nothing in layout depends on that rule for the extender.
 
-The model read also costs time. Each walk is bounded only by a repeat or the start or end of the
-song. In a script with few or no lyrics, every line that lays out walks across every earlier
-element. `PlaybackController.linesReached` calls `coveringLyricSpan` once per script for each
-played note, and `LineInvariants.leadingContinuationColor` calls it each time it paints a line.
-Both walk back to the last syllable in the same way.
-
 **Corrected design.** Give the hyphen the extender's route:
 
 - Replace the boolean `hasLeadingLyricContinuation` with the `EnteringMark` value (extender, hyphen
-  or none). `LyricLayoutBuilder.Result` of the line before produces it.
+  or none). `LyricLayoutBuilder.Result` of the line before produces it: a hyphen that runs off the
+  end of that line gives `EnteringMark.HYPHEN`.
 - `StaffPanel.layOutLines` passes it down, and `LineComponent` lays the line out again when it
   changes, as it does for the boolean today.
-- `enteringMark` and its model read go away from layout.
+- `enteringMark` and its model read go away from layout, and `wordContinuesInto` loses its only
+  caller.
 
-Only the line before knows the hyphen case where the next line's first note holds the word's next
-syllable: no carrier is on that line, and `EnteringMark.HYPHEN` still draws one hyphen cell in front
-of that syllable. A word that passes over an empty first note needs the forward check
-(`hasSyllableAfter`) unless every continuing syllable reaches a later syllable before a repeat.
-Confirm that invariant before the forward check is removed. This change does not remove the walks in
-`linesReached` and `leadingContinuationColor`, which read spans and not the entering mark.
+Every note between two syllables of a word holds a word carrier, so a word that leaves a line always
+reaches a carrier or its next syllable on the next note that can bear a syllable. The hyphen that
+runs off the line before therefore tells the next line all it needs: draw from the notehead of a
+first note that holds a carrier, or one hyphen cell in front of a first note that holds the
+syllable.
 
-Confidence: high for the two routes and the unbounded walks, which I confirmed in the code. The
-redraw after an edit is confirmed in the app. I did not measure the cost of the walks.
+Confidence: high for the two routes, which I confirmed in the code. The redraw after an edit is
+confirmed in the app.
 
 ### Finding 4 — The melisma of a paired grace note is stored, and every slide removal must re-sync it by hand
 
@@ -423,8 +418,7 @@ Confidence: medium. I did not check what the Edit menu shows for an unnamed step
   line boundary. A walk through the whole song, as in `MissingLyricCheck`, costs a number of steps
   near the square of the line count.
 
-Nothing breaks. The costs are small at today's song sizes. The walk back in Finding 2 is the cost that
-matters, and the fix there removes it from layout.
+Nothing breaks. The costs are small at today's song sizes.
 
 **What to do.** Return a read-only view from `getLyrics()` and `lyricScripts()`. Give `LyricPosition`
 the line index when it crosses a line, so that it does not scan.
