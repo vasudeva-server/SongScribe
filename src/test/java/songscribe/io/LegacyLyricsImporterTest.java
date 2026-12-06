@@ -148,7 +148,7 @@ class LegacyLyricsImporterTest extends UnitTest {
     }
 
     @Test
-    void testASyllableOnTheNoteAfterAPairedGraceNoteIsDroppedAndReported() throws StrandedKeyChangeException {
+    void testASyllableOnTheHostOfAPairedGraceNoteIsReportedAsDroppedOnItsLine() throws StrandedKeyChangeException {
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song, line -> {
                 line.append(pairedGrace(null));
@@ -163,12 +163,7 @@ class LegacyLyricsImporterTest extends UnitTest {
             return new LoadBuild(noMarks());
         });
 
-        // The load, not the importer, carries a word-final grace syllable over its host and adds
-        // the song's terminal barline.
-        assertThat(notation(loaded.song())).containsExactly(List.of("a_", "|", "c", ""));
-        assertThat(loaded.report().changes())
-            .extracting(ReportedChange::heading)
-            .containsExactly(ChangeHeading.LYRICS_REMOVED);
+        assertThat(loaded.report().changes()).containsExactly(syllableEntry(FIRST_LINE));
     }
 
     private record DanglingWordCase(

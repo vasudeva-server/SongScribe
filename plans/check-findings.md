@@ -11,21 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Tests that assert nothing the contract promises
 
-#### Finding 25 — The legacy importer test checks the output of a load pass
-
-**Where.** `LegacyLyricsImporterTest.java:141–163`.
-
-**What the test does now.** It runs the importer through a full load and checks the lyrics `a_ | c ""`.
-
-**What is wrong.** The `a_ |` comes from the grace-note load pass, not from the importer. The
-importer's contract about this case says only that it reports a dropped syllable on the line of
-the syllable. A comment in the test says the same.
-
-**What to do.** Check only the report entry here. The lyric result belongs in the load tests, where
-`PairedGraceMelismaLoadTest` already covers it.
-
-Confidence: medium.
-
 #### Finding 26 — The Jatra Pathe fixture is a second copy of an example file
 
 **Where.** `src/test/resources/fixtures/jatra-pathe.mssw`.
