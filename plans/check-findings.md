@@ -11,24 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Tests that pass while the code could be broken
 
-#### Finding 20 — The line-break insertion test samples 7 of the 19 element types
-
-**Where.** `LyricRunTest.java:288–358`, the test that inserts an element at a line break that a word
-crosses, then undoes it.
-
-**What the test does now.** It builds its rows from two hand-written lists: three element types that
-interrupt a chain and four that do not.
-
-**What is wrong.** The rule is "an insertion at a line break acts as it does inside a line", for every
-element type. The test beside it, inside a line, checks its table against `ElementType.values()`. This
-one does not. If a new type is added, or `interruptsLyricChain` changes for one of the 12 types it
-skips, this test stays green.
-
-**What to do.** Reuse the rows of `elementTypeRows()`, run each at both sides of the line break, and
-keep the check that ties the table to the enum.
-
-Confidence: high.
-
 #### Finding 22 — "A commit that changes nothing records no undo step" uses one example and can pass with no recording at all
 
 **Where.** `LyricChainTest.testAWriteOfTheLyricAlreadyStoredRecordsNoChange`.

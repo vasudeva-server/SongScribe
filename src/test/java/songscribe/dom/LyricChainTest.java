@@ -380,16 +380,73 @@ class LyricChainTest extends UnitTest {
         assertThat(notation(song)).isEqualTo(before);
     }
 
-    @Test
-    void testAWriteOfTheLyricAlreadyStoredRecordsNoChange() {
-        var song = songOfLines(List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))));
-        var chain = song.getLine(0).lyricChain(Song.Script.LATIN);
+    /**
+     * An edit that {@link LyricChain#commit} makes and that leaves the lyric as it was.
+     *
+     * @param description the case, as the test's display name
+     * @param lines       the song's lines, in order
+     * @param at          the element edited
+     * @param edit        the edit
+     */
+    private record NoChangeCase(String description, List<List<StaffElement>> lines, SongPlace at, LyricEdit edit) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** The text of a syllable that no {@link #noChangeCases()} row stores. */
+    private static final String CHANGED_SYLLABLE = "zo";
+
+    private static List<StaffElement> wordWithCarrier() {
+        return List.of(
+            syllable("hal", SyllableEnd.CONTINUES),
+            carrier(Lyric.Carrier.Kind.HYPHEN),
+            syllable("lu", SyllableEnd.WORD_END));
+    }
+
+    static Stream<NoChangeCase> noChangeCases() {
+        return Stream.of(
+            new NoChangeCase("a word-final syllable written over the same syllable",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END))), FIRST_NOTE, wordFinal(SYLLABLE)),
+            new NoChangeCase("a hyphenated syllable written over the same syllable",
+                List.of(wordWithCarrier()), FIRST_NOTE,
+                new LyricEdit.Write(LyricWrite.syllable("hal", SyllableEnd.CONTINUES))),
+            new NoChangeCase("a melisma's syllable written over the same syllable",
+                List.of(fourNoteMelisma()), FIRST_NOTE, new LyricEdit.Write(new LyricWrite.Store(MELISMA_START))),
+            new NoChangeCase("a word's carrier written over the same carrier",
+                List.of(wordWithCarrier()), SECOND_NOTE,
+                new LyricEdit.Write(new LyricWrite.Store(new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN)))),
+            new NoChangeCase("an erase on an empty note",
+                List.of(List.of(crotchet())), FIRST_NOTE, ERASE),
+            new NoChangeCase("a word continued onto a note that holds the word's carrier",
+                List.of(wordWithCarrier()), SECOND_NOTE, CONTINUE_WORD)
+        );
+    }
+
+    /**
+     * After the edit, the test writes a different syllable on the same element and checks that the
+     * recorder records it. Without that check, a recorder that records nothing passes the test.
+     */
+    @ParameterizedTest(name = "{0} records no change")
+    @MethodSource("noChangeCases")
+    void testAnEditThatLeavesTheLyricAsItWasRecordsNoChange(NoChangeCase testCase) {
+        var song = songOfLines(testCase.lines());
+        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Song.Script.LATIN);
+        var index = testCase.at().elementIndex();
         var recorder = new BatchReplay.BatchRecorder();
 
         try {
-            song.withModification(() -> chain.commit(0, wordFinal(SYLLABLE)));
+            song.withModification(() -> chain.commit(index, testCase.edit()));
 
             assertThat(recorder.batches()).allMatch(List::isEmpty);
+
+            song.withModification(() -> chain.commit(index, wordFinal(CHANGED_SYLLABLE)));
+
+            assertThat(recorder.batches())
+                .as("a write that changes the lyric is recorded")
+                .anyMatch(batch -> !batch.isEmpty());
         } finally {
             recorder.dispose();
         }
