@@ -233,7 +233,11 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called during a load.
+     * Afterwards, in each script, a host's syllable stands on its paired grace note when the grace
+     * note held no lyric or only a word carrier, and every word-final syllable on a paired grace
+     * note sustains a melisma over its host.
+     *
+     * <p>Must be called during a load.
      */
     default void repairGraceHostMelismas() {
         for (var index = 0; index < elementCount(); index++) {
@@ -254,7 +258,10 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Must be called during a load. Idempotent.
+     * Afterwards, in each script, every melisma that stopped on a paired grace note stops on the
+     * lyric before the grace note, and the grace note holds no lyric.
+     *
+     * <p>Must be called during a load. Idempotent.
      */
     default void endMelismasBeforePairedGraceNotes() {
         for (var index = 0; index < elementCount(); index++) {

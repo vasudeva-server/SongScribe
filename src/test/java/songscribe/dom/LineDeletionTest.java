@@ -52,10 +52,20 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * {@link Line#deleteRanges} takes several ranges in.
  *
  * <p>The deletion an edit performs, as against the {@link Line#removeRange} primitive beneath it.
- * The lyric cases state its contract: a syllable goes with its note, a word closes up around the
- * gap, a melisma follows its syllable, and an element holding no lyric is no neighbor to either.
- * The lyric cases are a corpus test of the rule "Close a word up around deleted elements" and the
- * rules after it in {@code guides/subsystems/lyrics.md}.
+ * The lyric cases are a corpus test of these rules, in each script:
+ * <ul>
+ *   <li>A syllable goes with its note, so a deleted paired grace note leaves its host with no
+ *       lyric.</li>
+ *   <li>A word that lost its end ends on the syllable before the gap, one that lost its beginning
+ *       begins on the syllable after it, one that lost only middle syllables stays one word, and
+ *       one left with a single syllable is a single-syllable word.</li>
+ *   <li>A melisma whose syllable is deleted loses its carriers. A melisma that loses only notes
+ *       under it closes on the last note left under it, and its syllable is an ordinary one when
+ *       no note is left.</li>
+ *   <li>A deleted element with no lyric changes no lyric and stops no repair beside it.</li>
+ *   <li>A deleted line is a gap like any other, between the line before it and the line after
+ *       it.</li>
+ * </ul>
  *
  * <p>A deletion that takes the note a tie ends on, by {@link Line#removeRange} or
  * {@link Song#removeLine}, unties the tie's anchor and reports nothing, so the anchor is never

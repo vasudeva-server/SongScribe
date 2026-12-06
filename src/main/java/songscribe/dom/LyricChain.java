@@ -646,14 +646,14 @@ public final class LyricChain<R extends LyricRun<R>> {
      * An element follows {@code graceIndex} on the run.
      */
     void syncGraceHostMelisma(int graceIndex) {
-        if (run.isPairedGraceNote(graceIndex) && lyricAt(at(graceIndex)) instanceof Lyric.Syllable syllable) {
+        if (!run.isPairedGraceNote(graceIndex)) {
+            dissolvePair(graceIndex);
+        } else if (lyricAt(at(graceIndex)) instanceof Lyric.Syllable syllable) {
             if (syllable.end().continuesWord()) {
                 removeLyric(graceIndex + 1);
             } else {
                 establishPairMelisma(graceIndex);
             }
-        } else {
-            dissolvePair(graceIndex);
         }
     }
 

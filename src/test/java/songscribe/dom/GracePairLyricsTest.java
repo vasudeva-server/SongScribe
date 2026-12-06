@@ -39,9 +39,17 @@ import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * The one syllable a paired grace note and its host hold. This is a corpus test of the rules in
- * {@code guides/subsystems/lyrics.md} that begin "Give a paired grace note and its host one
- * syllable", "When a grace note stops being paired" and "On a load, move a host's syllable".
+ * The one syllable a paired grace note and its host hold. This is a corpus test of these rules:
+ * <ul>
+ *   <li>A paired grace note and its host hold one syllable, the grace note's. A word-final
+ *       syllable on the grace note sustains a melisma that stops on the host, one that continues
+ *       its word leaves the host empty, and a melisma that began before the grace note stays as
+ *       it is, whether it runs past the host or stops on it.</li>
+ *   <li>When a grace note stops being paired, its melisma to the former host goes, and its
+ *       syllable ends its word.</li>
+ *   <li>A load moves a host's syllable onto its empty paired grace note, and keeps the grace
+ *       note's syllable when both hold one.</li>
+ * </ul>
  * Each expected lyric is written in the notation of {@link LyricNotes#notation(Line)}; a loaded line
  * ends in the song's terminal barline, which adds {@code ""} at its end.
  */
