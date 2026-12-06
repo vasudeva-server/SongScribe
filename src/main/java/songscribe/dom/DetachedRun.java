@@ -90,18 +90,35 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         return null;
     }
 
-    /**
-     * By identity: {@link StaffElement} does not override {@code equals}.
-     */
     @Override
     public int indexOf(StaffElement element) {
+        var index = positionOf(element);
+
+        if (index < 0) {
+            throw new IllegalArgumentException("element is not in this run");
+        }
+
+        return index;
+    }
+
+    @Override
+    public boolean contains(StaffElement element) {
+        return positionOf(element) >= 0;
+    }
+
+    /**
+     * By identity: {@link StaffElement} does not override {@code equals}.
+     *
+     * @return {@code -1} when {@code element} is not in this run
+     */
+    private int positionOf(StaffElement element) {
         for (var i = 0; i < elements.size(); i++) {
             if (elements.get(i) == element) {
                 return i;
             }
         }
 
-        throw new IllegalArgumentException("element is not in this run");
+        return -1;
     }
 
     @Override

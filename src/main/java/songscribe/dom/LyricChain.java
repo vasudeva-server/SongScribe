@@ -614,10 +614,6 @@ public final class LyricChain<R extends LyricRun<R>> {
         return null;
     }
 
-    /**
-     * Stronger than closing a lyric's melisma, which keeps a lyric that still counts as
-     * lyric-bearing for lyric navigation.
-     */
     void removeLyric(int index) {
         var position = at(index);
 
@@ -1059,8 +1055,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * Gated on {@code DEBUG_LYRICS} as well as the log level, since these run several times per
-     * keystroke.
+     * These calls run several times per keystroke, so the debug level alone would flood the log.
      */
     private static void trace(String format, @Nullable Object... args) {
         if (LogUtils.isTracingLyrics(LOG)) {

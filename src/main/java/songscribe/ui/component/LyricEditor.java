@@ -839,7 +839,8 @@ public final class LyricEditor extends MyJTextField {
         var beforeText = existingLyric instanceof Lyric.Syllable existingSyllable
             ? existingSyllable.text().value()
             : "";
-        return OpNames.lyricLabel(beforeText, commitText());
+        var afterText = SyllableText.of(commitText());
+        return OpNames.lyricLabel(beforeText, afterText == null ? "" : afterText.value());
     }
 
     /**

@@ -58,6 +58,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      */
     int indexOf(StaffElement element);
 
+    boolean contains(StaffElement element);
+
     LyricChain<R> lyricChain(Song.Script script);
 
     /**

@@ -26,14 +26,16 @@ import songscribe.message.mutation.ElementField;
 
 /**
  * One element of a {@link LyricRun}, as a place a walk along the lyrics stands on and steps from,
- * so that a word or a melisma can be followed across a line break into the neighboring run. A
- * position names its element rather than an index, so an insertion or a removal of another element
- * on the run does not move it.
+ * so that a word or a melisma can be followed across a line break into the neighboring run.
+ *
+ * <p>{@code element} is on {@code run}.
  */
 public record LyricPosition<R extends LyricRun<R>>(R run, StaffElement element) {
 
     public LyricPosition {
-        run.indexOf(element);
+        if (!run.contains(element)) {
+            throw new IllegalArgumentException("element is not on the run");
+        }
     }
 
     public static <R extends LyricRun<R>> LyricPosition<R> at(R run, int index) {

@@ -968,6 +968,7 @@ public final class Line implements LyricRun<Line> {
      * Asked when the caller does not know whether the element is on this line;
      * {@link #getElementIndex} assumes it is.
      */
+    @Override
     public boolean contains(StaffElement element) {
         return element.getParentLine() == this;
     }
