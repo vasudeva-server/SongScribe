@@ -45,6 +45,9 @@ import songscribe.message.mutation.TieRemoval;
  * One system of the score: an {@link LyricRun element run} that belongs to a {@link Song} and
  * posts every change to its elements as a mutation through that song's modification bracket.
  *
+ * <p>While its song tracks mutations, every method that changes the line must be called inside a
+ * modification bracket ({@link Song#withModification}).
+ *
  * <p><b>Elements.</b> An edit places or takes away an element through {@link #insertRun},
  * {@link #deleteRange}, {@link #deleteRanges} and {@link #replace}, which repair what the change
  * breaks around it. Three other routes repair nothing, each for a caller that must not repair: a
@@ -353,8 +356,6 @@ public final class Line implements LyricRun<Line> {
      * A span is judged against the line with every pair applied, never against a line with only
      * some of them applied, so no span answers for an intermediate state the edit never shows.
      * Every span whose anchor or end was a replaced element is re-pointed at its replacement.
-     * <p>
-     * Must be called inside a modification bracket.
      *
      * @param replacement the pairs to apply, built against this line in its current state; a new
      *     element holds lyrics only when its type can bear a syllable
@@ -533,9 +534,8 @@ public final class Line implements LyricRun<Line> {
      * and repairs nothing around them. An edit deletes through {@code deleteRange}, which runs
      * the repairs.
      * <p>
-     * The caller has a modification bracket open ({@link Song#withModification}). A note before
-     * {@code range} whose walk reaches an element of {@code range} is untied, whatever that
-     * element is, and the change report has no entry for that untie.
+     * A note before {@code range} whose walk reaches an element of {@code range} is untied,
+     * whatever that element is, and the change report has no entry for that untie.
      *
      * @param range the elements to remove
      * @throws IllegalStateException if the range covers the song's auto-maintained terminal —
@@ -582,8 +582,7 @@ public final class Line implements LyricRun<Line> {
      * behind the predecessor. It does not read the rule the lyric chains read: a barline between
      * a note and its glissando target orphans it however transparent it is to a word.
      *
-     * <p>Must be called inside a modification bracket, <em>after</em> every
-     * {@link #addElement(int, StaffElement)} of the run.
+     * <p>Must be called <em>after</em> every {@link #addElement(int, StaffElement)} of the run.
      */
     private void removeGlissandoOrphanedByInsertion(int firstInsertedIndex) {
         // A connecting glissando joins a note to the note that immediately follows it.

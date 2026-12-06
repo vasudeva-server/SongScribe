@@ -5,9 +5,17 @@ Read `LyricChain` first.
 ## Membership
 
 - `Lyric`
+- `SyllableEnd`
+- `SyllableText`
+- `Syllabic`
+- `SyllabicSequence`
 - `LyricChain`
+- `LyricAt`
 - `LyricEdit`
+- `LyricWrite`
 - `LyricPosition`
+- `AtRepeat`
+- `GracePairLyrics`
 - `LyricRun`
 - `DetachedRun`
 - `LyricsChange`
