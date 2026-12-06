@@ -42,7 +42,7 @@ That ordering shrinks the work here rather than adding to it:
   
 - `StaffPanel` uses the custom `StaffLinesLayout` and holds `List<LinePanel> linePanels` (`StaffPanel.java:52`). `rebuildLayout()` (lines 116-139) does `removeAll()` + `linePanels.clear()` and constructs a fresh `LinePanel` per line — there is no incremental add/remove.
   
-- `StaffPanel.ensureAllLineLayouts()` (lines 186-198) measures lines **sequentially, threading** `hasLeadingLyricContinuation` **across them** for melisma continuation. Line heights are therefore order-dependent, not independent.
+- `StaffPanel.ensureAllLineLayouts()` (lines 186-198) measures lines **sequentially, threading** the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) **across them** for a melisma or a word that continues across a line break. Line heights are therefore order-dependent, not independent.
   
 - Hit-testing is `MainPanel.getLinePanelAt(Point)` (lines 250-263) → `StaffPanel.getLinePanelAt` (lines 169-178, linear bounds scan). `ScoreView` performs no mouse→model mapping of its own.
   
@@ -157,7 +157,7 @@ Give `Paginator` a class-level ASCII comment carrying the two-pass diagram above
 ### 3. Height measurement ownership
 **Measurement stays centralized.** `PageComponent`**s never measure.**
 
-Line heights are order-dependent: `StaffPanel.ensureAllLineLayouts()` threads `hasLeadingLyricContinuation` across lines in sequence. If each page measured its own lines, continuation state would reset at every page boundary and produce heights different from the ones pagination was computed from — a silent wrong-height bug with no visible cause.
+Line heights are order-dependent: `StaffPanel.ensureAllLineLayouts()` threads the entering lyric mark (`LyricLayoutBuilder.EnteringMark`) across lines in sequence. If each page measured its own lines, continuation state would reset at every page boundary and produce heights different from the ones pagination was computed from — a silent wrong-height bug with no visible cause.
 
 ```
   MEASURE (unchanged)              PAGINATE                POSITION

@@ -20,7 +20,6 @@
 
 package songscribe.layout;
 
-import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.Collections;
 import java.util.Comparator;
@@ -59,7 +58,7 @@ public final class LayoutResult {
     private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
     private final List<LyricConnectorLayout> lyricConnectors;
-    private final boolean hasTrailingLyricContinuation;
+    private final LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine;
     private final boolean overflowsStaffWidth;
     private final HitRegistry hitRegistry;
     private final LayoutHitTester hitTester;
@@ -90,7 +89,7 @@ public final class LayoutResult {
         Map<StaffElement, List<LyricBoxLayout>> lyricBoxes,
         Map<StaffElement, LyricBoxLayout> lyricPlaceholders,
         List<LyricConnectorLayout> lyricConnectors,
-        boolean hasTrailingLyricContinuation,
+        LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine,
         boolean overflowsStaffWidth,
         HitRegistry hitRegistry) {
         this.elementColumns = Map.copyOf(elementColumns);
@@ -119,7 +118,7 @@ public final class LayoutResult {
         this.lyricBoxes = Collections.unmodifiableMap(copiedBoxes);
         this.lyricPlaceholders = Map.copyOf(lyricPlaceholders);
         this.lyricConnectors = List.copyOf(lyricConnectors);
-        this.hasTrailingLyricContinuation = hasTrailingLyricContinuation;
+        this.lyricMarkIntoNextLine = lyricMarkIntoNextLine;
         this.overflowsStaffWidth = overflowsStaffWidth;
         this.hitRegistry = hitRegistry;
         hitTester = new LayoutHitTester(this);
@@ -139,7 +138,7 @@ public final class LayoutResult {
         lyricBoxes = source.lyricBoxes;
         lyricPlaceholders = source.lyricPlaceholders;
         lyricConnectors = source.lyricConnectors;
-        hasTrailingLyricContinuation = source.hasTrailingLyricContinuation;
+        lyricMarkIntoNextLine = source.lyricMarkIntoNextLine;
         overflowsStaffWidth = source.overflowsStaffWidth;
         this.hitRegistry = hitRegistry;
         // The copy answers hit tests against itself, not against source.
@@ -417,8 +416,8 @@ public final class LayoutResult {
         return lyricConnectors;
     }
 
-    public boolean hasTrailingLyricContinuation() {
-        return hasTrailingLyricContinuation;
+    public LyricLayoutBuilder.EnteringMark getLyricMarkIntoNextLine() {
+        return lyricMarkIntoNextLine;
     }
 
     /**

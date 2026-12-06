@@ -30,7 +30,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.StaffElement;
-import songscribe.dom.Tie;
 import songscribe.hit.HitRegistry;
 import songscribe.layout.LayoutResult.BeamLayout;
 import songscribe.layout.LayoutResult.SlideLayout;
@@ -56,7 +55,7 @@ public class LayoutResultBuilder {
     private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
     private final List<LyricConnectorLayout> lyricConnectors;
-    private boolean hasTrailingLyricContinuation = false;
+    private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
     private boolean overflowsStaffWidth = false;
 
     LayoutResultBuilder(StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry) {
@@ -107,8 +106,8 @@ public class LayoutResultBuilder {
         return this;
     }
 
-    public LayoutResultBuilder setHasTrailingLyricContinuation(boolean hasTrailingLyricContinuation) {
-        this.hasTrailingLyricContinuation = hasTrailingLyricContinuation;
+    public LayoutResultBuilder setLyricMarkIntoNextLine(LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine) {
+        this.lyricMarkIntoNextLine = lyricMarkIntoNextLine;
         return this;
     }
 
@@ -178,7 +177,7 @@ public class LayoutResultBuilder {
             lyricBoxes,
             lyricPlaceholders,
             lyricConnectors,
-            hasTrailingLyricContinuation,
+            lyricMarkIntoNextLine,
             overflowsStaffWidth,
             // The registry is built from a finished result and attached with
             // withHitRegistry, so a freshly built one has nothing clickable yet.

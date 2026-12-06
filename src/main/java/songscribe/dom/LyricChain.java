@@ -758,20 +758,6 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * @return whether a word that begins before {@code index} continues onto the element at
-     *     {@code index}: that element holds the word's next syllable or one of its carriers
-     */
-    public boolean wordContinuesInto(int index) {
-        var current = at(index);
-
-        return switch (lyricAt(current)) {
-            case null -> false;
-            case Lyric.Carrier carrier -> carrier.kind().joinsWord();
-            case Lyric.Syllable _ -> wordRunningInto(current) != null;
-        };
-    }
-
-    /**
      * @return whether the element at {@code index} now holds the carrier of the word that runs onto
      *     it; {@code false}, with nothing written, when it holds a lyric or no word runs onto it
      */

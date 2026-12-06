@@ -23,7 +23,6 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
-import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -172,8 +171,7 @@ class LyricLayoutBuilderTest extends UnitTest {
             new OpenMelismaCase("the syllable is on the line's last note", List.of()),
             new OpenMelismaCase("a barline and a carrier follow the syllable", List.of(
                 () -> bareColumn(1, StaffElementFactory.singleBarline()),
-                () -> column(2, StaffElementFactory.crotchet(),
-                    new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA))))
+                () -> carrierColumn(2, Lyric.Carrier.Kind.MELISMA)))
         );
     }
 
@@ -184,8 +182,7 @@ class LyricLayoutBuilderTest extends UnitTest {
      */
     @Test
     void testAMelismaContinuedFromThePreviousLineRunsFromPastTheHeaderToTheNoteheadThatEndsIt() {
-        var stop = column(2, StaffElementFactory.crotchet(),
-            new Lyric.Carrier(Song.Script.LATIN, Lyric.Carrier.Kind.MELISMA_END));
+        var stop = carrierColumn(2, Lyric.Carrier.Kind.MELISMA_END);
 
         var result = build(
             List.of(stop),
@@ -219,6 +216,34 @@ class LyricLayoutBuilderTest extends UnitTest {
         assertThat(extender.endXSs())
             .as("the melisma runs to where a mark exiting the line stops")
             .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("wordOffLineCases")
+    void testAWordThatRunsOffTheLineThroughCarriersReachesTheExitLimit(MarkIntoNextLineCase testCase) {
+        var result = build(
+            testCase.columns(),
+            NARROW_PLACEHOLDER_WIDTH_SS,
+            new LyricLayoutBuilder.LineEdges(testCase.entering(), ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+        var hyphen = onlyConnector(result, LyricConnectorLayout.Kind.HYPHEN);
+
+        assertThat(result.connectors())
+            .as("no single hyphen stands in for the hyphens that run off the line")
+            .noneMatch(connector -> connector.kind() == LyricConnectorLayout.Kind.DANGLING_HYPHEN);
+        assertThat(hyphen.endXSs())
+            .as("hyphens fill the space over the carriers to the exit limit")
+            .isCloseTo(FAR_EXIT_LIMIT_XSS, within(TOLERANCE_SS));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markIntoNextLineCases")
+    void testTheMarkIntoTheNextLineIsTheChainThatRunsOffTheLine(MarkIntoNextLineCase testCase) {
+        var result = build(
+            testCase.columns(),
+            NARROW_PLACEHOLDER_WIDTH_SS,
+            new LyricLayoutBuilder.LineEdges(testCase.entering(), ENTRY_XSS, FAR_EXIT_LIMIT_XSS));
+
+        assertThat(result.markIntoNextLine()).isEqualTo(testCase.expected());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -321,6 +346,90 @@ class LyricLayoutBuilderTest extends UnitTest {
         public String toString() {
             return description;
         }
+    }
+
+    /**
+     * One line, and the chain that runs off its right edge into the next line.
+     *
+     * @param description the case, which doubles as the parameterized display name
+     * @param entering    the mark that enters the line
+     * @param columns     the line's columns
+     * @param expected    the mark that the next line receives
+     */
+    private record MarkIntoNextLineCase(
+        String description,
+        LyricLayoutBuilder.EnteringMark entering,
+        List<ElementColumn> columns,
+        LyricLayoutBuilder.EnteringMark expected
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<MarkIntoNextLineCase> markIntoNextLineCases() {
+        var none = LyricLayoutBuilder.EnteringMark.NONE;
+        var extender = LyricLayoutBuilder.EnteringMark.EXTENDER;
+        var hyphen = LyricLayoutBuilder.EnteringMark.HYPHEN;
+
+        return Stream.of(
+            new MarkIntoNextLineCase("a word that ends on the line", none,
+                List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.WORD_END)), none),
+            new MarkIntoNextLineCase("a melisma that ends on the line", none,
+                List.of(
+                    syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA),
+                    carrierColumn(1, Lyric.Carrier.Kind.MELISMA_END)),
+                none),
+            new MarkIntoNextLineCase("a melisma left open on the line", none,
+                List.of(
+                    syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.MELISMA),
+                    carrierColumn(1, Lyric.Carrier.Kind.MELISMA)),
+                extender),
+            new MarkIntoNextLineCase("a word that continues from the line's last note", none,
+                List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES)), hyphen),
+            new MarkIntoNextLineCase("a word that continues through a carrier on the line's last note", none,
+                List.of(
+                    syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES),
+                    carrierColumn(1, Lyric.Carrier.Kind.HYPHEN)),
+                hyphen),
+            new MarkIntoNextLineCase("a word left open before an empty note on the line", none,
+                List.of(
+                    syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES),
+                    bareColumn(1, StaffElementFactory.crotchet())),
+                none),
+            new MarkIntoNextLineCase("a compound word that continues from the line's last note", none,
+                List.of(syllableColumn(0, FIRST_SYLLABLE, SyllableEnd.CONTINUES_COMPOUND)), hyphen),
+            new MarkIntoNextLineCase("an entering compound word that runs through the line on a carrier", hyphen,
+                List.of(carrierColumn(0, Lyric.Carrier.Kind.COMPOUND)), hyphen),
+            new MarkIntoNextLineCase("an entering melisma that runs through the line", extender,
+                List.of(carrierColumn(0, Lyric.Carrier.Kind.MELISMA)), extender),
+            new MarkIntoNextLineCase("an entering melisma that ends on the line", extender,
+                List.of(carrierColumn(0, Lyric.Carrier.Kind.MELISMA_END)), none),
+            new MarkIntoNextLineCase("an entering word that runs through the line on carriers", hyphen,
+                List.of(carrierColumn(0, Lyric.Carrier.Kind.HYPHEN), carrierColumn(1, Lyric.Carrier.Kind.HYPHEN)),
+                hyphen),
+            new MarkIntoNextLineCase("an entering word on a line with no note that can bear a syllable", hyphen,
+                List.of(bareColumn(0, StaffElementFactory.singleBarline())), hyphen),
+            new MarkIntoNextLineCase("an entering word that ends on the line", hyphen,
+                List.of(
+                    carrierColumn(0, Lyric.Carrier.Kind.HYPHEN),
+                    syllableColumn(1, LAST_SYLLABLE, SyllableEnd.WORD_END)),
+                none)
+        );
+    }
+
+    /** The rows of {@link #markIntoNextLineCases} where a word runs off the line through a word carrier. */
+    static Stream<MarkIntoNextLineCase> wordOffLineCases() {
+        return markIntoNextLineCases()
+            .filter(testCase -> testCase.expected() == LyricLayoutBuilder.EnteringMark.HYPHEN)
+            .filter(testCase -> testCase.columns().stream()
+                .anyMatch(column -> column.getLyric() instanceof Lyric.Carrier));
+    }
+
+    private static ElementColumn carrierColumn(int index, Lyric.Carrier.Kind kind) {
+        return column(index, StaffElementFactory.crotchet(), new Lyric.Carrier(Song.Script.LATIN, kind));
     }
 
     /** A grace note paired with the note after it, which hosts it. */

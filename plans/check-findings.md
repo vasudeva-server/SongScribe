@@ -9,50 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Design findings
 
-### Finding 2 — Layout reads the entering hyphen from the model, while the extender comes down the layout chain
-
-**Where.** `layout/LayoutEngine.java`, in `enteringMark`. Also `LyricChain.wordContinuesInto` and
-`ui/component/score/StaffPanel.java` in `layOutLines`.
-
-**What the code does now.** A line draws a mark in front of its first syllable when a chain enters
-it from an earlier line. The two kinds of mark come from two different places:
-
-- **An entering melisma line (extender).** The layout of the line before produces
-  `hasTrailingLyricContinuation`. `StaffPanel.layOutLines` passes it to the next line as
-  `hasLeadingLyricContinuation`, and the next line lays out again when it changes.
-- **An entering hyphen.** `enteringMark` reads it from the model during layout. It calls
-  `LyricChain.wordContinuesInto` at the line's first note that can bear a syllable. When that note
-  holds a word carrier, the answer is yes. When it holds a syllable, the call walks back across the
-  earlier lines, over word carriers and elements that cannot bear a syllable, to the syllable
-  before it. An empty note, a melisma carrier or a repeat ends the walk.
-
-After an edit that changes the entering hyphen, the next line lays out again, so the drawing is
-correct.
-
-**What is wrong.** One fact about the line before takes two routes. The extender is correct
-because the layout chain carries it. The hyphen is correct only while every edit that changes it
-also writes the next line, so that the invalidation rule in `ScoreViewController.songDidChange`
-reaches that line. Nothing in layout depends on that rule for the extender.
-
-**Corrected design.** Give the hyphen the extender's route:
-
-- Replace the boolean `hasLeadingLyricContinuation` with the `EnteringMark` value (extender, hyphen
-  or none). `LyricLayoutBuilder.Result` of the line before produces it: a hyphen that runs off the
-  end of that line gives `EnteringMark.HYPHEN`.
-- `StaffPanel.layOutLines` passes it down, and `LineComponent` lays the line out again when it
-  changes, as it does for the boolean today.
-- `enteringMark` and its model read go away from layout, and `wordContinuesInto` loses its only
-  caller.
-
-Every note between two syllables of a word holds a word carrier, so a word that leaves a line always
-reaches a carrier or its next syllable on the next note that can bear a syllable. The hyphen that
-runs off the line before therefore tells the next line all it needs: draw from the notehead of a
-first note that holds a carrier, or one hyphen cell in front of a first note that holds the
-syllable.
-
-Confidence: high for the two routes, which I confirmed in the code. The redraw after an edit is
-confirmed in the app.
-
 ### Finding 4 — The melisma of a paired grace note is stored, and every slide removal must re-sync it by hand
 
 **Where.** `dom/LyricRun.java`, `syncGraceHostMelisma`. Its callers:
@@ -140,13 +96,12 @@ only fixes are more hand-built sequences in the test.
 Confidence: medium. I confirmed that the plain overtype calls only `write`. I did not confirm
 that any editor path is wrong today.
 
-### Finding 6 — "No chain crosses a repeat" is guarded in five places, and the tests build a state the song never holds
+### Finding 6 — "No chain crosses a repeat" is guarded in four places, and the tests build a state the song never holds
 
 **Where.** The rule is made true by the load pass (`endChainsAtRepeats`), the edit repairs and
-paste. It is then checked again in `LyricChain` walks (`AtRepeat`), `SyllabicSequence`,
-`MissingLyricCheck` and `LayoutEngine`. The tests for those checks:
-`SyllabicSequenceTest.java:102–105`, `MissingLyricCheckTest.java:152–172` and
-`LayoutEngineTest.java:104–107`.
+paste. It is then checked again in `LyricChain` walks (`AtRepeat`), `SyllabicSequence` and
+`MissingLyricCheck`. The tests for those checks: `SyllabicSequenceTest.java:102–105` and
+`MissingLyricCheckTest.java:152–172`.
 
 **What the code does now.** Each consumer stops its own walk at a repeat. Each test of that stop
 builds a song where a word or melisma runs into a repeat, which the load and the edits never
@@ -162,8 +117,8 @@ replacement in place ends the chains at a new repeat (`LyricRun.repairChainsAfte
 every path into the song holds the rule.
 
 **Corrected design.** State the rule once as an invariant of the song's lyric chains,
-remove the repeat checks from `SyllabicSequence`, `MissingLyricCheck` and `LayoutEngine`, and delete
-the three tests (Finding 23). `LyricChain` keeps `AtRepeat`, because its walks must stop where a
+remove the repeat checks from `SyllabicSequence` and `MissingLyricCheck`, and delete
+the two tests (Finding 23). `LyricChain` keeps `AtRepeat`, because its walks must stop where a
 chain ends.
 
 **Decided (approved):** state the rule once.
@@ -483,17 +438,16 @@ Confidence: high.
 
 ### Tests that assert nothing the contract promises
 
-#### Finding 23 — Three tests check a chain that runs into a repeat, which the song never holds
+#### Finding 23 — Two tests check a chain that runs into a repeat, which the song never holds
 
 **Where.** `SyllabicSequenceTest.java:102–105` ("a syllable after a repeat is single"),
-`MissingLyricCheckTest.java:152–172` (a word and a melisma that stop at a repeat),
-`LayoutEngineTest.java:104–107` (a word continued past a repeat that opens the line).
+`MissingLyricCheckTest.java:152–172` (a word and a melisma that stop at a repeat).
 
 **What is wrong.** Each builds a word or melisma that runs into a repeat. The load, the edits and paste
 never produce that. `SyllabicSequence`'s contract says nothing about repeats. Nothing breaks today, but
 each test keeps a check alive that guards against nothing.
 
-**Decided: follows the approved Finding 6.** Delete the three tests with the checks.
+**Decided: follows the approved Finding 6.** Delete the two tests with the checks.
 
 Confidence: medium.
 

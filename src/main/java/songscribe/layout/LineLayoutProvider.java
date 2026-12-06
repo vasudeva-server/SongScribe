@@ -53,12 +53,12 @@ public interface LineLayoutProvider {
             song.getLineWidthSs().value(),
             fonts);
         var layouts = new ArrayList<LayoutResult>(song.lineCount());
-        var hasLeadingLyricContinuation = false;
+        var enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
         for (var line : song.getLines()) {
-            var result = engine.layout(line, hasLeadingLyricContinuation, TempoMark.OMITTED);
+            var result = engine.layout(line, enteringLyricMark, TempoMark.OMITTED);
             layouts.add(result);
-            hasLeadingLyricContinuation = result.hasTrailingLyricContinuation();
+            enteringLyricMark = result.getLyricMarkIntoNextLine();
         }
 
         return line -> layouts.get(line.index());

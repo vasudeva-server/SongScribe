@@ -44,7 +44,6 @@ import static songscribe.dom.LyricNotes.withLyric;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
-import static songscribe.dom.StaffElementFactory.repeatLeft;
 
 /**
  * A word that continues from the line before onto a first note that holds the word's carrier is
@@ -105,10 +104,6 @@ class LayoutEngineTest extends UnitTest {
             new EnteringHyphenCase("a word that ended before a bare first note",
                 List.of(syllable("je", SyllableEnd.WORD_END)),
                 List.of(crotchet(), syllable("na", SyllableEnd.WORD_END)),
-                null, null, false),
-            new EnteringHyphenCase("a word continued past a repeat that opens the line",
-                List.of(syllable("je", SyllableEnd.CONTINUES)),
-                List.of(repeatLeft(), crotchet(), syllable("na", SyllableEnd.WORD_END)),
                 null, null, false)
         );
     }
@@ -121,7 +116,7 @@ class LayoutEngineTest extends UnitTest {
         var engine = new LayoutEngine(
             LyricRenderMetrics.forFont(fonts.getLyricsFont()), STAFF_RIGHT_MARGIN_SS, fonts);
 
-        var result = engine.layout(song.getLine(1), false, LayoutEngine.TempoMark.OMITTED);
+        var result = layOutSecondLine(engine, song);
         var hyphens = result.getLyricConnectors().stream()
             .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.HYPHEN)
             .toList();
@@ -163,7 +158,7 @@ class LayoutEngineTest extends UnitTest {
         var metrics = LyricRenderMetrics.forFont(fonts.getLyricsFont());
         var engine = new LayoutEngine(metrics, STAFF_RIGHT_MARGIN_SS, fonts);
 
-        var result = engine.layout(song.getLine(1), false, LayoutEngine.TempoMark.OMITTED);
+        var result = layOutSecondLine(engine, song);
         var hyphens = result.getLyricConnectors().stream()
             .filter(connector -> connector.kind() == LyricConnectorLayout.Kind.HYPHEN)
             .toList();
@@ -180,5 +175,13 @@ class LayoutEngineTest extends UnitTest {
         assertThat(hyphen.endXSs() - hyphen.startXSs())
             .as("the hyphen spans one hyphen cell")
             .isCloseTo(metrics.preferredHyphenCellWidthSs(), within(TOLERANCE_SS));
+    }
+
+    /** Lays out the first line too, because its layout gives the second line its entering mark. */
+    private static LayoutResult layOutSecondLine(LayoutEngine engine, Song song) {
+        var first = engine.layout(
+            song.getLine(0), LyricLayoutBuilder.EnteringMark.NONE, LayoutEngine.TempoMark.OMITTED);
+
+        return engine.layout(song.getLine(1), first.getLyricMarkIntoNextLine(), LayoutEngine.TempoMark.OMITTED);
     }
 }

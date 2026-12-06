@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.Key;
+import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.StaffElement;
 import songscribe.font.DocumentFonts;
@@ -100,15 +101,19 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         var inserted = note(STAFF_POSITION, Accidental.DOUBLE_FLAT);
 
         var insertion = InsertionSpacingCalculator.calculateInsertion(
-            line, inserted, 0, engine.layout(line, false, LayoutEngine.TempoMark.OMITTED), lyricRenderMetrics);
+            line, inserted, 0, layOutOnlyLine(engine, line), lyricRenderMetrics);
 
         song.withModification(() -> line.insertRun(0, List.of(inserted)));
 
-        var committedXSs = engine.layout(line, false, LayoutEngine.TempoMark.OMITTED).getElementXSs(inserted);
+        var committedXSs = layOutOnlyLine(engine, line).getElementXSs(inserted);
 
         assertThat(committedXSs)
             .as("the fixture reaches the case only if the accidental moves the note past the gap end")
             .isGreaterThan(HorizontalSpacingCalculator.calculateFirstInkXSs(line));
         assertThat(insertion.insertedElementXSs()).isCloseTo(committedXSs, within(TOLERANCE_SS));
+    }
+
+    private static LayoutResult layOutOnlyLine(LayoutEngine engine, Line line) {
+        return engine.layout(line, LyricLayoutBuilder.EnteringMark.NONE, LayoutEngine.TempoMark.OMITTED);
     }
 }

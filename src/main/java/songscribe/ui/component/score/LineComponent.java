@@ -35,10 +35,10 @@ import javax.swing.ToolTipManager;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Song;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.Staff;
@@ -48,15 +48,16 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutEngine;
 import songscribe.layout.LayoutEngine.TempoMark;
 import songscribe.layout.LayoutResult;
+import songscribe.layout.LyricLayoutBuilder;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.LintMarkWasHoveredNotification;
-import songscribe.ui.Mode;
-import songscribe.ui.ViewScale;
 import songscribe.ui.LocalizedMessage;
+import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.ViewScale;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ComponentNames;
 import songscribe.ui.component.LyricEditor;
@@ -123,7 +124,7 @@ public class LineComponent extends ScoreComponent
      */
     private static boolean overflowWarningShown = false;
 
-    private boolean hasLeadingLyricContinuation;
+    private LyricLayoutBuilder.EnteringMark enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
     /**
      * {@code null} when the most recent press hit no element.
@@ -272,9 +273,12 @@ public class LineComponent extends ScoreComponent
         return result;
     }
 
-    public void setHasLeadingLyricContinuation(boolean hasLeadingLyricContinuation) {
-        if (this.hasLeadingLyricContinuation != hasLeadingLyricContinuation) {
-            this.hasLeadingLyricContinuation = hasLeadingLyricContinuation;
+    /**
+     * @param enteringLyricMark the previous line's {@link LayoutResult#getLyricMarkIntoNextLine()}
+     */
+    public void setEnteringLyricMark(LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+        if (this.enteringLyricMark != enteringLyricMark) {
+            this.enteringLyricMark = enteringLyricMark;
             layoutDirty = true;
             middleLineYSsValid = false;
         }
@@ -284,7 +288,7 @@ public class LineComponent extends ScoreComponent
         var staffRightMarginSs = getSong().getLineWidthSs().value();
         var lyricRenderMetrics = scoreView.getLyricRenderMetrics();
         var layoutEngine = new LayoutEngine(lyricRenderMetrics, staffRightMarginSs, scoreView);
-        var result = layoutEngine.layout(line, hasLeadingLyricContinuation, TempoMark.STACKED);
+        var result = layoutEngine.layout(line, enteringLyricMark, TempoMark.STACKED);
 
         layoutResult = result;
         layoutDirty = false;

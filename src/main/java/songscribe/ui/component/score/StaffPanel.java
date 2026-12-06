@@ -27,10 +27,8 @@ import javax.swing.JPanel;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Song;
-import songscribe.error.RuntimeError;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.LyricLayoutBuilder;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
 
@@ -124,19 +122,19 @@ public class StaffPanel extends JPanel {
     @SuppressWarnings("UnusedReturnValue")
     private ArrayList<LayoutResult> layOutLines() {
         var layouts = new ArrayList<LayoutResult>();
-        var hasLeadingLyricContinuation = false;
+        var enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
         for (var linePanel : linePanels) {
             var lineComponent = linePanel.getLineComponent();
-            lineComponent.setHasLeadingLyricContinuation(hasLeadingLyricContinuation);
+            lineComponent.setEnteringLyricMark(enteringLyricMark);
             lineComponent.ensureLayout();
             var result = lineComponent.getLayoutResult();
 
             if (result != null) {
                 layouts.add(result);
-                hasLeadingLyricContinuation = result.hasTrailingLyricContinuation();
+                enteringLyricMark = result.getLyricMarkIntoNextLine();
             } else {
-                hasLeadingLyricContinuation = false;
+                enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
             }
         }
         return layouts;

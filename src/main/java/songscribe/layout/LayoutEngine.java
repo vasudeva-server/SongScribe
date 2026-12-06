@@ -35,7 +35,6 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.EngravingConstants;
@@ -149,27 +148,25 @@ public class LayoutEngine {
     public enum TempoMark { STACKED, OMITTED }
 
     /**
-     * A word that continues from before the line, past no repeat, onto its first note that can
-     * bear a syllable is drawn as a hyphen into the line: from that note's notehead to the next
-     * syllable when the note holds no lyric, and as one hyphen in front of the note's syllable when
-     * it holds the word's next syllable.
-     *
-     * @param line                        must be in its song, since its position is read from
-     *                                    {@link Line#isFirst()} and {@link Line#isLast()}
-     * @param hasLeadingLyricContinuation a fact about the previous line's layout, not about this
-     *                                    line, so it stays a parameter
-     * @param tempoMark                   has no effect on any other line than the first
+     * @param line              must be in its song, since its position is read from
+     *                          {@link Line#isFirst()} and {@link Line#isLast()}
+     * @param enteringLyricMark the previous line's {@link LayoutResult#getLyricMarkIntoNextLine()},
+     *                          or {@link LyricLayoutBuilder.EnteringMark#NONE} for the first line;
+     *                          a fact about the previous line's layout, not about this line, so it
+     *                          stays a parameter
+     * @param tempoMark         has no effect on any other line than the first
      */
-    public LayoutResult layout(Line line, boolean hasLeadingLyricContinuation, TempoMark tempoMark) {
+    public LayoutResult layout(
+        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark, TempoMark tempoMark) {
         // Every pass below asks each beamed note for its stem direction, and each answer is its
         // beam's; holding the directions computes each beam's once for the whole layout.
         try (var _ = Beam.holdDirections(line.spanRegistry().findSpans(Beam.class))) {
-            return layoutHoldingBeamDirections(line, hasLeadingLyricContinuation, tempoMark);
+            return layoutHoldingBeamDirections(line, enteringLyricMark, tempoMark);
         }
     }
 
     private LayoutResult layoutHoldingBeamDirections(
-        Line line, boolean hasLeadingLyricContinuation, TempoMark tempoMark) {
+        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark, TempoMark tempoMark) {
         var columns = columnBuilder.buildColumns(line);
 
         // An empty line has no chain to solve and
@@ -198,43 +195,20 @@ public class LayoutEngine {
 
         // The lyrics are laid out for the script the columns were built for, which is what makes
         // their cached syllable widths reusable.
-        buildLyricLayout(
-            columns, line, builder, hasLeadingLyricContinuation);
+        buildLyricLayout(columns, line, builder, enteringLyricMark);
 
         return buildLayoutResult(columns, line, builder);
-    }
-
-    /**
-     * A continued melisma is a fact about the previous line's layout; a continued word is read
-     * from the model at the line's first note that can bear a syllable.
-     */
-    private static LyricLayoutBuilder.EnteringMark enteringMark(
-        Line line, Song.Script script, boolean hasLeadingLyricContinuation) {
-
-        if (hasLeadingLyricContinuation) {
-            return LyricLayoutBuilder.EnteringMark.EXTENDER;
-        }
-
-        for (var index = 0; index < line.elementCount(); index++) {
-            if (line.canBearSyllableAt(index)) {
-                return line.lyricChain(script).wordContinuesInto(index)
-                    ? LyricLayoutBuilder.EnteringMark.HYPHEN
-                    : LyricLayoutBuilder.EnteringMark.NONE;
-            }
-        }
-
-        return LyricLayoutBuilder.EnteringMark.NONE;
     }
 
     private void buildLyricLayout(
         List<ElementColumn> columns,
         Line line,
         LayoutResultBuilder builder,
-        boolean hasLeadingLyricContinuation) {
+        LyricLayoutBuilder.EnteringMark enteringLyricMark) {
 
         var script = line.getSong().getActiveScript();
         var edges = new LyricLayoutBuilder.LineEdges(
-            enteringMark(line, script, hasLeadingLyricContinuation),
+            enteringLyricMark,
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
             lineExitLimitXSs(line, elementToColumnMap(columns)));
         var lyricResult = LyricLayoutBuilder.build(
@@ -257,7 +231,7 @@ public class LayoutEngine {
             builder.addLyricConnector(connector);
         }
 
-        builder.setHasTrailingLyricContinuation(lyricResult.hasTrailingContinuation());
+        builder.setLyricMarkIntoNextLine(lyricResult.markIntoNextLine());
     }
 
     /**
