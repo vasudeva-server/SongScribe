@@ -9,39 +9,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ## Design findings
 
-### Finding 5 — The lyric editor decides the chain edits inside the Swing class, so no unit test can reach the rules
-
-**Where.** `ui/component/LyricEditor.java`: `commitInner`, `breakChainCommitAndAdvance`,
-`handleUnderscore` and `extendChainBackward`. The tests: `LyricChainTest.editorBreakCases`.
-
-**What the code does now.** The editor decides which `LyricChain` calls to make, in what
-order, and when to refuse a key with a beep. The lyrics guide states rules about this
-behavior, for example "in the lyric editor, end the word on the syllable before a cleared
-hyphen". The unit tests cannot call the editor, so they call the chain pieces in the order
-they expect the editor to use: `breakHyphenChain`, `breakMelismaChain`, `breakChainAt`,
-`backwardStretch`, `forwardStretch`, `buildBackwardChain` and `markMelismaCarrierRun`.
-
-**What is wrong.** The tests check the pieces, not the rules. One row already does not match
-the editor (Finding 21): it calls `breakChainAt` and then `write`, but a plain overtype in the
-editor calls only `write`. If the editor called the wrong sequence, the tests would stay
-green. The refusal when a syllable blocks a melisma also lives only in the editor, so no unit
-test checks it (Finding 30).
-
-**Corrected design.** Give `LyricChain` one commit operation. It takes the role that the
-editor opened with (hyphen placeholder, melisma placeholder or none) and the write, and does
-the whole break-and-write inside itself. It returns whether the edit was refused. The editor
-calls that one operation and beeps on a refusal. The editor rules then have one home that a
-unit test can call, and the tests derive from its contract.
-
-**What the change touches.** `LyricEditor` (four call sites), `LyricChain`, and
-`LyricChainTest.editorBreakCases`. Findings 21 and 30 then go away; without this change, their
-only fixes are more hand-built sequences in the test.
-
-**Decided (approved):** move the commit to `LyricChain`.
-
-Confidence: medium. I confirmed that the plain overtype calls only `write`. I did not confirm
-that any editor path is wrong today.
-
 ### Finding 6 — "No chain crosses a repeat" is guarded in four places, and the tests build a state the song never holds
 
 **Where.** The rule is made true by the load pass (`endChainsAtRepeats`), the edit repairs and
@@ -103,17 +70,16 @@ Confidence: medium-low.
 
 ## Contract findings
 
-### Finding 8 — The lyrics guide states about twenty promises of single methods, and no Javadoc states them
+### Finding 8 — The lyrics guide states promises of single methods, and no Javadoc states them
 
 This needs your confirmation for the musical clauses before any Javadoc is written.
 
-**Where.** `guides/subsystems/lyrics.md`, the Rules list (lines 28–60), against the methods that
-keep the rules.
+**Where.** `guides/subsystems/lyrics.md`, the Rules list, against the methods that keep the rules.
 
 **What the code does now.** The guide states behavior such as:
 
-- "Close a word up around deleted elements: one that lost its end ends on the syllable before
-  the gap, one that lost its beginning begins on the syllable after it…"
+- "Close a word up around deleted elements: one that lost its end ends on the syllable before the
+  gap, one that lost its beginning begins on the syllable after it…"
 - "When deleted elements take a melisma's syllable, remove its carriers; when they take only
   notes under it, close it on the last note left."
 - "Never stop a melisma on a paired grace note: an edit runs it on to the host, and a load ends
@@ -125,32 +91,26 @@ The methods that keep these promises say almost none of them:
 
 - `EditableRun.deleteRange` states only the glissando result. Nothing in Javadoc says what a
   deletion does to a word or a melisma.
-- `LyricChain.write`, `deleteLyric`, `breakChainAt`, `breakMelismaChain`, `breakHyphenChain`
-  and `buildBackwardChain` have no Javadoc.
 - `LyricChain.syncGraceHostMelisma`, `dissolvePair`, `establishPairMelisma`,
-  `endMelismaBeforeGrace` and `LyricPosition.melismaStop` have none either.
-  `melismaStop` keeps the rule "never stop a melisma on a paired grace note".
+  `endMelismaBeforeGrace` and `LyricPosition.melismaStop` have no Javadoc. `melismaStop` keeps
+  the rule "never stop a melisma on a paired grace note".
 
 **What is wrong.** A caller of `deleteRange` cannot learn what happens to a hyphenated word whose
 middle is deleted without the guide. Nothing links the guide to the code, so a change to a method
 leaves the guide sentence wrong with no warning. The project rules say a guide states no
-behavior of one member. `LyricChainTest` calls `write`, `deleteLyric` and `breakChainAt` directly,
-so tests derive from methods that have no contract. Step 5's own `findings-5.md` planned full
-contracts for several of these methods, and the code does not have them.
+behavior of one member.
 
 **What to do.**
 
-1. Write full contracts for `LyricChain.write`, `deleteLyric`, `breakChainAt`,
-   `breakMelismaChain`, `breakHyphenChain`, `buildBackwardChain` and `EditableRun.deleteRange`.
+1. Write a full contract for `EditableRun.deleteRange`.
 2. Write a domain clause for `melismaStop`, `LyricChain.syncGraceHostMelisma`, `repairGraceHostMelismas`
    and `dissolvePair`.
 3. Delete each moved rule from the guide. The guide keeps only the rules that no single type can
-   keep: one script at a time, chains cross lines but not repeats, and the repairs live on
-   `LyricChain`.
+   keep: one script at a time, chains cross lines but not repeats, the repairs live on
+   `LyricChain`, and every edit of a single lyric goes through `LyricChain.commit`.
 
 I will write each clause from the guide's current words and show you the musical ones before they
-go in. Finding 5 is approved, so the editor clauses go on its new commit operation, not on
-`breakChainAt` and `write`. The clauses describe word carriers.
+go in. The clauses describe word carriers.
 
 Confidence: high that the promises have no Javadoc. Medium on which methods carry a full contract.
 
@@ -297,20 +257,6 @@ importer before this branch also treated `=` as a compound-word join and a tab a
 space, a hyphen or an underscore. It does not split on `=` or a tab. The new tokenizer matches it.
 No change.
 
-### Finding 18 — "Extend the chain backward" records an undo step with no name
-
-**Where.** `ui/component/LyricEditor.java`, `extendChainBackward`.
-
-**What the code does now.** It runs `withModification(() -> lyricChain.buildBackwardChain(stretch))`.
-Every other bracket in the lyric editor passes `commitOpName()` as the label.
-
-**What is wrong.** When this bracket is the outermost one, the undo step has no operation name, so the
-Edit menu cannot name it as it names the other lyric edits.
-
-**What to do.** Pass `commitOpName()`, as the other brackets do.
-
-Confidence: medium. I did not check what the Edit menu shows for an unnamed step.
-
 ### Finding 19 — Small costs that the cross-line walks add
 
 - `StaffElement.getLyrics()` and `lyricScripts()` build a new copy of the map on each call. The load
@@ -350,26 +296,11 @@ keep the check that ties the table to the enum.
 
 Confidence: high.
 
-#### Finding 21 — One editor row calls a sequence the editor does not use
-
-**Where.** `LyricChainTest.java:349–355`, the row "typing a syllable over a carrier ends the melisma on
-the carrier before it".
-
-**What the test does now.** It calls `breakChainAt(2)` and then `write(2, syllable)`.
-
-**What is wrong.** A plain overtype in the editor calls only `write`. The editor calls `breakChainAt`
-only on the hyphen and underscore keys. If the plain overtype left the melisma open, this row would
-still pass.
-
-**Decided: follows the approved Finding 5.** The row calls the new commit operation.
-
-Confidence: high that the sequence differs. I did not confirm a broken path.
-
 #### Finding 22 — "A commit that changes nothing records no undo step" uses one example and can pass with no recording at all
 
-**Where.** `LyricChainTest.java:370–383`.
+**Where.** `LyricChainTest.testAWriteOfTheLyricAlreadyStoredRecordsNoChange`.
 
-**What the test does now.** It rewrites one word-final syllable with the same content, and checks that
+**What the test does now.** It commits one word-final syllable with the same content, and checks that
 every recorded batch is empty.
 
 **What is wrong.** The check is "all batches are empty". It also passes if the recorder records nothing
@@ -479,31 +410,6 @@ and check the property: the syllable begins its word unless the previous one con
 continues by `continuesWord`.
 
 Confidence: high.
-
-#### Finding 29 — No unit test covers the null result of `forwardStretch` and `backwardStretch`
-
-**Where.** `LyricChainTest`, against `LyricChain.forwardStretch` and `backwardStretch`.
-
-**What is wrong.** Their Javadocs promise null when the end of the song or a repeat comes first. The
-editor beeps on null. Every row of `LyricChainTest` starts with `assertThat(stretch).isNotNull()`, so no
-row reaches the null case. Only the e2e test `LyricEditorAtRepeatTest` reaches it, through the editor's
-beep, and only for a repeat.
-
-**What to do.** Add a row for each null case: the end of the song, and a repeat.
-
-Confidence: medium.
-
-#### Finding 30 — The refusal when a syllable blocks a melisma has no test
-
-**Where.** `LyricEditor`, against `LyricChainTest.java:171–180`.
-
-**What is wrong.** The test checks only the position `reached()` returns. The decision to refuse lives in
-the editor, and nothing tests it.
-
-**Decided: follows the approved Finding 5.** The refusal is a result of the new commit operation, and a
-unit test checks it.
-
-Confidence: medium.
 
 #### Finding 31 — `RepeatLyricLoadTest` uses one of the three repeat types
 

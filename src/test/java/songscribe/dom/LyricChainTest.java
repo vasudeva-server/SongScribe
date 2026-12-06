@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -42,11 +43,8 @@ import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 
 /**
- * Where a chain goes from one line to the next, what a melisma does at a paired grace note, what
- * deleting a lyric leaves, and what the lyric editor's edits leave. This is a corpus test of the
- * rules in {@code guides/subsystems/lyrics.md} on line breaks, repeats, paired grace notes,
- * extending a melisma, removing a melisma's carriers with its deleted syllable, the lyric editor's
- * cleared hyphens and carriers, and a commit that leaves the lyric as it was.
+ * Which span covers a note on a later line, and what each edit that {@link LyricChain#commit}
+ * makes leaves, or whether it refuses the edit.
  */
 class LyricChainTest extends UnitTest {
 
@@ -117,243 +115,33 @@ class LyricChainTest extends UnitTest {
 
     private static final SongPlace THIRD_NOTE = new SongPlace(0, 2);
 
+    private static final SongPlace FOURTH_NOTE = new SongPlace(0, 3);
+
     private static final Lyric MELISMA_START =
         new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.MELISMA);
 
+    private static final LyricEdit ERASE = new LyricEdit.Write(new LyricWrite.Erase());
+
+    private static final LyricEdit RUN_MELISMA_ON = new LyricEdit.RunMelismaOn(text("ta"));
+
+    private static final LyricEdit EXTEND_MELISMA_BACK = new LyricEdit.ExtendMelismaBack();
+
+    private static final LyricEdit CONTINUE_WORD = new LyricEdit.ContinueWord();
+
     /**
-     * A melisma run on from one note, and every line's lyrics afterwards, in the notation of
-     * {@link LyricNotes#notation(Song)}.
+     * An edit that {@link LyricChain#commit} makes, and every line's lyrics afterwards, in the
+     * notation of {@link LyricNotes#notation(Song)}.
      *
      * @param description the case, as the test's display name
      * @param lines       the song's lines, in order
-     * @param from        the note the melisma runs on from
+     * @param at          the element edited
+     * @param edit        the edit
+     * @param returned    where the commit says the edit's lyric ends
      * @param expected    each line's lyrics afterwards
      */
-    private record StretchCase(
-        String description, List<List<StaffElement>> lines, SongPlace from, List<List<String>> expected
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<StretchCase> forwardStretchCases() {
-        return Stream.of(
-            new StretchCase("a melisma from a paired grace note stops on its host",
-                List.of(List.of(pairedGrace(MELISMA_START), crotchet(), crotchet())),
-                FIRST_NOTE, List.of(List.of("la_", "|", ""))),
-            new StretchCase("a melisma that reaches an empty paired grace note runs over it and stops on its host",
-                List.of(List.of(
-                    syllable(SYLLABLE, SyllableEnd.MELISMA), pairedGrace(null), crotchet(), crotchet())),
-                FIRST_NOTE, List.of(List.of("la_", "~", "|", ""))),
-            new StretchCase("a melisma from a line's last note closes on the next line",
-                List.of(List.of(syllable(SYLLABLE, SyllableEnd.MELISMA)), List.of(crotchet())),
-                FIRST_NOTE, List.of(List.of("la_"), List.of("|")))
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("forwardStretchCases")
-    void testAMelismaRunOnStopsOnTheNextNoteThatCanTakeASyllableNeverOnAPairedGraceNote(StretchCase testCase) {
-        var song = songOfLines(testCase.lines());
-        var chain = song.getLine(testCase.from().lineIndex()).lyricChain(Song.Script.LATIN);
-        var stretch = chain.forwardStretch(testCase.from().in(song));
-
-        assertThat(stretch).isNotNull();
-
-        song.withModification(() -> chain.markMelismaCarrierRun(stretch));
-
-        assertThat(notation(song)).isEqualTo(testCase.expected());
-    }
-
-    @Test
-    void testAMelismaRunOnReachesTheSyllableOfAPairedGraceNoteItWouldReplace() {
-        var graceSyllable = new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.WORD_END);
-        var song = songOfLines(List.of(
-            syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(graceSyllable), crotchet(), crotchet()));
-        var stretch = song.getLine(0).lyricChain(Song.Script.LATIN).forwardStretch(FIRST_NOTE.in(song));
-
-        assertThat(stretch).isNotNull();
-        assertThat(stretch.reached()).isEqualTo(SECOND_NOTE.in(song));
-    }
-
-    /**
-     * A melisma extended back from one note, and every line's lyrics afterwards, in the notation of
-     * {@link LyricNotes#notation(Song)}.
-     *
-     * @param description the case, as the test's display name
-     * @param lines       the song's lines, in order
-     * @param from        the place the melisma extends back from
-     * @param expected    each line's lyrics afterwards
-     */
-    private record BackwardCase(
-        String description, List<List<StaffElement>> lines, SongPlace from, List<List<String>> expected
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<BackwardCase> backwardCases() {
-        return Stream.of(
-            new BackwardCase("a syllable that continued its word ends the word and opens the melisma",
-                List.of(List.of(syllable(SYLLABLE, SyllableEnd.CONTINUES)), List.of(crotchet())),
-                FIRST_OF_SECOND_LINE, List.of(List.of("la_"), List.of("|"))),
-            new BackwardCase("a melisma extended back from inside a word opens on the word's syllable",
-                List.of(List.of(
-                    syllable(SYLLABLE, SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN), crotchet())),
-                THIRD_NOTE, List.of(List.of("la_", "~", "|"))),
-            new BackwardCase("a carrier that closed a melisma continues it",
-                List.of(
-                    List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)),
-                    List.of(crotchet())),
-                FIRST_OF_SECOND_LINE, List.of(List.of("la_", "~"), List.of("|"))),
-            new BackwardCase("a melisma extended back onto a paired grace note stops on its host",
-                List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(null), crotchet())),
-                SECOND_NOTE, List.of(List.of("la_", "~", "|"))),
-            new BackwardCase("a melisma extended back from an empty note it already ran over stops there",
-                List.of(List.of(
-                    syllable(SYLLABLE, SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA),
-                    crotchet(),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END),
-                    crotchet())),
-                THIRD_NOTE, List.of(List.of("la_", "~", "|", "", "")))
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("backwardCases")
-    void testAMelismaExtendedBackRunsFromTheLyricBeforeAndStopsOnAnEditableNote(BackwardCase testCase) {
-        var song = songOfLines(testCase.lines());
-        var chain = song.getLine(testCase.from().lineIndex()).lyricChain(Song.Script.LATIN);
-        var stretch = chain.backwardStretch(testCase.from().in(song));
-
-        assertThat(stretch).isNotNull();
-
-        song.withModification(() -> chain.buildBackwardChain(stretch));
-
-        assertThat(notation(song)).isEqualTo(testCase.expected());
-    }
-
-    private static final int GRACE_NOTE = 0;
-
-    private static final int FIRST_OF_WORD = 0;
-
-    private static final int MIDDLE_OF_WORD = 1;
-
-    private static final int LAST_OF_WORD = 2;
-
-    /**
-     * A lyric deleted from a one-line song, and the line's lyrics afterwards, in the notation of
-     * {@link LyricNotes#notation(Line)}.
-     *
-     * @param description the case, as the test's display name
-     * @param elements    the line's elements, in order
-     * @param index       the element whose lyric is deleted
-     * @param expected    the line's lyrics afterwards
-     */
-    private record DeleteCase(
-        String description, List<StaffElement> elements, int index, List<String> expected
-    ) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<DeleteCase> deleteCases() {
-        return Stream.of(
-            new DeleteCase("deleting a syllable that starts a melisma removes its carriers",
-                List.of(
-                    syllable(SYLLABLE, SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END),
-                    crotchet()),
-                0, List.of("", "", "", "")),
-            new DeleteCase("deleting a syllable that starts a melisma removes its carriers past a rest inside it",
-                List.of(
-                    syllable(SYLLABLE, SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA),
-                    crotchetRest(),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END),
-                    crotchet()),
-                0, List.of("", "", "", "", "")),
-            new DeleteCase("deleting a paired grace note's word-final syllable removes the carrier on its host",
-                List.of(pairedGrace(MELISMA_START), carrier(Lyric.Carrier.Kind.MELISMA_END), crotchet()),
-                GRACE_NOTE, List.of("", "", "")),
-            new DeleteCase("deleting a syllable in the middle of a word leaves its word's carrier in its place",
-                List.of(
-                    syllable("hal", SyllableEnd.CONTINUES),
-                    syllable("le", SyllableEnd.CONTINUES),
-                    syllable("lu", SyllableEnd.WORD_END)),
-                MIDDLE_OF_WORD, List.of("hal-", "-", "lu")),
-            new DeleteCase("deleting a middle syllable gives the carriers after it the kind of the word before it",
-                List.of(
-                    syllable("hal", SyllableEnd.CONTINUES),
-                    syllable("le", SyllableEnd.CONTINUES_COMPOUND),
-                    carrier(Lyric.Carrier.Kind.COMPOUND),
-                    syllable("lu", SyllableEnd.WORD_END)),
-                MIDDLE_OF_WORD, List.of("hal-", "-", "-", "lu")),
-            new DeleteCase("deleting the first syllable of a word removes the carriers after it",
-                List.of(
-                    syllable("hal", SyllableEnd.CONTINUES),
-                    carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lu", SyllableEnd.WORD_END)),
-                FIRST_OF_WORD, List.of("", "", "lu")),
-            new DeleteCase("deleting the last syllable of a word ends the word on the syllable before it",
-                List.of(
-                    syllable("hal", SyllableEnd.CONTINUES),
-                    carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lu", SyllableEnd.WORD_END),
-                    syllable("ja", SyllableEnd.WORD_END)),
-                LAST_OF_WORD, List.of("hal", "", "", "ja")),
-            new DeleteCase("deleting a word's carrier ends the word on the syllable before it",
-                List.of(
-                    syllable("hal", SyllableEnd.CONTINUES),
-                    carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lu", SyllableEnd.WORD_END)),
-                MIDDLE_OF_WORD, List.of("hal", "", "lu"))
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("deleteCases")
-    void testDeletingALyricRepairsTheMelismaAndTheWordAroundIt(DeleteCase testCase) {
-        var song = songOfLines(List.of(testCase.elements()));
-        var line = song.getLine(0);
-
-        song.withModification(() -> line.lyricChain(Song.Script.LATIN).deleteLyric(testCase.index()));
-
-        assertThat(notation(line)).isEqualTo(testCase.expected());
-    }
-
-    private static final int FIRST_CARRIER = 1;
-
-    private static final int SECOND_CARRIER = 2;
-
-    /** What the lyric editor does to the chain of a one-line song, inside a bracket the test opens. */
-    @FunctionalInterface
-    private interface EditorStep {
-        void apply(LyricChain<Line> chain);
-    }
-
-    /**
-     * A chain the lyric editor breaks, and the line's lyrics afterwards, in the notation of
-     * {@link LyricNotes#notation(Line)}.
-     *
-     * @param description the case, as the test's display name
-     * @param elements    the line's elements, in order
-     * @param step        what the editor does
-     * @param expected    the line's lyrics afterwards
-     */
-    private record EditorBreakCase(
-        String description, List<StaffElement> elements, EditorStep step, List<String> expected
+    private record CommitCase(
+        String description, List<List<StaffElement>> lines, SongPlace at, LyricEdit edit, SongPlace returned,
+        List<List<String>> expected
     ) {
 
         @Override
@@ -371,62 +159,225 @@ class LyricChainTest extends UnitTest {
             carrier(Lyric.Carrier.Kind.MELISMA_END));
     }
 
-    static Stream<EditorBreakCase> editorBreakCases() {
+    private static LyricEdit wordFinal(String text) {
+        return new LyricEdit.Write(LyricWrite.syllable(text, SyllableEnd.WORD_END));
+    }
+
+    static Stream<CommitCase> commitCases() {
         return Stream.of(
-            new EditorBreakCase("clearing a word's carrier ends the word on the syllable before it",
-                List.of(
-                    syllable("hal", SyllableEnd.CONTINUES),
-                    carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("le", SyllableEnd.WORD_END)),
-                LyricChainTest::clearHyphenInMiddleOfWord, List.of("hal", "", "le")),
-            new EditorBreakCase("a lone hyphen on an empty note after a continuing syllable gives it the word's carrier",
-                List.of(syllable("hal", SyllableEnd.CONTINUES_COMPOUND), crotchet()),
-                chain -> chain.continueWordOnto(MIDDLE_OF_WORD), List.of("hal--", "--")),
-            new EditorBreakCase("a word-final syllable typed over a word's carrier removes the carriers after it",
-                List.of(
+            new CommitCase("a word-final syllable typed over a word's carrier removes the carriers after it",
+                List.of(List.of(
                     syllable("hal", SyllableEnd.CONTINUES),
                     carrier(Lyric.Carrier.Kind.HYPHEN),
                     carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lu", SyllableEnd.WORD_END)),
-                chain -> chain.write(MIDDLE_OF_WORD, LyricWrite.syllable("le", SyllableEnd.WORD_END)),
-                List.of("hal-", "le", "", "lu")),
-            new EditorBreakCase("a compound syllable typed over a word's carrier gives the carriers after it its kind",
-                List.of(
+                    syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, wordFinal("le"), SECOND_NOTE, List.of(List.of("hal-", "le", "", "lu"))),
+            new CommitCase("a compound syllable typed over a word's carrier gives the carriers after it its kind",
+                List.of(List.of(
                     syllable("hal", SyllableEnd.CONTINUES),
                     carrier(Lyric.Carrier.Kind.HYPHEN),
                     carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lu", SyllableEnd.WORD_END)),
-                chain -> chain.write(MIDDLE_OF_WORD, LyricWrite.syllable("le", SyllableEnd.CONTINUES_COMPOUND)),
-                List.of("hal-", "le--", "--", "lu")),
-            new EditorBreakCase("an empty note left after a continuing syllable takes the word's carrier up to its next syllable",
-                List.of(syllable("hal", SyllableEnd.CONTINUES), crotchet(), crotchet(), syllable("lu", SyllableEnd.WORD_END)),
-                chain -> chain.adjustNeighborsForLyricDeletion(MIDDLE_OF_WORD), List.of("hal-", "-", "-", "lu")),
-            new EditorBreakCase("an empty note left after a continuing syllable with no syllable after it ends the word",
-                List.of(syllable("hal", SyllableEnd.CONTINUES), crotchet()),
-                chain -> chain.adjustNeighborsForLyricDeletion(MIDDLE_OF_WORD), List.of("hal", "")),
-            new EditorBreakCase("clearing a carrier ends the melisma on the carrier before it and removes the carriers after it",
-                fourNoteMelisma(), chain -> chain.breakMelismaChain(SECOND_CARRIER), List.of("la_", "|", "", "")),
-            new EditorBreakCase("clearing a melisma's first carrier ends the melisma on its syllable and removes the carriers after it",
-                fourNoteMelisma(), chain -> chain.breakMelismaChain(FIRST_CARRIER), List.of("la", "", "", "")),
-            new EditorBreakCase("typing a syllable over a carrier ends the melisma on the carrier before it",
-                fourNoteMelisma(),
-                chain -> {
-                    chain.breakChainAt(SECOND_CARRIER);
-                    chain.write(SECOND_CARRIER, LyricWrite.syllable("ta", SyllableEnd.WORD_END));
-                },
-                List.of("la_", "|", "ta", ""))
+                    syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, new LyricEdit.Write(LyricWrite.syllable("le", SyllableEnd.CONTINUES_COMPOUND)),
+                SECOND_NOTE, List.of(List.of("hal-", "le--", "--", "lu"))),
+            new CommitCase("a syllable typed over a carrier ends the melisma on the carrier before it and removes the carriers after it",
+                List.of(fourNoteMelisma()), THIRD_NOTE, wordFinal("ta"), THIRD_NOTE,
+                List.of(List.of("la_", "|", "ta", ""))),
+            new CommitCase("a syllable typed over a melisma's first carrier ends the melisma on its syllable",
+                List.of(fourNoteMelisma()), SECOND_NOTE, wordFinal("ta"), SECOND_NOTE,
+                List.of(List.of("la", "ta", "", ""))),
+            new CommitCase("a syllable typed over the carrier that stops a melisma ends it on the carrier before it",
+                List.of(fourNoteMelisma()), FOURTH_NOTE, wordFinal("ta"), FOURTH_NOTE,
+                List.of(List.of("la_", "~", "|", "ta"))),
+            new CommitCase("erasing a carrier ends the melisma on the carrier before it and removes the carriers after it",
+                List.of(fourNoteMelisma()), THIRD_NOTE, ERASE, THIRD_NOTE, List.of(List.of("la_", "|", "", ""))),
+            new CommitCase("erasing a melisma's first carrier ends the melisma on its syllable and removes the carriers after it",
+                List.of(fourNoteMelisma()), SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("la", "", "", ""))),
+            new CommitCase("erasing a syllable that starts a melisma removes its carriers",
+                List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END),
+                    crotchet())),
+                FIRST_NOTE, ERASE, FIRST_NOTE, List.of(List.of("", "", "", ""))),
+            new CommitCase("erasing a syllable that starts a melisma removes its carriers past a rest inside it",
+                List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
+                    crotchetRest(),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END),
+                    crotchet())),
+                FIRST_NOTE, ERASE, FIRST_NOTE, List.of(List.of("", "", "", "", ""))),
+            new CommitCase("erasing a paired grace note's word-final syllable removes the carrier on its host",
+                List.of(List.of(pairedGrace(MELISMA_START), carrier(Lyric.Carrier.Kind.MELISMA_END), crotchet())),
+                FIRST_NOTE, ERASE, FIRST_NOTE, List.of(List.of("", "", ""))),
+            new CommitCase("erasing a syllable in the middle of a word leaves its word's carrier in its place",
+                List.of(List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    syllable("le", SyllableEnd.CONTINUES),
+                    syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("hal-", "-", "lu"))),
+            new CommitCase("erasing a middle syllable gives the carriers after it the kind of the word before it",
+                List.of(List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    syllable("le", SyllableEnd.CONTINUES_COMPOUND),
+                    carrier(Lyric.Carrier.Kind.COMPOUND),
+                    syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("hal-", "-", "-", "lu"))),
+            new CommitCase("erasing the first syllable of a word removes the carriers after it",
+                List.of(List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END))),
+                FIRST_NOTE, ERASE, FIRST_NOTE, List.of(List.of("", "", "lu"))),
+            new CommitCase("erasing the last syllable of a word ends the word on the syllable before it",
+                List.of(List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END),
+                    syllable("ja", SyllableEnd.WORD_END))),
+                THIRD_NOTE, ERASE, THIRD_NOTE, List.of(List.of("hal", "", "", "ja"))),
+            new CommitCase("erasing a word's carrier ends the word on the syllable before it",
+                List.of(List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("hal", "", "lu"))),
+            new CommitCase("erasing an empty note left after a continuing syllable carries the word over it to its next syllable",
+                List.of(List.of(
+                    syllable("hal", SyllableEnd.CONTINUES), crotchet(), crotchet(), syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("hal-", "-", "-", "lu"))),
+            new CommitCase("erasing an empty note left after a continuing syllable with no syllable after it ends the word",
+                List.of(List.of(syllable("hal", SyllableEnd.CONTINUES), crotchet())),
+                SECOND_NOTE, ERASE, SECOND_NOTE, List.of(List.of("hal", ""))),
+            new CommitCase("a melisma run on from a paired grace note stops on its host",
+                List.of(List.of(pairedGrace(null), crotchet(), crotchet())),
+                FIRST_NOTE, RUN_MELISMA_ON, SECOND_NOTE, List.of(List.of("ta_", "|", ""))),
+            new CommitCase("a melisma run on that reaches an empty paired grace note runs over it and stops on its host",
+                List.of(List.of(crotchet(), pairedGrace(null), crotchet(), crotchet())),
+                FIRST_NOTE, RUN_MELISMA_ON, THIRD_NOTE, List.of(List.of("ta_", "~", "|", ""))),
+            new CommitCase("a melisma run on from a line's last note stops on the next line",
+                List.of(List.of(crotchet()), List.of(crotchet())),
+                FIRST_NOTE, RUN_MELISMA_ON, FIRST_OF_SECOND_LINE, List.of(List.of("ta_"), List.of("|"))),
+            new CommitCase("a melisma run on from a carrier ends the melisma the carrier was under on the lyric before it",
+                List.of(fourNoteMelisma()), SECOND_NOTE, RUN_MELISMA_ON, THIRD_NOTE,
+                List.of(List.of("la", "ta_", "|", ""))),
+            new CommitCase("a syllable that continued its word ends the word and opens the melisma extended back",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.CONTINUES)), List.of(crotchet())),
+                FIRST_OF_SECOND_LINE, EXTEND_MELISMA_BACK, FIRST_OF_SECOND_LINE, List.of(List.of("la_"), List.of("|"))),
+            new CommitCase("a melisma extended back from inside a word opens on the word's syllable",
+                List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN), crotchet())),
+                THIRD_NOTE, EXTEND_MELISMA_BACK, THIRD_NOTE, List.of(List.of("la_", "~", "|"))),
+            new CommitCase("a carrier that closed a melisma continues it when the melisma is extended back",
+                List.of(
+                    List.of(syllable(SYLLABLE, SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)),
+                    List.of(crotchet())),
+                FIRST_OF_SECOND_LINE, EXTEND_MELISMA_BACK, FIRST_OF_SECOND_LINE,
+                List.of(List.of("la_", "~"), List.of("|"))),
+            new CommitCase("a melisma extended back onto a paired grace note stops on its host",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), pairedGrace(null), crotchet())),
+                SECOND_NOTE, EXTEND_MELISMA_BACK, THIRD_NOTE, List.of(List.of("la_", "~", "|"))),
+            new CommitCase("a melisma extended back from an empty note it already ran over stops there",
+                List.of(List.of(
+                    syllable(SYLLABLE, SyllableEnd.MELISMA),
+                    carrier(Lyric.Carrier.Kind.MELISMA),
+                    crotchet(),
+                    carrier(Lyric.Carrier.Kind.MELISMA_END),
+                    crotchet())),
+                THIRD_NOTE, EXTEND_MELISMA_BACK, THIRD_NOTE, List.of(List.of("la_", "~", "|", "", ""))),
+            new CommitCase("a melisma extended back over a syllable replaces it with the melisma's stop",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), syllable("ta", SyllableEnd.WORD_END))),
+                SECOND_NOTE, EXTEND_MELISMA_BACK, SECOND_NOTE, List.of(List.of("la_", "|"))),
+            new CommitCase("a word continued onto an empty note after a continuing syllable gives it the word's carrier",
+                List.of(List.of(syllable("hal", SyllableEnd.CONTINUES_COMPOUND), crotchet())),
+                SECOND_NOTE, CONTINUE_WORD, SECOND_NOTE, List.of(List.of("hal--", "--"))),
+            new CommitCase("a word continued onto a note that holds the word's carrier leaves it as it is",
+                List.of(List.of(
+                    syllable("hal", SyllableEnd.CONTINUES),
+                    carrier(Lyric.Carrier.Kind.HYPHEN),
+                    syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, CONTINUE_WORD, SECOND_NOTE, List.of(List.of("hal-", "-", "lu")))
         );
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("editorBreakCases")
-    void testAChainTheLyricEditorBreaksEndsOnTheLyricBefore(EditorBreakCase testCase) {
-        var song = songOfLines(List.of(testCase.elements()));
-        var line = song.getLine(0);
+    @MethodSource("commitCases")
+    void testACommittedEditRepairsTheWordsAndMelismasAroundIt(CommitCase testCase) {
+        var song = songOfLines(testCase.lines());
+        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Song.Script.LATIN);
+        var returned = new AtomicReference<@Nullable LyricPosition<Line>>();
 
-        song.withModification(() -> testCase.step().apply(line.lyricChain(Song.Script.LATIN)));
+        song.withModification(() -> returned.set(chain.commit(testCase.at().elementIndex(), testCase.edit())));
 
-        assertThat(notation(line)).isEqualTo(testCase.expected());
+        assertThat(returned.get()).isEqualTo(testCase.returned().in(song));
+        assertThat(notation(song)).isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testTheCommitCasesCoverEveryEdit() {
+        assertThat(commitCases().<Class<?>>map(testCase -> testCase.edit().getClass()).distinct())
+            .containsExactlyInAnyOrderElementsOf(sealedLeaves(LyricEdit.class).toList());
+    }
+
+    /**
+     * An edit that {@link LyricChain#commit} refuses.
+     *
+     * @param description the case, as the test's display name
+     * @param lines       the song's lines, in order
+     * @param at          the element edited
+     * @param edit        the edit
+     */
+    private record RefusalCase(String description, List<List<StaffElement>> lines, SongPlace at, LyricEdit edit) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<RefusalCase> refusalCases() {
+        return Stream.of(
+            new RefusalCase("a melisma run on from the song's last note",
+                List.of(List.of(crotchet())), FIRST_NOTE, RUN_MELISMA_ON),
+            new RefusalCase("a melisma run on into a repeat",
+                List.of(List.of(crotchet(), repeatLeft(), crotchet())), FIRST_NOTE, RUN_MELISMA_ON),
+            new RefusalCase("a melisma run on onto a note that holds a syllable",
+                List.of(List.of(crotchet(), syllable(SYLLABLE, SyllableEnd.WORD_END))), FIRST_NOTE, RUN_MELISMA_ON),
+            new RefusalCase("a melisma run on onto a paired grace note that holds a syllable",
+                List.of(List.of(
+                    crotchet(),
+                    pairedGrace(new Lyric.Syllable(Song.Script.LATIN, text(SYLLABLE), SyllableEnd.WORD_END)),
+                    crotchet(),
+                    crotchet())),
+                FIRST_NOTE, RUN_MELISMA_ON),
+            new RefusalCase("a melisma extended back from the song's first note",
+                List.of(List.of(crotchet())), FIRST_NOTE, EXTEND_MELISMA_BACK),
+            new RefusalCase("a melisma extended back across a repeat",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), repeatLeft(), crotchet())),
+                THIRD_NOTE, EXTEND_MELISMA_BACK),
+            new RefusalCase("a word continued onto a note that holds a syllable",
+                List.of(List.of(syllable("hal", SyllableEnd.CONTINUES), syllable("lu", SyllableEnd.WORD_END))),
+                SECOND_NOTE, CONTINUE_WORD),
+            new RefusalCase("a word continued onto a melisma carrier",
+                List.of(fourNoteMelisma()), SECOND_NOTE, CONTINUE_WORD),
+            new RefusalCase("a word continued onto a note after a word-final syllable",
+                List.of(List.of(syllable(SYLLABLE, SyllableEnd.WORD_END), crotchet())), SECOND_NOTE, CONTINUE_WORD)
+        );
+    }
+
+    @ParameterizedTest(name = "{0} is refused")
+    @MethodSource("refusalCases")
+    void testARefusedEditWritesNothing(RefusalCase testCase) {
+        var song = songOfLines(testCase.lines());
+        var before = notation(song);
+        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Song.Script.LATIN);
+        var returned = new AtomicReference<@Nullable LyricPosition<Line>>(testCase.at().in(song));
+
+        song.withModification(() -> returned.set(chain.commit(testCase.at().elementIndex(), testCase.edit())));
+
+        assertThat(returned.get()).isNull();
+        assertThat(notation(song)).isEqualTo(before);
     }
 
     @Test
@@ -436,7 +387,7 @@ class LyricChainTest extends UnitTest {
         var recorder = new BatchReplay.BatchRecorder();
 
         try {
-            song.withModification(() -> chain.write(0, LyricWrite.syllable(SYLLABLE, SyllableEnd.WORD_END)));
+            song.withModification(() -> chain.commit(0, wordFinal(SYLLABLE)));
 
             assertThat(recorder.batches()).allMatch(List::isEmpty);
         } finally {
@@ -444,12 +395,12 @@ class LyricChainTest extends UnitTest {
         }
     }
 
-    private static void clearHyphenInMiddleOfWord(LyricChain<Line> chain) {
-        var predecessor = chain.hyphenChainPredecessor(MIDDLE_OF_WORD);
+    private static Stream<Class<?>> sealedLeaves(Class<?> type) {
+        var permitted = type.getPermittedSubclasses();
 
-        assertThat(predecessor).isNotNull();
-
-        chain.breakHyphenChain(predecessor);
+        return permitted == null || permitted.length == 0
+            ? Stream.of(type)
+            : Stream.of(permitted).flatMap(LyricChainTest::sealedLeaves);
     }
 
     private static @Nullable LyricPosition<Line> openerOfCoveringSpan(

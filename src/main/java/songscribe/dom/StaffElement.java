@@ -304,7 +304,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * content model, enforced by its records — a syllable always bears text, so
      * an erased syllable is a {@link #removeLyricForScript} rather than a lyric stored here with
      * blank text. This is the write every writer of a syllable shares — the interactive paths
-     * through {@link LyricChain#write}, the file readers, and the chain repairs in
+     * through {@link LyricChain#commit}, the file readers, and the chain repairs in
      * {@link LyricChain} that rewrite one script's lyric.
      *
      * <p><b>Mutation contract:</b> production callers must invoke this from inside a

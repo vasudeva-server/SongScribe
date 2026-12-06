@@ -44,6 +44,8 @@ import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
+import songscribe.dom.LyricEdit;
+import songscribe.dom.LyricWrite;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.SongStart;
 import songscribe.dom.StaffElement;
@@ -802,7 +804,7 @@ public final class ScoreViewController {
             var index = line.getElementIndex(element);
 
             song.withModification(Strings.get(Strings.ACTION_EDIT_OP_DELETE_LYRIC), () ->
-                line.lyricChain(script).deleteLyric(index));
+                line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
 
             selectionCoordinator.getActionReflector().restoreSelectedActionStates();
             selectionCoordinator.clearSelection();
