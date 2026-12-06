@@ -11,17 +11,6 @@ unrepresentable, and lyric operations live on `LyricChain`, `LyricPosition` and
 
 ### Other test findings
 
-#### Finding 35 — `LintSongs` repeats the lyric note builders in `LyricNotes`
-
-**Where.** `src/test/java/songscribe/lint/LintSongs.java`: `pairedGraceNote`, `sung` and `carrier`.
-
-**What is wrong.** `LyricNotes.pairedGrace`, `withLyric`, `syllable` and `carrier` build the same notes.
-The only difference is that the `LintSongs` versions take a script.
-
-**What to do.** Give the `LyricNotes` builders a script argument, and delete the `LintSongs` copies.
-
-Confidence: high.
-
 #### Finding 36 — `LyricNotes.lyricAt` is public and only `LyricNotes` reads it
 
 **Where.** `src/test/java/songscribe/dom/LyricNotes.java`, `lyricAt`.

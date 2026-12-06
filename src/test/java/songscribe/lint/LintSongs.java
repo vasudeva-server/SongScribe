@@ -28,15 +28,9 @@ import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Key;
-import songscribe.dom.Lyric;
-import songscribe.dom.LyricNotes;
-import songscribe.dom.NoteElement;
-import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementFactory;
-import songscribe.dom.SyllableEnd;
 
 /**
  * Songs for the lint check tests, written as notation and read back as a flat list of elements.
@@ -108,43 +102,6 @@ final class LintSongs {
         }
 
         throw new IllegalArgumentException("not an element of the song: " + element);
-    }
-
-    /**
-     * A crotchet that carries {@code text} as its syllable in {@code script}.
-     *
-     * @return the note
-     */
-    static NoteElement sung(Song.Script script, String text, SyllableEnd end) {
-        var note = StaffElementFactory.crotchet();
-        note.putLyric(script, new Lyric.Syllable(LyricNotes.text(text), end));
-
-        return note;
-    }
-
-    /**
-     * A crotchet that carries a carrier of {@code kind} in {@code script}.
-     *
-     * @return the note
-     */
-    static NoteElement carrier(Song.Script script, Lyric.Carrier.Kind kind) {
-        var note = StaffElementFactory.crotchet();
-        note.putLyric(script, new Lyric.Carrier(kind));
-
-        return note;
-    }
-
-    /**
-     * A grace note paired with the note after it, sung on {@code text} in {@code script}.
-     *
-     * @return the grace note
-     */
-    static NoteElement pairedGraceNote(Song.Script script, String text) {
-        var grace = StaffElementFactory.graceQuaver();
-        grace.setSlide(Slide.GLISSANDO);
-        grace.putLyric(script, new Lyric.Syllable(LyricNotes.text(text), SyllableEnd.WORD_END));
-
-        return grace;
     }
 
     /**

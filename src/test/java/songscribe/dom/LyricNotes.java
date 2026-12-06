@@ -30,8 +30,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * Notes that carry a lyric, and the {@link Song.Script#LATIN} lyric read back off a line, for
- * tests that arrange words and melismas. Every helper except {@link #withLyric} writes and reads
- * the Latin script.
+ * tests that arrange words and melismas. Every helper that takes no script writes and reads the
+ * Latin script.
  */
 public final class LyricNotes {
 
@@ -125,11 +125,19 @@ public final class LyricNotes {
     }
 
     public static NoteElement syllable(String text, SyllableEnd end) {
-        return withLyric(crotchet(), Song.Script.LATIN, new Lyric.Syllable(text(text), end));
+        return syllable(Song.Script.LATIN, text, end);
+    }
+
+    public static NoteElement syllable(Song.Script script, String text, SyllableEnd end) {
+        return withLyric(crotchet(), script, new Lyric.Syllable(text(text), end));
     }
 
     public static NoteElement carrier(Lyric.Carrier.Kind kind) {
-        return withLyric(crotchet(), Song.Script.LATIN, new Lyric.Carrier(kind));
+        return carrier(Song.Script.LATIN, kind);
+    }
+
+    public static NoteElement carrier(Song.Script script, Lyric.Carrier.Kind kind) {
+        return withLyric(crotchet(), script, new Lyric.Carrier(kind));
     }
 
     public static NoteElement withLyric(NoteElement note, Song.Script script, Lyric lyric) {
