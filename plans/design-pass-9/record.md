@@ -17,7 +17,7 @@ Run by `/design-pass 9` — register row `9`, *Lyrics*.
 | 8b Visual gate | ✅ | n/a | [visual-gate.md](visual-gate.md) | |
 | 9 Coverage | ✅ | n/a | — | full unit suite: 2036 passed |
 | 10 Mutation | ⏭️ | n/a | — | skipped by the user |
-| 11 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 11 Adversarial review | ✅ | n/a | — | |
 | 12 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's findings document: ⏳ not written · 📖 open for
