@@ -171,8 +171,9 @@ class LineReplacementTest extends UnitTest {
     }
 
     /**
-     * Every type a barline inside a chain can be converted to, in a word and in a melisma. A note
-     * that takes the place of a barline breaks the chain.
+     * Every type a barline inside a chain can be converted to, in a word and in a melisma. A type
+     * that interrupts lyric chains ends the chain at it; every other type, a note included, leaves
+     * the chain running across it.
      */
     private static Stream<ReplacementCase> barlineReplacementRows() {
         return Stream.of(ElementType.values())
