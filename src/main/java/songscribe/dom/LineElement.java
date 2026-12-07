@@ -27,9 +27,9 @@ package songscribe.dom;
  * all of them share is the notator's manual offset from wherever layout puts them. An element's
  * position itself lives in the layout result, not on the element.
  *
- * <p><b>The offsets.</b> Where the notator dragged the element from the position layout gave it,
- * in staff spaces: X positive to the right, Y positive downward, both 0 until adjusted. The
- * drawn position is the calculated position plus the offset.
+ * <p><b>The offsets.</b> Where the notator placed the element relative to the position layout
+ * gave it, in staff spaces: X positive to the right, Y positive downward, both 0 until adjusted.
+ * The drawn position is the calculated position plus the offset.
  */
 public abstract class LineElement {
 

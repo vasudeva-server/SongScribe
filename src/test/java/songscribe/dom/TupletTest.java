@@ -232,7 +232,7 @@ class TupletTest extends UnitTest {
     private static RemovalCase fermataRemoval(String description, int index) {
         return new RemovalCase(description, TupletTest::notesFixture,
             line -> line.modifyElement(index, ElementField.FERMATA,
-                () -> FermataAttachment.addFermata(line.getElement(index))),
+                () -> line.getElement(index).putAttachment(new FermataAttachment())),
             Strings.REPORT_REASON_FERMATA);
     }
 

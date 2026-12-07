@@ -43,26 +43,26 @@ class UnchangedCommitKeepsTupletsTest extends AttachmentDialogE2ETest {
     /** The two triplets of {@value #LENIENT_TUPLETS}. */
     private static final int FIXTURE_TUPLETS = 2;
 
-    static Stream<AttachmentKind> beatDefiningKinds() {
+    static Stream<DialogCase> beatDefiningCases() {
         return Stream.of(BEAT_CHANGE, TEMPO_CHANGE);
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("beatDefiningKinds")
-    void testCancelAndARevertedOkKeepEveryTupletAndReportNoChange(AttachmentKind kind) {
+    @MethodSource("beatDefiningCases")
+    void testCancelAndARevertedOkKeepEveryTupletAndReportNoChange(DialogCase dialogCase) {
         loadFixture(LENIENT_TUPLETS);
         showMessagesPanel();
 
         var rows = rowCount();
         assertThat(tupletCount()).as("the load keeps both triplets").isEqualTo(FIXTURE_TUPLETS);
 
-        var cancelled = openDialog(kind, kind.carrierIndex());
-        kind.change().apply(cancelled);
+        var cancelled = openDialog(dialogCase, dialogCase.carrierIndex());
+        dialogCase.change().apply(cancelled);
         pressButton(cancelled, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
         assertUnchanged(rows, "Cancel after a change");
 
-        var reverted = openDialog(kind, kind.carrierIndex());
-        kind.change().apply(reverted).run();
+        var reverted = openDialog(dialogCase, dialogCase.carrierIndex());
+        dialogCase.change().apply(reverted).run();
         pressButton(reverted, modifyLabel());
         assertUnchanged(rows, "OK after a change and its revert");
     }

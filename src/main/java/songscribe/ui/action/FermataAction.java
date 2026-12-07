@@ -24,6 +24,7 @@ import java.awt.event.ActionEvent;
 import java.util.EnumSet;
 
 import songscribe.Strings;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -59,15 +60,15 @@ public final class FermataAction extends NoteOnlyAction {
 
     @Override
     public boolean matchesElement(NoteElement element) {
-        return element.findAttachment(FermataAttachment.class) != null;
+        return element.findAttachment(AttachmentKind.FERMATA) != null;
     }
 
     @Override
     public void applyToElement(Line line, int index, NoteElement element, Toggle toggle) {
         if (toggle == Toggle.APPLY) {
-            FermataAttachment.addFermata(element);
+            element.putAttachment(new FermataAttachment());
         } else {
-            FermataAttachment.removeFermata(element);
+            element.removeAttachment(AttachmentKind.FERMATA);
         }
     }
 

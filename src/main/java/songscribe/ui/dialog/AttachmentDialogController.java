@@ -24,13 +24,13 @@ import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.Attachment;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.hit.HitTarget;
 import songscribe.message.mutation.ElementField;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.Copyable;
@@ -125,23 +125,20 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     }
 
     /**
-     * Answers false for a fermata and a dynamic, which have no editable properties, and when
-     * {@code attachment}'s owner is not an element of {@code line}, or it has none. In every
-     * false case the caller leaves the attachment selected and does nothing else.
+     * Answers false for a fermata and a dynamic, which have no editable properties. The caller
+     * then leaves the attachment selected and does nothing else.
+     *
+     * @param target live on {@code line}
      */
-    public static boolean edit(MainFrame mainFrame, Attachment attachment, Line line) {
-        var target = AttachmentTarget.forElement(line, attachment.owner());
-
-        if (target == null) {
-            return false;
-        }
+    public static boolean edit(MainFrame mainFrame, HitTarget.Attachment target, Line line) {
+        var attachmentTarget = new AttachmentTarget(line, target.element());
 
         // Exhaustive by sealing: a new attachment kind fails to compile here rather than
         // silently answering "not editable".
-        var dialog = switch (attachment) {
-            case AnnotationAttachment ignored -> annotationDialog(mainFrame, target);
-            case BeatChangeAttachment ignored -> beatChangeDialog(mainFrame, target);
-            case TempoChangeAttachment ignored -> tempoChangeDialog(mainFrame, target);
+        var dialog = switch (target.requireAttachment()) {
+            case AnnotationAttachment ignored -> annotationDialog(mainFrame, attachmentTarget);
+            case BeatChangeAttachment ignored -> beatChangeDialog(mainFrame, attachmentTarget);
+            case TempoChangeAttachment ignored -> tempoChangeDialog(mainFrame, attachmentTarget);
             case FermataAttachment ignored -> null;
             case DynamicAttachment ignored -> null;
         };

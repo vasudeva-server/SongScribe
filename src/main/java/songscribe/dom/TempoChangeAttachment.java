@@ -25,7 +25,7 @@ package songscribe.dom;
  */
 public final class TempoChangeAttachment extends MetronomeAttachment {
 
-    private Tempo tempo;
+    private final Tempo tempo;
 
     public TempoChangeAttachment(Tempo tempo) {
         this.tempo = tempo;
@@ -40,14 +40,12 @@ public final class TempoChangeAttachment extends MetronomeAttachment {
         return new TempoChangeAttachment(tempo);
     }
 
-    public Tempo getTempo() {
-        return tempo;
+    @Override
+    public AttachmentKind<TempoChangeAttachment> kind() {
+        return AttachmentKind.TEMPO_CHANGE;
     }
 
-    /**
-     * Stays public because the tempo dialog lives in the UI package.
-     */
-    public void setTempo(Tempo tempo) {
-        this.tempo = tempo;
+    public Tempo getTempo() {
+        return tempo;
     }
 }

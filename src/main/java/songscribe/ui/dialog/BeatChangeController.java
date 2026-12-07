@@ -22,13 +22,10 @@ package songscribe.ui.dialog;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AttachmentRemoval;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.BeatUnit;
-import songscribe.dom.Song;
 import songscribe.message.mutation.ElementField;
-import songscribe.message.notification.SongDidChangeNotification;
 
 /**
  * Reads and writes the beat change on one element, for {@link BeatChangeDialog}. A beat change
@@ -58,7 +55,7 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
 
     @Override
     protected @Nullable BeatChange read() {
-        var attachment = element().findAttachment(BeatChangeAttachment.class);
+        var attachment = element().findAttachment(AttachmentKind.BEAT_CHANGE);
 
         return attachment != null ? attachment.getBeatChange() : null;
     }
@@ -66,19 +63,12 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
     @Override
     protected void commit(BeatChange change) {
         var element = element();
-        var existing = element.findAttachment(BeatChangeAttachment.class);
 
-        modifyTarget(commitOp(), () -> {
-            if (existing != null) {
-                existing.setBeatChange(change);
-            } else {
-                element.addAttachment(new BeatChangeAttachment(change));
-            }
-        });
+        modifyTarget(commitOp(), () -> element.putAttachment(new BeatChangeAttachment(change)));
     }
 
     @Override
     protected void removeAttachment() {
-        AttachmentRemoval.removeBeatChange(element());
+        element().removeAttachment(AttachmentKind.BEAT_CHANGE);
     }
 }

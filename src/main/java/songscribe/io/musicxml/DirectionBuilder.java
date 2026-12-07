@@ -32,14 +32,12 @@ import org.audiveris.proxymusic.WedgeType;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
-import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.Hairpin;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
-import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.TempoMarking;
 
 /**
@@ -88,7 +86,7 @@ final class DirectionBuilder {
      * Returns {@code null} when the element carries no tempo change.
      */
     static @Nullable Direction buildElementTempoDirection(BuildContext context, StaffElement element) {
-        var tempoAttachment = element.findAttachment(TempoChangeAttachment.class);
+        var tempoAttachment = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
 
         if (tempoAttachment == null) {
             return null;
@@ -133,7 +131,7 @@ final class DirectionBuilder {
      */
     static @Nullable Direction buildElementMetricModulationDirection(
             BuildContext context, StaffElement element) {
-        var beatChangeAttachment = element.findAttachment(BeatChangeAttachment.class);
+        var beatChangeAttachment = element.findAttachment(AttachmentKind.BEAT_CHANGE);
 
         if (beatChangeAttachment == null) {
             return null;
@@ -234,7 +232,7 @@ final class DirectionBuilder {
      */
     static @Nullable Direction buildElementAnnotationDirection(
             BuildContext context, StaffElement element) {
-        var annotationAttachment = element.findAttachment(AnnotationAttachment.class);
+        var annotationAttachment = element.findAttachment(AttachmentKind.ANNOTATION);
 
         if (annotationAttachment == null) {
             return null;
@@ -247,7 +245,7 @@ final class DirectionBuilder {
         }
 
         var factory = context.factory();
-        var alignment = annotation.alignment();
+        var alignment = AnnotationXml.toXml(annotation.alignment());
 
         var words = factory.createFormattedTextId();
         words.setValue(annotation.text());
@@ -260,7 +258,7 @@ final class DirectionBuilder {
 
         var direction = factory.createDirection();
         direction.getDirectionType().add(directionType);
-        direction.setPlacement(annotation.placement());
+        direction.setPlacement(AnnotationXml.toXml(annotation.placement()));
 
         return direction;
     }

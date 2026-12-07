@@ -29,12 +29,12 @@ import javax.sound.midi.Track;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ArticulationType;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.Tempo;
-import songscribe.dom.TempoChangeAttachment;
 import songscribe.error.RuntimeError;
 import songscribe.ui.playback.MidiMetaMessageTypes;
 import songscribe.ui.playback.PlaybackController;
@@ -190,7 +190,7 @@ public class LineTrackBuilder {
                     track, ticks, ((KeyChangeElement) element).getKey());
             }
 
-            var tempoAttachment = element.findAttachment(TempoChangeAttachment.class);
+            var tempoAttachment = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
 
             if (tempoAttachment != null) {
                 currentTempo = tempoAttachment.getTempo();

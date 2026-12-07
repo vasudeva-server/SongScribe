@@ -321,11 +321,11 @@ final class NoteMapper {
         // fermata and the dynamic below.
         if (element instanceof NoteElement note) {
             if (notations.hasAccent()) {
-                note.addArticulation(new Articulation(ArticulationType.ACCENT));
+                note.putArticulation(new Articulation(ArticulationType.ACCENT));
             }
 
             if (notations.hasStaccato()) {
-                note.addArticulation(new Articulation(ArticulationType.STACCATO));
+                note.putArticulation(new Articulation(ArticulationType.STACCATO));
             }
 
             if (notations.hasFall()) {

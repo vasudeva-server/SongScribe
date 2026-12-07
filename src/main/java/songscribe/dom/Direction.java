@@ -21,7 +21,8 @@
 package songscribe.dom;
 
 /**
- * The up-or-down sense shared by a stem, a tie's curve, and a tuplet bracket.
+ * The up-or-down sense shared by a stem, a tie's curve, and a tuplet bracket, and the side of the
+ * staff that a mark is on: {@link #UP} above the staff, {@link #DOWN} below it.
  */
 public enum Direction {
     UP,

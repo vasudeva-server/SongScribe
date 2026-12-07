@@ -23,7 +23,6 @@ package songscribe.ui.edit;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.AccidentalState;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Dots;
@@ -236,13 +235,13 @@ public final class EditModeManager {
         note.clearArticulations();
 
         if (Actions.ACCENT_ACTION.isSelected()) {
-            note.addArticulation(
+            note.putArticulation(
                 new Articulation(ArticulationType.ACCENT)
             );
         }
 
         if (Actions.STACCATO_ACTION.isSelected()) {
-            note.addArticulation(
+            note.putArticulation(
                 new Articulation(ArticulationType.STACCATO)
             );
         }

@@ -20,6 +20,8 @@
 
 package songscribe.e2e;
 
+import java.awt.Point;
+import java.awt.geom.Rectangle2D;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -30,10 +32,11 @@ import org.assertj.swing.fixture.DialogFixture;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.ArticulationType;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
-import songscribe.dom.TempoChangeAttachment;
+import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.AnnotationDialog;
@@ -42,7 +45,8 @@ import songscribe.ui.dialog.TempoChangeDialog;
 
 /**
  * Opens an attachment dialog on an element of a fixture through the menu, and drives one of its
- * controls away from the value the element carries and back.
+ * controls away from the value the element carries and back. Finds a decoration of line
+ * {@value #LINE} through its hit region, and selects it with a click.
  */
 abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
 
@@ -61,13 +65,16 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
     /** The note of {@value #HAND_PLACED_ANNOTATION} that carries the annotation. */
     protected static final int ANNOTATED_NOTE = 1;
 
+    /** The one note that {@link #buildANoteWith} inserts. */
+    protected static final int DECORATED_NOTE = 0;
+
     /** The second note of the first triplet of {@value #LENIENT_TUPLETS}, which carries a beat change. */
-    private static final int BEAT_CHANGE_NOTE = 1;
+    protected static final int BEAT_CHANGE_NOTE = 1;
 
     /** The second note of the second triplet of {@value #LENIENT_TUPLETS}, which carries a tempo change. */
-    private static final int TEMPO_CHANGE_NOTE = 4;
+    protected static final int TEMPO_CHANGE_NOTE = 4;
 
-    protected static final AttachmentKind ANNOTATION = new AttachmentKind(
+    protected static final DialogCase ANNOTATION = new DialogCase(
         "annotation",
         () -> Actions.ANNOTATION_ACTION,
         AnnotationDialog.class,
@@ -76,14 +83,14 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         Strings.ACTION_EDIT_OP_ADD_ANNOTATION,
         Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION,
         element -> {
-            var attachment = element.findAttachment(AnnotationAttachment.class);
+            var attachment = element.findAttachment(AttachmentKind.ANNOTATION);
 
             return attachment != null ? attachment.getAnnotation() : null;
         },
         AttachmentDialogE2ETest::changeAlignment
     );
 
-    protected static final AttachmentKind BEAT_CHANGE = new AttachmentKind(
+    protected static final DialogCase BEAT_CHANGE = new DialogCase(
         "beat change",
         () -> Actions.BEAT_CHANGE_ACTION,
         BeatChangeDialog.class,
@@ -92,14 +99,14 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE,
         Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE,
         element -> {
-            var attachment = element.findAttachment(BeatChangeAttachment.class);
+            var attachment = element.findAttachment(AttachmentKind.BEAT_CHANGE);
 
             return attachment != null ? attachment.getBeatChange() : null;
         },
         dialog -> changeCombo(dialog, BeatChangeDialog.DURATION_COMBO)
     );
 
-    protected static final AttachmentKind TEMPO_CHANGE = new AttachmentKind(
+    protected static final DialogCase TEMPO_CHANGE = new DialogCase(
         "tempo change",
         () -> Actions.TEMPO_CHANGE_ACTION,
         TempoChangeDialog.class,
@@ -108,7 +115,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE,
         Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE,
         element -> {
-            var attachment = element.findAttachment(TempoChangeAttachment.class);
+            var attachment = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
 
             return attachment != null ? attachment.getTempo() : null;
         },
@@ -130,7 +137,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
      * @param change       moves one control of an open dialog to a value other than the one it
      *                     shows, and answers the gesture that moves it back
      */
-    protected record AttachmentKind(
+    protected record DialogCase(
         String description,
         Supplier<UIAction> action,
         Class<?> dialogClass,
@@ -148,22 +155,112 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         }
     }
 
-    /** Selects an element of line {@value #LINE} and opens the kind's dialog on it from the menu. */
-    protected DialogFixture openDialog(AttachmentKind kind, int elementIndex) {
+    /** Selects an element of line {@value #LINE} and opens the case's dialog on it from the menu. */
+    protected DialogFixture openDialog(DialogCase dialogCase, int elementIndex) {
         selectNote(LINE, elementIndex);
-        var action = kind.action().get();
+        var action = dialogCase.action().get();
 
         return awaitDialog(
             () -> Objects.requireNonNull(findMenuItemForAction(null, action)).doClick(),
-            kind.dialogClass());
+            dialogCase.dialogClass());
     }
 
-    protected @Nullable Object valueAt(AttachmentKind kind, int elementIndex) {
-        return GuiActionRunner.execute(() -> kind.valueOf().apply(song().getLine(LINE).getElement(elementIndex)));
+    protected @Nullable Object valueAt(DialogCase dialogCase, int elementIndex) {
+        return GuiActionRunner.execute(() -> dialogCase.valueOf().apply(song().getLine(LINE).getElement(elementIndex)));
     }
 
     protected static String modifyLabel() {
         return Strings.get(Strings.LABEL_BUTTON_MODIFY);
+    }
+
+    /**
+     * Selects the longest text that the annotation dialog's combo offers, and answers it. The last
+     * row is {@code Other…}, which opens a prompt rather than holding a text, so it is not a
+     * candidate.
+     */
+    protected static String selectLongestText(DialogFixture dialog) {
+        var combo = dialog.comboBox(AnnotationDialog.TEXT_COMBO);
+        JComboBox<?> target = combo.target();
+        var selectedIndex = Objects.requireNonNull(GuiActionRunner.execute(() -> {
+            var model = target.getModel();
+            var longestIndex = 0;
+            var longestLength = 0;
+
+            for (var i = 0; i < model.getSize() - 1; i++) {
+                var length = String.valueOf(model.getElementAt(i)).length();
+
+                if (length > longestLength) {
+                    longestIndex = i;
+                    longestLength = length;
+                }
+            }
+
+            return longestIndex;
+        }));
+
+        combo.selectItem(selectedIndex);
+
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> String.valueOf(target.getSelectedItem())));
+    }
+
+    /**
+     * Builds line {@value #LINE} as one quarter note, selects it, and applies {@code decoration}
+     * to it.
+     */
+    protected void buildANoteWith(UIAction decoration) {
+        resetSong();
+        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
+        selectNote(LINE, DECORATED_NOTE);
+        clickAction(decoration);
+    }
+
+    protected HitTarget.Attachment attachmentTarget(int elementIndex, AttachmentKind<?> kind) {
+        return Objects.requireNonNull(GuiActionRunner.execute(
+            () -> new HitTarget.Attachment(song().getLine(LINE).getElement(elementIndex), kind)));
+    }
+
+    protected HitTarget.Articulation articulationTarget(int noteIndex, ArticulationType type) {
+        return Objects.requireNonNull(GuiActionRunner.execute(
+            () -> new HitTarget.Articulation((NoteElement) song().getLine(LINE).getElement(noteIndex), type)));
+    }
+
+    /** Lays out line {@value #LINE} and selects {@code target} with a click on its region. */
+    protected <T extends HitTarget.Selectable> T selectDecoration(T target) {
+        performLayout(LINE);
+        enterSelectMode();
+        clickAt(screenPointOf(target));
+
+        return target;
+    }
+
+    /** The screen point at the center of {@code target}'s region on line {@value #LINE}. */
+    protected Point screenPointOf(HitTarget target) {
+        return Objects.requireNonNull(GuiActionRunner.execute(
+            () -> layoutCenterOnScreen(lineComponentOf(LINE), regionBoundsSsOnEventThread(target))));
+    }
+
+    /**
+     * The bounds of {@code target}'s region on line {@value #LINE}, in the layout's line-local,
+     * midline-relative staff spaces.
+     */
+    protected Rectangle2D regionBoundsSs(HitTarget target) {
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> regionBoundsSsOnEventThread(target)));
+    }
+
+    protected HitTarget.@Nullable Selectable selectedTarget() {
+        return GuiActionRunner.execute(() -> scoreView().getSelectionCoordinator().getSelectedTarget());
+    }
+
+    /** Call it on the event thread. */
+    private Rectangle2D regionBoundsSsOnEventThread(HitTarget target) {
+        var layoutResult = Objects.requireNonNull(lineComponentOf(LINE).getLayoutResult());
+
+        return layoutResult.getHitRegistry().regions().stream()
+            .filter(candidate -> candidate.target().equals(target))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("the layout holds no region for " + target))
+            .shapeSs()
+            .getBounds2D();
     }
 
     /** Moves the annotation's alignment from left, the fixture's, to right. */

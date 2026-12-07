@@ -23,15 +23,13 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.FermataAttachment;
-import songscribe.dom.StaffElement;
-import songscribe.hit.HitTarget;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.COLOR;
 
-public final class FermataRenderer implements ElementRenderer<StaffElement> {
+public final class FermataRenderer {
 
     private static final double FERMATA_BBOX_LEFT_SS =
         SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE).leftSs();
@@ -48,26 +46,13 @@ public final class FermataRenderer implements ElementRenderer<StaffElement> {
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        StaffElement element,
+        PlacedAttachment<FermataAttachment> placed,
         Graphics2D g2
     ) {
-        var fermata = element.findAttachment(FermataAttachment.class);
-
-        if (fermata == null) {
-            return;
-        }
-
-        var decorationLayout = frame.decorationLayoutsFor(element, invariants)
-            .findAttachmentDecorationLayout(element, FermataAttachment.class);
-
-        if (decorationLayout == null) {
-            return;
-        }
-
+        var decorationLayout = placed.layout();
         var fermataTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
 
         // The decoration layout's x is the glyph's visual left edge (already centered on the
@@ -79,17 +64,8 @@ public final class FermataRenderer implements ElementRenderer<StaffElement> {
 
         try (var _ = GraphicsState.save(g2, COLOR)) {
             RenderingUtils.applyDecorationColor(
-                g2, new HitTarget.Attachment(fermata), element, invariants, frame);
+                g2, placed.hitTarget(), placed.element(), invariants, frame);
             RenderingUtils.drawBravuraGlyph(g2, SMuFLGlyph.FERMATA_ABOVE, x, y, true);
         }
-    }
-
-    public void renderFermata(
-        Graphics2D g2,
-        StaffElement note,
-        LineInvariants invariants,
-        ElementFrame frame
-    ) {
-        render(invariants, frame, note, g2);
     }
 }

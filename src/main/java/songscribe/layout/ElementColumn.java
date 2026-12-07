@@ -20,8 +20,6 @@
 
 package songscribe.layout;
 
-import java.util.Map;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
@@ -399,24 +397,19 @@ public final class ElementColumn {
     }
 
     /**
-     * @return {@code null} if the span cannot be placed
+     * @param span             a span of the line being laid out
+     * @param columnsByElement the columns of that line
+     * @throws IllegalStateException as {@link ColumnsByElement#require} does
      */
-    @Nullable
     public static SpanColumns resolveSpan(
-        Span<?> span, Map<StaffElement, ElementColumn> columnsByElement) {
+        Span<?> span, ColumnsByElement columnsByElement) {
         return resolveEndpoints(span.getAnchorElement(), span.getEndElement(), columnsByElement);
     }
 
-    private static @Nullable SpanColumns resolveEndpoints(
-        StaffElement anchor, StaffElement end, Map<StaffElement, ElementColumn> columnsByElement) {
-        var anchorColumn = columnsByElement.get(anchor);
-        var endColumn = columnsByElement.get(end);
-
-        if (anchorColumn == null || endColumn == null) {
-            return null;
-        }
-
-        return new SpanColumns(anchor, end, anchorColumn, endColumn);
+    private static SpanColumns resolveEndpoints(
+        StaffElement anchor, StaffElement end, ColumnsByElement columnsByElement) {
+        return new SpanColumns(
+            anchor, end, columnsByElement.require(anchor), columnsByElement.require(end));
     }
 
     public record SpanColumns(
@@ -426,28 +419,27 @@ public final class ElementColumn {
      * A tie is laid out once in each line that holds one of its notes, and each line draws the
      * part next to the note it holds.
      *
+     * @param placement        a tie placement of the line being laid out
+     * @param columnsByElement the columns of that line
      * @return the whole tie when {@code placement} has no open edge, the half next to the one
-     *     note the line holds otherwise, or {@code null} when a note the line holds has no column
+     *     note the line holds otherwise
+     * @throws IllegalStateException as {@link ColumnsByElement#require} does
      */
-    @Nullable
     public static TieColumns resolveTie(
-        Line.TiePlacement placement, Map<StaffElement, ElementColumn> columnsByElement) {
+        Line.TiePlacement placement, ColumnsByElement columnsByElement) {
         var tie = placement.tie();
         var openEdge = placement.openEdge();
 
         if (openEdge == null) {
-            var columns = resolveEndpoints(tie.anchor(), tie.end(), columnsByElement);
-
-            return columns == null ? null : new TieColumns.Whole(columns);
+            return new TieColumns.Whole(resolveEndpoints(tie.anchor(), tie.end(), columnsByElement));
         }
 
         var attached = switch (openEdge) {
             case START -> tie.end();
             case END -> tie.anchor();
         };
-        var attachedColumn = columnsByElement.get(attached);
 
-        return attachedColumn == null ? null : new TieColumns.Half(attached, attachedColumn, openEdge);
+        return new TieColumns.Half(attached, columnsByElement.require(attached), openEdge);
     }
 
     public sealed interface TieColumns {

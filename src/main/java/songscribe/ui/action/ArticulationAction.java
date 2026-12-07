@@ -106,14 +106,10 @@ public final class ArticulationAction extends NoteOnlyAction {
 
     @Override
     public void applyToElement(Line line, int index, NoteElement element, Toggle toggle) {
-        var existing = element.findArticulation(articulationType);
-
-        if (existing != null) {
-            element.removeArticulation(existing);
-        }
-
-        if (toggle == Toggle.APPLY) {
-            element.addArticulation(new Articulation(articulationType));
+        if (toggle == Toggle.REMOVE) {
+            element.removeArticulation(articulationType);
+        } else {
+            element.putArticulation(new Articulation(articulationType));
         }
     }
 

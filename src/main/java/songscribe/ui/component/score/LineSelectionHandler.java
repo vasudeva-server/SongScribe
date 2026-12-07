@@ -28,7 +28,7 @@ import java.awt.geom.Rectangle2D;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
@@ -40,14 +40,13 @@ import songscribe.hit.HitRegistry;
 import songscribe.hit.HitTarget;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LyricRenderMetrics;
 import songscribe.layout.SweepRange;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.Mode;
 import songscribe.ui.LocalizedMessage;
+import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlayThread;
@@ -225,8 +224,10 @@ class LineSelectionHandler {
             case LintMark.Flagged flagged -> layoutResult.elementHitRectSs(flagged.element());
 
             case LintMark.FlaggedAnnotation flaggedAnnotation -> {
-                var annotationLayout = layoutResult.decorationLayouts()
-                    .findAttachmentDecorationLayout(flaggedAnnotation.element(), AnnotationAttachment.class);
+                var annotation = flaggedAnnotation.element().findAttachment(AttachmentKind.ANNOTATION);
+                var annotationLayout = annotation == null
+                    ? null
+                    : layoutResult.decorationLayouts().getDecorationLayout(annotation);
 
                 if (annotationLayout == null) {
                     throw new IllegalStateException("layout has no annotation for lint mark: " + mark);
@@ -274,9 +275,9 @@ class LineSelectionHandler {
             return element;
         }
 
-        if (target instanceof HitTarget.Attachment(AnnotationAttachment annotation)
-            && annotation.owner() instanceof StaffElement owner) {
-            return owner;
+        if (target instanceof HitTarget.Attachment attachmentTarget
+            && attachmentTarget.kind() == AttachmentKind.ANNOTATION) {
+            return attachmentTarget.element();
         }
 
         return null;
@@ -289,7 +290,8 @@ class LineSelectionHandler {
     private static boolean isHoveredAt(LintMark mark, HitTarget target) {
         return switch (mark) {
             case LintMark.Flagged _ -> target instanceof HitTarget.Element;
-            case LintMark.FlaggedAnnotation _ -> target instanceof HitTarget.Attachment(AnnotationAttachment _);
+            case LintMark.FlaggedAnnotation _ -> target instanceof HitTarget.Attachment attachmentTarget
+                && attachmentTarget.kind() == AttachmentKind.ANNOTATION;
             case LintMark.MissingLyric _ -> false;
         };
     }

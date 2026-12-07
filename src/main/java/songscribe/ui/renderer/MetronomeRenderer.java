@@ -25,10 +25,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 
 import songscribe.dom.MetronomeAttachment;
-import songscribe.dom.StaffElement;
-import songscribe.hit.HitTarget;
 import songscribe.layout.GlyphItem;
-import songscribe.layout.LayoutResult;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.TextItem;
 import songscribe.util.GraphicsState;
@@ -36,7 +33,7 @@ import songscribe.util.GraphicsState;
 import static songscribe.util.GraphicsState.Property.COLOR;
 import static songscribe.util.GraphicsState.Property.FONT;
 
-public abstract class MetronomeRenderer implements ElementRenderer<StaffElement> {
+public abstract class MetronomeRenderer {
 
     protected static final Font TEMPO_NOTE_FONT = RenderingUtils.getMusicFont().deriveFont(RenderingUtils.FONT_SIZE * MetronomeAttachment.NOTE_SCALE);
 
@@ -79,20 +76,20 @@ public abstract class MetronomeRenderer implements ElementRenderer<StaffElement>
     }
 
     protected void renderAttachment(
-        StaffElement element,
-        MetronomeAttachment attachment,
         LineInvariants invariants,
         ElementFrame frame,
+        PlacedAttachment<? extends MetronomeAttachment> placed,
         Graphics2D g2
     ) {
-        var decorationLayout = invariants.getLayoutResult().decorationLayouts().requireTypeset(attachment);
+        var decorationLayout = invariants.getLayoutResult().decorationLayouts()
+            .requireTypeset(placed.attachment());
         var ySs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
 
         // A metronome marking is selectable in its own right, so its selection is folded into
         // the color resolved from the owner note rather than applied over it: an unselected
         // marking still follows its note through playback, hover and range selection.
         var color = RenderingUtils.decorationColor(
-            new HitTarget.Attachment(attachment), element, invariants, frame);
+            placed.hitTarget(), placed.element(), invariants, frame);
 
         DecorationContentRenderer.draw(
             g2, decorationLayout.content(), decorationLayout.xSs(), ySs, color);

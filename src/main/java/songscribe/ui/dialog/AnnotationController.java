@@ -24,10 +24,8 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.AttachmentRemoval;
+import songscribe.dom.AttachmentKind;
 import songscribe.message.mutation.ElementField;
-import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
@@ -57,7 +55,7 @@ public final class AnnotationController extends AttachmentDialogController<Annot
 
     @Override
     protected @Nullable Annotation read() {
-        var attachment = element().findAttachment(AnnotationAttachment.class);
+        var attachment = element().findAttachment(AttachmentKind.ANNOTATION);
 
         return attachment != null ? attachment.getAnnotation() : null;
     }
@@ -68,19 +66,12 @@ public final class AnnotationController extends AttachmentDialogController<Annot
     @Override
     protected void commit(Annotation change) {
         var element = element();
-        var existing = element.findAttachment(AnnotationAttachment.class);
 
-        modifyTarget(commitOp(), () -> {
-            if (existing != null) {
-                existing.setAnnotation(change);
-            } else {
-                element.addAttachment(new AnnotationAttachment(change));
-            }
-        });
+        modifyTarget(commitOp(), () -> element.putAttachment(new AnnotationAttachment(change)));
     }
 
     @Override
     protected void removeAttachment() {
-        AttachmentRemoval.removeAnnotation(element());
+        element().removeAttachment(AttachmentKind.ANNOTATION);
     }
 }

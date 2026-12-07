@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 
@@ -128,7 +128,7 @@ final class UnbalancedFineCheck implements LintCheck {
         }
 
         private void visit(StaffElement element) {
-            var attachment = element.findAttachment(AnnotationAttachment.class);
+            var attachment = element.findAttachment(AttachmentKind.ANNOTATION);
 
             if (attachment == null) {
                 return;

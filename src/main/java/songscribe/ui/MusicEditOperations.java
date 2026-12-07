@@ -27,14 +27,13 @@ import java.util.LinkedHashSet;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
-import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
 import songscribe.dom.Spanning;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
@@ -321,13 +320,13 @@ public final class MusicEditOperations {
         // back-to-back hairpins it would strip dynamics outside the one being added.
         for (var index = hairpin.begin() + 1; index < hairpin.end(); index++) {
             var element = line.getElement(index);
-            var existing = element.findAttachment(DynamicAttachment.class);
+            var existing = element.findAttachment(AttachmentKind.DYNAMIC);
 
             if (existing != null) {
                 line.modifyElement(
                     index,
                     ElementField.DYNAMIC_ATTACHMENT,
-                    () -> element.removeAttachment(existing));
+                    () -> element.removeAttachment(AttachmentKind.DYNAMIC));
             }
         }
     }

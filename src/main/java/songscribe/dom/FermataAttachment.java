@@ -45,21 +45,9 @@ public final class FermataAttachment extends Attachment implements IntrinsicHeig
         return new FermataAttachment();
     }
 
-    /**
-     * An element already holding one is left as it is, so it never carries two.
-     */
-    public static void addFermata(StaffElement element) {
-        if (element.findAttachment(FermataAttachment.class) == null) {
-            element.addAttachment(new FermataAttachment());
-        }
-    }
-
-    public static void removeFermata(StaffElement element) {
-        var existing = element.findAttachment(FermataAttachment.class);
-
-        if (existing != null) {
-            element.removeAttachment(existing);
-        }
+    @Override
+    public AttachmentKind<FermataAttachment> kind() {
+        return AttachmentKind.FERMATA;
     }
 
     public double intrinsicWidthSs() {

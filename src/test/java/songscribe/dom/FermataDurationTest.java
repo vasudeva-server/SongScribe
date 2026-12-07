@@ -46,7 +46,7 @@ class FermataDurationTest extends UnitTest {
         var note = (NoteElement) testCase.noteValue().note().newInstance();
         note.setDots(testCase.dots());
 
-        FermataAttachment.addFermata(note);
+        note.putAttachment(new FermataAttachment());
 
         assertThat(note.playedDuration()).isEqualTo(testCase.heldTicks());
     }

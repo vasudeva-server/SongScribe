@@ -20,43 +20,20 @@
 
 package songscribe.dom;
 
-import org.jspecify.annotations.Nullable;
-
 /**
- * Abstract base class for elements that attach to staff elements.
+ * A mark that a staff element holds: a fermata, a dynamic, an annotation, a tempo change or a beat
+ * change.
  * <p>
- * Only {@link StaffElement}'s add and remove methods write {@link #owner()}. The line is its
- * owner's line, derived on every ask. Vertical placement belongs to layout, not to the attachment.
+ * An attachment does not know the element that holds it. Vertical placement belongs to layout,
+ * not to the attachment.
  */
 public abstract sealed class Attachment extends LineElement implements LineContent
     permits FermataAttachment, DynamicAttachment, AnnotationAttachment, MetronomeAttachment {
 
-    private @Nullable StaffElement owner;
+    public abstract AttachmentKind<?> kind();
 
     /**
-     * @return {@code null} while it is on no element
-     */
-    public @Nullable StaffElement owner() {
-        return owner;
-    }
-
-    /**
-     * Package-private so that only {@link StaffElement}'s add and remove methods, which keep the
-     * owner's attachment list in step, write it.
-     */
-    void setOwner(@Nullable StaffElement owner) {
-        this.owner = owner;
-    }
-
-    /**
-     * @return {@code null} when it is on no element or its owner is in no line
-     */
-    public @Nullable Line getParentLine() {
-        return StaffElement.parentLineOf(owner);
-    }
-
-    /**
-     * Does not set the owner: {@link StaffElement#addAttachment} does.
+     * @return an attachment of the same kind and state, with the same hand-placed offsets
      */
     public final Attachment copy() {
         var copy = createCopy();

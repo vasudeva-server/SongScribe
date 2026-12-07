@@ -36,6 +36,12 @@ public final class LineSpacing {
     public static final double LYRICS_ROW_MARGIN_SS = 0.75;  // 6px
 
     /**
+     * The clearance a below-staff annotation keeps on its side nearest the staff: from the bottom
+     * of the lyric band, or from the below-staff annotation it stacks under.
+     */
+    public static final double BELOW_LYRICS_ANNOTATION_MARGIN_SS = 1.0;
+
+    /**
      * The below-staff extent credited to a line with nothing below its staff, so its lyrics clear
      * the staff-bottom rule by {@link #LYRICS_ROW_MARGIN_SS} plus this. Deliberately a step rather
      * than a floor: a note dipping slightly below the staff puts its lyrics nearer the staff

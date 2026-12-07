@@ -92,10 +92,30 @@ public class VerticalStackingCalculator {
         // Tiers 3b-d: the rest of the structural decorations (hairpins, dynamics, endings)
         structuralStacker.stackRemaining();
 
+        // True extent of content below the staff bottom, unfloored: what the lyric band clears.
+        // Only the note-attached layer writes the bottom content extent, so it is final here,
+        // before the system layer stacks below-staff annotations under the band. It tracks true ink
+        // (notehead and stem bottoms, downward ties, the outermost below-staff articulation) rather
+        // than reserved footprints. The structural layer stacks only above the staff, and the
+        // system layer places nothing between the staff and the band.
+        var contentBelowStaffSs = Math.max(
+            0.0,
+            context.getBotContentExtentSs() - Staff.STAFF_HALF_SS);
+        var lineFootprint = new Footprint(0, lineWidthSs);
+        var lyricBandBottomYSs = Staff.STAFF_HALF_SS
+            + builder.lyricRowGeometry().bandBottomBelowStaffSs(contentBelowStaffSs);
+
         // Tiers 4-5: system-level stacking (the song's tempo mark, tempo changes, beat changes,
-        // annotations), then, on the first line, the attribution block topmost
+        // annotations), then, on the first line, the attribution block topmost. Below the staff,
+        // the lyric band is the floor every below-staff annotation stacks under.
         systemExtents.copyTopFrom(structuralExtents);
+        systemExtents.ySet(Direction.DOWN, lineFootprint, lyricBandBottomYSs);
         new SystemStacker(context, systemExtents, fonts, lineWidthSs).stack(tempoMark);
+
+        // Read before the manual offsets, so a hand-placed annotation does not change the line's
+        // height.
+        var annotationDepthBelowLyricsSs =
+            systemExtents.yGet(Direction.DOWN, lineFootprint) - lyricBandBottomYSs;
 
         // Apply manual offsets post-layout (no collision re-run)
         applyManualOffsets(builder);
@@ -103,18 +123,9 @@ public class VerticalStackingCalculator {
         var contentAboveStaffSs = calculateContentAboveStaffSs(
             systemExtents, lineWidthSs, line, builder);
 
-        // True extent of content below the staff bottom, unfloored. Only the note-attached
-        // layer ever places anything below the staff — the structural and system layers
-        // (hairpins, dynamics, endings, tempo, annotations) always stack above it — so the
-        // note-attached content extent is the whole story. It tracks true ink (notehead and
-        // stem bottoms, downward ties, the outermost below-staff articulation) rather than
-        // reserved footprints, which is what lyrics must clear.
-        var contentBelowStaffSs = Math.max(
-            0.0,
-            context.getBotContentExtentSs() - Staff.STAFF_HALF_SS);
-
         builder.setContentAboveStaffSs(contentAboveStaffSs);
         builder.setContentBelowStaffSs(contentBelowStaffSs);
+        builder.setAnnotationDepthBelowLyricsSs(annotationDepthBelowLyricsSs);
     }
 
     /**

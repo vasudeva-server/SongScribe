@@ -390,7 +390,7 @@ public final class TupletValidator {
                 writtenTicks += element.writtenDuration();
             }
 
-            if (element.findAttachment(FermataAttachment.class) != null) {
+            if (element.findAttachment(AttachmentKind.FERMATA) != null) {
                 placementFaults.add(PlacementFault.FERMATA);
             }
 

@@ -21,7 +21,6 @@ package songscribe.io;
 
 import java.util.stream.Stream;
 
-import org.audiveris.proxymusic.LeftCenterRight;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,12 +28,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
+import songscribe.dom.Direction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The legacy {@code <annotation>} reader: which stored number names which alignment, and what it
- * does with an element it cannot turn into an annotation.
+ * The legacy {@code <annotation>} reader: which stored number names which alignment, which stored
+ * word names which placement, and what it does with an element it cannot turn into an annotation.
  *
  * <p>The numbers below are written out rather than read from {@code AnnotationIO}'s own
  * constants, and that is the point of the test. Documents holding these numbers are already
@@ -46,7 +46,16 @@ class AnnotationIOTest extends UnitTest {
     private static final String ANNOTATION_TEXT = "Fine";
 
     /** One legacy {@code <alignment>} value and the alignment it names. */
-    private record LegacyAlignmentCase(String description, String number, LeftCenterRight expected) {
+    private record LegacyAlignmentCase(String description, String number, Annotation.Alignment expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** One legacy {@code <placement>} value and the direction it names. */
+    private record LegacyPlacementCase(String description, String text, Direction expected) {
 
         @Override
         public String toString() {
@@ -70,6 +79,18 @@ class AnnotationIOTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
+    @MethodSource("legacyPlacementCases")
+    void testEachLegacyPlacementReadsAsTheDirectionItNames(LegacyPlacementCase testCase) {
+        assertThat(readPlaced(testCase.text()).placement()).isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testLegacyPlacementCasesCoverEveryDirection() {
+        assertThat(legacyPlacementCases().map(LegacyPlacementCase::expected))
+            .containsExactlyInAnyOrder(Direction.values());
+    }
+
+    @ParameterizedTest(name = "{0}")
     @MethodSource("unusableAlignmentCases")
     void testAnAlignmentNamingNoAlignmentLeavesTheDefault(UnusableAlignmentCase testCase) {
         assertThat(readAligned(testCase.text()).alignment()).isEqualTo(Annotation.DEFAULT_ALIGNMENT);
@@ -82,9 +103,16 @@ class AnnotationIOTest extends UnitTest {
 
     static Stream<LegacyAlignmentCase> legacyAlignmentCases() {
         return Stream.of(
-            new LegacyAlignmentCase("0.0 is left", "0.0", LeftCenterRight.LEFT),
-            new LegacyAlignmentCase("0.5 is center", "0.5", LeftCenterRight.CENTER),
-            new LegacyAlignmentCase("1.0 is right", "1.0", LeftCenterRight.RIGHT)
+            new LegacyAlignmentCase("0.0 is left", "0.0", Annotation.Alignment.LEFT),
+            new LegacyAlignmentCase("0.5 is center", "0.5", Annotation.Alignment.CENTER),
+            new LegacyAlignmentCase("1.0 is right", "1.0", Annotation.Alignment.RIGHT)
+        );
+    }
+
+    static Stream<LegacyPlacementCase> legacyPlacementCases() {
+        return Stream.of(
+            new LegacyPlacementCase("ABOVE is up", "ABOVE", Direction.UP),
+            new LegacyPlacementCase("BELOW is down", "BELOW", Direction.DOWN)
         );
     }
 
@@ -105,6 +133,23 @@ class AnnotationIOTest extends UnitTest {
         assertThat(annotation).isNotNull();
 
         return annotation;
+    }
+
+    /**
+     * @param placement the value of the {@code placement} tag
+     * @return the annotation a legacy element with that placement and ordinary text reads as
+     */
+    private static Annotation readPlaced(String placement) {
+        var reader = new AnnotationIO.AnnotationReader();
+        reader.startElement11(AnnotationIO.XML_ANNOTATION);
+
+        writeValue(reader, AnnotationIO.XML_NAME, ANNOTATION_TEXT);
+        writeValue(reader, AnnotationIO.XML_PLACEMENT, placement);
+
+        var read = reader.endElement11(AnnotationIO.XML_ANNOTATION);
+        assertThat(read).isNotNull();
+
+        return read.annotation();
     }
 
     /**

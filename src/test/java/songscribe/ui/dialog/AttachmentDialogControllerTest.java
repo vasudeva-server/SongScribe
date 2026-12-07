@@ -107,7 +107,7 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "annotation",
                 AnnotationController.class,
-                element -> element.addAttachment(
+                element -> element.putAttachment(
                     new AnnotationAttachment(annotation(ANNOTATION_TEXT))),
                 target -> new AnnotationController(target)
                     .dataWasModified(annotation(ANNOTATION_TEXT)),
@@ -117,7 +117,7 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "beat change",
                 BeatChangeController.class,
-                element -> element.addAttachment(
+                element -> element.putAttachment(
                     new BeatChangeAttachment(beatChange(BeatUnit.CROTCHET_DOTTED))),
                 target -> new BeatChangeController(target)
                     .dataWasModified(beatChange(BeatUnit.CROTCHET_DOTTED)),
@@ -127,7 +127,7 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "tempo change",
                 TempoChangeController.class,
-                element -> element.addAttachment(
+                element -> element.putAttachment(
                     new TempoChangeAttachment(tempo(BPM))),
                 target -> new TempoChangeController(target)
                     .dataWasModified(tempo(BPM)),

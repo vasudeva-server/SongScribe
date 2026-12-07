@@ -20,18 +20,17 @@
 
 package songscribe.layout.stacking;
 
-import java.util.Map;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
-import songscribe.dom.FermataAttachment;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
-import songscribe.dom.Direction;
 import songscribe.dom.Trill;
 import songscribe.layout.Chord;
+import songscribe.layout.ColumnsByElement;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.ElementAtColumn;
 import songscribe.layout.ElementColumn;
@@ -252,8 +251,6 @@ public class NoteAttachedStacker {
         // equivalent to the full pipeline with no tie seeded ahead of the two passes.
         stackStaccatoOnly(staccatoArticulation, layer, host);
         stackAccentAboveExtents(accentArticulation, layer, host);
-
-        stackFermataAt(note.findAttachment(FermataAttachment.class), layer, host);
 
         return decorationLayouts.build();
     }
@@ -505,30 +502,23 @@ public class NoteAttachedStacker {
         return note.findArticulation(ArticulationType.ACCENT);
     }
 
+    /**
+     * The collision footprint is centered on the notehead
+     * ({@link NoteGeometry#centeredOverNotehead}), where {@code FermataRenderer} draws the glyph,
+     * not anchored at the column x.
+     */
     private void stackFermata(ElementColumn column, StackingLayer outerLayer) {
         var note = column.getElement();
-
-        stackFermataAt(note.findAttachment(FermataAttachment.class), outerLayer,
-            new ElementAtColumn<>(note, column.getXSs()));
-    }
-
-    /**
-     * Shared by the full pipeline's fermata pass and the no-tie preview so the two agree. The
-     * collision footprint is centered on the notehead ({@link NoteGeometry#centeredOverNotehead}),
-     * where {@code FermataRenderer} draws the glyph, not anchored at the column x.
-     *
-     * @param fermata {@code null} when the element has none
-     */
-    private static void stackFermataAt(
-        @Nullable FermataAttachment fermata, StackingLayer layer, ElementAtColumn<?> host) {
+        var fermata = note.findAttachment(AttachmentKind.FERMATA);
 
         if (fermata == null) {
             return;
         }
 
+        var host = new ElementAtColumn<>(note, column.getXSs());
         var footprint = NoteGeometry.centeredOverNotehead(host, fermata.intrinsicWidthSs());
 
-        layer.placeAndReserveClamped(fermata, Outline.flat(footprint), FERMATA_SIDE);
+        outerLayer.placeAndReserveClamped(fermata, Outline.flat(footprint), FERMATA_SIDE);
     }
 
     private void stackTrills(StackingLayer outerLayer) {
@@ -550,14 +540,9 @@ public class NoteAttachedStacker {
     private void stackSingleTrill(
         Trill trill,
         StackingLayer outerLayer,
-        Map<StaffElement, ElementColumn> columnsByElement) {
+        ColumnsByElement columnsByElement) {
 
         var spanColumns = ElementColumn.resolveSpan(trill, columnsByElement);
-
-        if (spanColumns == null) {
-            return;
-        }
-
         var line = context.getLine();
         var outerExtents = outerLayer.extents();
         var anchorIndex = trill.requireAnchorElementIndex();
@@ -573,11 +558,7 @@ public class NoteAttachedStacker {
 
         for (var index = anchorIndex; index <= endIndex; index++) {
             var note = line.getElement(index);
-            var column = columnsByElement.get(note);
-
-            if (column == null) {
-                continue;
-            }
+            var column = columnsByElement.require(note);
 
             double footprintXSs;
             StaffExtents.Profile profile;

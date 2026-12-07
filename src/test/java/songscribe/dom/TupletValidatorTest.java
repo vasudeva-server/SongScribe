@@ -268,7 +268,7 @@ class TupletValidatorTest extends UnitTest {
     /** As many quavers as {@code grade} prints, the first of which sets a dotted beat. */
     private static List<StaffElement> dottedBeatQuavers(TupletGrade grade) {
         var elements = quaversFor(grade);
-        elements.getFirst().addAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
+        elements.getFirst().putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
 
         return elements;
     }
@@ -276,7 +276,7 @@ class TupletValidatorTest extends UnitTest {
     /** Three quavers, the middle one of which holds a fermata. */
     private static List<StaffElement> fermataQuavers() {
         var elements = quaversFor(TupletGrade.TRIPLET);
-        FermataAttachment.addFermata(elements.get(MIDDLE_INDEX));
+        elements.get(MIDDLE_INDEX).putAttachment(new FermataAttachment());
 
         return elements;
     }
@@ -284,7 +284,7 @@ class TupletValidatorTest extends UnitTest {
     /** Three quavers, the last of which sets a dotted beat. */
     private static List<StaffElement> beatChangeInside() {
         var elements = quaversFor(TupletGrade.TRIPLET);
-        elements.getLast().addAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
+        elements.getLast().putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
 
         return elements;
     }

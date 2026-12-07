@@ -19,8 +19,6 @@
  */
 package songscribe.io.musicxml;
 
-import org.audiveris.proxymusic.AboveBelow;
-import org.audiveris.proxymusic.LeftCenterRight;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -28,11 +26,13 @@ import org.junit.jupiter.params.provider.EnumSource;
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.Direction;
 import songscribe.dom.Song;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 
 /**
@@ -62,8 +62,8 @@ class MusicXmlAnnotationTest extends UnitTest {
     private static final double USER_Y_OFFSET_SS = 3.25;
 
     @ParameterizedTest
-    @EnumSource(LeftCenterRight.class)
-    void testAnAnnotationKeepsItsAlignmentThroughAWriteAndARead(LeftCenterRight alignment) throws Exception {
+    @EnumSource(Annotation.Alignment.class)
+    void testAnAnnotationKeepsItsAlignmentThroughAWriteAndARead(Annotation.Alignment alignment) throws Exception {
         var annotation = new Annotation(ANNOTATION_TEXT, alignment, Annotation.DEFAULT_PLACEMENT);
 
         var restored = annotationOf(roundTrip(songWith(annotation)));
@@ -73,8 +73,8 @@ class MusicXmlAnnotationTest extends UnitTest {
     }
 
     @ParameterizedTest
-    @EnumSource(AboveBelow.class)
-    void testAnAnnotationKeepsItsPlacementThroughAWriteAndARead(AboveBelow placement) throws Exception {
+    @EnumSource(Direction.class)
+    void testAnAnnotationKeepsItsPlacementThroughAWriteAndARead(Direction placement) throws Exception {
         var annotation = new Annotation(ANNOTATION_TEXT, Annotation.DEFAULT_ALIGNMENT, placement);
 
         assertThat(annotationOf(roundTrip(songWith(annotation))).placement()).isEqualTo(placement);
@@ -104,7 +104,7 @@ class MusicXmlAnnotationTest extends UnitTest {
 
             var attachment = new AnnotationAttachment(annotation);
             attachment.setUserYOffsetSs(userYOffsetSs);
-            note.addAttachment(attachment);
+            note.putAttachment(attachment);
         });
     }
 
@@ -113,7 +113,7 @@ class MusicXmlAnnotationTest extends UnitTest {
      * @return the annotation attachment on that song's only note
      */
     private static AnnotationAttachment attachmentOf(Song song) {
-        var attachment = song.getLine(0).getElement(0).findAttachment(AnnotationAttachment.class);
+        var attachment = song.getLine(0).getElement(0).findAttachment(AttachmentKind.ANNOTATION);
         assertThat(attachment).isNotNull();
 
         return attachment;

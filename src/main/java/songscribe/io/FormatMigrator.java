@@ -23,7 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
@@ -62,7 +62,7 @@ public final class FormatMigrator {
         StaffElement note,
         Map<String, DynamicAttachment.DynamicType> symbolMap
     ) {
-        var annotationAttachment = note.findAttachment(AnnotationAttachment.class);
+        var annotationAttachment = note.findAttachment(AttachmentKind.ANNOTATION);
 
         if (annotationAttachment == null) {
             return;
@@ -75,10 +75,10 @@ public final class FormatMigrator {
             return;
         }
 
-        note.removeAttachment(annotationAttachment);
+        note.removeAttachment(AttachmentKind.ANNOTATION);
 
-        if (note.findAttachment(DynamicAttachment.class) == null) {
-            note.addAttachment(new DynamicAttachment(dynamicType));
+        if (note.findAttachment(AttachmentKind.DYNAMIC) == null) {
+            note.putAttachment(new DynamicAttachment(dynamicType));
         }
     }
 }

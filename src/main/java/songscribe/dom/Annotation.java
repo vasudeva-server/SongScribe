@@ -19,8 +19,6 @@
  */
 package songscribe.dom;
 
-import org.audiveris.proxymusic.AboveBelow;
-import org.audiveris.proxymusic.LeftCenterRight;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,14 +34,23 @@ import songscribe.util.Copyable;
  * belongs to the attachment holding it ({@link LineElement#getUserYOffsetSs()}), not to the
  * annotation.
  */
-public record Annotation(String text, LeftCenterRight alignment, AboveBelow placement)
+public record Annotation(String text, Alignment alignment, Direction placement)
     implements Copyable<Annotation> {
+
+    /**
+     * The horizontal alignment of the text against the note it is on.
+     */
+    public enum Alignment {
+        LEFT,
+        CENTER,
+        RIGHT
+    }
 
     private static final Logger LOG = LoggerFactory.getLogger(Annotation.class);
 
-    public static final LeftCenterRight DEFAULT_ALIGNMENT = LeftCenterRight.LEFT;
+    public static final Alignment DEFAULT_ALIGNMENT = Alignment.LEFT;
 
-    public static final AboveBelow DEFAULT_PLACEMENT = AboveBelow.ABOVE;
+    public static final Direction DEFAULT_PLACEMENT = Direction.UP;
 
     public Annotation {
         warnIfBlank(text);

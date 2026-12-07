@@ -91,6 +91,11 @@ public final class DynamicAttachment extends Attachment implements IntrinsicHeig
         return new DynamicAttachment(type);
     }
 
+    @Override
+    public AttachmentKind<DynamicAttachment> kind() {
+        return AttachmentKind.DYNAMIC;
+    }
+
     public DynamicType getType() {
         return type;
     }

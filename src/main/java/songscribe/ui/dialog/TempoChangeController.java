@@ -22,13 +22,10 @@ package songscribe.ui.dialog;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AttachmentRemoval;
-import songscribe.dom.Song;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.message.mutation.ElementField;
-import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.ui.component.MainFrame;
 
 /**
  * Reads and writes the tempo change on one element, for {@link TempoChangeDialog}. A tempo
@@ -62,7 +59,7 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
 
     @Override
     protected @Nullable Tempo read() {
-        var attachment = element().findAttachment(TempoChangeAttachment.class);
+        var attachment = element().findAttachment(AttachmentKind.TEMPO_CHANGE);
 
         return attachment != null ? attachment.getTempo() : null;
     }
@@ -70,19 +67,12 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
     @Override
     protected void commit(Tempo change) {
         var element = element();
-        var existing = element.findAttachment(TempoChangeAttachment.class);
 
-        modifyTarget(commitOp(), () -> {
-            if (existing != null) {
-                existing.setTempo(change);
-            } else {
-                element.addAttachment(new TempoChangeAttachment(change));
-            }
-        });
+        modifyTarget(commitOp(), () -> element.putAttachment(new TempoChangeAttachment(change)));
     }
 
     @Override
     protected void removeAttachment() {
-        AttachmentRemoval.removeTempoChange(element());
+        element().removeAttachment(AttachmentKind.TEMPO_CHANGE);
     }
 }

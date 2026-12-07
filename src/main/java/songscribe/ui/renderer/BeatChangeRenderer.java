@@ -23,7 +23,6 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.StaffElement;
 
 public final class BeatChangeRenderer extends MetronomeRenderer {
 
@@ -36,20 +35,13 @@ public final class BeatChangeRenderer extends MetronomeRenderer {
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        StaffElement element,
+        PlacedAttachment<BeatChangeAttachment> placed,
         Graphics2D g2
     ) {
-        var attachment = element.findAttachment(BeatChangeAttachment.class);
-
-        if (attachment == null) {
-            return;
-        }
-
-        renderAttachment(element, attachment, invariants, frame, g2);
+        renderAttachment(invariants, frame, placed, g2);
     }
 
 }

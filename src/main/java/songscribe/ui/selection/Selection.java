@@ -96,7 +96,7 @@ public sealed interface Selection {
         /**
          * Null if nothing of it survives. Comes back unchanged for song-scoped mutations,
          * including a {@link songscribe.message.mutation.LineDeletion} of this range's own line:
-         * {@link SelectionCoordinator#revalidateElementSelection} intercepts that, and any other
+         * {@link SelectionCoordinator#revalidate} intercepts that, and any other
          * caller folding a batch must do the same.
          *
          * <p>A deleted anchor is clamped forward onto the first survivor after the hole, as

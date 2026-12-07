@@ -20,27 +20,19 @@
 
 package songscribe;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.function.Supplier;
 import javax.swing.UIManager;
-import javax.xml.parsers.SAXParserFactory;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInstance;
-import org.xml.sax.SAXException;
 
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
@@ -48,28 +40,19 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
-import songscribe.dom.Lyric;
 import songscribe.dom.Song;
 import songscribe.dom.SongMockChanges;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.StrandedKeyChangeException;
 import songscribe.error.RuntimeErrorTestHelper;
-import songscribe.font.DocumentFonts;
 import songscribe.font.SourceSans3Font;
-import songscribe.io.SongIO;
-import songscribe.io.SongLoadResult;
-import songscribe.io.SongLoader;
-import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.message.MessageCenterTestHelper;
-import songscribe.message.mutation.Mutation;
 import songscribe.ui.OptionDialogs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.AdditionalAnswers.answerVoid;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -319,7 +302,7 @@ public abstract class UnitTest {
         var draft = detachedDraft(minimalSongMock());
         var note = crotchet();
         draft.append(note);
-        note.addAttachment(new AnnotationAttachment(new Annotation(text)));
+        note.putAttachment(new AnnotationAttachment(new Annotation(text)));
         return draft.line();
     }
 }

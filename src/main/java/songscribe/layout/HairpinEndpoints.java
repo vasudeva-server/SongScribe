@@ -20,9 +20,9 @@
 
 package songscribe.layout;
 
-import java.util.Map;
 import java.util.OptionalDouble;
 
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
@@ -96,13 +96,13 @@ public final class HairpinEndpoints {
     public static Endpoints compute(
         Hairpin hairpin,
         Line line,
-        Map<StaffElement, ElementColumn> columnsByElement
+        ColumnsByElement columnsByElement
     ) {
         var range = hairpin.range();
         var anchor = hairpin.getAnchorElement();
         var end = hairpin.getEndElement();
-        var anchorColumn = columnOf(columnsByElement, anchor);
-        var endColumn = columnOf(columnsByElement, end);
+        var anchorColumn = columnsByElement.require(anchor);
+        var endColumn = columnsByElement.require(end);
 
         var x1Ss = leftEndpointXSs(hairpin, line, columnsByElement, anchorColumn, range.begin());
         var rightTip = rightEndpoint(hairpin, line, columnsByElement, endColumn, range.end());
@@ -127,17 +127,6 @@ public final class HairpinEndpoints {
             x1Ss, x2Ss, new ElementColumn.SpanColumns(anchor, end, anchorColumn, endColumn));
     }
 
-    private static ElementColumn columnOf(
-        Map<StaffElement, ElementColumn> columnsByElement, StaffElement element) {
-
-        var column = columnsByElement.get(element);
-
-        if (column == null) {
-            throw new IllegalStateException("no column for " + element + " in the line being laid out");
-        }
-
-        return column;
-    }
 
     private record RightTip(double xSs, boolean placedByDynamic) {
     }
@@ -150,7 +139,7 @@ public final class HairpinEndpoints {
      */
     private static OptionalDouble dynamicTipXSs(
         Line line,
-        Map<StaffElement, ElementColumn> columnsByElement,
+        ColumnsByElement columnsByElement,
         int index,
         SpanEnd side
     ) {
@@ -159,7 +148,7 @@ public final class HairpinEndpoints {
         }
 
         var element = line.getElement(index);
-        var dynamic = element.findAttachment(DynamicAttachment.class);
+        var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
 
         if (dynamic == null) {
             return OptionalDouble.empty();
@@ -169,13 +158,13 @@ public final class HairpinEndpoints {
             ? dynamicLeftTipOffsetSs(element, dynamic)
             : dynamicRightTipOffsetSs(element, dynamic);
 
-        return OptionalDouble.of(columnOf(columnsByElement, element).getXSs() + offsetSs);
+        return OptionalDouble.of(columnsByElement.require(element).getXSs() + offsetSs);
     }
 
     private static double leftEndpointXSs(
         Hairpin hairpin,
         Line line,
-        Map<StaffElement, ElementColumn> columnsByElement,
+        ColumnsByElement columnsByElement,
         ElementColumn anchorColumn,
         int anchorIndex
     ) {
@@ -200,7 +189,7 @@ public final class HairpinEndpoints {
     private static RightTip rightEndpoint(
         Hairpin hairpin,
         Line line,
-        Map<StaffElement, ElementColumn> columnsByElement,
+        ColumnsByElement columnsByElement,
         ElementColumn endColumn,
         int endIndex
     ) {

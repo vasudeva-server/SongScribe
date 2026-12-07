@@ -19,9 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.function.Supplier;
-import java.util.stream.Stream;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -52,49 +49,13 @@ class AttachmentCopyTest extends UnitTest {
     private static final double USER_Y_OFFSET_SS = -2.25;
 
     /**
-     * One attachment kind and how to build one.
-     *
-     * @param kind    the concrete type, which pins the table to the sealed hierarchy
-     * @param builder builds an attachment of that kind
-     */
-    private record AttachmentCase(
-        Class<? extends Attachment> kind, Supplier<Attachment> builder
-    ) {
-
-        @Override
-        public String toString() {
-            return kind.getSimpleName();
-        }
-    }
-
-    static Stream<AttachmentCase> attachmentCases() {
-        return Stream.of(
-            new AttachmentCase(
-                AnnotationAttachment.class,
-                () -> new AnnotationAttachment(new Annotation("dolce"))),
-            new AttachmentCase(
-                BeatChangeAttachment.class,
-                () -> new BeatChangeAttachment(
-                    new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET))),
-            new AttachmentCase(
-                TempoChangeAttachment.class,
-                () -> new TempoChangeAttachment(new Tempo())),
-            new AttachmentCase(
-                FermataAttachment.class, FermataAttachment::new),
-            new AttachmentCase(
-                DynamicAttachment.class,
-                () -> new DynamicAttachment(DynamicAttachment.DynamicType.FORTE))
-        );
-    }
-
-    /**
      * @param testCase the kind to build
      * @return an attachment of that kind, on its own note, with every piece of shared state set to
      *         something no constructor would leave behind
      */
     private static Attachment placedAttachment(AttachmentCase testCase) {
         var attachment = testCase.builder().get();
-        lineOf(crotchet()).getElement(0).addAttachment(attachment);
+        lineOf(crotchet()).getElement(0).putAttachment(attachment);
 
         attachment.setUserXOffsetSs(USER_X_OFFSET_SS);
         attachment.setUserYOffsetSs(USER_Y_OFFSET_SS);
@@ -103,7 +64,7 @@ class AttachmentCopyTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("attachmentCases")
+    @MethodSource("songscribe.dom.AttachmentCase#cases")
     void testACopyKeepsTheOffsetsTheOriginalWasPlacedAt(AttachmentCase testCase) {
         var copy = placedAttachment(testCase).copy();
 
@@ -112,36 +73,16 @@ class AttachmentCopyTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("attachmentCases")
+    @MethodSource("songscribe.dom.AttachmentCase#cases")
     void testACopyIsOfTheSameKind(AttachmentCase testCase) {
         var copy = placedAttachment(testCase).copy();
 
         assertThat(copy).isInstanceOf(testCase.kind());
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("attachmentCases")
-    void testACopyIsOnNoElementUntilOneAddsIt(AttachmentCase testCase) {
-        var copy = placedAttachment(testCase).copy();
-
-        assertThat(copy.owner()).isNull();
-    }
-
     @Test
     void testCasesCoverEveryAttachmentKind() {
-        assertThat(attachmentCases().<Class<?>>map(AttachmentCase::kind))
-            .containsExactlyInAnyOrderElementsOf(concreteAttachmentKinds());
-    }
-
-    /**
-     * @return every concrete attachment type, walking through {@link MetronomeAttachment}, which is
-     *         itself sealed and abstract rather than a kind an element can carry
-     */
-    private static java.util.List<Class<?>> concreteAttachmentKinds() {
-        return Stream.of(Attachment.class.getPermittedSubclasses())
-            .flatMap(kind -> kind.isSealed()
-                ? Stream.of(kind.getPermittedSubclasses())
-                : Stream.of(kind))
-            .toList();
+        assertThat(AttachmentCase.cases().<Class<?>>map(AttachmentCase::kind))
+            .containsExactlyInAnyOrderElementsOf(AttachmentCase.concreteAttachmentKinds());
     }
 }

@@ -26,16 +26,12 @@ import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.FermataAttachment;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
-import songscribe.layout.NoteGeometry;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.renderer.ArticulationRenderer;
 import songscribe.ui.renderer.DisplayList;
-import songscribe.ui.renderer.FermataRenderer;
 import songscribe.ui.renderer.StaffElementRenderer;
-import songscribe.ui.renderer.RecordingGraphics2D;
 import songscribe.util.GraphicUtils;
 import songscribe.util.GraphicsState;
 
@@ -174,14 +170,10 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
 
         StaffElementRenderer.getInstance().render(invariants, frame, previewElement, recorder);
 
-        // The override X remains set, so the decoration renderers place themselves against the
+        // The override X remains set, so the articulation renderer places itself against the
         // same origin as the note head.
         if (previewElement instanceof NoteElement note && !note.getArticulations().isEmpty()) {
             ArticulationRenderer.getInstance().render(invariants, frame, note, recorder);
-        }
-
-        if (previewElement.findAttachment(FermataAttachment.class) != null) {
-            FermataRenderer.getInstance().render(invariants, frame, previewElement, recorder);
         }
 
         return recorder.displayList();

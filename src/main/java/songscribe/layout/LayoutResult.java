@@ -45,7 +45,7 @@ import songscribe.hit.HitRegistry;
  */
 public final class LayoutResult {
 
-    private final Map<StaffElement, ElementColumn> elementColumns;
+    private final ColumnsByElement elementColumns;
     private final Map<Beam, BeamLayout> beamLayouts;
     private final Map<StaffElement, StemLayout> allStemLayouts;
     private final List<TieLayout> tieLayouts;
@@ -54,6 +54,7 @@ public final class LayoutResult {
     private final StaffHeader staffHeader;
     private final double contentAboveStaffSs;
     private final double contentBelowStaffSs;
+    private final double annotationDepthBelowLyricsSs;
     private final LyricRowGeometry lyricRowGeometry;
     private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
@@ -70,13 +71,16 @@ public final class LayoutResult {
      *                           staff top's Y position within the line
      * @param contentBelowStaffSs True extent of this line's content below the staff bottom. Never
      *                           negative; a line with nothing below its staff passes 0
+     * @param annotationDepthBelowLyricsSs How far this line's below-staff annotations reach under
+     *                           the bottom of its lyric band, without their manual offsets. Never
+     *                           negative; a line with none passes 0
      * @param overflowsStaffWidth True when the content could not fit the staff width even at its
      *                           collision floors, so the tail of the line runs past the staff
      */
     // Package-private rather than private so LayoutResultBuilder, the only intended caller,
     // can reach it from its own file.
     LayoutResult(
-        Map<StaffElement, ElementColumn> elementColumns,
+        ColumnsByElement elementColumns,
         Map<Beam, BeamLayout> beamLayouts,
         Map<StaffElement, StemLayout> stemLayouts,
         List<TieLayout> tieLayouts,
@@ -85,6 +89,7 @@ public final class LayoutResult {
         StaffHeader staffHeader,
         double contentAboveStaffSs,
         double contentBelowStaffSs,
+        double annotationDepthBelowLyricsSs,
         LyricRowGeometry lyricRowGeometry,
         Map<StaffElement, List<LyricBoxLayout>> lyricBoxes,
         Map<StaffElement, LyricBoxLayout> lyricPlaceholders,
@@ -92,7 +97,7 @@ public final class LayoutResult {
         LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine,
         boolean overflowsStaffWidth,
         HitRegistry hitRegistry) {
-        this.elementColumns = Map.copyOf(elementColumns);
+        this.elementColumns = elementColumns;
         this.beamLayouts = Map.copyOf(beamLayouts);
 
         var mergedStems = new HashMap<>(stemLayouts);
@@ -108,6 +113,7 @@ public final class LayoutResult {
         this.staffHeader = staffHeader;
         this.contentAboveStaffSs = contentAboveStaffSs;
         this.contentBelowStaffSs = contentBelowStaffSs;
+        this.annotationDepthBelowLyricsSs = annotationDepthBelowLyricsSs;
         this.lyricRowGeometry = lyricRowGeometry;
         var copiedBoxes = new HashMap<StaffElement, List<LyricBoxLayout>>(lyricBoxes.size() * 2);
 
@@ -134,6 +140,7 @@ public final class LayoutResult {
         staffHeader = source.staffHeader;
         contentAboveStaffSs = source.contentAboveStaffSs;
         contentBelowStaffSs = source.contentBelowStaffSs;
+        annotationDepthBelowLyricsSs = source.annotationDepthBelowLyricsSs;
         lyricRowGeometry = source.lyricRowGeometry;
         lyricBoxes = source.lyricBoxes;
         lyricPlaceholders = source.lyricPlaceholders;
@@ -157,24 +164,22 @@ public final class LayoutResult {
      * @return null if the element was not laid out
      */
     public @Nullable ElementColumn getElementColumn(StaffElement element) {
-        return elementColumns.get(element);
+        return elementColumns.find(element);
     }
 
+    /**
+     * @param element an element of the line this result lays out
+     * @throws IllegalStateException as {@link ColumnsByElement#require} does
+     */
     public ElementColumn requireElementColumn(StaffElement element) {
-        var column = elementColumns.get(element);
-
-        if (column == null) {
-            throw new IllegalStateException("no column laid out for " + element);
-        }
-
-        return column;
+        return elementColumns.require(element);
     }
 
     /**
      * @return 0 if the element was not laid out
      */
     public double getElementXSs(StaffElement element) {
-        var column = elementColumns.get(element);
+        var column = elementColumns.find(element);
         return column != null ? column.getXSs() : 0;
     }
 
@@ -240,45 +245,21 @@ public final class LayoutResult {
 
     /**
      * Unfloored: a line with nothing below its staff returns 0. A <em>spacing</em> value, not the
-     * lyric anchor: the row is placed against {@link #lyricAnchorBelowStaffSs} instead.
+     * lyric anchor: the row is placed by {@link LyricRowGeometry#baselineBelowStaffSs} instead.
      */
     public double getContentBelowStaffSs() {
         return contentBelowStaffSs;
-    }
-
-    /**
-     * Every consumer that positions or reserves space for the lyric row must use this rather than
-     * the raw extent: the drawn baseline, the hit-test row and the line's own height all hang off
-     * it. Private so those three stay the only consumers.
-     */
-    private double lyricAnchorBelowStaffSs() {
-        if (contentBelowStaffSs > 0.0) {
-            return contentBelowStaffSs;
-        }
-
-        return LineSpacing.EMPTY_BELOW_STAFF_LYRIC_INSET_SS;
     }
 
     public double aboveMidlineSs() {
         return Staff.STAFF_HALF_SS + contentAboveStaffSs;
     }
 
-    /** Built on {@link #lyricAnchorBelowStaffSs} so the height reserved matches where the row is drawn. */
+    /** Reaches the bottom of the lyric band, and past it the below-staff annotations under it. */
     public double belowMidlineSs() {
-        return Staff.STAFF_HALF_SS + lyricAnchorBelowStaffSs() + lyricsBandHeightSs();
-    }
-
-    /**
-     * The band is one row deep whatever the line holds: only the active script is laid out, and the
-     * row is reserved even before it has lyrics, so entering the first lyric does not re-space the
-     * song.
-     * <p>
-     * Deliberately built from {@link LineSpacing#LYRICS_ROW_MARGIN_SS} rather than from
-     * {@link LyricRowGeometry#staffToLyricsGapSs}, a <em>baseline</em> offset that already
-     * contains the row's above-baseline ink.
-     */
-    public double lyricsBandHeightSs() {
-        return LineSpacing.LYRICS_ROW_MARGIN_SS + lyricRowGeometry.lyricBoxHeightSs();
+        return Staff.STAFF_HALF_SS
+            + lyricRowGeometry.bandBottomBelowStaffSs(contentBelowStaffSs)
+            + annotationDepthBelowLyricsSs;
     }
 
     /** Covers only this line's own content; the gap to the next line belongs to the parent layout manager. */
@@ -324,9 +305,7 @@ public final class LayoutResult {
      * per line, not per script: whichever script is active sits on this baseline.
      */
     public double lyricBaselineYSsInLine() {
-        return staffBottomYSsInLine()
-            + lyricAnchorBelowStaffSs()
-            + lyricRowGeometry.staffToLyricsGapSs();
+        return staffBottomYSsInLine() + lyricRowGeometry.baselineBelowStaffSs(contentBelowStaffSs);
     }
 
     /** At most one, for the script this layout pass was built for. */
@@ -365,7 +344,7 @@ public final class LayoutResult {
      * @return the rightmost solved column edge, or 0 when the chain holds no columns
      */
     public double contentRightEdgeSs() {
-        return elementColumns.values().stream()
+        return elementColumns.columns().stream()
             .mapToDouble(ElementColumn::getRightEdgeXSs)
             .max()
             .orElse(0);
@@ -387,7 +366,7 @@ public final class LayoutResult {
     // baseline LyricTextRenderer draws at. Anchoring this on contentAboveStaffSs would put the
     // clickable row above the visible text on any line short enough to hit the floor.
     private double lyricAreaBaseYSs() {
-        return staffBottomYSsInLine() + lyricAnchorBelowStaffSs() + LineSpacing.LYRICS_ROW_MARGIN_SS;
+        return staffBottomYSsInLine() + lyricRowGeometry.rowTopBelowStaffSs(contentBelowStaffSs);
     }
 
     /** The Y is the line's single lyric baseline. */
@@ -401,14 +380,7 @@ public final class LayoutResult {
             return new LyricAnchor(new Ss(centerXSs), new Ss(baselineYSs));
         }
 
-        var column = getElementColumn(element);
-
-        if (column == null) {
-            throw new IllegalStateException(
-                "getLyricAnchor: no lyric box and no column for element " + element);
-        }
-
-        var centerXSs = column.getNoteheadCenterXSs();
+        var centerXSs = requireElementColumn(element).getNoteheadCenterXSs();
         return new LyricAnchor(new Ss(centerXSs), new Ss(baselineYSs));
     }
 
@@ -451,8 +423,9 @@ public final class LayoutResult {
             insertionIndex, mouseXSs, previewElement, line, betweenElementsOnly);
     }
 
-    public static LayoutResultBuilder builder(StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry) {
-        return new LayoutResultBuilder(staffHeader, lyricRowGeometry);
+    public static LayoutResultBuilder builder(
+        StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry, ColumnsByElement elementColumns) {
+        return new LayoutResultBuilder(staffHeader, lyricRowGeometry, elementColumns);
     }
 
     @Override

@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -35,8 +34,9 @@ import songscribe.error.RuntimeError;
  * mid-line key change. Abstract, and instantiated only through one of its leaves;
  * {@link ElementType#newInstance()} is the general way to get the right one.
  *
- * <p>Lyrics hold at most one per script and attachments at most one of any one class, both
- * invariants between calls. The attachment bound is a precondition of {@link #addAttachment}.
+ * <p>An element holds at most one lyric per script and at most one attachment of each
+ * {@link AttachmentKind}. Both bounds are invariants that its storage keeps: no method has either
+ * as a precondition, and a put of a second one of a script or a kind replaces the first.
  *
  * <p>{@link #getParentLine()} is the authoritative answer to "is this element live in the
  * document?", and a two-way tie holding at modification-bracket boundaries:
@@ -50,7 +50,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     private final EnumMap<Song.Script, Lyric> lyrics = new EnumMap<>(Song.Script.class);
 
-    private final List<Attachment> attachments = new ArrayList<>();
+    private final Attachments attachments = new Attachments();
 
     private ElementType type;
 
@@ -101,9 +101,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
         // The copy is born detached: only Line.attach parents a staff element, so a
         // copy reports null until a line actually takes it.
 
-        for (var attachment : source.attachments) {
-            addAttachment(attachment.copy());
-        }
+        attachments.replaceWithCopiesOf(source.attachments);
 
         applySubtypeConversionFrom(source);
     }
@@ -136,11 +134,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
         // undo replay calls this on a *live* element using a detached snapshot as
         // the source — copying the snapshot's pointer would orphan the target.
 
-        clearAttachments();
-
-        for (var attachment : source.attachments) {
-            addAttachment(attachment.copy());
-        }
+        attachments.replaceWithCopiesOf(source.attachments);
 
         lyrics.clear();
         lyrics.putAll(source.lyrics);
@@ -181,10 +175,6 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
         return line;
     }
 
-    static @Nullable Line parentLineOf(@Nullable StaffElement element) {
-        return element != null ? element.getParentLine() : null;
-    }
-
     /**
      * Only {@code Line.attach} and {@code Line.detach} call it, to keep the class's two-way tie.
      */
@@ -218,46 +208,49 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
         return getType().getFullElementWidthSs();
     }
 
+    /**
+     * @return an unmodifiable copy in the order the kinds were first put, which later writes to
+     *     this element leave unchanged
+     */
     public List<Attachment> getAttachments() {
-        return Collections.unmodifiableList(attachments);
+        return attachments.view();
     }
 
     /**
-     * @param attachment an attachment on no element, of a class this element does not already
-     *     carry; the file readers reject a document that breaks the second, so no interior
-     *     caller checks it
+     * Stores {@code attachment} as this element's attachment of its kind.
+     *
+     * <p>The annotation dialog's controller relies on the offset clause to keep a hand-placed
+     * annotation's position when the user changes its text.
+     *
+     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
+     *
+     * @param attachment the attachment to hold
+     * @effects afterwards {@link #findAttachment findAttachment(attachment.kind())} returns
+     *     {@code attachment}
+     * @effects when this element held an attachment of that kind, {@code attachment} takes its two
+     *     hand-placed offsets ({@link LineElement#getUserXOffsetSs()},
+     *     {@link LineElement#getUserYOffsetSs()}), and this element no longer holds the replaced
+     *     one
      */
-    public void addAttachment(Attachment attachment) {
-        attachments.add(attachment);
-        attachment.setOwner(this);
-    }
-
-    public void removeAttachment(Attachment attachment) {
-        if (attachments.remove(attachment)) {
-            attachment.setOwner(null);
-        }
-    }
-
-    private void clearAttachments() {
-        for (var attachment : attachments) {
-            attachment.setOwner(null);
-        }
-
-        attachments.clear();
+    public void putAttachment(Attachment attachment) {
+        attachments.put(attachment);
     }
 
     /**
-     * @return {@code null} when this element carries none of that class
+     * Removes this element's attachment of {@code kind}. No effect when it holds none of that
+     * kind. Afterwards {@link #findAttachment findAttachment(kind)} returns {@code null}.
+     *
+     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
      */
-    @SuppressWarnings("unchecked")
-    public <T extends Attachment> @Nullable T findAttachment(Class<T> type) {
-        for (var attachment : attachments) {
-            if (type.isInstance(attachment)) {
-                return (T) attachment;
-            }
-        }
+    public void removeAttachment(AttachmentKind<?> kind) {
+        attachments.remove(kind);
+    }
 
-        return null;
+    /**
+     * @return {@code null} when this element holds none of that kind
+     */
+    public <T extends Attachment> @Nullable T findAttachment(AttachmentKind<T> kind) {
+        return attachments.find(kind);
     }
 
     /**
@@ -343,7 +336,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      */
     public int playedDuration() {
         var written = writtenDuration();
-        var fermata = findAttachment(FermataAttachment.class);
+        var fermata = findAttachment(AttachmentKind.FERMATA);
 
         return (fermata == null) ? written : fermata.heldDuration(written);
     }

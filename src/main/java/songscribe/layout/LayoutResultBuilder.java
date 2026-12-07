@@ -37,12 +37,13 @@ import songscribe.layout.LayoutResult.StemLayout;
 import songscribe.layout.LayoutResult.TieLayout;
 
 /**
- * Builder for creating {@link LayoutResult} instances incrementally. The staff header and the lyric
- * row geometry are taken at construction, so a builder cannot exist without them.
+ * Builder for creating {@link LayoutResult} instances incrementally. The staff header, the lyric
+ * row geometry and the line's columns are taken at construction, so a builder cannot exist without
+ * them.
  */
 public class LayoutResultBuilder {
 
-    private final Map<StaffElement, ElementColumn> elementColumns;
+    private final ColumnsByElement elementColumns;
     private final Map<Beam, BeamLayout> beamLayouts;
     private final Map<StaffElement, StemLayout> stemLayouts;
     private final List<TieLayout> tieLayouts;
@@ -51,6 +52,7 @@ public class LayoutResultBuilder {
     private final StaffHeader staffHeader;
     private double contentAboveStaffSs = 0;
     private double contentBelowStaffSs = 0;
+    private double annotationDepthBelowLyricsSs = 0;
     private final LyricRowGeometry lyricRowGeometry;
     private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
@@ -58,10 +60,10 @@ public class LayoutResultBuilder {
     private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
     private boolean overflowsStaffWidth = false;
 
-    LayoutResultBuilder(StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry) {
+    LayoutResultBuilder(StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry, ColumnsByElement elementColumns) {
         this.staffHeader = staffHeader;
         this.lyricRowGeometry = lyricRowGeometry;
-        elementColumns = new HashMap<>();
+        this.elementColumns = elementColumns;
         beamLayouts = new HashMap<>();
         stemLayouts = new HashMap<>();
         tieLayouts = new ArrayList<>();
@@ -72,9 +74,8 @@ public class LayoutResultBuilder {
         lyricConnectors = new ArrayList<>();
     }
 
-    public LayoutResultBuilder putElementColumn(StaffElement element, ElementColumn column) {
-        elementColumns.put(element, column);
-        return this;
+    public ColumnsByElement columnsByElement() {
+        return elementColumns;
     }
 
     public LayoutResultBuilder setContentAboveStaffSs(double contentAboveStaffSs) {
@@ -83,12 +84,25 @@ public class LayoutResultBuilder {
     }
 
     /**
-     * Must never be negative: 0 means nothing below the staff, which {@link #lyricAnchorBelowStaffSs}
-     * keys off.
+     * Must never be negative: 0 means nothing below the staff, which places the lyric row by
+     * {@link LineSpacing#EMPTY_BELOW_STAFF_LYRIC_INSET_SS} instead.
      */
     public LayoutResultBuilder setContentBelowStaffSs(double contentBelowStaffSs) {
         this.contentBelowStaffSs = contentBelowStaffSs;
         return this;
+    }
+
+    /**
+     * @param annotationDepthBelowLyricsSs taken before manual offsets, so a hand-placed annotation
+     *                                     does not change the line's height; never negative
+     */
+    public LayoutResultBuilder setAnnotationDepthBelowLyricsSs(double annotationDepthBelowLyricsSs) {
+        this.annotationDepthBelowLyricsSs = annotationDepthBelowLyricsSs;
+        return this;
+    }
+
+    public LyricRowGeometry lyricRowGeometry() {
+        return lyricRowGeometry;
     }
 
     public LayoutResultBuilder addLyricBox(StaffElement element, LyricBoxLayout box) {
@@ -173,6 +187,7 @@ public class LayoutResultBuilder {
             staffHeader,
             contentAboveStaffSs,
             contentBelowStaffSs,
+            annotationDepthBelowLyricsSs,
             lyricRowGeometry,
             lyricBoxes,
             lyricPlaceholders,

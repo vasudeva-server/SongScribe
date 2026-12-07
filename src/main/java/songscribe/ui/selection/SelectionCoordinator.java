@@ -29,15 +29,10 @@ import java.util.Map;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Articulation;
-import songscribe.dom.Attachment;
 import songscribe.dom.Line;
-import songscribe.dom.LineContent;
 import songscribe.dom.Song;
-import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.Tie;
 import songscribe.hit.HitTarget;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.Message;
@@ -47,7 +42,6 @@ import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.component.score.LineComponent;
 
 /**
  * Score-level coordinator that owns the score's one selection and the line it sits on.
@@ -327,28 +321,52 @@ public final class SelectionCoordinator implements Disposable {
             && !(target instanceof HitTarget.Lyric);
     }
 
-    public boolean revalidateDecorationSelection() {
+    /**
+     * Clears the whole selection when the notification deletes the active line. Otherwise
+     * splices the element range through the notification's mutations, then clears a selected
+     * target that is no longer live on the active line. The line stays active when only its
+     * target went stale. Tells the toolbar, as for any change of the selection, when it clears a
+     * target.
+     *
+     * <p>The deleted line is still registered when this runs, because the staff rebuilds its
+     * line components after the selection, and its elements still name it as their parent. A
+     * liveness test against it answers true, so the deletion is tested first.
+     *
+     * <p>Must run ahead of every other reader of the selection for the notification: a
+     * subscriber that outranks it and reads the range sees positions that no longer exist.
+     *
+     * @effects afterwards a selected target is live on the active line
+     */
+    public void revalidate(SongDidChangeNotification notification) {
         var line = getActiveLine();
         var target = getSelectedTarget();
 
-        if (line == null || target == null || target.isLiveOn(line)) {
-            return false;
+        if (line != null && deletes(notification, line)) {
+            clearSelection();
+
+            if (target != null) {
+                scoreView.selectionChanged();
+            }
+
+            return;
         }
 
-        // The line stays active: only what was selected on it went stale.
+        spliceElementRange(notification);
+
+        if (line == null || target == null || target.isLiveOn(line)) {
+            return;
+        }
+
         clearActiveSelection();
-        return true;
+        scoreView.selectionChanged();
     }
 
     /**
      * Mutations are folded front-to-back: each record's indices are relative to the state the
      * previous record left behind. The final end-of-range check is a backstop for structural
      * changes that never reached the mutation record; do not remove it as unreachable.
-     *
-     * <p>Must run ahead of every other reader of the range for the notification: a subscriber
-     * that outranks it and reads the range sees positions that no longer exist.
      */
-    public void revalidateElementSelection(SongDidChangeNotification notification) {
+    private void spliceElementRange(SongDidChangeNotification notification) {
         var range = getRange();
 
         if (range == null) {
@@ -356,11 +374,6 @@ public final class SelectionCoordinator implements Disposable {
         }
 
         for (var mutation : notification.getMutations()) {
-            if (mutation instanceof LineDeletion deletion && deletion.deletedLine() == range.line()) {
-                clearSelection();
-                return;
-            }
-
             range = range.splicedFor(mutation);
 
             if (range == null) {
@@ -579,5 +592,10 @@ public final class SelectionCoordinator implements Disposable {
         contentCache.invalidate();
         applicabilityCache.invalidate();
         actionReflector.invalidateReflectionGuard();
+    }
+
+    private static boolean deletes(SongDidChangeNotification notification, Line line) {
+        return notification.getMutations().stream()
+            .anyMatch(mutation -> mutation instanceof LineDeletion deletion && deletion.deletedLine() == line);
     }
 }

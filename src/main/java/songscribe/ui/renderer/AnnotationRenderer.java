@@ -24,9 +24,7 @@ import java.awt.Graphics2D;
 
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.DocumentScale;
-import songscribe.dom.StaffElement;
 import songscribe.font.TextMeasurement;
-import songscribe.hit.HitTarget;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicsState;
@@ -39,7 +37,7 @@ import static songscribe.util.GraphicsState.Property.FONT;
  * own color and gets a squiggle in {@link ScoreView#getLintColor()}, its ink top
  * {@value #SQUIGGLE_GAP_DOC_PX} document pixels below the text baseline.
  */
-public final class AnnotationRenderer implements ElementRenderer<StaffElement> {
+public final class AnnotationRenderer {
 
     private static final double SQUIGGLE_SCALE = 0.5;
 
@@ -59,29 +57,17 @@ public final class AnnotationRenderer implements ElementRenderer<StaffElement> {
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        StaffElement element,
+        PlacedAttachment<AnnotationAttachment> placed,
         Graphics2D g2
     ) {
-        var attachment = element.findAttachment(AnnotationAttachment.class);
-
-        if (attachment == null) {
-            return;
-        }
-
-        var decorationLayout = invariants.getLayoutResult().decorationLayouts().findAttachmentDecorationLayout(
-            element, AnnotationAttachment.class);
-
-        if (decorationLayout == null) {
-            throw new IllegalStateException(
-                "No DecorationLayout found for AnnotationAttachment on note");
-        }
+        var element = placed.element();
+        var decorationLayout = placed.layout();
 
         var annotationFont = invariants.getAnnotationFont();
-        var text = attachment.getAnnotation().text();
+        var text = placed.attachment().getAnnotation().text();
         var xSs = decorationLayout.xSs();
         var ascentSs = TextMeasurement.fontAscentSs(annotationFont).value();
         var baselineYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants) + ascentSs;
@@ -90,7 +76,7 @@ public final class AnnotationRenderer implements ElementRenderer<StaffElement> {
         // rather than on the note it hangs off.
         try (var _ = GraphicsState.save(g2, FONT, COLOR)) {
             g2.setFont(DocumentScale.fontSizedInSs(annotationFont));
-            g2.setColor(RenderingUtils.decorationColor(new HitTarget.Attachment(attachment), element, invariants, frame));
+            g2.setColor(RenderingUtils.decorationColor(placed.hitTarget(), element, invariants, frame));
             g2.drawString(text, (float) xSs, (float) baselineYSs);
 
             if (invariants.lintOn(element).annotationFlagged()) {

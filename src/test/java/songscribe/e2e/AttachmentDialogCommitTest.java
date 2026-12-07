@@ -37,45 +37,45 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AttachmentDialogCommitTest extends AttachmentDialogE2ETest {
 
-    static Stream<AttachmentKind> kinds() {
+    static Stream<DialogCase> dialogCases() {
         return Stream.of(ANNOTATION, BEAT_CHANGE, TEMPO_CHANGE);
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("kinds")
-    void testOnlyACommitThatChangesTheValueAddsOneUndoStep(AttachmentKind kind) {
-        loadFixture(kind.fixture());
+    @MethodSource("dialogCases")
+    void testOnlyACommitThatChangesTheValueAddsOneUndoStep(DialogCase dialogCase) {
+        loadFixture(dialogCase.fixture());
 
         var cleanTitle = title();
-        var carrier = kind.carrierIndex();
-        var carried = valueAt(kind, carrier);
+        var carrier = dialogCase.carrierIndex();
+        var carried = valueAt(dialogCase, carrier);
         assertThat(carried).as("the fixture's element carries one").isNotNull();
         assertUnmodified(cleanTitle, "the fixture loads clean");
 
-        var unchanged = openDialog(kind, carrier);
+        var unchanged = openDialog(dialogCase, carrier);
         button(unchanged, modifyLabel()).requireEnabled();
         pressButton(unchanged, modifyLabel());
         assertUnmodified(cleanTitle, "an unchanged OK writes nothing");
 
-        var reverted = openDialog(kind, carrier);
-        kind.change().apply(reverted).run();
+        var reverted = openDialog(dialogCase, carrier);
+        dialogCase.change().apply(reverted).run();
         button(reverted, modifyLabel()).requireEnabled();
         pressButton(reverted, modifyLabel());
         assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
-        assertThat(valueAt(kind, carrier)).as("the element keeps its value").isEqualTo(carried);
+        assertThat(valueAt(dialogCase, carrier)).as("the element keeps its value").isEqualTo(carried);
 
-        var changed = openDialog(kind, carrier);
-        kind.change().apply(changed);
+        var changed = openDialog(dialogCase, carrier);
+        dialogCase.change().apply(changed);
         button(changed, modifyLabel()).requireEnabled();
         pressButton(changed, modifyLabel());
-        assertThat(valueAt(kind, carrier)).as("a changed OK commits").isNotEqualTo(carried);
-        assertOneUndoStep(kind.changeOpKey(), cleanTitle);
-        assertThat(valueAt(kind, carrier)).as("Undo restores the value").isEqualTo(carried);
+        assertThat(valueAt(dialogCase, carrier)).as("a changed OK commits").isNotEqualTo(carried);
+        assertOneUndoStep(dialogCase.changeOpKey(), cleanTitle);
+        assertThat(valueAt(dialogCase, carrier)).as("Undo restores the value").isEqualTo(carried);
 
-        var adding = openDialog(kind, BARE_NOTE);
+        var adding = openDialog(dialogCase, BARE_NOTE);
         pressButton(adding, Strings.get(Strings.LABEL_BUTTON_ADD));
-        assertThat(valueAt(kind, BARE_NOTE)).as("Add on an element carrying none writes").isNotNull();
-        assertOneUndoStep(kind.addOpKey(), cleanTitle);
-        assertThat(valueAt(kind, BARE_NOTE)).as("Undo takes the added one away").isNull();
+        assertThat(valueAt(dialogCase, BARE_NOTE)).as("Add on an element carrying none writes").isNotNull();
+        assertOneUndoStep(dialogCase.addOpKey(), cleanTitle);
+        assertThat(valueAt(dialogCase, BARE_NOTE)).as("Undo takes the added one away").isNull();
     }
 }

@@ -25,7 +25,7 @@ package songscribe.dom;
  */
 public final class BeatChangeAttachment extends MetronomeAttachment {
 
-    private BeatChange beatChange;
+    private final BeatChange beatChange;
 
     public BeatChangeAttachment(BeatChange beatChange) {
         this.beatChange = beatChange;
@@ -36,14 +36,12 @@ public final class BeatChangeAttachment extends MetronomeAttachment {
         return new BeatChangeAttachment(beatChange);
     }
 
-    public BeatChange getBeatChange() {
-        return beatChange;
+    @Override
+    public AttachmentKind<BeatChangeAttachment> kind() {
+        return AttachmentKind.BEAT_CHANGE;
     }
 
-    /**
-     * Stays public because the beat-change dialog lives in the UI package.
-     */
-    public void setBeatChange(BeatChange beatChange) {
-        this.beatChange = beatChange;
+    public BeatChange getBeatChange() {
+        return beatChange;
     }
 }

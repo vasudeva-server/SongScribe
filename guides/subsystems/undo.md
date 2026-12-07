@@ -32,6 +32,6 @@ Read `ModificationSession` first.
   emitter, because only the close of the outermost bracket sees the whole edit.
 - Add a `ModificationRule` only for state that cannot be judged against the projection of its
   own line, because the set is closed and nothing registers a rule from outside the model.
-- Read the element selection after `SelectionCoordinator.revalidateElementSelection` has run
+- Read the element selection after `SelectionCoordinator.revalidate` has run
   for a notification, never before, because the selection holds positions that the batch has
   shifted.

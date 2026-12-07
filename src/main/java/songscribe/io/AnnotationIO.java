@@ -19,13 +19,12 @@
  */
 package songscribe.io;
 
-import org.audiveris.proxymusic.AboveBelow;
-import org.audiveris.proxymusic.LeftCenterRight;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.Annotation;
+import songscribe.dom.Direction;
 
 public final class AnnotationIO {
 
@@ -42,7 +41,10 @@ public final class AnnotationIO {
     private static final float LEGACY_RIGHT = 1.0f;
 
     // version 2.5 (annotation-placement-refactor)
-    private static final String XML_PLACEMENT = "placement";
+    static final String XML_PLACEMENT = "placement";
+
+    private static final String LEGACY_ABOVE = "ABOVE";
+    private static final String LEGACY_BELOW = "BELOW";
 
     private AnnotationIO() {}
 
@@ -50,7 +52,7 @@ public final class AnnotationIO {
      * @return {@code null} when the text is not a number or names no alignment, which leaves
      *         {@link Annotation}'s default in place
      */
-    private static @Nullable LeftCenterRight alignmentFor(String text) {
+    private static Annotation.@Nullable Alignment alignmentFor(String text) {
         float number;
 
         try {
@@ -60,15 +62,15 @@ public final class AnnotationIO {
         }
 
         if (number == LEGACY_LEFT) {
-            return LeftCenterRight.LEFT;
+            return Annotation.Alignment.LEFT;
         }
 
         if (number == LEGACY_CENTER) {
-            return LeftCenterRight.CENTER;
+            return Annotation.Alignment.CENTER;
         }
 
         if (number == LEGACY_RIGHT) {
-            return LeftCenterRight.RIGHT;
+            return Annotation.Alignment.RIGHT;
         }
 
         return null;
@@ -83,8 +85,8 @@ public final class AnnotationIO {
 
         private boolean inAnnotation = false;
         private String text = "";
-        private @Nullable LeftCenterRight alignment = null;
-        private @Nullable AboveBelow placement = null;
+        private Annotation.@Nullable Alignment alignment = null;
+        private @Nullable Direction placement = null;
 
         private final LeafTagText leaf = new LeafTagText();
 
@@ -123,11 +125,14 @@ public final class AnnotationIO {
                         }
                     }
                     case XML_PLACEMENT -> {
-                        try {
-                            placement = AboveBelow.valueOf(str);
-                        } catch (IllegalArgumentException e) {
-                            LOG.warn("Corrupt document: malformed placement: '{}', using default", str);
-                        }
+                        placement = switch (str) {
+                            case LEGACY_ABOVE -> Direction.UP;
+                            case LEGACY_BELOW -> Direction.DOWN;
+                            default -> {
+                                LOG.warn("Corrupt document: malformed placement: '{}', using default", str);
+                                yield null;
+                            }
+                        };
                     }
                 }
             });

@@ -48,6 +48,7 @@ import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
 import songscribe.dom.ElementType;
 import songscribe.dom.Hairpin;
@@ -66,7 +67,6 @@ import songscribe.dom.PendingTie;
 import songscribe.dom.PendingTrill;
 import songscribe.dom.PendingTuplet;
 import songscribe.dom.RecordedChange;
-import songscribe.dom.ChangeHeading;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -720,10 +720,12 @@ final class MeasureMapper {
         // Only what the document actually carried is applied, so an absent halign takes
         // Annotation's own default rather than a second copy of it here.
         var halign = words.getHalign();
-        var alignment = halign == null ? Annotation.DEFAULT_ALIGNMENT : halign;
+        var alignment = halign == null
+            ? Annotation.DEFAULT_ALIGNMENT
+            : AnnotationXml.fromXml(halign);
 
         return new ReadAnnotation(
-            new Annotation(text, alignment, placement),
+            new Annotation(text, alignment, AnnotationXml.fromXml(placement)),
             MusicXmlUnits.tenthsToExactSs(words.getRelativeY()));
     }
 

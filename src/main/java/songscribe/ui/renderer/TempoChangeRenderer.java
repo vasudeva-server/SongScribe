@@ -22,7 +22,6 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
-import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
 
 public final class TempoChangeRenderer extends MetronomeRenderer {
@@ -36,34 +35,17 @@ public final class TempoChangeRenderer extends MetronomeRenderer {
         return INSTANCE;
     }
 
-    @Override
-    public void render(
-        LineInvariants invariants,
-        ElementFrame frame,
-        StaffElement element,
-        Graphics2D g2
-    ) {
-        var attachment = element.findAttachment(TempoChangeAttachment.class);
-
-        if (attachment == null) {
-            return;
-        }
-
-        renderTempoChange(g2, attachment, element, invariants, frame);
-    }
-
     /**
      * Every mark this renderer draws is attached to a note and is therefore a hit target; the
      * song's own tempo ({@link SongTempoMarkRenderer}) deliberately is not.
      */
-    private void renderTempoChange(
-        Graphics2D g2,
-        TempoChangeAttachment attachment,
-        StaffElement note,
+    public void render(
         LineInvariants invariants,
-        ElementFrame frame
+        ElementFrame frame,
+        PlacedAttachment<TempoChangeAttachment> placed,
+        Graphics2D g2
     ) {
-        renderAttachment(note, attachment, invariants, frame, g2);
+        renderAttachment(invariants, frame, placed, g2);
     }
 
 }

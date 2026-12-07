@@ -28,14 +28,14 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.dom.DynamicAttachment;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.GracePairLyrics;
+import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -831,7 +831,7 @@ public final class HorizontalSpacingCalculator {
     }
 
     private static double hairpinLeftTipOffsetSs(StaffElement anchorElement) {
-        var dynamic = anchorElement.findAttachment(DynamicAttachment.class);
+        var dynamic = anchorElement.findAttachment(AttachmentKind.DYNAMIC);
 
         if (dynamic == null) {
             return 0;
@@ -843,7 +843,7 @@ public final class HorizontalSpacingCalculator {
     private static double hairpinRightTipOffsetSs(
         StaffElement endElement, double noteheadWidthSs) {
 
-        var dynamic = endElement.findAttachment(DynamicAttachment.class);
+        var dynamic = endElement.findAttachment(AttachmentKind.DYNAMIC);
 
         if (dynamic == null) {
             return noteheadWidthSs;

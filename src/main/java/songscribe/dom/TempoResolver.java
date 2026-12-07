@@ -35,7 +35,7 @@ public final class TempoResolver {
 
     public Tempo getTempoAt(int lineIndex, int noteIndex) {
         var found = walkBackFrom(lineIndex, noteIndex,
-            element -> element.findAttachment(TempoChangeAttachment.class));
+            element -> element.findAttachment(AttachmentKind.TEMPO_CHANGE));
 
         if (found == null) {
             return song.getTempo();
@@ -63,13 +63,13 @@ public final class TempoResolver {
      * definition of that precedence, shared with {@link #isBeatChange}.
      */
     static @Nullable BeatUnit beatDefinedAt(StaffElement element) {
-        var beatChange = element.findAttachment(BeatChangeAttachment.class);
+        var beatChange = element.findAttachment(AttachmentKind.BEAT_CHANGE);
 
         if (beatChange != null) {
             return beatChange.getBeatChange().beat();
         }
 
-        var tempoChange = element.findAttachment(TempoChangeAttachment.class);
+        var tempoChange = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
 
         if (tempoChange != null) {
             return tempoChange.getTempo().tempoType();
@@ -83,7 +83,7 @@ public final class TempoResolver {
      * tempo marking does so only when its note value differs from {@code runningBeat}.
      */
     static boolean isBeatChange(StaffElement element, BeatUnit runningBeat) {
-        if (element.findAttachment(BeatChangeAttachment.class) != null) {
+        if (element.findAttachment(AttachmentKind.BEAT_CHANGE) != null) {
             return true;
         }
 

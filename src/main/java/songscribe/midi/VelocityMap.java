@@ -21,6 +21,7 @@
 package songscribe.midi;
 
 import songscribe.dom.ArticulationType;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.NoteElement;
@@ -58,7 +59,7 @@ public final class VelocityMap {
             for (var noteIndex = 0; noteIndex < noteCount; noteIndex++) {
                 var element = line.getElement(noteIndex);
 
-                var dynamic = element.findAttachment(DynamicAttachment.class);
+                var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
 
                 if (dynamic != null) {
                     lastFraction = dynamic.getType().getVelocityFraction();

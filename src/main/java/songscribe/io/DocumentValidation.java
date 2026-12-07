@@ -40,18 +40,20 @@ public final class DocumentValidation {
     }
 
     /**
-     * A document that gives an element two attachments of one class is corrupt, not merged
-     * ({@link StaffElement#addAttachment}'s precondition).
+     * A document that gives an element two attachments of one kind is corrupt: the reader
+     * refuses it, rather than let the second replace the first.
      */
     public static void attachUnique(Logger log, StaffElement element, Attachment attachment)
             throws SAXException {
-        var attachmentClass = attachment.getClass();
-
-        if (element.findAttachment(attachmentClass) != null) {
-            throw corrupt(log, "Corrupt document: element already carries a {}", attachmentClass.getSimpleName());
+        if (element.findAttachment(attachment.kind()) != null) {
+            throw corrupt(
+                log,
+                "Corrupt document: element already carries a {}",
+                attachment.getClass().getSimpleName()
+            );
         }
 
-        element.addAttachment(attachment);
+        element.putAttachment(attachment);
     }
 
     static void requireIndexInRange(Logger log, int start, int end, int elementCount, String kind) throws SAXException {

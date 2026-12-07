@@ -662,11 +662,11 @@ public class LineComponent extends ScoreComponent
      * false is safe: {@code handleClick} consumes every click while selection is active.
      */
     private boolean editDoubleClickedAttachment(@Nullable HitTarget clickHit) {
-        if (!(clickHit instanceof HitTarget.Attachment(var attachment))) {
+        if (!(clickHit instanceof HitTarget.Attachment attachmentHit)) {
             return false;
         }
 
-        return AttachmentDialogController.edit(MainFrame.getInstance(), attachment, line);
+        return AttachmentDialogController.edit(MainFrame.getInstance(), attachmentHit, line);
     }
 
     /**

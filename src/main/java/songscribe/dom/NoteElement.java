@@ -20,7 +20,6 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -52,7 +51,7 @@ public final class NoteElement extends StaffElement implements Dottable {
     private Stem stem = Stem.AUTO;
     private AccidentalState accidentalState = new AccidentalState.Adopting();
 
-    private final List<Articulation> articulations = new ArrayList<>();
+    private final Articulations articulations = new Articulations();
 
     NoteElement(ElementType type) {
         super(type);
@@ -248,32 +247,45 @@ public final class NoteElement extends StaffElement implements Dottable {
         tiedToNext = false;
     }
 
+    /**
+     * @return an unmodifiable copy in the order the types were first put, which later writes to
+     *     this note leave unchanged
+     */
     public List<Articulation> getArticulations() {
-        return Collections.unmodifiableList(articulations);
+        return articulations.view();
     }
 
     /**
-     * @param articulation on no note, of a type this note does not already carry
+     * Stores {@code articulation} as this note's articulation of its {@link ArticulationType}.
+     *
+     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
+     *
+     * @param articulation the articulation to hold
+     * @effects afterwards {@link #findArticulation findArticulation(articulation.getType())}
+     *     returns {@code articulation}
+     * @effects when this note held an articulation of that type, {@code articulation} takes its
+     *     two hand-placed offsets ({@link LineElement#getUserXOffsetSs()},
+     *     {@link LineElement#getUserYOffsetSs()}), and this note no longer holds the replaced one
      */
-    public void addArticulation(Articulation articulation) {
-        articulations.add(articulation);
-        articulation.setOwner(this);
+    public void putArticulation(Articulation articulation) {
+        articulations.put(articulation);
     }
 
-    public void removeArticulation(Articulation articulation) {
-        if (articulations.remove(articulation)) {
-            articulation.setOwner(null);
-        }
+    /**
+     * Removes this note's articulation of {@code type}. No effect when it holds none of that
+     * type. Afterwards {@link #findArticulation findArticulation(type)} returns {@code null}.
+     *
+     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
+     */
+    public void removeArticulation(ArticulationType type) {
+        articulations.remove(type);
     }
 
+    /**
+     * @return {@code null} when this note holds none of that type
+     */
     public @Nullable Articulation findArticulation(ArticulationType type) {
-        for (var articulation : articulations) {
-            if (articulation.getType() == type) {
-                return articulation;
-            }
-        }
-
-        return null;
+        return articulations.find(type);
     }
 
     public boolean hasArticulation(ArticulationType type) {
@@ -285,7 +297,7 @@ public final class NoteElement extends StaffElement implements Dottable {
      *     sounds for its whole duration
      */
     public @Nullable Integer findMidiDurationOverride() {
-        for (var articulation : articulations) {
+        for (var articulation : articulations.view()) {
             var midiDurationPercent = articulation.getType().getMidiDurationPercent();
 
             if (midiDurationPercent != null) {
@@ -297,26 +309,16 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     public void clearArticulations() {
-        for (var articulation : articulations) {
-            articulation.setOwner(null);
-        }
-
         articulations.clear();
     }
 
     /**
-     * Replaces this note's articulations with deep copies of the source note's articulations,
-     * reparented to this note.
-     *
      * @param source the note whose articulations to copy
-     * @effects replaces {@link #getArticulations()} with copies of {@code source}'s
+     * @effects replaces {@link #getArticulations()} with copies of {@code source}'s, each with the
+     *     hand-placed offsets of the articulation it copies
      */
     public void copyArticulationsFrom(NoteElement source) {
-        clearArticulations();
-
-        for (var articulation : source.getArticulations()) {
-            addArticulation(articulation.copy());
-        }
+        articulations.replaceWithCopiesOf(source.articulations);
     }
 
     public AccidentalState accidentalState() {

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <movement-title>Untitled</movement-title>
+  <identification>
+    <creator type="composer">Sri Chinmoy</creator>
+    <creator type="lyricist">Sri Chinmoy</creator>
+    <rights>Copyright © 2026 Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0</rights>
+    <encoding>
+      <software>SongScribe 2.0.0</software>
+      <encoding-date>2026-12-05</encoding-date>
+      <supports type="yes" element="accidental"/>
+      <supports type="yes" element="beam"/>
+      <supports type="yes" element="stem"/>
+      <supports type="yes" element="note" attribute="relative-x"/>
+    </encoding>
+    <miscellaneous>
+      <miscellaneous-field name="lyrics-source">LYRICIST</miscellaneous-field>
+      <miscellaneous-field name="sub-attribution-font">SourceSans3SongScribe-MediumItalic</miscellaneous-field>
+      <miscellaneous-field name="sub-attribution-font-size">15</miscellaneous-field>
+    </miscellaneous>
+  </identification>
+  <defaults>
+    <scaling>
+      <millimeters>7</millimeters>
+      <tenths>40</tenths>
+    </scaling>
+    <page-layout>
+      <page-height>1596</page-height>
+      <page-width>900.00</page-width>
+    </page-layout>
+    <staff-layout>
+      <staff-distance>0</staff-distance>
+    </staff-layout>
+    <music-font font-family="Bravura" font-size="32"/>
+    <word-font font-family="SourceSans3SongScribe-Medium" font-size="16"/>
+    <lyric-font font-family="SourceSans3SongScribe-Medium" font-size="18"/>
+    <lyric-language xml:lang="en"/>
+  </defaults>
+  <credit>
+    <credit-type>title</credit-type>
+    <credit-words justify="center" font-family="SourceSans3SongScribe-SemiBold" font-style="normal" font-size="32" font-weight="normal">Untitled</credit-words>
+  </credit>
+  <credit>
+    <credit-type>composer</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Sri Chinmoy</credit-words>
+  </credit>
+  <credit>
+    <credit-type>lyricist</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Sri Chinmoy</credit-words>
+  </credit>
+  <credit>
+    <credit-type>rights</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Copyright © 2026 Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0</credit-words>
+  </credit>
+  <part-list>
+    <score-part id="P1">
+      <part-name/>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <direction>
+        <direction-type>
+          <metronome>
+            <beat-unit>quarter</beat-unit>
+            <per-minute>120</per-minute>
+          </metronome>
+        </direction-type>
+        <direction-type>
+          <words>Moderate</words>
+        </direction-type>
+        <sound tempo="120"/>
+      </direction>
+      <print new-system="yes"/>
+      <attributes>
+        <divisions>13440</divisions>
+        <key>
+          <fifths>-5</fifths>
+          <mode>major</mode>
+        </key>
+        <time print-object="no">
+          <senza-misura/>
+        </time>
+        <clef>
+          <sign>G</sign>
+          <line>2</line>
+        </clef>
+      </attributes>
+      <note>
+        <pitch>
+          <step>B</step>
+          <alter>-1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>13440</duration>
+        <type>quarter</type>
+        <lyric number="1">
+          <syllabic>single</syllabic>
+          <text>one</text>
+        </lyric>
+      </note>
+      <note>
+        <pitch>
+          <step>B</step>
+          <alter>-1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>13440</duration>
+        <type>quarter</type>
+        <lyric number="1">
+          <syllabic>single</syllabic>
+          <text>two</text>
+        </lyric>
+      </note>
+      <barline location="right">
+        <bar-style>none</bar-style>
+      </barline>
+    </measure>
+    <measure number="2">
+      <print new-system="yes"/>
+      <note>
+        <pitch>
+          <step>B</step>
+          <alter>-1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>13440</duration>
+        <type>quarter</type>
+        <lyric number="1">
+          <syllabic>single</syllabic>
+          <text>three</text>
+        </lyric>
+      </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+      </barline>
+    </measure>
+  </part>
+</score-partwise>

@@ -20,13 +20,11 @@
 
 package songscribe.layout.stacking;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import songscribe.dom.Line;
-import songscribe.dom.StaffElement;
 import songscribe.engraving.Staff;
+import songscribe.layout.ColumnsByElement;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.LayoutResultBuilder;
 
@@ -36,7 +34,7 @@ import songscribe.layout.LayoutResultBuilder;
 public class StackingContext {
 
     private final List<ElementColumn> columns;
-    private final Map<StaffElement, ElementColumn> columnsByElement;
+    private final ColumnsByElement columnsByElement;
     private final Line line;
     private final LayoutResultBuilder builder;
     // Starts at the staff bottom (STAFF_HALF_SS, middle-relative) so an empty line contributes no
@@ -50,14 +48,14 @@ public class StackingContext {
         this.columns = columns;
         this.line = line;
         this.builder = builder;
-        columnsByElement = buildColumnMap(columns);
+        columnsByElement = builder.columnsByElement();
     }
 
     public List<ElementColumn> getColumns() {
         return columns;
     }
 
-    public Map<StaffElement, ElementColumn> getColumnsByElement() {
+    public ColumnsByElement getColumnsByElement() {
         return columnsByElement;
     }
 
@@ -79,13 +77,4 @@ public class StackingContext {
         }
     }
 
-    private static Map<StaffElement, ElementColumn> buildColumnMap(List<ElementColumn> columns) {
-        var map = new HashMap<StaffElement, ElementColumn>(columns.size());
-
-        for (var column : columns) {
-            map.put(column.getElement(), column);
-        }
-
-        return map;
-    }
 }

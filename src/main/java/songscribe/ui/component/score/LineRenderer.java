@@ -25,17 +25,12 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.RoundRectangle2D;
 
-import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Beam;
-import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementType;
-import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
-import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.EngravingConstants;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
@@ -45,26 +40,22 @@ import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.edit.GraceModeManager;
-import songscribe.ui.renderer.AnnotationRenderer;
 import songscribe.ui.renderer.ArticulationRenderer;
+import songscribe.ui.renderer.AttachmentRenderer;
 import songscribe.ui.renderer.AttributionRenderer;
 import songscribe.ui.renderer.BeamGroupRenderer;
-import songscribe.ui.renderer.BeatChangeRenderer;
-import songscribe.ui.renderer.DynamicMarkingRenderer;
 import songscribe.ui.renderer.ElementFrame;
 import songscribe.ui.renderer.EndingRenderer;
-import songscribe.ui.renderer.FermataRenderer;
 import songscribe.ui.renderer.HairpinRenderer;
 import songscribe.ui.renderer.KeySignatureRenderer;
 import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.renderer.LyricConnectorRenderer;
 import songscribe.ui.renderer.LyricTextRenderer;
-import songscribe.ui.renderer.StaffElementRenderer;
 import songscribe.ui.renderer.RenderingUtils;
 import songscribe.ui.renderer.SlideRenderer;
 import songscribe.ui.renderer.SongTempoMarkRenderer;
+import songscribe.ui.renderer.StaffElementRenderer;
 import songscribe.ui.renderer.StaffHeaderRenderer;
-import songscribe.ui.renderer.TempoChangeRenderer;
 import songscribe.ui.renderer.TieRenderer;
 import songscribe.ui.renderer.TrillRenderer;
 import songscribe.ui.renderer.TupletRenderer;
@@ -357,15 +348,8 @@ class LineRenderer {
 
     private void renderAttachments(Graphics2D g2, LineInvariants invariants, ElementFrame lineFrame) {
         var articulationRenderer = ArticulationRenderer.getInstance();
-        var fermataRenderer = FermataRenderer.getInstance();
-        var dynamicMarkingRenderer = DynamicMarkingRenderer.getInstance();
-        var tempoRenderer = TempoChangeRenderer.getInstance();
-        var beatChangeRenderer = BeatChangeRenderer.getInstance();
-        var annotationRenderer = AnnotationRenderer.getInstance();
         var lyricTextRenderer = LyricTextRenderer.getInstance();
         var line = lc.getLine();
-        var layoutResult = invariants.getLayoutResult();
-        var decorationLayouts = layoutResult.decorationLayouts();
 
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.TRANSFORM)) {
             var previewShift = lineFrame.previewShift();
@@ -387,35 +371,7 @@ class LineRenderer {
                     articulationRenderer.render(invariants, frame, note, g2);
                 }
 
-                // Tier 2: Fermata (note decoration)
-                if (decorationLayouts.findAttachmentDecorationLayout(
-                        element, FermataAttachment.class) != null) {
-                    fermataRenderer.render(invariants, frame, element, g2);
-                }
-
-                // Tier 3: Dynamic markings (below staff)
-                if (decorationLayouts.findAttachmentDecorationLayout(
-                        element, DynamicAttachment.class) != null) {
-                    dynamicMarkingRenderer.render(invariants, frame, element, g2);
-                }
-
-                // Tier 4: Tempo (system)
-                if (decorationLayouts.findAttachmentDecorationLayout(
-                        element, TempoChangeAttachment.class) != null) {
-                    tempoRenderer.render(invariants, frame, element, g2);
-                }
-
-                // Tier 4: Beat change (system)
-                if (decorationLayouts.findAttachmentDecorationLayout(
-                        element, BeatChangeAttachment.class) != null) {
-                    beatChangeRenderer.render(invariants, frame, element, g2);
-                }
-
-                // Tier 4: Annotation (system)
-                if (decorationLayouts.findAttachmentDecorationLayout(
-                        element, AnnotationAttachment.class) != null) {
-                    annotationRenderer.render(invariants, frame, element, g2);
-                }
+                AttachmentRenderer.getInstance().render(invariants, frame, element, g2);
 
                 // Tier 5: Lyric syllable text, or a missing-lyric mark (below staff)
                 lyricTextRenderer.render(invariants, frame, element, g2);

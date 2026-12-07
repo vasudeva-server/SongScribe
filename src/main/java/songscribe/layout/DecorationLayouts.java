@@ -27,10 +27,8 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Attachment;
 import songscribe.dom.Ending;
 import songscribe.dom.LineElement;
-import songscribe.dom.StaffElement;
 import songscribe.dom.Tuplet;
 import songscribe.layout.LayoutResult.DecorationLayout;
 import songscribe.layout.LayoutResult.DecorationLayout.Plain;
@@ -52,8 +50,6 @@ public final class DecorationLayouts {
     private final Map<Tuplet, Sloped> tuplets;
     private final Map<Ending, Volta> endings;
     private final Map<LineElement, Typeset> typesets;
-    private final Map<StaffElement, Map<Class<? extends Attachment>, DecorationLayout>>
-        layoutsByOwnerAndAttachmentType;
     private final Map<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>> layoutsByExactType;
 
     private DecorationLayouts(Builder builder) {
@@ -62,22 +58,14 @@ public final class DecorationLayouts {
         typesets = Map.copyOf(builder.typesets);
         layouts = Map.copyOf(builder.allLayouts());
 
-        var byOwnerAndAttachmentType =
-            new HashMap<StaffElement, Map<Class<? extends Attachment>, DecorationLayout>>();
         var byExactType = new HashMap<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>>();
 
         for (var entry : layouts.entrySet()) {
             var element = entry.getKey();
 
             byExactType.computeIfAbsent(element.getClass(), type -> new ArrayList<>()).add(entry);
-
-            if (element instanceof Attachment attachment && attachment.owner() != null) {
-                byOwnerAndAttachmentType.computeIfAbsent(attachment.owner(), owner -> new HashMap<>())
-                    .put(attachment.getClass(), entry.getValue());
-            }
         }
 
-        layoutsByOwnerAndAttachmentType = Map.copyOf(byOwnerAndAttachmentType);
         layoutsByExactType = Map.copyOf(byExactType);
     }
 
@@ -140,18 +128,6 @@ public final class DecorationLayouts {
         }
 
         return typeset;
-    }
-
-    /**
-     * @return {@code null} when the element carries no such attachment or that attachment was not
-     *     stacked
-     */
-    public @Nullable DecorationLayout findAttachmentDecorationLayout(
-        StaffElement ownerElement,
-        Class<? extends Attachment> attachmentType) {
-
-        var byAttachmentType = layoutsByOwnerAndAttachmentType.get(ownerElement);
-        return byAttachmentType == null ? null : byAttachmentType.get(attachmentType);
     }
 
     public int size() {

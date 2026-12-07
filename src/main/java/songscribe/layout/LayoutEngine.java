@@ -23,7 +23,6 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -182,13 +181,14 @@ public class LayoutEngine {
 
         // The header (clef and key signature) depends on the line's key alone, so the builder
         // opens with it.
-        var builder = LayoutResult.builder(createStaffHeader(line), lyricRenderMetrics.rowGeometry());
+        var builder = LayoutResult.builder(
+            createStaffHeader(line), lyricRenderMetrics.rowGeometry(), ColumnsByElement.of(columns));
         builder.setOverflowsStaffWidth(!fitsStaffWidth);
 
-        calculateBeams(line, columns, builder);
+        calculateBeams(line, builder);
         calculateUnbeamedStems(columns, builder);
-        calculateTies(line, columns, builder);
-        calculateSlides(line, columns, builder);
+        calculateTies(line, builder);
+        calculateSlides(line, builder);
 
         // Vertical stacking reads the stem layouts the two stem passes above wrote.
         verticalCalculator.calculate(columns, line, builder, tempoMark);
@@ -197,7 +197,7 @@ public class LayoutEngine {
         // their cached syllable widths reusable.
         buildLyricLayout(columns, line, builder, enteringLyricMark);
 
-        return buildLayoutResult(columns, line, builder);
+        return buildLayoutResult(line, builder);
     }
 
     private void buildLyricLayout(
@@ -210,7 +210,7 @@ public class LayoutEngine {
         var edges = new LyricLayoutBuilder.LineEdges(
             enteringLyricMark,
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineExitLimitXSs(line, elementToColumnMap(columns)));
+            lineExitLimitXSs(line, builder.columnsByElement()));
         var lyricResult = LyricLayoutBuilder.build(
             columns,
             script,
@@ -339,15 +339,7 @@ public class LayoutEngine {
      * It is attached to the same built result, since {@code build()} deep-copies every layout map
      * and calling it twice per line would double that work.
      */
-    private LayoutResult buildLayoutResult(
-        List<ElementColumn> columns,
-        Line line,
-        LayoutResultBuilder builder) {
-
-        for (var column : columns) {
-            builder.putElementColumn(column.getElement(), column);
-        }
-
+    private LayoutResult buildLayoutResult(Line line, LayoutResultBuilder builder) {
         var geometry = builder.build();
 
         return geometry.withHitRegistry(
@@ -356,10 +348,9 @@ public class LayoutEngine {
 
     private void calculateBeams(
         Line line,
-        List<ElementColumn> columns,
         LayoutResultBuilder builder) {
         var beams = line.spanRegistry().findSpans(Beam.class);
-        var elementToColumn = elementToColumnMap(columns);
+        var columnsByElement = builder.columnsByElement();
 
         for (var beam : beams) {
             var members = beam.members();
@@ -386,11 +377,7 @@ public class LayoutEngine {
                     forcedStemCount++;
                 }
 
-                var column = elementToColumn.get(element);
-
-                if (column == null) {
-                    continue;
-                }
+                var column = columnsByElement.require(element);
 
                 if (stemInputs.isEmpty()) {
                     firstColumnXSs = column.getXSs();
@@ -464,11 +451,7 @@ public class LayoutEngine {
                 for (var i = 0; i < memberCount; i++) {
                     var member = members.get(i);
                     var element = member.note();
-                    var geometry = computeBeamElementGeometry(element, elementToColumn, stemDirection, beamLine);
-
-                    if (geometry == null) {
-                        continue;
-                    }
+                    var geometry = computeBeamElementGeometry(element, columnsByElement, stemDirection, beamLine);
 
                     var elementYSs = geometry.elementYSs();
                     var beamYSs = geometry.beamYSs();
@@ -516,16 +499,10 @@ public class LayoutEngine {
         }
     }
 
-    @Nullable
     private BeamElementGeometry computeBeamElementGeometry(
-        NoteElement element, Map<StaffElement, ElementColumn> elementToColumn,
+        NoteElement element, ColumnsByElement columnsByElement,
         Direction stemDirection, LayoutResult.BeamLine beamLine) {
-        var column = elementToColumn.get(element);
-
-        if (column == null) {
-            return null;
-        }
-
+        var column = columnsByElement.require(element);
         var elementYSs = element.getStaffPosition().toSs();
         var beamYSs = beamLine.yAtSs(column.getXSs());
         var stemLenSs = stemDirection.isUp() ? (elementYSs - beamYSs) : (beamYSs - elementYSs);
@@ -575,7 +552,6 @@ public class LayoutEngine {
      */
     private void calculateTies(
         Line line,
-        List<ElementColumn> columns,
         LayoutResultBuilder builder) {
 
         var ties = line.ownedTies();
@@ -584,20 +560,17 @@ public class LayoutEngine {
             return;
         }
 
-        var elementToColumn = elementToColumnMap(columns);
+        var columnsByElement = builder.columnsByElement();
 
         // Resolved once for the line: both limits depend on the line's own edges, not on any
         // tie, so every half running off an edge stops in the same place.
         var openLimits = new OpenTieLimits(
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
-            lineExitLimitXSs(line, elementToColumn));
+            lineExitLimitXSs(line, columnsByElement));
 
         for (var placement : ties) {
-            var tieColumns = ElementColumn.resolveTie(placement, elementToColumn);
-
-            if (tieColumns != null) {
-                builder.addTieLayout(tieLayout(placement, tieColumns, openLimits));
-            }
+            var tieColumns = ElementColumn.resolveTie(placement, columnsByElement);
+            builder.addTieLayout(tieLayout(placement, tieColumns, openLimits));
         }
     }
 
@@ -614,7 +587,7 @@ public class LayoutEngine {
      * (LilyPond's rule), and the staff's right margin otherwise. A breath mark is deliberately not
      * included.
      */
-    private double lineExitLimitXSs(Line line, Map<StaffElement, ElementColumn> elementToColumn) {
+    private double lineExitLimitXSs(Line line, ColumnsByElement columnsByElement) {
         var elementCount = line.elementCount();
 
         if (elementCount == 0) {
@@ -628,10 +601,9 @@ public class LayoutEngine {
             return staffRightMarginSs;
         }
 
-        var lastColumn = elementToColumn.get(lastElement);
+        var lastColumn = columnsByElement.require(lastElement);
 
-        if (lastColumn == null
-            || lastColumn.getRightEdgeXSs() < staffRightMarginSs - FLUSH_RIGHT_CLOSER_TOLERANCE_SS) {
+        if (lastColumn.getRightEdgeXSs() < staffRightMarginSs - FLUSH_RIGHT_CLOSER_TOLERANCE_SS) {
             return staffRightMarginSs;
         }
 
@@ -793,10 +765,9 @@ public class LayoutEngine {
      */
     private void calculateSlides(
         Line line,
-        List<ElementColumn> columns,
         LayoutResultBuilder builder) {
 
-        var elementToColumn = elementToColumnMap(columns);
+        var columnsByElement = builder.columnsByElement();
 
         // The auto-maintained terminal barline can own no slide, so the effective count is enough.
         var elementCount = line.effectiveElementCount();
@@ -812,7 +783,7 @@ public class LayoutEngine {
                 continue;
             }
 
-            var src = slideNoteContext(note, i, line, elementToColumn);
+            var src = slideNoteContext(note, i, line, columnsByElement);
 
             switch (slide) {
                 // A fall is a standalone trailing glyph with no target note, so it never
@@ -830,7 +801,7 @@ public class LayoutEngine {
                     }
 
                     var endpoints = SlideGeometry.computeEndpoints(
-                        src, slideTargetContext(i, line, elementToColumn));
+                        src, slideTargetContext(i, line, columnsByElement));
 
                     if (endpoints != null) {
                         builder.putSlideLayout(note, LayoutResult.SlideLayout.ofGlissando(endpoints));
@@ -840,24 +811,13 @@ public class LayoutEngine {
         }
     }
 
-    private static Map<StaffElement, ElementColumn> elementToColumnMap(List<ElementColumn> columns) {
-        var elementToColumn = new HashMap<StaffElement, ElementColumn>(columns.size() * 2);
-
-        for (var column : columns) {
-            elementToColumn.put(column.getElement(), column);
-        }
-
-        return elementToColumn;
-    }
-
     private static SlideGeometry.NoteContext slideNoteContext(
         NoteElement note,
         int noteIndex,
         Line line,
-        Map<StaffElement, ElementColumn> elementToColumn) {
+        ColumnsByElement columnsByElement) {
 
-        var column = elementToColumn.get(note);
-        var elementXSs = column != null ? column.getXSs() : 0;
+        var elementXSs = columnsByElement.require(note).getXSs();
 
         return SlideGeometry.noteContextAt(
             note, elementXSs, Beaming.of(line.spanRegistry().findBeamJoining(noteIndex)), 0);
@@ -867,7 +827,7 @@ public class LayoutEngine {
     private static SlideGeometry.@Nullable NoteContext slideTargetContext(
         int sourceIndex,
         Line line,
-        Map<StaffElement, ElementColumn> elementToColumn) {
+        ColumnsByElement columnsByElement) {
 
         if (sourceIndex + 1 >= line.elementCount()) {
             return null;
@@ -877,7 +837,7 @@ public class LayoutEngine {
             return null;
         }
 
-        return slideNoteContext(nextNote, sourceIndex + 1, line, elementToColumn);
+        return slideNoteContext(nextNote, sourceIndex + 1, line, columnsByElement);
     }
 
     /**

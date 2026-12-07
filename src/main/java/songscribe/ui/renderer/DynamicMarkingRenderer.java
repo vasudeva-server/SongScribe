@@ -23,14 +23,12 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.StaffElement;
-import songscribe.hit.HitTarget;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.COLOR;
 
-public final class DynamicMarkingRenderer implements ElementRenderer<StaffElement> {
+public final class DynamicMarkingRenderer {
 
     private static final DynamicMarkingRenderer INSTANCE = new DynamicMarkingRenderer();
 
@@ -41,28 +39,14 @@ public final class DynamicMarkingRenderer implements ElementRenderer<StaffElemen
         return INSTANCE;
     }
 
-    @Override
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        StaffElement element,
+        PlacedAttachment<DynamicAttachment> placed,
         Graphics2D g2
     ) {
-        var attachment = element.findAttachment(DynamicAttachment.class);
-
-        if (attachment == null) {
-            return;
-        }
-
-        var glyph = attachment.getType().getGlyph();
-
-        var decorationLayout = frame.decorationLayoutsFor(element, invariants)
-            .findAttachmentDecorationLayout(element, DynamicAttachment.class);
-
-        if (decorationLayout == null) {
-            return;
-        }
-
+        var glyph = placed.attachment().getType().getGlyph();
+        var decorationLayout = placed.layout();
         var dynamicTopYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
         var dynamicBBox = SMuFLMetadata.bboxSs(glyph);
         // Layout xSs is already centered over the notehead by the stacking calculator
@@ -73,7 +57,7 @@ public final class DynamicMarkingRenderer implements ElementRenderer<StaffElemen
             // The dynamic is selectable on its own, so the color is keyed on the attachment
             // rather than on the note it hangs off.
             RenderingUtils.applyDecorationColor(
-                g2, new HitTarget.Attachment(attachment), element, invariants, frame);
+                g2, placed.hitTarget(), placed.element(), invariants, frame);
             RenderingUtils.drawBravuraGlyph(g2, glyph, x, y, true);
         }
     }

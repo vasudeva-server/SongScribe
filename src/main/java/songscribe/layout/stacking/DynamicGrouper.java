@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
@@ -149,7 +150,7 @@ public final class DynamicGrouper {
 
     private static void addDynamics(Line line, List<Cluster> clusters) {
         for (var i = 0; i < line.elementCount(); i++) {
-            var dynamic = line.getElement(i).findAttachment(DynamicAttachment.class);
+            var dynamic = line.getElement(i).findAttachment(AttachmentKind.DYNAMIC);
 
             if (dynamic == null) {
                 continue;

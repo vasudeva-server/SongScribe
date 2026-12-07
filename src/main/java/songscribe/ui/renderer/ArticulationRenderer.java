@@ -74,7 +74,7 @@ public final class ArticulationRenderer implements ElementRenderer<StaffElement>
                 // articulation rather than once for the note. Neither glyph helper sets a
                 // color, so this is the only place it can be set.
                 RenderingUtils.applyDecorationColor(
-                    g2, new HitTarget.Articulation(articulation), element, invariants, frame);
+                    g2, new HitTarget.Articulation(note, articulation.getType()), element, invariants, frame);
 
                 switch (articulation.getType().ink()) {
                     case ArticulationInk.Glyphs glyphs ->

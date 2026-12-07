@@ -209,7 +209,7 @@ final class LintSongs {
 
         if (separatorIndex >= 0) {
             var text = token.substring(separatorIndex + ANNOTATION_SEPARATOR.length()).replace(TOKEN_SPACE, " ");
-            element.addAttachment(new AnnotationAttachment(new Annotation(text)));
+            element.putAttachment(new AnnotationAttachment(new Annotation(text)));
         }
 
         return element;

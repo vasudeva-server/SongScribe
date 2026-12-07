@@ -1,0 +1,115 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package songscribe.layout;
+
+import java.awt.geom.Rectangle2D;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import songscribe.UnitTest;
+import songscribe.dom.Annotation;
+import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.Direction;
+import songscribe.dom.NoteElement;
+import songscribe.dom.StaffElement;
+import songscribe.dom.SyllableEnd;
+import songscribe.font.DocumentFonts;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.songOfLines;
+
+/**
+ * An annotation placed below the staff lies below the line's lyric band, clear of the other
+ * below-staff annotations of its line, and the line's height reaches it. The placement of an
+ * annotation above the staff is covered by the layout of every other above-staff decoration.
+ */
+class AnnotationPlacementTest extends UnitTest {
+
+    private static final double STAFF_RIGHT_MARGIN_SS = 60.0;
+    private static final double TOLERANCE_SS = 0.0001;
+    private static final String LONG_TEXT = "con molto espressione e sentimento";
+
+    @Test
+    void testABelowStaffAnnotationLiesBelowTheLyricBand() {
+        var note = syllable("na", SyllableEnd.WORD_END);
+        var annotation = putBelowStaff(note, Annotation.Alignment.LEFT);
+
+        var result = layOut(note);
+
+        var bandBottomSs = result.lyricBoxRectSs(result.getLyricBoxes(note).getFirst()).getMaxY();
+        var annotationRectSs = inkRectOf(result, annotation);
+
+        assertThat(annotationRectSs.getMinY())
+            .isGreaterThanOrEqualTo(bandBottomSs + LineSpacing.BELOW_LYRICS_ANNOTATION_MARGIN_SS - TOLERANCE_SS);
+    }
+
+    @Test
+    void testTheLineReachesItsBelowStaffAnnotation() {
+        var note = syllable("na", SyllableEnd.WORD_END);
+        var annotation = putBelowStaff(note, Annotation.Alignment.LEFT);
+
+        var result = layOut(note);
+
+        assertThat(result.belowMidlineSs())
+            .isGreaterThanOrEqualTo(inkRectOf(result, annotation).getMaxY() - TOLERANCE_SS);
+    }
+
+    @Test
+    void testBelowStaffAnnotationsThatOverlapHorizontallyDoNotOverlapVertically() {
+        var first = syllable("na", SyllableEnd.WORD_END);
+        var second = syllable("ma", SyllableEnd.WORD_END);
+        var firstAnnotation = putBelowStaff(first, Annotation.Alignment.LEFT);
+        var secondAnnotation = putBelowStaff(second, Annotation.Alignment.RIGHT);
+
+        var result = layOut(first, second);
+
+        var firstRectSs = inkRectOf(result, firstAnnotation);
+        var secondRectSs = inkRectOf(result, secondAnnotation);
+
+        assertThat(firstRectSs.getMinX() < secondRectSs.getMaxX() && secondRectSs.getMinX() < firstRectSs.getMaxX())
+            .as("the fixture reaches the case only if the annotations overlap horizontally")
+            .isTrue();
+        assertThat(firstRectSs.intersects(secondRectSs)).isFalse();
+    }
+
+    private static AnnotationAttachment putBelowStaff(NoteElement note, Annotation.Alignment alignment) {
+        var attachment = new AnnotationAttachment(new Annotation(LONG_TEXT, alignment, Direction.DOWN));
+        note.putAttachment(attachment);
+
+        return attachment;
+    }
+
+    private static LayoutResult layOut(StaffElement... elements) {
+        var song = songOfLines(List.of(elements));
+        var fonts = DocumentFonts.defaultFonts();
+        var engine = new LayoutEngine(
+            LyricRenderMetrics.forFont(fonts.getLyricsFont()), STAFF_RIGHT_MARGIN_SS, fonts);
+
+        return engine.layout(
+            song.getLine(0), LyricLayoutBuilder.EnteringMark.NONE, LayoutEngine.TempoMark.OMITTED);
+    }
+
+    private static Rectangle2D inkRectOf(LayoutResult result, AnnotationAttachment annotation) {
+        return result.decorationLayouts().requireDecorationLayout(annotation).inkRectSs();
+    }
+}

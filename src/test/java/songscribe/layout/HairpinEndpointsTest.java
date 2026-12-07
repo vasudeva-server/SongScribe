@@ -20,9 +20,8 @@
 
 package songscribe.layout;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
@@ -100,7 +99,7 @@ class HairpinEndpointsTest extends UnitTest {
     }
 
     /** The wedge, its line, and a stub column for every element of the line. */
-    private record Fixture(Hairpin wedge, Line line, Map<StaffElement, ElementColumn> columns) {
+    private record Fixture(Hairpin wedge, Line line, ColumnsByElement columns) {
 
         Endpoints endpoints() {
             var endpoints = HairpinEndpoints.compute(wedge, line, columns);
@@ -137,7 +136,7 @@ class HairpinEndpointsTest extends UnitTest {
             return built;
         });
 
-        var columns = new HashMap<StaffElement, ElementColumn>();
+        var columns = new ArrayList<ElementColumn>();
 
         for (var index = 0; index < FixtureLine.LENGTH; index++) {
             var element = line.getElement(index);
@@ -145,15 +144,15 @@ class HairpinEndpointsTest extends UnitTest {
             var column = new ElementColumn(element, extents, null, null);
 
             column.setXSs(index * pitchSs);
-            columns.put(element, column);
+            columns.add(column);
         }
 
-        return new Fixture(wedge, line, columns);
+        return new Fixture(wedge, line, ColumnsByElement.of(columns));
     }
 
     private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, StaffElement element) {
         if (present.contains(neighbor)) {
-            element.addAttachment(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
+            element.putAttachment(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
         }
     }
 

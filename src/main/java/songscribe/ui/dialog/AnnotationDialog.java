@@ -31,14 +31,13 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 
-import org.audiveris.proxymusic.AboveBelow;
-import org.audiveris.proxymusic.LeftCenterRight;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Property;
 import songscribe.checks.TestName;
 import songscribe.dom.Annotation;
+import songscribe.dom.Direction;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
@@ -55,13 +54,15 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
 
     public static final String ALIGN_LEFT_RADIO = "align-left-radio";
     public static final String ALIGN_RIGHT_RADIO = "align-right-radio";
+    public static final String BELOW_STAFF_RADIO = "below-staff-radio";
+    public static final String TEXT_COMBO = "text-combo";
 
     private static final String DEFAULT_ANNOTATION = "Fine";
     private static final String ANNOTATION_FILE = "annotations";
 
     private final Property<String> text;
-    private final Property<LeftCenterRight> alignment;
-    private final Property<AboveBelow> placement;
+    private final Property<Annotation.Alignment> alignment;
+    private final Property<Direction> placement;
 
     public AnnotationDialog(MainFrame mainFrame, DialogOps<? extends @Nullable Annotation, Annotation> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_ANNOTATION_TITLE), ops);
@@ -74,24 +75,26 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
             OtherValueComboBox.EmptyChoice.WITHHELD,
             List.of(ANNOTATION_FILE)
         );
+        annotationCombo.setName(TEXT_COMBO);
         text = Controls.item(annotationCombo);
 
-        var alignmentButtons = new EnumMap<LeftCenterRight, AbstractButton>(LeftCenterRight.class);
+        var alignmentButtons = new EnumMap<Annotation.Alignment, AbstractButton>(Annotation.Alignment.class);
         var leftRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_LEFT));
         leftRadio.setName(ALIGN_LEFT_RADIO);
-        alignmentButtons.put(LeftCenterRight.LEFT, leftRadio);
+        alignmentButtons.put(Annotation.Alignment.LEFT, leftRadio);
         var centerRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_CENTER));
-        alignmentButtons.put(LeftCenterRight.CENTER, centerRadio);
+        alignmentButtons.put(Annotation.Alignment.CENTER, centerRadio);
         var rightRadio = new JRadioButton(Strings.get(Strings.LABEL_ALIGN_RIGHT));
         rightRadio.setName(ALIGN_RIGHT_RADIO);
-        alignmentButtons.put(LeftCenterRight.RIGHT, rightRadio);
+        alignmentButtons.put(Annotation.Alignment.RIGHT, rightRadio);
         alignment = Controls.radioGroup(alignmentButtons);
 
-        var placementButtons = new EnumMap<AboveBelow, AbstractButton>(AboveBelow.class);
+        var placementButtons = new EnumMap<Direction, AbstractButton>(Direction.class);
         var aboveRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_ABOVE_STAFF));
-        placementButtons.put(AboveBelow.ABOVE, aboveRadio);
+        placementButtons.put(Direction.UP, aboveRadio);
         var belowRadio = new JRadioButton(Strings.get(Strings.DIALOG_ANNOTATION_BELOW_STAFF));
-        placementButtons.put(AboveBelow.BELOW, belowRadio);
+        belowRadio.setName(BELOW_STAFF_RADIO);
+        placementButtons.put(Direction.DOWN, belowRadio);
         placement = Controls.radioGroup(placementButtons);
 
         var alignmentSection = new TitledSection(Strings.get(Strings.DIALOG_ANNOTATION_ALIGNMENT));

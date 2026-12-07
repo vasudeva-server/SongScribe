@@ -29,7 +29,6 @@ import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 
 import net.engio.mbassy.listener.Handler;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -38,13 +37,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.Beam;
+import songscribe.dom.ChangeHeading;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
-import songscribe.dom.NoteValue;
 import songscribe.dom.LineRange;
-import songscribe.dom.ChangeHeading;
+import songscribe.dom.NoteValue;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Span;
 import songscribe.dom.Spanning;
@@ -63,8 +62,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.SpanFactory.trillOver;
@@ -400,7 +399,7 @@ class PasteSpanReconciliationTest extends UnitTest {
 
         line.getSong().withoutMutationTracking(() -> {
             for (var index : beatChangeIndices) {
-                line.getElement(index).addAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
+                line.getElement(index).putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
             }
         });
 

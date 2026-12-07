@@ -20,11 +20,14 @@
 
 package songscribe.hit;
 
+import songscribe.dom.ArticulationType;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
+import songscribe.error.RuntimeError;
 
 /**
  * The complete vocabulary of things a click on a staff line can address.
@@ -137,7 +140,11 @@ public sealed interface HitTarget {
         }
     }
 
-    record Articulation(songscribe.dom.Articulation articulation) implements Selectable {
+    /**
+     * The articulation of one type on one note. Names the place rather than the articulation
+     * object, so a selection stays on it when a put replaces the articulation.
+     */
+    record Articulation(NoteElement note, ArticulationType type) implements Selectable {
 
         @Override
         public HitPriority priority() {
@@ -146,11 +153,32 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return articulation.getParentLine() == line;
+            return note.getParentLine() == line && note.findArticulation(type) != null;
+        }
+
+        /**
+         * This target is live ({@link #isLiveOn}) on its note's line.
+         */
+        public songscribe.dom.Articulation requireArticulation() {
+            var articulation = note.findArticulation(type);
+
+            if (articulation == null) {
+                throw RuntimeError.exit("a live articulation target names no articulation: " + this);
+            }
+
+            return articulation;
         }
     }
 
-    record Attachment(songscribe.dom.Attachment attachment) implements Selectable {
+    /**
+     * The attachment of one kind on one element. Names the place rather than the attachment
+     * object, so a selection stays on it when a put replaces the attachment.
+     */
+    record Attachment(StaffElement element, AttachmentKind<?> kind) implements Selectable {
+
+        public static Attachment of(StaffElement element, songscribe.dom.Attachment attachment) {
+            return new Attachment(element, attachment.kind());
+        }
 
         @Override
         public HitPriority priority() {
@@ -159,7 +187,20 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return attachment.getParentLine() == line;
+            return element.getParentLine() == line && element.findAttachment(kind) != null;
+        }
+
+        /**
+         * This target is live ({@link #isLiveOn}) on its element's line.
+         */
+        public songscribe.dom.Attachment requireAttachment() {
+            var attachment = element.findAttachment(kind);
+
+            if (attachment == null) {
+                throw RuntimeError.exit("a live attachment target names no attachment: " + this);
+            }
+
+            return attachment;
         }
     }
 

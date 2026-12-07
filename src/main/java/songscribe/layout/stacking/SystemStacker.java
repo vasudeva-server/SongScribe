@@ -22,12 +22,11 @@ package songscribe.layout.stacking;
 
 import java.util.List;
 
-import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.Attribution;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.CollisionRegion;
 import songscribe.dom.MetronomeAttachment;
-import songscribe.dom.Direction;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.AttributionContent;
@@ -38,6 +37,7 @@ import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutEngine.TempoMark;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LayoutResultBuilder;
+import songscribe.layout.LineSpacing;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.StaffExtents;
 import songscribe.smufl.SMuFLGlyph;
@@ -47,6 +47,8 @@ import songscribe.smufl.SMuFLMetadata;
  * Stacks system-tier decorations (tier 4): tempo markings, beat changes,
  * and annotations, and on the song's first line the two first-line decorations — the song's
  * tempo mark and its attribution block — which it typesets from the song and the document fonts.
+ * Everything stacks above the staff except an annotation placed below it, which stacks below the
+ * line's lyric band.
  */
 public class SystemStacker {
 
@@ -59,6 +61,10 @@ public class SystemStacker {
     private final DocumentFontsHolder fonts;
     private final double lineWidthSs;
 
+    /**
+     * @param systemExtents holds the line's lyric band as a reservation below the staff, or a
+     *                      below-staff annotation lands on the lyrics
+     */
     public SystemStacker(
         StackingContext context,
         StaffExtents systemExtents,
@@ -140,7 +146,7 @@ public class SystemStacker {
         LayoutResultBuilder builder) {
 
         var note = column.getElement();
-        var tempo = note.findAttachment(TempoChangeAttachment.class);
+        var tempo = note.findAttachment(AttachmentKind.TEMPO_CHANGE);
 
         if (tempo == null) {
             return;
@@ -154,7 +160,7 @@ public class SystemStacker {
         LayoutResultBuilder builder) {
 
         var note = column.getElement();
-        var beatChange = note.findAttachment(BeatChangeAttachment.class);
+        var beatChange = note.findAttachment(AttachmentKind.BEAT_CHANGE);
 
         if (beatChange == null) {
             return;
@@ -168,7 +174,7 @@ public class SystemStacker {
         LayoutResultBuilder builder) {
 
         var note = column.getElement();
-        var annotation = note.findAttachment(AnnotationAttachment.class);
+        var annotation = note.findAttachment(AttachmentKind.ANNOTATION);
 
         if (annotation == null) {
             return;
@@ -187,16 +193,22 @@ public class SystemStacker {
         // notehead's left edge, its center to the center, its right edge to the right edge.
         var freeWidthSs = anchorWidthSs - widthSs;
 
-        var xSs = switch (annotation.getAnnotation().alignment()) {
+        var annotationValue = annotation.getAnnotation();
+        var xSs = switch (annotationValue.alignment()) {
             case LEFT -> columnXSs;
             case CENTER -> columnXSs + freeWidthSs / 2;
             case RIGHT -> columnXSs + freeWidthSs;
         };
 
+        var placement = annotationValue.placement();
+        var marginSs = placement.isUp()
+            ? ANNOTATION_MARGIN_SS
+            : LineSpacing.BELOW_LYRICS_ANNOTATION_MARGIN_SS;
+
         // An annotation's height is the annotation font's line height, so it cannot be an
         // IntrinsicHeight. This is the explicit-height door.
         systemLayer.stackAtAnchor(annotation, heightSs, new Footprint(xSs, widthSs),
-            new StaffAnchor(Direction.UP, staffPosition, ANNOTATION_MARGIN_SS));
+            new StaffAnchor(placement, staffPosition, marginSs));
     }
 
     private void stackMetronomeAttachment(
@@ -214,12 +226,6 @@ public class SystemStacker {
             case TempoChangeAttachment tempoChangeAttachment ->
                 MetronomeContent.forTempo(tempoChangeAttachment.getTempo(), font);
         };
-
-        // showTempo false with an empty description leaves nothing to draw. Stacking it anyway
-        // would place it from an empty region list, leaving its Y at Double.MAX_VALUE.
-        if (content.widthSs() <= 0) {
-            return;
-        }
 
         var placed = systemLayer.stackAboveWithRegions(
             content.regions(), new Footprint(xSs, content.widthSs()), marginSs, staffPosition);

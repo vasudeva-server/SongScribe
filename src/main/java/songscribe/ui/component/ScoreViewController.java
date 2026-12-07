@@ -36,8 +36,6 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.Attachment;
-import songscribe.dom.AttachmentRemoval;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.FermataAttachment;
@@ -453,7 +451,7 @@ public final class ScoreViewController {
         // first such reader below. That ordering is expressed as program order within this
         // one method rather than as a second priority constant that could drift out of step
         // with TUPLET_INFO_CACHE_PRIORITY.
-        selectionCoordinator.revalidateElementSelection(message);
+        selectionCoordinator.revalidate(message);
 
         warmTupletCache();
 
@@ -873,6 +871,8 @@ public final class ScoreViewController {
      * what was deleted, through the tracked removal API that owns it, so Delete and the
      * object's toolbar toggle cannot disagree. The two remaining selectable kinds are
      * deliberately a no-op rather than falling through to the whole-line delete.
+     *
+     * @param target live on {@code line}
      */
     private void deleteSelectedTarget(Line line, HitTarget.Selectable target) {
         switch (target) {
@@ -918,18 +918,17 @@ public final class ScoreViewController {
             case HitTarget.Trill(var trill) ->
                 line.getSong().withModification(OpNames.removeTrillLabel(), () -> trill.removeFrom());
 
-            case HitTarget.Articulation(var articulation) -> {
-                var owner = articulation.owner();
-                var elementIndex = resolveOwnerIndex(line, owner);
+            case HitTarget.Articulation articulationTarget -> {
+                var note = articulationTarget.note();
+                var type = articulationTarget.type();
+                var elementIndex = line.getElementIndex(note);
 
-                if (owner != null && elementIndex != null) {
-                    line.getSong().withModification(OpNames.removeArticulationLabel(articulation.getType()), () ->
-                        line.modifyElement(elementIndex, ElementField.ARTICULATION,
-                            () -> owner.removeArticulation(articulation)));
-                }
+                line.getSong().withModification(OpNames.removeArticulationLabel(type), () ->
+                    line.modifyElement(elementIndex, ElementField.ARTICULATION,
+                        () -> note.removeArticulation(type)));
             }
 
-            case HitTarget.Attachment(var attachment) -> deleteAttachment(line, attachment);
+            case HitTarget.Attachment attachmentTarget -> deleteAttachment(line, attachmentTarget);
 
             // Nothing to delete. Listed one per kind rather than folded into a `default` arm so
             // that adding a selectable kind fails to compile here and forces the question of
@@ -946,53 +945,21 @@ public final class ScoreViewController {
         }
     }
 
-    /**
-     * Null when there is no owner or it is no longer on the line.
-     */
-    private static @Nullable Integer resolveOwnerIndex(Line line, @Nullable StaffElement owner) {
-        if (owner == null) {
-            LOG.debug("Cannot delete the selected target: it has no owner element");
-            return null;
-        }
+    private void deleteAttachment(Line line, HitTarget.Attachment target) {
+        var element = target.element();
+        var elementIndex = line.getElementIndex(element);
+        var attachment = target.requireAttachment();
 
-        if (!line.contains(owner)) {
-            LOG.debug("Cannot delete the selected target: its owner element ({}) is not on the active line",
-                owner.getType());
-            return null;
-        }
-
-        return line.getElementIndex(owner);
-    }
-
-    private record AttachmentRemovalPlan(ElementField field, Runnable mutator) {}
-
-    private void deleteAttachment(Line line, Attachment attachment) {
-        var element = attachment.owner();
-        var elementIndex = resolveOwnerIndex(line, element);
-
-        if (element == null || elementIndex == null) {
-            return;
-        }
-
-        var plan = switch (attachment) {
-            case FermataAttachment _ ->
-                new AttachmentRemovalPlan(ElementField.FERMATA, () -> FermataAttachment.removeFermata(element));
-
-            case DynamicAttachment dynamic ->
-                new AttachmentRemovalPlan(ElementField.DYNAMIC_ATTACHMENT, () -> element.removeAttachment(dynamic));
-
-            case AnnotationAttachment _ ->
-                new AttachmentRemovalPlan(ElementField.ANNOTATION, () -> AttachmentRemoval.removeAnnotation(element));
-
-            case BeatChangeAttachment _ ->
-                new AttachmentRemovalPlan(ElementField.BEAT_CHANGE, () -> AttachmentRemoval.removeBeatChange(element));
-
-            case TempoChangeAttachment _ ->
-                new AttachmentRemovalPlan(ElementField.TEMPO_CHANGE, () -> AttachmentRemoval.removeTempoChange(element));
+        var field = switch (attachment) {
+            case FermataAttachment _ -> ElementField.FERMATA;
+            case DynamicAttachment _ -> ElementField.DYNAMIC_ATTACHMENT;
+            case AnnotationAttachment _ -> ElementField.ANNOTATION;
+            case BeatChangeAttachment _ -> ElementField.BEAT_CHANGE;
+            case TempoChangeAttachment _ -> ElementField.TEMPO_CHANGE;
         };
 
         line.getSong().withModification(OpNames.removeAttachmentLabel(attachment), () ->
-            line.modifyElement(elementIndex, plan.field(), plan.mutator()));
+            line.modifyElement(elementIndex, field, () -> element.removeAttachment(target.kind())));
     }
 
     /**

@@ -529,11 +529,11 @@ public final class StaffElementIO {
             } else if (tag.equals(XML_PREFIX_IN_PARENTHESIS)) {
                 // Read and ignored: parentheses are not tracked.
             } else if (tag.equals(XML_VOLUME) && str.equals("LOUDER")) {
-                note.addArticulation(new Articulation(ArticulationType.ACCENT));
+                note.putArticulation(new Articulation(ArticulationType.ACCENT));
             } else if (tag.equals(XML_FORCE_ARTICULATION)) {
-                note.addArticulation(new Articulation(ArticulationType.ACCENT));
+                note.putArticulation(new Articulation(ArticulationType.ACCENT));
             } else if (tag.equals(XML_DURATION_ARTICULATION)) {
-                note.addArticulation(new Articulation(ArticulationType.STACCATO));
+                note.putArticulation(new Articulation(ArticulationType.STACCATO));
             } else if (tag.equals(XML_GLISSANDO)) {
                 // Legacy fall glissandos (saved as "SLIDE_OUT") load as falls. Everything else —
                 // "CONNECTED", an empty new-style <glissando/> tag, or a legacy

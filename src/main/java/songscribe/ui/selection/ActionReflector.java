@@ -227,21 +227,6 @@ public final class ActionReflector implements Disposable {
      */
     @Handler
     public void songDidChangeReflectSelection(SongDidChangeNotification message) {
-        var line = coordinator.getActiveLine();
-
-        if (line != null && message.getLine() == line
-                && coordinator.hasDecorationSelection()
-                && coordinator.revalidateDecorationSelection()) {
-            // A decoration selection carries no ElementSelection for getSelection() to
-            // compare below, so undo/redo of a mutation on this line — which can shift
-            // indices or remove the selected decoration outright — would otherwise go
-            // unnoticed and leave the selection pointing at the wrong (or a dead) decoration.
-            // The selection was just cleared: force a fresh reflection so any decoration
-            // toolbar action that was showing selected/enabled resets to its default state.
-            lastReflectedSelection = null;
-            triggerReflection();
-        }
-
         var selection = coordinator.getSelection();
 
         if (selection == null) {

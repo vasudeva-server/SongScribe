@@ -22,8 +22,6 @@ package songscribe.dom;
 
 import java.awt.Font;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.font.TextMeasurement;
 
 /**
@@ -31,7 +29,7 @@ import songscribe.font.TextMeasurement;
  */
 public final class AnnotationAttachment extends Attachment {
 
-    private Annotation annotation;
+    private final Annotation annotation;
 
     public AnnotationAttachment(Annotation annotation) {
         this.annotation = annotation;
@@ -42,12 +40,13 @@ public final class AnnotationAttachment extends Attachment {
         return new AnnotationAttachment(annotation);
     }
 
-    public Annotation getAnnotation() {
-        return annotation;
+    @Override
+    public AttachmentKind<AnnotationAttachment> kind() {
+        return AttachmentKind.ANNOTATION;
     }
 
-    public void setAnnotation(Annotation annotation) {
-        this.annotation = annotation;
+    public Annotation getAnnotation() {
+        return annotation;
     }
 
     public double computeContentWidthSs(Font font) {

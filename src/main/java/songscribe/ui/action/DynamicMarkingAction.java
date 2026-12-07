@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.util.EnumSet;
 
 import songscribe.Strings;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.Line;
@@ -93,25 +94,16 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
 
     @Override
     public boolean matchesElement(NoteElement element) {
-        var existing = element.findAttachment(DynamicAttachment.class);
+        var existing = element.findAttachment(AttachmentKind.DYNAMIC);
         return existing != null && existing.getType() == dynamicType;
     }
 
     @Override
     public void applyToElement(Line line, int index, NoteElement element, Toggle toggle) {
-        var existing = element.findAttachment(DynamicAttachment.class);
-
-        if (existing != null) {
-            var isSameType = existing.getType() == dynamicType;
-            element.removeAttachment(existing);
-
-            if (isSameType) {
-                return;
-            }
-        }
-
-        if (toggle == Toggle.APPLY) {
-            element.addAttachment(new DynamicAttachment(dynamicType));
+        if (toggle == Toggle.REMOVE) {
+            element.removeAttachment(AttachmentKind.DYNAMIC);
+        } else {
+            element.putAttachment(new DynamicAttachment(dynamicType));
         }
     }
 

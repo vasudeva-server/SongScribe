@@ -348,32 +348,26 @@ class LineTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("exits")
-    void testAnElementLeavingTheLineIsOnNoLineAndNeitherIsWhatHangsOnIt(MembershipEdit exit) {
+    void testAnElementLeavingTheLineIsOnNoLine(MembershipEdit exit) {
         var line = membershipLine();
         var leaving = line.getElement(MEMBER_INDEX);
-        var attachment = new FermataAttachment();
-        leaving.addAttachment(attachment);
 
         exit.edit().accept(line, crotchet());
 
         assertThat(line.contains(leaving)).isFalse();
         assertThat(leaving.getParentLine()).isNull();
-        assertThat(attachment.getParentLine()).isNull();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("entries")
-    void testAnElementEnteringTheLineIsOnItAndSoIsWhatHangsOnIt(MembershipEdit entry) {
+    void testAnElementEnteringTheLineIsOnIt(MembershipEdit entry) {
         var line = membershipLine();
         var entering = crotchet();
-        var attachment = new FermataAttachment();
-        entering.addAttachment(attachment);
 
         entry.edit().accept(line, entering);
 
         assertThat(line.contains(entering)).isTrue();
         assertThat(entering.getParentLine()).isSameAs(line);
-        assertThat(attachment.getParentLine()).isSameAs(line);
     }
 
     private static Line membershipLine() {

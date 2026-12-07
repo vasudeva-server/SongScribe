@@ -44,21 +44,22 @@ import org.audiveris.proxymusic.TimeModification;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.StaffElement;
-// The document model's stem arms, imported by their nested names: the simple name Stem is the
-// ProxyMusic <stem> node here.
 import songscribe.dom.Stem.Auto;
 import songscribe.dom.Stem.Forced;
 import songscribe.dom.Tuplet;
 import songscribe.error.RuntimeError;
+
+// The document model's stem arms, imported by their nested names: the simple name Stem is the
+// ProxyMusic <stem> node here.
 
 /**
  * Builds one ProxyMusic {@link Note} from one {@link StaffElement}, and records the pair into
@@ -266,7 +267,7 @@ final class NoteBuilder {
             }
         }
 
-        var dynamic = element.findAttachment(DynamicAttachment.class);
+        var dynamic = element.findAttachment(AttachmentKind.DYNAMIC);
 
         if (dynamic != null) {
             var pmDynamics = factory.createDynamics();
@@ -275,7 +276,7 @@ final class NoteBuilder {
             addNotation(ctx, pmNote, pmDynamics);
         }
 
-        if (element.findAttachment(FermataAttachment.class) != null) {
+        if (element.findAttachment(AttachmentKind.FERMATA) != null) {
             addNotation(ctx, pmNote, factory.createFermata());
         }
     }

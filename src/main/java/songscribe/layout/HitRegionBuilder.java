@@ -24,19 +24,12 @@ import java.awt.Shape;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
-import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.Articulation;
-import songscribe.dom.Attachment;
 import songscribe.dom.Attribution;
 import songscribe.dom.Beam;
-import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.DynamicAttachment;
-import songscribe.dom.FermataAttachment;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.NoteElement;
-import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.engraving.BeamMetrics;
@@ -80,8 +73,8 @@ public final class HitRegionBuilder {
         addHairpins(layoutResult, builder);
         addEndings(layoutResult, builder);
         addSlides(line, layoutResult, builder);
-        addArticulations(layoutResult, builder);
-        addAttachments(layoutResult, builder);
+        addArticulations(line, layoutResult, builder);
+        addAttachments(line, layoutResult, builder);
         addTrills(layoutResult, builder);
         addTuplets(layoutResult, builder);
         addTies(layoutResult, builder);
@@ -161,34 +154,39 @@ public final class HitRegionBuilder {
         }
     }
 
-    private static void addArticulations(LayoutResult layoutResult, HitRegistry.Builder builder) {
-        for (var entry : layoutResult.decorationLayouts().<Articulation>getDecorationLayoutsByType(Articulation.class)) {
-            addRegion(builder, decorationHitRectSs(entry.getValue()), new HitTarget.Articulation(entry.getKey()));
+    private static void addArticulations(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
+        var decorationLayouts = layoutResult.decorationLayouts();
+
+        for (var element : line.getElements()) {
+            if (!(element instanceof NoteElement note)) {
+                continue;
+            }
+
+            for (var articulation : note.getArticulations()) {
+                var layout = decorationLayouts.getDecorationLayout(articulation);
+
+                if (layout != null) {
+                    addRegion(
+                        builder,
+                        decorationHitRectSs(layout),
+                        new HitTarget.Articulation(note, articulation.getType()));
+                }
+            }
         }
     }
 
     /**
      * Attachments take the bare box, with no margin: widening the largest targets in the score
      * would steal clicks from the notes under them. See {@link #decorationHitRectSs}.
-     * <p>
-     * Each concrete subtype is registered explicitly, because
-     * {@code getDecorationLayoutsByType(Attachment.class)} would miss a subtype added later.
      */
-    private static void addAttachments(LayoutResult layoutResult, HitRegistry.Builder builder) {
-        addAttachmentsOfType(FermataAttachment.class, layoutResult, builder);
-        addAttachmentsOfType(DynamicAttachment.class, layoutResult, builder);
-        addAttachmentsOfType(AnnotationAttachment.class, layoutResult, builder);
-        addAttachmentsOfType(TempoChangeAttachment.class, layoutResult, builder);
-        addAttachmentsOfType(BeatChangeAttachment.class, layoutResult, builder);
-    }
+    private static void addAttachments(Line line, LayoutResult layoutResult, HitRegistry.Builder builder) {
+        var decorationLayouts = layoutResult.decorationLayouts();
 
-    private static <T extends Attachment> void addAttachmentsOfType(
-        Class<T> type,
-        LayoutResult layoutResult,
-        HitRegistry.Builder builder) {
-
-        for (var entry : layoutResult.decorationLayouts().<T>getDecorationLayoutsByType(type)) {
-            addRegion(builder, entry.getValue().inkRectSs(), new HitTarget.Attachment(entry.getKey()));
+        for (var element : line.getElements()) {
+            for (var attachment : element.getAttachments()) {
+                var layout = decorationLayouts.requireDecorationLayout(attachment);
+                addRegion(builder, layout.inkRectSs(), HitTarget.Attachment.of(element, attachment));
+            }
         }
     }
 
