@@ -23,9 +23,12 @@ package songscribe.ui.renderer;
 import java.awt.Color;
 import java.awt.Graphics2D;
 
+import songscribe.layout.AnnotationContent;
 import songscribe.layout.AttributionContent;
 import songscribe.layout.DecorationContent;
 import songscribe.layout.MetronomeContent;
+import songscribe.layout.TextItem;
+import songscribe.layout.TypesetItem;
 
 /**
  * The one place a {@link DecorationContent} is told apart from its siblings, so no renderer
@@ -49,6 +52,27 @@ final class DecorationContentRenderer {
                 MetronomeRenderer.drawContent(g2, metronome, xSs, ySs, color);
             case AttributionContent attribution ->
                 AttributionRenderer.drawContent(g2, attribution, xSs, ySs, color);
+            case AnnotationContent annotation ->
+                AnnotationRenderer.drawContent(g2, annotation, xSs, ySs, color);
         }
+    }
+
+    /**
+     * Sets the item's font on {@code g2} and leaves it set.
+     *
+     * @param xSs the content's left edge
+     * @param ySs the content's top edge
+     */
+    static void drawText(Graphics2D g2, TextItem item, double xSs, double ySs) {
+        g2.setFont(item.scaledFont());
+        drawAt(g2, item.text(), item, xSs, ySs);
+    }
+
+    /**
+     * @param xSs the content's left edge
+     * @param ySs the content's top edge
+     */
+    static void drawAt(Graphics2D g2, String text, TypesetItem item, double xSs, double ySs) {
+        g2.drawString(text, (float) (xSs + item.xSs()), (float) (ySs + item.baselineOffsetSs()));
     }
 }

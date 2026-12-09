@@ -24,7 +24,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 import songscribe.layout.AttributionContent;
-import songscribe.layout.LayoutResult;
 import songscribe.util.GraphicsState;
 
 import static songscribe.util.GraphicsState.Property.COLOR;
@@ -82,11 +81,7 @@ public final class AttributionRenderer {
             g2.setColor(color);
 
             for (var line : content.lines()) {
-                g2.setFont(line.scaledFont());
-                g2.drawString(
-                    line.text(),
-                    (float) (xSs + line.xSs()),
-                    (float) (ySs + line.baselineOffsetSs()));
+                DecorationContentRenderer.drawText(g2, line, xSs, ySs);
             }
         }
     }

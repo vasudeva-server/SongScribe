@@ -29,6 +29,7 @@ import songscribe.dom.CollisionRegion;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.font.DocumentFontsHolder;
+import songscribe.layout.AnnotationContent;
 import songscribe.layout.AttributionContent;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementSeat;
@@ -54,7 +55,7 @@ public class SystemStacker {
 
     public static final double TEMPO_MARGIN_SS = 1.0;  // 4px
     public static final double BEAT_CHANGE_MARGIN_SS = 1.0;  // 8px
-    public static final double ANNOTATION_MARGIN_SS = 1.0;  // 8px
+    public static final double ANNOTATION_MARGIN_SS = 0.5;  // 4px
 
     private final StackingContext context;
     private final StackingLayer systemLayer;
@@ -182,9 +183,9 @@ public class SystemStacker {
 
         var columnXSs = column.getXSs();
         var staffPosition = ElementSeat.seatSp(note).value();
-        var annotationFont = fonts.getAnnotationFont();
-        var widthSs = annotation.computeContentWidthSs(annotationFont);
-        var heightSs = annotation.computeContentHeightSs(annotationFont);
+        var annotationValue = annotation.getAnnotation();
+        var content = AnnotationContent.forAnnotation(annotationValue, fonts.getAnnotationFont());
+        var widthSs = content.widthSs();
 
         var elementType = note.getType();
         var anchorWidthSs = elementType.getElementWidthSs();
@@ -193,7 +194,6 @@ public class SystemStacker {
         // notehead's left edge, its center to the center, its right edge to the right edge.
         var freeWidthSs = anchorWidthSs - widthSs;
 
-        var annotationValue = annotation.getAnnotation();
         var xSs = switch (annotationValue.alignment()) {
             case LEFT -> columnXSs;
             case CENTER -> columnXSs + freeWidthSs / 2;
@@ -205,10 +205,11 @@ public class SystemStacker {
             ? ANNOTATION_MARGIN_SS
             : LineSpacing.BELOW_LYRICS_ANNOTATION_MARGIN_SS;
 
-        // An annotation's height is the annotation font's line height, so it cannot be an
-        // IntrinsicHeight. This is the explicit-height door.
-        systemLayer.stackAtAnchor(annotation, heightSs, new Footprint(xSs, widthSs),
+        var placed = systemLayer.reserveAtAnchor(content.heightSs(), new Footprint(xSs, widthSs),
             new StaffAnchor(placement, staffPosition, marginSs));
+
+        builder.decorationLayouts().putTypeset(
+            annotation, LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
     private void stackMetronomeAttachment(

@@ -54,23 +54,15 @@ public abstract class MetronomeRenderer {
             g2.setColor(color);
 
             for (var item : content.items()) {
-                String text;
-
                 switch (item) {
                     case GlyphItem glyphItem -> {
                         g2.setFont(TEMPO_NOTE_FONT);
-                        text = glyphItem.glyph().asString();
+                        DecorationContentRenderer.drawAt(
+                            g2, glyphItem.glyph().asString(), glyphItem, xSs, ySs);
                     }
-                    case TextItem textItem -> {
-                        g2.setFont(textItem.scaledFont());
-                        text = textItem.text();
-                    }
+                    case TextItem textItem ->
+                        DecorationContentRenderer.drawText(g2, textItem, xSs, ySs);
                 }
-
-                g2.drawString(
-                    text,
-                    (float) (xSs + item.xSs()),
-                    (float) (ySs + item.baselineOffsetSs()));
             }
         }
     }

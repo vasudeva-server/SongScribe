@@ -31,7 +31,7 @@ public final class LineSpacing {
 
     public static final double MIN_INTER_LINE_GAP_SS = 2.0;  // 16px
 
-    public static final double DEFAULT_INTER_LINE_GAP_SS = 4.0;
+    public static final double DEFAULT_INTER_LINE_GAP_SS = 3.0;
 
     public static final double LYRICS_ROW_MARGIN_SS = 0.75;  // 6px
 

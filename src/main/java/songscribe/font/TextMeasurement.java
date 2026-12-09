@@ -231,16 +231,6 @@ public final class TextMeasurement {
     }
 
     /**
-     * The single-line case of {@link #textBlockHeight}, in staff spaces, from float metrics.
-     *
-     * @param font sized in document pixels
-     */
-    public static Ss textHeightSs(Font font) {
-        var lineMetrics = font.getLineMetrics("", SCREEN_FRC);
-        return new Ss(DocumentScale.pxToSs(lineMetrics.getAscent() + lineMetrics.getDescent()));
-    }
-
-    /**
      * @param font sized in document pixels
      */
     public static Ss fontAscentSs(Font font) {

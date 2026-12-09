@@ -21,7 +21,6 @@
 package songscribe.layout;
 
 import java.awt.Font;
-import java.awt.geom.Rectangle2D;
 import java.text.BreakIterator;
 import java.util.HashMap;
 import java.util.Map;
@@ -31,6 +30,7 @@ import songscribe.dom.DocumentScale;
 import songscribe.dom.Ss;
 import songscribe.font.LocalFonts;
 import songscribe.font.LyricBoxMetrics;
+import songscribe.font.ReferenceInk;
 import songscribe.font.SourceSans3Font;
 import songscribe.font.TextMeasurement;
 
@@ -59,9 +59,10 @@ public final class LyricRenderMetrics {
             TextMeasurement.textWidthSs(placeholderFont, LyricLayoutBuilder.PLACEHOLDER_TEXT).value(),
             TextMeasurement.textWidthSs(lyricsFont, " ").value(),
             HYPHEN_WIDENING_FACTOR * hyphenWidthSs);
+        var lyricInk = lyricInk(lyricsFont);
         rowGeometry = new LyricRowGeometry(
-            fontHeightSs(lyricsFont),
-            LineSpacing.LYRICS_ROW_MARGIN_SS + fontAboveBaselineSs(lyricsFont));
+            lyricInk.heightSs(),
+            LineSpacing.LYRICS_ROW_MARGIN_SS + lyricInk.aboveBaselineSs());
     }
 
     public static LyricRenderMetrics forFont(Font lyricsFont) {
@@ -153,34 +154,15 @@ public final class LyricRenderMetrics {
         );
     }
 
-    /**
-     * Real ink is measured rather than the font's ascent/descent, whose font-wide slack would
-     * read as excess space in every line's lyrics band.
-     */
     private static final String LYRIC_EXTENT_REFERENCE = "Ājyg";
 
     private record FontInfo(String psName, float size) {}
 
-    private static final Map<FontInfo, Rectangle2D> lyricExtentCache = new HashMap<>();
+    private static final Map<FontInfo, ReferenceInk> lyricInkCache = new HashMap<>();
 
-    private static Rectangle2D lyricExtentPx(Font font) {
-        var fontInfo = new FontInfo(font.getPSName(), font.getSize2D());
-        var cachedExtent = lyricExtentCache.get(fontInfo);
-
-        if (cachedExtent != null) {
-            return cachedExtent;
-        }
-
-        var extent = TextMeasurement.requireVisualBounds(LYRIC_EXTENT_REFERENCE, font);
-        lyricExtentCache.put(fontInfo, extent);
-        return extent;
-    }
-
-    public static double fontHeightSs(Font font) {
-        return DocumentScale.pxToSs(lyricExtentPx(font).getHeight());
-    }
-
-    public static double fontAboveBaselineSs(Font font) {
-        return DocumentScale.pxToSs(TextMeasurement.inkHeight(lyricExtentPx(font)));
+    private static ReferenceInk lyricInk(Font font) {
+        return lyricInkCache.computeIfAbsent(
+            new FontInfo(font.getPSName(), font.getSize2D()),
+            _ -> ReferenceInk.of(LYRIC_EXTENT_REFERENCE, font));
     }
 }

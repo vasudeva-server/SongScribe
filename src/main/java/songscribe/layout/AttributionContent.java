@@ -30,10 +30,10 @@ import songscribe.dom.AttributionFormatter;
 import songscribe.dom.AttributionLine;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Song;
-import songscribe.dom.SongAttribution;
 import songscribe.error.RuntimeError;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.font.FontKey;
+import songscribe.font.ReferenceInk;
 import songscribe.font.TextMeasurement;
 
 /**
@@ -80,8 +80,8 @@ public record AttributionContent(List<TextItem> lines, double widthSs, double he
         Font attributionFont,
         Font subAttributionFont) {
 
-        var attributionBox = lineBox(attributionFont);
-        var subAttributionBox = lineBox(subAttributionFont);
+        var attributionBox = ReferenceInk.of(LINE_BOX_REFERENCE, attributionFont);
+        var subAttributionBox = ReferenceInk.of(LINE_BOX_REFERENCE, subAttributionFont);
         var scaledAttributionFont = DocumentScale.fontSizedInSs(attributionFont);
         var scaledSubAttributionFont = DocumentScale.fontSizedInSs(subAttributionFont);
         var firstSubAttributionIndex = firstSubAttributionIndex(lines);
@@ -116,7 +116,7 @@ public record AttributionContent(List<TextItem> lines, double widthSs, double he
                 isAttribution ? scaledAttributionFont : scaledSubAttributionFont,
                 inkWidthSs,
                 DocumentScale.pxToSs(inkPx.getX()),
-                offsetSs + lineBox.ascentSs()));
+                offsetSs + lineBox.aboveBaselineSs()));
 
             offsetSs += lineBox.heightSs();
 
@@ -146,20 +146,6 @@ public record AttributionContent(List<TextItem> lines, double widthSs, double he
         double inkWidthSs,
         double inkXSs,
         double baselineOffsetSs) {}
-
-    private record LineBox(double ascentSs, double heightSs) {}
-
-    /**
-     * Fractional outline bounds, not device-pixel-snapped ones, so line spacing does not jump as
-     * the zoom changes.
-     */
-    private static LineBox lineBox(Font font) {
-        var boundsPx = TextMeasurement.requireVisualBounds(LINE_BOX_REFERENCE, font);
-
-        return new LineBox(
-            DocumentScale.pxToSs(TextMeasurement.inkHeight(boundsPx)),
-            DocumentScale.pxToSs(boundsPx.getHeight()));
-    }
 
     private static @Nullable Integer firstSubAttributionIndex(List<AttributionLine> lines) {
         for (var i = 0; i < lines.size(); i++) {

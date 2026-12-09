@@ -20,10 +20,6 @@
 
 package songscribe.dom;
 
-import java.awt.Font;
-
-import songscribe.font.TextMeasurement;
-
 /**
  * A text annotation attached to a note.
  */
@@ -47,13 +43,5 @@ public final class AnnotationAttachment extends Attachment {
 
     public Annotation getAnnotation() {
         return annotation;
-    }
-
-    public double computeContentWidthSs(Font font) {
-        return TextMeasurement.textWidthSs(font, annotation.text()).value();
-    }
-
-    public double computeContentHeightSs(Font font) {
-        return TextMeasurement.textHeightSs(font).value();
     }
 }

@@ -26,12 +26,10 @@ import java.util.EnumSet;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
-import songscribe.dom.Lyric;
 import songscribe.dom.LyricPosition;
-import songscribe.dom.LyricRun;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -153,10 +151,6 @@ public final class LineInvariants {
 
     public Font getAttributionFont() {
         return fonts.getFont(FontKey.ATTRIBUTION);
-    }
-
-    public Font getAnnotationFont() {
-        return fonts.getFont(FontKey.ANNOTATION);
     }
 
     public @Nullable Line getCurrentLine() {

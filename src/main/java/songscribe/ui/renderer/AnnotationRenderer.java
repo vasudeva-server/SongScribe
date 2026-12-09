@@ -20,11 +20,12 @@
 
 package songscribe.ui.renderer;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.DocumentScale;
-import songscribe.font.TextMeasurement;
+import songscribe.layout.AnnotationContent;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicsState;
@@ -35,7 +36,7 @@ import static songscribe.util.GraphicsState.Property.FONT;
 /**
  * Renders text annotations attached to notes. An annotation that a lint finding names keeps its
  * own color and gets a squiggle in {@link ScoreView#getLintColor()}, its ink top
- * {@value #SQUIGGLE_GAP_DOC_PX} document pixels below the text baseline.
+ * {@value #SQUIGGLE_GAP_DOC_PX} document pixels below the bottom of the text's ink.
  */
 public final class AnnotationRenderer {
 
@@ -64,31 +65,39 @@ public final class AnnotationRenderer {
         Graphics2D g2
     ) {
         var element = placed.element();
-        var decorationLayout = placed.layout();
-
-        var annotationFont = invariants.getAnnotationFont();
-        var text = placed.attachment().getAnnotation().text();
-        var xSs = decorationLayout.xSs();
-        var ascentSs = TextMeasurement.fontAscentSs(annotationFont).value();
-        var baselineYSs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants) + ascentSs;
+        var typeset = frame.decorationLayoutsFor(element, invariants)
+            .requireTypeset(placed.attachment());
+        var xSs = typeset.xSs();
+        var topYSs = RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants);
 
         // The annotation is selectable on its own, so its color is keyed on the attachment
         // rather than on the note it hangs off.
-        try (var _ = GraphicsState.save(g2, FONT, COLOR)) {
-            g2.setFont(DocumentScale.fontSizedInSs(annotationFont));
-            g2.setColor(RenderingUtils.decorationColor(placed.hitTarget(), element, invariants, frame));
-            g2.drawString(text, (float) xSs, (float) baselineYSs);
+        var color = RenderingUtils.decorationColor(placed.hitTarget(), element, invariants, frame);
 
-            if (invariants.lintOn(element).annotationFlagged()) {
-                var widthSs = TextMeasurement.textWidthSs(annotationFont, text).value();
+        DecorationContentRenderer.draw(g2, typeset.content(), xSs, topYSs, color);
 
+        if (invariants.lintOn(element).annotationFlagged()) {
+            try (var _ = GraphicsState.save(g2, COLOR)) {
                 g2.setColor(ScoreView.getLintColor());
                 GlyphRun.centeredOn(
                     SQUIGGLE,
-                    new GlyphRun.Span(xSs, xSs + widthSs),
-                    baselineYSs + SQUIGGLE_GAP_SS - SQUIGGLE.inkTopYSs()
+                    new GlyphRun.Span(xSs, xSs + typeset.widthSs()),
+                    topYSs + typeset.heightSs() + SQUIGGLE_GAP_SS - SQUIGGLE.inkTopYSs()
                 ).draw(g2);
             }
+        }
+    }
+
+    static void drawContent(
+        Graphics2D g2,
+        AnnotationContent content,
+        double xSs,
+        double ySs,
+        Color color) {
+
+        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
+            g2.setColor(color);
+            DecorationContentRenderer.drawText(g2, content.text(), xSs, ySs);
         }
     }
 }

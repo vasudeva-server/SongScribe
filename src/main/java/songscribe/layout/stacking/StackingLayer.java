@@ -47,8 +47,8 @@ import static songscribe.layout.stacking.StackingUtils.staccatoAnchorFloorSs;
  * One {@link StaffExtents} layer and the decoration table its placements are recorded into, with
  * the collision-aware placement methods. Every placement method reserves its footprint in
  * {@link #extents()} and records its {@link LayoutResult.DecorationLayout.Plain}, except
- * {@link #stackAboveWithRegions}, which reserves but returns its placement for the caller to wrap
- * and record.
+ * {@link #stackAboveWithRegions} and {@link #reserveAtAnchor}, which reserve but return their
+ * placement for the caller to wrap and record.
  * <p>
  * Reserve-edge / return convention, shared by every placing method: the reservation is written at
  * the element's outer edge (its top above the staff, its bottom below), so a neighboring tier adds
@@ -71,20 +71,26 @@ final class StackingLayer {
     <E extends LineElement & IntrinsicHeight> double stackAtAnchor(
         E element, Footprint footprint, StaffAnchor anchor) {
 
-        return stackAtAnchor(element, element.intrinsicHeightSs(), footprint, anchor);
+        return placeAtInnerEdge(element, Outline.flat(footprint), anchoredInnerEdge(footprint, anchor));
     }
 
     /**
-     * @param heightSs for an element implementing {@link IntrinsicHeight} call the overload
-     *                 without it instead, so the element supplies it
+     * The placement is reserved and returned, not recorded, for a caller that records it as a
+     * {@link LayoutResult.DecorationLayout.Typeset}.
      */
-    double stackAtAnchor(
-        LineElement element, double heightSs, Footprint footprint, StaffAnchor anchor) {
+    LayoutResult.DecorationLayout.Plain reserveAtAnchor(
+        double heightSs, Footprint footprint, StaffAnchor anchor) {
 
-        var edge = new InnerEdge(
+        var outline = Outline.flat(footprint);
+        var placed = placementAtInnerEdge(heightSs, outline, anchoredInnerEdge(footprint, anchor));
+        reserve(anchor.direction(), placed, outline.profiles().outer());
+
+        return placed;
+    }
+
+    private InnerEdge anchoredInnerEdge(Footprint footprint, StaffAnchor anchor) {
+        return new InnerEdge(
             anchor.direction(), anchoredInnerEdgeYSs(footprint, anchor), anchor.marginSs());
-
-        return placeAtInnerEdge(element, heightSs, Outline.flat(footprint), edge);
     }
 
     double anchoredInnerEdgeYSs(Footprint footprint, StaffAnchor anchor) {
@@ -166,7 +172,9 @@ final class StackingLayer {
     <E extends LineElement & IntrinsicHeight> double placeAtInnerEdge(
         E element, Outline outline, InnerEdge edge) {
 
-        return placeAtInnerEdge(element, element.intrinsicHeightSs(), outline, edge);
+        var placed = placementAtInnerEdge(element.intrinsicHeightSs(), outline, edge);
+
+        return reserveAndRecord(edge.direction(), element, placed, outline.profiles().outer());
     }
 
     /**
@@ -217,16 +225,14 @@ final class StackingLayer {
             xSs, elementYSs, footprint.widthSs(), overallHeightSs, marginSs);
     }
 
-    private double placeAtInnerEdge(
-        LineElement element, double heightSs, Outline outline, InnerEdge edge) {
+    private static LayoutResult.DecorationLayout.Plain placementAtInnerEdge(
+        double heightSs, Outline outline, InnerEdge edge) {
 
-        var direction = edge.direction();
-        var elementTopYSs = direction.isUp() ? edge.ySs() - heightSs : edge.ySs();
+        var elementTopYSs = edge.direction().isUp() ? edge.ySs() - heightSs : edge.ySs();
         var footprint = outline.footprint();
-        var placed = new LayoutResult.DecorationLayout.Plain(
-            footprint.xSs(), elementTopYSs, footprint.widthSs(), heightSs, edge.marginSs());
 
-        return reserveAndRecord(direction, element, placed, outline.profiles().outer());
+        return new LayoutResult.DecorationLayout.Plain(
+            footprint.xSs(), elementTopYSs, footprint.widthSs(), heightSs, edge.marginSs());
     }
 
     /**
@@ -292,11 +298,18 @@ final class StackingLayer {
         LayoutResult.DecorationLayout.Plain placed,
         StaffExtents.Profile reserveProfile) {
 
-        var above = direction.isUp();
-        var reserveEdgeYSs = above ? placed.ySs() : placed.ySs() + placed.heightSs();
-
-        extents.ySetProfile(direction, placed.xSs(), reserveProfile, reserveEdgeYSs);
         decorationLayouts.putPlain(element, placed);
+
+        return reserve(direction, placed, reserveProfile);
+    }
+
+    private double reserve(
+        Direction direction,
+        LayoutResult.DecorationLayout.Plain placed,
+        StaffExtents.Profile reserveProfile) {
+
+        var reserveEdgeYSs = direction.isUp() ? placed.ySs() : placed.ySs() + placed.heightSs();
+        extents.ySetProfile(direction, placed.xSs(), reserveProfile, reserveEdgeYSs);
 
         return reserveEdgeYSs;
     }
