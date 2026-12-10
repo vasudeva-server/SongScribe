@@ -99,7 +99,6 @@ public enum SMuFLGlyph {
 
     // Multi-segment lines (U+EAA0-U+EB0F)
     WIGGLE_TRILL_FASTER("wiggleTrillFaster", '\uEAA2'),
-    WIGGLE_VIBRATO_MEDIUM_FASTER("wiggleVibratoMediumFaster", '\uEADD'),
 
     // Metronome marks (U+ECA0-U+ECBF)
     MET_NOTE_WHOLE("metNoteWhole", '\uECA2'),

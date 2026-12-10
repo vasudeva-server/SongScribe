@@ -27,6 +27,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
+import songscribe.dom.Annotation;
 import songscribe.dom.AttachmentKind;
 import songscribe.hit.HitTarget;
 import songscribe.ui.dialog.AnnotationDialog;
@@ -46,6 +47,9 @@ class BelowStaffAnnotationTest extends AttachmentDialogE2ETest {
     private static final int SECOND_LINE = 1;
     private static final int FIRST_NOTE = 0;
     private static final int SECOND_NOTE = 1;
+
+    private static final String FIRST_TYPED_LINE = "dolce";
+    private static final String SECOND_TYPED_LINE = "molto espressivo";
 
     @Test
     void testABelowStaffAnnotationSitsBelowTheLyricsAndMovesTheNextLineDown() {
@@ -83,6 +87,20 @@ class BelowStaffAnnotationTest extends AttachmentDialogE2ETest {
         var second = regionBoundsSs(attachmentTarget(SECOND_NOTE, AttachmentKind.ANNOTATION));
         assertThat(overlapHorizontally(first, second)).as("the two annotations overlap horizontally").isTrue();
         assertThat(first.intersects(second)).as("the two annotations do not overlap").isFalse();
+    }
+
+    @Test
+    void testTwoLinesTypedWithBelowStaffSelectedAreSavedAsTwoLines() {
+        loadFixture(FIXTURE);
+
+        var dialog = openDialog(ANNOTATION, FIRST_NOTE);
+        dialog.radioButton(AnnotationDialog.BELOW_STAFF_RADIO).click();
+        dialog.textBox(AnnotationDialog.TEXT_AREA).setText(FIRST_TYPED_LINE + "\n" + SECOND_TYPED_LINE);
+        pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+
+        var saved = valueAt(ANNOTATION, FIRST_NOTE);
+        assertThat(saved).isInstanceOf(Annotation.class);
+        assertThat(((Annotation) saved).lines()).containsExactly(FIRST_TYPED_LINE, SECOND_TYPED_LINE);
     }
 
     /**

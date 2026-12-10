@@ -134,11 +134,12 @@ final class UnbalancedFineCheck implements LintCheck {
                 return;
             }
 
-            var text = attachment.getAnnotation().text();
+            var annotation = attachment.getAnnotation();
+            var lines = annotation.lines();
 
-            if (text.strip().equalsIgnoreCase(FINE_TEXT)) {
+            if (lines.size() == 1 && lines.getFirst().strip().equalsIgnoreCase(FINE_TEXT)) {
                 visitFine(element);
-            } else if (REFERENCE_PATTERN.matcher(text).find()) {
+            } else if (REFERENCE_PATTERN.matcher(annotation.text()).find()) {
                 visitReference(element);
             }
         }

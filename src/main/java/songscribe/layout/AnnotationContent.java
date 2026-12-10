@@ -21,6 +21,8 @@
 package songscribe.layout;
 
 import java.awt.Font;
+import java.util.ArrayList;
+import java.util.List;
 
 import songscribe.dom.Annotation;
 import songscribe.dom.DocumentScale;
@@ -28,15 +30,22 @@ import songscribe.font.ReferenceInk;
 import songscribe.font.TextMeasurement;
 
 /**
- * The measured content of one annotation. Every annotation's box is the same height, with its
- * baseline at the same offset, whatever its own ink: two annotations that stack to the same level
- * share a baseline.
+ * The measured content of one annotation: its lines, stacked top to bottom and left-aligned in
+ * the block.
  *
- * @param text     drawn at the box's left edge, its baseline offset from the box's top
- * @param widthSs  the text's advance, not its ink width; zero for empty text
- * @param heightSs the height of the ink of {@link #SHARED_BOX_REFERENCE}
+ * <p>Every line's box is the ink of {@link #SHARED_BOX_REFERENCE} in the annotation's font,
+ * whatever the line's own ink, and consecutive boxes are separated by a gap of
+ * {@value #LINE_GAP_RATIO} × the box height. So line 1 of every annotation in one font has the
+ * same box and the same baseline offset: two annotations that stack to the same level share
+ * line 1's baseline.
+ *
+ * @param lines    the typeset lines, top to bottom; each line's {@code xSs} is 0, and its
+ *                 baseline offset is from the block's top
+ * @param widthSs  the widest line's advance, not its ink width
+ * @param heightSs {@code n × box + (n − 1) × gap} for {@code n} lines, where {@code box} is the
+ *                 shared box height and {@code gap} the gap between lines
  */
-public record AnnotationContent(TextItem text, double widthSs, double heightSs)
+public record AnnotationContent(List<TextItem> lines, double widthSs, double heightSs)
     implements DecorationContent {
 
     /**
@@ -45,17 +54,40 @@ public record AnnotationContent(TextItem text, double widthSs, double heightSs)
      */
     private static final String SHARED_BOX_REFERENCE = "ABCDEFGHIJKLMNOPQRSTUVWXYZgjpqy()";
 
+    private static final double LINE_GAP_RATIO = 0.2;
+
+    public AnnotationContent {
+        lines = List.copyOf(lines);
+    }
+
     /**
      * @param font sized in document pixels
      */
     public static AnnotationContent forAnnotation(Annotation annotation, Font font) {
-        var text = annotation.text();
         var sharedBox = ReferenceInk.of(SHARED_BOX_REFERENCE, font);
-        var widthSs = text.isEmpty() ? 0.0 : TextMeasurement.textWidthSs(font, text).value();
+        var gapSs = LINE_GAP_RATIO * sharedBox.heightSs();
+        var scaledFont = DocumentScale.fontSizedInSs(font);
+        var annotationLines = annotation.lines();
+        var items = new ArrayList<TextItem>(annotationLines.size());
+        var stack = new LineStack();
+        var widthSs = 0.0;
 
-        return new AnnotationContent(
-            new TextItem(text, DocumentScale.fontSizedInSs(font), 0, sharedBox.aboveBaselineSs()),
-            widthSs,
-            sharedBox.heightSs());
+        for (var line : annotationLines) {
+            if (!items.isEmpty()) {
+                stack.addGap(gapSs);
+            }
+
+            items.add(new TextItem(line, scaledFont, 0, stack.addLine(sharedBox)));
+            widthSs = Math.max(widthSs, TextMeasurement.textWidthSs(font, line).value());
+        }
+
+        return new AnnotationContent(items, widthSs, stack.heightSs());
+    }
+
+    /**
+     * @return the last line's baseline offset from the block's top, in staff spaces
+     */
+    public double lastBaselineOffsetSs() {
+        return lines.getLast().baselineOffsetSs();
     }
 }

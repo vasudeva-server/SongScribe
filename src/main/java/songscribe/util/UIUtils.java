@@ -47,7 +47,6 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.StringJoiner;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
@@ -141,7 +140,8 @@ public final class UIUtils {
         var tip = (String) action.getValue(Action.SHORT_DESCRIPTION);
 
         if ((tip != null) && !tip.isEmpty()) {
-            var name = Objects.requireNonNullElse((String) action.getValue(Action.NAME), "");
+            var actionName = (String) action.getValue(Action.NAME);
+            var name = actionName == null ? "" : actionName;
             var accelerator = (KeyStroke) action.getValue(Action.ACCELERATOR_KEY);
             tip = toolTipHtml(List.of(new ToolTipSection(name, accelerator, tip)));
         }

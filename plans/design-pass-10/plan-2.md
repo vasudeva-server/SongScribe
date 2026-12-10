@@ -23,7 +23,7 @@ Rules for every phase:
 | 4 | [Tests for the new contracts](#-phase-4-tests-for-the-new-contracts) | ✅ Complete | — |
 | 5 | [Gate](#-phase-5-gate) | ✅ Complete | — |
 | 6 | [E2E verification](#-phase-6-e2e-verification) | ✅ Complete | — |
-| 7 | [Spacing of below-staff annotations](#-phase-7-spacing-of-below-staff-annotations) | ⏳ Pending | — |
+| 7 | [Spacing of below-staff annotations](#-phase-7-spacing-of-below-staff-annotations) | ✅ Complete | — |
 
 ## ✅ Phase 1: The new shapes in dom and hit
 
@@ -541,9 +541,9 @@ make both rows of one parameterized table.
     It must be green. Fix each failure at its cause.
 12. Snapshot.
 
-## ⏳ Phase 7: Spacing of below-staff annotations
+## ✅ Phase 7: Spacing of below-staff annotations
 
-**Status:** Pending  <br>
+**Status:** Complete  <br>
 **Recommended model/effort:** Sonnet, low — the user judges the spacing, and the constants change
 to match
 

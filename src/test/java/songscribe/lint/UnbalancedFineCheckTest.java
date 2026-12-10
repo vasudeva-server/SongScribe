@@ -130,6 +130,12 @@ class UnbalancedFineCheckTest extends UnitTest {
             new FineCase("D.C. al fine is a reference",
                 "N |@D.C._al_fine! N |",
                 List.of(REFERENCE_WITHOUT_FINE)),
+            new FineCase("a multi-line annotation with a Fine line is a reference, not a Fine",
+                "N |@Fine/D.C._al_Fine! N |",
+                List.of(REFERENCE_WITHOUT_FINE)),
+            new FineCase("a multi-line annotation with a Fine line answers an earlier Fine",
+                "N |@Fine N |@Fine/Coda N |",
+                List.of()),
             new FineCase("Finest is not a reference",
                 "N |@Finest N |",
                 List.of())

@@ -145,7 +145,7 @@ public final class AnnotationIO {
          */
         @Nullable
         private ReadAnnotation build() {
-            if (text.isBlank()) {
+            if (!Annotation.hasText(text)) {
                 LOG.warn("Corrupt document: annotation with no text, dropping it");
                 return null;
             }
@@ -156,7 +156,7 @@ public final class AnnotationIO {
             var readPlacement = placement == null ? Annotation.DEFAULT_PLACEMENT : placement;
 
             return new ReadAnnotation(
-                new Annotation(text, readAlignment, readPlacement), 0);
+                Annotation.of(text, readAlignment, readPlacement), 0);
         }
 
         public void characters(char[] ch, int start, int length) {

@@ -20,14 +20,9 @@
 
 package songscribe.ui.renderer;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 
 import songscribe.layout.AttributionContent;
-import songscribe.util.GraphicsState;
-
-import static songscribe.util.GraphicsState.Property.COLOR;
-import static songscribe.util.GraphicsState.Property.FONT;
 
 /**
  * Draws the song's attribution block above the right end of the first line's staff. The block is
@@ -67,22 +62,6 @@ public final class AttributionRenderer {
      * The caller supplies the staff-space transform the score view would otherwise establish.
      */
     public void renderAtOrigin(Graphics2D g2, AttributionContent content) {
-        drawContent(g2, content, 0, 0, RenderingUtils.ELEMENT_COLOR);
-    }
-
-    static void drawContent(
-        Graphics2D g2,
-        AttributionContent content,
-        double xSs,
-        double ySs,
-        Color color) {
-
-        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
-            g2.setColor(color);
-
-            for (var line : content.lines()) {
-                DecorationContentRenderer.drawText(g2, line, xSs, ySs);
-            }
-        }
+        DecorationContentRenderer.drawLines(g2, content.lines(), 0, 0, RenderingUtils.ELEMENT_COLOR);
     }
 }

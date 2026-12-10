@@ -19,7 +19,7 @@ Run by `/design-pass 10` — register row `10`, *Attachments*.
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Inventory | ✅ | with 2 | — | |
-| 2 Class design | 🔄 | ✅ | [plan-2.md](./plan-2.md) | |
+| 2 Class design | ✅ | ✅ | [plan-2.md](./plan-2.md) | |
 | 3 Unrepresentable states | ⏳ | ⏳ | — | |
 | 4 Extraction | ⏳ | ⏳ | — | |
 | 5 Contracts | ⏳ | ⏳ | — | |

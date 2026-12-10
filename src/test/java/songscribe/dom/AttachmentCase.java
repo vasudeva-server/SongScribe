@@ -36,7 +36,7 @@ public record AttachmentCase(Class<? extends Attachment> kind, Supplier<Attachme
         return Stream.of(
             new AttachmentCase(
                 AnnotationAttachment.class,
-                () -> new AnnotationAttachment(new Annotation("dolce"))),
+                () -> new AnnotationAttachment(Annotation.of("dolce"))),
             new AttachmentCase(
                 BeatChangeAttachment.class,
                 () -> new BeatChangeAttachment(

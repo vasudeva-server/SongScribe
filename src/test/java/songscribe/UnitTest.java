@@ -302,7 +302,7 @@ public abstract class UnitTest {
         var draft = detachedDraft(minimalSongMock());
         var note = crotchet();
         draft.append(note);
-        note.putAttachment(new AnnotationAttachment(new Annotation(text)));
+        note.putAttachment(new AnnotationAttachment(Annotation.of(text)));
         return draft.line();
     }
 }

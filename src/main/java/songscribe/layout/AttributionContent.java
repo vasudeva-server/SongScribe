@@ -88,7 +88,7 @@ public record AttributionContent(List<TextItem> lines, double widthSs, double he
 
         var measured = new ArrayList<MeasuredLine>(lines.size());
         var widthSs = 0.0;
-        var offsetSs = 0.0;
+        var stack = new LineStack();
         var lastIndex = lines.size() - 1;
 
         for (var i = 0; i <= lastIndex; i++) {
@@ -98,7 +98,7 @@ public record AttributionContent(List<TextItem> lines, double widthSs, double he
             var lineBox = isAttribution ? attributionBox : subAttributionBox;
 
             if (firstSubAttributionIndex != null && i == firstSubAttributionIndex) {
-                offsetSs += SUB_ATTRIBUTION_GAP_SS;
+                stack.addGap(SUB_ATTRIBUTION_GAP_SS);
             }
 
             // The ink rather than the advance: centering measures ink so a negative left bearing
@@ -116,12 +116,10 @@ public record AttributionContent(List<TextItem> lines, double widthSs, double he
                 isAttribution ? scaledAttributionFont : scaledSubAttributionFont,
                 inkWidthSs,
                 DocumentScale.pxToSs(inkPx.getX()),
-                offsetSs + lineBox.aboveBaselineSs()));
-
-            offsetSs += lineBox.heightSs();
+                stack.addLine(lineBox)));
 
             if (i < lastIndex) {
-                offsetSs += LEADING_SS;
+                stack.addGap(LEADING_SS);
             }
         }
 
@@ -137,7 +135,7 @@ public record AttributionContent(List<TextItem> lines, double widthSs, double he
                 line.baselineOffsetSs()));
         }
 
-        return new AttributionContent(items, widthSs, offsetSs);
+        return new AttributionContent(items, widthSs, stack.heightSs());
     }
 
     private record MeasuredLine(

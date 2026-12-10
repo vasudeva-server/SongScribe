@@ -190,8 +190,9 @@ public class SystemStacker {
         var elementType = note.getType();
         var anchorWidthSs = elementType.getElementWidthSs();
 
-        // The text is anchored to the matching point on the notehead: its left edge to the
-        // notehead's left edge, its center to the center, its right edge to the right edge.
+        // The block, as wide as its widest line, is anchored to the matching point on the
+        // notehead: its left edge to the notehead's left edge, its center to the center, its
+        // right edge to the right edge.
         var freeWidthSs = anchorWidthSs - widthSs;
 
         var xSs = switch (annotationValue.alignment()) {

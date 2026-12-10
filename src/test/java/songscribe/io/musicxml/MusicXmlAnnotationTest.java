@@ -64,7 +64,7 @@ class MusicXmlAnnotationTest extends UnitTest {
     @ParameterizedTest
     @EnumSource(Annotation.Alignment.class)
     void testAnAnnotationKeepsItsAlignmentThroughAWriteAndARead(Annotation.Alignment alignment) throws Exception {
-        var annotation = new Annotation(ANNOTATION_TEXT, alignment, Annotation.DEFAULT_PLACEMENT);
+        var annotation = Annotation.of(ANNOTATION_TEXT, alignment, Annotation.DEFAULT_PLACEMENT);
 
         var restored = annotationOf(roundTrip(songWith(annotation)));
 
@@ -75,14 +75,23 @@ class MusicXmlAnnotationTest extends UnitTest {
     @ParameterizedTest
     @EnumSource(Direction.class)
     void testAnAnnotationKeepsItsPlacementThroughAWriteAndARead(Direction placement) throws Exception {
-        var annotation = new Annotation(ANNOTATION_TEXT, Annotation.DEFAULT_ALIGNMENT, placement);
+        var annotation = Annotation.of(ANNOTATION_TEXT, Annotation.DEFAULT_ALIGNMENT, placement);
 
         assertThat(annotationOf(roundTrip(songWith(annotation))).placement()).isEqualTo(placement);
     }
 
     @Test
+    void testAMultiLineBelowStaffAnnotationKeepsItsLinesThroughAWriteAndARead() throws Exception {
+        var annotation = Annotation.of(
+            "dolce\nmolto espressivo\nsempre", Annotation.DEFAULT_ALIGNMENT, Direction.DOWN);
+
+        assertThat(annotationOf(roundTrip(songWith(annotation))).lines())
+            .isEqualTo(annotation.lines());
+    }
+
+    @Test
     void testAHandPlacedVerticalOffsetSurvivesAWriteAndARead() throws Exception {
-        var song = songWith(new Annotation(ANNOTATION_TEXT), USER_Y_OFFSET_SS);
+        var song = songWith(Annotation.of(ANNOTATION_TEXT), USER_Y_OFFSET_SS);
 
         assertThat(attachmentOf(roundTrip(song)).getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
     }

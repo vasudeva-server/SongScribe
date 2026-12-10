@@ -20,10 +20,6 @@
 package songscribe.ui.dialog;
 
 import java.awt.Component;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
@@ -81,7 +77,7 @@ final class OtherValueComboBox extends JComboBox<String> {
         WITHHELD
     }
 
-    private static final String CONF_RESOURCE_PREFIX = "/conf/";
+    static final String CONF_RESOURCE_PREFIX = "/conf/";
 
     /**
      * The position of the {@code (none)} row, which is always the first.
@@ -120,7 +116,7 @@ final class OtherValueComboBox extends JComboBox<String> {
         }
 
         for (var fileName : fileNames) {
-            addValuesFromFile(comboModel, fileName);
+            ConfValues.read(fileName).forEach(comboModel::addElement);
         }
 
         // Nothing but the command row would mean no value can ever be chosen, and the model would
@@ -272,37 +268,6 @@ final class OtherValueComboBox extends JComboBox<String> {
         var mainFrame = MainFrame.getInstance();
         new OtherValueDialog(mainFrame, prompt, new OtherValueController(this).ops())
             .setVisible(true);
-    }
-
-    private static void addValuesFromFile(
-        DefaultComboBoxModel<String> model,
-        String fileName
-    ) {
-        var resource = CONF_RESOURCE_PREFIX + fileName;
-        var inputStream = OtherValueComboBox.class.getResourceAsStream(resource);
-
-        if (inputStream == null) {
-            throw RuntimeError.missingResource("Combo values resource not found: " + resource);
-        }
-
-        try (
-            var reader = new BufferedReader(
-                new InputStreamReader(inputStream, StandardCharsets.UTF_8)
-            )
-        ) {
-            var line = reader.readLine();
-
-            while (line != null) {
-                if (!line.isBlank()) {
-                    model.addElement(line);
-                }
-
-                line = reader.readLine();
-            }
-        } catch (IOException e) {
-            throw RuntimeError.missingResource(
-                "Could not read combo values from " + resource + ": " + e.getMessage());
-        }
     }
 
     /**

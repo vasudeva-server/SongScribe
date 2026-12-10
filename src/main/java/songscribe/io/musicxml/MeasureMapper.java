@@ -712,7 +712,7 @@ final class MeasureMapper {
 
         // A direction whose words are blank is dropped rather than attached: an annotation with
         // no text has nothing to draw.
-        if (text == null || text.isBlank()) {
+        if (text == null || !Annotation.hasText(text)) {
             LOG.warn("Corrupt document: annotation with no text, dropping it");
             return null;
         }
@@ -725,7 +725,7 @@ final class MeasureMapper {
             : AnnotationXml.fromXml(halign);
 
         return new ReadAnnotation(
-            new Annotation(text, alignment, AnnotationXml.fromXml(placement)),
+            Annotation.of(text, alignment, AnnotationXml.fromXml(placement)),
             MusicXmlUnits.tenthsToExactSs(words.getRelativeY()));
     }
 

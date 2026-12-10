@@ -40,8 +40,8 @@ import songscribe.layout.LineSpacing;
  * <p>
  * Component <em>bounds</em> are floored at the minimum staff surround
  * ({@link LineSpacing#MIN_ABOVE_MIDLINE_SS} / {@link LineSpacing#MIN_BELOW_MIDLINE_SS}) and
- * those floors are excluded from the spacing. Two sparse neighbours can therefore have
- * overlapping bounds though their ink does not overlap, which is why
+ * also hold the lint squiggle under a below-staff annotation; the spacing excludes both. Two
+ * neighbours can therefore have overlapping bounds though their content does not overlap, which is why
  * {@link StaffPanel#isOptimizedDrawingEnabled} reports {@code false}.
  */
 public class StaffLinesLayout implements LayoutManager2 {
@@ -55,8 +55,9 @@ public class StaffLinesLayout implements LayoutManager2 {
     /**
      * {@code aboveMidlineSs} / {@code belowMidlineSs} are the measured content and the only
      * inputs to {@code spacingSs}; {@code paintAboveMidlineSs} / {@code paintBelowMidlineSs} are
-     * the same values floored at the minimum staff surround, used only for component bounds, so
-     * Swing does not clip the top staff line. The floors never reach {@code spacingSs}.
+     * the extents of {@link LayoutResult#paintAboveMidlineSs} / {@link LayoutResult#paintBelowMidlineSs},
+     * used only for component bounds, so Swing clips nothing the line draws. They never reach
+     * {@code spacingSs}.
      */
     private record Geometry(
         double[] aboveMidlineSs,

@@ -67,7 +67,7 @@ class AttachmentDialogControllerTest extends UnitTest {
     private static final int OTHER_BPM = 132;
 
     private static Annotation annotation(String text) {
-        return new Annotation(text);
+        return Annotation.of(text);
     }
 
     private static BeatChange beatChange(BeatUnit duration) {

@@ -133,7 +133,7 @@ class ElementCopyIsDeepTest extends UnitTest {
     private static NoteElement placedNote() {
         var note = (NoteElement) lineOf(crotchet()).getElement(0);
 
-        var attachment = new AnnotationAttachment(new Annotation("dolce"));
+        var attachment = new AnnotationAttachment(Annotation.of("dolce"));
         note.putAttachment(attachment);
         attachment.setUserXOffsetSs(PLACED_OFFSET_SS);
 

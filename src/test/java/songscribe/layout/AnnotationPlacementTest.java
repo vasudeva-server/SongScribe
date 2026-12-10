@@ -40,7 +40,8 @@ import static songscribe.dom.SongFactory.songOfLines;
 
 /**
  * An annotation placed below the staff lies below the line's lyric band, clear of the other
- * below-staff annotations of its line, and the line's height reaches it. The placement of an
+ * below-staff annotations of its line, and the line's height reaches it. The line's painted bounds
+ * also reach the lint squiggle under it. The placement of an
  * annotation above the staff is covered by the layout of every other above-staff decoration.
  */
 class AnnotationPlacementTest extends UnitTest {
@@ -75,6 +76,17 @@ class AnnotationPlacementTest extends UnitTest {
     }
 
     @Test
+    void testTheLinesPaintedBoundsHoldTheSquiggleUnderItsBelowStaffAnnotation() {
+        var note = syllable("na", SyllableEnd.WORD_END);
+        var annotation = putBelowStaff(note, Annotation.Alignment.LEFT);
+
+        var result = layOut(note);
+
+        assertThat(result.paintBelowMidlineSs()).isGreaterThanOrEqualTo(
+            inkRectOf(result, annotation).getMaxY() + AnnotationSquiggle.depthBelowBaselineSs() - TOLERANCE_SS);
+    }
+
+    @Test
     void testBelowStaffAnnotationsThatOverlapHorizontallyDoNotOverlapVertically() {
         var first = syllable("na", SyllableEnd.WORD_END);
         var second = syllable("ma", SyllableEnd.WORD_END);
@@ -93,7 +105,7 @@ class AnnotationPlacementTest extends UnitTest {
     }
 
     private static AnnotationAttachment putBelowStaff(NoteElement note, Annotation.Alignment alignment) {
-        var attachment = new AnnotationAttachment(new Annotation(LONG_TEXT, alignment, Direction.DOWN));
+        var attachment = new AnnotationAttachment(Annotation.of(LONG_TEXT, alignment, Direction.DOWN));
         note.putAttachment(attachment);
 
         return attachment;

@@ -25,6 +25,7 @@ import java.util.List;
 import org.audiveris.proxymusic.Direction;
 import org.audiveris.proxymusic.DirectionType;
 import org.audiveris.proxymusic.Empty;
+import org.audiveris.proxymusic.LeftCenterRight;
 import org.audiveris.proxymusic.Metronome;
 import org.audiveris.proxymusic.ObjectFactory;
 import org.audiveris.proxymusic.Wedge;
@@ -227,8 +228,7 @@ final class DirectionBuilder {
     }
 
     /**
-     * @return {@code null} when the element carries no annotation or the annotation has no text;
-     *         such an annotation is not written
+     * @return {@code null} when the element carries no annotation
      */
     static @Nullable Direction buildElementAnnotationDirection(
             BuildContext context, StaffElement element) {
@@ -240,17 +240,13 @@ final class DirectionBuilder {
 
         var annotation = annotationAttachment.getAnnotation();
 
-        if (annotation.text().isBlank()) {
-            return null;
-        }
-
         var factory = context.factory();
         var alignment = AnnotationXml.toXml(annotation.alignment());
 
         var words = factory.createFormattedTextId();
         words.setValue(annotation.text());
         words.setHalign(alignment);
-        words.setJustify(alignment);
+        words.setJustify(LeftCenterRight.LEFT);
         words.setRelativeY(MusicXmlUnits.ssAsTenths(annotationAttachment.getUserYOffsetSs()));
 
         var directionType = factory.createDirectionType();

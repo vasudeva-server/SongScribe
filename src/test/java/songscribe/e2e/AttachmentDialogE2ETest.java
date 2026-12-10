@@ -22,6 +22,8 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.geom.Rectangle2D;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -29,6 +31,7 @@ import javax.swing.JComboBox;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
+import org.assertj.swing.fixture.JPopupMenuFixture;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
@@ -174,33 +177,31 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
     }
 
     /**
-     * Selects the longest text that the annotation dialog's combo offers, and answers it. The last
-     * row is {@code Other…}, which opens a prompt rather than holding a text, so it is not a
-     * candidate.
+     * Chooses the longest item of the annotation dialog's presets menu, and answers the text the
+     * text area then shows.
      */
     protected static String selectLongestText(DialogFixture dialog) {
-        var combo = dialog.comboBox(AnnotationDialog.TEXT_COMBO);
-        JComboBox<?> target = combo.target();
-        var selectedIndex = Objects.requireNonNull(GuiActionRunner.execute(() -> {
-            var model = target.getModel();
-            var longestIndex = 0;
-            var longestLength = 0;
+        dialog.button(AnnotationDialog.PRESETS_BUTTON).click();
 
-            for (var i = 0; i < model.getSize() - 1; i++) {
-                var length = String.valueOf(model.getElementAt(i)).length();
+        var activePopup = dialog.robot().findActivePopupMenu();
 
-                if (length > longestLength) {
-                    longestIndex = i;
-                    longestLength = length;
-                }
-            }
+        if (activePopup == null) {
+            throw new IllegalStateException("The presets button showed no popup menu");
+        }
 
-            return longestIndex;
-        }));
+        var popup = new JPopupMenuFixture(dialog.robot(), activePopup);
+        var longest = Arrays.stream(popup.menuLabels())
+            .max(Comparator.comparingInt(String::length))
+            .orElseThrow();
+        popup.menuItemWithPath(longest).click();
 
-        combo.selectItem(selectedIndex);
+        var text = dialog.textBox(AnnotationDialog.TEXT_AREA).text();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> String.valueOf(target.getSelectedItem())));
+        if (text == null) {
+            throw new IllegalStateException("The annotation text area has no text");
+        }
+
+        return text;
     }
 
     /**

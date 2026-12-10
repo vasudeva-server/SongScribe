@@ -22,6 +22,7 @@ package songscribe.ui.renderer;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.util.List;
 
 import songscribe.layout.AnnotationContent;
 import songscribe.layout.AttributionContent;
@@ -29,6 +30,10 @@ import songscribe.layout.DecorationContent;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.TextItem;
 import songscribe.layout.TypesetItem;
+import songscribe.util.GraphicsState;
+
+import static songscribe.util.GraphicsState.Property.COLOR;
+import static songscribe.util.GraphicsState.Property.FONT;
 
 /**
  * The one place a {@link DecorationContent} is told apart from its siblings, so no renderer
@@ -51,9 +56,31 @@ final class DecorationContentRenderer {
             case MetronomeContent metronome ->
                 MetronomeRenderer.drawContent(g2, metronome, xSs, ySs, color);
             case AttributionContent attribution ->
-                AttributionRenderer.drawContent(g2, attribution, xSs, ySs, color);
+                drawLines(g2, attribution.lines(), xSs, ySs, color);
             case AnnotationContent annotation ->
-                AnnotationRenderer.drawContent(g2, annotation, xSs, ySs, color);
+                drawLines(g2, annotation.lines(), xSs, ySs, color);
+        }
+    }
+
+    /**
+     * Draws every line in {@code color}, then restores the color and font of {@code g2}.
+     *
+     * @param xSs the content's left edge
+     * @param ySs the content's top edge
+     */
+    static void drawLines(
+        Graphics2D g2,
+        List<TextItem> lines,
+        double xSs,
+        double ySs,
+        Color color) {
+
+        try (var _ = GraphicsState.save(g2, COLOR, FONT)) {
+            g2.setColor(color);
+
+            for (var line : lines) {
+                drawText(g2, line, xSs, ySs);
+            }
         }
     }
 

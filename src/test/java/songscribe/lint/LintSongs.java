@@ -27,6 +27,7 @@ import java.util.List;
 import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.Direction;
 import songscribe.dom.Key;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -40,7 +41,9 @@ import songscribe.dom.StaffElement;
  *
  * <ul>
  *   <li>a token followed by {@code @text} carries that text as its annotation, with each
- *       underscore standing for a space;</li>
+ *       underscore standing for a space and each {@value #TOKEN_LINE_BREAK} for a line break. An
+ *       annotation with a line break is placed below the staff, because one above it has a
+ *       single line;</li>
  *   <li>a token ends in one {@value #VIOLATION_MARK} for each violation a check is expected to
  *       report on it; the mark takes no part in the song (see {@link #markedPositions}).</li>
  * </ul>
@@ -54,6 +57,8 @@ final class LintSongs {
     private static final String ANNOTATION_SEPARATOR = "@";
 
     private static final String TOKEN_SPACE = "_";
+
+    private static final String TOKEN_LINE_BREAK = "/";
 
     private LintSongs() {
     }
@@ -209,7 +214,9 @@ final class LintSongs {
 
         if (separatorIndex >= 0) {
             var text = token.substring(separatorIndex + ANNOTATION_SEPARATOR.length()).replace(TOKEN_SPACE, " ");
-            element.putAttachment(new AnnotationAttachment(new Annotation(text)));
+            var placement = text.contains(TOKEN_LINE_BREAK) ? Direction.DOWN : Annotation.DEFAULT_PLACEMENT;
+            element.putAttachment(new AnnotationAttachment(
+                Annotation.of(text.replace(TOKEN_LINE_BREAK, "\n"), Annotation.DEFAULT_ALIGNMENT, placement)));
         }
 
         return element;

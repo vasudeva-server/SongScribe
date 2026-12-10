@@ -277,9 +277,15 @@ public final class LayoutResult {
         return Math.max(aboveMidlineSs(), LineSpacing.MIN_ABOVE_MIDLINE_SS);
     }
 
-    /** The floored counterpart of {@link #belowMidlineSs}; see {@link #paintAboveMidlineSs}. */
+    /**
+     * The floored counterpart of {@link #belowMidlineSs}; see {@link #paintAboveMidlineSs}. Under
+     * a below-staff annotation it also holds the {@link AnnotationSquiggle}, which the spacing
+     * leaves out.
+     */
     public double paintBelowMidlineSs() {
-        return Math.max(belowMidlineSs(), LineSpacing.MIN_BELOW_MIDLINE_SS);
+        var squiggleDepthSs = annotationDepthBelowLyricsSs > 0 ? AnnotationSquiggle.depthBelowBaselineSs() : 0;
+
+        return Math.max(belowMidlineSs() + squiggleDepthSs, LineSpacing.MIN_BELOW_MIDLINE_SS);
     }
 
     /** The height its bounds need for nothing it draws to be clipped; use this for sizing, not {@link #lineHeightSs}. */
