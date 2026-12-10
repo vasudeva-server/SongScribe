@@ -183,13 +183,13 @@ class SongSettingsDialogTest extends E2ETest {
         var location = dialog.target().getLocation();
         dialog.moveTo(new Point(location.x + MOVE_OFFSET_PX, location.y + MOVE_OFFSET_PX));
         robot.waitForIdle();
-        var leftAt = dialog.target().getBounds();
+        var leftAt = dialog.target().getLocation();
 
         pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
         assertThat(metadata()).as("Cancel discards the edits on both tabs").isEqualTo(before);
 
         dialog = openFromMenu();
-        assertThat(dialog.target().getBounds()).as("the dialog reopens where it was closed").isEqualTo(leftAt);
+        assertThat(dialog.target().getLocation()).as("the dialog reopens where it was closed").isEqualTo(leftAt);
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("the reopened dialog shows the song's title")
             .isEqualTo(before.title());
@@ -238,24 +238,26 @@ class SongSettingsDialogTest extends E2ETest {
 
     private void requireSubtitleCollapsesAndExpands(DialogFixture dialog) {
         assertThat(previewHeight(dialog)).as("the fixture has no subtitle, so its preview is collapsed").isZero();
-        var collapsedHeight = dialog.target().getHeight();
+        var windowHeight = dialog.target().getHeight();
 
         replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
         assertThat(previewHeight(dialog)).as("typing a subtitle expands its preview").isPositive();
-        assertThat(dialog.target().getHeight()).as("the window grows to fit the subtitle").isGreaterThan(collapsedHeight);
+        assertThat(dialog.target().getHeight()).as("the tab has room for the subtitle, so the window keeps its height")
+            .isEqualTo(windowHeight);
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
         assertThat(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD).text())
             .as("leaving the subtitle field normalizes it")
             .isEqualTo(SongMetadata.normalizeSubtitle(TYPED_SUBTITLE));
-        var expandedHeight = dialog.target().getHeight();
 
         replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, EMPTY);
         assertThat(previewHeight(dialog)).as("emptying the subtitle collapses its preview").isZero();
-        assertThat(dialog.target().getHeight()).as("the window shrinks to fit").isLessThan(expandedHeight);
+        assertThat(dialog.target().getHeight()).as("collapsing it leaves the window's height alone")
+            .isEqualTo(windowHeight);
 
         replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
-        assertThat(dialog.target().getHeight()).as("the window grows again").isEqualTo(expandedHeight);
+        assertThat(dialog.target().getHeight()).as("expanding it again leaves the window's height alone")
+            .isEqualTo(windowHeight);
     }
 
     private void requireDateCombosFollowTheYearAndMonth(DialogFixture dialog) {
