@@ -82,9 +82,6 @@ public class NoteAttachedStacker {
     private static final AlignedSide FERMATA_SIDE = new AlignedSide(Direction.UP,
         FERMATA_PADDING_SS, scriptStaffPaddingSs(FERMATA_PADDING_SS), FERMATA_HORIZON_PADDING_SS);
 
-    // LilyPond define-grobs.scm DynamicLineSpanner staff-padding
-    public static final double DYNAMIC_STAFF_PADDING_SS = 0.10;
-
     // LilyPond define-grobs.scm DynamicLineSpanner padding
     public static final double DYNAMIC_PADDING_SS = 0.60;
 

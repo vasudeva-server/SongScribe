@@ -78,10 +78,12 @@ public class StructuralStacker {
      */
     public static final double DYNAMIC_TEXT_BASELINE_OFFSET_SS = 0.6;
 
-    // A text dynamic sits above the staff with DynamicLineSpanner's padding and staff-padding, and
-    // looks for supports as far as the structural horizontal margin.
+    // A text dynamic keeps one gap from whatever lies beneath it, notehead or staff line, so its
+    // staff padding is its padding. LilyPond's smaller DynamicLineSpanner staff-padding would seat
+    // a dynamic over a note inside the staff closer than one over a note above it. It looks for
+    // supports as far as the structural horizontal margin.
     private static final AlignedSide DYNAMIC_SIDE = new AlignedSide(Direction.UP,
-        NoteAttachedStacker.DYNAMIC_PADDING_SS, NoteAttachedStacker.DYNAMIC_STAFF_PADDING_SS,
+        NoteAttachedStacker.DYNAMIC_PADDING_SS, NoteAttachedStacker.DYNAMIC_PADDING_SS,
         StackingUtils.STRUCTURAL_HORIZONTAL_MARGIN_SS);
 
     private final StackingContext context;
