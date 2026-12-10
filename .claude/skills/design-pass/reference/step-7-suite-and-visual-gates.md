@@ -1,8 +1,8 @@
 ## Step 7: The suite gate and the visual gate
 
-Every snapshot in steps 2 through 6 builds and runs the classes it touched, or
-that state is unverified. This step is the **full-suite gate**, and it is two
-runs in a fixed order.
+Every commit and snapshot in steps 2 through 6 builds and runs the classes it
+touched, or that state is unverified. This step is the **full-suite gate**, and
+it is two runs in a fixed order.
 
 **First run the target's own classes yourself**:
 `./scripts/test.sh <the target's test classes>`, which builds both trees
@@ -39,6 +39,6 @@ a person cannot act on without reading the diff is not on the list.
 their permission. If the pass reached nothing a person can see, say so plainly
 instead of emitting a checklist of things it cannot have broken.
 
-**Snapshot after each gate**, and mark 7a and 7b separately. The visual gate can
+**Commit after each gate**, and mark 7a and 7b separately. The visual gate can
 sit open for a long time — it needs a person at the application — so a resume has
 to be able to see that the suite is through and the eyes are not.

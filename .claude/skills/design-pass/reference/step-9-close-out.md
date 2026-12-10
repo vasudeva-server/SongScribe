@@ -25,8 +25,7 @@ entire** — the record and every findings document go together, they are workin
 memory on the same terms, and everything in them that outlives the pass has just
 been harvested. Any execution plan a step took goes with them, from wherever
 `/make-plan` put it. The row, the findings and the deletion are one
-change, and they land in the tree beside the pass's own work for the user to
-commit.
+change, and step 9's commit holds them.
 
 **A row you split rewrites itself here.** Where step 1 read an *(undecomposed)*
 directory and named the systems it holds, replace that single row with one row

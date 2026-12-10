@@ -12,10 +12,11 @@ disable-model-invocation: true
 
 Take one target from *whatever it is now* to *illegal states unrepresentable,
 Javadoc only where the code cannot say it, tests only where the design cannot
-enforce the promise*. One stash snapshot per step, resumable across context clears.
+enforce the promise*. Committed step by step, resumable across context clears.
 
-**A pass never commits.** It leaves its work in the tree and snapshots each step
-to the stash. Committing is the user's, whenever they choose.
+**A pass commits at the end of every step from 2 through 9**, on the pass's
+branch. Inside a step, it snapshots to the stash. *Things that stay true
+throughout* states both rules.
 
 **Three steps are reviewed before they are executed**: class design (step 2),
 unrepresentable states and placement (step 3), and close out (step 9). Each
@@ -132,7 +133,7 @@ Then:
   unanswered. Rounds are cheap; a misread comment is what this whole gate
   exists to prevent.
 - **Write the decision into every item, then execute the step**, and
-  snapshot. When the gate opens, each item of *What needs deciding* gets one
+  commit. When the gate opens, each item of *What needs deciding* gets one
   line at its head, **Decision:**, that states the structure the review
   settled — the item as approved, as the user changed it, or refused. A
   decision reached in the terminal is in no file until this line holds it, and
@@ -149,7 +150,7 @@ step 9 deletes them with it.
 next step from the files alone.** Nothing the next step acts on lives only in
 the conversation. It is in one of four places:
 
-- **the tree**, snapshotted;
+- **the tree**, committed — or, at the end of step 1, snapshotted;
 - **a findings document**, with a **Decision:** line on every item;
 - **the record** — the step's row marked ✅, *Findings raised* tagged
   `**→ Step N.**` for each fact a later step acts on, *Domain promises decided*,
@@ -184,7 +185,8 @@ session can too. The prompt gives:
 - *"Read `.claude/rules/ide.md` and follow it for all Java exploration and
   refactoring."*, with Serena's `jet_brains_*` tools named explicitly;
 - the snapshot command, and that the agent never commits, never stages outside
-  the snapshot command, and never opens a review;
+  the snapshot command, and never opens a review — the main session commits
+  the step after its check;
 - that a question for the user is not asked: it goes to the record —
   *Domain promises decided* for a promise about music, *Findings raised* for
   anything else — and into the agent's report;
@@ -194,13 +196,20 @@ session can too. The prompt gives:
   not in the named places.
 
 **When the agent returns, check its work before you start the next one.** Its
-report is a claim, not proof. Confirm that the snapshot exists, that the
-record's row and lists hold what the report says, and that the diff since the
-last snapshot is the step's work and nothing else. Relay to the user what the
+report is a claim, not proof. Confirm that the record's row and lists hold what
+the report says, and that the diff since the last commit — `git status` and
+`git diff HEAD` — is the step's work and nothing else. Relay to the user what the
 step itself says the user must hear — the coverage step's reasons for a region
 it left alone, for example. A fault you find is fixed by sending the same agent
 the correction with `SendMessage`, so the fix is made with the step's own
-context.
+context. When the check finds nothing left to fix, commit the step.
+
+### The stop before step 7
+
+**When step 6 is committed, stop.** Do not start step 7a. The user may want to
+continue in a new session, and steps 7 through 9 wait on the user. Tell the user
+that step 6 is committed, and that `/design-pass <pass>` resumes at step 7a in
+this session or a new one. Continue in this session only when the user says so.
 
 ### Doctrine — read before step 2, do not paraphrase
 
@@ -294,11 +303,20 @@ See [reference/step-9-close-out.md](reference/step-9-close-out.md).
   widened field, no relaxed visibility, no reflection.
 - **Serena's `jet_brains_*` tools for all Java exploration and refactoring**, per
   `.claude/rules/ide.md`.
-- **Never commit.** The pass leaves everything in the working tree; when to
-  commit, and in what shape, is the user's. Do not stage, do not amend, and do
-  not invoke `/commit`.
-- **Snapshot per step**, each with the record's status change. One Bash call,
-  which leaves the working tree untouched:
+- **Commit at the end of every step from 2 through 9**, with the record's
+  status change in the same commit. Invoke `/commit`, and name the pass and the
+  step in its instructions. The commit takes every file the step changed, the
+  pass's documents under `plans/design-pass-<pass>/` included. A gated step
+  commits once, when its work after the gate is done — never at the gate, where
+  it has changed only its findings document. Steps 0 and 1 do not commit:
+  step 2's commit takes the record, the register lines step 0 claimed, and the
+  findings document of step 1. Step 7 commits after each gate, and step 8
+  after each round of fixes; a gate or a review round that needs no fix
+  commits the record's status change alone. Never amend, and never push.
+- **Snapshot inside a step**: at the end of step 1, at the end of each phase of
+  a step's plan, after each change or coherent group in steps 3 through 5, and
+  at the end of a delegated agent's work. One Bash call, which leaves the
+  working tree untouched:
 
   ```bash
   git add -A && git stash store -m "design pass <pass>: step N" "$(git stash create)"
@@ -308,7 +326,8 @@ See [reference/step-9-close-out.md](reference/step-9-close-out.md).
   files only, so an untracked new file is otherwise lost. **Never snapshot with
   `git stash push`**, which empties the tree first. Restore with `git stash
   apply <sha>`, never `pop`: the stash stack is shared with every worktree and
-  another session may be using it. An unsnapshotted step is a lost step.
+  another session may be using it. Work past the last commit with no snapshot
+  is lost work.
 - **Steps decompose; the record links where.** A step whose approved work spans
   more than one sitting gets an execution plan in `plans/` via
   `/make-plan`, and the record's row for that step links it. Step 3 over a

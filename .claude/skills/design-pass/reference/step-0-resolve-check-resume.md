@@ -79,38 +79,27 @@ to be translated into a filename to be found again.
    An item you conclude this pass should not act on goes **back** to the register
    with what you learned, retagged to whatever will actually reach the code. It is
    never dropped, and whether to act is the user's call, not yours.
-3. **Confirm the tree holds nothing that is not the pass's.** The pass leaves
-   its own work uncommitted, so anything else in the tree becomes
-   indistinguishable from it; stop and say so.
+3. **Confirm the tree holds nothing that is not the pass's.** Between its
+   commits, the pass's work is uncommitted, so anything else in the tree
+   becomes indistinguishable from it; stop and say so.
 
    - **A new record** needs a clean tree: `git status`.
-   - **A resume** goes on when `git status` is clean, because then the user
-     committed everything the pass left. Otherwise every uncommitted file must
-     match the pass's last snapshot. Find the snapshot with
-     `git stash list --format='%H %gs' | grep 'design pass <pass>:'`, the first
-     line, and run `git diff <sha> -- <each file git status lists>`. A
-     difference is either the pass's own work past that snapshot or someone
-     else's, and only the user can say which.
+   - **A resume** goes on when `git status` is clean, because then the pass's
+     last commit holds all its work. Otherwise every uncommitted file must
+     match the pass's last snapshot taken on top of `HEAD`. Find it with
+     `git stash list --format='%H %P %gs' | grep 'design pass <pass>:'`: the
+     first line whose first parent is `git rev-parse HEAD`. Run
+     `git diff <sha> -- <each file git status lists>`. A difference is either
+     the pass's own work past that snapshot or someone else's, and only the
+     user can say which. With no such snapshot, nothing explains the
+     uncommitted files, and only the user can say whose they are.
 4. **Verify the branch, and stop if it is a base branch.** A pass runs on its
    own branch, off `develop`. If `git rev-parse --abbrev-ref HEAD` says
    `develop` or `main`, **say so and stop** — do not offer to branch, and do not
-   proceed while waiting for an answer. A pass leaves a large uncommitted tree,
-   and on a base branch that tree is in everyone's way and cannot be set aside
-   without taking the branch with it.
-5. **Write the target into the record's *Target*, and capture the baseline
-   into its *Before* column**, before touching anything. Skip this on a resume.
-   *Target* lists every resolved production and test path, because a new
-   session and every delegated agent read the target from there. `MAIN` and
-   `TEST` are the two paths from the table, so the same commands serve a whole
-   package and a handful of named types alike:
-
-   ```bash
-   MAIN=(<resolved production paths>)   # files, a directory, or a mix
-   TEST=(<resolved test paths>)
-   git rev-parse --short HEAD           # the commit the pass starts from
-   find "${MAIN[@]}" -name '*.java' | xargs cat | wc -l
-   find "${TEST[@]}" -name '*.java' | xargs cat | wc -l
-   ```
-
-   Then `./scripts/test.sh <the target's test classes>` and record the **passing
-   count**, not the number of `@Test` methods.
+   proceed while waiting for an answer. A pass commits at every step, and on a
+   base branch those commits land in the history every other branch builds
+   on.
+5. **Write the target into the record's *Target*** before touching anything.
+   Skip this on a resume. *Target* lists every resolved production and test
+   path, because a new session and every delegated agent read the target from
+   there.

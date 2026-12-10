@@ -29,7 +29,7 @@ reading, which is the reading the review exists to check. A finding that lands
 outside the target is still a finding, on the terms in *Things that stay true
 throughout*.
 
-**Snapshot after the fixes, and ask for the review again.** A round that changed
+**Commit the fixes, and ask for the review again.** A round that changed
 code has not been reviewed. Rounds are cheap against a pass that has just
 restructured a subsystem.
 
