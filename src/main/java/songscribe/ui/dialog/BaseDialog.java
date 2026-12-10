@@ -19,6 +19,7 @@
  */
 package songscribe.ui.dialog;
 
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -30,6 +31,10 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
@@ -142,6 +147,8 @@ public abstract class BaseDialog implements Disposable {
 
     private boolean disposed = false;
 
+    private final RepackHold repackHold = new RepackHold();
+
     @SuppressWarnings("NullAway.Init")
     private JDialog dialog;
 
@@ -189,6 +196,7 @@ public abstract class BaseDialog implements Disposable {
 
         disposed = true;
         bindings.dispose();
+        Toolkit.getDefaultToolkit().removeAWTEventListener(repackHold);
     }
 
     protected BaseDialog(MainFrame mainFrame, String title) {
@@ -655,6 +663,7 @@ public abstract class BaseDialog implements Disposable {
             incrementVisibleDialogCount();
 
             requestFocusLater(initialFocus);
+            Toolkit.getDefaultToolkit().addAWTEventListener(repackHold, AWTEvent.MOUSE_EVENT_MASK);
 
             try {
                 dialog.setVisible(true);
@@ -763,11 +772,14 @@ public abstract class BaseDialog implements Disposable {
     /**
      * For a tab whose content changes height at runtime, which the size pinned at show time
      * would otherwise starve.
+     *
+     * <p>While a mouse button is down, the repack waits until the release has been delivered, so
+     * a press still ends in a click on the control it started on.
      */
     protected void repackToContent() {
         // Null until the first show: content-population code (document listeners on a
         // tab's fields, say) can run before the dialog is ever constructed.
-        if (!isShowing()) {
+        if (!isShowing() || repackHold.holds()) {
             return;
         }
 
@@ -818,6 +830,52 @@ public abstract class BaseDialog implements Disposable {
             // reference no instance fields; the static lookup is safe.
             super.updateUI();
             setBackground(UIManager.getColor("TabbedPane.background"));
+        }
+    }
+
+    /**
+     * Holds a repack while a mouse button is down. A repack moves the controls, so
+     * one that runs between a press and its release puts the release off the pressed control, and
+     * Swing then reports no click. A text field that commits on focus loss repacks on exactly that
+     * press, when the press is on Cancel or OK.
+     */
+    private final class RepackHold implements AWTEventListener {
+
+        private static final int ANY_BUTTON_DOWN =
+            InputEvent.BUTTON1_DOWN_MASK | InputEvent.BUTTON2_DOWN_MASK | InputEvent.BUTTON3_DOWN_MASK;
+
+        private boolean buttonDown = false;
+        private boolean repackWaiting = false;
+
+        /**
+         * @return whether the repack must wait; when it must, it runs once the release has been
+         *     delivered
+         */
+        boolean holds() {
+            if (buttonDown) {
+                repackWaiting = true;
+            }
+
+            return buttonDown;
+        }
+
+        @Override
+        public void eventDispatched(AWTEvent event) {
+            if (!(event instanceof MouseEvent mouseEvent)) {
+                return;
+            }
+
+            // Read from every window's events, not only this dialog's: a press on a combo box
+            // opens a popup window, and the release then goes to that window.
+            buttonDown = (mouseEvent.getModifiersEx() & ANY_BUTTON_DOWN) != 0;
+
+            if (!buttonDown && repackWaiting) {
+                repackWaiting = false;
+
+                // A listener sees the release before the pressed control does, so the repack is
+                // queued behind the click the release completes.
+                SwingUtilities.invokeLater(BaseDialog.this::repackToContent);
+            }
         }
     }
 
