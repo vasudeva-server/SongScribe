@@ -213,21 +213,6 @@ the reason for it is still in hand.
   singleton with no singleton to own it. Make it instance state of one owned
   instance, per `guides/conventions/singletons.md`, or move it to the owner the
   overlay finding above names, so a discarded view takes its hover state with it.
-- **→ Pass 26, then Pass 23.** `PreferencesDialog`'s instrument cache
-  (`ensureInstrumentsLoaded`, `getInstrumentStrings`, `getInstrumentPrograms`,
-  `resetInstrumentsForTesting`) is the open synthesizer's state, living on a
-  dialog instead of on `MidiController` — move it there as `getInstruments():
-  List<Instrument>` over `record Instrument(String name, int program)`,
-  populated when the synthesizer opens and cleared when it closes;
-  `PreferencesDialog` becomes the caller. `programToIndex`'s `0` fallback for
-  an unrecognized program is an arbitrary default that is also a legitimate
-  index — a guard, not a value — worth fixing in the same move.
-  `MidiController.failForTesting` and the `openMidi()` branch reading it are
-  deleted; `MidiController.synthesizer` (`public static volatile`) is over-visible
-  on the same class — written only inside `MidiController` and read by
-  `PreferencesDialog.ensureInstrumentsLoaded`, which this pass retires anyway.
-  `PreferencesDialog.resetInstrumentsForTesting` is deleted, but the cache it
-  reset is untouched and still lives on the dialog.
 - **→ Pass 18.** `NoteGeometry.getLedgerLineBaseExtentSs` and `getLedgerLineExtentSs`
   (L639, L649) have no caller in either tree; only a Javadoc `{@link}` at L811
   names them. Dead.
