@@ -1,12 +1,17 @@
-## Step 8: The suite gate and the visual gate
+## Step 7: The suite gate and the visual gate
 
-Every snapshot in steps 2 through 7 builds and runs the classes it touched, or
-that state is unverified. This step is the **full-suite gate**: run
+Every snapshot in steps 2 through 6 builds and runs the classes it touched, or
+that state is unverified. This step is the **full-suite gate**, and it is two
+runs in a fixed order.
+
+**First run the target's own classes yourself**:
 `./scripts/test.sh <the target's test classes>`, which builds both trees
-itself. A contract or type change here can break a caller in another package,
-which is what the whole suite is for — and the whole suite is not yours to start.
+itself. Fix every failure before you go on, so the user's run is not spent on
+a failure the target's own tests already show.
 
-**Ask the user to run it, and wait.** The whole suite is the user's to start.
+**Then ask the user to run the whole suite, and wait.** A contract or type
+change here can break a caller in another package, which is what the whole
+suite is for — and the whole suite is the user's to start.
 State that the pass is at its gate, name what changed and which packages the
 change can reach, and let the user decide when to spend the run. Never attempt
 the suite yourself, in any form — not by naming many classes at once, not
@@ -34,6 +39,6 @@ a person cannot act on without reading the diff is not on the list.
 their permission. If the pass reached nothing a person can see, say so plainly
 instead of emitting a checklist of things it cannot have broken.
 
-**Snapshot after each gate**, and mark 8a and 8b separately. The visual gate can
+**Snapshot after each gate**, and mark 7a and 7b separately. The visual gate can
 sit open for a long time — it needs a person at the application — so a resume has
 to be able to see that the suite is through and the eyes are not.

@@ -1,16 +1,21 @@
-# Classifying a Contract, and the Confirmation Checkpoint
+# Classifying a Contract, and the Domain-Promise List
 
 The contracts step writes every clause that `guides/conventions/contracts.md` allows
 and the target needs, and every full contract a caller relies on. Most can be
-written straight through; some may not be decided alone. This file is how to tell them
-apart and what to do with the second kind.
+written straight through; some are judgments the pass makes and the adversarial
+review must see. This file is how to tell them apart and what to do with the
+second kind.
 
-The rule this implements is `~/.claude/rules/development.md`:
+The rule this implements is *Writing order* in `guides/conventions/contracts.md`:
 
-> Where a promise is a judgment about the domain rather than a mechanical fact,
-> it is proposed and confirmed with whoever owns that domain, never decided
-> unilaterally. A confident, plausible, wrong contract is worse than no contract,
-> because everything downstream is then tested against it.
+> For a clause of type 5 or a full contract that encodes a judgment about music —
+> tuplets, beaming, ties, melisma placement, key changes — propose the promise
+> and get it confirmed before you write it. A confident, plausible, wrong promise
+> is worse than none, because everything downstream derives from it.
+
+That section makes a design pass the exception: the Javadoc you write is the
+proposal, and the adversarial review is the confirmation. A domain promise that never reaches the list below
+is therefore one that nobody confirms.
 
 ---
 
@@ -54,7 +59,7 @@ which is the failure mode, not the shortcut.
 
 ---
 
-## Domain — propose it, do not decide it
+## Domain — decide it, and list it for the review
 
 The promise encodes a music-notation judgment. Typical territory:
 
@@ -78,16 +83,16 @@ downstream is tested against, and the tests will agree with it.
 
 ---
 
-## The checkpoint
+## The list
 
-Batch the package's domain contracts **one checkpoint per class**, presented
-after that class's mechanical contracts are written. Do not interleave them with
-other work and do not carry them to the end of the package — a checkpoint at the
-end is a checkpoint nobody can act on.
+Write each domain promise into the Javadoc as your best reading, and in the same
+edit add it to the record's *Domain promises decided*, grouped by class. The
+contracts step has no review of its own, so that list is what the adversarial
+review reads to find every promise nobody confirmed. A domain promise that is in
+the Javadoc and not on the list is a guess the reviewer cannot tell from a fact.
 
-Present each proposed promise as four lines, in plain English rather than
-Javadoc. Javadoc at this stage reads as already-decided, which is the thing being
-avoided.
+State each entry as four lines, in plain English rather than Javadoc, so the
+reviewer judges the promise and not its wording.
 
 ```
 `Line.deleteElement(StaffElement)`
@@ -119,10 +124,11 @@ The four parts and why each is there:
    came from reading the method body rather than from the domain. That is not
    disqualifying, and hiding it is.
 
-Then ask, per class, for accept / correct / reject on each. Write the accepted
-form; where one is corrected, write what the reviewer said rather than a
-paraphrase of it.
+At the adversarial review the user accepts, corrects or rejects each entry.
+Where one is corrected, write what the reviewer said rather than a paraphrase of
+it, then amend every test that derived from the old form.
 
-**A rejected proposal is a finding, not a dead end.** If the promise cannot be
-stated, the API is probably wrong — surface that rather than writing a weaker
-contract to have something to write.
+**A promise you cannot state is a finding, not a dead end**, and so is one the
+review rejects. The API is probably wrong — surface that in the record's
+*Findings raised* rather than writing a weaker contract to have something to
+write.

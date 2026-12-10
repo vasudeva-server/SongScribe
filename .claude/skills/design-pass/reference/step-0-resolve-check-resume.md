@@ -39,7 +39,7 @@ names a whole package, each list is that one directory.
 
 A row marked *(undecomposed)* is a directory nobody has read yet. **Split it on
 the read**, never before: step 1 names the systems the directory actually holds,
-you take one of them, and step 12 rewrites the register's single row into those
+you take one of them, and step 9 rewrites the register's single row into those
 systems. Splitting from a directory listing predicts boundaries instead of
 finding them, which is the error the register exists to avoid.
 
@@ -61,8 +61,12 @@ to be translated into a filename to be found again.
    **Otherwise resume inside the step, not at the top of it.** A step's row
    carries a *Plan* link once the step has one (see *Steps decompose; the record links
    where*). Open that plan and take the first phase its dashboard does not mark
-   ✅. Restarting a step whose first three phases are already done redoes work
-   the tree already holds, and the redo is invisible until it conflicts.
+   ✅; with no plan, the row's *Notes* states where the step stands. Restarting
+   a step whose first three phases are already done redoes work the tree
+   already holds, and the redo is invisible until it conflicts.
+
+   **A delegated step resumes in a fresh agent** (see *Delegated steps*), and
+   the prompt names where the step stands.
 2. **Claim what the register holds for this pass.** Open
    `plans/design-pass-register.md` and read *Carry-forward findings*. Every item
    tagged for this pass **is this pass's work**, established by an earlier pass
@@ -75,18 +79,30 @@ to be translated into a filename to be found again.
    An item you conclude this pass should not act on goes **back** to the register
    with what you learned, retagged to whatever will actually reach the code. It is
    never dropped, and whether to act is the user's call, not yours.
-3. **Confirm the tree is clean.** `git status`. The pass leaves its own work
-   uncommitted, so anything already in the tree becomes indistinguishable from
-   it; stop and say so.
+3. **Confirm the tree holds nothing that is not the pass's.** The pass leaves
+   its own work uncommitted, so anything else in the tree becomes
+   indistinguishable from it; stop and say so.
+
+   - **A new record** needs a clean tree: `git status`.
+   - **A resume** goes on when `git status` is clean, because then the user
+     committed everything the pass left. Otherwise every uncommitted file must
+     match the pass's last snapshot. Find the snapshot with
+     `git stash list --format='%H %gs' | grep 'design pass <pass>:'`, the first
+     line, and run `git diff <sha> -- <each file git status lists>`. A
+     difference is either the pass's own work past that snapshot or someone
+     else's, and only the user can say which.
 4. **Verify the branch, and stop if it is a base branch.** A pass runs on its
    own branch, off `develop`. If `git rev-parse --abbrev-ref HEAD` says
    `develop` or `main`, **say so and stop** — do not offer to branch, and do not
    proceed while waiting for an answer. A pass leaves a large uncommitted tree,
    and on a base branch that tree is in everyone's way and cannot be set aside
    without taking the branch with it.
-5. **Capture the baseline into the record's *Before* column**, before touching
-   anything. `MAIN` and `TEST` are the two paths from the table, so the same
-   commands serve a whole package and a handful of named types alike:
+5. **Write the target into the record's *Target*, and capture the baseline
+   into its *Before* column**, before touching anything. Skip this on a resume.
+   *Target* lists every resolved production and test path, because a new
+   session and every delegated agent read the target from there. `MAIN` and
+   `TEST` are the two paths from the table, so the same commands serve a whole
+   package and a handful of named types alike:
 
    ```bash
    MAIN=(<resolved production paths>)   # files, a directory, or a mix

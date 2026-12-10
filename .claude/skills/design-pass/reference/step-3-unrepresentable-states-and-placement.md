@@ -1,0 +1,66 @@
+## Step 3: Make illegal states unrepresentable, and place every operation
+
+**Inline. Before any contract is written**, because every invariant a type
+carries is a contract clause that never has to be written and a test that never
+has to exist.
+
+The step asks two questions of the type set step 2 settled — what each type can
+carry, and which type owns each operation — and both go to one review, because
+both are answered from the same type set and an operation is often placed on a
+type the first question introduces.
+
+### What a type can carry
+
+From step 1's inventory, in this order:
+
+1. **Closed enums** where the domain is a known finite set currently guarded by a
+   validating constructor.
+2. **Wrapper types** for interchangeable primitives a call site could transpose.
+3. **Enums** replacing mode-selecting booleans and bare ints.
+4. **Boundary conversions** — a file, network or UI edge that validates and then
+   passes a raw value inward converts instead, so no layer below can hold an
+   unproven one.
+5. **Constructor validation** only where a closed type is not possible.
+
+### Which type owns each operation
+
+Domain-defined operations move onto the type that owns them — statable without
+naming any caller, named as a verb on its arguments. A `*Utils` or `*Helper`
+static bag in the target is a finding: its contents are redistributed to the
+types owning the invariants, and anything left that names no owner **goes back
+to step 2** — a concept with no type is a class-design decision, not something
+this step can place, so it is an item in *What needs deciding*, asking which
+type the concept wants, rather than a move you invent an owner for.
+
+### The findings document
+
+Each type change and each move is a design change, so every one of them goes
+into `plans/design-pass-<pass>/findings-3.md` **as a separately decidable item**.
+A type change states file and line, the correct structure concretely, and the
+recommendation. A move states what moves, to which type, and the invariant that
+type owns which makes it the owner. Whether to do each is the user's call, and a
+proposal bundled so that one no takes the rest with it has removed that call.
+
+**A move onto a type that this document itself proposes names that item.** The
+move is then decidable only together with the type, and the item says where the
+operation goes if the type is refused. A move with no such answer is the
+ownerless case above.
+
+**The document leads with two counts.** How many guards the proposal retires —
+`@Nullable` among them — and how many types it introduces to carry an invariant
+the code currently checks at runtime. That pair is the yield the user is deciding
+on: every guard retired is a runtime check the compiler now makes instead, and a
+proposal that introduces types without retiring guards has added structure
+without moving anything. Both come from step 1's inventory of `@Nullable`s and
+guards, and both stand before the per-change detail.
+
+**Then the review gate: open, review, resolve.** Nothing is created and nothing
+moves before it. Only what survives it is built, **types first, then moves** —
+and then the guards the types retired are deleted, with the tests that were
+pinned to them.
+
+**This is the last review until the adversarial review of step 8.** Steps 4
+through 7 decide and execute on their own, so a type or placement question left
+open here is not asked again before the whole tree is reviewed.
+
+**Snapshot per change or per coherent group.**

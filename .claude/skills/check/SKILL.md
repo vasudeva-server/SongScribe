@@ -196,7 +196,7 @@ yourself while fixing.
 
 Coverage and mutation testing do not run as part of this skill. That is a
 statement about *this skill*, not a ranking of the two tools — coverage is a
-required closing step of a design pass (`/design-pass`, step 9),
+required step of a design pass (`/design-pass`, step 6),
 where the whole package's contracts have just been written and a claim of
 completeness can be checked against what actually ran. A review of a diff is not
 that situation: there is no finished body of contracts to check the claim against,

@@ -1,8 +1,17 @@
-## Step 5: Write the contracts
+## Step 4: Write the contracts
 
-**Inline. Never delegated.** A subagent guessing at a music-notation promise
-produces confident, plausible, wrong Javadoc — worse than none, because
-everything downstream then tests against it.
+**Runs in one fresh agent**, as *Delegated steps* in `SKILL.md` states. A
+promise about music that the agent guessed reads exactly like one it knew, and
+everything downstream then tests against it. *Domain promises decided* is what
+tells the two apart, so the agent lists every such promise there without
+exception.
+
+**No review gate and no findings document.** The step decides and writes, and
+the adversarial review of step 8 reads the result. That puts the whole weight on
+the rules: **read `guides/conventions/contracts.md` in full, carefully, before
+the first Javadoc line, and hold every clause to it scrupulously.** No reviewer
+stands between a clause that breaks a rule there and the tests step 5 derives
+from it.
 
 **A Javadoc states only what the code cannot say.** `guides/conventions/contracts.md`
 lists the five clause types. A method with none of them has no Javadoc. A full
@@ -12,15 +21,11 @@ three kinds in *The testing floor*.
 **Read each method's production callers before its tests**, with
 `jet_brains_find_referencing_symbols`. A clause comes from what a caller relies
 on, never from what a test asserts or what the body does. A test case that no
-caller needs goes to the record's *Findings raised* for step 6, and is never a
+caller needs goes to the record's *Findings raised* for step 5, and is never a
 reason to add a clause. If you can name the test case a clause serves but not the
 caller that relies on it, the clause is not part of the contract.
 
-`plans/design-pass-<pass>/findings-5.md` is **a summary of the work, not a draft
-of it.** No Javadoc text goes in it; the Javadoc is written after the gate,
-against what the gate settled.
-
-**Three counts open it**, in methods:
+**Sort every method of the target before you write**, into three sets:
 
 - **write** — a clause of the five types, or a full contract that a caller
   relies on, is missing;
@@ -29,24 +34,17 @@ against what the gate settled.
 - **remove** — a Javadoc holds a clause that is none of the five types, or a
   full contract that no caller relies on.
 
-Then **one row per class**: its three counts, and a line on what the class
-promises that makes them come out that way. A class whose count is `0 / 0 / 0` is
-still a row — that it needs nothing is the finding.
+**A domain promise you cannot settle from the code is decided, and listed.**
+Classify each promise with `reference/classification.md`. Write a domain promise
+as your best reading, and add it to the record's *Domain promises decided* in the
+four-line form that file specifies, in the same edit as the Javadoc. A promise
+about notation you guessed at reads exactly like one you knew, and that list is
+the only thing that tells the reviewer of step 8 which is which. Nothing
+mechanical goes on it.
 
-Then *What needs deciding*, holding two kinds of item:
-
-- **Signature changes the rules below force** — a `record` replacing transposable
-  parameters, an enum replacing a mode-selecting `boolean`, a rename. These are
-  code changes, so they are proposed here and not performed.
-- **Every domain promise you cannot settle from the code**, in the checkpoint
-  form `reference/classification.md` specifies. Nothing mechanical is stated as a
-  question; a promise about notation you guessed at reads exactly like one you
-  knew, which is the whole reason these are asked.
-
-**Then the review gate: open, review, resolve.** No Javadoc is written and no
-signature changed before it. Then write, in this order: the method clauses and
-full contracts as the reviewer settled them, the class Javadoc — purpose,
-threading, lifecycle obligations, invariants several of its methods depend on —
+Then write, in this order: the method clauses and full contracts, the class
+Javadoc — purpose, threading, lifecycle obligations, invariants several of its
+methods depend on —
 then `package-info.java` for invariants spanning the classes. **A rule that
 no single type can enforce goes to `guides/subsystems/`;** if a guide already
 states it, the Javadoc does not restate it and does not name the guide.

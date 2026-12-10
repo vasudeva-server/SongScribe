@@ -17,9 +17,11 @@ enforce the promise*. One stash snapshot per step, resumable across context clea
 **A pass never commits.** It leaves its work in the tree and snapshots each step
 to the stash. Committing is the user's, whenever they choose.
 
-**A step that decides something is reviewed before it is executed.** It writes
-what it found to a findings document, opens it for review, and stops — see *The
-review gate*. The test triage of step 6 is the one exception.
+**Three steps are reviewed before they are executed**: class design (step 2),
+unrepresentable states and placement (step 3), and close out (step 9). Each
+writes what it found to a findings document, opens it for review, and stops —
+see *The review gate*. Steps 4 through 7 decide and execute with no review, and
+the adversarial review of step 8 reads everything they made.
 
 Paths in this file are relative to `.claude/skills/design-pass/`.
 
@@ -37,43 +39,49 @@ at the test step in volume means the earlier steps were skipped.**
 
 ### The review gate
 
-**A step that decides something writes its findings, opens them for review, and
-stops.** Step 6 is the one exception: it triages and writes tests with no review.
-Nothing in the tree changes until that review is complete and every
-question — the user's and yours — is resolved. A step that edits first and
+**A gated step — 2, 3 or 9 — writes its findings, opens them for review, and
+stops.** Nothing in the tree changes until that review is complete and every
+question — the user's and yours — is resolved. A gated step that edits first and
 reports afterwards has spent the decision the review exists to make.
+
+**Steps 4 through 7 have no gate.** The types and the placement they build on
+passed the gate of step 3, and what they decide past that — the contracts, the
+tests, the fixes to test-only surface — is reviewed whole at step 8. The one
+thing they record for that review is every domain promise the contracts step
+decided, in the record's *Domain promises decided*.
 
 **Unless the user says otherwise.** They can lift the gate — for a step, a class,
 a single change, or the rest of the pass — and that is theirs to give, never
 yours to assume or to infer from impatience. A lifting covers what they named and
 nothing adjacent, and it expires with the thing they named: permission to rename
 one method now is not permission to rename its siblings, and permission to skip
-step 4's gate says nothing about step 5's. Where you think a gate is not worth its
+step 2's gate says nothing about step 3's. Where you think a gate is not worth its
 cost, say so and let them lift it; do not decide it for them.
 
 The documents live in one directory per pass, `plans/design-pass-<pass>/`, where
 `<pass>` is the register row the pass took — the number with its suffix, so a
 split row `14b` gets `plans/design-pass-14b/`. Inside it, one file per step: a
 pass on row 3 writes `plans/design-pass-3/findings-1-2.md`, then
-`plans/design-pass-3/findings-5.md`, and so on. The record lives there too, as
+`plans/design-pass-3/findings-3.md`, and so on. The record lives there too, as
 `record.md`; step 0 creates the directory.
 
 **Steps 1 and 2 share one document**, because the inventory is what the
 class-design argument is made from and neither is reviewable without the other.
-Steps 3, 4, 5, 7 and 12 each have their own.
+Steps 3 and 9 each have their own.
 
-**Steps 6, 8, 9, 10 and 11 have no findings document.** Step 6 writes and
-deletes tests with no review gate. Steps 8, 9 and 10 run something and report
-what it says; there is nothing in them for a reviewer to decide. Step 11 is
-itself a review, and its marks come back on the code rather than on a document.
+**Steps 4 through 8 have no findings document.** Steps 4 and 5 write contracts
+and tests against the types step 3 settled. Steps 6 and 7 run something and
+report what it says. Step 8 is itself a review, and its marks come back on the
+code rather than on a document.
 
-**A findings document covers its own step's axis and nothing else.** Step 3 asks
-what types can carry; step 5 asks what the Javadoc must state; step 7 asks what
-surface exists only for tests. A finding that belongs to a later step's axis is
-recorded in the record's *Findings raised* and picked up by that step — never
-argued early, because the earlier step's answer changes what the later question
-even is. This is also why the gate is per step and not one document up front: the
-tree step 5 reads is the tree step 3 left.
+**A findings document covers its own step's axis and nothing else.** Step 2 asks
+what types exist; step 3 asks what they can carry and which of them owns each
+operation. A finding that belongs to a later step's axis — what the Javadoc must
+state, what surface exists only for tests — is recorded in the record's
+*Findings raised* and picked up by that step — never argued early, because the
+earlier step's answer changes what the later question even is. This is also why
+the gate is per step and not one document up front: the tree step 3 reads is the
+tree step 2 left.
 
 Each document states, for its step, two things and no more:
 
@@ -123,10 +131,76 @@ Then:
   nothing opens it at once. A mark you interpreted rather than asked about is
   unanswered. Rounds are cheap; a misread comment is what this whole gate
   exists to prevent.
-- **Then execute the step**, and snapshot.
+- **Write the decision into every item, then execute the step**, and
+  snapshot. When the gate opens, each item of *What needs deciding* gets one
+  line at its head, **Decision:**, that states the structure the review
+  settled — the item as approved, as the user changed it, or refused. A
+  decision reached in the terminal is in no file until this line holds it, and
+  a later step or a new session reads the document, not the conversation. This
+  is not a reply: it is written once, after the round, and the document is not
+  opened again.
 
 The findings documents are working memory on the same terms as the record, and
-step 12 deletes them with it.
+step 9 deletes them with it.
+
+### Every step leaves the pass resumable
+
+**When a step ends, a new session that runs `/design-pass <pass>` can start the
+next step from the files alone.** Nothing the next step acts on lives only in
+the conversation. It is in one of four places:
+
+- **the tree**, snapshotted;
+- **a findings document**, with a **Decision:** line on every item;
+- **the record** — the step's row marked ✅, *Findings raised* tagged
+  `**→ Step N.**` for each fact a later step acts on, *Domain promises decided*,
+  and a *Notes* entry for any other fact that a later step acts on and no other
+  file holds;
+- **a plan**, linked from the step's row, where the step has one.
+
+**A step that stops before it ends leaves its row 🔄** and states where it
+stands: the first phase its plan does not mark ✅, or, with no plan, a *Notes*
+entry that names what is done and what is left. A resume starts there.
+
+### Delegated steps
+
+**Steps 4, 5 and 6 each run in one fresh agent**, in that order, one at a time.
+Each step reads the tree the one before it left, so two of them never run
+together, and the next one starts only when the one before it has returned.
+Steps 7, 8 and 9 stay in the main session, because each one waits on the user.
+
+Start the agent with the `Agent` tool, `subagent_type: "general-purpose"`, never
+as a fork: what the step acts on is in the files that *Every step leaves the
+pass resumable* names, and an agent that works from them alone proves that a new
+session can too. The prompt gives:
+
+- the absolute working directory;
+- `plans/design-pass-<pass>/record.md`, whose *Target* holds every production
+  and test path, and the step's document under `reference/`, by its path from
+  the working directory;
+- the findings documents of steps 1 to 3, whose **Decision:** lines are the
+  design the step builds on;
+- the doctrine below, which the agent reads itself rather than receiving a
+  summary of;
+- *"Read `.claude/rules/ide.md` and follow it for all Java exploration and
+  refactoring."*, with Serena's `jet_brains_*` tools named explicitly;
+- the snapshot command, and that the agent never commits, never stages outside
+  the snapshot command, and never opens a review;
+- that a question for the user is not asked: it goes to the record —
+  *Domain promises decided* for a promise about music, *Findings raised* for
+  anything else — and into the agent's report;
+- that before it returns, the agent leaves the record as *Every step leaves the
+  pass resumable* states, and reports what it changed and what it recorded;
+- an instruction to report and stop, not to widen the search, when something is
+  not in the named places.
+
+**When the agent returns, check its work before you start the next one.** Its
+report is a claim, not proof. Confirm that the snapshot exists, that the
+record's row and lists hold what the report says, and that the diff since the
+last snapshot is the step's work and nothing else. Relay to the user what the
+step itself says the user must hear — the coverage step's reasons for a region
+it left alone, for example. A fault you find is fixed by sending the same agent
+the correction with `SendMessage`, so the fix is made with the step's own
+context.
 
 ### Doctrine — read before step 2, do not paraphrase
 
@@ -141,8 +215,9 @@ step 12 deletes them with it.
 - **`guides/conventions/testing-unit.md`** — parameterized case tables and the
   exhaustiveness assertion.
 - **`.claude/rules/java.md`** — Javadoc syntax and the signature rules.
-- **`reference/classification.md`** — which contracts you may decide and which
-  you must propose, and the checkpoint format.
+- **`reference/classification.md`** — which promises are mechanical and which
+  are domain judgments, and the form in which a domain promise is listed for
+  the adversarial review.
 - **`~/.claude/skills/roughdraft/SKILL.md`** — the review tool every gate runs
   through: how to open a document, that the command blocks until the user closes
   it, and the CriticMarkup both sides write in.
@@ -166,49 +241,37 @@ See [reference/step-1-inventory.md](reference/step-1-inventory.md).
 
 See [reference/step-2-class-design.md](reference/step-2-class-design.md).
 
-## Step 3: Make illegal states unrepresentable
+## Step 3: Make illegal states unrepresentable, and place every operation
 
-See [reference/step-3-unrepresentable-states.md](reference/step-3-unrepresentable-states.md).
+See [reference/step-3-unrepresentable-states-and-placement.md](reference/step-3-unrepresentable-states-and-placement.md).
 
-## Step 4: Extraction and placement
+## Step 4: Write the contracts
 
-See [reference/step-4-extraction-and-placement.md](reference/step-4-extraction-and-placement.md).
+See [reference/step-4-write-the-contracts.md](reference/step-4-write-the-contracts.md).
 
-## Step 5: Write the contracts
+## Step 5: Triage the tests, and fix test-only surface
 
-See [reference/step-5-write-the-contracts.md](reference/step-5-write-the-contracts.md).
+See [reference/step-5-tests-and-test-only-surface.md](reference/step-5-tests-and-test-only-surface.md).
 
-## Step 6: Triage the tests
+## Step 6: Coverage and mutation
 
-See [reference/step-6-triage-the-tests.md](reference/step-6-triage-the-tests.md).
+See [reference/step-6-coverage-and-mutation.md](reference/step-6-coverage-and-mutation.md).
 
-## Step 7: Fix test-only surface
+## Step 7: The suite gate and the visual gate
 
-See [reference/step-7-test-only-surface.md](reference/step-7-test-only-surface.md).
+See [reference/step-7-suite-and-visual-gates.md](reference/step-7-suite-and-visual-gates.md).
 
-## Step 8: The suite gate and the visual gate
+## Step 8: Adversarial review
 
-See [reference/step-8-suite-and-visual-gates.md](reference/step-8-suite-and-visual-gates.md).
+See [reference/step-8-adversarial-review.md](reference/step-8-adversarial-review.md).
 
-## Step 9: Coverage — once, scoped
+## Step 9: Close out
 
-See [reference/step-9-coverage.md](reference/step-9-coverage.md).
-
-## Step 10: Mutation — opportunistic
-
-See [reference/step-10-mutation.md](reference/step-10-mutation.md).
-
-## Step 11: Adversarial review
-
-See [reference/step-11-adversarial-review.md](reference/step-11-adversarial-review.md).
-
-## Step 12: Close out
-
-See [reference/step-12-close-out.md](reference/step-12-close-out.md).
+See [reference/step-9-close-out.md](reference/step-9-close-out.md).
 
 ## Things that stay true throughout
 
-- **No step changes anything ahead of its gate, unless the user says otherwise.**
+- **No gated step changes anything ahead of its gate, unless the user says otherwise.**
   Not a rename, not a Javadoc line, not a "while I'm here" fix in a neighbouring
   file. The gate is what makes the pass's decisions the user's, and a change made
   before it has already taken one. Only they lift it, on the terms in *The review
@@ -238,7 +301,7 @@ See [reference/step-12-close-out.md](reference/step-12-close-out.md).
   which leaves the working tree untouched:
 
   ```bash
-  git add -A && git stash store -m "design pass <target>: step N" "$(git stash create)"
+  git add -A && git stash store -m "design pass <pass>: step N" "$(git stash create)"
   ```
 
   `git add -A` is required — `stash create` snapshots the index and tracked
@@ -258,7 +321,7 @@ See [reference/step-12-close-out.md](reference/step-12-close-out.md).
   a plan that re-argues a decision drifts from the findings document, and a
   record that copies a decision or tracks progress drifts from both.
 
-  **The plan is deleted with the record at step 12.** It is working memory on the
+  **The plan is deleted with the record at step 9.** It is working memory on the
   same terms, and `plans/design-pass-register.md` states why under *The record is
   working memory*.
 

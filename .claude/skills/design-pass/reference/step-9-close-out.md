@@ -1,4 +1,4 @@
-## Step 12: Close out
+## Step 9: Close out
 
 **Harvest, and delete the record** — `plans/design-pass-register.md` states
 why under *The record is working memory*. Two things leave the record first:
@@ -15,7 +15,7 @@ why under *The record is working memory*. Two things leave the record first:
    promised to a later one. Structure goes nowhere: the Serena tools give it.
 
 Both, plus any row rewrite a split forces, go into
-`plans/design-pass-<pass>/findings-12.md` first. **Then the review gate: open,
+`plans/design-pass-<pass>/findings-9.md` first. **Then the review gate: open,
 review, resolve.** Deletion is the one step nothing recovers from, and a
 carry-forward item is written for a reader who will never be able to ask what it
 meant.

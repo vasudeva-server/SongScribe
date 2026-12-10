@@ -20,21 +20,19 @@ Run by `/design-pass 10` — register row `10`, *Attachments*.
 |---|---|---|---|---|
 | 1 Inventory | ✅ | with 2 | — | |
 | 2 Class design | ✅ | ✅ | [plan-2.md](./plan-2.md) | |
-| 3 Unrepresentable states | ⏳ | ⏳ | — | |
-| 4 Extraction | ⏳ | ⏳ | — | |
-| 5 Contracts | ⏳ | ⏳ | — | |
-| 6 Test triage | ⏳ | ⏳ | — | |
-| 7 Test-only surface | ⏳ | ⏳ | — | |
-| 8a Suite gate | ⏳ | n/a | — | |
-| 8b Visual gate | ⏳ | n/a | — | |
-| 9 Coverage | ⏳ | n/a | — | |
-| 10 Mutation | ⏳ | n/a | — | opportunistic |
-| 11 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
-| 12 Close out | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 4 Contracts | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 7a Suite gate | ⏳ | n/a | — | |
+| 7b Visual gate | ⏳ | n/a | — | |
+| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's findings document: ⏳ not written · 📖 open for
-review · ✅ resolved. A step whose *Gate* is not ✅ has made no code change, so a
-resume that finds one 📖 reads the marked-up document rather than the tree.
+review · ✅ resolved · n/a the step has no findings document. A gated step whose
+*Gate* is not ✅ has made no code change, so a resume that finds one 📖 reads the
+marked-up document rather than the tree.
 
 *Plan* links the step's execution plan once it has one, and is where a resume
 picks up — take the first phase that plan's dashboard does not mark ✅. `—` means
@@ -61,24 +59,29 @@ None. The register held no item tagged for pass 10.
   use it.
 - **→ Step 3.** The comment on `MetronomeAttachment.NOTE_SCALE` names a `FlatLaf.properties` key
   that does not exist. False comment.
-- **→ Step 4.** `MetronomeAttachment.NOTE_SCALE` and `QUARTER_NOTE_HEIGHT_SS` are read only by
+- **→ Step 3.** `MetronomeAttachment.NOTE_SCALE` and `QUARTER_NOTE_HEIGHT_SS` are read only by
   `layout/MetronomeContent` and `ui/renderer/MetronomeRenderer`; no `dom` code reads them.
-- **→ Step 4.** `DynamicAttachment`'s four glyph measurements are functions of its
+- **→ Step 3.** `DynamicAttachment`'s four glyph measurements are functions of its
   `DynamicType`'s glyph alone.
-- **→ Step 4.** `FermataAttachment.heldDuration` reads no state of the fermata.
-- **→ Step 4.** `AnnotationAttachment.computeContentWidthSs` and `computeContentHeightSs` measure
+- **→ Step 3.** `FermataAttachment.heldDuration` reads no state of the fermata.
+- **→ Step 3.** `AnnotationAttachment.computeContentWidthSs` and `computeContentHeightSs` measure
   text for `SystemStacker` alone, and the height does not read the annotation.
-- **→ Step 4.** `FormatMigrator.buildDynamicSymbolMap` duplicates `DynamicType.fromSymbol`.
-- **→ Step 4.** The map from attachment kind to `ElementField` is written in
+- **→ Step 3.** `FormatMigrator.buildDynamicSymbolMap` duplicates `DynamicType.fromSymbol`.
+- **→ Step 3.** The map from attachment kind to `ElementField` is written in
   `ScoreViewController.deleteAttachment` (`:976`) and again in each action and controller.
-- **→ Step 5.** `StaffElement.addAttachment` says no interior caller checks its precondition;
+- **→ Step 4.** `StaffElement.addAttachment` says no interior caller checks its precondition;
   `FermataAttachment.addFermata` and `FormatMigrator` do.
-- **→ Step 6.** `FermataDurationTest.testCorpusCoversEveryNoteValueAndDotsCombination` asserts
+- **→ Step 5.** `FermataDurationTest.testCorpusCoversEveryNoteValueAndDotsCombination` asserts
   the table's size, not that it holds each `NoteValue` × `Dots` pair.
 - **→ Pass 18 / 19.** `HitRegionBuilder.addAttachments` (`layout/HitRegionBuilder.java:177`) and
   `LineRenderer.renderAttachments` (`ui/component/score/LineRenderer.java:390`) list the
   attachment classes by hand, so a new kind is silently omitted.
 - **→ Register.** The carry-forward item for pass 24 says `NoteOnlyAction.applyToElement` takes a
   bare `boolean selected`. `FermataAction` and `DynamicMarkingAction` now take a `Toggle`. Check
-  the item against the code at step 12.
+  the item against the code at step 9.
 
+## Domain promises decided
+
+Every domain promise step 4 wrote without confirmation, grouped by class, in the
+four-line form of `reference/classification.md`. Step 8 hands this list to the
+adversarial review.

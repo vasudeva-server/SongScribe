@@ -376,7 +376,7 @@ propose no change to the hierarchy.
   nothing in common to put in it.
 - `MetronomeAttachment` stays as a sealed group. `SystemStacker.stackMetronomeAttachment` takes
   it as a parameter and switches over its two kinds, and `MetronomeRenderer.renderAttachment`
-  takes it as a parameter. Its two constants are a placement question for step 4 (see the
+  takes it as a parameter. Its two constants are a placement question for step 3 (see the
   record).
 - `DynamicType` stays nested in `DynamicAttachment`.
 

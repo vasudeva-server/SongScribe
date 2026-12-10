@@ -297,3 +297,9 @@ For a clause of type 5 or a full contract that encodes a judgment about music â€
 tuplets, beaming, ties, melisma placement, key changes â€” propose the promise
 and get it confirmed before you write it. A confident, plausible, wrong promise
 is worse than none, because everything downstream derives from it.
+
+A design pass (`/design-pass`) is the one exception to both rules above. Its
+contracts step writes the clause, and its adversarial review is the agreement
+and the confirmation. The pass lists every such promise about music in its
+record, because the reviewer cannot tell an unconfirmed promise from a
+confirmed one in the Javadoc.
