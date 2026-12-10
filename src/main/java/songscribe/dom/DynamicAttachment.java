@@ -53,8 +53,8 @@ public final class DynamicAttachment extends Attachment implements IntrinsicHeig
         }
 
         /**
-         * A {@code null} answer is the normal result for a dynamic this app does not support,
-         * such as {@code <sfz/>}; the reader drops the mark and imports the rest of the note.
+         * @return {@code null} when no supported dynamic has {@code symbol}, such as
+         *     {@code sfz}
          */
         public static @Nullable DynamicType fromSymbol(String symbol) {
             for (var type : values()) {
@@ -70,6 +70,10 @@ public final class DynamicAttachment extends Attachment implements IntrinsicHeig
             return glyph;
         }
 
+        /**
+         * The share of the song's master playback velocity at which a note sounds under this
+         * dynamic.
+         */
         public double getVelocityFraction() {
             return velocityFraction;
         }

@@ -31,10 +31,6 @@ public final class TempoChangeAttachment extends MetronomeAttachment {
         this.tempo = tempo;
     }
 
-    /**
-     * The clipboard copies a tempo into a different beat context, and paste re-validates the
-     * tuplets it carries in {@code PasteSpanReconciliation}.
-     */
     @Override
     protected Attachment createCopy() {
         return new TempoChangeAttachment(tempo);

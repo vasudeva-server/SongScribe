@@ -56,8 +56,7 @@ public final class AttachmentKind<T extends Attachment> {
     }
 
     /**
-     * The field that an edit of this kind's attachment writes, so a span that a change of this
-     * kind invalidates ({@link Tuplet#outcomeFor}) sees the same field on every route.
+     * The field that a mutation records when an attachment of this kind is put or removed.
      */
     public ElementField field() {
         return field;

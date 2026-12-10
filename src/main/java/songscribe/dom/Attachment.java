@@ -23,17 +23,19 @@ package songscribe.dom;
 /**
  * A mark that a staff element holds: a fermata, a dynamic, an annotation, a tempo change or a beat
  * change.
- * <p>
- * An attachment does not know the element that holds it. Vertical placement belongs to layout,
- * not to the attachment.
  */
 public abstract sealed class Attachment extends LineElement implements LineContent
     permits FermataAttachment, DynamicAttachment, AnnotationAttachment, MetronomeAttachment {
 
+    /**
+     * An implementation returns the {@link AttachmentKind} whose class is its own. The compiler
+     * does not check this: a subclass that returns another kind's constant makes
+     * {@link StaffElement#findAttachment} throw {@link ClassCastException}.
+     */
     public abstract AttachmentKind<?> kind();
 
     /**
-     * @return an attachment of the same kind and state, with the same hand-placed offsets
+     * The copy keeps this attachment's hand-placed offsets, as well as its kind and payload.
      */
     public final Attachment copy() {
         var copy = createCopy();
@@ -44,7 +46,8 @@ public abstract sealed class Attachment extends LineElement implements LineConte
     }
 
     /**
-     * An implementation copies its own state only; {@link #copy} layers the shared state on.
+     * An implementation returns a new instance, never this attachment, because {@link #copy}
+     * writes the hand-placed offsets onto the result.
      */
     protected abstract Attachment createCopy();
 }

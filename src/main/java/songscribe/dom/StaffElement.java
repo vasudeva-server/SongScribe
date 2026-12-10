@@ -209,8 +209,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     }
 
     /**
-     * @return an unmodifiable copy in the order the kinds were first put, which later writes to
-     *     this element leave unchanged
+     * The result is an unmodifiable copy, which later writes to this element leave unchanged.
      */
     public List<Attachment> getAttachments() {
         return attachments.view();
@@ -218,9 +217,6 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     /**
      * Stores {@code attachment} as this element's attachment of its kind.
-     *
-     * <p>The annotation dialog's controller relies on the offset clause to keep a hand-placed
-     * annotation's position when the user changes its text.
      *
      * <p><b>Mutation contract:</b> as for {@link #putLyric}.
      *

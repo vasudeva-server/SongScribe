@@ -31,10 +31,6 @@ import songscribe.util.Copyable;
  * <p>{@link #lines()} is never empty. No line is blank, and no line has trailing white space.
  * An annotation placed {@link Direction#UP} has exactly one line; one placed
  * {@link Direction#DOWN} may have several.
- *
- * <p>An annotation is an immutable value, compared by value. A hand-placed vertical offset
- * belongs to the attachment holding it ({@link LineElement#getUserYOffsetSs()}), not to the
- * annotation.
  */
 public record Annotation(List<String> lines, Alignment alignment, Direction placement)
     implements Copyable<Annotation> {
@@ -57,10 +53,11 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     private static final String LINE_SEPARATOR = "\n";
 
     /**
-     * Normalizes {@code lines} in this order: splits any element that holds a line break into
-     * separate lines; strips the trailing white space of each line; removes every blank line; and,
-     * when {@code placement} is {@link Direction#UP}, keeps only the first line. Throws
-     * {@link IllegalArgumentException} when no line remains.
+     * An element of {@code lines} that holds a line break is several lines. When {@code placement}
+     * is {@link Direction#UP}, the lines after the first are discarded.
+     *
+     * @param lines holds at least one non-blank line once its elements are split at line breaks;
+     *              otherwise this throws {@link IllegalArgumentException}
      */
     public Annotation {
         var normalized = lines.stream().flatMap(Annotation::nonBlankLines).toList();
@@ -75,8 +72,6 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     }
 
     /**
-     * Converts the text form, in which any line break separates lines.
-     *
      * @param text {@link #hasText(String) hasText(text)} is true; otherwise this throws
      *             {@link IllegalArgumentException}
      */
@@ -85,8 +80,6 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     }
 
     /**
-     * Converts the text form with {@link #DEFAULT_ALIGNMENT} and {@link #DEFAULT_PLACEMENT}.
-     *
      * @param text {@link #hasText(String) hasText(text)} is true; otherwise this throws
      *             {@link IllegalArgumentException}
      */
@@ -95,23 +88,23 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     }
 
     /**
-     * Whether {@code text} holds at least one non-blank line: the one rule for when the text form
-     * makes an annotation.
+     * True when {@code text} has at least one non-blank line, which is exactly the text that
+     * {@link #of(String)} accepts.
      */
     public static boolean hasText(String text) {
         return nonBlankLines(text).findAny().isPresent();
     }
 
     /**
-     * Returns the first non-blank line of {@code text}, with its trailing white space stripped, or
-     * the empty string when {@code text} has no non-blank line.
+     * Returns the first non-blank line of {@code text} without its trailing white space, or the
+     * empty string when {@code text} has none.
      */
     public static String firstLine(String text) {
         return nonBlankLines(text).findFirst().orElse("");
     }
 
     /**
-     * Returns the text form: the lines joined with {@code \n}.
+     * The lines joined with {@code \n}.
      */
     public String text() {
         return String.join(LINE_SEPARATOR, lines);

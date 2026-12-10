@@ -27,16 +27,15 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One element's attachments, at most one of each {@link AttachmentKind}, in the order their kinds
- * were first stored.
+ * One element's attachments, at most one of each {@link AttachmentKind}.
  */
 final class Attachments {
 
     private final Map<AttachmentKind<?>, Attachment> byKind = new LinkedHashMap<>();
 
     /**
-     * Stores {@code attachment} in its kind's place. When the place held an attachment,
-     * {@code attachment} takes that attachment's hand-placed offsets.
+     * When {@code attachment}'s kind already holds an attachment, {@code attachment} takes that
+     * attachment's hand-placed offsets and replaces it.
      */
     void put(Attachment attachment) {
         var replaced = byKind.put(attachment.kind(), attachment);
@@ -46,9 +45,6 @@ final class Attachments {
         }
     }
 
-    /**
-     * No effect when no attachment of {@code kind} is stored.
-     */
     void remove(AttachmentKind<?> kind) {
         byKind.remove(kind);
     }
@@ -62,10 +58,6 @@ final class Attachments {
         return attachment != null ? kind.cast(attachment) : null;
     }
 
-    /**
-     * @return an unmodifiable copy in insertion order, which later writes to this store leave
-     *     unchanged
-     */
     List<Attachment> view() {
         return List.copyOf(byKind.values());
     }

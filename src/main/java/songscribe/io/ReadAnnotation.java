@@ -40,11 +40,9 @@ public record ReadAnnotation(Annotation annotation, double userYOffsetSs) {
     private static final Logger LOG = LoggerFactory.getLogger(ReadAnnotation.class);
 
     /**
-     * Converts what a reader found. An annotation with no text has nothing to draw, so it is a
-     * corrupt document: this logs a warning, and the reader drops the annotation and goes on.
-     *
      * @param text {@code null} when the document carried no text
-     * @return {@code null} when {@code text} is null or {@link Annotation#hasText} is false for it
+     * @return {@code null} when {@code text} is null or {@link Annotation#hasText} is false for
+     *     it: the document is corrupt, and the reader drops the annotation and goes on
      */
     public static @Nullable ReadAnnotation fromText(
         @Nullable String text,

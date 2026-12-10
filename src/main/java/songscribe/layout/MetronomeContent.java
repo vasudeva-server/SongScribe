@@ -51,8 +51,7 @@ public record MetronomeContent(
     public static final String EQUALS_STR = " = ";
 
     /**
-     * The size of a metronome mark's note glyphs against the music font. The renderer derives its
-     * note font from it, so that what it draws matches what layout measured.
+     * The size of a metronome mark's note glyphs relative to the music font.
      */
     public static final float NOTE_SCALE = 0.8f;
 

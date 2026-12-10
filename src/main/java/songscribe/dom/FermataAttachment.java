@@ -50,9 +50,10 @@ public final class FermataAttachment extends Attachment implements IntrinsicHeig
     }
 
     /**
-     * Half again as long: what a fermata is worth in this application's playback. Integer
-     * division truncates rather than refusing an inexact duration as {@link Dots#augment} does,
-     * since this is a playback stretch, not a notated value.
+     * Returns {@code ticks} lengthened by half, rounded down to a whole tick: how long a fermata
+     * holds a note in playback.
+     *
+     * @param ticks the written duration, not negative
      */
     public int heldDuration(int ticks) {
         return ticks * HELD_NUMERATOR / HELD_DENOMINATOR;

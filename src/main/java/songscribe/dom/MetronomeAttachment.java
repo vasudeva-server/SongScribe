@@ -21,7 +21,7 @@
 package songscribe.dom;
 
 /**
- * Abstract base class for metronome-style markings (tempo and beat change).
+ * A metronome-style marking: a tempo change or a beat change.
  */
 public abstract sealed class MetronomeAttachment extends Attachment
     permits TempoChangeAttachment, BeatChangeAttachment {
