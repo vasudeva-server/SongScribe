@@ -17,9 +17,9 @@ Run by `/design-pass 10` — register row `10`, *Attachments*.
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ✅ | n/a | — | the target's four unit test classes pass 68 tests; step 7 compares |
-| 7a Suite gate | ✅ | n/a | — | unit 2,344 pass; every e2e class passes |
-| 7b Visual gate | 🔄 | n/a | — | checklist given to the user; waiting on the user |
+| 6 Coverage and mutation | ✅ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
