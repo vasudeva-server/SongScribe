@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -41,7 +42,7 @@ import songscribe.hit.HitRegistry;
 /**
  * Immutable result of the layout engine containing all positioned elements for rendering, in
  * staff-space units. The {@link DecorationLayouts} it carries is written only by the stacking pass
- * that precedes construction. Use {@link LayoutResultBuilder} to create instances.
+ * that precedes construction. Use {@link Builder} to create instances.
  */
 public final class LayoutResult {
 
@@ -64,69 +65,39 @@ public final class LayoutResult {
     private final HitRegistry hitRegistry;
     private final LayoutHitTester hitTester;
 
-    /**
-     * Use {@link LayoutResultBuilder} rather than calling this constructor directly.
-     *
-     * @param contentAboveStaffSs True extent of this line's content above the staff top; not the
-     *                           staff top's Y position within the line
-     * @param contentBelowStaffSs True extent of this line's content below the staff bottom. Never
-     *                           negative; a line with nothing below its staff passes 0
-     * @param annotationDepthBelowLyricsSs How far this line's below-staff annotations reach under
-     *                           the bottom of its lyric band, without their manual offsets. Never
-     *                           negative; a line with none passes 0
-     * @param overflowsStaffWidth True when the content could not fit the staff width even at its
-     *                           collision floors, so the tail of the line runs past the staff
-     */
-    // Package-private rather than private so LayoutResultBuilder, the only intended caller,
-    // can reach it from its own file.
-    LayoutResult(
-        ColumnsByElement elementColumns,
-        Map<Beam, BeamLayout> beamLayouts,
-        Map<StaffElement, StemLayout> stemLayouts,
-        List<TieLayout> tieLayouts,
-        DecorationLayouts decorationLayouts,
-        Map<StaffElement, SlideLayout> slideLayouts,
-        StaffHeader staffHeader,
-        double contentAboveStaffSs,
-        double contentBelowStaffSs,
-        double annotationDepthBelowLyricsSs,
-        LyricRowGeometry lyricRowGeometry,
-        Map<StaffElement, List<LyricBoxLayout>> lyricBoxes,
-        Map<StaffElement, LyricBoxLayout> lyricPlaceholders,
-        List<LyricConnectorLayout> lyricConnectors,
-        LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine,
-        boolean overflowsStaffWidth,
-        HitRegistry hitRegistry) {
-        this.elementColumns = elementColumns;
-        this.beamLayouts = Map.copyOf(beamLayouts);
+    private LayoutResult(Builder builder) {
+        elementColumns = builder.elementColumns;
+        beamLayouts = Map.copyOf(builder.beamLayouts);
 
-        var mergedStems = new HashMap<>(stemLayouts);
+        var mergedStems = new HashMap<>(builder.stemLayouts);
 
-        for (var beamLayout : beamLayouts.values()) {
+        for (var beamLayout : builder.beamLayouts.values()) {
             mergedStems.putAll(beamLayout.stems());
         }
 
         allStemLayouts = Map.copyOf(mergedStems);
-        this.tieLayouts = tieLayouts.stream().sorted(TieLayout.LINE_ORDER).toList();
-        this.decorationLayouts = decorationLayouts;
-        this.slideLayouts = Map.copyOf(slideLayouts);
-        this.staffHeader = staffHeader;
-        this.contentAboveStaffSs = contentAboveStaffSs;
-        this.contentBelowStaffSs = contentBelowStaffSs;
-        this.annotationDepthBelowLyricsSs = annotationDepthBelowLyricsSs;
-        this.lyricRowGeometry = lyricRowGeometry;
-        var copiedBoxes = new HashMap<StaffElement, List<LyricBoxLayout>>(lyricBoxes.size() * 2);
+        tieLayouts = builder.tieLayouts.stream().sorted(TieLayout.LINE_ORDER).toList();
+        decorationLayouts = builder.decorationLayouts.build();
+        slideLayouts = Map.copyOf(builder.slideLayouts);
+        staffHeader = builder.staffHeader;
+        contentAboveStaffSs = builder.contentAboveStaffSs;
+        contentBelowStaffSs = builder.contentBelowStaffSs;
+        annotationDepthBelowLyricsSs = builder.annotationDepthBelowLyricsSs;
+        lyricRowGeometry = builder.lyricRowGeometry;
+        var copiedBoxes = new HashMap<StaffElement, List<LyricBoxLayout>>(builder.lyricBoxes.size() * 2);
 
-        for (var entry : lyricBoxes.entrySet()) {
+        for (var entry : builder.lyricBoxes.entrySet()) {
             copiedBoxes.put(entry.getKey(), List.copyOf(entry.getValue()));
         }
 
-        this.lyricBoxes = Collections.unmodifiableMap(copiedBoxes);
-        this.lyricPlaceholders = Map.copyOf(lyricPlaceholders);
-        this.lyricConnectors = List.copyOf(lyricConnectors);
-        this.lyricMarkIntoNextLine = lyricMarkIntoNextLine;
-        this.overflowsStaffWidth = overflowsStaffWidth;
-        this.hitRegistry = hitRegistry;
+        lyricBoxes = Collections.unmodifiableMap(copiedBoxes);
+        lyricPlaceholders = Map.copyOf(builder.lyricPlaceholders);
+        lyricConnectors = List.copyOf(builder.lyricConnectors);
+        lyricMarkIntoNextLine = builder.lyricMarkIntoNextLine;
+        overflowsStaffWidth = builder.overflowsStaffWidth;
+        // The registry is built from a finished result and attached with withHitRegistry, so a
+        // freshly built one has nothing clickable yet.
+        hitRegistry = HitRegistry.EMPTY;
         hitTester = new LayoutHitTester(this);
     }
 
@@ -169,18 +140,16 @@ public final class LayoutResult {
 
     /**
      * @param element an element of the line this result lays out
-     * @throws IllegalStateException as {@link ColumnsByElement#require} does
      */
     public ElementColumn requireElementColumn(StaffElement element) {
         return elementColumns.require(element);
     }
 
     /**
-     * @return 0 if the element was not laid out
+     * @param element an element of the line this result lays out
      */
     public double getElementXSs(StaffElement element) {
-        var column = elementColumns.find(element);
-        return column != null ? column.getXSs() : 0;
+        return elementColumns.require(element).getXSs();
     }
 
     /**
@@ -280,7 +249,8 @@ public final class LayoutResult {
     /**
      * The floored counterpart of {@link #belowMidlineSs}; see {@link #paintAboveMidlineSs}. Under
      * a below-staff annotation it also holds the {@link AnnotationSquiggle}, which the spacing
-     * leaves out.
+     * leaves out, so a lint finding never moves the score and the squiggle under the lowest
+     * annotation is not clipped.
      */
     public double paintBelowMidlineSs() {
         var squiggleDepthSs = annotationDepthBelowLyricsSs > 0 ? AnnotationSquiggle.depthBelowBaselineSs() : 0;
@@ -429,9 +399,9 @@ public final class LayoutResult {
             insertionIndex, mouseXSs, previewElement, line, betweenElementsOnly);
     }
 
-    public static LayoutResultBuilder builder(
+    public static Builder builder(
         StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry, ColumnsByElement elementColumns) {
-        return new LayoutResultBuilder(staffHeader, lyricRowGeometry, elementColumns);
+        return new Builder(staffHeader, lyricRowGeometry, elementColumns);
     }
 
     @Override
@@ -578,23 +548,26 @@ public final class LayoutResult {
          * The bounds are the content's own, so the box hit testing and vertical stacking measured is
          * the box the renderer draws into.
          */
-        record Typeset(
+        /**
+         * @param <C> the kind of content laid out
+         */
+        record Typeset<C extends DecorationContent>(
             double xSs,
             double ySs,
             double widthSs,
             double heightSs,
             double marginSs,
-            DecorationContent content) implements DecorationLayout {
+            C content) implements DecorationLayout {
 
-            public static Typeset of(Plain placed, DecorationContent content) {
-                return new Typeset(
+            public static <C extends DecorationContent> Typeset<C> of(Plain placed, C content) {
+                return new Typeset<>(
                     placed.xSs(), placed.ySs(), placed.widthSs(), placed.heightSs(),
                     placed.marginSs(), content);
             }
 
             @Override
-            public Typeset shiftedBy(double dxSs, double dySsShift) {
-                return new Typeset(xSs + dxSs, ySs + dySsShift, widthSs, heightSs, marginSs, content);
+            public Typeset<C> shiftedBy(double dxSs, double dySsShift) {
+                return new Typeset<>(xSs + dxSs, ySs + dySsShift, widthSs, heightSs, marginSs, content);
             }
         }
 
@@ -658,4 +631,158 @@ public final class LayoutResult {
     }
 
     public record LyricAnchor(Ss centerXSs, Ss baselineYSs) {}
+
+    /**
+     * Builder for creating {@link LayoutResult} instances incrementally. The staff header, the lyric
+     * row geometry and the line's columns are taken at construction, so a builder cannot exist without
+     * them.
+     */
+    public static final class Builder {
+
+        private final ColumnsByElement elementColumns;
+        private final Map<Beam, BeamLayout> beamLayouts;
+        private final Map<StaffElement, StemLayout> stemLayouts;
+        private final List<TieLayout> tieLayouts;
+        private final DecorationLayouts.Builder decorationLayouts;
+        private final Map<StaffElement, SlideLayout> slideLayouts;
+        private final StaffHeader staffHeader;
+        private double contentAboveStaffSs = 0;
+        private double contentBelowStaffSs = 0;
+        private double annotationDepthBelowLyricsSs = 0;
+        private final LyricRowGeometry lyricRowGeometry;
+        private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
+        private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
+        private final List<LyricConnectorLayout> lyricConnectors;
+        private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
+        private boolean overflowsStaffWidth = false;
+
+        Builder(StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry, ColumnsByElement elementColumns) {
+            this.staffHeader = staffHeader;
+            this.lyricRowGeometry = lyricRowGeometry;
+            this.elementColumns = elementColumns;
+            beamLayouts = new HashMap<>();
+            stemLayouts = new HashMap<>();
+            tieLayouts = new ArrayList<>();
+            decorationLayouts = new DecorationLayouts.Builder();
+            slideLayouts = new HashMap<>();
+            lyricBoxes = new HashMap<>();
+            lyricPlaceholders = new HashMap<>();
+            lyricConnectors = new ArrayList<>();
+        }
+
+        public ColumnsByElement columnsByElement() {
+            return elementColumns;
+        }
+
+        /**
+         * @param contentAboveStaffSs the true extent of this line's content above the staff top;
+         *                            not the staff top's Y position within the line
+         */
+        public Builder setContentAboveStaffSs(double contentAboveStaffSs) {
+            this.contentAboveStaffSs = contentAboveStaffSs;
+            return this;
+        }
+
+        /**
+         * Must never be negative: 0 means nothing below the staff, which places the lyric row by
+         * {@link LineSpacing#EMPTY_BELOW_STAFF_LYRIC_INSET_SS} instead.
+         */
+        public Builder setContentBelowStaffSs(double contentBelowStaffSs) {
+            this.contentBelowStaffSs = contentBelowStaffSs;
+            return this;
+        }
+
+        /**
+         * @param annotationDepthBelowLyricsSs taken before manual offsets, so a hand-placed annotation
+         *                                     does not change the line's height; never negative
+         */
+        public Builder setAnnotationDepthBelowLyricsSs(double annotationDepthBelowLyricsSs) {
+            this.annotationDepthBelowLyricsSs = annotationDepthBelowLyricsSs;
+            return this;
+        }
+
+        public LyricRowGeometry lyricRowGeometry() {
+            return lyricRowGeometry;
+        }
+
+        public Builder addLyricBox(StaffElement element, LyricBoxLayout box) {
+            lyricBoxes.computeIfAbsent(element, e -> new ArrayList<>()).add(box);
+            return this;
+        }
+
+        public Builder addLyricPlaceholder(StaffElement element, LyricBoxLayout placeholder) {
+            lyricPlaceholders.put(element, placeholder);
+            return this;
+        }
+
+        public Builder addLyricConnector(LyricConnectorLayout connector) {
+            lyricConnectors.add(connector);
+            return this;
+        }
+
+        public Builder setLyricMarkIntoNextLine(LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine) {
+            this.lyricMarkIntoNextLine = lyricMarkIntoNextLine;
+            return this;
+        }
+
+        /**
+         * @param overflowsStaffWidth true when the content could not fit the staff width even at
+         *                            its collision floors, so the tail of the line runs past the
+         *                            staff
+         */
+        public Builder setOverflowsStaffWidth(boolean overflowsStaffWidth) {
+            this.overflowsStaffWidth = overflowsStaffWidth;
+            return this;
+        }
+
+        public Builder putBeamLayout(Beam beam, BeamLayout beamLayout) {
+            beamLayouts.put(beam, beamLayout);
+            return this;
+        }
+
+        public Builder putStemLayout(StaffElement element, StemLayout stemLayout) {
+            stemLayouts.put(element, stemLayout);
+            return this;
+        }
+
+        /**
+         * @param tieLayout a line adds at most one per tie it draws
+         */
+        public Builder addTieLayout(TieLayout tieLayout) {
+            tieLayouts.add(tieLayout);
+            return this;
+        }
+
+        public Builder putSlideLayout(StaffElement note, SlideLayout slideLayout) {
+            slideLayouts.put(note, slideLayout);
+            return this;
+        }
+
+        public DecorationLayouts.Builder decorationLayouts() {
+            return decorationLayouts;
+        }
+
+        public List<TieLayout> tieLayouts() {
+            return Collections.unmodifiableList(tieLayouts);
+        }
+
+        /**
+         * @return null if not yet computed
+         */
+        public @Nullable StemLayout getStemLayout(StaffElement element) {
+            for (var beamLayout : beamLayouts.values()) {
+                var stemLayout = beamLayout.stems().get(element);
+
+                if (stemLayout != null) {
+                    return stemLayout;
+                }
+            }
+
+            return stemLayouts.get(element);
+        }
+
+        public LayoutResult build() {
+            return new LayoutResult(this);
+        }
+    }
 }

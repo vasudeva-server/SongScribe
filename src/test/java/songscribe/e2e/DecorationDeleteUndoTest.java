@@ -21,25 +21,18 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
-import java.util.ArrayList;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
-import songscribe.dom.AttachmentCase;
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.DynamicAttachment;
 import songscribe.dom.FermataAttachment;
-import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
@@ -48,8 +41,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Delete removes a selected decoration from the element that holds it, and Undo puts back one
- * equal to it. Every kind of attachment is a row, and so is an articulation, so a new kind fails
- * {@link #testCasesCoverEveryAttachmentKindAndTheArticulation} rather than going untested.
+ * equal to it. One row is an attachment and one an articulation, because the two are selected
+ * through different targets; that each kind is removed and restored is unit-tested.
  */
 class DecorationDeleteUndoTest extends AttachmentDialogE2ETest {
 
@@ -79,22 +72,6 @@ class DecorationDeleteUndoTest extends AttachmentDialogE2ETest {
                 FermataAttachment.class,
                 test -> test.selectAttachmentOfANewNote(Actions.FERMATA_ACTION, AttachmentKind.FERMATA)),
             new DeleteCase(
-                "dynamic",
-                DynamicAttachment.class,
-                test -> test.selectAttachmentOfANewNote(Actions.DYNAMIC_P_ACTION, AttachmentKind.DYNAMIC)),
-            new DeleteCase(
-                "annotation",
-                AnnotationAttachment.class,
-                test -> test.selectAttachmentOfAFixture(HAND_PLACED_ANNOTATION, ANNOTATED_NOTE, AttachmentKind.ANNOTATION)),
-            new DeleteCase(
-                "tempo change",
-                TempoChangeAttachment.class,
-                test -> test.selectAttachmentOfAFixture(LENIENT_TUPLETS, TEMPO_CHANGE_NOTE, AttachmentKind.TEMPO_CHANGE)),
-            new DeleteCase(
-                "beat change",
-                BeatChangeAttachment.class,
-                test -> test.selectAttachmentOfAFixture(LENIENT_TUPLETS, BEAT_CHANGE_NOTE, AttachmentKind.BEAT_CHANGE)),
-            new DeleteCase(
                 "articulation",
                 Articulation.class,
                 DecorationDeleteUndoTest::selectAnArticulationOfANewNote)
@@ -121,14 +98,6 @@ class DecorationDeleteUndoTest extends AttachmentDialogE2ETest {
             .isEqualTo(before);
     }
 
-    @Test
-    void testCasesCoverEveryAttachmentKindAndTheArticulation() {
-        var decorationClasses = new ArrayList<Class<?>>(AttachmentCase.concreteAttachmentKinds());
-        decorationClasses.add(Articulation.class);
-
-        assertThat(deleteCases().map(DeleteCase::decorationClass)).containsExactlyInAnyOrderElementsOf(decorationClasses);
-    }
-
     private HitTarget.Selectable selectAttachmentOfANewNote(UIAction decoration, AttachmentKind<?> kind) {
         buildANoteWith(decoration);
 
@@ -139,12 +108,6 @@ class DecorationDeleteUndoTest extends AttachmentDialogE2ETest {
         buildANoteWith(Actions.ACCENT_ACTION);
 
         return selectDecoration(articulationTarget(DECORATED_NOTE, ArticulationType.ACCENT));
-    }
-
-    private HitTarget.Selectable selectAttachmentOfAFixture(String fixture, int elementIndex, AttachmentKind<?> kind) {
-        loadFixture(fixture);
-
-        return selectDecoration(attachmentTarget(elementIndex, kind));
     }
 
     /** The decoration that {@code target} names, or {@code null} when its element holds none. */

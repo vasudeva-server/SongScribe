@@ -46,6 +46,7 @@ import songscribe.prefs.StartupAction;
 import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.MidiController;
+import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.util.LengthUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -206,8 +207,10 @@ class PreferencesDialogTest extends E2ETest {
     @Test
     void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() throws InterruptedException {
         openMidi();
-        var instruments = Objects.requireNonNull(GuiActionRunner.execute(() -> MidiController.instruments().get()));
-        assertThat(instruments).as("the synthesizer loaded its instruments").hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
+        var state = GuiActionRunner.execute(() -> MidiController.instruments().get());
+        assertThat(state).as("the synthesizer loaded its instruments").isInstanceOf(InstrumentState.Loaded.class);
+        var instruments = ((InstrumentState.Loaded) Objects.requireNonNull(state)).instruments();
+        assertThat(instruments).hasSizeGreaterThanOrEqualTo(MIN_INSTRUMENT_COUNT);
 
         var lastRow = instruments.size() - 1;
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program()));

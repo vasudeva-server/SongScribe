@@ -38,9 +38,9 @@ import songscribe.layout.LineSpacing;
  * <em>content</em> is always at least the inter-line gap apart, and content above the first
  * line's staff translates the whole block without widening the spacing.
  * <p>
- * Component <em>bounds</em> are floored at the minimum staff surround
- * ({@link LineSpacing#MIN_ABOVE_MIDLINE_SS} / {@link LineSpacing#MIN_BELOW_MIDLINE_SS}) and
- * also hold the lint squiggle under a below-staff annotation; the spacing excludes both. Two
+ * Component <em>bounds</em> are the line's paint extents
+ * ({@link LayoutResult#paintAboveMidlineSs} / {@link LayoutResult#paintBelowMidlineSs}), which
+ * can exceed its spacing. Two
  * neighbours can therefore have overlapping bounds though their content does not overlap, which is why
  * {@link StaffPanel#isOptimizedDrawingEnabled} reports {@code false}.
  */

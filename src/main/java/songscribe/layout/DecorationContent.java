@@ -22,10 +22,10 @@ package songscribe.layout;
 
 /**
  * The typeset content of one decoration, positioned and measured once by the layout pass that
- * placed it. The renderer resolves no font, measures no advance and computes no position of its
- * own, so the drawn ink cannot disagree with the box layout measured.
+ * placed it. The renderer measures no advance and computes no position of its own, so the drawn
+ * ink cannot disagree with the box layout measured.
  * <p>
  * Measurements are in staff spaces. Content is rebuilt by every layout pass and holds no cache.
  */
 public sealed interface DecorationContent
-    permits AnnotationContent, AttributionContent, MetronomeContent {}
+    permits TextBlock, MetronomeContent {}

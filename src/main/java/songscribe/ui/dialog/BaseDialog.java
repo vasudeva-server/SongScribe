@@ -779,7 +779,7 @@ public abstract class BaseDialog implements Disposable {
     protected void repackToContent() {
         // Null until the first show: content-population code (document listeners on a
         // tab's fields, say) can run before the dialog is ever constructed.
-        if (!isShowing() || repackHold.holds()) {
+        if (!isShowing() || repackHold.deferWhileButtonDown()) {
             return;
         }
 
@@ -851,7 +851,7 @@ public abstract class BaseDialog implements Disposable {
          * @return whether the repack must wait; when it must, it runs once the release has been
          *     delivered
          */
-        boolean holds() {
+        boolean deferWhileButtonDown() {
             if (buttonDown) {
                 repackWaiting = true;
             }

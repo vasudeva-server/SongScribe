@@ -27,6 +27,8 @@ import songscribe.dom.DynamicAttachment;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.layout.MetronomeContent;
+import songscribe.layout.TextBlock;
 
 /**
  * The one place that maps an attachment to its renderer, so that a new kind fails to compile
@@ -56,23 +58,45 @@ public final class AttachmentRenderer {
         var decorationLayouts = frame.decorationLayoutsFor(element, invariants);
 
         for (var attachment : element.getAttachments()) {
-            var layout = decorationLayouts.requireDecorationLayout(attachment);
-
             switch (attachment) {
                 case FermataAttachment fermata -> FermataRenderer.getInstance().render(
-                    invariants, frame, new PlacedAttachment<>(element, fermata, layout), g2);
+                    invariants,
+                    frame,
+                    new PlacedAttachment<>(
+                        element, fermata, decorationLayouts.requireDecorationLayout(fermata)),
+                    g2);
 
                 case DynamicAttachment dynamic -> DynamicMarkingRenderer.getInstance().render(
-                    invariants, frame, new PlacedAttachment<>(element, dynamic, layout), g2);
+                    invariants,
+                    frame,
+                    new PlacedAttachment<>(
+                        element, dynamic, decorationLayouts.requireDecorationLayout(dynamic)),
+                    g2);
 
                 case AnnotationAttachment annotation -> AnnotationRenderer.getInstance().render(
-                    invariants, frame, new PlacedAttachment<>(element, annotation, layout), g2);
+                    invariants,
+                    frame,
+                    new PlacedAttachment<>(
+                        element,
+                        annotation,
+                        decorationLayouts.requireTypeset(annotation, TextBlock.class)),
+                    g2);
 
                 case TempoChangeAttachment tempo -> TempoChangeRenderer.getInstance().render(
-                    invariants, frame, new PlacedAttachment<>(element, tempo, layout), g2);
+                    invariants,
+                    frame,
+                    new PlacedAttachment<>(
+                        element, tempo, decorationLayouts.requireTypeset(tempo, MetronomeContent.class)),
+                    g2);
 
                 case BeatChangeAttachment beatChange -> BeatChangeRenderer.getInstance().render(
-                    invariants, frame, new PlacedAttachment<>(element, beatChange, layout), g2);
+                    invariants,
+                    frame,
+                    new PlacedAttachment<>(
+                        element,
+                        beatChange,
+                        decorationLayouts.requireTypeset(beatChange, MetronomeContent.class)),
+                    g2);
             }
         }
     }

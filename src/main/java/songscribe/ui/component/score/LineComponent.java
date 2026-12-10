@@ -666,7 +666,7 @@ public class LineComponent extends ScoreComponent
             return false;
         }
 
-        return AttachmentDialogController.edit(MainFrame.getInstance(), attachmentHit, line);
+        return AttachmentDialogController.edit(MainFrame.getInstance(), attachmentHit);
     }
 
     /**

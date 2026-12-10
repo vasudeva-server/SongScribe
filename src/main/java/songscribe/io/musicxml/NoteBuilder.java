@@ -53,13 +53,12 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.StaffElement;
+// The document model's stem arms, imported by their nested names: the simple name Stem is the
+// ProxyMusic <stem> node here.
 import songscribe.dom.Stem.Auto;
 import songscribe.dom.Stem.Forced;
 import songscribe.dom.Tuplet;
 import songscribe.error.RuntimeError;
-
-// The document model's stem arms, imported by their nested names: the simple name Stem is the
-// ProxyMusic <stem> node here.
 
 /**
  * Builds one ProxyMusic {@link Note} from one {@link StaffElement}, and records the pair into

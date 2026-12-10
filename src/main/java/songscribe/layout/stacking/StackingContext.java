@@ -26,7 +26,7 @@ import songscribe.dom.Line;
 import songscribe.engraving.Staff;
 import songscribe.layout.ColumnsByElement;
 import songscribe.layout.ElementColumn;
-import songscribe.layout.LayoutResultBuilder;
+import songscribe.layout.LayoutResult;
 
 /**
  * Shared context passed to all stacking delegates.
@@ -36,7 +36,7 @@ public class StackingContext {
     private final List<ElementColumn> columns;
     private final ColumnsByElement columnsByElement;
     private final Line line;
-    private final LayoutResultBuilder builder;
+    private final LayoutResult.Builder builder;
     // Starts at the staff bottom (STAFF_HALF_SS, middle-relative) so an empty line contributes no
     // below-staff content.
     private double botContentExtentSs = Staff.STAFF_HALF_SS;
@@ -44,7 +44,7 @@ public class StackingContext {
     public StackingContext(
             List<ElementColumn> columns,
             Line line,
-            LayoutResultBuilder builder) {
+            LayoutResult.Builder builder) {
         this.columns = columns;
         this.line = line;
         this.builder = builder;
@@ -63,7 +63,7 @@ public class StackingContext {
         return line;
     }
 
-    public LayoutResultBuilder getBuilder() {
+    public LayoutResult.Builder getBuilder() {
         return builder;
     }
 

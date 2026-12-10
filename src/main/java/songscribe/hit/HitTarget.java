@@ -155,19 +155,6 @@ public sealed interface HitTarget {
         public boolean isLiveOn(Line line) {
             return note.getParentLine() == line && note.findArticulation(type) != null;
         }
-
-        /**
-         * This target is live ({@link #isLiveOn}) on its note's line.
-         */
-        public songscribe.dom.Articulation requireArticulation() {
-            var articulation = note.findArticulation(type);
-
-            if (articulation == null) {
-                throw RuntimeError.exit("a live articulation target names no articulation: " + this);
-            }
-
-            return articulation;
-        }
     }
 
     /**

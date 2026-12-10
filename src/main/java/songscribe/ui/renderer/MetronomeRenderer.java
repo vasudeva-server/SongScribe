@@ -26,6 +26,7 @@ import java.awt.Graphics2D;
 
 import songscribe.dom.MetronomeAttachment;
 import songscribe.layout.GlyphItem;
+import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.TextItem;
 import songscribe.util.GraphicsState;
@@ -70,11 +71,10 @@ public abstract class MetronomeRenderer {
     protected void renderAttachment(
         LineInvariants invariants,
         ElementFrame frame,
-        PlacedAttachment<? extends MetronomeAttachment> placed,
+        PlacedAttachment<? extends MetronomeAttachment, Typeset<MetronomeContent>> placed,
         Graphics2D g2
     ) {
-        var decorationLayout = invariants.getLayoutResult().decorationLayouts()
-            .requireTypeset(placed.attachment());
+        var decorationLayout = placed.layout();
         var ySs = RenderingUtils.layoutYToComponentYSs(decorationLayout.ySs(), invariants);
 
         // A metronome marking is selectable in its own right, so its selection is folded into
@@ -83,7 +83,6 @@ public abstract class MetronomeRenderer {
         var color = RenderingUtils.decorationColor(
             placed.hitTarget(), placed.element(), invariants, frame);
 
-        DecorationContentRenderer.draw(
-            g2, decorationLayout.content(), decorationLayout.xSs(), ySs, color);
+        drawContent(g2, decorationLayout.content(), decorationLayout.xSs(), ySs, color);
     }
 }

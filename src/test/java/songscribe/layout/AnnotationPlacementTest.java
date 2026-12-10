@@ -22,8 +22,11 @@ package songscribe.layout;
 
 import java.awt.geom.Rectangle2D;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
@@ -40,15 +43,19 @@ import static songscribe.dom.SongFactory.songOfLines;
 
 /**
  * An annotation placed below the staff lies below the line's lyric band, clear of the other
- * below-staff annotations of its line, and the line's height reaches it. The line's painted bounds
- * also reach the lint squiggle under it. The placement of an
- * annotation above the staff is covered by the layout of every other above-staff decoration.
+ * below-staff annotations of its line, and the line's height reaches it, whatever its number of
+ * lines. The line's painted bounds also reach the lint squiggle under it, and its spacing does not.
  */
 class AnnotationPlacementTest extends UnitTest {
 
     private static final double STAFF_RIGHT_MARGIN_SS = 60.0;
     private static final double TOLERANCE_SS = 0.0001;
     private static final String LONG_TEXT = "con molto espressione e sentimento";
+    private static final String THREE_LINE_TEXT = "con molto\nespressione\ne sentimento";
+
+    private static Stream<String> belowStaffTexts() {
+        return Stream.of(LONG_TEXT, THREE_LINE_TEXT);
+    }
 
     @Test
     void testABelowStaffAnnotationLiesBelowTheLyricBand() {
@@ -64,10 +71,11 @@ class AnnotationPlacementTest extends UnitTest {
             .isGreaterThanOrEqualTo(bandBottomSs + LineSpacing.BELOW_LYRICS_ANNOTATION_MARGIN_SS - TOLERANCE_SS);
     }
 
-    @Test
-    void testTheLineReachesItsBelowStaffAnnotation() {
+    @ParameterizedTest
+    @MethodSource("belowStaffTexts")
+    void testTheLineReachesItsBelowStaffAnnotation(String text) {
         var note = syllable("na", SyllableEnd.WORD_END);
-        var annotation = putBelowStaff(note, Annotation.Alignment.LEFT);
+        var annotation = putBelowStaff(note, text, Annotation.Alignment.LEFT);
 
         var result = layOut(note);
 
@@ -84,6 +92,19 @@ class AnnotationPlacementTest extends UnitTest {
 
         assertThat(result.paintBelowMidlineSs()).isGreaterThanOrEqualTo(
             inkRectOf(result, annotation).getMaxY() + AnnotationSquiggle.depthBelowBaselineSs() - TOLERANCE_SS);
+    }
+
+    @Test
+    void testTheLinesSpacingHoldsNoRoomForTheSquiggle() {
+        var note = syllable("na", SyllableEnd.WORD_END);
+        var annotation = putBelowStaff(note, Annotation.Alignment.LEFT);
+
+        var result = layOut(note);
+
+        var typeset = result.decorationLayouts().requireTypeset(annotation, TextBlock.class);
+        var squiggleBottomSs = typeset.ySs() + typeset.content().lastBaselineOffsetSs()
+            + AnnotationSquiggle.depthBelowBaselineSs();
+        assertThat(result.belowMidlineSs()).isLessThan(squiggleBottomSs);
     }
 
     @Test
@@ -105,7 +126,12 @@ class AnnotationPlacementTest extends UnitTest {
     }
 
     private static AnnotationAttachment putBelowStaff(NoteElement note, Annotation.Alignment alignment) {
-        var attachment = new AnnotationAttachment(Annotation.of(LONG_TEXT, alignment, Direction.DOWN));
+        return putBelowStaff(note, LONG_TEXT, alignment);
+    }
+
+    private static AnnotationAttachment putBelowStaff(
+            NoteElement note, String text, Annotation.Alignment alignment) {
+        var attachment = new AnnotationAttachment(Annotation.of(text, alignment, Direction.DOWN));
         note.putAttachment(attachment);
 
         return attachment;

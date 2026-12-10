@@ -31,7 +31,7 @@ import songscribe.layout.AccidentalGeometry;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutEngine.TempoMark;
-import songscribe.layout.LayoutResultBuilder;
+import songscribe.layout.LayoutResult;
 import songscribe.layout.StaffExtents;
 
 /**
@@ -58,7 +58,7 @@ public class VerticalStackingCalculator {
     public void calculate(
         List<ElementColumn> columns,
         Line line,
-        LayoutResultBuilder builder,
+        LayoutResult.Builder builder,
         TempoMark tempoMark) {
 
         var noteAttachedExtents = new StaffExtents(lineWidthSs);
@@ -139,7 +139,7 @@ public class VerticalStackingCalculator {
         StaffExtents systemExtents,
         double lineWidthSs,
         Line line,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         var topExtentSs = systemExtents.yGet(Direction.UP, new Footprint(0, lineWidthSs));
         var contentAboveStaffSs = Math.max(0.0, -topExtentSs - Staff.STAFF_HALF_SS);
@@ -190,7 +190,7 @@ public class VerticalStackingCalculator {
      * Offsets are applied after all collision detection; no collision re-run occurs, so the user
      * owns any resulting overlap.
      */
-    private void applyManualOffsets(LayoutResultBuilder builder) {
+    private void applyManualOffsets(LayoutResult.Builder builder) {
         builder.decorationLayouts().applyUserOffsets();
     }
 

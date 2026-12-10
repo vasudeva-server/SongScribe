@@ -52,7 +52,7 @@ import songscribe.dom.SongAttribution;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
-import songscribe.layout.AttributionContent;
+import songscribe.layout.TextBlock;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.ViewScale;
@@ -520,7 +520,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     /**
-     * Typesets through the same {@link AttributionContent} and {@link AttributionRenderer} as the
+     * Typesets through the same {@link TextBlock} and {@link AttributionRenderer} as the
      * score, so the preview cannot depict something the score would set differently.
      */
     private static final class AttributionPreviewWidget extends JComponent {
@@ -528,7 +528,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // Null until the first write, which the owning tab's binding makes while it is
         // being constructed — before this widget is ever laid out or painted.
         @Nullable
-        private AttributionContent content = null;
+        private TextBlock content = null;
 
         /**
          * One value, so the binding can compare against what it last wrote and the tab's re-pack
@@ -540,7 +540,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          * Batched so a refresh triggers one {@code revalidate}/{@code repaint}.
          */
         void setPreviewState(PreviewState state) {
-            content = AttributionContent.forLines(
+            content = TextBlock.forAttributionLines(
                 state.lines(), state.attributionFont(), state.subAttributionFont());
             revalidate();
             repaint();

@@ -49,7 +49,6 @@ import songscribe.layout.EndingBracketGeometry;
 import songscribe.layout.Footprint;
 import songscribe.layout.HairpinEndpoints;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LayoutResultBuilder;
 import songscribe.layout.SpanEnd;
 import songscribe.layout.StaffExtents;
 import songscribe.layout.TupletGeometry;
@@ -118,7 +117,7 @@ public class StructuralStacker {
     private void stackTuplets(
         Line line,
         ColumnsByElement columnsByElement,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         for (var tuplet : line.spanRegistry().findSpans(Tuplet.class)) {
             var spanColumns = ElementColumn.resolveSpan(tuplet, columnsByElement);
@@ -544,7 +543,7 @@ public class StructuralStacker {
     private void stackEndings(
         Line line,
         ColumnsByElement columnsByElement,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         for (var ending : line.spanRegistry().findSpans(Ending.class)) {
             var brackets = EndingBracketGeometry.computeBracketRanges(

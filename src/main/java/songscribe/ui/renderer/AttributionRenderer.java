@@ -22,12 +22,12 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
-import songscribe.layout.AttributionContent;
+import songscribe.layout.TextBlock;
 
 /**
  * Draws the song's attribution block above the right end of the first line's staff. The block is
  * inert, with no {@code HitTarget} to resolve a color from, so it always paints in
- * {@link RenderingUtils#ELEMENT_COLOR}. It decides nothing: {@link AttributionContent} resolved
+ * {@link RenderingUtils#ELEMENT_COLOR}. It decides nothing: {@link TextBlock} resolved
  * every font and position at layout time.
  */
 public final class AttributionRenderer {
@@ -61,7 +61,7 @@ public final class AttributionRenderer {
     /**
      * The caller supplies the staff-space transform the score view would otherwise establish.
      */
-    public void renderAtOrigin(Graphics2D g2, AttributionContent content) {
+    public void renderAtOrigin(Graphics2D g2, TextBlock content) {
         DecorationContentRenderer.drawLines(g2, content.lines(), 0, 0, RenderingUtils.ELEMENT_COLOR);
     }
 }

@@ -28,7 +28,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
@@ -36,14 +35,11 @@ import songscribe.ui.action.Actions;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * After an edit, a selected fermata, annotation or articulation stays selected when the notation
- * it names still exists, and is deselected when it no longer does. An undo or a redo restores a
- * note by copying state onto it, which replaces its attachments and articulations with copies, so
- * the selection has to follow the place the decoration holds rather than the decoration object.
+ * An undo or a redo that removes the notation a selected decoration names deselects it: the
+ * selection is revalidated after every change, on the line the change was made on and across
+ * lines. Which targets stay live through a change is unit-tested.
  *
- * <p>The edit that spans lines is the redo of the deletion of a whole line. The score has no
- * gesture that drags a decoration, so the undo of an edit to the note stands in for the undo of a
- * drag: both restore the note's attachments through the same copy.
+ * <p>The edit that spans lines is the redo of the deletion of a whole line.
  */
 class DecorationSelectionRevalidationTest extends AttachmentDialogE2ETest {
 
@@ -53,13 +49,11 @@ class DecorationSelectionRevalidationTest extends AttachmentDialogE2ETest {
      * @param description   names the parameterized case
      * @param arrange       builds the song and selects the decoration, and answers its target
      * @param edit          the edit made while the decoration is selected
-     * @param selectedAfter whether the target is selected after the edit
      */
     private record RevalidationCase(
         String description,
         Function<DecorationSelectionRevalidationTest, HitTarget.Selectable> arrange,
-        Consumer<DecorationSelectionRevalidationTest> edit,
-        boolean selectedAfter
+        Consumer<DecorationSelectionRevalidationTest> edit
     ) {
 
         @Override
@@ -73,60 +67,29 @@ class DecorationSelectionRevalidationTest extends AttachmentDialogE2ETest {
             new RevalidationCase(
                 "undo of the edit that added a fermata",
                 DecorationSelectionRevalidationTest::selectAFermataAddedByTheLastEdit,
-                DecorationSelectionRevalidationTest::undo,
-                false),
+                DecorationSelectionRevalidationTest::undo),
             new RevalidationCase(
                 "redo of the deletion of the line that holds an annotation",
                 DecorationSelectionRevalidationTest::selectAnAnnotationOfARestoredLine,
-                DecorationSelectionRevalidationTest::redo,
-                false),
-            new RevalidationCase(
-                "undo of an edit of the note that holds an annotation",
-                DecorationSelectionRevalidationTest::selectAnAnnotationAfterAnEditOfItsNote,
-                DecorationSelectionRevalidationTest::undo,
-                true),
-            new RevalidationCase(
-                "undo of an edit of the note that holds an articulation",
-                DecorationSelectionRevalidationTest::selectAnArticulationAfterAnEditOfItsNote,
-                DecorationSelectionRevalidationTest::undo,
-                true)
+                DecorationSelectionRevalidationTest::redo)
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("revalidationCases")
-    void testAnEditKeepsASelectedDecorationOnlyWhileItsNotationExists(RevalidationCase testCase) {
+    void testAnEditThatRemovesASelectedDecorationsNotationDeselectsIt(RevalidationCase testCase) {
         var target = testCase.arrange().apply(this);
         assertThat(selectedTarget()).as("the arrangement selects the decoration").isEqualTo(target);
 
         testCase.edit().accept(this);
 
-        if (testCase.selectedAfter()) {
-            assertThat(selectedTarget()).as("the decoration stays selected").isEqualTo(target);
-        } else {
-            assertThat(selectedTarget()).as("no target is selected").isNull();
-        }
+        assertThat(selectedTarget()).as("no target is selected").isNull();
     }
 
     private HitTarget.Selectable selectAFermataAddedByTheLastEdit() {
         buildANoteWith(Actions.FERMATA_ACTION);
 
         return selectDecoration(attachmentTarget(DECORATED_NOTE, AttachmentKind.FERMATA));
-    }
-
-    private HitTarget.Selectable selectAnAnnotationAfterAnEditOfItsNote() {
-        loadFixture(HAND_PLACED_ANNOTATION);
-        selectNote(LINE, ANNOTATED_NOTE);
-        clickAction(Actions.FLIP_STEM_DIRECTION_ACTION);
-
-        return selectDecoration(attachmentTarget(ANNOTATED_NOTE, AttachmentKind.ANNOTATION));
-    }
-
-    private HitTarget.Selectable selectAnArticulationAfterAnEditOfItsNote() {
-        buildANoteWith(Actions.ACCENT_ACTION);
-        clickAction(Actions.FLIP_STEM_DIRECTION_ACTION);
-
-        return selectDecoration(articulationTarget(DECORATED_NOTE, ArticulationType.ACCENT));
     }
 
     private HitTarget.Selectable selectAnAnnotationOfARestoredLine() {

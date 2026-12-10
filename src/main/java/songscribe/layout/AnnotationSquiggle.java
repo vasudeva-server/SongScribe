@@ -26,14 +26,7 @@ import java.awt.geom.Path2D;
 import songscribe.dom.DocumentScale;
 
 /**
- * The squiggle drawn under an annotation that a lint finding names: a sine wave stroked
- * {@value #STROKE_DOC_PX} document pixels wide with round caps, its ink top {@value #GAP_DOC_PX}
- * document pixels below the baseline of the annotation's last line. Its centerline is
- * {@value #WAVE_HEIGHT_DOC_PX} document pixels from crest to trough and covers the same distance
- * horizontally from a crest to the next trough, so one period is twice that height.
- *
- * <p>The spacing holds no room for the squiggle, so a finding never moves the score. Only a line's
- * paint extent holds it, so the squiggle under the lowest below-staff annotation is not clipped.
+ * The wavy line drawn under the last line of an annotation that a lint finding names.
  */
 public final class AnnotationSquiggle {
 
@@ -45,13 +38,15 @@ public final class AnnotationSquiggle {
 
     private static final int SEGMENTS_PER_PERIOD = 16;
 
-    private static final double STROKE_WIDTH_SS = STROKE_DOC_PX / DocumentScale.PIXELS_PER_STAFF_SPACE;
+    private static final double PERIOD_PER_WAVE_HEIGHT = 2.5;
 
-    private static final double GAP_SS = GAP_DOC_PX / DocumentScale.PIXELS_PER_STAFF_SPACE;
+    private static final double STROKE_WIDTH_SS = DocumentScale.pxToSs(STROKE_DOC_PX);
 
-    private static final double WAVE_HEIGHT_SS = WAVE_HEIGHT_DOC_PX / DocumentScale.PIXELS_PER_STAFF_SPACE;
+    private static final double GAP_SS = DocumentScale.pxToSs(GAP_DOC_PX);
 
-    private static final double PERIOD_SS = 2.5 * WAVE_HEIGHT_SS;
+    private static final double WAVE_HEIGHT_SS = DocumentScale.pxToSs(WAVE_HEIGHT_DOC_PX);
+
+    private static final double PERIOD_SS = PERIOD_PER_WAVE_HEIGHT * WAVE_HEIGHT_SS;
 
     private static final double CAP_SS = STROKE_WIDTH_SS / 2;
 
@@ -80,7 +75,7 @@ public final class AnnotationSquiggle {
      * The centerline of the squiggle under text {@code widthSs} wide, in staff spaces, with the
      * origin at the text's left edge on its last line's baseline. Stroked with {@link #STROKE}, its
      * ink spans exactly 0 to {@code widthSs}, or one stroke width when the text is narrower than
-     * that. The wave starts at its midline, rising, and stops wherever the width ends. Its ink is
+     * that. Its ink is
      * below the baseline and never deeper than {@link #depthBelowBaselineSs()}, and it reaches that
      * depth when the wave holds a trough.
      *

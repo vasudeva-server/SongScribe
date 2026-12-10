@@ -25,7 +25,6 @@ import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LayoutResultBuilder;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -104,7 +103,7 @@ public final class StackingUtils {
      * {@code builder} has not yet resolved a {@link LayoutResult.StemLayout} for it.
      */
     static double resolvedStemTopYSs(
-        LayoutResultBuilder builder, StaffElement element, double fallbackTopSs) {
+        LayoutResult.Builder builder, StaffElement element, double fallbackTopSs) {
 
         var stemLayout = builder.getStemLayout(element);
         return stemLayout != null ? stemLayout.topYSs() : fallbackTopSs;

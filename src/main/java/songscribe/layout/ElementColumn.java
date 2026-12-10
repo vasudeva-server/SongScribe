@@ -399,7 +399,6 @@ public final class ElementColumn {
     /**
      * @param span             a span of the line being laid out
      * @param columnsByElement the columns of that line
-     * @throws IllegalStateException as {@link ColumnsByElement#require} does
      */
     public static SpanColumns resolveSpan(
         Span<?> span, ColumnsByElement columnsByElement) {
@@ -423,7 +422,6 @@ public final class ElementColumn {
      * @param columnsByElement the columns of that line
      * @return the whole tie when {@code placement} has no open edge, the half next to the one
      *     note the line holds otherwise
-     * @throws IllegalStateException as {@link ColumnsByElement#require} does
      */
     public static TieColumns resolveTie(
         Line.TiePlacement placement, ColumnsByElement columnsByElement) {

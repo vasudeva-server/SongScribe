@@ -39,9 +39,14 @@ class LineStackTest extends UnitTest {
 
     private static final Offset<Double> TOLERANCE = within(1.0e-9);
 
-    private static final ReferenceInk TALL_BOX = new ReferenceInk(1.5, 2.0);
+    private static final double TALL_ABOVE_BASELINE_SS = 1.5;
+    private static final double TALL_HEIGHT_SS = 2.0;
+    private static final double SHORT_ABOVE_BASELINE_SS = 0.75;
+    private static final double SHORT_HEIGHT_SS = 1.25;
 
-    private static final ReferenceInk SHORT_BOX = new ReferenceInk(0.75, 1.25);
+    private static final ReferenceInk TALL_BOX = new ReferenceInk(TALL_ABOVE_BASELINE_SS, TALL_HEIGHT_SS);
+
+    private static final ReferenceInk SHORT_BOX = new ReferenceInk(SHORT_ABOVE_BASELINE_SS, SHORT_HEIGHT_SS);
 
     private static final double GAP_SS = 0.5;
 
@@ -65,14 +70,18 @@ class LineStackTest extends UnitTest {
                 new double[0], 0.0),
             new StackCase("one line sits its baseline below the top of its box",
                 new ReferenceInk[] {TALL_BOX}, GAP_SS,
-                new double[] {1.5}, 2.0),
+                new double[] {TALL_ABOVE_BASELINE_SS}, TALL_HEIGHT_SS),
             new StackCase("two lines with no gap stack box on box",
                 new ReferenceInk[] {TALL_BOX, SHORT_BOX}, 0.0,
-                new double[] {1.5, 2.0 + 0.75}, 2.0 + 1.25),
+                new double[] {TALL_ABOVE_BASELINE_SS, TALL_HEIGHT_SS + SHORT_ABOVE_BASELINE_SS},
+                TALL_HEIGHT_SS + SHORT_HEIGHT_SS),
             new StackCase("a gap lies between consecutive boxes",
                 new ReferenceInk[] {TALL_BOX, SHORT_BOX, TALL_BOX}, GAP_SS,
-                new double[] {1.5, 2.0 + GAP_SS + 0.75, 2.0 + GAP_SS + 1.25 + GAP_SS + 1.5},
-                2.0 + GAP_SS + 1.25 + GAP_SS + 2.0));
+                new double[] {
+                    TALL_ABOVE_BASELINE_SS,
+                    TALL_HEIGHT_SS + GAP_SS + SHORT_ABOVE_BASELINE_SS,
+                    TALL_HEIGHT_SS + GAP_SS + SHORT_HEIGHT_SS + GAP_SS + TALL_ABOVE_BASELINE_SS},
+                TALL_HEIGHT_SS + GAP_SS + SHORT_HEIGHT_SS + GAP_SS + TALL_HEIGHT_SS));
     }
 
     @ParameterizedTest(name = "{0}")

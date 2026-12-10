@@ -322,25 +322,23 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     /**
-     * Clears the whole selection when the notification deletes the active line. Otherwise
-     * splices the element range through the notification's mutations, then clears a selected
-     * target that is no longer live on the active line. The line stays active when only its
-     * target went stale. Tells the toolbar, as for any change of the selection, when it clears a
-     * target.
-     *
-     * <p>The deleted line is still registered when this runs, because the staff rebuilds its
-     * line components after the selection, and its elements still name it as their parent. A
-     * liveness test against it answers true, so the deletion is tested first.
-     *
-     * <p>Must run ahead of every other reader of the selection for the notification: a
+     * Must run ahead of every other reader of the selection for the notification: a
      * subscriber that outranks it and reads the range sees positions that no longer exist.
      *
-     * @effects afterwards a selected target is live on the active line
+     * @effects when the notification deletes the active line, nothing is selected afterwards
+     * @effects otherwise the element range reflects the notification's mutations
+     * @effects afterwards a selected target is live on the active line, and the line stays active
+     *     when only its target went stale
+     * @effects when a target was selected and is no longer, the toolbar is told, as for any change
+     *     of the selection
      */
     public void revalidate(SongDidChangeNotification notification) {
         var line = getActiveLine();
         var target = getSelectedTarget();
 
+        // The deleted line is still registered here, because the staff rebuilds its line
+        // components after the selection, and its elements still name it as their parent. A
+        // liveness test against it answers true, so the deletion is tested first.
         if (line != null && deletes(notification, line)) {
             clearSelection();
 

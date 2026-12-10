@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * dynamic afterwards, the one applied. That a put keeps the replaced dynamic's offsets is
  * unit-tested in {@code StaffElementAttachmentsTest}.
  */
-class DynamicMarkingSelectionTest extends AttachmentDialogE2ETest {
+class DynamicReplacesDynamicTest extends AttachmentDialogE2ETest {
 
     @Test
     void testADynamicAppliedToANoteThatHoldsAnotherReplacesIt() {

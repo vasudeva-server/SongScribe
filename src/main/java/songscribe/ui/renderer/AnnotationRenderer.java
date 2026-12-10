@@ -23,8 +23,9 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.AnnotationAttachment;
-import songscribe.layout.AnnotationContent;
 import songscribe.layout.AnnotationSquiggle;
+import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
+import songscribe.layout.TextBlock;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicsState;
 
@@ -51,12 +52,11 @@ public final class AnnotationRenderer {
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        PlacedAttachment<AnnotationAttachment> placed,
+        PlacedAttachment<AnnotationAttachment, Typeset<TextBlock>> placed,
         Graphics2D g2
     ) {
         var element = placed.element();
-        var typeset = frame.decorationLayoutsFor(element, invariants)
-            .requireTypeset(placed.attachment());
+        var typeset = placed.layout();
         var xSs = typeset.xSs();
         var topYSs = RenderingUtils.layoutYToComponentYSs(typeset.ySs(), invariants);
 
@@ -64,7 +64,7 @@ public final class AnnotationRenderer {
         // rather than on the note it hangs off.
         var color = RenderingUtils.decorationColor(placed.hitTarget(), element, invariants, frame);
 
-        var content = (AnnotationContent) typeset.content();
+        var content = typeset.content();
         DecorationContentRenderer.draw(g2, content, xSs, topYSs, color);
 
         if (invariants.lintOn(element).annotationFlagged()) {

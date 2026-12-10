@@ -53,8 +53,9 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     private static final String LINE_SEPARATOR = "\n";
 
     /**
-     * An element of {@code lines} that holds a line break is several lines. When {@code placement}
-     * is {@link Direction#UP}, the lines after the first are discarded.
+     * An element of {@code lines} that holds a line break is several lines. When
+     * {@code placement} does not {@linkplain #allowsSeveralLines allow several lines}, the lines
+     * after the first are discarded.
      *
      * @param lines holds at least one non-blank line once its elements are split at line breaks;
      *              otherwise this throws {@link IllegalArgumentException}
@@ -66,9 +67,21 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
             throw new IllegalArgumentException("Annotation text must hold a non-blank line");
         }
 
-        lines = placement == Direction.UP
-            ? List.of(normalized.getFirst())
-            : List.copyOf(normalized);
+        lines = allowsSeveralLines(placement)
+            ? List.copyOf(normalized)
+            : List.of(normalized.getFirst());
+    }
+
+    public static boolean allowsSeveralLines(Direction placement) {
+        return placement == Direction.DOWN;
+    }
+
+    /**
+     * True when {@code text} holds a line break, which is where the constructor splits it into
+     * lines.
+     */
+    public static boolean holdsLineBreak(String text) {
+        return LINE_BREAK.matcher(text).find();
     }
 
     /**

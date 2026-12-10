@@ -24,10 +24,9 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.util.List;
 
-import songscribe.layout.AnnotationContent;
-import songscribe.layout.AttributionContent;
 import songscribe.layout.DecorationContent;
 import songscribe.layout.MetronomeContent;
+import songscribe.layout.TextBlock;
 import songscribe.layout.TextItem;
 import songscribe.layout.TypesetItem;
 import songscribe.util.GraphicsState;
@@ -55,10 +54,7 @@ final class DecorationContentRenderer {
         switch (content) {
             case MetronomeContent metronome ->
                 MetronomeRenderer.drawContent(g2, metronome, xSs, ySs, color);
-            case AttributionContent attribution ->
-                drawLines(g2, attribution.lines(), xSs, ySs, color);
-            case AnnotationContent annotation ->
-                drawLines(g2, annotation.lines(), xSs, ySs, color);
+            case TextBlock block -> drawLines(g2, block.lines(), xSs, ySs, color);
         }
     }
 

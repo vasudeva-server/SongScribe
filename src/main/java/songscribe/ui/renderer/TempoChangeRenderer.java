@@ -23,6 +23,8 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
+import songscribe.layout.MetronomeContent;
 
 public final class TempoChangeRenderer extends MetronomeRenderer {
 
@@ -42,10 +44,9 @@ public final class TempoChangeRenderer extends MetronomeRenderer {
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        PlacedAttachment<TempoChangeAttachment> placed,
+        PlacedAttachment<TempoChangeAttachment, Typeset<MetronomeContent>> placed,
         Graphics2D g2
     ) {
         renderAttachment(invariants, frame, placed, g2);
     }
-
 }

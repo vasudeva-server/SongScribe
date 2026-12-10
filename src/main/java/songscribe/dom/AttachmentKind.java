@@ -56,7 +56,7 @@ public final class AttachmentKind<T extends Attachment> {
     }
 
     /**
-     * The field that a mutation records when an attachment of this kind is put or removed.
+     * The element field an attachment of this kind lives in.
      */
     public ElementField field() {
         return field;

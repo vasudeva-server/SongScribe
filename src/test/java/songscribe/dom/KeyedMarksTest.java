@@ -19,20 +19,21 @@
  */
 package songscribe.dom;
 
+import java.util.EnumMap;
+
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * A note holds one articulation per type: a put over an articulation of the same type keeps the
- * notator's hand-placed position, and copying articulations from a snapshot does too, which is how
- * an undo puts back the articulation that an edit replaced.
+ * A put over a mark held under the same key keeps the notator's hand-placed position, and
+ * replacing a store's marks with copies of a snapshot's keeps the snapshot's positions, which is
+ * how an undo puts back a mark that an edit replaced.
  */
-class NoteElementArticulationsTest extends UnitTest {
+class KeyedMarksTest extends UnitTest {
 
     private static final double REPLACED_X_OFFSET_SS = 1.5;
     private static final double REPLACED_Y_OFFSET_SS = -2.25;
@@ -41,42 +42,50 @@ class NoteElementArticulationsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(ArticulationType.class)
-    void testAPutOverAnArticulationOfTheSameTypeTakesItsOffsetsAndReplacesIt(ArticulationType type) {
-        var note = crotchet();
-        var replaced = placedArticulationOn(note, type, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS);
-        var replacement = new Articulation(type);
+    void testAPutOverAMarkUnderTheSameKeyTakesItsOffsetsAndReplacesIt(ArticulationType key) {
+        var marks = newMarks();
+        var replaced = placedMarkIn(marks, key, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS);
+        var replacement = new Articulation(key);
 
-        note.putArticulation(replacement);
+        marks.put(replacement);
 
         assertThat(replacement.getUserXOffsetSs()).isEqualTo(REPLACED_X_OFFSET_SS);
         assertThat(replacement.getUserYOffsetSs()).isEqualTo(REPLACED_Y_OFFSET_SS);
-        assertThat(note.getArticulations()).containsExactly(replacement).doesNotContain(replaced);
-        assertThat(note.findArticulation(type)).isSameAs(replacement);
+        assertThat(marks.view()).containsExactly(replacement).doesNotContain(replaced);
+        assertThat(marks.find(key)).isSameAs(replacement);
     }
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(ArticulationType.class)
-    void testCopyingArticulationsOntoANoteHoldingTheTypeLeavesTheSourcesOffsets(ArticulationType type) {
-        var note = crotchet();
-        var source = crotchet();
-        placedArticulationOn(note, type, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS);
-        placedArticulationOn(source, type, SOURCE_X_OFFSET_SS, SOURCE_Y_OFFSET_SS);
+    void testReplacingWithCopiesOverAMarkUnderTheSameKeyLeavesTheSourcesOffsets(ArticulationType key) {
+        var marks = newMarks();
+        var source = newMarks();
+        placedMarkIn(marks, key, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS);
+        placedMarkIn(source, key, SOURCE_X_OFFSET_SS, SOURCE_Y_OFFSET_SS);
 
-        note.copyArticulationsFrom(source);
+        marks.replaceWithCopiesOf(source);
 
-        var held = note.findArticulation(type);
+        var held = marks.find(key);
         assertThat(held).isNotNull();
         assertThat(held.getUserXOffsetSs()).isEqualTo(SOURCE_X_OFFSET_SS);
         assertThat(held.getUserYOffsetSs()).isEqualTo(SOURCE_Y_OFFSET_SS);
     }
 
-    private static Articulation placedArticulationOn(
-            NoteElement note, ArticulationType type, double xOffsetSs, double yOffsetSs) {
-        var articulation = new Articulation(type);
-        note.putArticulation(articulation);
-        articulation.setUserXOffsetSs(xOffsetSs);
-        articulation.setUserYOffsetSs(yOffsetSs);
+    private static KeyedMarks<ArticulationType, Articulation> newMarks() {
+        return new KeyedMarks<>(
+            new EnumMap<>(ArticulationType.class), Articulation::getType, Articulation::copy);
+    }
 
-        return articulation;
+    private static Articulation placedMarkIn(
+            KeyedMarks<ArticulationType, Articulation> marks,
+            ArticulationType key,
+            double xOffsetSs,
+            double yOffsetSs) {
+        var mark = new Articulation(key);
+        marks.put(mark);
+        mark.setUserXOffsetSs(xOffsetSs);
+        mark.setUserYOffsetSs(yOffsetSs);
+
+        return mark;
     }
 }

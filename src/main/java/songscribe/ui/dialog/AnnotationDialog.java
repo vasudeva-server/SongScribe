@@ -57,12 +57,12 @@ import songscribe.ui.component.NonBlankTextArea;
 /**
  * Edits the annotation on an element.
  *
- * <p><strong>The text is never blank.</strong> This dialog is where that is enforced; Remove,
- * not emptying a field, deletes an annotation.
+ * <p>An {@link Annotation} is never blank, so OK is unavailable while the text is blank; Remove,
+ * not emptying the field, deletes an annotation.
  *
- * <p>An annotation placed {@link Direction#UP} has one line, so the text area shows one row and
- * holds one line while that placement is chosen. An {@link AnnotationDraft} keeps the lines that
- * the {@code UP} placement hides, so a switch back to {@link Direction#DOWN} shows them again.
+ * <p>While the chosen placement does not {@linkplain Annotation#allowsSeveralLines allow several
+ * lines}, the text area shows one row and holds one line, and the lines it hides show again when
+ * the placement allows several.
  */
 @TestName("annotation")
 public class AnnotationDialog extends AttachmentDialog<Annotation> {
@@ -86,7 +86,7 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
     private final Property<Annotation.Alignment> alignment;
     private final Property<Direction> placement;
 
-    private AnnotationDraft draft = AnnotationDraft.of(DEFAULT_ANNOTATION, Annotation.DEFAULT_PLACEMENT);
+    private AnnotationDraft draft = new AnnotationDraft(DEFAULT_ANNOTATION, Annotation.DEFAULT_PLACEMENT);
 
     public AnnotationDialog(MainFrame mainFrame, DialogOps<? extends @Nullable Annotation, Annotation> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_ANNOTATION_TITLE), ops);
@@ -171,19 +171,16 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
             ? existingChange
             : Annotation.of(DEFAULT_ANNOTATION);
 
-        draft = AnnotationDraft.of(annotation.text(), annotation.placement());
+        draft = new AnnotationDraft(annotation.text(), annotation.placement());
         showDraft();
         applyPlacement();
         alignment.set(annotation.alignment());
         placement.set(annotation.placement());
     }
 
-    /**
-     * Where it sits is the attachment's, so an edit here cannot move it — see {@link Annotation}.
-     */
     @Override
     protected Annotation gather() {
-        return Annotation.of(draft.withEdit(text.get()).savedText(), alignment.get(), placement.get());
+        return Annotation.of(draft.withEdit(text.get()).shownText(), alignment.get(), placement.get());
     }
 
     private static JPanel alignedToTop(JComponent component) {
@@ -214,7 +211,7 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
      * placement allows one line only.
      */
     private void applyPlacement() {
-        var oneLine = draft.placement() == Direction.UP;
+        var oneLine = !Annotation.allowsSeveralLines(draft.placement());
         textArea.setRows(oneLine ? UP_ROWS : DOWN_ROWS);
 
         if (oneLine) {
@@ -241,8 +238,8 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
     }
 
     /**
-     * While the draft's placement is {@link Direction#UP}, text that holds a line break goes in as
-     * its first line: this covers a typed break and a paste alike.
+     * While the draft's placement allows one line, text that holds a line break goes in as its
+     * first line: this covers a typed break and a paste alike.
      */
     private final class SingleLineWhileUpFilter extends DocumentFilter {
 
@@ -264,13 +261,11 @@ public class AnnotationDialog extends AttachmentDialog<Annotation> {
         }
 
         private @Nullable String singleLine(@Nullable String inserted) {
-            if (inserted == null || draft.placement() != Direction.UP) {
+            if (inserted == null || Annotation.allowsSeveralLines(draft.placement())) {
                 return inserted;
             }
 
-            var holdsLineBreak = inserted.indexOf('\n') >= 0 || inserted.indexOf('\r') >= 0;
-
-            return holdsLineBreak ? Annotation.firstLine(inserted) : inserted;
+            return Annotation.holdsLineBreak(inserted) ? Annotation.firstLine(inserted) : inserted;
         }
     }
 }

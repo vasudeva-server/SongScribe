@@ -19,7 +19,7 @@
  */
 package songscribe.dom;
 
-import java.util.List;
+import java.util.Collection;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -66,7 +66,7 @@ class ElementCopyIsDeepTest extends UnitTest {
     private record CopyCase(
         String description,
         Function<NoteElement, StaffElement> copy,
-        Function<StaffElement, List<? extends LineElement>> children
+        Function<StaffElement, Collection<? extends LineElement>> children
     ) {
 
         @Override
@@ -75,10 +75,10 @@ class ElementCopyIsDeepTest extends UnitTest {
         }
     }
 
-    private static final Function<StaffElement, List<? extends LineElement>> ATTACHMENTS =
+    private static final Function<StaffElement, Collection<? extends LineElement>> ATTACHMENTS =
         StaffElement::getAttachments;
 
-    private static final Function<StaffElement, List<? extends LineElement>> ARTICULATIONS =
+    private static final Function<StaffElement, Collection<? extends LineElement>> ARTICULATIONS =
         element -> ((NoteElement) element).getArticulations();
 
     static Stream<CopyCase> copyCases() {
@@ -148,8 +148,8 @@ class ElementCopyIsDeepTest extends UnitTest {
     @MethodSource("copyCases")
     void testMovingAChildOfTheCopyLeavesTheOriginalsChildWhereItWas(CopyCase testCase) {
         var source = placedNote();
-        var sourceChild = testCase.children().apply(source).getFirst();
-        var copiedChild = testCase.children().apply(testCase.copy().apply(source)).getFirst();
+        var sourceChild = testCase.children().apply(source).iterator().next();
+        var copiedChild = testCase.children().apply(testCase.copy().apply(source)).iterator().next();
 
         copiedChild.setUserXOffsetSs(MOVED_OFFSET_SS);
 

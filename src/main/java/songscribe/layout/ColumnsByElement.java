@@ -59,7 +59,6 @@ public final class ColumnsByElement {
 
     /**
      * @param element an element of the line these columns lay out
-     * @throws IllegalStateException when no column lays out {@code element}
      */
     public ElementColumn require(StaffElement element) {
         var column = columns.get(element);

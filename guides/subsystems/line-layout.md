@@ -6,9 +6,9 @@ Read `LayoutEngine` first.
 
 - `LayoutEngine`
 - `LayoutResult`
-- `LayoutResultBuilder`
 - `ElementColumn`
 - `ElementColumnBuilder`
+- `ColumnsByElement`
 - `HorizontalSpacingCalculator`
 - `InsertionSpacingCalculator`
 - `Spring`
@@ -17,6 +17,7 @@ Read `LayoutEngine` first.
 - `OpticalSpacing`
 - `LyricLift`
 - `LyricLayoutBuilder`
+- `LyricRowGeometry`
 - `LyricEditFitCalculator`
 - `KeyEditFitCalculator`
 - `LineKeys`
@@ -31,6 +32,9 @@ Read `LayoutEngine` first.
 - `DynamicGrouper`
 - `HairpinEndpoints`
 - `MetronomeContent`
+- `TextBlock`
+- `LineStack`
+- `AnnotationSquiggle`
 - `HitRegionBuilder`
 - `LineLayoutProvider`
 

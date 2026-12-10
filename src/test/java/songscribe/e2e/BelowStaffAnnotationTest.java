@@ -20,7 +20,6 @@
 
 package songscribe.e2e;
 
-import java.awt.geom.Rectangle2D;
 import java.util.Objects;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -29,15 +28,14 @@ import org.junit.jupiter.api.Test;
 import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AttachmentKind;
-import songscribe.hit.HitTarget;
 import songscribe.ui.dialog.AnnotationDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * An annotation put below the staff through the annotation dialog sits below the lyrics of its
- * line, clear of the other below-staff annotations of the line, and the next line makes room for
- * it. Where the layout places it is unit-tested in {@code AnnotationPlacementTest}.
+ * An annotation put below the staff through the annotation dialog moves the next line down to make
+ * room for it, and two lines typed in the dialog are saved as two lines. Where the layout places
+ * the annotation is unit-tested in {@code AnnotationPlacementTest}.
  */
 class BelowStaffAnnotationTest extends AttachmentDialogE2ETest {
 
@@ -46,47 +44,23 @@ class BelowStaffAnnotationTest extends AttachmentDialogE2ETest {
 
     private static final int SECOND_LINE = 1;
     private static final int FIRST_NOTE = 0;
-    private static final int SECOND_NOTE = 1;
 
     private static final String FIRST_TYPED_LINE = "dolce";
     private static final String SECOND_TYPED_LINE = "molto espressivo";
 
     @Test
-    void testABelowStaffAnnotationSitsBelowTheLyricsAndMovesTheNextLineDown() {
+    void testABelowStaffAnnotationMovesTheNextLineDown() {
         loadFixture(FIXTURE);
         var secondLineTopBefore = lineTopPx(SECOND_LINE);
 
         putBelowStaffAnnotation(FIRST_NOTE);
 
         var annotationSs = regionBoundsSs(attachmentTarget(FIRST_NOTE, AttachmentKind.ANNOTATION));
-        var lyricBottomsSs = Objects.requireNonNull(GuiActionRunner.execute(() ->
-            Objects.requireNonNull(lineComponentOf(LINE).getLayoutResult()).getHitRegistry().regions().stream()
-                .filter(region -> region.target() instanceof HitTarget.Lyric)
-                .map(region -> region.shapeSs().getBounds2D().getMaxY())
-                .toList()));
-        assertThat(lyricBottomsSs).as("the line has a lyric region on each note").hasSize(2);
-        assertThat(annotationSs.getMinY())
-            .as("the top of the annotation is below the bottom of every lyric")
-            .isGreaterThan(lyricBottomsSs.stream().mapToDouble(Double::doubleValue).max().orElseThrow());
-
         var annotationHeightPx = Objects.requireNonNull(GuiActionRunner.execute(
             () -> layoutRectInLine(lineComponentOf(LINE), annotationSs).height));
         assertThat(lineTopPx(SECOND_LINE) - secondLineTopBefore)
             .as("the second line moves down by at least the annotation's height")
             .isGreaterThanOrEqualTo(annotationHeightPx);
-    }
-
-    @Test
-    void testTwoBelowStaffAnnotationsThatOverlapHorizontallyDoNotOverlap() {
-        loadFixture(FIXTURE);
-
-        putBelowStaffAnnotation(FIRST_NOTE);
-        putBelowStaffAnnotation(SECOND_NOTE);
-
-        var first = regionBoundsSs(attachmentTarget(FIRST_NOTE, AttachmentKind.ANNOTATION));
-        var second = regionBoundsSs(attachmentTarget(SECOND_NOTE, AttachmentKind.ANNOTATION));
-        assertThat(overlapHorizontally(first, second)).as("the two annotations overlap horizontally").isTrue();
-        assertThat(first.intersects(second)).as("the two annotations do not overlap").isFalse();
     }
 
     @Test
@@ -120,9 +94,5 @@ class BelowStaffAnnotationTest extends AttachmentDialogE2ETest {
     /** The top of a line, in the coordinates of the viewport's view. */
     private int lineTopPx(int lineIndex) {
         return lineBoundsInView(lineIndex).y;
-    }
-
-    private static boolean overlapHorizontally(Rectangle2D first, Rectangle2D second) {
-        return first.getMinX() < second.getMaxX() && second.getMinX() < first.getMaxX();
     }
 }

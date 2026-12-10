@@ -20,9 +20,10 @@
 
 package songscribe.dom;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -35,8 +36,18 @@ import songscribe.error.RuntimeError;
  * {@link ElementType#newInstance()} is the general way to get the right one.
  *
  * <p>An element holds at most one lyric per script and at most one attachment of each
- * {@link AttachmentKind}. Both bounds are invariants that its storage keeps: no method has either
- * as a precondition, and a put of a second one of a script or a kind replaces the first.
+ * {@link AttachmentKind}. A put of a second one of a script or a kind replaces the first.
+ *
+ * <p><b>Mutation contract.</b> A production caller of a lyric, attachment or articulation write
+ * ({@code putLyric}, {@code removeLyricForScript}, {@code putAttachment},
+ * {@code removeAttachment}, {@code putArticulation}, {@code removeArticulation}) calls it inside a
+ * {@code Line.modifyElement} bracket that names the field the write changes:
+ * {@link songscribe.message.mutation.ElementField#LYRIC LYRIC} for a lyric,
+ * {@link AttachmentKind#field()} for an attachment, and
+ * {@link songscribe.message.mutation.ElementField#ARTICULATION ARTICULATION} for an
+ * articulation. Outside a bracket the write posts no notification and records no undo step, so
+ * only a reader running with mutation tracking suspended, and test setup that mirrors
+ * {@code song.withoutMutationTracking}, call it there.
  *
  * <p>{@link #getParentLine()} is the authoritative answer to "is this element live in the
  * document?", and a two-way tie holding at modification-bracket boundaries:
@@ -50,7 +61,8 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     private final EnumMap<Song.Script, Lyric> lyrics = new EnumMap<>(Song.Script.class);
 
-    private final Attachments attachments = new Attachments();
+    private final KeyedMarks<AttachmentKind<?>, Attachment> attachments =
+        new KeyedMarks<>(new LinkedHashMap<>(), Attachment::kind, Attachment::copy);
 
     private ElementType type;
 
@@ -209,18 +221,13 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     }
 
     /**
-     * The result is an unmodifiable copy, which later writes to this element leave unchanged.
+     * The result is an unmodifiable view, which shows later writes to this element.
      */
-    public List<Attachment> getAttachments() {
+    public Collection<Attachment> getAttachments() {
         return attachments.view();
     }
 
     /**
-     * Stores {@code attachment} as this element's attachment of its kind.
-     *
-     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
-     *
-     * @param attachment the attachment to hold
      * @effects afterwards {@link #findAttachment findAttachment(attachment.kind())} returns
      *     {@code attachment}
      * @effects when this element held an attachment of that kind, {@code attachment} takes its two
@@ -233,10 +240,8 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     }
 
     /**
-     * Removes this element's attachment of {@code kind}. No effect when it holds none of that
-     * kind. Afterwards {@link #findAttachment findAttachment(kind)} returns {@code null}.
-     *
-     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
+     * No effect when this element holds none of {@code kind}. Afterwards
+     * {@link #findAttachment findAttachment(kind)} returns {@code null}.
      */
     public void removeAttachment(AttachmentKind<?> kind) {
         attachments.remove(kind);
@@ -246,7 +251,9 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * @return {@code null} when this element holds none of that kind
      */
     public <T extends Attachment> @Nullable T findAttachment(AttachmentKind<T> kind) {
-        return attachments.find(kind);
+        var attachment = attachments.find(kind);
+
+        return attachment != null ? kind.cast(attachment) : null;
     }
 
     /**
@@ -291,12 +298,6 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * through {@link LyricChain#commit}, the file readers, and the chain repairs in
      * {@link LyricChain} that rewrite one script's lyric.
      *
-     * <p><b>Mutation contract:</b> production callers must invoke this from inside a
-     * {@code Line.modifyElement} bracket so an {@code ElementModification} is recorded with the
-     * {@code LYRIC} field. Calling it directly outside a bracket bypasses the mutation system
-     * (no notification, no undo entry) and is permitted only for a reader running with mutation
-     * tracking suspended, and for test setup that mirrors {@code song.withoutMutationTracking}.
-     *
      * @param script the script whose lyric is stored
      * @param lyric the lyric to hold for {@code script}
      */
@@ -307,8 +308,6 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     /**
      * Removes this element's lyric for {@code script}. No effect when there is none.
      * Afterwards {@link #getLyricForScript getLyricForScript(script)} returns {@code null}.
-     *
-     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
      *
      * @param script the script whose lyric is removed
      */

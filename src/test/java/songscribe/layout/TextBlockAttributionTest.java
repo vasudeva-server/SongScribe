@@ -36,11 +36,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * Both cases exist because the block's vertical arithmetic and its centering are stated in staff
- * spaces while every font is sized in document pixels, so each measurement crosses a conversion.
- * A conversion dropped or applied twice leaves a block that still looks like a block.
+ * The centering is stated in staff spaces while every font is sized in document pixels, so each
+ * measurement crosses a conversion. A conversion dropped or applied twice leaves a block that
+ * still looks like a block.
  */
-class AttributionContentTest extends UnitTest {
+class TextBlockAttributionTest extends UnitTest {
 
     /** Point size of the stand-in attribution font, in document pixels. */
     private static final int ATTRIBUTION_FONT_SIZE_PX = 16;
@@ -69,28 +69,8 @@ class AttributionContentTest extends UnitTest {
 
     private static final Offset<Double> TOLERANCE = within(1.0e-9);
 
-    private static AttributionContent contentOf(AttributionLine... lines) {
-        return AttributionContent.forLines(List.of(lines), ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
-    }
-
-    @Test
-    void testHeightSumsTheLineBoxesTheLeadingAndTheSubAttributionGap() {
-        // A one-line block is one line box and nothing else: no leading before the first line,
-        // none after the last, and no transition to a sub-attribution line.
-        var attributionBoxSs = contentOf(WORDS).heightSs();
-        var subAttributionBoxSs = contentOf(PLACE).heightSs();
-
-        // What a second line of the same role adds beyond its own box is the leading.
-        var leadingSs = contentOf(WORDS, MUSIC).heightSs() - 2 * attributionBoxSs;
-
-        // What crossing from an attribution line to a sub-attribution line adds beyond the box
-        // and the leading is the transition gap.
-        var transitionGapSs = contentOf(WORDS, PLACE).heightSs()
-            - attributionBoxSs - leadingSs - subAttributionBoxSs;
-
-        assertThat(contentOf(WORDS, MUSIC, PLACE).heightSs()).isCloseTo(
-            2 * attributionBoxSs + 2 * leadingSs + transitionGapSs + subAttributionBoxSs,
-            TOLERANCE);
+    private static TextBlock contentOf(AttributionLine... lines) {
+        return TextBlock.forAttributionLines(List.of(lines), ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
     }
 
     @Test

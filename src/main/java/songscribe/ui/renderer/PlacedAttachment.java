@@ -28,11 +28,12 @@ import songscribe.layout.LayoutResult.DecorationLayout;
  * An attachment with the element that holds it and the layout it is drawn at.
  *
  * @param <A> the class of the attachment
+ * @param <L> the class of its layout
  */
-public record PlacedAttachment<A extends Attachment>(
+public record PlacedAttachment<A extends Attachment, L extends DecorationLayout>(
     StaffElement element,
     A attachment,
-    DecorationLayout layout
+    L layout
 ) {
 
     public HitTarget.Attachment hitTarget() {

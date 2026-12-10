@@ -34,7 +34,6 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 - Give a family of controllers over one value one type parameter, as `AttachmentDialogController<T>` extends `DialogController<@Nullable T, T>`, because two independent parameters let a subclass name unrelated types and the comparison then always answers "changed".
 - Ask a yes/no question from `commit` before its modification bracket opens, never inside it, and make a cancelled answer a no-op; the dialog still closes as for an ordinary OK.
 - Write `values == null ? values : values.copy()` where a generic method passes a nullable type variable through, because NullAway reads a bare type variable as non-null and rejects a `null` literal against it.
-- Name both type arguments in each subclass of a generic controller family, as `AnnotationController` extends `AttachmentDialogController<@Nullable Annotation, Annotation>`, and never supply one type and let an intermediate class wrap it in `@Nullable`, because NullAway does not compose the two substitutions and reports a false positive at every `ops()` call.
 - Report a failure that a control checks before OK through `showFailure`, with the same function the controller's `validate` calls. See [bindings](bindings.md).
 - Leave repainting to the `SongDidChangeNotification` of the modification bracket that the commit opens. See [undo](../subsystems/undo.md).
 - Return where the button row should attach from the hook for a different button row, and never add the row to the content panel yourself, because the row then lands twice.

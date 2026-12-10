@@ -203,7 +203,7 @@ public class LayoutEngine {
     private void buildLyricLayout(
         List<ElementColumn> columns,
         Line line,
-        LayoutResultBuilder builder,
+        LayoutResult.Builder builder,
         LyricLayoutBuilder.EnteringMark enteringLyricMark) {
 
         var script = line.getSong().getActiveScript();
@@ -339,7 +339,7 @@ public class LayoutEngine {
      * It is attached to the same built result, since {@code build()} deep-copies every layout map
      * and calling it twice per line would double that work.
      */
-    private LayoutResult buildLayoutResult(Line line, LayoutResultBuilder builder) {
+    private LayoutResult buildLayoutResult(Line line, LayoutResult.Builder builder) {
         var geometry = builder.build();
 
         return geometry.withHitRegistry(
@@ -348,7 +348,7 @@ public class LayoutEngine {
 
     private void calculateBeams(
         Line line,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
         var beams = line.spanRegistry().findSpans(Beam.class);
         var columnsByElement = builder.columnsByElement();
 
@@ -510,7 +510,7 @@ public class LayoutEngine {
     }
 
     /** A grace note inside a beam's span belongs here too: its column is never beamed. */
-    private void calculateUnbeamedStems(List<ElementColumn> columns, LayoutResultBuilder builder) {
+    private void calculateUnbeamedStems(List<ElementColumn> columns, LayoutResult.Builder builder) {
         for (var col : columns) {
             if (!(col.getElement() instanceof NoteElement element)
                 || col.beaming() == Beaming.BEAMED
@@ -552,7 +552,7 @@ public class LayoutEngine {
      */
     private void calculateTies(
         Line line,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         var ties = line.ownedTies();
 
@@ -765,7 +765,7 @@ public class LayoutEngine {
      */
     private void calculateSlides(
         Line line,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         var columnsByElement = builder.columnsByElement();
 

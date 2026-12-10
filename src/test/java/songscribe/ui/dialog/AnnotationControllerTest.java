@@ -1,0 +1,89 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.ui.dialog;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import songscribe.UnitTest;
+import songscribe.dom.Annotation;
+import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.Direction;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.crotchet;
+
+/**
+ * The contract of {@link AnnotationController}'s commit on the hand-placed offsets: a change that
+ * keeps the placement keeps them, and a change of placement does not.
+ */
+class AnnotationControllerTest extends UnitTest {
+
+    private static final double X_OFFSET_SS = 1.5;
+    private static final double Y_OFFSET_SS = -2.25;
+    private static final String TEXT = "dolce";
+    private static final String OTHER_TEXT = "cresc.";
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Direction.class)
+    void testAChangeThatKeepsThePlacementKeepsTheOffsets(Direction placement) {
+        var target = targetWithPlacedAnnotation(placement);
+
+        commit(target, placement);
+
+        var held = target.element().findAttachment(AttachmentKind.ANNOTATION);
+        assertThat(held).isNotNull();
+        assertThat(held.getAnnotation().text()).isEqualTo(OTHER_TEXT);
+        assertThat(held.getUserXOffsetSs()).isEqualTo(X_OFFSET_SS);
+        assertThat(held.getUserYOffsetSs()).isEqualTo(Y_OFFSET_SS);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Direction.class)
+    void testAChangeOfPlacementDropsTheOffsets(Direction placement) {
+        var target = targetWithPlacedAnnotation(placement);
+
+        commit(target, placement.opposite());
+
+        var held = target.element().findAttachment(AttachmentKind.ANNOTATION);
+        assertThat(held).isNotNull();
+        assertThat(held.getAnnotation().placement()).isEqualTo(placement.opposite());
+        assertThat(held.getUserXOffsetSs()).isZero();
+        assertThat(held.getUserYOffsetSs()).isZero();
+    }
+
+    private static AttachmentTarget targetWithPlacedAnnotation(Direction placement) {
+        var line = lineOf(crotchet());
+        var element = line.getElement(0);
+        var attachment = new AnnotationAttachment(
+            Annotation.of(TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
+        element.putAttachment(attachment);
+        attachment.setUserXOffsetSs(X_OFFSET_SS);
+        attachment.setUserYOffsetSs(Y_OFFSET_SS);
+
+        return new AttachmentTarget(line, element);
+    }
+
+    private static void commit(AttachmentTarget target, Direction placement) {
+        new AnnotationController(target).ops().commit()
+            .accept(Annotation.of(OTHER_TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
+    }
+}

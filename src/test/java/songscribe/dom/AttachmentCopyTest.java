@@ -19,6 +19,8 @@
  */
 package songscribe.dom;
 
+import java.util.stream.Stream;
+
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -45,18 +47,31 @@ class AttachmentCopyTest extends UnitTest {
     private static final double USER_X_OFFSET_SS = 1.5;
     private static final double USER_Y_OFFSET_SS = -2.25;
 
+    static Stream<AttachmentCase> casesWithAPayload() {
+        return AttachmentCase.cases().filter(testCase -> testCase.payload() != null);
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("songscribe.dom.AttachmentCase#cases")
-    void testACopyKeepsTheKindThePayloadAndTheOffsetsOfTheOriginal(AttachmentCase testCase) {
+    void testACopyIsASeparateAttachmentOfTheSameKindWithTheOriginalsOffsets(AttachmentCase testCase) {
         var original = testCase.builder().get();
         original.setUserXOffsetSs(USER_X_OFFSET_SS);
         original.setUserYOffsetSs(USER_Y_OFFSET_SS);
 
         var copy = original.copy();
 
-        assertThat(copy).isNotSameAs(original).isInstanceOf(testCase.kind());
-        assertThat(testCase.payload().apply(copy)).isEqualTo(testCase.payload().apply(original));
+        assertThat(copy).isNotSameAs(original).isInstanceOf(testCase.attachmentClass());
         assertThat(copy.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
         assertThat(copy.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casesWithAPayload")
+    void testACopyKeepsThePayloadOfTheOriginal(AttachmentCase testCase) {
+        var payload = testCase.payload();
+        assertThat(payload).isNotNull();
+        var original = testCase.builder().get();
+
+        assertThat(payload.apply(original.copy())).isEqualTo(payload.apply(original));
     }
 }

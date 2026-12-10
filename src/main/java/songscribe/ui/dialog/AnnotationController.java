@@ -29,8 +29,8 @@ import songscribe.dom.AttachmentKind;
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
  *
- * <p>Nothing is refused, so {@link DialogController#validate} keeps its default: the UI
- * guarantees blank text never arrives.
+ * <p>Nothing is refused, so {@link DialogController#validate} keeps its default: an
+ * {@link Annotation} cannot be blank.
  */
 public final class AnnotationController extends AttachmentDialogController<Annotation> {
 
@@ -60,12 +60,22 @@ public final class AnnotationController extends AttachmentDialogController<Annot
     }
 
     /**
-     * Removal is {@link #removal()}'s job; blank text is never read as a deletion request.
+     * A change that keeps the placement keeps the annotation's hand-placed offsets. A change of
+     * placement does not, because the offsets are measured from where layout put the annotation on
+     * the other side of the staff: the annotation goes where layout places it on the new side.
      */
     @Override
     protected void commit(Annotation change) {
         var element = element();
+        var current = read();
+        var placementChanged = current != null && current.placement() != change.placement();
 
-        modifyTarget(commitOp(), () -> element.putAttachment(new AnnotationAttachment(change)));
+        modifyTarget(commitOp(), () -> {
+            if (placementChanged) {
+                element.removeAttachment(kind());
+            }
+
+            element.putAttachment(new AnnotationAttachment(change));
+        });
     }
 }

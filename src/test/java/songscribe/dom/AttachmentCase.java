@@ -24,22 +24,24 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * One concrete kind of {@link Attachment} and how to build an attachment of it, so a table of
  * tests can run once per kind.
  *
- * @param kind    the concrete type, which pins a table to the sealed hierarchy
+ * @param attachmentClass    the concrete type, which pins a table to the sealed hierarchy
  * @param builder builds a new attachment of that kind each time it is called
- * @param payload reads the value the attachment carries; a fermata carries none, so it reads its
- *                kind
+ * @param payload reads the value the attachment carries, or {@code null} for a kind that carries
+ *                none
  */
 public record AttachmentCase(
-    Class<? extends Attachment> kind,
+    Class<? extends Attachment> attachmentClass,
     Supplier<Attachment> builder,
-    Function<Attachment, Object> payload
+    @Nullable Function<Attachment, Object> payload
 ) {
 
-    static Stream<AttachmentCase> cases() {
+    public static Stream<AttachmentCase> cases() {
         return Stream.of(
             new AttachmentCase(
                 AnnotationAttachment.class,
@@ -57,7 +59,7 @@ public record AttachmentCase(
             new AttachmentCase(
                 FermataAttachment.class,
                 FermataAttachment::new,
-                Attachment::kind),
+                null),
             new AttachmentCase(
                 DynamicAttachment.class,
                 () -> new DynamicAttachment(DynamicAttachment.DynamicType.FORTE),
@@ -69,7 +71,7 @@ public record AttachmentCase(
      * @return every concrete attachment type, walking through {@link MetronomeAttachment}, which is
      *         itself sealed and abstract rather than a kind an element can carry
      */
-    public static List<Class<?>> concreteAttachmentKinds() {
+    public static List<Class<?>> concreteAttachmentClasses() {
         return Stream.of(Attachment.class.getPermittedSubclasses())
             .flatMap(kind -> kind.isSealed()
                 ? Stream.of(kind.getPermittedSubclasses())
@@ -79,6 +81,6 @@ public record AttachmentCase(
 
     @Override
     public String toString() {
-        return kind.getSimpleName();
+        return attachmentClass.getSimpleName();
     }
 }

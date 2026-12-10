@@ -23,6 +23,7 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.DynamicAttachment;
+import songscribe.layout.LayoutResult.DecorationLayout;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
 
@@ -42,7 +43,7 @@ public final class DynamicMarkingRenderer {
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        PlacedAttachment<DynamicAttachment> placed,
+        PlacedAttachment<DynamicAttachment, DecorationLayout> placed,
         Graphics2D g2
     ) {
         var glyph = placed.attachment().getType().getGlyph();
@@ -61,5 +62,4 @@ public final class DynamicMarkingRenderer {
             RenderingUtils.drawBravuraGlyph(g2, glyph, x, y, true);
         }
     }
-
 }

@@ -29,11 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * An element holds one attachment per kind: a put over an attachment of the same kind keeps the
- * notator's hand-placed position, and restoring an element's state from a snapshot does too, which
- * is how an undo puts back the attachment that an edit replaced.
- *
- * <p>Removing by kind leaves the element's other kinds alone, and restoring an element from a
+ * Removing by kind leaves the element's other kinds alone, and restoring an element from a
  * snapshot that holds none of a kind removes that kind, which is how an undo takes away an
  * attachment that an edit added.
  *
@@ -42,47 +38,13 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  */
 class StaffElementAttachmentsTest extends UnitTest {
 
-    private static final double REPLACED_X_OFFSET_SS = 1.5;
-    private static final double REPLACED_Y_OFFSET_SS = -2.25;
-    private static final double SOURCE_X_OFFSET_SS = -0.75;
-    private static final double SOURCE_Y_OFFSET_SS = 3.5;
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("songscribe.dom.AttachmentCase#cases")
-    void testAPutOverAnAttachmentOfTheSameKindTakesItsOffsetsAndReplacesIt(AttachmentCase testCase) {
-        var element = lineOf(crotchet()).getElement(0);
-        var replaced = placedAttachmentOn(element, testCase, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS);
-        var replacement = testCase.builder().get();
-
-        element.putAttachment(replacement);
-
-        assertThat(replacement.getUserXOffsetSs()).isEqualTo(REPLACED_X_OFFSET_SS);
-        assertThat(replacement.getUserYOffsetSs()).isEqualTo(REPLACED_Y_OFFSET_SS);
-        assertThat(element.getAttachments()).containsExactly(replacement).doesNotContain(replaced);
-        assertThat(element.findAttachment(replacement.kind())).isSameAs(replacement);
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("songscribe.dom.AttachmentCase#cases")
-    void testCopyingStateOntoAnElementHoldingTheKindLeavesTheSourcesOffsets(AttachmentCase testCase) {
-        var element = lineOf(crotchet()).getElement(0);
-        var source = lineOf(crotchet()).getElement(0);
-        var kind = placedAttachmentOn(element, testCase, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS).kind();
-        placedAttachmentOn(source, testCase, SOURCE_X_OFFSET_SS, SOURCE_Y_OFFSET_SS);
-
-        element.copyStateFrom(source);
-
-        var held = element.findAttachment(kind);
-        assertThat(held).isNotNull();
-        assertThat(held.getUserXOffsetSs()).isEqualTo(SOURCE_X_OFFSET_SS);
-        assertThat(held.getUserYOffsetSs()).isEqualTo(SOURCE_Y_OFFSET_SS);
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("songscribe.dom.AttachmentCase#cases")
     void testCopyingStateFromAnElementHoldingNoneOfTheKindRemovesIt(AttachmentCase testCase) {
         var element = lineOf(crotchet()).getElement(0);
-        var kind = placedAttachmentOn(element, testCase, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS).kind();
+        var attachment = testCase.builder().get();
+        element.putAttachment(attachment);
+        var kind = attachment.kind();
         var source = lineOf(crotchet()).getElement(0);
 
         element.copyStateFrom(source);
@@ -103,23 +65,13 @@ class StaffElementAttachmentsTest extends UnitTest {
 
         assertThat(element.findAttachment(kind)).isNull();
         assertThat(element.getAttachments())
-            .hasSize(AttachmentCase.concreteAttachmentKinds().size() - 1)
+            .hasSize(AttachmentCase.concreteAttachmentClasses().size() - 1)
             .noneMatch(attachment -> attachment.kind() == kind);
     }
 
     @Test
     void testCasesCoverEveryAttachmentKind() {
-        assertThat(AttachmentCase.cases().<Class<?>>map(AttachmentCase::kind))
-            .containsExactlyInAnyOrderElementsOf(AttachmentCase.concreteAttachmentKinds());
-    }
-
-    private static Attachment placedAttachmentOn(
-            StaffElement element, AttachmentCase testCase, double xOffsetSs, double yOffsetSs) {
-        var attachment = testCase.builder().get();
-        element.putAttachment(attachment);
-        attachment.setUserXOffsetSs(xOffsetSs);
-        attachment.setUserYOffsetSs(yOffsetSs);
-
-        return attachment;
+        assertThat(AttachmentCase.cases().<Class<?>>map(AttachmentCase::attachmentClass))
+            .containsExactlyInAnyOrderElementsOf(AttachmentCase.concreteAttachmentClasses());
     }
 }

@@ -23,6 +23,7 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.FermataAttachment;
+import songscribe.layout.LayoutResult.DecorationLayout;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 import songscribe.util.GraphicsState;
@@ -49,7 +50,7 @@ public final class FermataRenderer {
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        PlacedAttachment<FermataAttachment> placed,
+        PlacedAttachment<FermataAttachment, DecorationLayout> placed,
         Graphics2D g2
     ) {
         var decorationLayout = placed.layout();

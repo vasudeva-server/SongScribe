@@ -635,8 +635,13 @@ public final class GraceModeManager {
             return null;
         }
 
-        var graceXSs = layout.getElementXSs(grace.note());
-        return DocumentScale.ssToPx(graceXSs).positionPx() - GRACE_SLOP_PX;
+        var graceColumn = layout.getElementColumn(grace.note());
+
+        if (graceColumn == null) {
+            return null;
+        }
+
+        return DocumentScale.ssToPx(graceColumn.getXSs()).positionPx() - GRACE_SLOP_PX;
     }
 
     /** Null when layout is unavailable. */

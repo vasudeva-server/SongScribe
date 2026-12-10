@@ -23,6 +23,8 @@ package songscribe.ui.renderer;
 import java.awt.Graphics2D;
 
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
+import songscribe.layout.MetronomeContent;
 
 public final class BeatChangeRenderer extends MetronomeRenderer {
 
@@ -38,10 +40,9 @@ public final class BeatChangeRenderer extends MetronomeRenderer {
     public void render(
         LineInvariants invariants,
         ElementFrame frame,
-        PlacedAttachment<BeatChangeAttachment> placed,
+        PlacedAttachment<BeatChangeAttachment, Typeset<MetronomeContent>> placed,
         Graphics2D g2
     ) {
         renderAttachment(invariants, frame, placed, g2);
     }
-
 }

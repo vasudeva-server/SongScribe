@@ -53,6 +53,10 @@ public class ChevronMenuButton extends JButton {
     private static final String ARROW_COLOR_KEY = "ComboBox.buttonArrowColor";
     private static final String DISABLED_ARROW_COLOR_KEY = "ComboBox.buttonDisabledArrowColor";
 
+    // JButton's constructor calls updateUI, which sets this, before this class's field
+    // initializers run, so an initializer here would overwrite the measured side with 0.
+    private int sidePx;
+
     /**
      * @param labels   the popup's items, in order
      * @param onChosen receives the label of the item the user chose
@@ -72,13 +76,18 @@ public class ChevronMenuButton extends JButton {
     }
 
     /**
-     * The side of the square: the height of a one-row text field under the current look and feel.
+     * The side of the square is the height of a one-row text field, which the look and feel
+     * decides.
      */
     @Override
-    public Dimension getPreferredSize() {
-        var side = new JTextField().getPreferredSize().height;
+    public void updateUI() {
+        super.updateUI();
+        sidePx = new JTextField().getPreferredSize().height;
+    }
 
-        return new Dimension(side, side);
+    @Override
+    public Dimension getPreferredSize() {
+        return new Dimension(sidePx, sidePx);
     }
 
     @Override

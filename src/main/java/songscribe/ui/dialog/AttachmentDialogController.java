@@ -122,10 +122,11 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * Answers false for a fermata and a dynamic, which have no editable properties. The caller
      * then leaves the attachment selected and does nothing else.
      *
-     * @param target live on {@code line}
+     * @param target live on its element's line
      */
-    public static boolean edit(MainFrame mainFrame, HitTarget.Attachment target, Line line) {
-        var attachmentTarget = new AttachmentTarget(line, target.element());
+    public static boolean edit(MainFrame mainFrame, HitTarget.Attachment target) {
+        var element = target.element();
+        var attachmentTarget = new AttachmentTarget(element.requireParentLine(), element);
 
         // Exhaustive by sealing: a new attachment kind fails to compile here rather than
         // silently answering "not editable".

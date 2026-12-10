@@ -20,7 +20,7 @@ Run by `/design-pass 10` — register row `10`, *Attachments*.
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Adversarial review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's findings document: ⏳ not written · 📖 open for

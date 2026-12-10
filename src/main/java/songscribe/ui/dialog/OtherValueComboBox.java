@@ -77,8 +77,6 @@ final class OtherValueComboBox extends JComboBox<String> {
         WITHHELD
     }
 
-    static final String CONF_RESOURCE_PREFIX = "/conf/";
-
     /**
      * The position of the {@code (none)} row, which is always the first.
      *

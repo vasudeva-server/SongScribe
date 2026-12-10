@@ -49,7 +49,7 @@ public final class DecorationLayouts {
     private final Map<LineElement, DecorationLayout> layouts;
     private final Map<Tuplet, Sloped> tuplets;
     private final Map<Ending, Volta> endings;
-    private final Map<LineElement, Typeset> typesets;
+    private final Map<LineElement, Typeset<?>> typesets;
     private final Map<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>> layoutsByExactType;
 
     private DecorationLayouts(Builder builder) {
@@ -116,18 +116,31 @@ public final class DecorationLayouts {
      * @return {@code null} when {@code element} was not stacked on this line — the song's tempo
      *     mark and the attribution on any line but the first
      */
-    public @Nullable Typeset getTypeset(LineElement element) {
+    public @Nullable Typeset<?> getTypeset(LineElement element) {
         return typesets.get(element);
     }
 
-    public Typeset requireTypeset(LineElement element) {
+    /**
+     * @param element     an element stacked on this line as typeset content
+     * @param contentType the class of the content {@code element} was typeset as
+     */
+    public <C extends DecorationContent> Typeset<C> requireTypeset(
+        LineElement element,
+        Class<C> contentType) {
+
         var typeset = typesets.get(element);
 
-        if (typeset == null) {
-            throw new IllegalStateException("no typeset layout recorded for " + element);
+        if (typeset == null || !contentType.isInstance(typeset.content())) {
+            throw new IllegalStateException(
+                "no typeset layout of " + contentType.getSimpleName() + " recorded for " + element);
         }
 
-        return typeset;
+        // The check above is what makes this cast safe: a typeset's type argument is the class of
+        // its content.
+        @SuppressWarnings("unchecked")
+        var typed = (Typeset<C>) typeset;
+
+        return typed;
     }
 
     public int size() {
@@ -141,7 +154,7 @@ public final class DecorationLayouts {
     public static final class Builder {
 
         private final Map<LineElement, Plain> plains = new HashMap<>();
-        private final Map<LineElement, Typeset> typesets = new HashMap<>();
+        private final Map<LineElement, Typeset<?>> typesets = new HashMap<>();
         private final Map<Tuplet, Sloped> tuplets = new HashMap<>();
         private final Map<Ending, Volta> endings = new HashMap<>();
 
@@ -149,7 +162,7 @@ public final class DecorationLayouts {
             plains.put(element, layout);
         }
 
-        public void putTypeset(LineElement element, Typeset layout) {
+        public void putTypeset(LineElement element, Typeset<?> layout) {
             typesets.put(element, layout);
         }
 

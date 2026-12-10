@@ -20,6 +20,8 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -51,7 +53,8 @@ public final class NoteElement extends StaffElement implements Dottable {
     private Stem stem = Stem.AUTO;
     private AccidentalState accidentalState = new AccidentalState.Adopting();
 
-    private final Articulations articulations = new Articulations();
+    private final KeyedMarks<ArticulationType, Articulation> articulations = new KeyedMarks<>(
+        new EnumMap<>(ArticulationType.class), Articulation::getType, Articulation::copy);
 
     NoteElement(ElementType type) {
         super(type);
@@ -248,19 +251,14 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * @return an unmodifiable copy in the order the types were first put, which later writes to
-     *     this note leave unchanged
+     * @return an unmodifiable view in {@link ArticulationType} order, which shows later writes to
+     *     this note
      */
-    public List<Articulation> getArticulations() {
+    public Collection<Articulation> getArticulations() {
         return articulations.view();
     }
 
     /**
-     * Stores {@code articulation} as this note's articulation of its {@link ArticulationType}.
-     *
-     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
-     *
-     * @param articulation the articulation to hold
      * @effects afterwards {@link #findArticulation findArticulation(articulation.getType())}
      *     returns {@code articulation}
      * @effects when this note held an articulation of that type, {@code articulation} takes its
@@ -272,10 +270,8 @@ public final class NoteElement extends StaffElement implements Dottable {
     }
 
     /**
-     * Removes this note's articulation of {@code type}. No effect when it holds none of that
-     * type. Afterwards {@link #findArticulation findArticulation(type)} returns {@code null}.
-     *
-     * <p><b>Mutation contract:</b> as for {@link #putLyric}.
+     * No effect when this note holds none of {@code type}. Afterwards
+     * {@link #findArticulation findArticulation(type)} returns {@code null}.
      */
     public void removeArticulation(ArticulationType type) {
         articulations.remove(type);

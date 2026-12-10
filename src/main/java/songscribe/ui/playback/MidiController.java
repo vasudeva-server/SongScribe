@@ -62,15 +62,43 @@ public final class MidiController {
     private static volatile @Nullable Synthesizer synthesizer = null;
     private static boolean closed = false;
 
-    private static final ValueProperty<@Nullable List<Instrument>> instruments =
-        new ValueProperty<@Nullable List<Instrument>>(null);
+    private static final ValueProperty<InstrumentState> instruments =
+        new ValueProperty<InstrumentState>(new InstrumentState.Loading());
 
     /**
-     * An instrument the synthesizer has loaded from the soundbank.
+     * An instrument the synthesizer has loaded from the soundbank's General MIDI bank.
      *
      * @param program the MIDI program that selects it
      */
     public record Instrument(String name, int program) {
+    }
+
+    /**
+     * Whether the instruments a note can be played on are known yet. The state moves forward only:
+     * from {@link Loading} to {@link Unavailable} or to {@link Loaded}, once.
+     */
+    public sealed interface InstrumentState {
+
+        record Loading() implements InstrumentState {}
+
+        /**
+         * MIDI could not open, so no instrument can be played.
+         */
+        record Unavailable() implements InstrumentState {}
+
+        /**
+         * @param instruments sorted by name, never empty, and no two with one program
+         */
+        record Loaded(List<Instrument> instruments) implements InstrumentState {
+
+            public Loaded {
+                if (instruments.isEmpty()) {
+                    throw new IllegalArgumentException("A loaded soundbank holds an instrument");
+                }
+
+                instruments = List.copyOf(instruments);
+            }
+        }
     }
 
     static final long NO_TIMESTAMP = -1;
@@ -81,7 +109,6 @@ public final class MidiController {
 
     private static final int MIDI_CHANNEL_COUNT = 16;
     private static final int MIDI_DATA_MAX = 127;
-    private static final int GENERAL_MIDI_PROGRAM_COUNT = 128;
     private static final int GENERAL_MIDI_BANK = 0;
     private static final int DEFAULT_VOLUME = 100;
     private static final int CENTER_PAN = 64;
@@ -118,13 +145,16 @@ public final class MidiController {
 
         if (soundbank == null) {
             MainFrame.enqueueStartupError(new MainFrame.StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
-            publishInstruments(List.of());
+            publishInstruments(new InstrumentState.Unavailable());
             return;
         }
 
+        Synthesizer opened;
+
         try {
-            synthesizer = openSynthesizerWithSoundbank(soundbank);
-            midiReceiver = synthesizer.getReceiver();
+            opened = openSynthesizerWithSoundbank(soundbank);
+            synthesizer = opened;
+            midiReceiver = opened.getReceiver();
             initChannels(midiReceiver);
 
             // Use an unconnected sequencer and wire it to our synthesizer,
@@ -134,29 +164,33 @@ public final class MidiController {
             sequencer.open();
             LOG.info("MIDI initialized");
             Shutdown.registerJVMTask("midi", MidiController::closeMidi);
-            publishInstruments(loadedInstruments(synthesizer));
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
             MainFrame.enqueueStartupError(new MainFrame.StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
                 new LocalizedMessage(Strings.ALERT_SOUND_INIT_FAILED)
             ));
-            publishInstruments(List.of());
+            publishInstruments(new InstrumentState.Unavailable());
+            return;
         }
+
+        publishInstruments(new InstrumentState.Loaded(loadedInstruments(opened)));
     }
 
     /**
-     * The instruments a note can be played on, sorted by name. Read and observe it on the EDT only.
-     *
-     * @return {@code null} while MIDI is still opening; an empty list when MIDI could not open
+     * Read and observe it on the EDT only.
      */
-    public static ObservableValue<@Nullable List<Instrument>> instruments() {
+    public static ObservableValue<InstrumentState> instruments() {
         return instruments;
     }
 
+    /**
+     * Only the General MIDI bank: a soundbank's other banks reuse its program numbers, and a
+     * program number is what selects an instrument.
+     */
     private static List<Instrument> loadedInstruments(Synthesizer opened) {
         return Arrays.stream(opened.getLoadedInstruments())
-            .limit(GENERAL_MIDI_PROGRAM_COUNT)
+            .filter(instrument -> instrument.getPatch().getBank() == GENERAL_MIDI_BANK)
             .map(instrument -> new Instrument(instrument.getName(), instrument.getPatch().getProgram()))
             .sorted(Comparator.comparing(Instrument::name))
             .toList();
@@ -165,8 +199,8 @@ public final class MidiController {
     /**
      * MIDI opens on its own thread, and the binding framework is EDT-only.
      */
-    private static void publishInstruments(List<Instrument> opened) {
-        SwingUtilities.invokeLater(() -> instruments.set(opened));
+    private static void publishInstruments(InstrumentState state) {
+        SwingUtilities.invokeLater(() -> instruments.set(state));
     }
 
     public static boolean isAvailable() {

@@ -56,31 +56,31 @@ class AnnotationDraftTest extends UnitTest {
     private static Stream<DraftCase> draftCases() {
         return Stream.of(
             new DraftCase("a below-staff draft shows every line",
-                AnnotationDraft.of(THREE_LINES, Direction.DOWN), draft -> draft, THREE_LINES),
+                new AnnotationDraft(THREE_LINES, Direction.DOWN), draft -> draft, THREE_LINES),
             new DraftCase("an above-staff draft shows its first line",
-                AnnotationDraft.of(THREE_LINES, Direction.UP), draft -> draft, FIRST_LINE),
+                new AnnotationDraft(THREE_LINES, Direction.UP), draft -> draft, FIRST_LINE),
             new DraftCase("moving above the staff hides the lines after the first",
-                AnnotationDraft.of(THREE_LINES, Direction.DOWN),
+                new AnnotationDraft(THREE_LINES, Direction.DOWN),
                 draft -> draft.withPlacement(Direction.UP), FIRST_LINE),
             new DraftCase("moving back below the staff with no edit shows every line again",
-                AnnotationDraft.of(THREE_LINES, Direction.DOWN),
+                new AnnotationDraft(THREE_LINES, Direction.DOWN),
                 draft -> draft.withPlacement(Direction.UP).withPlacement(Direction.DOWN), THREE_LINES),
             new DraftCase("an edit that leaves the shown text unchanged keeps the hidden lines",
-                AnnotationDraft.of(THREE_LINES, Direction.DOWN),
+                new AnnotationDraft(THREE_LINES, Direction.DOWN),
                 draft -> draft.withPlacement(Direction.UP).withEdit(FIRST_LINE).withPlacement(Direction.DOWN),
                 THREE_LINES),
             new DraftCase("an edit that changes the shown text discards the hidden lines",
-                AnnotationDraft.of(THREE_LINES, Direction.DOWN),
+                new AnnotationDraft(THREE_LINES, Direction.DOWN),
                 draft -> draft.withPlacement(Direction.UP).withEdit("x").withPlacement(Direction.DOWN),
                 "x"),
             new DraftCase("an edit below the staff replaces every line",
-                AnnotationDraft.of(THREE_LINES, Direction.DOWN), draft -> draft.withEdit("x\ny"), "x\ny"),
+                new AnnotationDraft(THREE_LINES, Direction.DOWN), draft -> draft.withEdit("x\ny"), "x\ny"),
             new DraftCase("a preset replaces the hidden lines too",
-                AnnotationDraft.of(THREE_LINES, Direction.UP),
+                new AnnotationDraft(THREE_LINES, Direction.UP),
                 draft -> draft.withPreset("x\ny").withPlacement(Direction.DOWN),
                 "x\ny"),
             new DraftCase("a preset above the staff shows its first line",
-                AnnotationDraft.of(THREE_LINES, Direction.DOWN),
+                new AnnotationDraft(THREE_LINES, Direction.DOWN),
                 draft -> draft.withPlacement(Direction.UP).withPreset("x\ny"),
                 "x"));
     }
@@ -91,6 +91,5 @@ class AnnotationDraftTest extends UnitTest {
         var draft = testCase.change().apply(testCase.start());
 
         assertThat(draft.shownText()).isEqualTo(testCase.expectedShownText());
-        assertThat(draft.savedText()).isEqualTo(testCase.expectedShownText());
     }
 }

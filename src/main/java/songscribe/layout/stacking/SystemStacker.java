@@ -29,18 +29,16 @@ import songscribe.dom.CollisionRegion;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.font.DocumentFontsHolder;
-import songscribe.layout.AnnotationContent;
-import songscribe.layout.AttributionContent;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementSeat;
 import songscribe.layout.Footprint;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.LayoutEngine.TempoMark;
 import songscribe.layout.LayoutResult;
-import songscribe.layout.LayoutResultBuilder;
 import songscribe.layout.LineSpacing;
 import songscribe.layout.MetronomeContent;
 import songscribe.layout.StaffExtents;
+import songscribe.layout.TextBlock;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -53,9 +51,9 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public class SystemStacker {
 
-    public static final double TEMPO_MARGIN_SS = 1.0;  // 4px
-    public static final double BEAT_CHANGE_MARGIN_SS = 1.0;  // 8px
-    public static final double ANNOTATION_MARGIN_SS = 0.5;  // 4px
+    public static final double TEMPO_MARGIN_SS = 1.0;
+    public static final double BEAT_CHANGE_MARGIN_SS = 1.0;
+    public static final double ANNOTATION_MARGIN_SS = 0.5;
 
     private final StackingContext context;
     private final StackingLayer systemLayer;
@@ -102,7 +100,7 @@ public class SystemStacker {
      * Deliberately stacked before the column loop, so a beat change or annotation on the first
      * column stacks above it. The mark reserves no horizontal space.
      */
-    private void stackTempoMark(LayoutResultBuilder builder) {
+    private void stackTempoMark(LayoutResult.Builder builder) {
         var line = context.getLine();
         var song = line.getSong();
         var content = MetronomeContent.forTempo(song.getTempo(), fonts.getAnnotationFont());
@@ -124,9 +122,9 @@ public class SystemStacker {
      * Stacked after the column loop so that it clears every other system-tier decoration. The
      * layout is keyed by the song's {@link Attribution} element, which carries the user Y offset.
      */
-    private void stackAttribution(LayoutResultBuilder builder) {
+    private void stackAttribution(LayoutResult.Builder builder) {
         var song = context.getLine().getSong();
-        var content = AttributionContent.forSong(song, fonts);
+        var content = TextBlock.forAttribution(song, fonts);
         var widthSs = content.widthSs();
         var heightSs = content.heightSs();
 
@@ -144,7 +142,7 @@ public class SystemStacker {
 
     private void stackTempo(
         ElementColumn column,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         var note = column.getElement();
         var tempo = note.findAttachment(AttachmentKind.TEMPO_CHANGE);
@@ -158,7 +156,7 @@ public class SystemStacker {
 
     private void stackBeatChange(
         ElementColumn column,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         var note = column.getElement();
         var beatChange = note.findAttachment(AttachmentKind.BEAT_CHANGE);
@@ -172,7 +170,7 @@ public class SystemStacker {
 
     private void stackAnnotations(
         ElementColumn column,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         var note = column.getElement();
         var annotation = note.findAttachment(AttachmentKind.ANNOTATION);
@@ -184,7 +182,7 @@ public class SystemStacker {
         var columnXSs = column.getXSs();
         var staffPosition = ElementSeat.seatSp(note).value();
         var annotationValue = annotation.getAnnotation();
-        var content = AnnotationContent.forAnnotation(annotationValue, fonts.getAnnotationFont());
+        var content = TextBlock.forAnnotation(annotationValue, fonts.getAnnotationFont());
         var widthSs = content.widthSs();
 
         var elementType = note.getType();
@@ -217,7 +215,7 @@ public class SystemStacker {
         MetronomeAttachment attachment,
         ElementColumn column,
         double marginSs,
-        LayoutResultBuilder builder) {
+        LayoutResult.Builder builder) {
 
         var xSs = column.getXSs();
         var staffPosition = ElementSeat.seatSp(column.getElement()).value();

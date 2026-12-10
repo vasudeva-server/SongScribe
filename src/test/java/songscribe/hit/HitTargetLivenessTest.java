@@ -28,8 +28,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
+import songscribe.dom.AttachmentCase;
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 
@@ -38,8 +38,9 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * A target that names a decoration by its place, an attachment kind or an articulation type on one
- * note, stays the same target and stays live when a put replaces the decoration or the note's
- * state is restored from a snapshot, and is not live once the decoration is removed.
+ * note, stays live when a put replaces the decoration or the note's state is restored from a
+ * snapshot, and is not live once the decoration is removed. Every attachment kind and every
+ * articulation type is a row.
  */
 class HitTargetLivenessTest extends UnitTest {
 
@@ -67,47 +68,53 @@ class HitTargetLivenessTest extends UnitTest {
 
     private static final class AttachmentSubject extends Subject {
 
-        AttachmentSubject() {
+        private final AttachmentCase attachmentCase;
+        private final AttachmentKind<?> kind;
+
+        AttachmentSubject(AttachmentCase attachmentCase) {
+            this.attachmentCase = attachmentCase;
+            kind = attachmentCase.builder().get().kind();
             put();
         }
 
         @Override
         HitTarget.Selectable target() {
-            return new HitTarget.Attachment(note, AttachmentKind.FERMATA);
+            return new HitTarget.Attachment(note, kind);
         }
 
         @Override
         void put() {
-            note.putAttachment(new FermataAttachment());
+            note.putAttachment(attachmentCase.builder().get());
         }
 
         @Override
         void remove() {
-            note.removeAttachment(AttachmentKind.FERMATA);
+            note.removeAttachment(kind);
         }
     }
 
     private static final class ArticulationSubject extends Subject {
 
-        private static final ArticulationType TYPE = ArticulationType.ACCENT;
+        private final ArticulationType type;
 
-        ArticulationSubject() {
+        ArticulationSubject(ArticulationType type) {
+            this.type = type;
             put();
         }
 
         @Override
         HitTarget.Selectable target() {
-            return new HitTarget.Articulation(note, TYPE);
+            return new HitTarget.Articulation(note, type);
         }
 
         @Override
         void put() {
-            note.putArticulation(new Articulation(TYPE));
+            note.putArticulation(new Articulation(type));
         }
 
         @Override
         void remove() {
-            note.removeArticulation(TYPE);
+            note.removeArticulation(type);
         }
     }
 
@@ -120,22 +127,22 @@ class HitTargetLivenessTest extends UnitTest {
     }
 
     static Stream<LivenessCase> livenessCases() {
-        return Stream.of(
-            new LivenessCase("an attachment target", AttachmentSubject::new),
-            new LivenessCase("an articulation target", ArticulationSubject::new)
-        );
+        return Stream.concat(
+            AttachmentCase.cases().map(attachmentCase -> new LivenessCase(
+                attachmentCase.toString(), () -> new AttachmentSubject(attachmentCase))),
+            Stream.of(ArticulationType.values()).map(type -> new LivenessCase(
+                type.toString(), () -> new ArticulationSubject(type))));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("livenessCases")
-    void testATargetBuiltBeforeAPutOfItsPlaceEqualsOneBuiltAfterAndIsLive(LivenessCase testCase) {
+    void testATargetStaysLiveWhenAPutReplacesTheDecorationInItsPlace(LivenessCase testCase) {
         var subject = testCase.subject().get();
-        var before = subject.target();
+        var target = subject.target();
 
         subject.put();
 
-        assertThat(before).isEqualTo(subject.target());
-        assertThat(before.isLiveOn(subject.line)).isTrue();
+        assertThat(target.isLiveOn(subject.line)).isTrue();
     }
 
     @ParameterizedTest(name = "{0}")

@@ -42,7 +42,7 @@ public record ReadAnnotation(Annotation annotation, double userYOffsetSs) {
     /**
      * @param text {@code null} when the document carried no text
      * @return {@code null} when {@code text} is null or {@link Annotation#hasText} is false for
-     *     it: the document is corrupt, and the reader drops the annotation and goes on
+     *     it, which means the document is corrupt
      */
     public static @Nullable ReadAnnotation fromText(
         @Nullable String text,

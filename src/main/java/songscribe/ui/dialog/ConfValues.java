@@ -33,18 +33,18 @@ import songscribe.error.RuntimeError;
  */
 final class ConfValues {
 
+    private static final String CONF_RESOURCE_PREFIX = "/conf/";
+
     private ConfValues() {}
 
     /**
-     * Returns the values of the resource {@code fileName} under
-     * {@value OtherValueComboBox#CONF_RESOURCE_PREFIX}: each non-blank line, in file order. A
-     * blank line is skipped.
+     * A blank line is not a value.
      *
-     * @throws RuntimeException via {@link RuntimeError#missingResource}, exiting the application,
-     *                          when the resource is absent or unreadable — a damaged installation
+     * @param fileName names a resource under {@value #CONF_RESOURCE_PREFIX} that the installation
+     *                 holds
      */
     static List<String> read(String fileName) {
-        var resource = OtherValueComboBox.CONF_RESOURCE_PREFIX + fileName;
+        var resource = CONF_RESOURCE_PREFIX + fileName;
         var inputStream = ConfValues.class.getResourceAsStream(resource);
 
         if (inputStream == null) {

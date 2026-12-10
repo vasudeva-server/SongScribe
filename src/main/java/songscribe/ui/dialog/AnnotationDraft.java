@@ -26,9 +26,10 @@ import songscribe.dom.Direction;
  * The text state of the annotation dialog: the full text, and the placement that decides how much
  * of it shows.
  *
- * <p>An annotation placed {@link Direction#UP} has one line, so while the placement is {@code UP}
+ * <p>While the placement does not {@linkplain Annotation#allowsSeveralLines allow several lines},
  * only the first line shows. The lines after it are hidden, not discarded: they show again when
- * the placement returns to {@link Direction#DOWN}, unless the shown text was edited in between.
+ * the placement allows several lines, unless the shown text was edited in between. What OK saves is
+ * {@link #shownText()}, so a hidden line is never saved.
  *
  * <p>An immutable value: every change returns a draft, and the receiver is unchanged.
  *
@@ -38,24 +39,16 @@ import songscribe.dom.Direction;
 record AnnotationDraft(String fullText, Direction placement) {
 
     /**
-     * Starts a draft that shows {@code text} as {@code placement} allows.
-     */
-    static AnnotationDraft of(String text, Direction placement) {
-        return new AnnotationDraft(text, placement);
-    }
-
-    /**
-     * Returns the text the dialog shows: for {@link Direction#DOWN}, the full text; for
-     * {@link Direction#UP}, {@link Annotation#firstLine Annotation.firstLine} of it.
+     * Returns the full text when the placement allows several lines, and otherwise
+     * {@link Annotation#firstLine Annotation.firstLine} of it.
      */
     String shownText() {
-        return placement == Direction.UP ? Annotation.firstLine(fullText) : fullText;
+        return Annotation.allowsSeveralLines(placement) ? fullText : Annotation.firstLine(fullText);
     }
 
     /**
-     * Returns a draft with {@code placement}. The full text is unchanged, so a switch from
-     * {@link Direction#DOWN} to {@link Direction#UP} hides the lines after the first, and a switch
-     * back with no edit in between shows them all again.
+     * The full text is unchanged, so a switch to a placement that allows one line hides the lines
+     * after the first, and a switch back with no edit in between shows them all again.
      */
     AnnotationDraft withPlacement(Direction placement) {
         return new AnnotationDraft(fullText, placement);
@@ -64,9 +57,9 @@ record AnnotationDraft(String fullText, Direction placement) {
     /**
      * Returns the draft after the shown text became {@code text}.
      *
-     * <p>When {@code text} equals {@link #shownText()}, this returns {@code this}, so a shown text
-     * the user left unchanged discards no hidden line. Otherwise the full text becomes {@code text}: while
-     * the placement is {@link Direction#UP}, that discards the hidden lines.
+     * <p>When {@code text} equals {@link #shownText()}, the full text is unchanged, so a shown text
+     * the user left unchanged discards no hidden line. Otherwise the full text becomes
+     * {@code text}, which discards any hidden line.
      */
     AnnotationDraft withEdit(String text) {
         if (text.equals(shownText())) {
@@ -81,13 +74,5 @@ record AnnotationDraft(String fullText, Direction placement) {
      */
     AnnotationDraft withPreset(String preset) {
         return new AnnotationDraft(preset, placement);
-    }
-
-    /**
-     * Returns the text that OK saves, which is always {@link #shownText()}: a hidden line is
-     * never saved.
-     */
-    String savedText() {
-        return shownText();
     }
 }
