@@ -23,6 +23,7 @@ package songscribe.e2e;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -30,6 +31,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -963,16 +965,31 @@ public abstract class E2ETest {
     }
 
     /**
-     * Queues {@code trigger} on the event thread and waits for the showing window of
-     * {@code dialogClass}. The trigger is queued rather than run because a modal dialog holds the
+     * Queues {@code trigger} on the event thread and waits for a window of {@code dialogClass}
+     * that was not already showing. The trigger is queued rather than run because a modal dialog holds the
      * event thread until it closes.
      *
      * @param dialogClass a class that carries {@link songscribe.checks.TestName}
      */
     protected DialogFixture awaitDialog(Runnable trigger, Class<?> dialogClass) {
+        var name = TestNames.of(dialogClass);
+
+        // A dialog this test closed can still be showing when the trigger is queued, and a
+        // match on the name alone would then answer the closed dialog rather than the new one.
+        var alreadyShowing = Objects.requireNonNull(GuiActionRunner.execute(() -> Arrays.stream(Window.getWindows())
+            .filter(window -> window.isShowing() && name.equals(window.getName()))
+            .toList()));
+
         SwingUtilities.invokeLater(trigger);
 
-        return awaitDialog(dialogClass);
+        return WindowFinder.findDialog(new GenericTypeMatcher<>(Dialog.class) {
+                @Override
+                protected boolean isMatching(Dialog dialog) {
+                    return dialog.isShowing() && name.equals(dialog.getName()) && !alreadyShowing.contains(dialog);
+                }
+            })
+            .withTimeout(DIALOG_TIMEOUT_MS)
+            .using(robot);
     }
 
     /**
