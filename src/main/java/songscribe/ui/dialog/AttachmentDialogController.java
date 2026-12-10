@@ -24,6 +24,7 @@ import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.FermataAttachment;
@@ -31,7 +32,6 @@ import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
-import songscribe.message.mutation.ElementField;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.Copyable;
 
@@ -67,15 +67,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
 
     protected abstract String opLabel(AttachmentOp op);
 
-    protected abstract ElementField elementField();
-
-    /**
-     * Does nothing when there is no attachment.
-     *
-     * <p>Called only from the removal {@link #removal()} returns, inside an open modification
-     * bracket — never call it directly, or the change goes unrecorded and Undo cannot reverse it.
-     */
-    protected abstract void removeAttachment();
+    protected abstract AttachmentKind<?> kind();
 
     /**
      * The element's index is resolved when this is called, so the recorded mutation names the
@@ -84,7 +76,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     protected final void modifyTarget(AttachmentOp op, Runnable mutator) {
         var line = target.line();
         var elementIndex = target.elementIndex();
-        var field = elementField();
+        var field = kind().field();
 
         line.getSong().withModification(opLabel(op), () -> line.modifyElement(elementIndex, field, mutator));
     }
@@ -121,7 +113,9 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      */
     @Override
     protected final @Nullable Runnable removal() {
-        return read() == null ? null : () -> modifyTarget(AttachmentOp.REMOVE, this::removeAttachment);
+        return read() == null
+            ? null
+            : () -> modifyTarget(AttachmentOp.REMOVE, () -> element().removeAttachment(kind()));
     }
 
     /**

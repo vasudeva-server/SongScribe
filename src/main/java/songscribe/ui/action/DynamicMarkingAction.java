@@ -34,7 +34,7 @@ import songscribe.ui.component.MainFrame;
 public final class DynamicMarkingAction extends NoteOnlyAction {
 
     private static final EnumSet<ElementField> MODIFIED_FIELDS =
-        EnumSet.of(ElementField.DYNAMIC_ATTACHMENT);
+        EnumSet.of(AttachmentKind.DYNAMIC.field());
 
     private final DynamicType dynamicType;
 

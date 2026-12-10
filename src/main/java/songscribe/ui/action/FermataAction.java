@@ -33,7 +33,7 @@ import songscribe.ui.component.MainFrame;
 
 public final class FermataAction extends NoteOnlyAction {
 
-    private static final EnumSet<ElementField> MODIFIED_FIELDS = EnumSet.of(ElementField.FERMATA);
+    private static final EnumSet<ElementField> MODIFIED_FIELDS = EnumSet.of(AttachmentKind.FERMATA.field());
 
     public static FermataAction createAction(MainFrame mainFrame) {
         return new FermataAction(mainFrame);

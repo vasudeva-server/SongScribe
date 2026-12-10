@@ -325,7 +325,7 @@ public final class MusicEditOperations {
             if (existing != null) {
                 line.modifyElement(
                     index,
-                    ElementField.DYNAMIC_ATTACHMENT,
+                    AttachmentKind.DYNAMIC.field(),
                     () -> element.removeAttachment(AttachmentKind.DYNAMIC));
             }
         }

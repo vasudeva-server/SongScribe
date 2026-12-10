@@ -25,7 +25,6 @@ import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
-import songscribe.message.mutation.ElementField;
 
 /**
  * Reads and writes the tempo change on one element, for {@link TempoChangeDialog}. A tempo
@@ -44,8 +43,8 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
     }
 
     @Override
-    protected ElementField elementField() {
-        return ElementField.TEMPO_CHANGE;
+    protected AttachmentKind<TempoChangeAttachment> kind() {
+        return AttachmentKind.TEMPO_CHANGE;
     }
 
     @Override
@@ -59,7 +58,7 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
 
     @Override
     protected @Nullable Tempo read() {
-        var attachment = element().findAttachment(AttachmentKind.TEMPO_CHANGE);
+        var attachment = element().findAttachment(kind());
 
         return attachment != null ? attachment.getTempo() : null;
     }
@@ -69,10 +68,5 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
         var element = element();
 
         modifyTarget(commitOp(), () -> element.putAttachment(new TempoChangeAttachment(change)));
-    }
-
-    @Override
-    protected void removeAttachment() {
-        element().removeAttachment(AttachmentKind.TEMPO_CHANGE);
     }
 }

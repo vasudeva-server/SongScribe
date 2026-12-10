@@ -20,6 +20,8 @@
 
 package songscribe.dom;
 
+import songscribe.message.mutation.ElementField;
+
 /**
  * The one name of a kind of attachment, of which an element holds at most one.
  *
@@ -31,24 +33,34 @@ package songscribe.dom;
 public final class AttachmentKind<T extends Attachment> {
 
     public static final AttachmentKind<FermataAttachment> FERMATA =
-        new AttachmentKind<>(FermataAttachment.class);
+        new AttachmentKind<>(FermataAttachment.class, ElementField.FERMATA);
 
     public static final AttachmentKind<DynamicAttachment> DYNAMIC =
-        new AttachmentKind<>(DynamicAttachment.class);
+        new AttachmentKind<>(DynamicAttachment.class, ElementField.DYNAMIC_ATTACHMENT);
 
     public static final AttachmentKind<AnnotationAttachment> ANNOTATION =
-        new AttachmentKind<>(AnnotationAttachment.class);
+        new AttachmentKind<>(AnnotationAttachment.class, ElementField.ANNOTATION);
 
     public static final AttachmentKind<TempoChangeAttachment> TEMPO_CHANGE =
-        new AttachmentKind<>(TempoChangeAttachment.class);
+        new AttachmentKind<>(TempoChangeAttachment.class, ElementField.TEMPO_CHANGE);
 
     public static final AttachmentKind<BeatChangeAttachment> BEAT_CHANGE =
-        new AttachmentKind<>(BeatChangeAttachment.class);
+        new AttachmentKind<>(BeatChangeAttachment.class, ElementField.BEAT_CHANGE);
 
     private final Class<T> attachmentClass;
+    private final ElementField field;
 
-    private AttachmentKind(Class<T> attachmentClass) {
+    private AttachmentKind(Class<T> attachmentClass, ElementField field) {
         this.attachmentClass = attachmentClass;
+        this.field = field;
+    }
+
+    /**
+     * The field that an edit of this kind's attachment writes, so a span that a change of this
+     * kind invalidates ({@link Tuplet#outcomeFor}) sees the same field on every route.
+     */
+    public ElementField field() {
+        return field;
     }
 
     /**

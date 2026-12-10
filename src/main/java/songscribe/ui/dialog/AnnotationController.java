@@ -25,7 +25,6 @@ import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
-import songscribe.message.mutation.ElementField;
 
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
@@ -40,8 +39,8 @@ public final class AnnotationController extends AttachmentDialogController<Annot
     }
 
     @Override
-    protected ElementField elementField() {
-        return ElementField.ANNOTATION;
+    protected AttachmentKind<AnnotationAttachment> kind() {
+        return AttachmentKind.ANNOTATION;
     }
 
     @Override
@@ -55,7 +54,7 @@ public final class AnnotationController extends AttachmentDialogController<Annot
 
     @Override
     protected @Nullable Annotation read() {
-        var attachment = element().findAttachment(AttachmentKind.ANNOTATION);
+        var attachment = element().findAttachment(kind());
 
         return attachment != null ? attachment.getAnnotation() : null;
     }
@@ -68,10 +67,5 @@ public final class AnnotationController extends AttachmentDialogController<Annot
         var element = element();
 
         modifyTarget(commitOp(), () -> element.putAttachment(new AnnotationAttachment(change)));
-    }
-
-    @Override
-    protected void removeAttachment() {
-        element().removeAttachment(AttachmentKind.ANNOTATION);
     }
 }

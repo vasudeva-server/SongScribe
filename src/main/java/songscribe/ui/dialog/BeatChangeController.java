@@ -25,7 +25,6 @@ import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
-import songscribe.message.mutation.ElementField;
 
 /**
  * Reads and writes the beat change on one element, for {@link BeatChangeDialog}. A beat change
@@ -40,8 +39,8 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
     }
 
     @Override
-    protected ElementField elementField() {
-        return ElementField.BEAT_CHANGE;
+    protected AttachmentKind<BeatChangeAttachment> kind() {
+        return AttachmentKind.BEAT_CHANGE;
     }
 
     @Override
@@ -55,7 +54,7 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
 
     @Override
     protected @Nullable BeatChange read() {
-        var attachment = element().findAttachment(AttachmentKind.BEAT_CHANGE);
+        var attachment = element().findAttachment(kind());
 
         return attachment != null ? attachment.getBeatChange() : null;
     }
@@ -65,10 +64,5 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
         var element = element();
 
         modifyTarget(commitOp(), () -> element.putAttachment(new BeatChangeAttachment(change)));
-    }
-
-    @Override
-    protected void removeAttachment() {
-        element().removeAttachment(AttachmentKind.BEAT_CHANGE);
     }
 }

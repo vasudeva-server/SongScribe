@@ -35,10 +35,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
-import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.DynamicAttachment;
-import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
@@ -49,7 +45,6 @@ import songscribe.dom.SongStart;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.dom.Tempo;
-import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.TieReach;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
@@ -950,16 +945,10 @@ public final class ScoreViewController {
         var elementIndex = line.getElementIndex(element);
         var attachment = target.requireAttachment();
 
-        var field = switch (attachment) {
-            case FermataAttachment _ -> ElementField.FERMATA;
-            case DynamicAttachment _ -> ElementField.DYNAMIC_ATTACHMENT;
-            case AnnotationAttachment _ -> ElementField.ANNOTATION;
-            case BeatChangeAttachment _ -> ElementField.BEAT_CHANGE;
-            case TempoChangeAttachment _ -> ElementField.TEMPO_CHANGE;
-        };
+        var kind = target.kind();
 
         line.getSong().withModification(OpNames.removeAttachmentLabel(attachment), () ->
-            line.modifyElement(elementIndex, field, () -> element.removeAttachment(target.kind())));
+            line.modifyElement(elementIndex, kind.field(), () -> element.removeAttachment(kind)));
     }
 
     /**
