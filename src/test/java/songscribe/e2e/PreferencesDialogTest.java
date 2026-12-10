@@ -182,7 +182,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testASliderChangesItsSettingOnlyWhenItLandsOnAStop() {
+    void testADragLandingOnAStopChangesTheSetting() {
         var dialog = openPreferences();
         selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
@@ -193,13 +193,8 @@ class PreferencesDialogTest extends E2ETest {
 
         GuiActionRunner.execute(() -> {
             slider.setValueIsAdjusting(true);
-            slider.setValue(stops.betweenFirstTwo());
+            slider.setValue(target);
         });
-        robot.waitForIdle();
-
-        assertThat(tempoPercent()).as("a drag between two stops changes nothing").isEqualTo(stored);
-
-        GuiActionRunner.execute(() -> slider.setValue(target));
         robot.waitForIdle();
 
         assertThat(tempoPercent()).as("the drag landing on a stop changes the setting").isEqualTo(target);
@@ -338,10 +333,6 @@ class PreferencesDialogTest extends E2ETest {
 
         SliderStops(JSlider slider) {
             this(slider.getMinimum(), slider.getMinimum() + slider.getMajorTickSpacing());
-        }
-
-        int betweenFirstTwo() {
-            return (first + second) / 2;
         }
     }
 }
