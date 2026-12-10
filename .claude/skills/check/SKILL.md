@@ -226,7 +226,7 @@ runs here automatically.
 Wait for every launched agent to complete, then choose the path based on whether
 `--fix` was in `$ARGUMENTS`.
 
-**Before writing or editing any Javadoc**, read `guides/conventions/contracts.md`
+**Before checking any Javadocs**, read `guides/conventions/contracts.md`
 and the **Contracts in Javadoc** section of `.claude/rules/java.md` in full —
 once, not once per Javadoc.
 
