@@ -31,6 +31,7 @@ Read `LayoutEngine` first.
 - `StackingLayer`
 - `DynamicGrouper`
 - `HairpinEndpoints`
+- `DynamicGeometry`
 - `MetronomeContent`
 - `TextBlock`
 - `LineStack`

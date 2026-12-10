@@ -20,13 +20,19 @@
 
 package songscribe.layout;
 
+import songscribe.dom.StaffElement;
 import songscribe.dom.Trill;
+import songscribe.smufl.SMuFLGlyph;
+import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Layout geometry for {@link Trill} markings. The stacker reserves exactly the ink extent, so the
  * decoration layout is the trill's ink.
  */
 public final class TrillGeometry {
+
+    private static final double GLYPH_WIDTH_SS =
+        SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).widthSs();
 
     private TrillGeometry() {}
 
@@ -37,11 +43,8 @@ public final class TrillGeometry {
         }
     }
 
-    /**
-     * @param noteheadCenterXSs measured from the column's left edge
-     */
-    public static double glyphLeftXSs(double columnXSs, double noteheadCenterXSs) {
-        return columnXSs + noteheadCenterXSs - Trill.TRILL_GLYPH_WIDTH_SS / 2.0;
+    public static double glyphLeftXSs(double columnXSs, StaffElement element) {
+        return columnXSs + NoteGeometry.centeredOffsetSs(element, GLYPH_WIDTH_SS);
     }
 
     public static boolean isSingleNote(Trill trill) {
@@ -49,11 +52,10 @@ public final class TrillGeometry {
     }
 
     public static InkExtent inkExtentSs(Trill trill, ElementColumn.SpanColumns columns) {
-        var leftXSs = glyphLeftXSs(
-            columns.anchorColumn().getXSs(), NoteGeometry.getNoteheadCenterXSs(columns.anchor()));
+        var leftXSs = glyphLeftXSs(columns.anchorColumn().getXSs(), columns.anchor());
 
         if (isSingleNote(trill)) {
-            return new InkExtent(leftXSs, leftXSs + trill.intrinsicWidthSs());
+            return new InkExtent(leftXSs, leftXSs + GLYPH_WIDTH_SS);
         }
 
         return new InkExtent(

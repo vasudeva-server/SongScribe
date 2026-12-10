@@ -29,7 +29,6 @@ import songscribe.dom.Line;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.HairpinMetrics;
-import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLMetadata;
 
 /**
@@ -226,28 +225,6 @@ public final class HairpinEndpoints {
     }
 
     /**
-     * The one formula for where a dynamic starts; the hairpin endpoint rules and
-     * {@code StructuralStacker.stackTextDynamics} both read it from here.
-     */
-    public static double dynamicLeftEdgeSs(ElementColumn column, DynamicAttachment dynamic) {
-        var host = new ElementAtColumn<>(column.getElement(), column.getXSs());
-
-        return NoteGeometry.centeredOverNotehead(host, dynamicWidthSs(dynamic)).xSs();
-    }
-
-    /**
-     * The ink box of the dynamic's glyph, not its advance box: for the italic dynamic glyphs the
-     * advance box is narrower than the ink.
-     */
-    public static BBox dynamicInkSs(DynamicAttachment dynamic) {
-        return SMuFLMetadata.bboxSs(dynamic.getType().getGlyph());
-    }
-
-    public static double dynamicWidthSs(DynamicAttachment dynamic) {
-        return dynamicInkSs(dynamic).widthSs();
-    }
-
-    /**
      * A hairpin pads away from the advance box, not the ink box, because that is the box LilyPond
      * measures. An offset from the column origin rather than an absolute X, so
      * {@code HorizontalSpacingCalculator}, which builds its springs before columns have positions,
@@ -257,9 +234,8 @@ public final class HairpinEndpoints {
         StaffElement element,
         DynamicAttachment dynamic
     ) {
-        return NoteGeometry.getNoteheadCenterXSs(element)
-            - dynamicWidthSs(dynamic) / 2.0
-            - dynamicInkSs(dynamic).leftSs();
+        return DynamicGeometry.inkLeftOffsetSs(element, dynamic)
+            - DynamicGeometry.inkSs(dynamic).leftSs();
     }
 
     static double dynamicLeftTipOffsetSs(StaffElement element, DynamicAttachment dynamic) {

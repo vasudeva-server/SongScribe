@@ -129,7 +129,7 @@ table, never up the numbers.
 | 7  | Spans | `dom`: `Span`, `SpanOutcome`, `LineSpans`, `Spanning`, `Displacement`, `Beam`, `Hairpin`, `Ending`, `Trill`, `Tuplet`, `TupletNormalTime`, `TupletValidator`, `SpanLoadPass`, `TupletLoadPass`, `PendingSpan`, `PendingHairpin`, `PendingEnding`, `PendingTuplet`, `LineContent`, `BeamLevel`, `TupletGrade`, `NotatableValue`, `ChangeReport`, `ReportedChange`, `ModificationRule`, `ModificationRules`, `EndingSectionRule` | ✅ | One framework with many members; anchored to elements, owned by `Line`. Each kind carries `displacement()` as its merge policy and `SpanAddition`/`SpanRemoval` as mutation records. The design it arrived at is in `guides/subsystems/span-invalidation.md`, `guides/subsystems/hairpin-editing.md`, `guides/subsystems/ties.md` and `guides/subsystems/change-report.md`. |
 | 8  | Ties | `dom`: `Tie`, `TieLoadPass`, `TieRule`, `TieReach` | ✅ | `Tie.judge` is the one judgment of whether a tie holds, and `TieLoadPass` on a load and `TieRule` after an edit both ask it. A deletion primitive unties a tie into what it removes, and reports nothing. `TieRule` reports each other tie that it removes, and removes a beam that holds both notes of a tie that stays. The design is in the Javadoc of `Tie`, `TieRule`, `TieLoadPass` and `Line`. |
 | 9  | Lyrics | `dom`: `Lyric`, `LyricChain`, `LyricPosition`, `LyricRun`, `DetachedRun`, `LyricAt`, `LyricEdit`, `LyricWrite`, `AtRepeat`, `GracePairLyrics`, `GraceGlissandoLoadPass`, `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`; plus `io`: `StoredLyric` | ✅ | Words and melismas run the length of the song: `LyricPosition` steps across a line break through `Line.nextRun` and `previousRun`, and stops at a repeat, so every walk, repair and editor key crosses a line edge with no edge case of its own. `Lyric` is sealed over `Syllable` and `Carrier`; a syllable's place in its word and its melisma is one `SyllableEnd`, its text is a non-blank `SyllableText`, and `Syllabic` is derived, never stored. `LyricChain` is the one chain over one script, and `LyricChain.commit` is the one route for a single-lyric edit. `DetachedLyricRun` is `DetachedRun`, and `EditableRun` dissolved into `Line`. The design it arrived at is `guides/subsystems/lyrics.md`. |
-| 10 | Attachments | `dom`: `Attachment`, `AttachmentRemoval`, `Annotation`, `AnnotationAttachment`, `BeatChangeAttachment`, `DynamicAttachment`, `FermataAttachment`, `MetronomeAttachment`, `TempoChangeAttachment` | 🔄 | |
+| 10 | Attachments | `dom`: `Attachment`, `AttachmentKind`, `KeyedMarks`, `Annotation`, `AnnotationAttachment`, `BeatChangeAttachment`, `DynamicAttachment`, `FermataAttachment`, `MetronomeAttachment`, `TempoChangeAttachment` | ✅ | An element holds at most one attachment of each kind. `StaffElement` is the one route, over a package-private `KeyedMarks` keyed by `AttachmentKind`, which a note's articulations share. A put keeps the hand-placed offsets of the attachment it replaces. `AttachmentKind` carries the `ElementField` that an edit of its kind writes. An attachment holds no link to its element: a selection names the element and the kind, so it stays on an attachment that a put replaced. Annotation placement and alignment are `dom` types (`Direction`, `Annotation.Alignment`), so no file in `dom` imports proxymusic, and an annotation below the staff is drawn below the lyrics. The glyph measurements that only `layout` reads are in `layout`. `AttachmentRemoval` dissolved. The design is in the Javadoc of `AttachmentKind`, `StaffElement`, `KeyedMarks` and `HitTarget.Attachment`. |
 | 11 | Tempo and beat | `dom`: `Tempo`, `TempoResolver`, `SongTempoMark`, `TempoMarking`, `BeatChange` | ⏳ | `guides/subsystems/song-tempo.md`. |
 | 12 | Song | `dom`: `Song`, `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `SongAttribution`, `ModificationSession`, `TerminalMaintainer`, `PartialDate`, `IndexedList`, `LineDraft`, `ProvisionalInsertion`, `Replay`, `SamePitchRule`, `KeyInheritance`, `EditSession`, `LoadSession`, `NestingCounter`, `SongStart`, `SongStartRule`, `RepeatSections`, `ChangeHeading`, `RecordedChange`, `ChangeLines`, `LineRange` | ⏳ | The large model, less key state, which pass 0 settled. Decouple from everything above it as far as it will go. Pass 6 moved the terminal-write policy onto `TerminalMaintainer` as three checks `Song` exposes, and made `Song.maintainKeyInvariant` private. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of rows 6 to 9, so it follows row 12, and the readers of row 16 consume it. |
@@ -217,15 +217,8 @@ the reason for it is still in hand.
   (L639, L649) have no caller in either tree; only a Javadoc `{@link}` at L811
   names them. Dead.
 - **→ Pass 18.** `layout/stacking/StackingUtils` is a `final` class of 13
-  constants and 18 static methods over stacking geometry — the `*Utils` shape
+  constants and 6 static methods over stacking geometry — the `*Utils` shape
   `design.md` names wherever it's found.
-- **→ Pass 24.** `ui/action`'s toggling-action framework hands every state-
-  selecting action a bare `boolean selected` through
-  `NoteOnlyAction.applyToElement(Line, int, NoteElement, boolean)` —
-  `FermataAction`, `DotAction`, `AccidentalInParensAction`, `ArticulationAction`,
-  `DynamicMarkingAction` all override it with that signature. `FermataAction`
-  already branches on the boolean into `FermataAttachment.addFermata`/
-  `removeFermata` at its own boundary; the boolean is the framework's parameter.
 - **→ Pass 30.** The fatal-error path assumes a display, and the open question is
   **how does an entry point without a display report and terminate a fatal
   error?** `RuntimeError.exit` routes unconditionally through
@@ -276,7 +269,7 @@ the reason for it is still in hand.
 - **→ Pass 13.** Recording completeness (the first rule in `guides/subsystems/undo.md`)
   is a contract on the modification bracket, and no type enforces it. Every setter on a
   live element is public, for example `NoteElement.setStaffPosition`
-  (`NoteElement.java:115`), `choose` (`:453`), `pitchAs` (`:464`) and `adopt` (`:477`).
+  (`NoteElement.java:82`), `choose` (`:332`), `pitchAs` (`:336`) and `adopt` (`:340`).
   A write outside a `Line.modifyElement` mutator (`Line.java:493`, `:507`) is not
   recorded, so undo does not see it, and `Song.applyChange` runs no chain walk for it:
   the note keeps a stale or undecided accidental state, and
@@ -284,8 +277,8 @@ the reason for it is still in hand.
   mistake today. Two write live notes outside a recorded change on purpose:
   `PitchShifter.moveGroup` (`ui/component/score/PitchShifter.java:145`) moves staff
   positions live during a drag, and `commitPitchShift` puts them back and records the
-  move; `GraceModeManager.enterGraceNote` (`ui/edit/GraceModeManager.java:516`) and
-  `abort` (`:763`) insert and remove a grace note untracked and stamp its neighbors
+  move; `GraceModeManager.enterGraceNote` (`ui/edit/GraceModeManager.java:406`) and
+  `abort` (`:565`) insert and remove a grace note untracked and stamp its neighbors
   plainly through `AccidentalChain.Restamp.stamp`. Row 13 decides the route by which a
   write to a live element is recorded, and the form those two sites take for a change
   that is deliberately not recorded. A fix for accidental intent alone is a special case
@@ -309,16 +302,17 @@ the reason for it is still in hand.
   writes the solved X, then `LayoutEngine.positionTerminalFlushRight` and
   `LayoutEngine.applyHorizontalNudges` move it after the solve, and
   `InsertionSpacingCalculator.calculateInsertion` and
-  `projectedWidthWithLastShiftSs` set it on columns of their own. Three test
+  `projectedWidthWithLastShiftSs` set it on columns of their own. Four test
   fixtures write it too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`,
-  `HairpinEndpointsTest`). The open question is whether the flush-right snap and
+  `HairpinEndpointsTest`, `HorizontalSpacingCalculatorTest`). The open question is whether the flush-right snap and
   the nudges belong inside the solve, so a column's X is written once by one
   owner, or whether X stays mutable across passes with that order stated as a
   contract.
 - **→ Pass 18.** `layout/stacking/StackingContext` carries `botContentExtentSs`, a
   running maximum that only `NoteAttachedStacker` writes (`seedNoteBounds`,
   `seedTieArcIntoExtents`, `updateBelowStaffContentExtent`) and only
-  `VerticalStackingCalculator.calculate` reads, once, after every stacker has run.
+  `VerticalStackingCalculator.calculate` reads, once, after the note-attached and structural
+  stackers and before `SystemStacker`.
   The note-attached stacker owns the value, so it reports it itself and
   `StackingContext` holds only the read-only inputs: columns, line and builder.
   `plans/design-findings-fixes.md` deletes `lowestNoteBotSs`, which nothing read.

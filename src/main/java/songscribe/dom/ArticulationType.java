@@ -24,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.shape.AccentShape;
 import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 
 /**
  * The kinds of articulation a note can carry. An articulation is drawn opposite the stem,
@@ -50,16 +49,13 @@ public enum ArticulationType {
     private final @Nullable Integer midiDurationPercent;
 
     private final ArticulationInk ink;
-    private final double intrinsicWidthSs;
     private final double intrinsicHeightSs;
 
     ArticulationType(@Nullable Integer midiDurationPercent, ArticulationInk ink) {
         this.midiDurationPercent = midiDurationPercent;
         this.ink = ink;
 
-        var bounds = ink.boundsSs();
-        intrinsicWidthSs = bounds.widthSs();
-        intrinsicHeightSs = bounds.heightSs();
+        intrinsicHeightSs = ink.boundsSs().heightSs();
     }
 
     public @Nullable Integer getMidiDurationPercent() {
@@ -68,10 +64,6 @@ public enum ArticulationType {
 
     public ArticulationInk ink() {
         return ink;
-    }
-
-    public double intrinsicWidthSs() {
-        return intrinsicWidthSs;
     }
 
     public double intrinsicHeightSs() {

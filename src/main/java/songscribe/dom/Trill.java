@@ -37,16 +37,10 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
 
-    public static final double TRILL_GLYPH_WIDTH_SS;
-    private static final double TRILL_GLYPH_HEIGHT_SS;
+    private static final double TRILL_GLYPH_HEIGHT_SS =
+        SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL).heightSs();
 
     private static final ChangeHeading REPORT_HEADING = ChangeHeading.TRILLS_REMOVED;
-
-    static {
-        var bbox = SMuFLMetadata.bboxSs(SMuFLGlyph.ORNAMENT_TRILL);
-        TRILL_GLYPH_WIDTH_SS = bbox.widthSs();
-        TRILL_GLYPH_HEIGHT_SS = bbox.heightSs();
-    }
 
     private Trill(NoteElement anchorElement, NoteElement endElement) {
         super(NoteElement.class, anchorElement, endElement);
@@ -152,10 +146,6 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
     @Override
     protected Trill createCopy(NoteElement newAnchor, NoteElement newEnd) {
         return new Trill(newAnchor, newEnd);
-    }
-
-    public double intrinsicWidthSs() {
-        return TRILL_GLYPH_WIDTH_SS;
     }
 
     @Override

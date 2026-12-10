@@ -439,7 +439,7 @@ public class NoteAttachedStacker {
 
         var note = host.element();
         var direction = articulationDirection(note);
-        var footprint = NoteGeometry.centeredOverNotehead(host, staccato.intrinsicWidthSs());
+        var footprint = NoteGeometry.centeredOverNotehead(host, widthSs(staccato));
         var reserveProfile = direction.isUp()
             ? STACCATO_RESERVE_PROFILE_ABOVE
             : STACCATO_RESERVE_PROFILE_BELOW;
@@ -449,6 +449,10 @@ public class NoteAttachedStacker {
             scriptStaffPaddingSs(STACCATO_PADDING_SS), StackingUtils.SCRIPT_HORIZON_PADDING_SS);
 
         return layer.stackStaccato(staccato, outline, side, note.getStaffPosition().value());
+    }
+
+    private static double widthSs(Articulation articulation) {
+        return articulation.getType().ink().boundsSs().widthSs();
     }
 
     /**
@@ -467,7 +471,7 @@ public class NoteAttachedStacker {
         }
 
         var direction = articulationDirection(host.element());
-        var footprint = NoteGeometry.centeredOverNotehead(host, accent.intrinsicWidthSs());
+        var footprint = NoteGeometry.centeredOverNotehead(host, widthSs(accent));
         var innerEdge = direction.isUp() ? ACCENT_PROFILE_ABOVE : ACCENT_PROFILE_BELOW;
 
         // The accent reserves its flat box, not its wedge: letting a dynamic or hairpin nestle under
@@ -568,8 +572,7 @@ public class NoteAttachedStacker {
             if (index == anchorIndex) {
                 // The first note seats the tr glyph as a script: it clears the tie/notehead by the
                 // glyph's real inner edge, centered on the notehead exactly as TrillRenderer draws it.
-                footprintXSs = TrillGeometry.glyphLeftXSs(
-                    column.getXSs(), NoteGeometry.getNoteheadCenterXSs(note));
+                footprintXSs = TrillGeometry.glyphLeftXSs(column.getXSs(), note);
                 profile = TRILL_PROFILE_ABOVE;
                 paddingSs = TRILL_SCRIPT_PADDING_SS;
             } else {

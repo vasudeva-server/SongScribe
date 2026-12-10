@@ -43,6 +43,7 @@ import songscribe.layout.Beaming;
 import songscribe.layout.BracketRange;
 import songscribe.layout.Chord;
 import songscribe.layout.ColumnsByElement;
+import songscribe.layout.DynamicGeometry;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementSeat;
 import songscribe.layout.EndingBracketGeometry;
@@ -493,22 +494,17 @@ public class StructuralStacker {
     private DynamicPlacement<DynamicAttachment> resolveDynamicPlacement(
         DynamicAttachment dynamic, ElementColumn column) {
 
-        var footprint = dynamicFootprint(column, dynamic);
+        var footprint = DynamicGeometry.footprint(column, dynamic);
 
         // Dynamics share a baseline instead of centering on the group's line, the only alignment
         // that reads level across p, f and mf. The ink's bottom is positive because a descender
         // drops below the baseline.
-        var innerEdgeOffsetSs = DYNAMIC_TEXT_BASELINE_OFFSET_SS + HairpinEndpoints.dynamicInkSs(dynamic).bottomSs();
+        var innerEdgeOffsetSs = DYNAMIC_TEXT_BASELINE_OFFSET_SS + DynamicGeometry.inkSs(dynamic).bottomSs();
         var innerEdgeYSs =
             structuralLayer.clampedInnerEdgeYSs(Outline.flat(footprint), DYNAMIC_SIDE);
 
         return new DynamicPlacement<>(dynamic, footprint, DYNAMIC_SIDE.paddingSs(),
             innerEdgeOffsetSs, innerEdgeYSs - innerEdgeOffsetSs);
-    }
-
-    private static Footprint dynamicFootprint(ElementColumn column, DynamicAttachment dynamic) {
-        return new Footprint(HairpinEndpoints.dynamicLeftEdgeSs(column, dynamic),
-            HairpinEndpoints.dynamicWidthSs(dynamic));
     }
 
     /**
@@ -537,7 +533,7 @@ public class StructuralStacker {
 
     private void stackTextDynamic(DynamicAttachment dynamic, ElementColumn column) {
         structuralLayer.placeAndReserveClamped(
-            dynamic, Outline.flat(dynamicFootprint(column, dynamic)), DYNAMIC_SIDE);
+            dynamic, Outline.flat(DynamicGeometry.footprint(column, dynamic)), DYNAMIC_SIDE);
     }
 
     private void stackEndings(

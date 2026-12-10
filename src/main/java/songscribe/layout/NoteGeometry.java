@@ -107,11 +107,19 @@ public final class NoteGeometry {
         return note.getType().getElementCenterXSs();
     }
 
-    /** The one place the centering is expressed, so a dynamic and an articulation over a note never drift apart. */
-    public static Footprint centeredOverNotehead(ElementAtColumn<?> host, double widthSs) {
-        var xSs = host.columnXSs() + getNoteheadCenterXSs(host.element()) - widthSs / 2.0;
+    /**
+     * The one place the centering is expressed, so a dynamic and an articulation over a note never
+     * drift apart.
+     *
+     * @return the left edge of a box of {@code widthSs} centered over the notehead, as an offset
+     *     from the column origin
+     */
+    public static double centeredOffsetSs(StaffElement element, double widthSs) {
+        return getNoteheadCenterXSs(element) - widthSs / 2.0;
+    }
 
-        return new Footprint(xSs, widthSs);
+    public static Footprint centeredOverNotehead(ElementAtColumn<?> host, double widthSs) {
+        return new Footprint(host.columnXSs() + centeredOffsetSs(host.element(), widthSs), widthSs);
     }
 
 }

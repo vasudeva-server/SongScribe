@@ -47,10 +47,6 @@ public final class Articulation extends LineElement implements LineContent, Intr
         return type;
     }
 
-    public double intrinsicWidthSs() {
-        return type.intrinsicWidthSs();
-    }
-
     @Override
     public double intrinsicHeightSs() {
         return type.intrinsicHeightSs();
