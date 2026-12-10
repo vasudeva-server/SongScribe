@@ -26,6 +26,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import javax.sound.midi.InvalidMidiDataException;
@@ -37,12 +39,15 @@ import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Soundbank;
 import javax.sound.midi.Synthesizer;
 import javax.sound.midi.SysexMessage;
+import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ValueProperty;
 import songscribe.lifecycle.Shutdown;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
@@ -54,8 +59,19 @@ public final class MidiController {
 
     public static volatile @Nullable Sequencer sequencer = null;
     public static volatile @Nullable Receiver midiReceiver = null;
-    public static volatile @Nullable Synthesizer synthesizer = null;
+    private static volatile @Nullable Synthesizer synthesizer = null;
     private static boolean closed = false;
+
+    private static final ValueProperty<@Nullable List<Instrument>> instruments =
+        new ValueProperty<@Nullable List<Instrument>>(null);
+
+    /**
+     * An instrument the synthesizer has loaded from the soundbank.
+     *
+     * @param program the MIDI program that selects it
+     */
+    public record Instrument(String name, int program) {
+    }
 
     static final long NO_TIMESTAMP = -1;
 
@@ -65,6 +81,7 @@ public final class MidiController {
 
     private static final int MIDI_CHANNEL_COUNT = 16;
     private static final int MIDI_DATA_MAX = 127;
+    private static final int GENERAL_MIDI_PROGRAM_COUNT = 128;
     private static final int GENERAL_MIDI_BANK = 0;
     private static final int DEFAULT_VOLUME = 100;
     private static final int CENTER_PAN = 64;
@@ -101,6 +118,7 @@ public final class MidiController {
 
         if (soundbank == null) {
             MainFrame.enqueueStartupError(new MainFrame.StartupError.Fatal(Strings.get(Strings.ALERT_SOUND_MISSING)));
+            publishInstruments(List.of());
             return;
         }
 
@@ -116,13 +134,39 @@ public final class MidiController {
             sequencer.open();
             LOG.info("MIDI initialized");
             Shutdown.registerJVMTask("midi", MidiController::closeMidi);
+            publishInstruments(loadedInstruments(synthesizer));
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
             MainFrame.enqueueStartupError(new MainFrame.StartupError.Warning(
                 Strings.ALERT_TITLE_SOUND,
                 new LocalizedMessage(Strings.ALERT_SOUND_INIT_FAILED)
             ));
+            publishInstruments(List.of());
         }
+    }
+
+    /**
+     * The instruments a note can be played on, sorted by name. Read and observe it on the EDT only.
+     *
+     * @return {@code null} while MIDI is still opening; an empty list when MIDI could not open
+     */
+    public static ObservableValue<@Nullable List<Instrument>> instruments() {
+        return instruments;
+    }
+
+    private static List<Instrument> loadedInstruments(Synthesizer opened) {
+        return Arrays.stream(opened.getLoadedInstruments())
+            .limit(GENERAL_MIDI_PROGRAM_COUNT)
+            .map(instrument -> new Instrument(instrument.getName(), instrument.getPatch().getProgram()))
+            .sorted(Comparator.comparing(Instrument::name))
+            .toList();
+    }
+
+    /**
+     * MIDI opens on its own thread, and the binding framework is EDT-only.
+     */
+    private static void publishInstruments(List<Instrument> opened) {
+        SwingUtilities.invokeLater(() -> instruments.set(opened));
     }
 
     public static boolean isAvailable() {

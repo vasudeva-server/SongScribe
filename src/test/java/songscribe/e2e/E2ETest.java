@@ -43,6 +43,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
@@ -107,6 +108,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.dialog.BaseDialog;
+import songscribe.ui.playback.MidiController;
 import songscribe.undo.UndoController;
 import songscribe.util.UIUtils;
 
@@ -388,6 +390,23 @@ public abstract class E2ETest {
         if (Actions.REST_ACTION.isSelected()) {
             clickToolbarButton(Actions.REST_ACTION);
         }
+    }
+
+    /** How long opening the synthesizer and the sequencer may take. */
+    private static final long MIDI_OPEN_TIMEOUT_SECONDS = 30;
+
+    /**
+     * The e2e boot builds the main window without the application's {@code main}, which is what
+     * opens MIDI, so without this nothing plays and the synthesizer has no instruments.
+     */
+    protected void openMidi() throws InterruptedException {
+        if (!MidiController.isAvailable()) {
+            assertThat(MidiController.openMidiAsync().await(MIDI_OPEN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                .as("MIDI initialization ends")
+                .isTrue();
+        }
+
+        assertThat(MidiController.isAvailable()).as("the sequencer is open").isTrue();
     }
 
     /**

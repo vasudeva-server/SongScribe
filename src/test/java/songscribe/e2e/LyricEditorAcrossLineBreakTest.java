@@ -30,7 +30,6 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.layout.LyricConnectorLayout;
 import songscribe.ui.action.Actions;
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineInvariants;
 
@@ -68,22 +67,10 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
 
     private static final long PLAYBACK_POLL_MILLIS = 10;
 
-    /** How long opening the synthesizer and the sequencer may take. */
-    private static final long MIDI_OPEN_TIMEOUT_SECONDS = 30;
-
-    /**
-     * The e2e boot builds the main window without the application's {@code main}, which is what
-     * opens MIDI, so playback would return without playing.
-     */
+    /** Playback returns without playing while MIDI is closed. */
     @BeforeAll
-    void openMidi() throws InterruptedException {
-        if (!MidiController.isAvailable()) {
-            assertThat(MidiController.openMidiAsync().await(MIDI_OPEN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
-                .as("MIDI initialization ends")
-                .isTrue();
-        }
-
-        assertThat(MidiController.isAvailable()).as("the sequencer is open, so Play plays").isTrue();
+    void openMidiForPlayback() throws InterruptedException {
+        openMidi();
     }
 
     @Test

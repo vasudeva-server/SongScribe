@@ -32,9 +32,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.Map;
+import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaEventListener;
 import javax.sound.midi.MidiEvent;
@@ -85,6 +84,7 @@ import songscribe.ui.binding.Controls;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.TickSlider;
 import songscribe.ui.playback.MidiController;
+import songscribe.ui.playback.MidiController.Instrument;
 import songscribe.ui.playback.MidiMetaMessageTypes;
 import songscribe.ui.playback.PlayThread;
 import songscribe.ui.playback.PlaybackController;
@@ -115,10 +115,6 @@ public class PreferencesDialog extends BaseDialog {
     public static final String TEMPO_SLIDER = "tempo-slider";
     public static final String INSTRUMENT_LIST = "instrument-list";
 
-    private static String[] instrumentStrings = new String[0];
-    private static int[] instrumentPrograms = new int[0];
-    private static boolean instrumentsLoaded = false;
-
     public PreferencesDialog(MainFrame mainFrame) {
         super(mainFrame, Strings.get(Strings.DIALOG_PREFERENCES_TITLE), Modality.MODELESS);
 
@@ -133,84 +129,6 @@ public class PreferencesDialog extends BaseDialog {
     @Override
     protected int getExtraWidth() {
         return FlatLafProps.getInt(FlatLafKey.DIALOG_PREFERENCES_EXTRA_WIDTH);
-    }
-
-    public static void ensureInstrumentsLoaded() {
-        if (instrumentsLoaded) {
-            return;
-        }
-
-        instrumentsLoaded = true;
-
-        var names = new ArrayList<String>(128);
-        var programs = new ArrayList<Integer>(128);
-
-        if (MidiController.synthesizer != null) {
-            var synthesizer = MidiController.synthesizer;
-            var count = 0;
-
-            for (var instrument : synthesizer.getLoadedInstruments()) {
-                names.add(instrument.getName());
-                programs.add(instrument.getPatch().getProgram());
-                count += 1;
-
-                if (count == 128) {
-                    break;
-                }
-            }
-        }
-
-        var nameCount = names.size();
-        var pairs = new ArrayList<Map.Entry<String, Integer>>(nameCount);
-
-        for (var i = 0; i < nameCount; i++) {
-            pairs.add(Map.entry(names.get(i), programs.get(i)));
-        }
-
-        pairs.sort(Map.Entry.comparingByKey());
-        instrumentStrings = pairs.stream().map(Map.Entry::getKey).toArray(String[]::new);
-        instrumentPrograms = pairs.stream().mapToInt(Map.Entry::getValue).toArray();
-    }
-
-    /**
-     * Every program the store can hold is a loaded one, so a program with no row is a broken
-     * store, and answering row 0 would hide the disagreement.
-     *
-     * <p>A caller must first establish that any instrument is loaded at all: the synthesizer
-     * failing to open leaves {@link #getInstrumentPrograms()} empty.
-     */
-    public static int programToIndex(int program) {
-        ensureInstrumentsLoaded();
-
-        for (var i = 0; i < instrumentPrograms.length; i++) {
-            if (instrumentPrograms[i] == program) {
-                return i;
-            }
-        }
-
-        throw new IllegalStateException("No loaded instrument uses MIDI program " + program);
-    }
-
-    /**
-     * @param index nullable only because the selection binding's type is, and never {@code null}
-     *     while the list keeps its selection
-     */
-    private static int indexToProgram(@Nullable Integer index) {
-        if (index == null) {
-            throw new IllegalStateException("The instrument list has no selection");
-        }
-
-        return instrumentPrograms[index];
-    }
-
-    public static String[] getInstrumentStrings() {
-        ensureInstrumentsLoaded();
-        return instrumentStrings;
-    }
-
-    public static int[] getInstrumentPrograms() {
-        ensureInstrumentsLoaded();
-        return instrumentPrograms;
     }
 
     private final class GeneralTab extends Tab {
@@ -511,6 +429,8 @@ public class PreferencesDialog extends BaseDialog {
         private final ScaleAction scaleAction = new ScaleAction();
         private final JButton scaleButton = new JButton(scaleAction);
 
+        private List<Instrument> shownInstruments = List.of();
+
         // Set by the selection listener on a real selection change, so the click
         // listener below knows the bound INSTRUMENT preference already previewed
         // this click and does not preview it again.
@@ -539,12 +459,11 @@ public class PreferencesDialog extends BaseDialog {
             gc.insets = new Insets(0, horizontalGap, FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_VERTICAL_GAP), 0);
             panel.add(selectHintLabel, gc);
 
-            ensureInstrumentsLoaded();
             instrumentList.setName(INSTRUMENT_LIST);
-            instrumentList.setListData(instrumentStrings);
-            instrumentList.setVisibleRowCount(instrumentStrings.length);
             instrumentList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             keepSelectionNonEmpty();
+            showInstruments();
+            bindings().onNotify(MidiController.instruments(), this::instrumentsDidLoad);
 
             gc.gridx = 0;
             gc.gridy = 1;
@@ -553,25 +472,6 @@ public class PreferencesDialog extends BaseDialog {
             gc.fill = GridBagConstraints.HORIZONTAL;
             gc.insets = new Insets(0, 0, 0, 0);
             panel.add(new JScrollPane(instrumentList), gc);
-
-            // Nothing to choose between when the synthesizer could not be opened, which is
-            // a warning at startup rather than a fatal error, so the tab is reachable with
-            // an empty list. Binding it would ask which of no instruments is selected.
-            if (instrumentPrograms.length > 0) {
-                // The list holds row numbers and the preference holds MIDI programs, so
-                // the transform is that mapping. It round-trips: every stored program has
-                // a row, and the list always has a selection.
-                var instrument = Prefs.intProperty(PrefsKey.INSTRUMENT);
-                bindings().bindBidirectional(
-                    instrument,
-                    Controls.selectedIndex(instrumentList),
-                    new Transform<>(PreferencesDialog::programToIndex, PreferencesDialog::indexToProgram)
-                );
-
-                // Previewing the instrument is a consequence of the change. Bound to the
-                // preference rather than to the selection so it runs after the store has it.
-                bindings().onNotify(instrument, this::previewInstrument);
-            }
 
             scaleButton.setText("\uEF4E");
             scaleButton.setFont(MusescoreIconFont.font().deriveFont(FlatLafProps.getFloat(FlatLafKey.DIALOG_PREFERENCES_INSTRUMENTS_PLAY_BUTTON_SIZE)));
@@ -601,6 +501,83 @@ public class PreferencesDialog extends BaseDialog {
         }
 
         /**
+         * Shows "Loading…" while MIDI is opening, and the loaded instruments once it has opened.
+         */
+        private void showInstruments() {
+            var loaded = MidiController.instruments().get();
+
+            if (loaded == null) {
+                instrumentList.setEnabled(false);
+                instrumentList.setListData(new String[] {Strings.get(Strings.LABEL_PREFS_INSTRUMENTS_LOADING)});
+                scaleAction.setEnabled(false);
+                return;
+            }
+
+            shownInstruments = loaded;
+            instrumentList.setEnabled(true);
+            instrumentList.setListData(loaded.stream().map(Instrument::name).toArray(String[]::new));
+            instrumentList.setVisibleRowCount(loaded.size());
+            scaleAction.setEnabled(MidiController.isAvailable());
+
+            // Nothing to choose between when the synthesizer could not be opened, which is a
+            // warning at startup rather than a fatal error, so the tab is reachable with an empty
+            // list. Binding it would ask which of no instruments is selected.
+            if (loaded.isEmpty()) {
+                return;
+            }
+
+            // The list holds row numbers and the preference holds MIDI programs, so the transform
+            // is that mapping. It round-trips: every stored program has a row, and the list always
+            // has a selection.
+            var instrument = Prefs.intProperty(PrefsKey.INSTRUMENT);
+            bindings().bindBidirectional(
+                instrument,
+                Controls.selectedIndex(instrumentList),
+                new Transform<>(this::programToIndex, this::indexToProgram)
+            );
+
+            // Previewing the instrument is a consequence of the change. Bound to the preference
+            // rather than to the selection so it runs after the store has it.
+            bindings().onNotify(instrument, this::previewInstrument);
+        }
+
+        private void instrumentsDidLoad() {
+            showInstruments();
+            repackToContent();
+            instrumentList.ensureIndexIsVisible(instrumentList.getSelectedIndex());
+        }
+
+        /**
+         * Every program the store can hold is a loaded one, so a program with no row is a broken
+         * store, and answering row 0 would hide the disagreement.
+         */
+        private int programToIndex(int program) {
+            for (var i = 0; i < shownInstruments.size(); i++) {
+                if (shownInstruments.get(i).program() == program) {
+                    return i;
+                }
+            }
+
+            throw new IllegalStateException("No loaded instrument uses MIDI program " + program);
+        }
+
+        /**
+         * @param index nullable only because the selection binding's type is, and never
+         *     {@code null} while the list keeps its selection
+         */
+        private int indexToProgram(@Nullable Integer index) {
+            if (index == null || index < 0) {
+                throw new IllegalStateException("The instrument list has no selection");
+            }
+
+            return shownInstruments.get(index).program();
+        }
+
+        private int selectedProgram() {
+            return indexToProgram(instrumentList.getSelectedIndex());
+        }
+
+        /**
          * Sets {@link PlaybackController}'s instrument to the clicked row's program first:
          * {@link PlayThread} reads that field, and the sync that
          * {@code PrefsDidChangeNotification} drives runs after bound views (see
@@ -611,12 +588,7 @@ public class PreferencesDialog extends BaseDialog {
                 return;
             }
 
-            var selectedIndex = instrumentList.getSelectedIndex();
-
-            if (selectedIndex >= 0) {
-                PlaybackController.setInstrument(instrumentPrograms[selectedIndex]);
-            }
-
+            PlaybackController.setInstrument(selectedProgram());
             new PlayThread(ScaleAction.SINGLE_NOTE_PITCH).start();
         }
 
@@ -690,7 +662,7 @@ public class PreferencesDialog extends BaseDialog {
 
                     if (selected >= 0) {
                         lastSelected = selected;
-                    } else if (instrumentList.getModel().getSize() > 0) {
+                    } else if (instrumentList.isEnabled() && instrumentList.getModel().getSize() > 0) {
                         instrumentList.setSelectedIndex(lastSelected);
                     }
                 }
@@ -719,7 +691,6 @@ public class PreferencesDialog extends BaseDialog {
                 putValue(NAME, Strings.get(Strings.TOOLTIP_PLAY_INSTRUMENT_TITLE));
                 putValue(SHORT_DESCRIPTION, Strings.get(Strings.TOOLTIP_PLAY_INSTRUMENT));
                 putValue(ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0));
-                setEnabled(MidiController.sequencer != null);
             }
 
             boolean isPlaying() {
@@ -778,10 +749,7 @@ public class PreferencesDialog extends BaseDialog {
                 }
 
                 try {
-                    var selectedIndex = instrumentList.getSelectedIndex();
-                    var program = selectedIndex >= 0 ? instrumentPrograms[selectedIndex] : 0;
-
-                    seq.setSequence(buildScaleSequence(program));
+                    seq.setSequence(buildScaleSequence(selectedProgram()));
                     seq.setTickPosition(0);
 
                     setScalePlaying(true);
