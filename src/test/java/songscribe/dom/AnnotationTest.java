@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -97,16 +98,21 @@ class AnnotationTest extends UnitTest {
             .isEqualTo(annotation);
     }
 
-    @Test
-    void testTextWithNoNonBlankLineMakesNoAnnotation() {
-        assertThatThrownBy(() -> Annotation.of(" \n\t"))
-            .isInstanceOf(IllegalArgumentException.class);
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("textCases")
     void testHasTextAndFirstLineReadTheTextForm(TextCase testCase) {
         assertThat(Annotation.hasText(testCase.text())).isEqualTo(testCase.expectedHasText());
         assertThat(Annotation.firstLine(testCase.text())).isEqualTo(testCase.expectedFirstLine());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("textCases")
+    void testOfAcceptsExactlyTheTextThatHasText(TextCase testCase) {
+        if (testCase.expectedHasText()) {
+            assertThatCode(() -> Annotation.of(testCase.text())).doesNotThrowAnyException();
+        } else {
+            assertThatThrownBy(() -> Annotation.of(testCase.text()))
+                .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 }

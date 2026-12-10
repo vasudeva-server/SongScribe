@@ -20,6 +20,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -29,26 +30,38 @@ import java.util.stream.Stream;
  *
  * @param kind    the concrete type, which pins a table to the sealed hierarchy
  * @param builder builds a new attachment of that kind each time it is called
+ * @param payload reads the value the attachment carries; a fermata carries none, so it reads its
+ *                kind
  */
-public record AttachmentCase(Class<? extends Attachment> kind, Supplier<Attachment> builder) {
+public record AttachmentCase(
+    Class<? extends Attachment> kind,
+    Supplier<Attachment> builder,
+    Function<Attachment, Object> payload
+) {
 
     static Stream<AttachmentCase> cases() {
         return Stream.of(
             new AttachmentCase(
                 AnnotationAttachment.class,
-                () -> new AnnotationAttachment(Annotation.of("dolce"))),
+                () -> new AnnotationAttachment(Annotation.of("dolce")),
+                attachment -> ((AnnotationAttachment) attachment).getAnnotation()),
             new AttachmentCase(
                 BeatChangeAttachment.class,
                 () -> new BeatChangeAttachment(
-                    new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET))),
+                    new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)),
+                attachment -> ((BeatChangeAttachment) attachment).getBeatChange()),
             new AttachmentCase(
                 TempoChangeAttachment.class,
-                () -> new TempoChangeAttachment(new Tempo())),
+                () -> new TempoChangeAttachment(new Tempo()),
+                attachment -> ((TempoChangeAttachment) attachment).getTempo()),
             new AttachmentCase(
-                FermataAttachment.class, FermataAttachment::new),
+                FermataAttachment.class,
+                FermataAttachment::new,
+                Attachment::kind),
             new AttachmentCase(
                 DynamicAttachment.class,
-                () -> new DynamicAttachment(DynamicAttachment.DynamicType.FORTE))
+                () -> new DynamicAttachment(DynamicAttachment.DynamicType.FORTE),
+                attachment -> ((DynamicAttachment) attachment).getType())
         );
     }
 

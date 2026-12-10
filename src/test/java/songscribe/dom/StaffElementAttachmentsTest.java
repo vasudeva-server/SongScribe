@@ -33,6 +33,10 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  * notator's hand-placed position, and restoring an element's state from a snapshot does too, which
  * is how an undo puts back the attachment that an edit replaced.
  *
+ * <p>Removing by kind leaves the element's other kinds alone, and restoring an element from a
+ * snapshot that holds none of a kind removes that kind, which is how an undo takes away an
+ * attachment that an edit added.
+ *
  * <p>Every concrete attachment class is a row, so a new kind fails
  * {@link #testCasesCoverEveryAttachmentKind} rather than going untested.
  */
@@ -72,6 +76,35 @@ class StaffElementAttachmentsTest extends UnitTest {
         assertThat(held).isNotNull();
         assertThat(held.getUserXOffsetSs()).isEqualTo(SOURCE_X_OFFSET_SS);
         assertThat(held.getUserYOffsetSs()).isEqualTo(SOURCE_Y_OFFSET_SS);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("songscribe.dom.AttachmentCase#cases")
+    void testCopyingStateFromAnElementHoldingNoneOfTheKindRemovesIt(AttachmentCase testCase) {
+        var element = lineOf(crotchet()).getElement(0);
+        var kind = placedAttachmentOn(element, testCase, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS).kind();
+        var source = lineOf(crotchet()).getElement(0);
+
+        element.copyStateFrom(source);
+
+        assertThat(element.findAttachment(kind)).isNull();
+        assertThat(element.getAttachments()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("songscribe.dom.AttachmentCase#cases")
+    void testRemovingAKindLeavesTheOtherKindsAndIsNotAnErrorWhenItIsAbsent(AttachmentCase testCase) {
+        var element = lineOf(crotchet()).getElement(0);
+        AttachmentCase.cases().forEach(each -> element.putAttachment(each.builder().get()));
+        var kind = testCase.builder().get().kind();
+
+        element.removeAttachment(kind);
+        element.removeAttachment(kind);
+
+        assertThat(element.findAttachment(kind)).isNull();
+        assertThat(element.getAttachments())
+            .hasSize(AttachmentCase.concreteAttachmentKinds().size() - 1)
+            .noneMatch(attachment -> attachment.kind() == kind);
     }
 
     @Test

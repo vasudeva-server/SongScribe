@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -53,7 +54,12 @@ class FermataDurationTest extends UnitTest {
 
     @Test
     void testCorpusCoversEveryNoteValueAndDotsCombination() {
-        assertThat(cases()).hasSize(NoteValue.values().length * Dots.values().length);
+        var everyPair = Stream.of(NoteValue.values())
+            .flatMap(noteValue -> Stream.of(Dots.values()).map(dots -> List.of(noteValue, dots)))
+            .toList();
+
+        assertThat(cases().map(testCase -> List.of(testCase.noteValue(), testCase.dots())))
+            .containsExactlyInAnyOrderElementsOf(everyPair);
     }
 
     static Stream<HeldDurationCase> cases() {

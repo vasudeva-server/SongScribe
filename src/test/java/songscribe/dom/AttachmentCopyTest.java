@@ -19,70 +19,44 @@
  */
 package songscribe.dom;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * That copying an attachment carries the state {@link Attachment} itself holds — where the notator
- * put it, and how it sits against its note — and not only the value its own kind carries.
+ * That copying an attachment carries everything the attachment holds — its payload, and the
+ * hand-placed offsets that {@link Attachment} itself holds — and arrives as a separate attachment
+ * of the same kind.
  *
  * <p>Copying is not a clipboard-only path. {@code StaffElement.copyStateFrom} rebuilds an
  * element's attachments by copying each one, and that is how undo and redo restore a note. So an
- * attachment kind that drops its offset here loses a hand-placed position the first time the
- * notator edits that note and presses Undo — with no warning, and with no way back, because the
+ * attachment kind that drops its payload or its offset here loses it the first time the notator
+ * edits that note and presses Undo — with no warning, and with no way back, because the
  * snapshot the edit took had already lost it.
  *
- * <p>Every kind is asked, from {@link Attachment}'s permitted subclasses, so a sixth kind fails
- * {@link #testCasesCoverEveryAttachmentKind} rather than quietly going untested. The promise is
- * one {@code Attachment} makes for all of them — {@code copy} is final and applies this state
- * itself — so this pins that arrangement rather than five separate implementations.
+ * <p>The rows are those of {@link AttachmentCase}, which {@link StaffElementAttachmentsTest}
+ * asserts to be every concrete kind.
  */
 class AttachmentCopyTest extends UnitTest {
 
     private static final double USER_X_OFFSET_SS = 1.5;
     private static final double USER_Y_OFFSET_SS = -2.25;
 
-    /**
-     * @param testCase the kind to build
-     * @return an attachment of that kind, on its own note, with every piece of shared state set to
-     *         something no constructor would leave behind
-     */
-    private static Attachment placedAttachment(AttachmentCase testCase) {
-        var attachment = testCase.builder().get();
-        lineOf(crotchet()).getElement(0).putAttachment(attachment);
-
-        attachment.setUserXOffsetSs(USER_X_OFFSET_SS);
-        attachment.setUserYOffsetSs(USER_Y_OFFSET_SS);
-
-        return attachment;
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("songscribe.dom.AttachmentCase#cases")
-    void testACopyKeepsTheOffsetsTheOriginalWasPlacedAt(AttachmentCase testCase) {
-        var copy = placedAttachment(testCase).copy();
+    void testACopyKeepsTheKindThePayloadAndTheOffsetsOfTheOriginal(AttachmentCase testCase) {
+        var original = testCase.builder().get();
+        original.setUserXOffsetSs(USER_X_OFFSET_SS);
+        original.setUserYOffsetSs(USER_Y_OFFSET_SS);
 
+        var copy = original.copy();
+
+        assertThat(copy).isNotSameAs(original).isInstanceOf(testCase.kind());
+        assertThat(testCase.payload().apply(copy)).isEqualTo(testCase.payload().apply(original));
         assertThat(copy.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
         assertThat(copy.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("songscribe.dom.AttachmentCase#cases")
-    void testACopyIsOfTheSameKind(AttachmentCase testCase) {
-        var copy = placedAttachment(testCase).copy();
-
-        assertThat(copy).isInstanceOf(testCase.kind());
-    }
-
-    @Test
-    void testCasesCoverEveryAttachmentKind() {
-        assertThat(AttachmentCase.cases().<Class<?>>map(AttachmentCase::kind))
-            .containsExactlyInAnyOrderElementsOf(AttachmentCase.concreteAttachmentKinds());
     }
 }
