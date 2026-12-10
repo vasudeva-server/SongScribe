@@ -28,17 +28,11 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public final class FermataAttachment extends Attachment implements IntrinsicHeight {
 
-    private static final double FERMATA_WIDTH_SS;
-    private static final double FERMATA_HEIGHT_SS;
+    private static final double FERMATA_HEIGHT_SS =
+        SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE).heightSs();
 
     private static final int HELD_NUMERATOR = 3;
     private static final int HELD_DENOMINATOR = 2;
-
-    static {
-        var bbox = SMuFLMetadata.bboxSs(SMuFLGlyph.FERMATA_ABOVE);
-        FERMATA_WIDTH_SS = bbox.widthSs();
-        FERMATA_HEIGHT_SS = bbox.heightSs();
-    }
 
     @Override
     protected Attachment createCopy() {
@@ -48,10 +42,6 @@ public final class FermataAttachment extends Attachment implements IntrinsicHeig
     @Override
     public AttachmentKind<FermataAttachment> kind() {
         return AttachmentKind.FERMATA;
-    }
-
-    public double intrinsicWidthSs() {
-        return FERMATA_WIDTH_SS;
     }
 
     @Override

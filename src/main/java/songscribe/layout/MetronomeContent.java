@@ -28,7 +28,6 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.CollisionRegion;
 import songscribe.dom.DocumentScale;
-import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
@@ -51,6 +50,15 @@ public record MetronomeContent(
 
     public static final String EQUALS_STR = " = ";
 
+    /**
+     * The size of a metronome mark's note glyphs against the music font. The renderer derives its
+     * note font from it, so that what it draws matches what layout measured.
+     */
+    public static final float NOTE_SCALE = 0.8f;
+
+    private static final double QUARTER_NOTE_HEIGHT_SS =
+        SMuFLMetadata.bboxSs(SMuFLGlyph.MET_NOTE_QUARTER_UP).heightSs() * NOTE_SCALE;
+
     public MetronomeContent {
         items = List.copyOf(items);
         regions = List.copyOf(regions);
@@ -69,7 +77,7 @@ public record MetronomeContent(
 
     public static double dotAdvanceWidthSs() {
         return SMuFLMetadata.advanceWidthSs(SMuFLGlyph.MET_AUGMENTATION_DOT)
-            * MetronomeAttachment.NOTE_SCALE;
+            * NOTE_SCALE;
     }
 
     /**
@@ -142,7 +150,7 @@ public record MetronomeContent(
             scaledFont = DocumentScale.fontSizedInSs(font);
             // Text sits on the note cap-height baseline, so a marking's silhouette does not
             // change shape when its BPM changes from 120 to 132.
-            textBaselineOffsetSs = MetronomeAttachment.QUARTER_NOTE_HEIGHT_SS;
+            textBaselineOffsetSs = QUARTER_NOTE_HEIGHT_SS;
             // Ascent and descent come from the font, not from the characters, so they are
             // resolved once for every text item in this content.
             textAscentSs = TextMeasurement.fontAscentSs(font).value();
@@ -154,10 +162,10 @@ public record MetronomeContent(
 
             var glyph = metronomeGlyphFor(unit.noteValue());
             var baselineOffsetSs =
-                -SMuFLMetadata.bboxSs(glyph).topSs() * MetronomeAttachment.NOTE_SCALE;
+                -SMuFLMetadata.bboxSs(glyph).topSs() * NOTE_SCALE;
             var noteStartSs = cursorSs;
             var noteAdvanceSs =
-                SMuFLMetadata.advanceWidthSs(glyph) * MetronomeAttachment.NOTE_SCALE;
+                SMuFLMetadata.advanceWidthSs(glyph) * NOTE_SCALE;
             items.add(new GlyphItem(glyph, cursorSs, baselineOffsetSs));
             cursorSs += noteAdvanceSs;
 
@@ -177,7 +185,7 @@ public record MetronomeContent(
             // The note and its dot are one continuous run of ink, so they share one region.
             regions.add(new CollisionRegion(
                 noteStartSs, 0, cursorSs - noteStartSs,
-                MetronomeAttachment.QUARTER_NOTE_HEIGHT_SS));
+                QUARTER_NOTE_HEIGHT_SS));
         }
 
         private void appendText(String text) {

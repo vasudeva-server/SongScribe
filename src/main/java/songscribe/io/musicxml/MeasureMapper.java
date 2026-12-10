@@ -708,15 +708,6 @@ final class MeasureMapper {
             return null;
         }
 
-        var text = words.getValue();
-
-        // A direction whose words are blank is dropped rather than attached: an annotation with
-        // no text has nothing to draw.
-        if (text == null || !Annotation.hasText(text)) {
-            LOG.warn("Corrupt document: annotation with no text, dropping it");
-            return null;
-        }
-
         // Only what the document actually carried is applied, so an absent halign takes
         // Annotation's own default rather than a second copy of it here.
         var halign = words.getHalign();
@@ -724,8 +715,7 @@ final class MeasureMapper {
             ? Annotation.DEFAULT_ALIGNMENT
             : AnnotationXml.fromXml(halign);
 
-        return new ReadAnnotation(
-            Annotation.of(text, alignment, AnnotationXml.fromXml(placement)),
+        return ReadAnnotation.fromText(words.getValue(), alignment, AnnotationXml.fromXml(placement),
             MusicXmlUnits.tenthsToExactSs(words.getRelativeY()));
     }
 

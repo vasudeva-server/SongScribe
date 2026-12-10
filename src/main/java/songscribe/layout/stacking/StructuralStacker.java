@@ -491,12 +491,17 @@ public class StructuralStacker {
         return new StaffAnchor(Direction.UP, staffPosition, HAIRPIN_MARGIN_SS);
     }
 
-    /** The glyph's baseline sits {@link #DYNAMIC_TEXT_BASELINE_OFFSET_SS} below the group's line, not centered on it. */
+    /**
+     * The glyph's baseline sits {@link #DYNAMIC_TEXT_BASELINE_OFFSET_SS} below the group's line, not
+     * centered on it. The ink's bottom is positive, because a dynamic's descender drops below the
+     * baseline; a shared baseline is the only alignment that reads level across {@code p},
+     * {@code f} and {@code mf}.
+     */
     private DynamicPlacement<DynamicAttachment> resolveDynamicPlacement(
         DynamicAttachment dynamic, ElementColumn column) {
 
         var footprint = dynamicFootprint(column, dynamic);
-        var innerEdgeOffsetSs = DYNAMIC_TEXT_BASELINE_OFFSET_SS + dynamic.getContentBottomSs();
+        var innerEdgeOffsetSs = DYNAMIC_TEXT_BASELINE_OFFSET_SS + HairpinEndpoints.dynamicInkSs(dynamic).bottomSs();
         var innerEdgeYSs =
             structuralLayer.clampedInnerEdgeYSs(Outline.flat(footprint), DYNAMIC_SIDE);
 

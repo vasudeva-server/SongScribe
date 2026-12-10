@@ -29,6 +29,8 @@ import songscribe.dom.Line;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.HairpinMetrics;
+import songscribe.smufl.BBox;
+import songscribe.smufl.SMuFLMetadata;
 
 /**
  * Resolves the drawn horizontal endpoints of a {@link Hairpin}, a port of the left/right loop in
@@ -126,7 +128,6 @@ public final class HairpinEndpoints {
         return new Endpoints(
             x1Ss, x2Ss, new ElementColumn.SpanColumns(anchor, end, anchorColumn, endColumn));
     }
-
 
     private record RightTip(double xSs, boolean placedByDynamic) {
     }
@@ -234,8 +235,16 @@ public final class HairpinEndpoints {
         return NoteGeometry.centeredOverNotehead(host, dynamicWidthSs(dynamic)).xSs();
     }
 
+    /**
+     * The ink box of the dynamic's glyph, not its advance box: for the italic dynamic glyphs the
+     * advance box is narrower than the ink.
+     */
+    public static BBox dynamicInkSs(DynamicAttachment dynamic) {
+        return SMuFLMetadata.bboxSs(dynamic.getType().getGlyph());
+    }
+
     public static double dynamicWidthSs(DynamicAttachment dynamic) {
-        return dynamic.intrinsicWidthSs();
+        return dynamicInkSs(dynamic).widthSs();
     }
 
     /**
@@ -250,21 +259,17 @@ public final class HairpinEndpoints {
     ) {
         return NoteGeometry.getNoteheadCenterXSs(element)
             - dynamicWidthSs(dynamic) / 2.0
-            - dynamic.getLeftSideBearingSs();
+            - dynamicInkSs(dynamic).leftSs();
     }
 
     static double dynamicLeftTipOffsetSs(StaffElement element, DynamicAttachment dynamic) {
         return advanceLeftEdgeOffsetSs(element, dynamic)
-            + dynamic.getAdvanceWidthSs()
+            + SMuFLMetadata.advanceWidthSs(dynamic.getType().getGlyph())
             + HairpinMetrics.BOUND_PADDING_SS;
     }
 
     static double dynamicRightTipOffsetSs(StaffElement element, DynamicAttachment dynamic) {
         return advanceLeftEdgeOffsetSs(element, dynamic) - HairpinMetrics.BOUND_PADDING_SS;
-    }
-
-    static double dynamicAdvanceLeftEdgeSs(ElementColumn column, DynamicAttachment dynamic) {
-        return column.getXSs() + advanceLeftEdgeOffsetSs(column.getElement(), dynamic);
     }
 
 }

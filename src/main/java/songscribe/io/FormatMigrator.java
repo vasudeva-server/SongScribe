@@ -19,9 +19,7 @@
  */
 package songscribe.io;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
@@ -37,31 +35,14 @@ public final class FormatMigrator {
     }
 
     public static void migrateAnnotationDynamics(List<? extends Line> lines) {
-        var symbolMap = buildDynamicSymbolMap();
-
         for (var line : lines) {
             for (var i = 0; i < line.elementCount(); i++) {
-                migrateAnnotationDynamic(line.getElement(i), symbolMap);
+                migrateAnnotationDynamic(line.getElement(i));
             }
         }
     }
 
-    private static Map<String, DynamicAttachment.DynamicType> buildDynamicSymbolMap() {
-        var map = new HashMap<String, DynamicAttachment.DynamicType>();
-
-        for (var type : DynamicAttachment.DynamicType.values()) {
-            if (type.getGlyph() != null) {
-                map.put(type.getSymbol(), type);
-            }
-        }
-
-        return map;
-    }
-
-    private static void migrateAnnotationDynamic(
-        StaffElement note,
-        Map<String, DynamicAttachment.DynamicType> symbolMap
-    ) {
+    private static void migrateAnnotationDynamic(StaffElement note) {
         var annotationAttachment = note.findAttachment(AttachmentKind.ANNOTATION);
 
         if (annotationAttachment == null) {
@@ -69,7 +50,7 @@ public final class FormatMigrator {
         }
 
         var annotation = annotationAttachment.getAnnotation();
-        var dynamicType = symbolMap.get(annotation.text());
+        var dynamicType = DynamicAttachment.DynamicType.fromSymbol(annotation.text());
 
         if (dynamicType == null) {
             return;

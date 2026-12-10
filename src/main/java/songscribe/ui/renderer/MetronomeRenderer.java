@@ -35,7 +35,7 @@ import static songscribe.util.GraphicsState.Property.FONT;
 
 public abstract class MetronomeRenderer {
 
-    protected static final Font TEMPO_NOTE_FONT = RenderingUtils.getMusicFont().deriveFont(RenderingUtils.FONT_SIZE * MetronomeAttachment.NOTE_SCALE);
+    protected static final Font TEMPO_NOTE_FONT = RenderingUtils.getMusicFont().deriveFont(RenderingUtils.FONT_SIZE * MetronomeContent.NOTE_SCALE);
 
     /**
      * {@link MetronomeContent} typeset the whole marking at layout time, so this decides nothing:

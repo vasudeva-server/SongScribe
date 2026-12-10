@@ -20,22 +20,9 @@
 
 package songscribe.dom;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.smufl.BBox;
-import songscribe.smufl.SMuFLGlyph;
-import songscribe.smufl.SMuFLMetadata;
 /**
  * Abstract base class for metronome-style markings (tempo and beat change).
  */
 public abstract sealed class MetronomeAttachment extends Attachment
     permits TempoChangeAttachment, BeatChangeAttachment {
-
-    // Design constant; mirrors FlatLaf.properties: SongScribe.score.tempo.note.scale
-    public static final float NOTE_SCALE = 0.8f;
-
-    private static final BBox QUARTER_NOTE_BBOX =
-        SMuFLMetadata.bboxSs(SMuFLGlyph.MET_NOTE_QUARTER_UP);
-
-    public static final double QUARTER_NOTE_HEIGHT_SS = QUARTER_NOTE_BBOX.heightSs() * NOTE_SCALE;
 }

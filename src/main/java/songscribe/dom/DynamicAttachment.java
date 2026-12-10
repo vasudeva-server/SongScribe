@@ -22,7 +22,6 @@ package songscribe.dom;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -51,10 +50,6 @@ public final class DynamicAttachment extends Attachment implements IntrinsicHeig
             this.symbol = symbol;
             this.glyph = glyph;
             this.velocityFraction = velocityFraction;
-        }
-
-        public String getSymbol() {
-            return symbol;
         }
 
         /**
@@ -100,43 +95,8 @@ public final class DynamicAttachment extends Attachment implements IntrinsicHeig
         return type;
     }
 
-    public String getSymbol() {
-        return type.getSymbol();
-    }
-
-    private BBox glyphBBox() {
-        return SMuFLMetadata.bboxSs(type.getGlyph());
-    }
-
-    /**
-     * The ink, not the advance box — see {@link #getAdvanceWidthSs()}.
-     */
-    public double intrinsicWidthSs() {
-        return glyphBBox().widthSs();
-    }
-
     @Override
     public double intrinsicHeightSs() {
-        return glyphBBox().heightSs();
-    }
-
-    /**
-     * The box the font declares, which a neighbouring hairpin pads away from; for the italic
-     * dynamic glyphs it is narrower than the ink.
-     */
-    public double getAdvanceWidthSs() {
-        return SMuFLMetadata.advanceWidthSs(type.getGlyph());
-    }
-
-    public double getLeftSideBearingSs() {
-        return glyphBBox().leftSs();
-    }
-
-    /**
-     * Positive, since a dynamic's descender drops below the baseline. Aligning on a shared
-     * baseline is the only alignment that reads level across {@code p}, {@code f} and {@code mf}.
-     */
-    public double getContentBottomSs() {
-        return glyphBBox().bottomSs();
+        return SMuFLMetadata.bboxSs(type.getGlyph()).heightSs();
     }
 }

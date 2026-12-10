@@ -145,18 +145,12 @@ public final class AnnotationIO {
          */
         @Nullable
         private ReadAnnotation build() {
-            if (!Annotation.hasText(text)) {
-                LOG.warn("Corrupt document: annotation with no text, dropping it");
-                return null;
-            }
-
             // Only what the document actually carried is applied; the rest takes Annotation's own
             // defaults rather than a second copy of them here.
             var readAlignment = alignment == null ? Annotation.DEFAULT_ALIGNMENT : alignment;
             var readPlacement = placement == null ? Annotation.DEFAULT_PLACEMENT : placement;
 
-            return new ReadAnnotation(
-                Annotation.of(text, readAlignment, readPlacement), 0);
+            return ReadAnnotation.fromText(text, readAlignment, readPlacement, 0);
         }
 
         public void characters(char[] ch, int start, int length) {
