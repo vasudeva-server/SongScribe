@@ -31,7 +31,7 @@ public enum ElementField {
     ACCIDENTAL,
     DOT_COUNT,
     ARTICULATION,
-    DYNAMIC_ATTACHMENT,
+    DYNAMIC,
     TEMPO_CHANGE,
     BEAT_CHANGE,
     ANNOTATION,

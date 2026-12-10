@@ -249,7 +249,7 @@ class TupletTest extends UnitTest {
         return switch (field) {
             case FERMATA -> Strings.REPORT_REASON_FERMATA;
             case DOT_COUNT -> Strings.REPORT_REASON_TUPLET_INTERIOR_CHANGED;
-            case SLIDE, PITCH, TRILL, STEM, ACCIDENTAL, ARTICULATION, DYNAMIC_ATTACHMENT,
+            case SLIDE, PITCH, TRILL, STEM, ACCIDENTAL, ARTICULATION, DYNAMIC,
                  TEMPO_CHANGE, BEAT_CHANGE, ANNOTATION, LYRIC, KEY -> null;
         };
     }

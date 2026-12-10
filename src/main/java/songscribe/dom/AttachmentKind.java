@@ -36,7 +36,7 @@ public final class AttachmentKind<T extends Attachment> {
         new AttachmentKind<>(FermataAttachment.class, ElementField.FERMATA);
 
     public static final AttachmentKind<DynamicAttachment> DYNAMIC =
-        new AttachmentKind<>(DynamicAttachment.class, ElementField.DYNAMIC_ATTACHMENT);
+        new AttachmentKind<>(DynamicAttachment.class, ElementField.DYNAMIC);
 
     public static final AttachmentKind<AnnotationAttachment> ANNOTATION =
         new AttachmentKind<>(AnnotationAttachment.class, ElementField.ANNOTATION);
