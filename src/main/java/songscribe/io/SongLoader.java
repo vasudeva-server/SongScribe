@@ -21,11 +21,12 @@ package songscribe.io;
 
 import java.io.File;
 import java.io.IOException;
-
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
@@ -36,6 +37,8 @@ import songscribe.dom.StrandedKeyChangeException;
  * Loads a {@link songscribe.dom.Song} from a file without requiring a {@code ScoreView}.
  */
 public final class SongLoader {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SongLoader.class);
 
     // A .mssw file is user-supplied like any other, so it gets the same hardening
     // as the MusicXML path — see SafeXmlParser.
@@ -79,7 +82,9 @@ public final class SongLoader {
         var loaded = SongLoad.<LegacyBuild, SAXException, IOException>run(song -> {
             var reader = new SongIO.DocumentReader(song);
             parser.parse(source, reader);
-            return reader.finishBuild();
+            var build = reader.finishBuild();
+            DocumentValidation.requireSpeedsInRange(LOG, song);
+            return build;
         });
 
         return SongLoadResult.Success.loaded(loaded);

@@ -486,4 +486,8 @@ public final class MusicEditOperations {
     public boolean canChangeTempo() {
         return coordinator.canChangeTempo();
     }
+
+    public boolean canChangeBeat() {
+        return coordinator.canChangeBeat();
+    }
 }

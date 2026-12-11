@@ -86,8 +86,7 @@ public class SystemStacker {
         }
 
         for (var column : columns) {
-            stackTempo(column, builder);
-            stackBeatChange(column, builder);
+            stackMetronome(column, builder);
             stackAnnotations(column, builder);
         }
 
@@ -140,32 +139,17 @@ public class SystemStacker {
             song.getAttributionElement(), LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
-    private void stackTempo(
+    private void stackMetronome(
         ElementColumn column,
         LayoutResult.Builder builder) {
 
-        var note = column.getElement();
-        var tempo = note.findAttachment(AttachmentKind.TEMPO_CHANGE);
+        var attachment = column.getElement().findAttachment(AttachmentKind.METRONOME);
 
-        if (tempo == null) {
+        if (attachment == null) {
             return;
         }
 
-        stackMetronomeAttachment(tempo, column, TEMPO_MARGIN_SS, builder);
-    }
-
-    private void stackBeatChange(
-        ElementColumn column,
-        LayoutResult.Builder builder) {
-
-        var note = column.getElement();
-        var beatChange = note.findAttachment(AttachmentKind.BEAT_CHANGE);
-
-        if (beatChange == null) {
-            return;
-        }
-
-        stackMetronomeAttachment(beatChange, column, BEAT_CHANGE_MARGIN_SS, builder);
+        stackMetronomeAttachment(attachment, column, builder);
     }
 
     private void stackAnnotations(
@@ -214,17 +198,21 @@ public class SystemStacker {
     private void stackMetronomeAttachment(
         MetronomeAttachment attachment,
         ElementColumn column,
-        double marginSs,
         LayoutResult.Builder builder) {
 
         var xSs = column.getXSs();
         var staffPosition = ElementSeat.seatSp(column.getElement()).value();
         var font = fonts.getAnnotationFont();
+        double marginSs;
         var content = switch (attachment) {
-            case BeatChangeAttachment beatChangeAttachment ->
-                MetronomeContent.forBeatChange(beatChangeAttachment.getBeatChange(), font);
-            case TempoChangeAttachment tempoChangeAttachment ->
-                MetronomeContent.forTempo(tempoChangeAttachment.getTempo(), font);
+            case BeatChangeAttachment beatChangeAttachment -> {
+                marginSs = BEAT_CHANGE_MARGIN_SS;
+                yield MetronomeContent.forBeatChange(beatChangeAttachment.getBeatChange(), font);
+            }
+            case TempoChangeAttachment tempoChangeAttachment -> {
+                marginSs = TEMPO_MARGIN_SS;
+                yield MetronomeContent.forTempo(tempoChangeAttachment.getTempo(), font);
+            }
         };
 
         var placed = systemLayer.stackAboveWithRegions(

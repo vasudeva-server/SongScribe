@@ -404,6 +404,10 @@ public final class ScoreViewController {
         return operations.canChangeTempo();
     }
 
+    public boolean canChangeBeat() {
+        return operations.canChangeBeat();
+    }
+
     public boolean canModifyStemDirection() {
         return operations.canModifyStemDirection();
     }
@@ -596,7 +600,7 @@ public final class ScoreViewController {
         }
 
         if (change.oldValue() instanceof Tempo oldTempo && change.newValue() instanceof Tempo newTempo) {
-            return !Tempo.haveSameBeat(oldTempo, newTempo);
+            return oldTempo.beat() != newTempo.beat();
         }
 
         throw new IllegalStateException("A tempo change must record a Tempo on both sides: " + change);

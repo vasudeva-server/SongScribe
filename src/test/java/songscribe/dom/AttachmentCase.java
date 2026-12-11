@@ -27,12 +27,12 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One concrete kind of {@link Attachment} and how to build an attachment of it, so a table of
- * tests can run once per kind.
+ * One concrete class of {@link Attachment} and how to build an attachment of it, so a table of
+ * tests can run once per class. Two classes can share one {@link AttachmentKind}.
  *
  * @param attachmentClass    the concrete type, which pins a table to the sealed hierarchy
- * @param builder builds a new attachment of that kind each time it is called
- * @param payload reads the value the attachment carries, or {@code null} for a kind that carries
+ * @param builder builds a new attachment of that class each time it is called
+ * @param payload reads the value the attachment carries, or {@code null} for a class that carries
  *                none
  */
 public record AttachmentCase(
@@ -54,7 +54,7 @@ public record AttachmentCase(
                 attachment -> ((BeatChangeAttachment) attachment).getBeatChange()),
             new AttachmentCase(
                 TempoChangeAttachment.class,
-                () -> new TempoChangeAttachment(new Tempo()),
+                () -> new TempoChangeAttachment(Tempo.DEFAULT),
                 attachment -> ((TempoChangeAttachment) attachment).getTempo()),
             new AttachmentCase(
                 FermataAttachment.class,
@@ -69,7 +69,7 @@ public record AttachmentCase(
 
     /**
      * @return every concrete attachment type, walking through {@link MetronomeAttachment}, which is
-     *         itself sealed and abstract rather than a kind an element can carry
+     *         itself sealed and abstract rather than a class an element can carry
      */
     public static List<Class<?>> concreteAttachmentClasses() {
         return Stream.of(Attachment.class.getPermittedSubclasses())

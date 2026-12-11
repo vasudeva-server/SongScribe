@@ -110,7 +110,9 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.dialog.BaseDialog;
+import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.ui.playback.MidiController;
+import songscribe.ui.playback.PlaybackController;
 import songscribe.undo.UndoController;
 import songscribe.util.UIUtils;
 
@@ -1021,6 +1023,29 @@ public abstract class E2ETest {
         return JOptionPaneFinder.findOptionPane()
             .withTimeout(DIALOG_TIMEOUT_MS)
             .using(robot);
+    }
+
+    /** Opens Song Settings from the menu. */
+    protected DialogFixture openSongSettings() {
+        var item = Objects.requireNonNull(GuiActionRunner.execute(
+            () -> findMenuItemForAction(null, Actions.SONG_SETTINGS_ACTION)));
+
+        return awaitDialog(item::doClick, SongSettingsDialog.class);
+    }
+
+    /** Clicks Stop when the song plays, and does nothing when it does not. */
+    protected void stopPlayback() {
+        if (isPlaying()) {
+            clickAction(PlaybackController.PLAY_STOP_ACTION);
+        }
+    }
+
+    protected static boolean isPlaying() {
+        return Boolean.TRUE.equals(GuiActionRunner.execute(PlaybackController::isPlaying));
+    }
+
+    protected static boolean isEnabled(UIAction action) {
+        return Boolean.TRUE.equals(GuiActionRunner.execute(action::isEnabled));
     }
 
     protected Collection<JOptionPane> showingAlerts() {

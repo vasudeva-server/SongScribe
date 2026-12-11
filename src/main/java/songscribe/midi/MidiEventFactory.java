@@ -25,6 +25,7 @@ import javax.sound.midi.MidiEvent;
 import javax.sound.midi.Track;
 
 import songscribe.dom.Key;
+import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.ui.playback.MidiMetaMessageTypes;
 
 /**
@@ -33,11 +34,8 @@ import songscribe.ui.playback.MidiMetaMessageTypes;
  */
 public final class MidiEventFactory {
 
-    public static final int MICROSECONDS_PER_MINUTE = 60_000_000;
-    public static final int PERCENT = 100;
-
-    /** The largest value the three bytes of a MIDI SET_TEMPO message hold. */
-    public static final int MAX_MICROSECONDS_PER_QUARTER = 0xFFFFFF;
+    private static final int MICROSECONDS_PER_MINUTE = 60_000_000;
+    private static final int PERCENT = 100;
 
     private static final int TEMPO_MESSAGE_LENGTH = 3;
     private static final int KEY_SIGNATURE_MESSAGE_LENGTH = 2;
@@ -49,16 +47,20 @@ public final class MidiEventFactory {
     }
 
     /**
-     * Plays at {@code quarterNotesPerMinute} scaled by {@code tempoChangePercent} percent.
+     * Plays at {@code quarterNotesPerMinute} scaled by {@code playbackTempo}.
+     *
+     * @param quarterNotesPerMinute {@linkplain QuarterNotesPerMinute#isInRange() in range}: MIDI holds a tempo in three bytes, and a speed outside
+     *                              the range gives a tempo that does not fit them at some
+     *                              {@link PlaybackTempo}
      */
     public static void addTempoEvent(
         Track track,
         int ticks,
-        double quarterNotesPerMinute,
-        int tempoChangePercent
+        QuarterNotesPerMinute quarterNotesPerMinute,
+        PlaybackTempo playbackTempo
     ) throws InvalidMidiDataException {
         var midiTempo = (int) Math.round(
-            (double) MICROSECONDS_PER_MINUTE * PERCENT / (quarterNotesPerMinute * tempoChangePercent));
+            (double) MICROSECONDS_PER_MINUTE * PERCENT / (quarterNotesPerMinute.value() * playbackTempo.percent()));
         var tempoMessage = new MetaMessage();
         tempoMessage.setMessage(
             MidiMetaMessageTypes.SET_TEMPO,

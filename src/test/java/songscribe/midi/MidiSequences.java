@@ -36,10 +36,10 @@ final class MidiSequences {
     private static final int FULL_PERCENT = 100;
 
     /** Every written note sounds for its full length, at the written tempo, without repeats. */
-    static final PlaybackSettings PLAIN_PLAYBACK = new PlaybackSettings(PIANO, FULL_PERCENT, FULL_PERCENT, false);
+    static final PlaybackSettings PLAIN_PLAYBACK = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, FULL_PERCENT, false);
 
     /** Every written note sounds for its full length, at the written tempo, with repeats taken. */
-    static final PlaybackSettings REPEATED_PLAYBACK = new PlaybackSettings(PIANO, FULL_PERCENT, FULL_PERCENT, true);
+    static final PlaybackSettings REPEATED_PLAYBACK = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, FULL_PERCENT, true);
 
     private MidiSequences() {}
 

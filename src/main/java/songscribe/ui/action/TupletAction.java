@@ -33,7 +33,6 @@ import songscribe.message.command.ToggleTupletCommand;
 import songscribe.message.notification.LintingNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreViewController;
 
 public final class TupletAction extends UIAction {
 
@@ -111,18 +110,16 @@ public final class TupletAction extends UIAction {
     }
 
     private void handleChange() {
-        if (!updateEnabledState()) {
-            return;
-        }
+        updateEnabledState();
 
-        var info = getScoreViewController().canToggleTuplet();
+        // The existing grade stays checked even when the span could not be turned into that
+        // grade again — otherwise a selection that visibly is a tuplet would show nothing checked.
+        putValue(SELECTED_KEY, getScoreViewController().canToggleTuplet().existingGrade() == grade);
+    }
 
-        // Availability and selection are separate properties of the same shared action, so
-        // the menu and the toolbar popup both pick them up with no rebuild. The existing
-        // grade stays checked even when the span could not be turned into that grade again
-        // — otherwise a selection that visibly is a tuplet would show nothing checked.
-        putValue(SELECTED_KEY, info.existingGrade() == grade);
-        setEnabled(info.validGrades().contains(grade));
+    @Override
+    protected boolean enableFromScoreRule() {
+        return getScoreViewController().canToggleTuplet().validGrades().contains(grade);
     }
 
     @Override

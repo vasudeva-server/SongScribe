@@ -104,6 +104,23 @@ public final class StaffElementIO {
     private static final String XML_LYRIC_TEXT = "text";
     private static final String XML_EXTEND_TAG = "extend";
 
+    // Maps the historical misspellings that were actually written into old .mssw files to the
+    // beat change they stand for. "CROTCHETQUALSDOTTEDCROCHET" and "DOTTEDCROCHETQUALSCROCHET" are
+    // not the underscore-less forms (missing E): they are typos preserved in old files and must
+    // keep being accepted as-is.
+    private static final Map<String, BeatChange> LEGACY_BEAT_CHANGE_NAMES = Map.ofEntries(
+        Map.entry("QUAVER_EQUALS_QUAVER", new BeatChange(BeatUnit.QUAVER, BeatUnit.QUAVER)),
+        Map.entry("QUAVEREQUALSQUAVER", new BeatChange(BeatUnit.QUAVER, BeatUnit.QUAVER)),
+        Map.entry("DOTTED_CROCHET_EQUALS_MINIM", new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.MINIM)),
+        Map.entry("DOTTEDCROCHETEQUALSMINIM", new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.MINIM)),
+        Map.entry("MINIM_EQUALS_DOTTED_CROCHET", new BeatChange(BeatUnit.MINIM, BeatUnit.CROTCHET_DOTTED)),
+        Map.entry("MINIMEQUALSDOTTEDCROCHET", new BeatChange(BeatUnit.MINIM, BeatUnit.CROTCHET_DOTTED)),
+        Map.entry("CROTCHET_EQUALS_DOTTED_CROCHET", new BeatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET_DOTTED)),
+        Map.entry("CROTCHETQUALSDOTTEDCROCHET", new BeatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET_DOTTED)),
+        Map.entry("DOTTED_CROCHET_EQUALS_CROCHET", new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)),
+        Map.entry("DOTTEDCROCHETQUALSCROCHET", new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET))
+    );
+
     // Maps every legacy element-type spelling — the underscore-less aliases and the retired
     // names the v1.0/v1.1 formats used — to the canonical ElementType constant.
     private static final Map<String, ElementType> LEGACY_ELEMENT_TYPE_NAMES = Map.ofEntries(
@@ -504,12 +521,13 @@ public final class StaffElementIO {
             } else if (tag.equals(XML_INVERT_FRACTION_BEAM_ORIENTATION)) {
                 // Ignored: the partial beam stub direction is automatic.
             } else if (tag.equals(XML_BEAT_CHANGE)) {
-                try {
-                    DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
-                        BeatChange.fromLegacyName(str)));
-                } catch (IllegalArgumentException e) {
+                var beatChange = LEGACY_BEAT_CHANGE_NAMES.get(str);
+
+                if (beatChange == null) {
                     throw DocumentValidation.corrupt(LOG, "Corrupt document: unknown beat change: '{}'", str);
                 }
+
+                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(beatChange));
             }
         }
 

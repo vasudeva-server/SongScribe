@@ -132,7 +132,7 @@ public final class Song implements Disposable {
 
     // Never null: whether the header mark is drawn is decided by the mark's computed content
     // width, never by nullness.
-    private Tempo tempo = new Tempo();
+    private Tempo tempo = Tempo.DEFAULT;
 
     private SongMetadata metadata = new SongMetadata(
         Strings.get(Strings.DOCUMENT_UNTITLED),  // title

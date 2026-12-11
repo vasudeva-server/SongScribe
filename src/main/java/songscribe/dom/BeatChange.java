@@ -38,38 +38,15 @@ public record BeatChange(BeatUnit duration, BeatUnit beat) implements Copyable<B
      * <p>Dotted crotchet = 80 is 120 quarter notes per minute; after "dotted crotchet = crotchet"
      * the speed is 80.
      *
-     * @param quarterNotesPerMinute the speed in force before the change
-     * @return the speed in force after it, in quarter notes per minute
+     * @param speedBefore the speed in force before the change
+     * @return the speed in force after it, which can be out of range
      */
-    public double applyTo(double quarterNotesPerMinute) {
-        return quarterNotesPerMinute * beat.ticks() / duration.ticks();
+    public QuarterNotesPerMinute applyTo(QuarterNotesPerMinute speedBefore) {
+        return new QuarterNotesPerMinute(speedBefore.value() * beat.ticks() / duration.ticks());
     }
 
     @Override
     public BeatChange copy() {
         return this;
-    }
-
-    /**
-     * Accepts the historical misspellings that were actually written into old {@code .mssw} files.
-     */
-    public static BeatChange fromLegacyName(String legacyName) {
-        return switch (legacyName) {
-            case "QUAVER_EQUALS_QUAVER", "QUAVEREQUALSQUAVER" ->
-                new BeatChange(BeatUnit.QUAVER, BeatUnit.QUAVER);
-            case "DOTTED_CROCHET_EQUALS_MINIM", "DOTTEDCROCHETEQUALSMINIM" ->
-                new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.MINIM);
-            case "MINIM_EQUALS_DOTTED_CROCHET", "MINIMEQUALSDOTTEDCROCHET" ->
-                new BeatChange(BeatUnit.MINIM, BeatUnit.CROTCHET_DOTTED);
-            // "CROTCHETQUALSDOTTEDCROCHET" is not the underscore-less form (missing E) — it is a
-            // historical typo preserved in old .mssw files and must keep being accepted as-is.
-            case "CROTCHET_EQUALS_DOTTED_CROCHET", "CROTCHETQUALSDOTTEDCROCHET" ->
-                new BeatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET_DOTTED);
-            // "DOTTEDCROCHETQUALSCROCHET" is not the underscore-less form (missing E) — it is a
-            // historical typo preserved in old .mssw files and must keep being accepted as-is.
-            case "DOTTED_CROCHET_EQUALS_CROCHET", "DOTTEDCROCHETQUALSCROCHET" ->
-                new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET);
-            default -> throw new IllegalArgumentException("unknown legacy beat change: " + legacyName);
-        };
     }
 }

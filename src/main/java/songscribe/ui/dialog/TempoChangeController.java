@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 
@@ -43,8 +44,8 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
     }
 
     @Override
-    protected AttachmentKind<TempoChangeAttachment> kind() {
-        return AttachmentKind.TEMPO_CHANGE;
+    protected AttachmentKind<MetronomeAttachment> kind() {
+        return AttachmentKind.METRONOME;
     }
 
     @Override
@@ -58,9 +59,9 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
 
     @Override
     protected @Nullable Tempo read() {
-        var attachment = element().findAttachment(kind());
-
-        return attachment != null ? attachment.getTempo() : null;
+        return element().findAttachment(kind()) instanceof TempoChangeAttachment attachment
+            ? attachment.getTempo()
+            : null;
     }
 
     @Override

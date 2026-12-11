@@ -40,6 +40,7 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.midi.MidiSequenceBuilder;
 import songscribe.midi.PlaybackSettings;
+import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
@@ -87,7 +88,7 @@ public final class PlaybackController {
     private static @Nullable HighlightedLines highlightedLines = null;
 
     private static int instrument = 0;
-    private static int tempoChangePercent = 100;
+    private static PlaybackTempo tempo = PlaybackTempo.PERCENT_100;
     private static int noteDurationPercent = 100;
     private static boolean playWithRepeats = false;
 
@@ -302,8 +303,8 @@ public final class PlaybackController {
         instrument = value;
     }
 
-    public static void setTempoChangePercent(int value) {
-        tempoChangePercent = value;
+    public static void setTempo(PlaybackTempo value) {
+        tempo = value;
     }
 
     public static void setNoteDurationPercent(int value) {
@@ -317,7 +318,7 @@ public final class PlaybackController {
     public static PlaybackSettings getPlaybackSettings() {
         return new PlaybackSettings(
             instrument,
-            tempoChangePercent,
+            tempo,
             noteDurationPercent,
             playWithRepeats
         );
@@ -325,7 +326,7 @@ public final class PlaybackController {
 
     public static void applySettings(PlaybackSettings settings) {
         instrument = settings.instrument();
-        tempoChangePercent = settings.tempoChangePercent();
+        tempo = settings.tempo();
         noteDurationPercent = settings.noteDurationPercent();
         playWithRepeats = settings.playWithRepeats();
     }

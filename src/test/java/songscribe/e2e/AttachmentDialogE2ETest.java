@@ -37,8 +37,10 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
+import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
@@ -102,9 +104,9 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE,
         Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE,
         element -> {
-            var attachment = element.findAttachment(AttachmentKind.BEAT_CHANGE);
-
-            return attachment != null ? attachment.getBeatChange() : null;
+            return element.findAttachment(AttachmentKind.METRONOME) instanceof BeatChangeAttachment attachment
+                ? attachment.getBeatChange()
+                : null;
         },
         dialog -> changeCombo(dialog, BeatChangeDialog.DURATION_COMBO)
     );
@@ -118,9 +120,9 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE,
         Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE,
         element -> {
-            var attachment = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
-
-            return attachment != null ? attachment.getTempo() : null;
+            return element.findAttachment(AttachmentKind.METRONOME) instanceof TempoChangeAttachment attachment
+                ? attachment.getTempo()
+                : null;
         },
         dialog -> changeCombo(dialog, TempoChangeDialog.TEMPO_TYPE_COMBO)
     );
@@ -213,6 +215,12 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
         selectNote(LINE, DECORATED_NOTE);
         clickAction(decoration);
+    }
+
+    /** Builds line {@value #LINE} as three quarter notes, so {@link #BARE_NOTE} is the last. */
+    protected void buildThreeNotes() {
+        resetSong();
+        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
     }
 
     protected HitTarget.Attachment attachmentTarget(int elementIndex, AttachmentKind<?> kind) {

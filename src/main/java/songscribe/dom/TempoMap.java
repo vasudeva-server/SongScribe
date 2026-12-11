@@ -22,39 +22,23 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.midi.MidiEventFactory;
-import songscribe.midi.PlaybackSettings;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The beat and the speed in force at each element of one song.
  *
- * <p>Every query answers for the element including its own marks: a mark on an element is in
- * force at that element. Before the first mark of the song, the song's own tempo is in force. A
- * tempo change sets the beat to its {@link Tempo#beat()} and the speed to its
- * {@link Tempo#quarterNotesPerMinute()}. A beat change sets the beat to its
- * {@link BeatChange#beat()} and the speed to {@link BeatChange#applyTo} of the speed in force
- * before the element.
+ * <p>A mark on an element is in force at that element, and every query but
+ * {@link #quarterNotesPerMinuteBefore} answers for the element including its own mark. Before the
+ * first mark of the song, the song's own tempo is in force. A tempo change sets the beat to its
+ * {@link Tempo#beat()} and the speed to its {@link Tempo#quarterNotesPerMinute()}. A beat change
+ * sets the beat to its {@link BeatChange#beat()} and the speed to {@link BeatChange#applyTo} of
+ * the speed in force before the element.
  *
  * <p>A map answers for the song as it was when the map was built, and an edit does not update it.
  * A caller builds one for a run and never keeps one across an edit. Every query takes a location
  * that names an element of the song as it was built.
  */
 public final class TempoMap {
-
-    // Playback at speed q and percentage p takes MICROSECONDS_PER_MINUTE / (q × p / PERCENT)
-    // microseconds per quarter note. That fits the message when it is at most
-    // MAX_MICROSECONDS_PER_QUARTER, so at the slowest percentage
-    // q ≥ MICROSECONDS_PER_MINUTE × PERCENT / (MAX_MICROSECONDS_PER_QUARTER × SLOWEST_TEMPO_PERCENT).
-    /**
-     * The slowest speed a song may hold, in quarter notes per minute. Below it, playback at
-     * {@link PlaybackSettings#SLOWEST_TEMPO_PERCENT} needs more microseconds per quarter note than
-     * {@link MidiEventFactory#MAX_MICROSECONDS_PER_QUARTER}, which a MIDI tempo message cannot
-     * hold.
-     */
-    public static final double MIN_QUARTER_NOTES_PER_MINUTE =
-        (double) MidiEventFactory.MICROSECONDS_PER_MINUTE * MidiEventFactory.PERCENT
-            / ((double) MidiEventFactory.MAX_MICROSECONDS_PER_QUARTER
-            * PlaybackSettings.SLOWEST_TEMPO_PERCENT);
 
     private final List<InForce[]> lines;
 
@@ -77,23 +61,22 @@ public final class TempoMap {
                 var element = elements.get(i);
                 var beatBefore = beat;
                 var speedBefore = speed;
-                var tempoChange = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
 
-                if (tempoChange != null) {
-                    var tempo = tempoChange.getTempo();
-                    beat = tempo.beat();
-                    speed = tempo.quarterNotesPerMinute();
+                switch (element.findAttachment(AttachmentKind.METRONOME)) {
+                    case null -> {}
+                    case TempoChangeAttachment tempoChange -> {
+                        var tempo = tempoChange.getTempo();
+                        beat = tempo.beat();
+                        speed = tempo.quarterNotesPerMinute();
+                    }
+                    case BeatChangeAttachment beatChangeAttachment -> {
+                        var beatChange = beatChangeAttachment.getBeatChange();
+                        beat = beatChange.beat();
+                        speed = beatChange.applyTo(speed);
+                    }
                 }
 
-                var beatChangeAttachment = element.findAttachment(AttachmentKind.BEAT_CHANGE);
-
-                if (beatChangeAttachment != null) {
-                    var beatChange = beatChangeAttachment.getBeatChange();
-                    beat = beatChange.beat();
-                    speed = beatChange.applyTo(speed);
-                }
-
-                inForce[i] = new InForce(beat, speed, beat != beatBefore, speed != speedBefore);
+                inForce[i] = new InForce(beat, speed, beat != beatBefore, speedBefore);
             }
 
             lines.add(inForce);
@@ -109,8 +92,35 @@ public final class TempoMap {
         return at(location).beat();
     }
 
-    public double quarterNotesPerMinuteAt(ElementLocation location) {
-        return at(location).quarterNotesPerMinute();
+    public QuarterNotesPerMinute quarterNotesPerMinuteAt(ElementLocation location) {
+        return at(location).speed();
+    }
+
+    /**
+     * The speed in force before the element's own mark.
+     */
+    public QuarterNotesPerMinute quarterNotesPerMinuteBefore(ElementLocation location) {
+        return at(location).speedBefore();
+    }
+
+    /**
+     * The first element, in song order, whose own mark takes the speed out of range. That mark is
+     * always a beat change, because every {@link Tempo} states a speed in range.
+     *
+     * @return {@code null} when every speed in the song is in range
+     */
+    public @Nullable ElementLocation firstOutOfRange() {
+        for (var i = 0; i < lines.size(); i++) {
+            var inForce = lines.get(i);
+
+            for (var j = 0; j < inForce.length; j++) {
+                if (!inForce[j].speed().isInRange()) {
+                    return new ElementLocation(i, j);
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -126,7 +136,9 @@ public final class TempoMap {
      * restates that speed does not change it.
      */
     public boolean speedChangesAt(ElementLocation location) {
-        return at(location).speedChanges();
+        var inForce = at(location);
+
+        return !inForce.speed().equals(inForce.speedBefore());
     }
 
     private InForce at(ElementLocation location) {
@@ -135,8 +147,8 @@ public final class TempoMap {
 
     private record InForce(
         BeatUnit beat,
-        double quarterNotesPerMinute,
+        QuarterNotesPerMinute speed,
         boolean isBarrier,
-        boolean speedChanges
+        QuarterNotesPerMinute speedBefore
     ) {}
 }

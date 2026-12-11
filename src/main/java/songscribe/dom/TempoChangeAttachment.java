@@ -36,11 +36,6 @@ public final class TempoChangeAttachment extends MetronomeAttachment {
         return new TempoChangeAttachment(tempo);
     }
 
-    @Override
-    public AttachmentKind<TempoChangeAttachment> kind() {
-        return AttachmentKind.TEMPO_CHANGE;
-    }
-
     public Tempo getTempo() {
         return tempo;
     }

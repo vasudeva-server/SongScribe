@@ -23,17 +23,17 @@ package songscribe.ui.playback;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.prefs.PrefsValue;
+import songscribe.prefs.SliderStep;
 
 /**
  * The volume playback runs at, as one of the five steps the user can choose.
  *
  * <p><b>The steps are not evenly spaced</b>, which is why a slider over them is built on
- * their {@linkplain #ordinal positions} rather than on their percentages.
+ * their {@linkplain #ordinal positions} rather than on their percentages; see {@link SliderStep}.
  *
  * <p>Two steps have no label: the unmarked notches between the marked ones.
  */
-public enum PlaybackVolume implements PrefsValue {
+public enum PlaybackVolume implements SliderStep {
 
     PERCENT_50(50, Strings.LABEL_PREFS_SOFTER),
     PERCENT_63(63, null),
@@ -53,7 +53,7 @@ public enum PlaybackVolume implements PrefsValue {
         return percent;
     }
 
-    /** @return {@code null} for a step the product leaves unmarked */
+    @Override
     public @Nullable String label() {
         return labelKey == null ? null : Strings.get(labelKey);
     }
@@ -61,32 +61,5 @@ public enum PlaybackVolume implements PrefsValue {
     @Override
     public String storedValue() {
         return Integer.toString(percent);
-    }
-
-    /** @param position the {@linkplain #ordinal position} of a step */
-    public static PlaybackVolume atPosition(int position) {
-        return values()[position];
-    }
-
-    public static int[] positions() {
-        var positions = new int[values().length];
-
-        for (var i = 0; i < positions.length; i++) {
-            positions[i] = i;
-        }
-
-        return positions;
-    }
-
-    /** @return in declaration order, with {@code null} for an unmarked step */
-    public static @Nullable String[] labels() {
-        var values = values();
-        @Nullable String[] labels = new String[values.length];
-
-        for (var i = 0; i < values.length; i++) {
-            labels[i] = values[i].label();
-        }
-
-        return labels;
     }
 }

@@ -32,8 +32,7 @@ public enum ElementField {
     DOT_COUNT,
     ARTICULATION,
     DYNAMIC,
-    TEMPO_CHANGE,
-    BEAT_CHANGE,
+    METRONOME,
     ANNOTATION,
     LYRIC,
 

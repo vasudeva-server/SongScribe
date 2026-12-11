@@ -35,11 +35,14 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
+import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Hairpin;
+import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
+import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.TempoMarking;
 
 /**
@@ -75,26 +78,40 @@ final class DirectionBuilder {
             direction.getDirectionType().add(buildWordsDirectionType(factory, description));
         }
 
-        // <sound tempo> is write-forward only; the reader recovers the visible tempo from
-        // <metronome>/<per-minute> and ignores this playback value.
-        var sound = factory.createSound();
-        sound.setTempo(BigDecimal.valueOf(tempo.quarterNotesPerMinute()));
-        direction.setSound(sound);
+        setSoundTempo(context, direction, tempo.quarterNotesPerMinute());
 
         return direction;
     }
 
     /**
-     * Returns {@code null} when the element carries no tempo change.
+     * Returns {@code null} when the element carries no tempo change and no beat change. A beat
+     * change states the speed in force at {@code location}, which is the element's own place in
+     * the song.
      */
-    static @Nullable Direction buildElementTempoDirection(BuildContext context, StaffElement element) {
-        var tempoAttachment = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
+    static @Nullable Direction buildElementMetronomeDirection(
+            BuildContext context, StaffElement element, ElementLocation location) {
+        return switch (element.findAttachment(AttachmentKind.METRONOME)) {
+            case null -> null;
+            case TempoChangeAttachment tempoChange ->
+                buildTempoDirection(context, tempoChange.getTempo());
+            case BeatChangeAttachment beatChange -> {
+                var direction = buildMetricModulationDirection(context, beatChange.getBeatChange());
+                setSoundTempo(context, direction, context.tempoMap().quarterNotesPerMinuteAt(location));
 
-        if (tempoAttachment == null) {
-            return null;
-        }
+                yield direction;
+            }
+        };
+    }
 
-        return buildTempoDirection(context, tempoAttachment.getTempo());
+    /**
+     * {@code <sound tempo>} is write-forward only: the reader recovers the visible tempo from
+     * {@code <metronome>} and ignores this playback value.
+     */
+    private static void setSoundTempo(
+            BuildContext context, Direction direction, QuarterNotesPerMinute speed) {
+        var sound = context.factory().createSound();
+        sound.setTempo(BigDecimal.valueOf(speed.value()));
+        direction.setSound(sound);
     }
 
     private static DirectionType buildMetronomeDirectionType(
@@ -126,26 +143,6 @@ final class DirectionBuilder {
         directionType.getWordsOrSymbol().add(words);
 
         return directionType;
-    }
-
-    /**
-     * Returns {@code null} when the element carries no beat change. The direction states the speed
-     * in force at {@code location}, which is the element's own place in the song.
-     */
-    static @Nullable Direction buildElementMetricModulationDirection(
-            BuildContext context, StaffElement element, ElementLocation location) {
-        var beatChangeAttachment = element.findAttachment(AttachmentKind.BEAT_CHANGE);
-
-        if (beatChangeAttachment == null) {
-            return null;
-        }
-
-        var direction = buildMetricModulationDirection(context, beatChangeAttachment.getBeatChange());
-        var sound = context.factory().createSound();
-        sound.setTempo(BigDecimal.valueOf(context.tempoMap().quarterNotesPerMinuteAt(location)));
-        direction.setSound(sound);
-
-        return direction;
     }
 
     /**

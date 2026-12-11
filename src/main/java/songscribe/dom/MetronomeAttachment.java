@@ -21,8 +21,14 @@
 package songscribe.dom;
 
 /**
- * A metronome-style marking: a tempo change or a beat change.
+ * A metronome-style marking: a tempo change or a beat change. The two share one
+ * {@link AttachmentKind}, so one element never holds both.
  */
 public abstract sealed class MetronomeAttachment extends Attachment
     permits TempoChangeAttachment, BeatChangeAttachment {
+
+    @Override
+    public final AttachmentKind<MetronomeAttachment> kind() {
+        return AttachmentKind.METRONOME;
+    }
 }

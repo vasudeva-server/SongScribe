@@ -27,7 +27,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.KeyStroke;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
@@ -37,8 +36,6 @@ import songscribe.message.command.ToggleBeamCommand;
 import songscribe.message.command.ToggleFallCommand;
 import songscribe.message.command.ToggleGlissandoCommand;
 import songscribe.message.command.ToggleTieCommand;
-import songscribe.message.notification.LintingNotification;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
@@ -172,21 +169,8 @@ public final class ToggleNotationAction extends UIAction {
     }
 
     @Override
-    @Handler
-    public void musicSelectionDidChange(MusicSelectionDidChangeNotification message) {
-        handleChange();
-    }
-
-    @Override
-    @Handler
-    public void linting(LintingNotification message) {
-        handleChange();
-    }
-
-    private void handleChange() {
-        if (updateEnabledState()) {
-            setEnabled(canToggle.test(getScoreViewController()));
-        }
+    protected boolean enableFromScoreRule() {
+        return canToggle.test(getScoreViewController());
     }
 
     @Override

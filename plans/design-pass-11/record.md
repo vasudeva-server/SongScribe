@@ -4,18 +4,18 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production: `src/main/java/songscribe/dom/Tempo.java`,
-`src/main/java/songscribe/dom/TempoResolver.java`,
-`src/main/java/songscribe/dom/SongTempoMark.java`,
-`src/main/java/songscribe/dom/TempoMarking.java`,
-`src/main/java/songscribe/dom/BeatChange.java`. Tests:
+**Target.** Production: `Tempo.java`, `BeatsPerMinute.java`, `TempoMarking.java`,
+`BeatChange.java`, `TempoMap.java`, and, from step 3, `QuarterNotesPerMinute.java` and
+`SpeedRangeRule.java`, all in `src/main/java/songscribe/dom/`;
+`src/main/java/songscribe/io/MetronomePrint.java` and
+`src/main/java/songscribe/midi/PlaybackTempo.java`, also from step 3. Tests:
 `src/test/java/songscribe/dom/TempoMarkingTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Inventory | ✅ | with 2 | — | |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](step-2-build.md) | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | [step-3-build.md](step-3-build.md) | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -48,27 +48,23 @@ None. The register held no carry-forward finding tagged for pass 11.
 
 ## Findings raised
 
-- **→ Step 3.** How the model refuses a note that holds both a tempo change and a beat change:
-  one attachment slot for both kinds, or a refusal on the put. Decided already, whatever step 3
-  chooses: the editor disables the command that adds a beat change on a note that has a tempo
-  change, and the command that adds a tempo change on a note that has a beat change; and a file
-  that holds both fails to load as corrupt (findings-1-2, item 1).
-- **→ Step 3.** How the model refuses a speed in force below the floor, `TempoMap.MIN_QUARTER_NOTES_PER_MINUTE`, which is what MIDI can play at the slowest playback percentage. Every edit that can
-  lower the speed is a producer: add or delete a tempo change, add or delete a beat change,
-  paste, edit the song's tempo, and load. A file that holds such a speed fails to load as
-  corrupt. Check whether the lint flag that blocks Play fits.
-- **→ Step 3.** The owner of the rule for what one element defines: `TempoMap`, or `StaffElement`,
-  since the rule reads only one element's attachments.
-- **→ Step 3.** The class in `songscribe.io` that the tempo-marking conversion lands in (item 10),
-  and `hideMetronome`, a `boolean` that selects a shape.
-- **→ Step 3.** `BeatChange.fromLegacyName` holds legacy file spellings in `dom`; its one caller
-  is `io/StaffElementIO`.
-- **→ Step 3.** `Tempo.DEFAULT_BPM`, `DEFAULT_TYPE`, `DEFAULT_MARKING` and `Tempo()` state the
-  default tempo twice (`Tempo.java:37-45`).
-- **→ Step 3.** `Tempo.haveSameBeat`: with the `beat` component, its one caller can compare two
-  beats itself. Its dead `@Nullable`s are a defect, fixed in the build.
-- **→ Step 9.** `guides/subsystems/song-tempo.md` lists neither `BeatChange` nor
-  `BeatChangeAttachment`, nor `TempoMap` or `BeatsPerMinute`.
+- **→ Step 4.** The Javadoc of `AttachmentDialogController.dataWasModified` says that a write of a
+  beat-defining attachment checks every later tuplet again. No code does: a tuplet keeps itself on
+  that change (`Tuplet.outcomeForModification`), and the beat barrier is judged only when a tuplet
+  is made.
+- **→ Step 5.** `src/test/java/songscribe/prefs/PrefsTest.java` uses
+  `PrefsKey.TEMPO_CHANGE_PERCENT` as an arbitrary `int` preference. The key now holds a
+  `PlaybackTempo`, so the test needs a key that holds an `int`.
+- **→ Step 9.** `src/test/manual/songscribe/ui/dialog/Preferences.md` line 3 does not list
+  `PlaybackTempo` and `SliderStep`.
+- **→ Step 9.** `guides/subsystems/song-tempo.md` lists the deleted `TempoResolver` and
+  `SongTempoMark`, and lacks `BeatChange`, `BeatChangeAttachment` and the types step 3 adds. Its
+  one rule must also cover the beat-change command on the song's first element.
+- **→ Row 7, the user decides.** No edit that adds, changes or removes a tempo change or a beat
+  change judges the tuplets after it again: `Tuplet.outcomeForModification` keeps a tuplet on that
+  field, no `ModificationRule` judges tuplets, and `TupletValidator.sitesFrom` serves the load
+  only. `TupletLoadPass` states that the beat barrier constrains creation, not a document that
+  exists. Whether an edit of a mark must judge later tuplets again is open.
 - **→ Row 12.** The song's tempo has two write routes, `Song.setTempo` (`Song.java:540`) and
   `Song.tempoDidChange` (`Song.java:1029`), and the equality check is made twice, once more in
   `SongSettingsController.applyTempo`.
@@ -79,8 +75,6 @@ None. The register held no carry-forward finding tagged for pass 11.
   to `Tempo` (`ui/component/ScoreViewController.java:596`).
 - **→ Row 27.** `dom` imports `midi` for `MidiSequenceBuilder.PPQ` (`NoteValue.java:28`). The
   tick resolution is a fact about note values, so `dom` owns it and `midi` reads it.
-- **→ Row 27.** `MidiEventFactory.addTempoEvent(Track, int ticks, int quarterNoteBpm)` takes two
-  adjacent `int`s, and `PlaybackController.tempoChangePercent` has no range in the model.
 
 ## Domain promises decided
 

@@ -387,8 +387,7 @@ final class MeasureBuilder {
         var headIndex = items.size();
         var annotation = DirectionBuilder.buildElementAnnotationDirection(context, element);
 
-        addIfPresent(items, DirectionBuilder.buildElementTempoDirection(context, element));
-        addIfPresent(items, DirectionBuilder.buildElementMetricModulationDirection(
+        addIfPresent(items, DirectionBuilder.buildElementMetronomeDirection(
             context, element, new ElementLocation(line.index(), elementIndex)));
         addIfPresent(items, annotation);
 

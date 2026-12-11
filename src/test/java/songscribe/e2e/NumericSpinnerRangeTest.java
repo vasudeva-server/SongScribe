@@ -34,7 +34,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.Strings;
-import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.ui.dialog.TempoChangeDialog;
@@ -156,13 +155,6 @@ class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
         if (which == Spinner.FONT_SIZE) {
             pressButton(awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
         }
-    }
-
-    private DialogFixture openSongSettings() {
-        var item = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> findMenuItemForAction(null, Actions.SONG_SETTINGS_ACTION)));
-
-        return awaitDialog(item::doClick, SongSettingsDialog.class);
     }
 
     private static JFormattedTextField textFieldOf(JSpinner spinner) {

@@ -73,11 +73,11 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
-import songscribe.dom.TempoMarking;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletNormalTime;
 import songscribe.dom.UserOffset;
 import songscribe.io.DocumentValidation;
+import songscribe.io.MetronomePrint;
 import songscribe.io.ReadAnnotation;
 import songscribe.io.ReaderChanges;
 
@@ -840,7 +840,7 @@ final class MeasureMapper {
 
     /**
      * A {@code print-object="no"} metronome with no description states a tempo that draws
-     * nothing; it is shown rather than dropped. See {@link TempoMarking#fromFile}.
+     * nothing; it is shown rather than dropped. See {@link MetronomePrint#marking}.
      *
      * @param description {@code null} when the direction carries no words, or carries words that
      *                    belong to an annotation rather than to this tempo
@@ -868,19 +868,17 @@ final class MeasureMapper {
 
         var visibleTempo = MusicXmlUnits.parseIntOrThrow(MusicXmlTags.PER_MINUTE, perMinuteValue);
 
-        if (!BeatsPerMinute.isInRange(visibleTempo)) {
+        var beatsPerMinute = BeatsPerMinute.of(visibleTempo);
+
+        if (beatsPerMinute == null) {
             throw DocumentValidation.corrupt(LOG, "Corrupt document: invalid <per-minute>: {}", visibleTempo);
         }
 
         // print-object="no" hides the mark; the default is shown.
-        var hideMetronome = metronome.getPrintObject() == YesNo.NO;
-        var read = TempoMarking.fromFile(description == null ? "" : description, hideMetronome);
+        var print = metronome.getPrintObject() == YesNo.NO ? MetronomePrint.HIDDEN : MetronomePrint.SHOWN;
+        var marking = print.marking(description == null ? "" : description, LOG);
 
-        if (read.repaired()) {
-            LOG.warn("Showing a hidden <metronome> that carries no <words> description");
-        }
-
-        return new Tempo(duration, new BeatsPerMinute(visibleTempo), read.marking());
+        return new Tempo(duration, beatsPerMinute, marking);
     }
 
     /**

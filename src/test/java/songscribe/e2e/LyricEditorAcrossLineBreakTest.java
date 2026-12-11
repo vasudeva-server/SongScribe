@@ -244,10 +244,4 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
     private boolean isLine(LineInvariants.Playing playing, int lineIndex) {
         return Boolean.TRUE.equals(GuiActionRunner.execute(() -> playing.line() == song().getLine(lineIndex)));
     }
-
-    private void stopPlayback() {
-        if (Boolean.TRUE.equals(GuiActionRunner.execute(PlaybackController::isPlaying))) {
-            clickAction(PlaybackController.PLAY_STOP_ACTION);
-        }
-    }
 }

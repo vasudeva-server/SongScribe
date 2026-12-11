@@ -28,9 +28,9 @@ public abstract sealed class Attachment extends LineElement implements LineConte
     permits FermataAttachment, DynamicAttachment, AnnotationAttachment, MetronomeAttachment {
 
     /**
-     * An implementation returns the {@link AttachmentKind} whose class is its own. The compiler
-     * does not check this: a subclass that returns another kind's constant makes
-     * {@link StaffElement#findAttachment} throw {@link ClassCastException}.
+     * An implementation returns the {@link AttachmentKind} whose class is its own or its
+     * superclass. The compiler does not check this: a subclass that returns another kind's
+     * constant makes {@link StaffElement#findAttachment} throw {@link ClassCastException}.
      */
     public abstract AttachmentKind<?> kind();
 

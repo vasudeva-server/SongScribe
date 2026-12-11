@@ -556,7 +556,8 @@ public class UIAction extends AbstractAction implements Disposable {
                 enableFromSelection(activeSelection, scoreView) &&
                 enableFromDurationSelection(activeSelection) &&
                 enableFromLineSelection(scoreView) &&
-                enableFromSongState();
+                enableFromSongState() &&
+                enableFromScoreRule();
         setEnabled(enable);
         return enable;
     }
@@ -815,6 +816,19 @@ public class UIAction extends AbstractAction implements Disposable {
         return getScoreView()
             .getSelectionCoordinator()
             .hasActiveSelection();
+    }
+
+    /**
+     * The last check, so it runs only when every flag allows the action: whether the score
+     * allows this action on what is selected now. Answers {@code true} unless a subclass
+     * overrides it.
+     *
+     * @implSpec An override reads the score and the selection and changes nothing. It answers
+     *     {@code false} when nothing is selected, and may assume the selection checks above it
+     *     have passed.
+     */
+    protected boolean enableFromScoreRule() {
+        return true;
     }
 
     protected boolean enableFromSongState() {

@@ -45,6 +45,11 @@ public final class BeatChangeAction extends UIAction {
     }
 
     @Override
+    protected boolean enableFromScoreRule() {
+        return getScoreViewController().canChangeBeat();
+    }
+
+    @Override
     protected void performAction(ActionEvent e) {
         AttachmentDialogController.editBeatChangeOnSelection(getMainFrame());
     }

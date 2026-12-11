@@ -46,7 +46,7 @@ public class TempoChangeDialog extends AttachmentDialog<Tempo> {
 
     @Override
     protected void populateControls(@Nullable Tempo existingChange) {
-        tempoSection.setTempo(existingChange != null ? existingChange : new Tempo());
+        tempoSection.setTempo(existingChange != null ? existingChange : Tempo.DEFAULT);
     }
 
     @Override

@@ -205,7 +205,7 @@ public class LineTrackBuilder {
 
     /**
      * Sends the speed in force at {@code location}, scaled by
-     * {@link PlaybackSettings#tempoChangePercent()}.
+     * {@link PlaybackSettings#tempo()}.
      */
     void addSpeedEvent(
         Track track,
@@ -214,7 +214,7 @@ public class LineTrackBuilder {
         PlaybackSettings settings
     ) throws InvalidMidiDataException {
         MidiEventFactory.addTempoEvent(
-            track, ticks, tempoMap.quarterNotesPerMinuteAt(location), settings.tempoChangePercent());
+            track, ticks, tempoMap.quarterNotesPerMinuteAt(location), settings.tempo());
     }
 
     private void addColorizeMetaMessage(

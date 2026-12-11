@@ -28,7 +28,7 @@ import songscribe.message.mutation.ElementField;
  * <p>A class with constants rather than an enum, because a Java enum cannot be generic and
  * {@link StaffElement#findAttachment} returns the attachment typed by its kind.
  *
- * @param <T> the class of every attachment of this kind
+ * @param <T> the class of every attachment of this kind, or their common superclass
  */
 public final class AttachmentKind<T extends Attachment> {
 
@@ -41,11 +41,8 @@ public final class AttachmentKind<T extends Attachment> {
     public static final AttachmentKind<AnnotationAttachment> ANNOTATION =
         new AttachmentKind<>(AnnotationAttachment.class, ElementField.ANNOTATION);
 
-    public static final AttachmentKind<TempoChangeAttachment> TEMPO_CHANGE =
-        new AttachmentKind<>(TempoChangeAttachment.class, ElementField.TEMPO_CHANGE);
-
-    public static final AttachmentKind<BeatChangeAttachment> BEAT_CHANGE =
-        new AttachmentKind<>(BeatChangeAttachment.class, ElementField.BEAT_CHANGE);
+    public static final AttachmentKind<MetronomeAttachment> METRONOME =
+        new AttachmentKind<>(MetronomeAttachment.class, ElementField.METRONOME);
 
     private final Class<T> attachmentClass;
     private final ElementField field;

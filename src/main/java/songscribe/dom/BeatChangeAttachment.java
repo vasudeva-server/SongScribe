@@ -36,11 +36,6 @@ public final class BeatChangeAttachment extends MetronomeAttachment {
         return new BeatChangeAttachment(beatChange);
     }
 
-    @Override
-    public AttachmentKind<BeatChangeAttachment> kind() {
-        return AttachmentKind.BEAT_CHANGE;
-    }
-
     public BeatChange getBeatChange() {
         return beatChange;
     }

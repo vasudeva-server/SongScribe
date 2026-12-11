@@ -26,7 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JSlider;
 
 import org.assertj.swing.core.GenericTypeMatcher;
@@ -39,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.Strings;
 import songscribe.checks.TestNames;
 import songscribe.layout.PageModel;
+import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.PrefsValue;
@@ -189,7 +192,7 @@ class PreferencesDialogTest extends E2ETest {
         selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
 
-        var stored = tempoPercent();
+        var stored = tempoPosition();
         var stops = Objects.requireNonNull(GuiActionRunner.execute(() -> new SliderStops(slider)));
         var target = stored == stops.first() ? stops.second() : stops.first();
 
@@ -199,9 +202,26 @@ class PreferencesDialogTest extends E2ETest {
         });
         robot.waitForIdle();
 
-        assertThat(tempoPercent()).as("the drag landing on a stop changes the setting").isEqualTo(target);
+        assertThat(tempoPosition()).as("the drag landing on a stop changes the setting").isEqualTo(target);
 
         GuiActionRunner.execute(() -> slider.setValueIsAdjusting(false));
+    }
+
+    @Test
+    void testTheTempoSliderHasOneLabeledStopForEachPlaybackTempoAndStoresIt() {
+        var dialog = openPreferences();
+        selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
+        var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
+
+        assertThat(GuiActionRunner.execute(() -> tickLabels(slider)))
+            .containsExactly("50%", "75%", "100%", "125%", "150%");
+
+        for (var tempo : PlaybackTempo.values()) {
+            GuiActionRunner.execute(() -> slider.setValue(tempo.ordinal()));
+            robot.waitForIdle();
+
+            assertThat(tempoPosition()).as("the stop for " + tempo).isEqualTo(tempo.ordinal());
+        }
     }
 
     @Test
@@ -315,8 +335,21 @@ class PreferencesDialogTest extends E2ETest {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> scoreView().getInsets().left));
     }
 
-    private static int tempoPercent() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> Prefs.getInt(PrefsKey.TEMPO_CHANGE_PERCENT)));
+    /** The label of each stop, from the slider's minimum up. Read it on the event thread. */
+    private static List<String> tickLabels(JSlider slider) {
+        var labels = slider.getLabelTable();
+
+        return IntStream.iterate(
+                slider.getMinimum(),
+                stop -> stop <= slider.getMaximum(),
+                stop -> stop + slider.getMajorTickSpacing())
+            .mapToObj(stop -> ((JLabel) labels.get(stop)).getText())
+            .toList();
+    }
+
+    private static int tempoPosition() {
+        return Objects.requireNonNull(GuiActionRunner.execute(
+            () -> Prefs.getChoice(PrefsKey.TEMPO_CHANGE_PERCENT, PlaybackTempo.class).ordinal()));
     }
 
     private List<JDialog> showingPreferencesWindows() {

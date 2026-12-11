@@ -22,12 +22,15 @@ package songscribe.io.musicxml;
 import java.util.List;
 
 import org.audiveris.proxymusic.ScorePartwise;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.PendingMarks;
 import songscribe.dom.SongLoad;
 import songscribe.dom.StrandedKeyChangeException;
 import songscribe.font.DocumentFonts;
+import songscribe.io.DocumentValidation;
 import songscribe.io.LoadWarning;
 import songscribe.io.ReaderBuild;
 import songscribe.util.Utils;
@@ -39,6 +42,8 @@ import songscribe.util.Utils;
  * document name in a message passes a {@code String}.
  */
 final class SongMapper {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SongMapper.class);
 
     private record Build(PendingMarks marks, DocumentFonts fonts, List<LoadWarning> warnings)
         implements ReaderBuild {
@@ -63,6 +68,8 @@ final class SongMapper {
         return SongLoad.run(song -> {
             var fonts = HeaderMapper.map(score, song);
             var marks = MeasureMapper.map(score, song, SupportedFeature.declaredIn(score));
+
+            DocumentValidation.requireSpeedsInRange(LOG, song);
 
             return new Build(marks, fonts, List.of());
         });

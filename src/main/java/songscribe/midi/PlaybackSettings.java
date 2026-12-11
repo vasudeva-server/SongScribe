@@ -24,6 +24,7 @@ package songscribe.midi;
  * The listener's choices for one playback, applied by {@link MidiSequenceBuilder}.
  *
  * @param instrument          the General MIDI program number, 0 to 127
+ * @param tempo               the share of the written speed that playback runs at
  * @param noteDurationPercent the share of its written duration a note sounds for, 1 to 100,
  *                            unless the note carries its own override
  * @param playWithRepeats     when {@code false}, repeat marks play as ordinary bars and every
@@ -31,11 +32,8 @@ package songscribe.midi;
  */
 public record PlaybackSettings(
     int instrument,
-    int tempoChangePercent,
+    PlaybackTempo tempo,
     int noteDurationPercent,
     boolean playWithRepeats
 ) {
-
-    /** The slowest playback a listener can choose, as a percentage of the written speed. */
-    public static final int SLOWEST_TEMPO_PERCENT = 50;
 }

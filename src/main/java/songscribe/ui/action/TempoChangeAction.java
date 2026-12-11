@@ -21,10 +21,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import net.engio.mbassy.listener.Handler;
-
 import songscribe.Strings;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AttachmentDialogController;
 
@@ -51,13 +48,8 @@ public final class TempoChangeAction extends UIAction {
     }
 
     @Override
-    @Handler
-    public void musicSelectionDidChange(
-        MusicSelectionDidChangeNotification message
-    ) {
-        if (updateEnabledState()) {
-            setEnabled(getScoreViewController().canChangeTempo());
-        }
+    protected boolean enableFromScoreRule() {
+        return getScoreViewController().canChangeTempo();
     }
 
     @Override

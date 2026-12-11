@@ -31,30 +31,17 @@ import songscribe.util.Copyable;
 public record Tempo(BeatUnit beat, BeatsPerMinute beatsPerMinute, TempoMarking marking)
     implements Copyable<Tempo> {
 
-    public static final BeatsPerMinute DEFAULT_BPM = new BeatsPerMinute(120);
-    public static final BeatUnit DEFAULT_BEAT = BeatUnit.CROTCHET;
     // The description is persisted to MusicXML and read back verbatim, so it is deliberately
     // not a localized string.
-    public static final TempoMarking DEFAULT_MARKING = new TempoMarking.Metronome("Moderate");
+    public static final Tempo DEFAULT =
+        new Tempo(BeatUnit.CROTCHET, new BeatsPerMinute(120), new TempoMarking.Metronome("Moderate"));
 
-    public Tempo() {
-        this(DEFAULT_BEAT, DEFAULT_BPM, DEFAULT_MARKING);
-    }
-
-    public double quarterNotesPerMinute() {
-        return beatsPerMinute.value() * beat.ticks() / (double) BeatUnit.CROTCHET.ticks();
+    public QuarterNotesPerMinute quarterNotesPerMinute() {
+        return QuarterNotesPerMinute.of(beatsPerMinute, beat);
     }
 
     @Override
     public Tempo copy() {
         return this;
-    }
-
-    /**
-     * The beat alone: changing it revalidates the notation of the whole song, while the speed and
-     * the marking do not.
-     */
-    public static boolean haveSameBeat(Tempo a, Tempo b) {
-        return a.beat == b.beat;
     }
 }

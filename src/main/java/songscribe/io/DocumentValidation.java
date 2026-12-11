@@ -24,7 +24,9 @@ import org.slf4j.helpers.MessageFormatter;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Attachment;
+import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.TempoMap;
 
 public final class DocumentValidation {
 
@@ -54,6 +56,23 @@ public final class DocumentValidation {
         }
 
         element.putAttachment(attachment);
+    }
+
+    /**
+     * A document whose beat changes take the speed out of range is corrupt: the reader refuses it.
+     * Call it once the song is fully built.
+     */
+    public static void requireSpeedsInRange(Logger log, Song song) throws SAXException {
+        var outOfRange = TempoMap.of(song).firstOutOfRange();
+
+        if (outOfRange != null) {
+            throw corrupt(
+                log,
+                "Corrupt document: the speed leaves its range at line {}, element {}",
+                outOfRange.lineIndex(),
+                outOfRange.elementIndex()
+            );
+        }
     }
 
     static void requireIndexInRange(Logger log, int start, int end, int elementCount, String kind) throws SAXException {

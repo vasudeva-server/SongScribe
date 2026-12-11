@@ -67,12 +67,15 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.binding.Transform;
 import songscribe.checks.TestName;
+import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
 import songscribe.midi.MidiEventFactory;
 import songscribe.midi.MidiSequenceBuilder;
+import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.prefs.SliderStep;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.Appearance;
 import songscribe.ui.AppearanceManager;
@@ -310,9 +313,6 @@ public class PreferencesDialog extends BaseDialog {
 
     private final class PlayTab extends Tab {
 
-        private static final int[] VALID_TEMPO_STOPS = { 50, 75, 100, 125, 150 };
-        private static final @Nullable String[] TEMPO_LABELS = { "50%", "75%", "100%", "125%", "150%" };
-
         private static final int[] VALID_DURATION_STOPS = { 32, 49, 66, 83, 100 };
         private static final @Nullable String[] DURATION_LABELS = {
             Strings.get(Strings.LABEL_PREFS_STACCATO), null,
@@ -328,8 +328,10 @@ public class PreferencesDialog extends BaseDialog {
         );
 
         private final TickSlider durationSlider = new TickSlider(VALID_DURATION_STOPS, DURATION_LABELS);
-        private final TickSlider volumeSlider = new TickSlider(PlaybackVolume.positions(), PlaybackVolume.labels());
-        private final TickSlider tempoSlider = new TickSlider(VALID_TEMPO_STOPS, TEMPO_LABELS);
+        private final TickSlider volumeSlider = new TickSlider(
+            SliderStep.positions(PlaybackVolume.class), SliderStep.labels(PlaybackVolume.class));
+        private final TickSlider tempoSlider = new TickSlider(
+            SliderStep.positions(PlaybackTempo.class), SliderStep.labels(PlaybackTempo.class));
 
         PlayTab() {
             super(Strings.get(Strings.LABEL_PREFS_TAB_PLAY));
@@ -364,19 +366,20 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             bindings().bindBidirectional(
-                Prefs.intProperty(PrefsKey.TEMPO_CHANGE_PERCENT),
-                Controls.tick(tempoSlider)
+                Prefs.choiceProperty(PrefsKey.TEMPO_CHANGE_PERCENT, PlaybackTempo.class),
+                Controls.tick(tempoSlider),
+                new Transform<>(PlaybackTempo::ordinal, position -> SliderStep.atPosition(PlaybackTempo.class, position))
             );
 
-            // The volume slider runs over step positions rather than percentages, because
-            // TickSlider draws evenly spaced ticks and the five steps are not evenly
-            // spaced. The transform is that mapping, and it round-trips because the steps
-            // and the positions are the same closed set counted two ways.
+            // The sliders run over step positions rather than percentages, because TickSlider
+            // draws evenly spaced ticks and the volume steps are not evenly spaced. The
+            // transform is that mapping, and it round-trips because the steps and the
+            // positions are the same closed set counted two ways.
             var volume = Prefs.choiceProperty(PrefsKey.PLAYBACK_VOLUME, PlaybackVolume.class);
             bindings().bindBidirectional(
                 volume,
                 Controls.tick(volumeSlider),
-                new Transform<>(PlaybackVolume::ordinal, PlaybackVolume::atPosition)
+                new Transform<>(PlaybackVolume::ordinal, position -> SliderStep.atPosition(PlaybackVolume.class, position))
             );
 
             // Applying the volume is a consequence of the change, not a second copy of it.
@@ -677,7 +680,9 @@ public class PreferencesDialog extends BaseDialog {
             private @Nullable MetaEventListener endListener = null;
 
             private static final int SCALE_VELOCITY = 70;
-            private static final int SCALE_TEMPO_BPM = 120;
+            private static final double SCALE_QUARTER_NOTES_PER_MINUTE = 120;
+            private static final QuarterNotesPerMinute SCALE_TEMPO =
+                new QuarterNotesPerMinute(SCALE_QUARTER_NOTES_PER_MINUTE);
 
             static final int SINGLE_NOTE_PITCH = 61;
 
@@ -787,7 +792,7 @@ public class PreferencesDialog extends BaseDialog {
                     0
                 );
                 track.add(new MidiEvent(programChange, 0));
-                MidiEventFactory.addTempoEvent(track, 0, SCALE_TEMPO_BPM, MidiEventFactory.PERCENT);
+                MidiEventFactory.addTempoEvent(track, 0, SCALE_TEMPO, PlaybackTempo.PERCENT_100);
 
                 var ticks = 0;
 

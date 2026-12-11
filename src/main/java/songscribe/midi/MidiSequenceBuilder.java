@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Ending;
+import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.RepeatSections;
 import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
@@ -65,7 +66,7 @@ public class MidiSequenceBuilder {
     }
 
     /**
-     * Starts at the song's own tempo scaled by {@link PlaybackSettings#tempoChangePercent()} and
+     * Starts at the song's own tempo scaled by {@link PlaybackSettings#tempo()} and
      * ends at the end of the last played element's written duration.
      */
     public Sequence buildFullSequence() throws InvalidMidiDataException {
@@ -76,7 +77,7 @@ public class MidiSequenceBuilder {
 
     /**
      * Starts at the speed in force at {@code start}, scaled by
-     * {@link PlaybackSettings#tempoChangePercent()}.
+     * {@link PlaybackSettings#tempo()}.
      */
     public Sequence buildFromNoteToEnd(ElementLocation start) throws InvalidMidiDataException {
         var tempoMap = TempoMap.of(song);
@@ -90,7 +91,7 @@ public class MidiSequenceBuilder {
     private Sequence buildSequence(
         TempoMap tempoMap,
         ElementLocation start,
-        double startQuarterNotesPerMinute
+        QuarterNotesPerMinute startQuarterNotesPerMinute
     ) throws InvalidMidiDataException {
         var sequence = new Sequence(Sequence.PPQ, PPQ, 0);
         var track = sequence.createTrack();
@@ -100,7 +101,7 @@ public class MidiSequenceBuilder {
         addProgramChange(track, settings.instrument());
 
         MidiEventFactory.addTempoEvent(
-            track, 0, startQuarterNotesPerMinute, settings.tempoChangePercent());
+            track, 0, startQuarterNotesPerMinute, settings.tempo());
 
         var velocityMap = VelocityMap.build(song, VelocityMap.MAX_VELOCITY);
 

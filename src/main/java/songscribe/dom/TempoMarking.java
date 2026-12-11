@@ -62,35 +62,4 @@ public sealed interface TempoMarking {
             }
         }
     }
-
-    record FromFile(TempoMarking marking, boolean repaired) {}
-
-    /**
-     * The marking a file states, with the pair that draws nothing repaired to a metronome.
-     *
-     * <p>This is the conversion every file reader makes, and the point at which the file's two
-     * separate values become one marking. It repairs rather than discards, because only the hide
-     * flag is wrong: the beat unit and the speed beside it are good, and they drive beaming and
-     * playback. A discarded song tempo would silently revert to the defaults, and a discarded
-     * tempo change would vanish.
-     *
-     * <p>The description is stripped, so text of whitespace alone counts as no text at all and
-     * is repaired the same way an absent description is.
-     *
-     * @param description   the description the file states, {@code ""} when it states none
-     * @param hideMetronome whether the file asks for the glyph and the speed to be left out
-     * @return the marking, and whether it repaired the pair
-     * @invariant the marking is never a {@link TextOnly} carrying blank text
-     */
-    static FromFile fromFile(String description, boolean hideMetronome) {
-        var text = description.strip();
-
-        if (hideMetronome && !text.isEmpty()) {
-            return new FromFile(new TextOnly(text), false);
-        }
-
-        // Reached either because the file shows the metronome, or because it hides one that
-        // carries no text — which is the pair that would draw nothing.
-        return new FromFile(new Metronome(text), hideMetronome);
-    }
 }

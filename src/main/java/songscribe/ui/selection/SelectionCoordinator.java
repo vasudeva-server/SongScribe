@@ -29,10 +29,14 @@ import java.util.Map;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.Line;
+import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.Message;
@@ -404,15 +408,33 @@ public final class SelectionCoordinator implements Disposable {
         return getSelectedLine() != null;
     }
 
-    /** Forbidden on the song's first element: the song's own tempo is edited in Song Settings. */
+    /**
+     * Forbidden on the song's first element, where the song's own tempo is edited in Song
+     * Settings, and on an element that holds a beat change, which shares its metronome slot.
+     */
     public boolean canChangeTempo() {
+        return canHoldMetronomeMark(BeatChangeAttachment.class);
+    }
+
+    /**
+     * Forbidden on the song's first element, where the song's own tempo states the beat, and on
+     * an element that holds a tempo change, which shares its metronome slot.
+     */
+    public boolean canChangeBeat() {
+        return canHoldMetronomeMark(TempoChangeAttachment.class);
+    }
+
+    /**
+     * @param otherMark the class of the mark that the command does not edit
+     */
+    private boolean canHoldMetronomeMark(Class<? extends MetronomeAttachment> otherMark) {
         var selectedElement = getSingleSelectedElement();
 
-        if (selectedElement == null) {
+        if (selectedElement == null || selectedElement == scoreView.getSong().firstElement()) {
             return false;
         }
 
-        return selectedElement != scoreView.getSong().firstElement();
+        return !otherMark.isInstance(selectedElement.findAttachment(AttachmentKind.METRONOME));
     }
 
     public int getSelectionSize() {

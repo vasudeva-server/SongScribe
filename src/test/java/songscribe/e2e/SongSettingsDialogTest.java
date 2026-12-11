@@ -45,7 +45,6 @@ import songscribe.dom.SongMetadata;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
-import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
@@ -99,7 +98,7 @@ class SongSettingsDialogTest extends E2ETest {
     void testTheTitleTabPreviewsAndNormalizesAndOkCommitsBothTabs() {
         loadFixture(FIXTURE);
         var scoreTitle = capture(titleComponent());
-        var dialog = openFromMenu();
+        var dialog = openSongSettings();
 
         dialog.button(SongSettingsDialog.TAKE_BUTTON).requireEnabled();
         var initialTitle = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
@@ -150,7 +149,7 @@ class SongSettingsDialogTest extends E2ETest {
     @Test
     void testABlankTitleDisablesOkAndLeavingItRestoresTheTitleWithAnAlert() {
         loadFixture(FIXTURE);
-        var dialog = openFromMenu();
+        var dialog = openSongSettings();
         var title = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
 
         replaceText(dialog, SongSettingsDialog.TITLE_FIELD, EMPTY);
@@ -173,7 +172,7 @@ class SongSettingsDialogTest extends E2ETest {
     void testCancelDiscardsBothTabsAndAReopeningShowsTheSongWhereTheDialogWasLeft() {
         resetSong();
         var before = metadata();
-        var dialog = openFromMenu();
+        var dialog = openSongSettings();
 
         dialog.button(SongSettingsDialog.TAKE_BUTTON).requireDisabled();
         replaceText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
@@ -188,7 +187,7 @@ class SongSettingsDialogTest extends E2ETest {
         pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
         assertThat(metadata()).as("Cancel discards the edits on both tabs").isEqualTo(before);
 
-        dialog = openFromMenu();
+        dialog = openSongSettings();
         assertThat(dialog.target().getLocation()).as("the dialog reopens where it was closed").isEqualTo(leftAt);
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("the reopened dialog shows the song's title")
@@ -204,7 +203,7 @@ class SongSettingsDialogTest extends E2ETest {
     @Test
     void testDoubleClickingATitleOpensTheTitleTabWithTheCaretInThatTitlesField() {
         loadFixture(FIXTURE);
-        var dialog = openFromMenu();
+        var dialog = openSongSettings();
         replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
         pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
         enterSelectMode();
@@ -319,13 +318,6 @@ class SongSettingsDialogTest extends E2ETest {
             var owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
             return owner == null ? null : owner.getName();
         });
-    }
-
-    private DialogFixture openFromMenu() {
-        var item = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> findMenuItemForAction(null, Actions.SONG_SETTINGS_ACTION)));
-
-        return awaitDialog(item::doClick, SongSettingsDialog.class);
     }
 
     /**

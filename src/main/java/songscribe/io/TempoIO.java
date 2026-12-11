@@ -29,7 +29,6 @@ import org.xml.sax.SAXException;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
-import songscribe.dom.TempoMarking;
 
 public final class TempoIO {
 
@@ -65,10 +64,10 @@ public final class TempoIO {
         // Every value the file states separately, held until the closing tag. A tempo is built
         // from all of them at once, and no tag is guaranteed to arrive, so each starts at the
         // default a tempo has when nothing states one.
-        private int beatsPerMinute = Tempo.DEFAULT_BPM.value();
-        private BeatUnit beat = Tempo.DEFAULT_BEAT;
+        private BeatsPerMinute beatsPerMinute = Tempo.DEFAULT.beatsPerMinute();
+        private BeatUnit beat = Tempo.DEFAULT.beat();
         private String description = "";
-        private boolean hideMetronome = false;
+        private MetronomePrint print = MetronomePrint.SHOWN;
 
         private final LeafTagText leaf = new LeafTagText();
 
@@ -83,10 +82,10 @@ public final class TempoIO {
         private void startElement(String qName, String tempoTag) {
             if (qName.equals(tempoTag)) {
                 inTempo = true;
-                beatsPerMinute = Tempo.DEFAULT_BPM.value();
-                beat = Tempo.DEFAULT_BEAT;
+                beatsPerMinute = Tempo.DEFAULT.beatsPerMinute();
+                beat = Tempo.DEFAULT.beat();
                 description = "";
-                hideMetronome = false;
+                print = MetronomePrint.SHOWN;
                 leaf.reset();
             } else {
                 leaf.open(qName);
@@ -109,12 +108,12 @@ public final class TempoIO {
             return duration;
         }
 
-        private static int parseBeatsPerMinute(String str) throws SAXException {
+        private static BeatsPerMinute parseBeatsPerMinute(String str) throws SAXException {
             try {
-                var value = Integer.parseInt(str);
+                var beatsPerMinute = BeatsPerMinute.of(Integer.parseInt(str));
 
-                if (BeatsPerMinute.isInRange(value)) {
-                    return value;
+                if (beatsPerMinute != null) {
+                    return beatsPerMinute;
                 }
             } catch (NumberFormatException e) {
                 // Falls through to the same refusal as an out-of-range value.
@@ -132,14 +131,8 @@ public final class TempoIO {
                 return null;
             }
 
-            var read = TempoMarking.fromFile(description, hideMetronome);
-
-            if (read.repaired()) {
-                LOG.warn("Showing a hidden tempo that carries no description");
-            }
-
             inTempo = false;
-            return new Tempo(beat, new BeatsPerMinute(beatsPerMinute), read.marking());
+            return new Tempo(beat, beatsPerMinute, print.marking(description, LOG));
         }
 
         @Nullable
@@ -175,7 +168,7 @@ public final class TempoIO {
                     case XML_VISIBLE_TEMPO -> beatsPerMinute = parseBeatsPerMinute(str);
                     case XML_TEMPO_TYPE -> beat = resolveTempoDuration(str);
                     case XML_TEMPO_DESCRIPTION -> description = str;
-                    case XML_DONT_SHOW_TEMPO -> hideMetronome = true;
+                    case XML_DONT_SHOW_TEMPO -> print = MetronomePrint.HIDDEN;
                     default -> { }
                 }
             });

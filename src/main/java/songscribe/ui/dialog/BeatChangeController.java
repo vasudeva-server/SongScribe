@@ -25,12 +25,17 @@ import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.ElementLocation;
+import songscribe.dom.MetronomeAttachment;
+import songscribe.dom.QuarterNotesPerMinute;
+import songscribe.dom.TempoMap;
+import songscribe.ui.LocalizedMessage;
 
 /**
  * Reads and writes the beat change on one element, for {@link BeatChangeDialog}. A beat change
  * redefines the beat from its element onwards.
  *
- * <p>Nothing is refused, so {@link DialogController#validate} keeps its default.
+ * <p>A beat change that would take the speed out of range is refused.
  */
 public final class BeatChangeController extends AttachmentDialogController<BeatChange> {
 
@@ -39,8 +44,8 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
     }
 
     @Override
-    protected AttachmentKind<BeatChangeAttachment> kind() {
-        return AttachmentKind.BEAT_CHANGE;
+    protected AttachmentKind<MetronomeAttachment> kind() {
+        return AttachmentKind.METRONOME;
     }
 
     @Override
@@ -54,9 +59,29 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
 
     @Override
     protected @Nullable BeatChange read() {
-        var attachment = element().findAttachment(kind());
+        return element().findAttachment(kind()) instanceof BeatChangeAttachment attachment
+            ? attachment.getBeatChange()
+            : null;
+    }
 
-        return attachment != null ? attachment.getBeatChange() : null;
+    /**
+     * Refuses a beat change that, applied to the speed in force before its element, leaves the
+     * range of {@link QuarterNotesPerMinute}. The dialog stays open on the refused choice.
+     */
+    @Override
+    protected ValidationResult validate(BeatChange values) {
+        var target = target();
+        var line = target.line();
+        var location = new ElementLocation(line.index(), target.elementIndex());
+        var speedBefore = TempoMap.of(line.getSong()).quarterNotesPerMinuteBefore(location);
+
+        if (values.applyTo(speedBefore).isInRange()) {
+            return ValidationResult.valid();
+        }
+
+        return ValidationResult.invalid(new ValidationFailure(
+            Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
+            new LocalizedMessage(Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE)));
     }
 
     @Override

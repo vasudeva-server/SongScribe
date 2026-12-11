@@ -23,7 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.function.Supplier;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
@@ -31,7 +30,6 @@ import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.command.AutoStemDirectionCommand;
 import songscribe.message.command.FlipStemDirectionCommand;
-import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
 public final class StemDirectionAction extends UIAction {
@@ -95,13 +93,8 @@ public final class StemDirectionAction extends UIAction {
     }
 
     @Override
-    @Handler
-    public void musicSelectionDidChange(
-        MusicSelectionDidChangeNotification message
-    ) {
-        if (updateEnabledState()) {
-            setEnabled(getScoreViewController().canModifyStemDirection());
-        }
+    protected boolean enableFromScoreRule() {
+        return getScoreViewController().canModifyStemDirection();
     }
 
     @Override

@@ -19,6 +19,8 @@
  */
 package songscribe.dom;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The speed a tempo states, in beats of its own unit per minute.
  *
@@ -38,7 +40,16 @@ public record BeatsPerMinute(int value) {
         }
     }
 
-    public static boolean isInRange(int value) {
+    /**
+     * The conversion at the file boundary, where a value is not known to be in range.
+     *
+     * @return {@code null} when {@code value} is outside {@value #MIN} to {@value #MAX}
+     */
+    public static @Nullable BeatsPerMinute of(int value) {
+        return isInRange(value) ? new BeatsPerMinute(value) : null;
+    }
+
+    private static boolean isInRange(int value) {
         return value >= MIN && value <= MAX;
     }
 }

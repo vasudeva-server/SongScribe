@@ -61,6 +61,10 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         this.target = target;
     }
 
+    protected final AttachmentTarget target() {
+        return target;
+    }
+
     protected final StaffElement element() {
         return target.element();
     }
