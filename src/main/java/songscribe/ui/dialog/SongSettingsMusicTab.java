@@ -31,8 +31,9 @@ import songscribe.util.UIUtils;
  *
  * <p>There is no key control here: a song has no key of its own.
  *
- * <p>Nothing on this tab can be wrong: every state its controls can reach describes a tempo, so
- * it has no {@code InputVerifier} and contributes nothing to validation.
+ * <p>Nothing this tab gathers can be wrong: every value its controls can commit describes a
+ * tempo, so it contributes nothing to validation. The tempo spinner holds a typed value outside
+ * the tempo range in its own field.
  */
 final class SongSettingsMusicTab extends BaseDialog.Tab {
 

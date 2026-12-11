@@ -49,8 +49,8 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * tuplet, while a stated <em>M</em> that is otherwise valid is kept even if unconventional.
  * {@link #validateStated} is the path for a stated ratio, {@link #validate} for a derived one.
  *
- * <p>{@link Song#beatUnitAt} is uncached and walks every element before the anchor, so judging
- * many tuplets of one song goes through {@link #sitesFrom}, which carries the beat forward.
+ * <p>A {@link TempoMap} is built for one song, so judging many tuplets of one song goes through
+ * {@link #sitesFrom}, which builds one map for the whole run.
  */
 public final class TupletValidator {
 
@@ -143,7 +143,8 @@ public final class TupletValidator {
     static SpanContext measure(Tuplet.Site site) {
         var line = site.line();
         var range = site.range();
-        var measure = new SpanMeasure(range, site.beat());
+        var tempoMap = TempoMap.of(line.getSong());
+        var measure = new SpanMeasure(range, site.beat(), tempoMap, line.index());
 
         for (var index = range.begin(); index <= range.end(); index++) {
             measure.add(line.getElement(index), index);
@@ -324,26 +325,18 @@ public final class TupletValidator {
      */
     public static <T> List<Sited<T>> sitesFrom(Song song, ElementLocation from, AnchoredTuplets<T> tuplets) {
         var sited = new ArrayList<Sited<T>>();
-        var runningBeat = song.beatUnitAt(from.lineIndex(), from.elementIndex());
+        var tempoMap = TempoMap.of(song);
         var firstIndex = from.elementIndex();
 
         for (var lineIndex = from.lineIndex(); lineIndex < song.lineCount(); lineIndex++) {
             var line = song.getLine(lineIndex);
 
             for (var index = firstIndex; index < line.elementCount(); index++) {
-                var definedBeat = TempoResolver.beatDefinedAt(line.getElement(index));
-
-                if (definedBeat != null) {
-                    runningBeat = definedBeat;
-                }
-
-                // The running beat already includes the anchor's own definition, which is the
-                // beat a site carries.
                 var anchored = tuplets.anchoredAt(line, index);
 
                 if (anchored != null) {
                     var range = new ElementRange(index, anchored.endIndex());
-                    sited.add(new Sited<>(anchored.tuplet(), new Tuplet.Site(line, range, runningBeat)));
+                    sited.add(new Sited<>(anchored.tuplet(), new Tuplet.Site(line, range, tempoMap.beatAt(new ElementLocation(lineIndex, index)))));
                 }
             }
 
@@ -358,30 +351,24 @@ public final class TupletValidator {
         private final ElementRange span;
         private final BeatUnit beat;
         private final EnumSet<PlacementFault> placementFaults = EnumSet.noneOf(PlacementFault.class);
-        private BeatUnit runningBeat;
+        private final TempoMap tempoMap;
+        private final int lineIndex;
         private int writtenTicks = 0;
 
         /**
          * @param beatAtAnchor including a beat the anchor itself defines: a barrier on the anchor
          *                     defines the tuplet's beat rather than splitting it
          */
-        private SpanMeasure(ElementRange span, BeatUnit beatAtAnchor) {
+        private SpanMeasure(ElementRange span, BeatUnit beatAtAnchor, TempoMap tempoMap, int lineIndex) {
             this.span = span;
             beat = beatAtAnchor;
-            runningBeat = beatAtAnchor;
+            this.tempoMap = tempoMap;
+            this.lineIndex = lineIndex;
         }
 
         private void add(StaffElement element, int index) {
-            // Read the barrier against the beat running before this element, then let the
-            // element redefine it.
-            if (index != span.begin() && TempoResolver.isBeatChange(element, runningBeat)) {
+            if (index != span.begin() && tempoMap.isBarrier(new ElementLocation(lineIndex, index))) {
                 placementFaults.add(PlacementFault.BEAT_BARRIER);
-            }
-
-            var definedBeat = TempoResolver.beatDefinedAt(element);
-
-            if (definedBeat != null) {
-                runningBeat = definedBeat;
             }
 
             var type = element.getType();

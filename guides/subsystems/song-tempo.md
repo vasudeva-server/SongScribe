@@ -5,7 +5,9 @@ Read `Tempo` first.
 ## Membership
 
 - `Tempo`
+- `BeatsPerMinute`
 - `TempoMarking`
+- `TempoMap`
 - `TempoResolver`
 - `TempoChangeAttachment`
 - `SongTempoMark`

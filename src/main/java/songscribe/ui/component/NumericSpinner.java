@@ -1,0 +1,116 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.ui.component;
+
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.text.NumberFormat;
+import java.util.Locale;
+import javax.swing.AbstractAction;
+import javax.swing.JFormattedTextField;
+import javax.swing.JSpinner;
+import javax.swing.KeyStroke;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.text.DefaultFormatterFactory;
+import javax.swing.text.DocumentFilter;
+import javax.swing.text.NumberFormatter;
+
+/**
+ * An integer spinner whose text field accepts digits and refuses to yield focus while what it
+ * holds is outside a {@link NumericRange}.
+ *
+ * <p>Typed text outside the range never commits, and the arrows stop at its ends. Enter on such
+ * text warns the user as leaving the field does, as {@link NumericRangeVerifier} states.
+ */
+public class NumericSpinner extends JSpinner {
+
+    private static final int STEP = 1;
+
+    /**
+     * @param range        its {@link NumericRange#blank()} is {@link NumericRange.Blank#REJECTED},
+     *                     because a spinner always holds a value
+     * @param initialValue within {@code range}
+     */
+    public NumericSpinner(NumericRange range, int initialValue) {
+        super(new SpinnerNumberModel(initialValue, range.min(), range.max(), STEP));
+
+        if (range.blank() != NumericRange.Blank.REJECTED) {
+            throw new IllegalArgumentException("A spinner cannot hold a blank value");
+        }
+
+        var textField = ((DefaultEditor) getEditor()).getTextField();
+        textField.setFormatterFactory(new DefaultFormatterFactory(new RangeFormatter(range)));
+        warnOnEnter(textField, NumericRangeVerifier.install(textField, range));
+    }
+
+    // JFormattedTextField binds Enter to a commit that consumes the key when the text does not
+    // parse, so neither the field's verifier nor the default button would run and the user would
+    // hear only a beep.
+    private static void warnOnEnter(JFormattedTextField textField, NumericRangeVerifier verifier) {
+        var actionKey = textField.getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+        var actions = textField.getActionMap();
+        var commit = actions.get(actionKey);
+
+        actions.put(actionKey, new AbstractAction() {
+
+            @Override
+            public boolean isEnabled() {
+                return commit.isEnabled();
+            }
+
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (verifier.acceptsOrWarns()) {
+                    commit.actionPerformed(event);
+                }
+            }
+        });
+    }
+
+    /**
+     * Checks the range only when the text commits, so the user can type through a value below
+     * the minimum on the way to one inside it, such as the "1" of "120" with a minimum of 24.
+     */
+    private static final class RangeFormatter extends NumberFormatter {
+
+        private final DocumentFilter digitsOnly = InputUtils.integerFilter();
+
+        RangeFormatter(NumericRange range) {
+            super(ungroupedIntegerFormat());
+            setValueClass(Integer.class);
+            setMinimum(range.min());
+            setMaximum(range.max());
+        }
+
+        // DefaultFormatter installs this filter on the field's document each time the field takes
+        // the formatter, so a filter set on the document directly would be replaced.
+        @Override
+        protected DocumentFilter getDocumentFilter() {
+            return digitsOnly;
+        }
+
+        private static NumberFormat ungroupedIntegerFormat() {
+            var format = NumberFormat.getIntegerInstance(Locale.ROOT);
+            format.setGroupingUsed(false);
+
+            return format;
+        }
+    }
+}

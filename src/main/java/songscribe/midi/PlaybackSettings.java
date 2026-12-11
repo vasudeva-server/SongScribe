@@ -34,4 +34,8 @@ public record PlaybackSettings(
     int tempoChangePercent,
     int noteDurationPercent,
     boolean playWithRepeats
-) {}
+) {
+
+    /** The slowest playback a listener can choose, as a percentage of the written speed. */
+    public static final int SLOWEST_TEMPO_PERCENT = 50;
+}

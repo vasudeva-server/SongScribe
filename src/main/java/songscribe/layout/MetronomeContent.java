@@ -99,12 +99,12 @@ public record MetronomeContent(
 
         switch (tempo.marking()) {
             case TempoMarking.Metronome metronome -> {
-                builder.appendNote(tempo.tempoType());
+                builder.appendNote(tempo.beat());
                 // The "=" and the BPM/description are separate items because they are drawn as
                 // two separate strings at two positions.
                 builder.appendText(EQUALS_STR);
                 builder.appendText(
-                    bpmWithDescription(tempo.visibleTempo(), metronome.description()));
+                    bpmWithDescription(tempo.beatsPerMinute().value(), metronome.description()));
             }
             case TempoMarking.TextOnly textOnly -> builder.appendText(textOnly.description());
         }

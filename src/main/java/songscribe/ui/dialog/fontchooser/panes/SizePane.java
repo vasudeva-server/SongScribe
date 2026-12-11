@@ -31,19 +31,29 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.plaf.UIResource;
 
-import songscribe.ui.component.InputUtils;
+import songscribe.ui.FlatLafKey;
+import songscribe.ui.FlatLafProps;
+import songscribe.ui.component.NumericRange;
+import songscribe.ui.component.NumericSpinner;
 import songscribe.ui.dialog.FontDialog;
 
 public class SizePane extends JPanel {
 
+    private static final int DEFAULT_FONT_SIZE = 12;
+    private static final NumericRange FONT_SIZE_RANGE =
+        new NumericRange(6, 128, NumericRange.Blank.REJECTED);
+    private static final int LAST_SIZE_AT_STEP_ONE = 14;
+    private static final int SIZE_COLUMN_WIDTH = 80;
+    private static final int SIZE_COLUMN_MIN_WIDTH = 70;
+    private static final int SIZE_LIST_HEIGHT = 100;
+
     private final JList<Integer> sizeList = new JList<>();
 
-    private final JSpinner sizeSpinner = new JSpinner();
+    private final JSpinner sizeSpinner = new NumericSpinner(FONT_SIZE_RANGE, DEFAULT_FONT_SIZE);
 
     private final DefaultListModel<Integer> sizeListModel =
         new DefaultListModel<>();
@@ -59,8 +69,8 @@ public class SizePane extends JPanel {
 
     private void addSizeScrollPane() {
         var sizeScrollPane = new JScrollPane();
-        sizeScrollPane.setMinimumSize(new Dimension(70, 100));
-        sizeScrollPane.setPreferredSize(new Dimension(80, 100));
+        sizeScrollPane.setMinimumSize(new Dimension(SIZE_COLUMN_MIN_WIDTH, SIZE_LIST_HEIGHT));
+        sizeScrollPane.setPreferredSize(new Dimension(SIZE_COLUMN_WIDTH, SIZE_LIST_HEIGHT));
         sizeScrollPane.setViewportView(sizeList);
         var gridBagConstraints = new GridBagConstraints();
         gridBagConstraints.gridy = 1;
@@ -75,14 +85,15 @@ public class SizePane extends JPanel {
         gridBagConstraints.gridy = 0;
         gridBagConstraints.fill = GridBagConstraints.VERTICAL;
         gridBagConstraints.anchor = GridBagConstraints.LINE_START;
-        gridBagConstraints.insets = new Insets(0, 0, 6, 0);
+        gridBagConstraints.insets =
+            new Insets(0, 0, FlatLafProps.getInt(FlatLafKey.DIALOG_FONT_CHOOSER_SIZE_SPINNER_GAP), 0);
         add(sizeSpinner, gridBagConstraints);
     }
 
     private void initSizeSpinner() {
         var spinnerHeight = (int) sizeSpinner.getPreferredSize().getHeight();
-        sizeSpinner.setPreferredSize(new Dimension(80, spinnerHeight));
-        sizeSpinner.setModel(new SpinnerNumberModel(12, 6, 128, 1));
+        sizeSpinner.setPreferredSize(new Dimension(SIZE_COLUMN_WIDTH, spinnerHeight));
+        sizeSpinner.setName(FontDialog.SIZE_SPINNER);
         setupSpinnerEditor(sizeSpinner);
         sizeSpinner.addChangeListener(event -> {
             var value = (Integer) sizeSpinner.getValue();
@@ -104,8 +115,6 @@ public class SizePane extends JPanel {
         if ((border != null) && !(border instanceof UIResource)) {
             textField.setBorder(border);
         }
-
-        InputUtils.addNumericFilter(spinner);
     }
 
     private void initSizeList() {
@@ -132,9 +141,9 @@ public class SizePane extends JPanel {
     }
 
     private void initSizeListModel() {
-        var size = 6;
+        var size = FONT_SIZE_RANGE.min();
         var step = 1;
-        var ceil = 14;
+        var ceil = LAST_SIZE_AT_STEP_ONE;
 
         do {
             sizeListModel.addElement(size);
@@ -145,7 +154,7 @@ public class SizePane extends JPanel {
             }
 
             size += step;
-        } while (size <= 128);
+        } while (size <= FONT_SIZE_RANGE.max());
     }
 
     @Override

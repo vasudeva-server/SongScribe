@@ -31,8 +31,7 @@ public class TempoDidChangeNotification extends Message {
     private final Tempo tempo;
 
     /**
-     * @param tempo must be a copy detached from the song's own instance; the receiver copies its
-     *              values onto the live one
+     * @param tempo the song's tempo to become
      */
     public TempoDidChangeNotification(Tempo tempo) {
         this.tempo = tempo;

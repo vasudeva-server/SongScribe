@@ -36,6 +36,7 @@ import songscribe.util.UIUtils;
 public class FontDialog extends StandardDialog<FontChoice, Font> {
 
     public static final String SIZE_LIST = "size-list";
+    public static final String SIZE_SPINNER = "size-spinner";
 
     private static final int EXTRA_PREVIEW_HEIGHT = 200;
 

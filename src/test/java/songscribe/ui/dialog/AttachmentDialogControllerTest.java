@@ -33,6 +33,7 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
@@ -75,7 +76,7 @@ class AttachmentDialogControllerTest extends UnitTest {
     }
 
     private static Tempo tempo(int bpm) {
-        return new Tempo(bpm, BeatUnit.CROTCHET, new TempoMarking.Metronome(TEMPO_DESCRIPTION));
+        return new Tempo(BeatUnit.CROTCHET, new BeatsPerMinute(bpm), new TempoMarking.Metronome(TEMPO_DESCRIPTION));
     }
 
     /**

@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.binding.Bindings;
 import songscribe.dom.BeatUnit;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 
@@ -65,23 +66,23 @@ class TempoSectionTest extends UnitTest {
     }
 
     private static Tempo metronome(String description) {
-        return new Tempo(BPM, BeatUnit.CROTCHET, new TempoMarking.Metronome(description));
+        return new Tempo(BeatUnit.CROTCHET, new BeatsPerMinute(BPM), new TempoMarking.Metronome(description));
     }
 
     private static Tempo textOnly(String description) {
-        return new Tempo(BPM, BeatUnit.CROTCHET, new TempoMarking.TextOnly(description));
+        return new Tempo(BeatUnit.CROTCHET, new BeatsPerMinute(BPM), new TempoMarking.TextOnly(description));
     }
 
     @Test
     void testSetTempoThenGetTempoRoundTrips() {
         var tempoSection = tempoSection();
-        var tempo = new Tempo(BPM, BeatUnit.QUAVER, new TempoMarking.TextOnly(DESCRIPTION));
+        var tempo = new Tempo(BeatUnit.QUAVER, new BeatsPerMinute(BPM), new TempoMarking.TextOnly(DESCRIPTION));
 
         tempoSection.setTempo(tempo);
         var gathered = tempoSection.getTempo();
 
-        assertThat(gathered.visibleTempo()).isEqualTo(tempo.visibleTempo());
-        assertThat(gathered.tempoType()).isEqualTo(tempo.tempoType());
+        assertThat(gathered.beatsPerMinute()).isEqualTo(tempo.beatsPerMinute());
+        assertThat(gathered.beat()).isEqualTo(tempo.beat());
         assertThat(gathered.marking()).isEqualTo(tempo.marking());
     }
 

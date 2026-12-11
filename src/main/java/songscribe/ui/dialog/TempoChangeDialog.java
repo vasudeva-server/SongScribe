@@ -33,6 +33,7 @@ import songscribe.ui.component.MainFrame;
 public class TempoChangeDialog extends AttachmentDialog<Tempo> {
 
     public static final String TEMPO_TYPE_COMBO = TempoSection.TEMPO_TYPE_COMBO;
+    public static final String TEMPO_SPINNER = TempoSection.TEMPO_SPINNER;
 
     private final TempoSection tempoSection;
 

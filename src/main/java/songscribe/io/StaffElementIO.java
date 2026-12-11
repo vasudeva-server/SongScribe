@@ -362,9 +362,14 @@ public final class StaffElementIO {
 
                         if (duration != null && beat != null && element != null) {
                             // New two-attribute format (v2.5+)
-                            DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
-                                new BeatChange(BeatUnit.valueOf(duration), BeatUnit.valueOf(beat))
-                            ));
+                            try {
+                                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
+                                    new BeatChange(BeatUnit.valueOf(duration), BeatUnit.valueOf(beat))
+                                ));
+                            } catch (IllegalArgumentException e) {
+                                throw DocumentValidation.corrupt(
+                                    LOG, "Corrupt document: unknown beat change: '{}' to '{}'", duration, beat);
+                            }
                         } else {
                             // Legacy text-content format — defer to endElement11
                             leaf.open(qName);
@@ -499,8 +504,12 @@ public final class StaffElementIO {
             } else if (tag.equals(XML_INVERT_FRACTION_BEAM_ORIENTATION)) {
                 // Ignored: the partial beam stub direction is automatic.
             } else if (tag.equals(XML_BEAT_CHANGE)) {
-                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
-                    BeatChange.fromLegacyName(str)));
+                try {
+                    DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
+                        BeatChange.fromLegacyName(str)));
+                } catch (IllegalArgumentException e) {
+                    throw DocumentValidation.corrupt(LOG, "Corrupt document: unknown beat change: '{}'", str);
+                }
             }
         }
 

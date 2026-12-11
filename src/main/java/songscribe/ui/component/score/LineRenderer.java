@@ -180,14 +180,11 @@ class LineRenderer {
     private void renderLineBeginning(Graphics2D g2, LineInvariants invariants, ElementFrame frame) {
         StaffHeaderRenderer.getInstance().render(
             invariants, frame, invariants.getLayoutResult().staffHeader(), g2);
-        renderSongTempoMark(g2, invariants, frame);
+        renderSongTempoMark(g2, invariants);
     }
 
-    private void renderSongTempoMark(
-        Graphics2D g2, LineInvariants invariants, ElementFrame frame) {
-
-        SongTempoMarkRenderer.getInstance()
-            .render(invariants, frame, invariants.getSong().getTempoMarkElement(), g2);
+    private void renderSongTempoMark(Graphics2D g2, LineInvariants invariants) {
+        SongTempoMarkRenderer.getInstance().render(invariants, g2);
     }
 
     private void renderAttribution(Graphics2D g2, LineInvariants invariants) {

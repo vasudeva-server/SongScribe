@@ -160,8 +160,6 @@ public final class Song implements Disposable {
 
     private final Attribution attributionElement = new Attribution();
 
-    private final SongTempoMark tempoMarkElement = new SongTempoMark();
-
     private double rowHeightAdjustmentSs = 0;
 
     // Clamped to at least MIN_DEFAULT_REST_LENGTH_SS on every set.
@@ -206,8 +204,6 @@ public final class Song implements Disposable {
     private final NestingCounter autoMaintenance = new NestingCounter();
 
     private final TerminalMaintainer terminal = new TerminalMaintainer(this);
-
-    private final TempoResolver tempoResolver = new TempoResolver(this);
 
     // This song's own linter. Initialized here so every constructor, the load's included,
     // creates it before anything can build a LintingNotification for this song.
@@ -268,14 +264,6 @@ public final class Song implements Disposable {
 
     public Tempo getTempo() {
         return tempo;
-    }
-
-    public Tempo getTempoAt(int lineIndex, int noteIndex) {
-        return tempoResolver.getTempoAt(lineIndex, noteIndex);
-    }
-
-    public BeatUnit beatUnitAt(int lineIndex, int elementIndex) {
-        return tempoResolver.beatUnitAt(lineIndex, elementIndex);
     }
 
     public SongMetadata getMetadata() {
@@ -406,10 +394,6 @@ public final class Song implements Disposable {
 
     public Attribution getAttributionElement() {
         return attributionElement;
-    }
-
-    public SongTempoMark getTempoMarkElement() {
-        return tempoMarkElement;
     }
 
     public String getNumber() {

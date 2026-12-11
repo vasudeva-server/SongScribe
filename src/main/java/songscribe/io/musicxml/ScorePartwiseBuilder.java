@@ -41,10 +41,6 @@ import org.audiveris.proxymusic.TiedType;
 import org.audiveris.proxymusic.WavyLine;
 import org.jspecify.annotations.Nullable;
 
-// The Song-model span types, not their ProxyMusic namesakes. org.audiveris.proxymusic
-// declares Beam, Tie and Tuplet too; none of those is named here, so the simple names belong
-// to the document model and every ProxyMusic node of those types is created through the
-// ObjectFactory and held in a var.
 import songscribe.dom.Beam;
 import songscribe.dom.BeamLevel;
 import songscribe.dom.Hairpin;
@@ -52,12 +48,18 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.TempoMap;
 import songscribe.dom.Tie;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineLayoutProvider;
+
+// The Song-model span types, not their ProxyMusic namesakes. org.audiveris.proxymusic
+// declares Beam, Tie and Tuplet too; none of those is named here, so the simple names belong
+// to the document model and every ProxyMusic node of those types is created through the
+// ObjectFactory and held in a var.
 
 /**
  * Builds the whole {@link ScorePartwise} graph for a {@link Song}: the header, the single
@@ -85,7 +87,7 @@ final class ScorePartwiseBuilder {
 
         // Must be an IdentityHashMap; see BuildIndex.
         var index = new BuildIndex(new IdentityHashMap<>());
-        var context = new BuildContext(song, fonts, factory, layoutProvider, index);
+        var context = new BuildContext(song, fonts, factory, layoutProvider, index, TempoMap.of(song));
 
         var scorePartwise = factory.createScorePartwise();
         scorePartwise.setVersion(MusicXmlTags.VERSION_VALUE);

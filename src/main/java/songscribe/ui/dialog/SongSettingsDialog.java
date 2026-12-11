@@ -48,6 +48,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public static final String SUBTITLE_PREVIEW = "subtitle-preview";
     public static final String TITLE_FONT_LABEL = "title-font-label";
     public static final String TAKE_BUTTON = "take-button";
+    public static final String TEMPO_SPINNER = TempoSection.TEMPO_SPINNER;
     public static final String PLACE_FIELD = "place-field";
     public static final String MUSIC_YEAR_FIELD = "music-year-field";
     public static final String MUSIC_MONTH_COMBO = "music-month-combo";

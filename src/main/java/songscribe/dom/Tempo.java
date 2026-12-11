@@ -19,37 +19,30 @@
  */
 package songscribe.dom;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.midi.MidiSequenceBuilder;
 import songscribe.util.Copyable;
 
 /**
- * The tempo of a song, or of one tempo change within it: a beat unit, a speed in beats per
- * minute, and a marking saying what is drawn.
+ * The tempo of a song, or of one tempo change within it: a beat unit, a speed in beats of that
+ * unit per minute, and a marking saying what is drawn.
  *
  * <p>Immutable, compared by value. Every tempo draws something, by the shape of
  * {@link TempoMarking}.
  */
-public record Tempo(int visibleTempo, BeatUnit tempoType, TempoMarking marking)
+public record Tempo(BeatUnit beat, BeatsPerMinute beatsPerMinute, TempoMarking marking)
     implements Copyable<Tempo> {
 
-    public static final int DEFAULT_BPM = 120;
-    public static final BeatUnit DEFAULT_TYPE = BeatUnit.CROTCHET;
+    public static final BeatsPerMinute DEFAULT_BPM = new BeatsPerMinute(120);
+    public static final BeatUnit DEFAULT_BEAT = BeatUnit.CROTCHET;
     // The description is persisted to MusicXML and read back verbatim, so it is deliberately
     // not a localized string.
     public static final TempoMarking DEFAULT_MARKING = new TempoMarking.Metronome("Moderate");
 
     public Tempo() {
-        this(DEFAULT_BPM, DEFAULT_TYPE, DEFAULT_MARKING);
+        this(DEFAULT_BEAT, DEFAULT_BPM, DEFAULT_MARKING);
     }
 
-    /**
-     * @return the speed in MIDI terms, so playback runs at the written tempo whatever unit it
-     *         counts
-     */
-    public int realTempo() {
-        return ((visibleTempo * tempoType.ticks()) / MidiSequenceBuilder.PPQ);
+    public double quarterNotesPerMinute() {
+        return beatsPerMinute.value() * beat.ticks() / (double) BeatUnit.CROTCHET.ticks();
     }
 
     @Override
@@ -58,22 +51,10 @@ public record Tempo(int visibleTempo, BeatUnit tempoType, TempoMarking marking)
     }
 
     /**
-     * The beat is the tempo type alone: changing it revalidates the notation of the whole song,
-     * while the BPM and the marking do not.
-     *
-     * @param a {@code null} where there is no tempo
-     * @param b {@code null} where there is no tempo
-     * @return {@code false} when exactly one is null
+     * The beat alone: changing it revalidates the notation of the whole song, while the speed and
+     * the marking do not.
      */
-    public static boolean haveSameBeat(@Nullable Tempo a, @Nullable Tempo b) {
-        if (a == b) {
-            return true;
-        }
-
-        if (a == null || b == null) {
-            return false;
-        }
-
-        return a.tempoType == b.tempoType;
+    public static boolean haveSameBeat(Tempo a, Tempo b) {
+        return a.beat == b.beat;
     }
 }

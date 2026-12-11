@@ -20,16 +20,11 @@
 
 package songscribe.ui.component;
 
-import java.text.ParseException;
 import java.util.regex.Pattern;
-import javax.swing.JComponent;
-import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
-import javax.swing.text.DefaultFormatter;
-import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.Document;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.JTextComponent;
@@ -46,66 +41,18 @@ public final class InputUtils {
     /** Sentinel passed as {@code maxChars} to impose no length limit. */
     public static final int NO_MAX_CHARS = Integer.MAX_VALUE;
 
-    public enum NumericFormat {
-        INTEGER("\\d+"),
-        DECIMAL("[\\d\\.]+");
-
-        private final String regex;
-
-        NumericFormat(String regex) {
-            this.regex = regex;
-        }
-
-        String regex() {
-            return regex;
-        }
-    }
+    private static final String INTEGER_REGEX = "\\d+";
 
     private InputUtils() {}
 
-    public static void addInputFilter(JComponent component, String regex) {
-        addInputFilter(component, regex, NO_MAX_CHARS);
+    public static void addIntegerFilter(JTextComponent component, int maxChars) {
+        ((AbstractDocument) component.getDocument())
+            .setDocumentFilter(new CustomDocumentFilter(INTEGER_REGEX, maxChars));
     }
 
-    public static void addInputFilter(
-        JComponent component,
-        String regex,
-        int maxChars
-    ) {
-        if (component instanceof JSpinner spinner) {
-            var editor = spinner.getEditor();
-            var textField = ((JSpinner.DefaultEditor) editor).getTextField();
-            var formatter = new RegexFormatter(regex);
-            textField.setFormatterFactory(
-                new DefaultFormatterFactory(formatter)
-            );
-            return;
-        }
-
-        var document = documentOf(component);
-
-        if (document != null) {
-            document.setDocumentFilter(new CustomDocumentFilter(regex, maxChars));
-        }
-    }
-
-    public static void addNumericFilter(JComponent component) {
-        addNumericFilter(component, NumericFormat.INTEGER);
-    }
-
-    public static void addNumericFilter(
-        JComponent component,
-        NumericFormat format
-    ) {
-        addNumericFilter(component, format, NO_MAX_CHARS);
-    }
-
-    public static void addNumericFilter(
-        JComponent component,
-        NumericFormat format,
-        int maxChars
-    ) {
-        addInputFilter(component, format.regex(), maxChars);
+    /** Refuses an edit whose inserted text is not all digits. */
+    static DocumentFilter integerFilter() {
+        return new CustomDocumentFilter(INTEGER_REGEX, NO_MAX_CHARS);
     }
 
     public static void addDecimalFilter(JTextField field) {
@@ -122,17 +69,6 @@ public final class InputUtils {
      */
     public static void addMaxLinesFilter(JTextComponent field, int maxLines) {
         ((AbstractDocument) field.getDocument()).setDocumentFilter(new MaxLinesDocumentFilter(maxLines));
-    }
-
-    /**
-     * @return {@code null} when {@code component} holds no text of its own, as a spinner
-     */
-    private static @Nullable AbstractDocument documentOf(JComponent component) {
-        if (component instanceof JTextComponent textComponent) {
-            return (AbstractDocument) textComponent.getDocument();
-        }
-
-        return null;
     }
 
     /**
@@ -196,25 +132,6 @@ public final class InputUtils {
 
         protected final void accept(FilterBypass fb, ProposedEdit edit) throws BadLocationException {
             super.replace(fb, edit.offset(), edit.length(), edit.text(), edit.attrs());
-        }
-    }
-
-    public static class RegexFormatter extends DefaultFormatter {
-
-        private final Pattern pattern;
-
-        public RegexFormatter(String regex) {
-            pattern = Pattern.compile(regex);
-            setAllowsInvalid(false);
-        }
-
-        @Override
-        public Object stringToValue(String string) throws ParseException {
-            if (pattern.matcher(string).matches()) {
-                return super.stringToValue(string);
-            }
-
-            throw new ParseException("Input does not match the pattern", 0);
         }
     }
 

@@ -32,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.Song;
@@ -45,7 +46,6 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
-import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.renderer.LineInvariants;
 import songscribe.ui.selection.ElementSelection;
 
@@ -503,7 +503,7 @@ public final class PlaybackController {
         var lineIndex = song.getLines().indexOf(selection.line());
 
         return new MidiSequenceBuilder(song, getPlaybackSettings())
-            .buildFromNoteToEnd(lineIndex, selection.range().begin());
+            .buildFromNoteToEnd(new ElementLocation(lineIndex, selection.range().begin()));
     }
 
     private static void setSequenceToPlayFromSelection(

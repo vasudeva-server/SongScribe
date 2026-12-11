@@ -17,11 +17,28 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.midi;
-
-import songscribe.dom.Tempo;
+package songscribe.dom;
 
 /**
- * The ending tick position and tempo after adding a line (or range) to a MIDI track.
+ * The speed a tempo states, in beats of its own unit per minute.
+ *
+ * <p>{@value #MIN} to {@value #MAX} is the range of a tempo, not a limit of a control: no tempo
+ * outside it exists.
  */
-public record TrackPosition(int ticks, Tempo tempo) {}
+public record BeatsPerMinute(int value) {
+
+    public static final int MIN = 24;
+    public static final int MAX = 240;
+
+    public BeatsPerMinute {
+        if (!isInRange(value)) {
+            throw new IllegalArgumentException(
+                "Beats per minute " + value + " is outside " + MIN + " to " + MAX
+            );
+        }
+    }
+
+    public static boolean isInRange(int value) {
+        return value >= MIN && value <= MAX;
+    }
+}

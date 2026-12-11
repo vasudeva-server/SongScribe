@@ -28,14 +28,12 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JSpinner;
-import javax.swing.SpinnerModel;
-import javax.swing.SpinnerNumberModel;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.Property;
 import songscribe.dom.BeatUnit;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 import songscribe.ui.FlatLafKey;
@@ -43,7 +41,8 @@ import songscribe.ui.FlatLafProps;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Widgets;
 import songscribe.ui.component.DurationListCellRenderer;
-import songscribe.ui.component.InputUtils;
+import songscribe.ui.component.NumericRange;
+import songscribe.ui.component.NumericSpinner;
 
 /**
  * A reusable panel containing the standard tempo controls:
@@ -54,8 +53,8 @@ import songscribe.ui.component.InputUtils;
  * note types and the checkbox label are the same for every caller, so the panel holds both.
  *
  * <p>The note-type combo and the BPM spinner stay enabled while the checkbox is selected.
- * {@link Tempo#tempoType()} is the beat that beams group against and that tuplets are measured
- * in, and {@link Tempo#realTempo()} drives MIDI playback. Neither depends on the metronome mark
+ * {@link Tempo#beat()} is the beat that beams group against and that tuplets are measured
+ * in, and {@link Tempo#quarterNotesPerMinute()} drives MIDI playback. Neither depends on the metronome mark
  * being drawn.
  *
  * <p><strong>The description combo and the checkbox cannot both say "nothing".</strong> A checked
@@ -67,18 +66,18 @@ import songscribe.ui.component.InputUtils;
 class TempoSection extends JPanel {
 
     static final String TEMPO_TYPE_COMBO = "tempo-type-combo";
-
-    private static final int BPM_MIN = 40;
-    private static final int BPM_MAX = 220;
+    static final String TEMPO_SPINNER = "tempo-spinner";
 
     private final JComboBox<BeatUnit> tempoTypeCombo;
-    private final SpinnerModel tempoSpinnerModel =
-        new SpinnerNumberModel(Tempo.DEFAULT_BPM, BPM_MIN, BPM_MAX, 1);
+    private final NumericSpinner tempoSpinner = new NumericSpinner(
+        new NumericRange(BeatsPerMinute.MIN, BeatsPerMinute.MAX, NumericRange.Blank.REJECTED),
+        Tempo.DEFAULT_BPM.value()
+    );
     private final OtherValueComboBox tempoDescriptionCombo;
     private final JCheckBox showOnlyDescriptionCheckBox;
 
-    private final Property<BeatUnit> tempoType;
-    private final Property<Number> visibleTempo;
+    private final Property<BeatUnit> beat;
+    private final Property<Number> beatsPerMinute;
     private final Property<String> tempoDescription;
     private final Property<Boolean> showOnlyDescription;
 
@@ -92,6 +91,7 @@ class TempoSection extends JPanel {
     TempoSection(Bindings bindings, List<String> fileNames) {
         tempoTypeCombo = DurationListCellRenderer.createCombo(BeatUnit.values());
         tempoTypeCombo.setName(TEMPO_TYPE_COMBO);
+        tempoSpinner.setName(TEMPO_SPINNER);
 
         showOnlyDescriptionCheckBox = new JCheckBox(
             Strings.get(Strings.DIALOG_TEMPO_SHOW_ONLY_DESCRIPTION)
@@ -106,13 +106,10 @@ class TempoSection extends JPanel {
             fileNames
         );
 
-        tempoType = Controls.item(tempoTypeCombo);
-        visibleTempo = Controls.number(tempoSpinnerModel);
+        beat = Controls.item(tempoTypeCombo);
+        beatsPerMinute = Controls.number(tempoSpinner.getModel());
         tempoDescription = Controls.item(tempoDescriptionCombo);
         showOnlyDescription = Controls.selected(showOnlyDescriptionCheckBox);
-
-        var spinner = new JSpinner(tempoSpinnerModel);
-        InputUtils.addNumericFilter(spinner);
 
         setLayout(new GridBagLayout());
         setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -128,7 +125,7 @@ class TempoSection extends JPanel {
         add(new JLabel("="), gbc);
 
         gbc.gridx += 1;
-        add(spinner, gbc);
+        add(tempoSpinner, gbc);
 
         gbc.gridx += 1;
         add(tempoDescriptionCombo, gbc);
@@ -169,8 +166,8 @@ class TempoSection extends JPanel {
     void setTempo(Tempo tempo) {
         var marking = tempo.marking();
 
-        tempoType.set(tempo.tempoType());
-        visibleTempo.set(tempo.visibleTempo());
+        beat.set(tempo.beat());
+        beatsPerMinute.set(tempo.beatsPerMinute().value());
         tempoDescription.set(marking.description());
         showOnlyDescription.set(marking instanceof TempoMarking.TextOnly);
     }
@@ -189,6 +186,6 @@ class TempoSection extends JPanel {
             ? new TempoMarking.TextOnly(description)
             : (TempoMarking) new TempoMarking.Metronome(description);
 
-        return new Tempo(visibleTempo.get().intValue(), tempoType.get(), marking);
+        return new Tempo(beat.get(), new BeatsPerMinute(beatsPerMinute.get().intValue()), marking);
     }
 }

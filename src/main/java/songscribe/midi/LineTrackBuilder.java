@@ -29,12 +29,12 @@ import javax.sound.midi.Track;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ArticulationType;
-import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
-import songscribe.dom.Tempo;
+import songscribe.dom.TempoMap;
 import songscribe.error.RuntimeError;
 import songscribe.ui.playback.MidiMetaMessageTypes;
 import songscribe.ui.playback.PlaybackController;
@@ -45,9 +45,14 @@ public class LineTrackBuilder {
     private static final int PERCENT = 100;
 
     private final Line line;
+    private final TempoMap tempoMap;
 
-    public LineTrackBuilder(Line line) {
+    /**
+     * {@code tempoMap} is built from the song that holds {@code line}, as it is now.
+     */
+    public LineTrackBuilder(Line line, TempoMap tempoMap) {
         this.line = line;
+        this.tempoMap = tempoMap;
     }
 
     /**
@@ -79,88 +84,82 @@ public class LineTrackBuilder {
         Track track,
         int lineIndex,
         int startTicks,
-        Tempo initialTempo,
         PlaybackSettings settings
     ) throws InvalidMidiDataException {
-        addToTrack(track, lineIndex, startTicks, initialTempo, settings,
+        addToTrack(track, lineIndex, startTicks, settings,
             0, line.effectiveElementCount() - 1, (VelocityMap) null);
     }
 
-    public TrackPosition addToTrack(
+    public int addToTrack(
         Track track,
         int lineIndex,
         int startTicks,
-        Tempo initialTempo,
         PlaybackSettings settings,
         @Nullable VelocityMap velocityMap
     ) throws InvalidMidiDataException {
-        return addToTrack(track, lineIndex, startTicks, initialTempo, settings,
+        return addToTrack(track, lineIndex, startTicks, settings,
             0, line.effectiveElementCount() - 1, velocityMap);
     }
 
     @SuppressWarnings("UnusedReturnValue")
-    public TrackPosition addToTrack(
+    public int addToTrack(
         Track track,
         int lineIndex,
         int startTicks,
-        Tempo initialTempo,
         PlaybackSettings settings,
         int startElement,
         int endElement
     ) throws InvalidMidiDataException {
-        return addToTrack(track, lineIndex, startTicks, initialTempo, settings,
+        return addToTrack(track, lineIndex, startTicks, settings,
             startElement, endElement, (VelocityMap) null);
     }
 
-    public TrackPosition addToTrack(
+    public int addToTrack(
         Track track,
         int lineIndex,
         int startTicks,
-        Tempo initialTempo,
         PlaybackSettings settings,
         int startElement,
         int endElement,
         @Nullable VelocityMap velocityMap
     ) throws InvalidMidiDataException {
         var slideHelper = new SlideMidiHelper();
-        var result = addToTrack(
-            track, lineIndex, startTicks, initialTempo, settings,
+        var endTicks = addToTrack(
+            track, lineIndex, startTicks, settings,
             startElement, endElement, slideHelper, velocityMap
         );
 
         // Flush pending pitch bend/expression resets so the state
         // is clean when the sequence loops or the next line starts.
-        slideHelper.createPendingResets(track, result.ticks(), 0);
+        slideHelper.createPendingResets(track, endTicks, 0);
 
-        return result;
+        return endTicks;
     }
 
     /**
      * The caller is responsible for flushing pending resets when done.
      */
     @SuppressWarnings("UnusedReturnValue")
-    public TrackPosition addToTrack(
+    public int addToTrack(
         Track track,
         int lineIndex,
         int startTicks,
-        Tempo initialTempo,
         PlaybackSettings settings,
         int startElement,
         int endElement,
         SlideMidiHelper slideHelper
     ) throws InvalidMidiDataException {
-        return addToTrack(track, lineIndex, startTicks, initialTempo, settings,
+        return addToTrack(track, lineIndex, startTicks, settings,
             startElement, endElement, slideHelper, null);
     }
 
     /**
      * The caller is responsible for flushing pending resets when done.
      */
-    public TrackPosition addToTrack(
+    public int addToTrack(
         Track track,
         int lineIndex,
         int startTicks,
-        Tempo initialTempo,
         PlaybackSettings settings,
         int startElement,
         int endElement,
@@ -168,7 +167,6 @@ public class LineTrackBuilder {
         @Nullable VelocityMap velocityMap
     ) throws InvalidMidiDataException {
         var ticks = startTicks;
-        var currentTempo = initialTempo;
 
         var actualEnd = Math.min(endElement, line.elementCount() - 1);
 
@@ -190,11 +188,10 @@ public class LineTrackBuilder {
                     track, ticks, ((KeyChangeElement) element).getKey());
             }
 
-            var tempoAttachment = element.findAttachment(AttachmentKind.TEMPO_CHANGE);
+            var location = new ElementLocation(lineIndex, i);
 
-            if (tempoAttachment != null) {
-                currentTempo = tempoAttachment.getTempo();
-                MidiEventFactory.addTempoEvent(track, ticks, currentTempo, settings.tempoChangePercent());
+            if (tempoMap.speedChangesAt(location)) {
+                addSpeedEvent(track, ticks, location, settings);
             }
 
             addColorizeMetaMessage(track, lineIndex, i, ticks);
@@ -203,7 +200,21 @@ public class LineTrackBuilder {
                 slideHelper, velocityMap);
         }
 
-        return new TrackPosition(ticks, currentTempo);
+        return ticks;
+    }
+
+    /**
+     * Sends the speed in force at {@code location}, scaled by
+     * {@link PlaybackSettings#tempoChangePercent()}.
+     */
+    void addSpeedEvent(
+        Track track,
+        int ticks,
+        ElementLocation location,
+        PlaybackSettings settings
+    ) throws InvalidMidiDataException {
+        MidiEventFactory.addTempoEvent(
+            track, ticks, tempoMap.quarterNotesPerMinuteAt(location), settings.tempoChangePercent());
     }
 
     private void addColorizeMetaMessage(

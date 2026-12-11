@@ -36,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.Hairpin;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
@@ -63,7 +64,7 @@ final class DirectionBuilder {
      * per-minute, so the visible tempo survives.
      */
     static Direction buildTempoDirection(BuildContext context, Tempo tempo) {
-        var beatUnit = BeatUnitMapping.entryFor(tempo.tempoType());
+        var beatUnit = BeatUnitMapping.entryFor(tempo.beat());
         var factory = context.factory();
         var direction = factory.createDirection();
         direction.getDirectionType().add(buildMetronomeDirectionType(factory, tempo, beatUnit));
@@ -77,7 +78,7 @@ final class DirectionBuilder {
         // <sound tempo> is write-forward only; the reader recovers the visible tempo from
         // <metronome>/<per-minute> and ignores this playback value.
         var sound = factory.createSound();
-        sound.setTempo(BigDecimal.valueOf(tempo.realTempo()));
+        sound.setTempo(BigDecimal.valueOf(tempo.quarterNotesPerMinute()));
         direction.setSound(sound);
 
         return direction;
@@ -108,7 +109,7 @@ final class DirectionBuilder {
         addDots(factory, metronome.getBeatUnitDot(), beatUnit.dotCount());
 
         var perMinute = factory.createPerMinute();
-        perMinute.setValue(Integer.toString(tempo.visibleTempo()));
+        perMinute.setValue(Integer.toString(tempo.beatsPerMinute().value()));
         metronome.setPerMinute(perMinute);
 
         var directionType = factory.createDirectionType();
@@ -128,17 +129,23 @@ final class DirectionBuilder {
     }
 
     /**
-     * Returns {@code null} when the element carries no beat change.
+     * Returns {@code null} when the element carries no beat change. The direction states the speed
+     * in force at {@code location}, which is the element's own place in the song.
      */
     static @Nullable Direction buildElementMetricModulationDirection(
-            BuildContext context, StaffElement element) {
+            BuildContext context, StaffElement element, ElementLocation location) {
         var beatChangeAttachment = element.findAttachment(AttachmentKind.BEAT_CHANGE);
 
         if (beatChangeAttachment == null) {
             return null;
         }
 
-        return buildMetricModulationDirection(context, beatChangeAttachment.getBeatChange());
+        var direction = buildMetricModulationDirection(context, beatChangeAttachment.getBeatChange());
+        var sound = context.factory().createSound();
+        sound.setTempo(BigDecimal.valueOf(context.tempoMap().quarterNotesPerMinuteAt(location)));
+        direction.setSound(sound);
+
+        return direction;
     }
 
     /**

@@ -19,13 +19,6 @@
  */
 package songscribe.ui.component;
 
-import javax.swing.InputVerifier;
-import javax.swing.JComponent;
-
-import songscribe.Strings;
-import songscribe.ui.LocalizedMessage;
-import songscribe.ui.OptionDialogs;
-
 /**
  * A text field that accepts digits and refuses to yield focus while what it holds is
  * outside a {@link NumericRange}.
@@ -38,9 +31,8 @@ public class NumericTextField extends MyJTextField {
     private final NumericRange range;
 
     /**
-     * While the value is unacceptable the field refuses to yield focus, so a button that
-     * triggers it — OK, say — will not fire. {@link songscribe.ui.dialog.StandardDialog} already
-     * exempts Cancel and Remove; a dismissing button outside that family must exempt itself.
+     * While the value is unacceptable the field refuses to yield focus, as
+     * {@link NumericRangeVerifier} states.
      */
     public NumericTextField(int columns, NumericRange range) {
         this(columns, range, InputUtils.NO_MAX_CHARS);
@@ -48,9 +40,9 @@ public class NumericTextField extends MyJTextField {
 
     public NumericTextField(int columns, NumericRange range, int maxChars) {
         super(columns);
-        InputUtils.addNumericFilter(this, InputUtils.NumericFormat.INTEGER, maxChars);
+        InputUtils.addIntegerFilter(this, maxChars);
         this.range = range;
-        setInputVerifier(new RangeVerifier());
+        NumericRangeVerifier.install(this, range);
     }
 
     /**
@@ -67,28 +59,5 @@ public class NumericTextField extends MyJTextField {
      */
     public boolean isValidValue(String text) {
         return range.containsValue(text);
-    }
-
-    private class RangeVerifier extends InputVerifier {
-
-        @Override
-        public boolean verify(JComponent input) {
-            return range.acceptsInput(getText());
-        }
-
-        @Override
-        public boolean shouldYieldFocus(JComponent source, JComponent target) {
-            if (verify(source)) {
-                return true;
-            }
-
-            // Returning false keeps focus on the field; show the reason first.
-            OptionDialogs.showWarningMessage(
-                NumericTextField.this,
-                Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE,
-                LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, range.min(), range.max())
-            );
-            return false;
-        }
     }
 }

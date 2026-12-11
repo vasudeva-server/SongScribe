@@ -75,8 +75,8 @@ class MusicXmlTempoReadTest extends UnitTest {
         assertThat(tempo.marking()).isEqualTo(new TempoMarking.Metronome(""));
 
         // The repair touches the marking and nothing else, so the beat and the BPM survive it.
-        assertThat(tempo.visibleTempo()).isEqualTo(BPM);
-        assertThat(tempo.tempoType()).isEqualTo(BeatUnit.CROTCHET);
+        assertThat(tempo.beatsPerMinute().value()).isEqualTo(BPM);
+        assertThat(tempo.beat()).isEqualTo(BeatUnit.CROTCHET);
     }
 
     @Test

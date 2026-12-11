@@ -588,12 +588,18 @@ public final class ScoreViewController {
 
     /**
      * {@link MetadataField#TEMPO} covers both the beat and its display, so the recorded values
-     * decide. The casts hold because {@link MetadataChange}'s constructor validates every value
-     * against {@link MetadataField#getExpectedType()}.
+     * decide. A tempo change always records a {@link Tempo} on both sides.
      */
     private static boolean redefinesBeat(MetadataChange change) {
-        return change.field() == MetadataField.TEMPO
-            && !Tempo.haveSameBeat((Tempo) change.oldValue(), (Tempo) change.newValue());
+        if (change.field() != MetadataField.TEMPO) {
+            return false;
+        }
+
+        if (change.oldValue() instanceof Tempo oldTempo && change.newValue() instanceof Tempo newTempo) {
+            return !Tempo.haveSameBeat(oldTempo, newTempo);
+        }
+
+        throw new IllegalStateException("A tempo change must record a Tempo on both sides: " + change);
     }
 
     /**

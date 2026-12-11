@@ -22,8 +22,6 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
-import songscribe.dom.SongTempoMark;
-import songscribe.layout.LayoutResult;
 
 /**
  * Draws the song's tempo at the right edge of the first line's staff header. The mark is inert:
@@ -31,7 +29,7 @@ import songscribe.layout.LayoutResult;
  * paints in {@link RenderingUtils#ELEMENT_COLOR}. It draws through the same
  * {@link MetronomeRenderer#drawContent} core as every per-note tempo change.
  */
-public final class SongTempoMarkRenderer implements ElementRenderer<SongTempoMark> {
+public final class SongTempoMarkRenderer {
 
     private static final SongTempoMarkRenderer INSTANCE = new SongTempoMarkRenderer();
 
@@ -42,17 +40,9 @@ public final class SongTempoMarkRenderer implements ElementRenderer<SongTempoMar
         return INSTANCE;
     }
 
-    @Override
-    public void render(
-        LineInvariants invariants,
-        ElementFrame frame,
-        SongTempoMark element,
-        Graphics2D g2
-    ) {
-        var typeset = invariants.getLayoutResult().decorationLayouts().getTypeset(element);
+    public void render(LineInvariants invariants, Graphics2D g2) {
+        var typeset = invariants.getLayoutResult().decorationLayouts().songTempoMark();
 
-        // No layout means the mark was never stacked: a line other than the first, or a song whose
-        // tempo mark is not stacked.
         if (typeset == null) {
             return;
         }

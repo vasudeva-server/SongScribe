@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.BeatUnit;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 
@@ -64,8 +65,8 @@ public final class TempoIO {
         // Every value the file states separately, held until the closing tag. A tempo is built
         // from all of them at once, and no tag is guaranteed to arrive, so each starts at the
         // default a tempo has when nothing states one.
-        private int visibleTempo = Tempo.DEFAULT_BPM;
-        private BeatUnit tempoType = Tempo.DEFAULT_TYPE;
+        private int beatsPerMinute = Tempo.DEFAULT_BPM.value();
+        private BeatUnit beat = Tempo.DEFAULT_BEAT;
         private String description = "";
         private boolean hideMetronome = false;
 
@@ -82,8 +83,8 @@ public final class TempoIO {
         private void startElement(String qName, String tempoTag) {
             if (qName.equals(tempoTag)) {
                 inTempo = true;
-                visibleTempo = Tempo.DEFAULT_BPM;
-                tempoType = Tempo.DEFAULT_TYPE;
+                beatsPerMinute = Tempo.DEFAULT_BPM.value();
+                beat = Tempo.DEFAULT_BEAT;
                 description = "";
                 hideMetronome = false;
                 leaf.reset();
@@ -108,6 +109,20 @@ public final class TempoIO {
             return duration;
         }
 
+        private static int parseBeatsPerMinute(String str) throws SAXException {
+            try {
+                var value = Integer.parseInt(str);
+
+                if (BeatsPerMinute.isInRange(value)) {
+                    return value;
+                }
+            } catch (NumberFormatException e) {
+                // Falls through to the same refusal as an out-of-range value.
+            }
+
+            throw DocumentValidation.corrupt(LOG, "Corrupt document: invalid tempo speed: '{}'", str);
+        }
+
         /**
          * @return {@code null} when no tempo element was opened
          */
@@ -124,7 +139,7 @@ public final class TempoIO {
             }
 
             inTempo = false;
-            return new Tempo(visibleTempo, tempoType, read.marking());
+            return new Tempo(beat, new BeatsPerMinute(beatsPerMinute), read.marking());
         }
 
         @Nullable
@@ -157,8 +172,8 @@ public final class TempoIO {
             leaf.close(qName, (tag, str) -> {
                 switch (tag) {
                     case XML_POS -> pos10 = Integer.parseInt(str);
-                    case XML_VISIBLE_TEMPO -> visibleTempo = Integer.parseInt(str);
-                    case XML_TEMPO_TYPE -> tempoType = resolveTempoDuration(str);
+                    case XML_VISIBLE_TEMPO -> beatsPerMinute = parseBeatsPerMinute(str);
+                    case XML_TEMPO_TYPE -> beat = resolveTempoDuration(str);
                     case XML_TEMPO_DESCRIPTION -> description = str;
                     case XML_DONT_SHOW_TEMPO -> hideMetronome = true;
                     default -> { }

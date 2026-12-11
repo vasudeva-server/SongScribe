@@ -114,8 +114,8 @@ public class SystemStacker {
             TEMPO_MARGIN_SS,
             StackingUtils.TOP_STAFF_LINE_POSITION);
 
-        builder.decorationLayouts().putTypeset(
-            song.getTempoMarkElement(), LayoutResult.DecorationLayout.Typeset.of(placed, content));
+        builder.decorationLayouts().putSongTempoMark(
+            LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
     /**

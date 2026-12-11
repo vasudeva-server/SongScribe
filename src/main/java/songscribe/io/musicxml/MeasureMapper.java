@@ -48,6 +48,7 @@ import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
 import songscribe.dom.ElementType;
@@ -866,6 +867,11 @@ final class MeasureMapper {
         }
 
         var visibleTempo = MusicXmlUnits.parseIntOrThrow(MusicXmlTags.PER_MINUTE, perMinuteValue);
+
+        if (!BeatsPerMinute.isInRange(visibleTempo)) {
+            throw DocumentValidation.corrupt(LOG, "Corrupt document: invalid <per-minute>: {}", visibleTempo);
+        }
+
         // print-object="no" hides the mark; the default is shown.
         var hideMetronome = metronome.getPrintObject() == YesNo.NO;
         var read = TempoMarking.fromFile(description == null ? "" : description, hideMetronome);
@@ -874,7 +880,7 @@ final class MeasureMapper {
             LOG.warn("Showing a hidden <metronome> that carries no <words> description");
         }
 
-        return new Tempo(visibleTempo, duration, read.marking());
+        return new Tempo(duration, new BeatsPerMinute(visibleTempo), read.marking());
     }
 
     /**

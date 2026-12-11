@@ -787,7 +787,7 @@ public class PreferencesDialog extends BaseDialog {
                     0
                 );
                 track.add(new MidiEvent(programChange, 0));
-                MidiEventFactory.addTempoEvent(track, 0, SCALE_TEMPO_BPM);
+                MidiEventFactory.addTempoEvent(track, 0, SCALE_TEMPO_BPM, MidiEventFactory.PERCENT);
 
                 var ticks = 0;
 

@@ -28,6 +28,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadataFactory;
@@ -140,7 +141,10 @@ class SongSettingsControllerTest extends UnitTest {
         var metadataBefore = song.getMetadata();
         var tempoBefore = song.getTempo();
         var otherTempo = new Tempo(
-            tempoBefore.visibleTempo() + TEMPO_STEP, tempoBefore.tempoType(), tempoBefore.marking());
+            tempoBefore.beat(),
+            new BeatsPerMinute(tempoBefore.beatsPerMinute().value() + TEMPO_STEP),
+            tempoBefore.marking()
+        );
 
         try (var undo = new SongUndo(song)) {
             controller.ops().commit().accept(new SongSettingsOutput(

@@ -51,11 +51,13 @@ public final class DecorationLayouts {
     private final Map<Ending, Volta> endings;
     private final Map<LineElement, Typeset<?>> typesets;
     private final Map<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>> layoutsByExactType;
+    private final @Nullable Typeset<?> songTempoMark;
 
     private DecorationLayouts(Builder builder) {
         tuplets = Map.copyOf(builder.tuplets);
         endings = Map.copyOf(builder.endings);
         typesets = Map.copyOf(builder.typesets);
+        songTempoMark = builder.songTempoMark;
         layouts = Map.copyOf(builder.allLayouts());
 
         var byExactType = new HashMap<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>>();
@@ -112,9 +114,14 @@ public final class DecorationLayouts {
         return endings;
     }
 
+    /** {@code null} on every line that draws no song tempo mark. */
+    public @Nullable Typeset<?> songTempoMark() {
+        return songTempoMark;
+    }
+
     /**
-     * @return {@code null} when {@code element} was not stacked on this line — the song's tempo
-     *     mark and the attribution on any line but the first
+     * @return {@code null} when {@code element} was not stacked on this line — the attribution on
+     *     any line but the first
      */
     public @Nullable Typeset<?> getTypeset(LineElement element) {
         return typesets.get(element);
@@ -157,6 +164,7 @@ public final class DecorationLayouts {
         private final Map<LineElement, Typeset<?>> typesets = new HashMap<>();
         private final Map<Tuplet, Sloped> tuplets = new HashMap<>();
         private final Map<Ending, Volta> endings = new HashMap<>();
+        private @Nullable Typeset<?> songTempoMark = null;
 
         public void putPlain(LineElement element, Plain layout) {
             plains.put(element, layout);
@@ -164,6 +172,11 @@ public final class DecorationLayouts {
 
         public void putTypeset(LineElement element, Typeset<?> layout) {
             typesets.put(element, layout);
+        }
+
+        /** The slot is outside the table {@link #applyUserOffsets} shifts. */
+        public void putSongTempoMark(Typeset<?> layout) {
+            songTempoMark = layout;
         }
 
         public void putTuplet(Tuplet tuplet, Sloped layout) {

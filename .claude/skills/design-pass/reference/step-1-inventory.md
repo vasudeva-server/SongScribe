@@ -31,6 +31,21 @@ exploration and refactoring."*
 
 Write the inventory into `plans/design-pass-<pass>/findings-1-2.md` as *What it
 found*. It is facts only — a type that fails to carry an invariant is named
-here and argued in step 2. **Snapshot**, and go straight on to step 2; the gate
-for both steps is at the end of step 2, since the inventory alone is not a
-decision anyone can review.
+here and argued in step 2.
+
+**Then pass the inventory through the advisor**, always, and whether step 1 was
+delegated or not. The main session calls it once the inventory is written and
+before the snapshot. Step 2's agent and the review argue from the inventory
+alone, so a wrong fact in it — a line number, a caller that was missed, a "nothing
+reads this" that something contradicts — becomes a wrong design item that nobody
+checks against the code again. Ask the advisor to test every claim against the
+code: each file and line, each list of producers and consumers, and each claim
+that something is never written, read or reached. Correct every claim it shows
+wrong in the inventory itself, with file and line, and add every fact it shows
+missing. Where you have primary evidence that contradicts the advisor, keep the
+claim and call the advisor once more with that evidence. When the advisor is not
+available, say so to the user and stop; do not start step 2 on an unreviewed
+inventory.
+
+**Snapshot**, and go straight on to step 2; the gate for both steps is at the
+end of step 2, since the inventory alone is not a decision anyone can review.

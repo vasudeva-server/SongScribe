@@ -40,6 +40,7 @@ import org.audiveris.proxymusic.StartStopDiscontinue;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
 import songscribe.dom.Key;
@@ -387,7 +388,8 @@ final class MeasureBuilder {
         var annotation = DirectionBuilder.buildElementAnnotationDirection(context, element);
 
         addIfPresent(items, DirectionBuilder.buildElementTempoDirection(context, element));
-        addIfPresent(items, DirectionBuilder.buildElementMetricModulationDirection(context, element));
+        addIfPresent(items, DirectionBuilder.buildElementMetricModulationDirection(
+            context, element, new ElementLocation(line.index(), elementIndex)));
         addIfPresent(items, annotation);
 
         LyricBuilder.addLyrics(context, element, pmNote, syllabics);

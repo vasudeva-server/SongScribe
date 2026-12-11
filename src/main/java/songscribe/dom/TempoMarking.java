@@ -24,7 +24,8 @@ package songscribe.dom;
  *
  * <p>The pair that draws nothing at all is not a shape, so nothing has to ask whether a tempo is
  * visible. {@link Metronome} always draws a glyph; {@link TextOnly} always draws text. A marking
- * is immutable and compared by value.
+ * is immutable and compared by value, and its description never has leading or trailing
+ * whitespace.
  */
 public sealed interface TempoMarking {
 
@@ -36,7 +37,12 @@ public sealed interface TempoMarking {
     /**
      * @param description {@code ""} for none
      */
-    record Metronome(String description) implements TempoMarking {}
+    record Metronome(String description) implements TempoMarking {
+
+        public Metronome {
+            description = description.strip();
+        }
+    }
 
     /**
      * The speed and the beat unit still live on the {@link Tempo} and drive beaming and playback.
@@ -49,7 +55,9 @@ public sealed interface TempoMarking {
          *                                  the page and unreachable by a click
          */
         public TextOnly {
-            if (description.isBlank()) {
+            description = description.strip();
+
+            if (description.isEmpty()) {
                 throw new IllegalArgumentException("A text-only tempo marking needs text");
             }
         }
