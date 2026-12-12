@@ -159,7 +159,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         return Stream.of(
             new SpeedCase("a tempo change sets the speed of its note and the notes after it",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(note(A_POSITION));
                         line.append(marked(note(B_POSITION), new TempoChangeAttachment(SLOWER_TEMPO)));
                         line.append(note(C_POSITION));
@@ -170,7 +170,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
             new SpeedCase("a beat change scales the speed of its note and the notes after it",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(note(A_POSITION));
                         line.append(marked(note(B_POSITION), new BeatChangeAttachment(THREE_AGAINST_TWO)));
                         line.append(note(C_POSITION));
@@ -181,6 +181,17 @@ class MidiPlaybackSpeedTest extends UnitTest {
                     new Played("A", SONG_SPEED),
                     new Played("B", scaledByBeatChange),
                     new Played("C", scaledByBeatChange))),
+
+            new SpeedCase("a tempo change carries to the notes of the lines after it",
+                new SongFactory.LineBuilder[] {
+                    lineWithoutAccidentals(line -> {
+                        line.append(note(A_POSITION));
+                        line.append(marked(note(B_POSITION), new TempoChangeAttachment(SLOWER_TEMPO)));
+                    }),
+                    lineWithoutAccidentals(line -> line.append(note(C_POSITION)))
+                },
+                null, PLAIN_PLAYBACK,
+                List.of(new Played("A", SONG_SPEED), new Played("B", SLOWER_SPEED), new Played("C", SLOWER_SPEED))),
 
             new SpeedCase("a repeat jumping back plays the section's first note at the speed written there",
                 tempoChangeInRepeat(),
@@ -207,7 +218,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
     /** {@code |: A B :| C}, with a tempo change on B. */
     private static SongFactory.LineBuilder[] tempoChangeInRepeat() {
         return new SongFactory.LineBuilder[] {
-            firstLine(line -> {
+            lineWithoutAccidentals(line -> {
                 line.append(repeatLeft());
                 line.append(note(A_POSITION));
                 line.append(marked(note(B_POSITION), new TempoChangeAttachment(SLOWER_TEMPO)));
@@ -220,7 +231,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
     @Test
     void testPlaybackFromANoteSoundsItAtTheSpeedInForceAtItsLocation() throws Exception {
         var song = song(new SongFactory.LineBuilder[] {
-            firstLine(line -> {
+            lineWithoutAccidentals(line -> {
                 line.append(note(A_POSITION));
                 line.append(marked(note(B_POSITION), new TempoChangeAttachment(SLOWER_TEMPO)));
                 line.append(note(C_POSITION));
@@ -239,7 +250,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
     @EnumSource(PlaybackTempo.class)
     void testThePlaybackTempoScalesTheSpeed(PlaybackTempo playbackTempo) throws Exception {
         var song = song(new SongFactory.LineBuilder[] {
-            firstLine(line -> line.append(note(A_POSITION)))
+            lineWithoutAccidentals(line -> line.append(note(A_POSITION)))
         }, null);
         var settings = new PlaybackSettings(PIANO, playbackTempo, SHORT_NOTE_PERCENT, false);
 
@@ -279,7 +290,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         return Stream.of(
             new EndCase("three notes",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(note(A_POSITION));
                         line.append(note(B_POSITION));
                         line.append(note(C_POSITION));
@@ -328,7 +339,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         return note;
     }
 
-    private static SongFactory.LineBuilder firstLine(Consumer<LineDraft> populate) {
+    private static SongFactory.LineBuilder lineWithoutAccidentals(Consumer<LineDraft> populate) {
         return line -> {
             line.line().setKey(Key.NO_ACCIDENTALS);
             populate.accept(line);

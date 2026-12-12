@@ -11,8 +11,8 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 `src/main/java/songscribe/midi/PlaybackTempo.java`, also from step 3. Tests, all under
 `src/test/java/songscribe/`: `dom/BeatsPerMinuteTest.java`, `dom/QuarterNotesPerMinuteTest.java`,
 `dom/BeatChangeTest.java`, `dom/TempoMapTest.java`, `dom/SpeedRangeRuleTest.java` (fixture
-`dom/TempoSongs.java`), `io/MetronomePrintTest.java`, `midi/MidiPlaybackSpeedTest.java`, `midi/MidiEventFactoryTest.java` (helpers
-added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java` (trimmed),
+`dom/TempoSongs.java`), `io/MetronomePrintTest.java`, `midi/MidiPlaybackSpeedTest.java`,
+`midi/MidiEventFactoryTest.java` (helpers added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java` (trimmed),
 `io/musicxml/MusicXmlTempoReadTest.java`, `e2e/SpeedRangeTest.java`,
 `e2e/MetronomeCommandsTest.java`, `e2e/PreferencesDialogTest.java`.
 
@@ -23,7 +23,7 @@ added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java`
 | 3 Unrepresentable states and placement | ✅ | ✅ | [step-3-build.md](step-3-build.md) | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | `e2e` classes untouched, none run |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -72,6 +72,10 @@ None. The register held no carry-forward finding tagged for pass 11.
 - **→ Row 13.** `MetadataChange` holds untyped `@Nullable Object` values
   (`message/mutation/MetadataChange.java:24`), so `ScoreViewController.redefinesBeat` casts them
   to `Tempo` (`ui/component/ScoreViewController.java:596`).
+- **→ Row 27.** `MidiSequenceBuilder` has no test for an unbalanced `:|` that plays as an ordinary
+  bar (`buildSequenceWithRepeats`, `sectionStart == null`, a promise its Javadoc states), nor for an
+  ending that closes a repeat or a first ending that starts before the line start
+  (`addLineSkippingFirstEndings` span branches). None touches speed or the end of the sequence.
 - **→ Row 27.** `dom` imports `midi` for `MidiSequenceBuilder.PPQ` (`NoteValue.java:28`). The
   tick resolution is a fact about note values, so `dom` owns it and `midi` reads it.
 
