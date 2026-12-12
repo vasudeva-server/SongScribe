@@ -169,7 +169,7 @@ public final class MusicEditOperations {
         var beginIndex = bounds.begin();
         var endIndex = bounds.end();
 
-        return line.getSong().withModificationResult(() -> {
+        return Boolean.TRUE.equals(line.getSong().withModificationResult(() -> {
             if (bounds.size() == 1) {
                 return toggleBoundaryTie(line, beginIndex);
             }
@@ -177,7 +177,7 @@ public final class MusicEditOperations {
             toggleTieBetween(line.noteAt(beginIndex), line.noteAt(endIndex));
 
             return true;
-        });
+        }));
     }
 
     /** The one statement of "if tied, remove, else add" behind every tie toggle. */

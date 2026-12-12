@@ -23,8 +23,11 @@ package songscribe.ui;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.awt.HeadlessException;
+import java.awt.KeyboardFocusManager;
+import java.awt.Window;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -48,6 +51,9 @@ import songscribe.util.UIUtils;
  * so passing literal text compiles and then fails to resolve. The two exceptions take
  * already-resolved text: the fatal error message, and the button labels of the multi-option
  * dialog.
+ *
+ * <p>A {@code null} parent stands for the active window, or for the application's frame when no
+ * window is active. Only when neither is on screen is a dialog centered on the screen.
  *
  * <p>A dismissed confirm window answers {@link Answer#CANCEL} where the dialog offered Cancel,
  * and {@link Answer#NO} otherwise.
@@ -214,6 +220,22 @@ public final class OptionDialogs {
         }
     }
 
+    private static @Nullable Window defaultParent() {
+        var active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+
+        if (active != null) {
+            return active;
+        }
+
+        for (var frame : Frame.getFrames()) {
+            if (frame.isShowing()) {
+                return frame;
+            }
+        }
+
+        return null;
+    }
+
     private static void showOptionPane(JOptionPane pane, @Nullable Component parent, String title) {
         // Pad the message labels BEFORE the dialog is created. createDialog packs the pane
         // exactly once, at whatever the labels then prefer, so padding here folds the clip
@@ -222,10 +244,11 @@ public final class OptionDialogs {
         // label the first time such a dialog is shown in the session.
         padMessageLabels(pane);
 
-        var dialog = pane.createDialog(parent, title);
+        var owner = parent != null ? parent : defaultParent();
+        var dialog = pane.createDialog(owner, title);
 
         UIUtils.addStandardDialogKeyBindings(dialog);
-        UIUtils.positionDialog(dialog, parent);
+        UIUtils.positionDialog(dialog, owner);
         dialog.setVisible(true);
         dialog.dispose();
     }

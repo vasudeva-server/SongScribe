@@ -67,8 +67,8 @@ public final class PasteModeManager implements InsertionPointMode.Client {
     }
 
     /**
-     * {@code LINE_FULL}, {@code DECLINED_BY_ALERT} and {@code EMPTY} decline the point: nothing
-     * was mutated, so the mode stays live. {@code INSERTED} completes the placement and retains
+     * A paste that the song refuses, {@code LINE_FULL}, {@code DECLINED_BY_ALERT} and
+     * {@code EMPTY} decline the point: the song is as it was, so the mode stays live. {@code INSERTED} completes the placement and retains
      * the clipboard. {@code CANCELLED} (the user chose Cancel on a confirm) completes it too:
      * declining is a decision about the paste, not about this insertion point.
      */
@@ -85,6 +85,7 @@ public final class PasteModeManager implements InsertionPointMode.Client {
                 () -> controller.tryInsertFragment(line, new StaffElementRun.InsertionTarget.AtIndex(index))));
 
         return switch (outcome) {
+            case null -> InsertionPointMode.Placement.DECLINED;
             case LINE_FULL, EMPTY, DECLINED_BY_ALERT -> InsertionPointMode.Placement.DECLINED;
             case INSERTED, CANCELLED -> InsertionPointMode.Placement.COMPLETED;
         };

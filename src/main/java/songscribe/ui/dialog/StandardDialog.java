@@ -30,6 +30,7 @@ import javax.swing.JPanel;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.EditOutcome;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.OptionDialogs;
@@ -49,6 +50,9 @@ import songscribe.util.UIUtils;
  *
  * <p><strong>Nothing is committed when validation refuses.</strong> The dialog stays up with its
  * controls as the user left them. The user is shown the <strong>first</strong> failure only.
+ *
+ * <p><strong>The dialog also stays up when the song refuses the commit or the removal</strong>,
+ * and shows no failure of its own for it.
  *
  * <p>Cancel dismisses the window without either step: nothing this dialog does to the outside
  * world happens anywhere but on the OK path. Remove neither gathers nor validates.
@@ -115,8 +119,9 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         if (remove != null) {
             var removeButton = new JButton(Strings.get(Strings.LABEL_BUTTON_REMOVE));
             removeButton.addActionListener(_ -> {
-                remove.run();
-                setVisible(false);
+                if (remove.get() == EditOutcome.ACCEPTED) {
+                    setVisible(false);
+                }
             });
             dismissWithoutVerifying(removeButton);
             buttonPanel.add(removeButton, 0);
@@ -219,8 +224,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
             return false;
         }
 
-        ops.commit().accept(values);
-        return true;
+        return ops.commit().apply(values) == EditOutcome.ACCEPTED;
     }
 
     /**

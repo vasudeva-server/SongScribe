@@ -20,6 +20,7 @@
 package songscribe.ui.dialog;
 
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
@@ -27,8 +28,8 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.EditOutcome;
 import songscribe.dom.FermataAttachment;
-import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
@@ -77,12 +78,12 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * The element's index is resolved when this is called, so the recorded mutation names the
      * element's current position.
      */
-    protected final void modifyTarget(AttachmentOp op, Runnable mutator) {
+    protected final EditOutcome modifyTarget(AttachmentOp op, Runnable mutator) {
         var line = target.line();
         var elementIndex = target.elementIndex();
         var field = kind().field();
 
-        line.getSong().withModification(opLabel(op), () -> line.modifyElement(elementIndex, field, mutator));
+        return line.getSong().withModification(opLabel(op), () -> line.modifyElement(elementIndex, field, mutator));
     }
 
     /**
@@ -108,7 +109,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      * element carries no change of this controller's kind.
      */
     @Override
-    protected final @Nullable Runnable removal() {
+    protected final @Nullable Supplier<EditOutcome> removal() {
         return read() == null
             ? null
             : () -> modifyTarget(AttachmentOp.REMOVE, () -> element().removeAttachment(kind()));

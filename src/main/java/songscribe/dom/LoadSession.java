@@ -77,23 +77,30 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    void withModification(Runnable body) {
+    EditOutcome withModification(Runnable body) {
         body.run();
+        return EditOutcome.ACCEPTED;
     }
 
     @Override
-    void withModification(String label, Runnable body) {
+    EditOutcome withModification(String label, Runnable body) {
         body.run();
+        return EditOutcome.ACCEPTED;
     }
 
     @Override
-    <T> T withModificationResult(Supplier<T> body) {
+    <T> @Nullable T withModificationResult(Supplier<T> body) {
         return body.get();
     }
 
     @Override
-    <T> T withModificationResult(String label, Supplier<T> body) {
+    <T> @Nullable T withModificationResult(String label, Supplier<T> body) {
         return body.get();
+    }
+
+    @Override
+    void whenAccepted(Runnable followUp) {
+        followUp.run();
     }
 
     @Override

@@ -25,6 +25,7 @@ import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.QuarterNotesPerMinute;
@@ -85,9 +86,9 @@ public final class BeatChangeController extends AttachmentDialogController<BeatC
     }
 
     @Override
-    protected void commit(BeatChange change) {
+    protected EditOutcome commit(BeatChange change) {
         var element = element();
 
-        modifyTarget(commitOp(), () -> element.putAttachment(new BeatChangeAttachment(change)));
+        return modifyTarget(commitOp(), () -> element.putAttachment(new BeatChangeAttachment(change)));
     }
 }

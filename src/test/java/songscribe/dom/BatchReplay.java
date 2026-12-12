@@ -29,11 +29,10 @@ import net.engio.mbassy.listener.Handler;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.undo.FontTarget;
 
 /**
  * Records what a test's edits deliver on the class's bus, for replaying them through
- * {@link songscribe.undo.MutationReplayer}.
+ * {@link MutationReplayer}.
  */
 final class BatchReplay {
 

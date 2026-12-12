@@ -21,7 +21,7 @@ package songscribe.ui.dialog;
 
 import java.awt.Font;
 
-import songscribe.ui.component.MainFrame;
+import songscribe.dom.EditOutcome;
 
 /**
  * The controller behind {@link FontDialog}. Commits to itself rather than to any document;
@@ -43,8 +43,9 @@ final class FontDialogController extends DialogController<FontChoice, Font> {
     }
 
     @Override
-    protected void commit(Font font) {
+    protected EditOutcome commit(Font font) {
         selectedFont = font;
+        return EditOutcome.ACCEPTED;
     }
 
     /**

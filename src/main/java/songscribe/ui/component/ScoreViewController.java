@@ -28,6 +28,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +36,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
+import songscribe.dom.EditOutcome;
 import songscribe.dom.Hairpin;
 import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
@@ -81,6 +83,7 @@ import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.DocumentDidLoadNotification;
+import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.ElementTypeWasSelectedNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
@@ -649,6 +652,23 @@ public final class ScoreViewController {
         component.repaint();
     }
 
+    /**
+     * Every line is laid out again, because the song holds new attachment objects after it reverses
+     * an edit, and a grace note that the edit paired is no longer on its line.
+     *
+     * <p>The alert waits for the command that made the edit to finish, because a modal alert runs the
+     * event loop, and the command has not yet put its own state back.
+     */
+    @Handler
+    public void editWasRefused(EditWasRefusedNotification message) {
+        invalidateEveryLine(score.getMainPanel().getStaffPanel());
+
+        SwingUtilities.invokeLater(() -> OptionDialogs.showErrorMessage(
+            null,
+            Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE,
+            new LocalizedMessage(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE)));
+    }
+
     @Handler(priority = Message.HIGH_PRIORITY)
     public void modeDidChange(ModeDidChangeNotification message) {
         var mode = message.getMode();
@@ -733,41 +753,44 @@ public final class ScoreViewController {
 
         var stranding = deletionStranding(line, bounds);
 
-        handleCopy();
+        var fragment = Fragment.capture(line, range.range());
 
         // No label: the Cut action's op-name (Tier A) names this outermost step.
         editSelection(null, () -> {
             deleteElementRange(line, bounds, stranding);
+            line.getSong().whenAccepted(() -> clipboardManager.setFragment(fragment));
             return true;
         });
     }
 
     /**
-     * The selection is cleared before the bracket closes, because the handlers of
-     * {@link songscribe.message.notification.SongDidChangeNotification} run as it closes and would
+     * The selection is cleared before the handlers of
+     * {@link songscribe.message.notification.SongDidChangeNotification} run, because they would
      * otherwise query selection indices that no longer exist on the changed line.
      *
      * @param label the undo step's op-name, or {@code null} to keep the op-name of the action
      *              that runs
-     * @param edit  answers whether it changed the song; when it did not, the selection stays
+     * @param edit  answers whether it changed the song; when it did not, or the song
+     *              refused the edit, the selection stays
      */
     private void editSelection(@Nullable String label, BooleanSupplier edit) {
+        var song = score.getSong();
+
         Supplier<Boolean> body = () -> {
             var changed = edit.getAsBoolean();
 
             if (changed) {
-                selectionCoordinator.clearSelection();
+                song.whenAccepted(selectionCoordinator::clearSelection);
             }
 
             return changed;
         };
 
-        var song = score.getSong();
         var changed = label == null
             ? song.withModificationResult(body)
             : song.withModificationResult(label, body);
 
-        if (changed) {
+        if (Boolean.TRUE.equals(changed)) {
             endSelectionEdit();
         }
     }
@@ -852,8 +875,10 @@ public final class ScoreViewController {
             return;
         }
 
+        var outcome = EditOutcome.ACCEPTED;
+
         if (selectedTarget != null && targetLine != null) {
-            deleteSelectedTarget(targetLine, selectedTarget);
+            outcome = deleteSelectedTarget(targetLine, selectedTarget);
         } else if (score.canDeleteLine()) {
             var lineIndex = requireSelectedLine();
             var deletedLine = song.getLine(lineIndex);
@@ -862,13 +887,15 @@ public final class ScoreViewController {
             // never names the deleted line itself: the line deletion takes it away whole.
             var stranding = KeyChangeStranding.ofLineDeletion(deletedLine);
 
-            song.withModification(OpNames.deleteLineLabel(), () -> {
+            outcome = song.withModification(OpNames.deleteLineLabel(), () -> {
                 stranding.sweep();
                 song.deleteLine(lineIndex);
             });
         }
 
-        endSelectionEdit();
+        if (outcome == EditOutcome.ACCEPTED) {
+            endSelectionEdit();
+        }
     }
 
     /**
@@ -879,19 +906,21 @@ public final class ScoreViewController {
      *
      * @param target live on {@code line}
      */
-    private void deleteSelectedTarget(Line line, HitTarget.Selectable target) {
-        switch (target) {
+    private EditOutcome deleteSelectedTarget(Line line, HitTarget.Selectable target) {
+        return switch (target) {
             case HitTarget.Slide(var slideElement) -> {
                 var elementIndex = line.getElementIndex(slideElement);
                 var slide = slideElement.getSlide();
 
                 // A slide selection is only ever made on an element that carries a slide;
                 // guard anyway so the @Nullable getSlide() result isn't passed on unchecked.
-                if (slide != null) {
-                    line.getSong().withModification(
-                        OpNames.deleteSlideLabel(slide), () -> line.removeSlide(elementIndex)
-                    );
+                if (slide == null) {
+                    yield EditOutcome.ACCEPTED;
                 }
+
+                yield line.getSong().withModification(
+                    OpNames.deleteSlideLabel(slide), () -> line.removeSlide(elementIndex)
+                );
             }
 
             case HitTarget.Ending(var ending) ->
@@ -907,7 +936,7 @@ public final class ScoreViewController {
                 var anchor = tie.anchor();
                 var anchorLine = anchor.requireParentLine();
 
-                anchorLine.getSong().withModification(
+                yield anchorLine.getSong().withModification(
                     OpNames.removeTieLabel(), () -> anchorLine.removeTie(anchor));
             }
 
@@ -928,7 +957,7 @@ public final class ScoreViewController {
                 var type = articulationTarget.type();
                 var elementIndex = line.getElementIndex(note);
 
-                line.getSong().withModification(OpNames.removeArticulationLabel(type), () ->
+                yield line.getSong().withModification(OpNames.removeArticulationLabel(type), () ->
                     line.modifyElement(elementIndex, ElementField.ARTICULATION,
                         () -> note.removeArticulation(type)));
             }
@@ -945,19 +974,18 @@ public final class ScoreViewController {
             // here. Every kind that is not selectable at all — a note head, which is selected as
             // an index range, a grace-note glissando and the attribution — is excluded by the
             // parameter type instead of by an arm.
-            case HitTarget.StaffLine _, HitTarget.Lyric _ -> {
-            }
-        }
+            case HitTarget.StaffLine _, HitTarget.Lyric _ -> EditOutcome.ACCEPTED;
+        };
     }
 
-    private void deleteAttachment(Line line, HitTarget.Attachment target) {
+    private EditOutcome deleteAttachment(Line line, HitTarget.Attachment target) {
         var element = target.element();
         var elementIndex = line.getElementIndex(element);
         var attachment = target.requireAttachment();
 
         var kind = target.kind();
 
-        line.getSong().withModification(OpNames.removeAttachmentLabel(attachment), () ->
+        return line.getSong().withModification(OpNames.removeAttachmentLabel(attachment), () ->
             line.modifyElement(elementIndex, kind.field(), () -> element.removeAttachment(kind)));
     }
 

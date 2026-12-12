@@ -20,19 +20,22 @@
 
 package songscribe.e2e;
 
-import java.util.List;
 import java.util.Objects;
-import java.util.stream.IntStream;
+import javax.swing.SwingUtilities;
 
+import net.engio.mbassy.listener.Handler;
 import org.assertj.swing.edt.GuiActionRunner;
+import org.assertj.swing.fixture.JOptionPaneFixture;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
-import songscribe.dom.ChangeHeading;
-import songscribe.report.ReportRow;
+import songscribe.dom.StaffElement;
+import songscribe.message.MessageSubscription;
+import songscribe.message.notification.ClipboardDidChangeNotification;
 import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.BeatChangeDialog;
 import songscribe.ui.dialog.TempoDialog;
@@ -41,8 +44,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A beat change never takes the speed out of the range a tempo can state. The Beat Change dialog
- * refuses one that would, and an edit elsewhere that puts one out of range removes it and reports
- * it. Which speeds are in range is {@link songscribe.dom.QuarterNotesPerMinute}'s promise.
+ * refuses one that would, and an edit elsewhere that would put one out of range is refused with an
+ * alert and changes nothing. Which speeds are in range is {@link songscribe.dom.QuarterNotesPerMinute}'s promise.
  */
 class SpeedRangeTest extends AttachmentDialogE2ETest {
 
@@ -51,6 +54,9 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
 
     /** With a quaver beat, a speed that can be halved and stay in range. */
     private static final int TWICE_SLOWEST_BPM = 2 * BeatsPerMinute.MIN;
+
+    /** The note that carries the tempo change of {@link #buildAFastSectionInASlowSong}. */
+    private static final int TEMPO_CHANGE_INDEX = 1;
 
     @Test
     void testTheDialogRefusesABeatChangeThatLeavesTheRange() {
@@ -75,28 +81,108 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
     }
 
     @Test
-    void testASlowerSongTempoRemovesABeatChangeItPutsOutOfRangeAndReportsIt() {
+    void testASlowerSongTempoThatPutsALaterBeatChangeOutOfRangeIsRefusedAndTheDialogStaysOpen() {
         buildThreeNotes();
-        showMessagesPanel();
         setSongTempo(BeatUnit.QUAVER, TWICE_SLOWEST_BPM);
+        var halving = addHalvingBeatChange();
 
+        var dialog = openSongTempo();
+        dialog.spinner(TempoDialog.TEMPO_SPINNER).select(SLOWEST_BPM);
+        var modifyButton = button(dialog, modifyLabel()).target();
+
+        dismissRefusal(awaitAlert(modifyButton::doClick));
+
+        assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
+        assertThat(songBpm()).as("the tempo is not changed").isEqualTo(TWICE_SLOWEST_BPM);
+        assertThat(valueAt(BEAT_CHANGE, BARE_NOTE)).as("the beat change stands").isEqualTo(halving);
+
+        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+    }
+
+    @Test
+    void testRemovingATempoChangeThatALaterBeatChangeNeedsIsRefusedAndTheDialogStaysOpen() {
+        buildAFastSectionInASlowSong();
+
+        var dialog = openDialog(TEMPO_CHANGE, TEMPO_CHANGE_INDEX);
+        var removeButton = button(dialog, Strings.get(Strings.LABEL_BUTTON_REMOVE)).target();
+
+        dismissRefusal(awaitAlert(removeButton::doClick));
+
+        assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
+        assertThat(valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+
+        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+    }
+
+    @Test
+    void testARefusedCutKeepsTheSelectionAndTheClipboard() {
+        buildAFastSectionInASlowSong();
+        selectNote(LINE, TEMPO_CHANGE_INDEX);
+        var selected = selectedElement();
+        var clipboard = new ClipboardRecorder();
+
+        try {
+            pressShortcut(Actions.CUT_ACTION);
+            dismissRefusal(awaitAlert());
+        } finally {
+            clipboard.subscription.dispose();
+        }
+
+        assertThat(valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+        assertThat(selectedElement()).as("the note stays selected").isNotNull().isSameAs(selected);
+        assertThat(clipboard.changed).as("the clipboard is as it was").isFalse();
+    }
+
+    /** Without the tempo change on {@value #TEMPO_CHANGE_INDEX}, the later beat change leaves the range. */
+    private void buildAFastSectionInASlowSong() {
+        buildThreeNotes();
+        setSongTempo(BeatUnit.QUAVER, SLOWEST_BPM);
+
+        var dialog = openDialog(TEMPO_CHANGE, TEMPO_CHANGE_INDEX);
+        dialog.comboBox(TempoDialog.TEMPO_TYPE_COMBO).selectItem(BeatUnit.QUAVER.ordinal());
+        dialog.spinner(TempoDialog.TEMPO_SPINNER).select(TWICE_SLOWEST_BPM);
+        pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+
+        addHalvingBeatChange();
+    }
+
+    /** Adds, on {@link #BARE_NOTE}, a beat change that halves the speed. */
+    private BeatChange addHalvingBeatChange() {
         var dialog = openDialog(BEAT_CHANGE, BARE_NOTE);
         dialog.comboBox(BeatChangeDialog.DURATION_COMBO).selectItem(BeatUnit.MINIM.ordinal());
         pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+
         var halving = new BeatChange(BeatUnit.MINIM, BeatUnit.CROTCHET);
         assertThat(valueAt(BEAT_CHANGE, BARE_NOTE)).as("a beat change that stays in range stands").isEqualTo(halving);
-        assertThat(changeHeadings()).as("nothing is removed yet").doesNotContain(ChangeHeading.BEAT_CHANGES_REMOVED.text());
 
-        setSongTempo(BeatUnit.QUAVER, SLOWEST_BPM);
+        return halving;
+    }
 
-        assertThat(valueAt(BEAT_CHANGE, BARE_NOTE)).as("the beat change goes").isNull();
-        assertThat(changeHeadings()).as("the Messages panel reports it once")
-            .containsOnlyOnce(ChangeHeading.BEAT_CHANGES_REMOVED.text());
+    private void dismissRefusal(JOptionPaneFixture alert) {
+        var owner = GuiActionRunner.execute(() -> SwingUtilities.getWindowAncestor(alert.target()).getOwner());
+        assertThat(owner).as("the alert belongs to a window on screen, so it is centered on it").isNotNull();
+        assertThat(owner.isShowing()).as("the alert's owner is on screen").isTrue();
 
-        clickAction(Actions.UNDO_ACTION);
+        assertThat(String.valueOf(GuiActionRunner.execute(() -> alert.target().getMessage())))
+            .as("the alert gives the reason")
+            .contains(Strings.get(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE));
+        alert.okButton().click();
+        robot.waitForIdle();
+    }
 
-        assertThat(songBpm()).as("one Undo restores the tempo").isEqualTo(TWICE_SLOWEST_BPM);
-        assertThat(valueAt(BEAT_CHANGE, BARE_NOTE)).as("and the beat change").isEqualTo(halving);
+    private @Nullable StaffElement selectedElement() {
+        return GuiActionRunner.execute(() -> scoreView().getSingleSelectedElement());
+    }
+
+    private static final class ClipboardRecorder {
+
+        private final MessageSubscription subscription = new MessageSubscription(this);
+        private volatile boolean changed = false;
+
+        @Handler
+        void clipboardDidChange(ClipboardDidChangeNotification notification) {
+            changed = true;
+        }
     }
 
     private void setSongTempo(BeatUnit beat, int bpm) {
@@ -110,15 +196,5 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
 
     private int songBpm() {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getTempo().beatsPerMinute().value()));
-    }
-
-    private List<String> changeHeadings() {
-        var list = reportList();
-
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> IntStream.range(0, list.getModel().getSize())
-            .mapToObj(list.getModel()::getElementAt)
-            .filter(ReportRow.ChangeRow.class::isInstance)
-            .map(row -> ((ReportRow) row).heading())
-            .toList()));
     }
 }

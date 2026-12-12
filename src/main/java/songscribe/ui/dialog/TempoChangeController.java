@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.EditOutcome;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
@@ -35,7 +36,7 @@ import songscribe.dom.TempoChangeAttachment;
  * <p>The value crossing the dialog interface is a {@link Tempo}, not the
  * {@link TempoChangeAttachment} that holds it, which is a node in the document graph.
  *
- * <p>Nothing is refused, so {@link DialogController#validate} keeps its default.
+ * <p>Every tempo is one a song may have, so {@link DialogController#validate} keeps its default.
  */
 public final class TempoChangeController extends AttachmentDialogController<Tempo> {
 
@@ -65,9 +66,9 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
     }
 
     @Override
-    protected void commit(Tempo change) {
+    protected EditOutcome commit(Tempo change) {
         var element = element();
 
-        modifyTarget(commitOp(), () -> element.putAttachment(new TempoChangeAttachment(change)));
+        return modifyTarget(commitOp(), () -> element.putAttachment(new TempoChangeAttachment(change)));
     }
 }

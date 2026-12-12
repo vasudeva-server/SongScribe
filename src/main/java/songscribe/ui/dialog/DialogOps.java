@@ -19,13 +19,13 @@
  */
 package songscribe.ui.dialog;
 
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.EditOutcome;
 import songscribe.util.Copyable;
 
 /**
@@ -45,14 +45,16 @@ import songscribe.util.Copyable;
  * @param read     asked afresh on each opening; what it answers is already a copy
  * @param wasModified asked first on OK, before {@code validate}
  * @param commit      reached only with values {@code wasModified} and {@code validate} both
- *                    accepted
+ *                    accepted. The dialog closes only when it answers
+ *                    {@link EditOutcome#ACCEPTED}
  * @param remove      {@code null} when this dialog offers no Remove, in which case no Remove
- *                    button is built at all
+ *                    button is built at all. The dialog closes only when it answers
+ *                    {@link EditOutcome#ACCEPTED}
  */
 public record DialogOps<I extends @Nullable Copyable<I>, O extends @Nullable Object>(
     Supplier<I> read,
     Predicate<O> wasModified,
     Function<O, ValidationResult> validate,
-    Consumer<O> commit,
-    @Nullable Runnable remove
+    Function<O, EditOutcome> commit,
+    @Nullable Supplier<EditOutcome> remove
 ) {}

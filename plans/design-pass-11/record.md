@@ -5,14 +5,14 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 **Status:** 🔄 in progress
 
 **Target.** Production: `Tempo.java`, `BeatsPerMinute.java`, `TempoMarking.java`,
-`BeatChange.java`, `TempoMap.java`, and, from step 3, `QuarterNotesPerMinute.java` and
-`SpeedRangeRule.java`, all in `src/main/java/songscribe/dom/`;
+`BeatChange.java`, `TempoMap.java`, and, from step 3, `QuarterNotesPerMinute.java`,
+and from step 7b `EditOutcome.java`, `EditSession.java` and `MutationReplayer.java`, all in `src/main/java/songscribe/dom/`;
 `src/main/java/songscribe/io/MetronomePrint.java` and
 `src/main/java/songscribe/midi/PlaybackTempo.java`, also from step 3. From step 7b, in
 `src/main/java/songscribe/ui/dialog/`: `SongTempoController.java`, `TempoDialog.java` and
 `MarkDialog.java`; and `NumericSpinner.java` in `src/main/java/songscribe/ui/component/`. Tests, all under
 `src/test/java/songscribe/`: `dom/BeatsPerMinuteTest.java`, `dom/QuarterNotesPerMinuteTest.java`,
-`dom/BeatChangeTest.java`, `dom/TempoMapTest.java`, `dom/SpeedRangeRuleTest.java` (fixture
+`dom/BeatChangeTest.java`, `dom/TempoMapTest.java`, `dom/EditRefusalTest.java` (fixture
 `dom/TempoSongs.java`), `io/MetronomePrintTest.java`, `midi/MidiPlaybackSpeedTest.java`,
 `midi/MidiEventFactoryTest.java` (helpers added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java` (trimmed),
 `io/musicxml/MusicXmlTempoReadTest.java`, `e2e/SpeedRangeTest.java`,
@@ -26,8 +26,8 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | `e2e` classes untouched, none run |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | 🔄 | n/a | — | Passed once, at `6178008c`. Runs again after the work at the visual gate |
-| 7b Visual gate | 🔄 | n/a | — | Resume at *Decisions at the visual gate*, item 3 |
+| 7a Suite gate | 🔄 | n/a | — | Passed once, at `6178008c`. For the work at the visual gate, only the covering classes run |
+| 7b Visual gate | 🔄 | n/a | — | Resume at *After item 3*, item 2 |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -79,6 +79,11 @@ None. The register held no carry-forward finding tagged for pass 11.
   of four or more beat changes, the division can write text such as `83.00000000000001`; chains of
   one to three write exact text. The reader ignores `<sound tempo>`, so only another program reads
   it. Whether the writer rounds, and to how many places, is open.
+- **→ The user decides.** `StaffElement.applyConversionFrom` (`dom/StaffElement.java`) copies every
+  attachment, whatever the new type is. A click that replaces a note with a barline so leaves the
+  note's metronome mark on the barline, although `Tempo Change…` and `Beat Change…` are disabled on
+  a barline. A fermata and a dynamic are copied the same way. Its Javadoc promises only the
+  attributes that still apply under the new type.
 - **→ Step 8.** `SizePane.FONT_SIZE_RANGE` holds the unnamed literals 6 and 128.
 
 ## Decisions at the visual gate
@@ -97,46 +102,30 @@ The user decided these at step 7b. They bind where an earlier findings document 
 3. No edit removes a beat change that it takes out of the speed range; every such edit is refused
    with an alert and changes nothing: the tempo dialog, the Beat Change dialog, their Remove
    buttons, delete, cut and paste. This replaces findings-3 item 3, where `SpeedRangeRule` removes
-   and reports. Not started.
-
-### Item 3: what is left
-
-**The user has not chosen the structure.** Ask before you build; both were put to the user:
-
-- **A. At the close of the outermost bracket** (`EditSession.endModification`): one place sees
-  every edit, and takes back one that leaves a speed out of range. `ScoreViewController.editSelection`
-  clears the selection inside the bracket, and `handleCut` fills the clipboard before it, so neither
-  is in the batch that is taken back. The dialogs need their own test as well, because
-  `StandardDialog.commitOnOk` closes after a commit. `EditSession` cannot invert a batch today:
-  `MutationReplayer.undoBatch` is in `undo`, takes a `FontTarget`, and records a batch of its own.
-- **B. In each command, before its bracket opens:** nothing is taken back, and the dialogs ask the
-  same question in `validate`. The compiler does not make a new command ask, and one that does not
-  leaves a song whose saved file `DocumentValidation.requireSpeedsInRange` refuses as corrupt.
-
-With either one:
-
-- `SpeedRangeRule` goes, and with it `ChangeHeading.BEAT_CHANGES_REMOVED`,
-  `RecordedChange.beatChangeRemoved`, the strings `report.beat.changes.removed` and
-  `report.reason.beat.change.out.of.range`, `SpeedRangeRuleTest`, and the second case of
-  `SpeedRangeTest`, which pins the removal. `guides/subsystems/song-tempo.md` lists the rule.
-- `BeatChangeController.validate` tests only the result of its own beat change. It must also test
-  the beat changes after it.
-- The alert text proposed to the user, who has not answered: "This tempo would make the music slower
-  or faster than any tempo can be at a later beat change."
-- A dialog's Remove runs with no validation (`StandardDialog`, the `remove` listener).
-- Look for other edits that change a metronome mark, such as a click that replaces a note
-  (`PreviewElementInserter.handleClick`).
+   and reports.
+   Built: the check runs in `EditSession.endModification`, at the close of the outermost bracket and
+   after the modification rules, because `SamePitchRule` and `SongStartRule` delete elements there
+   and a grace note or a barline can hold a metronome mark. A refused edit is reversed and leaves
+   nothing; `Song.withModification` answers `EditOutcome`, `Song.whenAccepted` takes the changes an
+   edit makes outside the song, and `ScoreViewController.editWasRefused` shows the one alert, with
+   the user's text. `BeatChangeController.validate` keeps its own text for its own result.
+   `MutationReplayer` and `FontTarget` moved from `undo` to `dom`. `EditModeManager.elementWasModified`
+   dropped the marks of a repeat barline it merged; it keeps them now. `EditRefusalTest` and
+   `e2e/SpeedRangeTest` pass.
 
 ### After item 3
 
-1. Run both suites again. Ask the user first. A flag before `e2e`, as in
-   `./scripts/test.sh --keep-going e2e`, does not match the user's approval rule, so use
-   `./scripts/test.sh e2e`. Run it in the foreground.
+1. Done: the unit classes and the seven e2e classes that cover item 3 passed. After a fix, run only
+   the classes that cover it, never a whole suite, as the user decided.
 2. Give the user a new list of visual checks, derived from the call sites. The user has reported
    only the alert of a refused beat change, which passed. Not yet reported: the song tempo mark, a
    tempo change, a beat change, a hidden metronome, the spinner's layout, the Font dialog, the
    Preferences sliders, and playback at 50% and 150%. New since then: the double-click on the song
-   tempo mark, in edit mode too, where the note preview must win; no test covers that. Say "eighth
+   tempo mark, in edit mode too, where the note preview must win; no test covers that. Also new: a refused edit, from the tempo dialog, its Remove button, delete, cut,
+   paste and a click that replaces a note, where nothing may change; and a tempo mark on a repeat
+   barline, which must stay when a click merges it with the opposite repeat. Also new: an alert
+   shown with no parent centers on the active window (`OptionDialogs.defaultParent`), so check the
+   refusal, paste and line-full alerts. Say "eighth
    note" and "quarter note" to the user, not "quaver" and "crotchet".
 3. Mark 7a and 7b ✅.
 

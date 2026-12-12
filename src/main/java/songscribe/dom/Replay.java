@@ -30,7 +30,7 @@ import songscribe.message.mutation.ElementModification;
  * <p>Valid only inside the body {@link Song#replay} hands it to. An edit that used one would skip
  * every repair the change needs.
  */
-public final class Replay {
+final class Replay {
 
     private final Song song;
 
@@ -38,15 +38,15 @@ public final class Replay {
         this.song = song;
     }
 
-    public void insertElement(Line line, int index, StaffElement element) {
+    void insertElement(Line line, int index, StaffElement element) {
         line.addElement(index, element);
     }
 
-    public void removeElements(Line line, ElementRange range) {
+    void removeElements(Line line, ElementRange range) {
         line.removeRange(range);
     }
 
-    public void replaceElement(Line line, int index, StaffElement element) {
+    void replaceElement(Line line, int index, StaffElement element) {
         line.setElementStructurally(index, element);
     }
 
@@ -57,16 +57,16 @@ public final class Replay {
      * @param state the modification's {@link ElementModification#beforeElement()} on undo, or its
      *     {@link ElementModification#afterElement()} on redo
      */
-    public void restoreElementState(ElementModification modification, StaffElement state) {
+    void restoreElementState(ElementModification modification, StaffElement state) {
         var line = modification.line();
         line.applyChange(modification, () -> line.getElement(modification.index()).copyStateFrom(state));
     }
 
-    public void insertLine(int index, Line line) {
+    void insertLine(int index, Line line) {
         song.addLine(index, line);
     }
 
-    public void removeLine(int index) {
+    void removeLine(int index) {
         song.removeLine(index);
     }
 }

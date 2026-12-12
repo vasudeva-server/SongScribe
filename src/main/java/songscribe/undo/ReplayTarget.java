@@ -20,6 +20,7 @@
 
 package songscribe.undo;
 
+import songscribe.dom.FontTarget;
 import songscribe.dom.Song;
 
 /** The open document as the undo engine sees it: the song and its fonts. */

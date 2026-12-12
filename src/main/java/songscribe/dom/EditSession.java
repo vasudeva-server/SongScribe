@@ -22,6 +22,7 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -29,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.undo.UndoController;
 
@@ -45,6 +47,10 @@ import songscribe.undo.UndoController;
  * <p>EDT-only; no synchronization.
  */
 final class EditSession extends ModificationSession {
+
+    private static final FontTarget NO_FONTS = fonts -> {
+        throw new IllegalStateException("a refused edit changed the document fonts, which the song does not hold");
+    };
 
     private final Song song;
 
@@ -79,6 +85,10 @@ final class EditSession extends ModificationSession {
         private final List<Mutation> batch = new ArrayList<>();
 
         private final ChangeReport.Builder report;
+
+        private final List<Runnable> followUps = new ArrayList<>();
+
+        private EditOutcome outcome = EditOutcome.ACCEPTED;
 
         OpenEdit(Song song, @Nullable String opName) {
             this.opName = opName;
@@ -133,7 +143,7 @@ final class EditSession extends ModificationSession {
      */
     @Override
     void replay(Runnable body) {
-        replayMode.during(() -> inBracket(null, asSupplier(body)));
+        replayMode.during(() -> inBracket(null, body));
     }
 
     private void beginModification(@Nullable String explicitLabel) {
@@ -150,19 +160,36 @@ final class EditSession extends ModificationSession {
      * The one statement of when the modification rules ({@link ModificationRules}) run: once per
      * edit, just before the outermost bracket closes, so the removals they record undo with the
      * edit. They do not run on an empty batch (so never while tracking is suspended), inside a
-     * replay, or when the body threw, because that edit stopped part way.
+     * replay, or when the body threw, because that edit stopped part way. The speeds are
+     * judged under the same conditions, after the rules, because a rule can delete an element that
+     * holds a metronome mark.
      */
-    private void endModification() {
+    private EditOutcome endModification() {
         var edit = requireOpenEdit("endModification");
 
         try {
             if (modificationDepth == 1 && !edit.batch.isEmpty() && owesRules()) {
                 // A copy: each removal a rule records is appended to the live batch.
                 rules.apply(song, List.copyOf(edit.batch), edit.report);
+
+                if (TempoMap.of(song).firstOutOfRange() != null) {
+                    refuse(edit);
+                }
             }
         } finally {
             closeBracket();
         }
+
+        return edit.outcome;
+    }
+
+    /**
+     * Runs with the bracket still open, so the reversal is recorded into the batch that a refused
+     * edit discards.
+     */
+    private void refuse(OpenEdit edit) {
+        MutationReplayer.undoBatch(song, NO_FONTS, List.copyOf(edit.batch));
+        edit.outcome = EditOutcome.REFUSED;
     }
 
     private void closeBracket() {
@@ -181,6 +208,13 @@ final class EditSession extends ModificationSession {
      * batch or report outlives its bracket.
      */
     private void deliver(OpenEdit edit) {
+        if (edit.outcome == EditOutcome.REFUSED) {
+            MessageCenter.post(new EditWasRefusedNotification());
+            return;
+        }
+
+        edit.followUps.forEach(Runnable::run);
+
         if (edit.batch.isEmpty()) {
             return;
         }
@@ -208,42 +242,58 @@ final class EditSession extends ModificationSession {
     }
 
     @Override
-    void withModification(Runnable body) {
-        inBracket(null, asSupplier(body));
-    }
-
-    @Override
-    void withModification(String label, Runnable body) {
-        inBracket(label, asSupplier(body));
-    }
-
-    @Override
-    <T> T withModificationResult(Supplier<T> body) {
+    EditOutcome withModification(Runnable body) {
         return inBracket(null, body);
     }
 
     @Override
-    <T> T withModificationResult(String label, Supplier<T> body) {
+    EditOutcome withModification(String label, Runnable body) {
         return inBracket(label, body);
+    }
+
+    @Override
+    <T> @Nullable T withModificationResult(Supplier<T> body) {
+        return resultOf(null, body);
+    }
+
+    @Override
+    <T> @Nullable T withModificationResult(String label, Supplier<T> body) {
+        return resultOf(label, body);
+    }
+
+    private <T> @Nullable T resultOf(@Nullable String explicitLabel, Supplier<T> body) {
+        var result = new AtomicReference<@Nullable T>();
+        var outcome = inBracket(explicitLabel, () -> result.set(body.get()));
+
+        return outcome == EditOutcome.ACCEPTED ? result.get() : null;
+    }
+
+    @Override
+    void whenAccepted(Runnable followUp) {
+        var edit = openEdit;
+
+        if (edit == null) {
+            followUp.run();
+        } else {
+            edit.followUps.add(followUp);
+        }
     }
 
     /**
      * A body that throws closes the bracket, and no rule can replace its exception with one of
      * its own.
      */
-    private <T extends @Nullable Object> T inBracket(@Nullable String explicitLabel, Supplier<T> body) {
+    private EditOutcome inBracket(@Nullable String explicitLabel, Runnable body) {
         beginModification(explicitLabel);
-        T result;
 
         try {
-            result = body.get();
+            body.run();
         } catch (Throwable thrown) {
             closeBracket();
             throw thrown;
         }
 
-        endModification();
-        return result;
+        return endModification();
     }
 
     private static Supplier<@Nullable Void> asSupplier(Runnable body) {

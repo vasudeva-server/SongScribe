@@ -80,13 +80,15 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
         throw unsupported("replay");
     }
 
-    abstract void withModification(Runnable body);
+    abstract EditOutcome withModification(Runnable body);
 
-    abstract void withModification(String label, Runnable body);
+    abstract EditOutcome withModification(String label, Runnable body);
 
-    abstract <T> T withModificationResult(Supplier<T> body);
+    abstract <T> @Nullable T withModificationResult(Supplier<T> body);
 
-    abstract <T> T withModificationResult(String label, Supplier<T> body);
+    abstract <T> @Nullable T withModificationResult(String label, Supplier<T> body);
+
+    abstract void whenAccepted(Runnable followUp);
 
     void postWithModification(Message message) {
         throw unsupported("postWithModification");

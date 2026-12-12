@@ -254,14 +254,14 @@ public final class EditModeManager {
             return false;
         }
 
-        inst.scoreActions.clearSelection();
+        line.getSong().whenAccepted(inst.scoreActions::clearSelection);
 
         if (inst.previewElement.getType() == ElementType.REPEAT_LEFT && (elementIndex - 1) >= 0) {
             var prevElement = line.getElement(elementIndex - 1);
 
             if (prevElement.getType() == ElementType.REPEAT_RIGHT) {
-                var repeatLeftRight = ElementType.REPEAT_LEFT_RIGHT.newInstance();
-                line.setElement(elementIndex - 1, repeatLeftRight);
+                line.setElement(
+                    elementIndex - 1, StaffElement.convertedFrom(ElementType.REPEAT_LEFT_RIGHT, prevElement));
                 return true;
             }
         }
@@ -270,8 +270,8 @@ public final class EditModeManager {
             var nextElement = line.getElement(elementIndex);
 
             if (nextElement.getType() == ElementType.REPEAT_LEFT) {
-                var repeatLeftRight = ElementType.REPEAT_LEFT_RIGHT.newInstance();
-                line.setElement(elementIndex, repeatLeftRight);
+                line.setElement(
+                    elementIndex, StaffElement.convertedFrom(ElementType.REPEAT_LEFT_RIGHT, nextElement));
                 return true;
             }
         }
@@ -279,7 +279,19 @@ public final class EditModeManager {
         return false;
     }
 
+    /**
+     * Inside an edit, the change of preview waits until the song accepts the edit, so a refused
+     * edit leaves the preview element as it was.
+     *
+     * @param elementIndex the index the inserted element has now
+     */
     public static void previewElementDidChange(Line line, int elementIndex) {
+        var insertedElement = line.getElement(elementIndex);
+
+        line.getSong().whenAccepted(() -> replacePreviewElement(line, elementIndex, insertedElement));
+    }
+
+    private static void replacePreviewElement(Line line, int elementIndex, StaffElement insertedElement) {
         var inst = instance();
 
         if (inst.previewElement == null) {
@@ -295,8 +307,6 @@ public final class EditModeManager {
             armInsertion(line, elementIndex);
         }
 
-        // Capture the inserted element before previewElement is updated for the next insertion.
-        var insertedElement = line.getElement(elementIndex);
         var playedNote = inst.playInsertedNote && insertedElement instanceof NoteElement note ? note : null;
 
         var nextElement = inst.previewElement.getType().newInstance();

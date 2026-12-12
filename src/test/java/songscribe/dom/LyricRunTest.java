@@ -33,7 +33,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
-import songscribe.undo.MutationReplayer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;

@@ -243,7 +243,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
     }
 
     private static void commit(KeyChangeSite site, Key key) {
-        new KeyChangeDialogController(site, LYRIC_RENDER_METRICS).ops().commit().accept(key);
+        new KeyChangeDialogController(site, LYRIC_RENDER_METRICS).ops().commit().apply(key);
     }
 
     private static boolean swapFitsAt(Song song, Line line, double lineWidthSs) {

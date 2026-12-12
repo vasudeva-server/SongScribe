@@ -101,9 +101,11 @@ public final class SelectionActionApplier {
             }
         }
 
-        line.getSong().withModification(() -> {
+        var song = line.getSong();
+
+        song.withModification(() -> {
             plan.mutation().run();
-            score.getSelectionCoordinator().invalidateSelectionCaches();
+            song.whenAccepted(score.getSelectionCoordinator()::invalidateSelectionCaches);
         });
     }
 

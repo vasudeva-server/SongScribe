@@ -18,19 +18,13 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.undo;
+package songscribe.dom;
 
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Line;
-import songscribe.dom.Replay;
-import songscribe.dom.Song;
-import songscribe.dom.SongMetadata;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.dom.Ss;
-import songscribe.dom.Tempo;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
@@ -76,7 +70,8 @@ public final class MutationReplayer {
      * @param mutations the whole batch of one edit, whose effect is the song's most recent
      *                  unreplayed change
      * @effects posts one {@link songscribe.message.notification.SongDidChangeNotification},
-     *     carrying the inverse changes
+     *     carrying the inverse changes; inside an open modification bracket, the inverse changes
+     *     join that bracket's batch instead
      * @throws RuntimeException if a record cannot be applied — an index it names no longer
      *                          exists, or an element it names is gone. This means the batch
      *                          was replayed out of turn, incompletely, or against the wrong

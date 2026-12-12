@@ -122,7 +122,7 @@ class SongSettingsControllerTest extends UnitTest {
         var controller = controllerFor(song, fonts);
 
         try (var undo = new SongUndo(song)) {
-            controller.ops().commit().accept(new SongSettingsOutput(song.getMetadata(), fonts));
+            controller.ops().commit().apply(new SongSettingsOutput(song.getMetadata(), fonts));
 
             assertThat(undo.changes()).as("the song changes").isEmpty();
             assertThat(song.isModified()).as("the song is modified").isFalse();
@@ -137,7 +137,7 @@ class SongSettingsControllerTest extends UnitTest {
         var metadataBefore = song.getMetadata();
 
         try (var undo = new SongUndo(song)) {
-            controller.ops().commit().accept(new SongSettingsOutput(
+            controller.ops().commit().apply(new SongSettingsOutput(
                 SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE), fonts));
 
             assertThat(undo.changes()).as("the OK's song changes").hasSize(1);

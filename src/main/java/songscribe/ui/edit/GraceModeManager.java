@@ -555,7 +555,7 @@ public final class GraceModeManager {
             // Runs after the glissando: the pair must be established for the sync to converge.
             line.normalizeGracePair(graceNoteIndex);
 
-            selectionCoordinator.getActionReflector().reflectElement(hostNote);
+            line.getSong().whenAccepted(() -> selectionCoordinator.getActionReflector().reflectElement(hostNote));
         });
 
         commit();

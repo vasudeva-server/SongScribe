@@ -17,18 +17,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-
-package songscribe.undo;
-
-import songscribe.font.DocumentFonts;
-import songscribe.message.mutation.FontChange;
+package songscribe.dom;
 
 /**
- * Where a replay applies a {@link FontChange}; the document fonts do not live on the song.
+ * Whether the song kept an edit.
  */
-@FunctionalInterface
-public interface FontTarget {
+public enum EditOutcome {
 
-    /** Records a {@link FontChange} only when {@code fonts} differ from the fonts in force. */
-    void setFonts(DocumentFonts fonts);
+    ACCEPTED,
+
+    /**
+     * The edit left a speed outside the range of {@link QuarterNotesPerMinute}, so the song is as
+     * it was before the edit, and the edit leaves no undo step.
+     */
+    REFUSED
 }

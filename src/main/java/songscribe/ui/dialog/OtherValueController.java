@@ -20,6 +20,7 @@
 package songscribe.ui.dialog;
 
 import songscribe.Strings;
+import songscribe.dom.EditOutcome;
 import songscribe.ui.LocalizedMessage;
 
 /**
@@ -71,7 +72,8 @@ final class OtherValueController extends DialogController<OtherValue, String> {
      * @param text the text the user entered, already known to be non-blank and not already in use
      */
     @Override
-    protected void commit(String text) {
+    protected EditOutcome commit(String text) {
         combo.setSelectedItem(text);
+        return EditOutcome.ACCEPTED;
     }
 }

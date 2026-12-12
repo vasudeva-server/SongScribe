@@ -114,16 +114,6 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     }
 
     /**
-     * Each beat change removed gets its own entry, also when one line lost several.
-     */
-    public static RecordedChange beatChangeRemoved(Line line) {
-        return new RecordedChange(
-            ChangeHeading.BEAT_CHANGES_REMOVED,
-            Strings.get(Strings.REPORT_REASON_BEAT_CHANGE_OUT_OF_RANGE),
-            ChangeLines.on(line));
-    }
-
-    /**
      * The line on which the melisma that the song's last lyric sustained was stopped gets one
      * entry, however many scripts held such a melisma.
      */

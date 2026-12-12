@@ -19,8 +19,11 @@
  */
 package songscribe.ui.dialog;
 
+import java.util.function.Supplier;
+
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.EditOutcome;
 import songscribe.util.Copyable;
 
 /**
@@ -91,17 +94,21 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
      * Called only after {@link #dataWasModified} answered that these values change something and
      * {@link #validate} accepted them, so an implementation takes both as preconditions. One that
      * writes the document does so through {@link DocumentDialogController#withModification}.
+     *
+     * @return {@link EditOutcome#REFUSED} when the song refused the edit, so that the dialog stays
+     *     open; a commit that edits no song answers {@link EditOutcome#ACCEPTED}
      */
-    protected abstract void commit(O values);
+    protected abstract EditOutcome commit(O values);
 
     /**
      * Asked once, when {@link #ops()} assembles the bundle, so the answer decides whether a
      * Remove button is built at all. A controller whose answer depends on the document is
      * therefore constructed for the gesture it serves.
      *
-     * @return the removal to run, or {@code null} when this dialog has no Remove button
+     * @return the removal to run, answering as {@link #commit} does, or {@code null} when this
+     *     dialog has no Remove button
      */
-    protected @Nullable Runnable removal() {
+    protected @Nullable Supplier<EditOutcome> removal() {
         return null;
     }
 

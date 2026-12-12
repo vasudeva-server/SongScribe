@@ -10,7 +10,6 @@ Read `Tempo` first.
 - `TempoMarking`
 - `BeatChange`
 - `TempoMap`
-- `SpeedRangeRule`
 - `MetronomeAttachment`
 - `TempoChangeAttachment`
 - `BeatChangeAttachment`

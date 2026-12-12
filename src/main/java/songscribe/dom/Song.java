@@ -848,7 +848,7 @@ public final class Song implements Disposable {
      * @param body receives the structural changes a replay applies; it must not keep them past
      *     its own return
      */
-    public void replay(Consumer<Replay> body) {
+    void replay(Consumer<Replay> body) {
         modifications.replay(() -> body.accept(new Replay(this)));
     }
 
@@ -869,14 +869,26 @@ public final class Song implements Disposable {
      * through the typed tracked helper {@code Line.removeInvalidatedSpan} dispatches to, so the
      * proper removal mutation lands in the batch.
      *
+     * <p>The song refuses an edit that leaves the speed outside the range of
+     * {@link QuarterNotesPerMinute} at any element. A change that {@code body} makes to state
+     * outside the song goes through {@link #whenAccepted}.
+     *
+     * @return whether the song kept the edit. Only the outermost bracket can refuse, so a nested
+     *     one always answers {@link EditOutcome#ACCEPTED}
      * @invariant during an edit, every state change made inside the bracket is recorded as a
      *     mutation in its batch
+     * @effects a refused edit leaves the song as it was before {@code body} ran, posts no
+     *     {@link SongDidChangeNotification}, and posts one
+     *     {@link songscribe.message.notification.EditWasRefusedNotification}
      */
-    public void withModification(Runnable body) {
-        modifications.withModification(body);
+    public EditOutcome withModification(Runnable body) {
+        return modifications.withModification(body);
     }
 
-    public <T> T withModificationResult(Supplier<T> body) {
+    /**
+     * @return {@code body}'s answer, or {@code null} when the song refused the edit
+     */
+    public <T> @Nullable T withModificationResult(Supplier<T> body) {
         return modifications.withModificationResult(body);
     }
 
@@ -884,9 +896,24 @@ public final class Song implements Disposable {
      * The label is captured only if this is the outermost bracket, as on
      * {@link #withModification(String, Runnable)}. {@code body} carries the same recording
      * obligation stated on {@link #withModification(Runnable)}.
+     *
+     * @return {@code body}'s answer, or {@code null} when the song refused the edit
      */
-    public <T> T withModificationResult(String label, Supplier<T> body) {
+    public <T> @Nullable T withModificationResult(String label, Supplier<T> body) {
         return modifications.withModificationResult(label, body);
+    }
+
+    /**
+     * Makes a change to state outside the song that belongs to the edit in progress, such as the
+     * selection or the clipboard. A refused edit restores the song and nothing else, so such a
+     * change made directly inside a modification bracket stays after the refusal.
+     *
+     * @effects {@code followUp} runs after the outermost bracket closes and before its
+     *     {@link SongDidChangeNotification}, in the order of the calls; it never runs when the
+     *     edit is refused. With no bracket open it runs at once
+     */
+    public void whenAccepted(Runnable followUp) {
+        modifications.whenAccepted(followUp);
     }
 
     /**
@@ -895,8 +922,8 @@ public final class Song implements Disposable {
      * {@code body} carries the same recording obligation stated on
      * {@link #withModification(Runnable)}.
      */
-    public void withModification(String label, Runnable body) {
-        modifications.withModification(label, body);
+    public EditOutcome withModification(String label, Runnable body) {
+        return modifications.withModification(label, body);
     }
 
     /**
