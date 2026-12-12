@@ -210,6 +210,13 @@ if ! "$PROJECT_DIR/gradlew" -q testClasses --project-dir "$PROJECT_DIR"; then
   exit 1
 fi
 
+# The e2e tests click in real windows, and a click does not land while the display is asleep.
+# `-u` wakes the display but holds it for seconds only, so `-d` keeps it on. `-w` releases both
+# when this script exits, however it exits. caffeinate is absent outside macOS.
+if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v caffeinate >/dev/null; then
+  caffeinate -d -u -w "$$" >/dev/null 2>&1 &
+fi
+
 echo -n "Running tests..."
 
 "$PROJECT_DIR/gradlew" "${GRADLE_FLAGS[@]}" "${GRADLE_PROPS[@]}" \

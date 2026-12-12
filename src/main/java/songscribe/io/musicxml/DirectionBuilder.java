@@ -110,7 +110,7 @@ final class DirectionBuilder {
     private static void setSoundTempo(
             BuildContext context, Direction direction, QuarterNotesPerMinute speed) {
         var sound = context.factory().createSound();
-        sound.setTempo(BigDecimal.valueOf(speed.value()));
+        sound.setTempo(BigDecimal.valueOf(speed.value()).stripTrailingZeros());
         direction.setSound(sound);
     }
 

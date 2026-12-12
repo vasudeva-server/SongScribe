@@ -24,7 +24,7 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | `e2e` classes untouched, none run |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
@@ -78,6 +78,12 @@ None. The register held no carry-forward finding tagged for pass 11.
   (`addLineSkippingFirstEndings` span branches). None touches speed or the end of the sequence.
 - **→ Row 27.** `dom` imports `midi` for `MidiSequenceBuilder.PPQ` (`NoteValue.java:28`). The
   tick resolution is a fact about note values, so `dom` owns it and `midi` reads it.
+
+- **→ Step 8.** `DirectionBuilder.setSoundTempo` writes the speed without rounding. After a chain
+  of four or more beat changes, the division can write text such as `83.00000000000001`; chains of
+  one to three write exact text. The reader ignores `<sound tempo>`, so only another program reads
+  it. Whether the writer rounds, and to how many places, is open.
+- **→ Step 8.** `SizePane.FONT_SIZE_RANGE` holds the unnamed literals 6 and 128.
 
 ## Domain promises decided
 
