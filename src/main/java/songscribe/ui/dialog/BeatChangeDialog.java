@@ -46,7 +46,7 @@ import songscribe.ui.component.MainFrame;
  * produce a {@link BeatChange} unconditionally.
  */
 @TestName("beat-change")
-public class BeatChangeDialog extends AttachmentDialog<BeatChange> {
+public class BeatChangeDialog extends MarkDialog<BeatChange> {
 
     public static final String DURATION_COMBO = "duration-combo";
 

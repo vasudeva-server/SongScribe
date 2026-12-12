@@ -36,16 +36,17 @@ import org.junit.jupiter.params.provider.EnumSource;
 import songscribe.Strings;
 import songscribe.ui.dialog.FontDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
-import songscribe.ui.dialog.TempoChangeDialog;
+import songscribe.ui.dialog.TempoDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The range of each integer spinner a dialog shows: Song Settings' tempo, the Tempo Change
- * dialog's tempo, and the font chooser's size. Typed text above the maximum warns on Tab and on
+ * The range of each integer spinner a dialog shows: the tempo dialog's, on the song's tempo
+ * and on a tempo change, and the font chooser's size. Typed text above the maximum warns on Tab and on
  * Enter, keeps focus in the field and never reaches the spinner's value; an arrow keeps the value
- * inside the range; a letter does not go in; and a value inside the range, typed one key at a
- * time through a first digit below the minimum, commits.
+ * inside the range; a letter does not go in; a value inside the range, typed one key at a time
+ * through a first digit below the minimum, commits; and one Enter on a value inside the range
+ * commits it and accepts the dialog.
  */
 class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
 
@@ -120,13 +121,36 @@ class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
         close(which, dialog);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Spinner.class)
+    void testOneEnterOnATypedValueInsideTheRangeCommitsItAndAcceptsTheDialog(Spinner which) {
+        var dialog = open(which);
+        var spinner = robot.finder().findByName(dialog.target(), spinnerName(which), JSpinner.class, true);
+        var field = textFieldOf(spinner);
+        var max = (Integer) Objects.requireNonNull(
+            GuiActionRunner.execute(() -> ((SpinnerNumberModel) spinner.getModel()).getMaximum()));
+        assertThat(valueOf(spinner)).as("the typed value is a new one").isNotEqualTo(max);
+
+        robot.click(field);
+        pause();
+        replaceText(field, String.valueOf(max));
+        GuiActionRunner.execute(() -> dispatchKey(field, KeyEvent.VK_ENTER));
+        robot.waitForIdle();
+        pause();
+
+        assertThat(valueOf(spinner)).as("Enter commits the value").isEqualTo(max);
+        assertThat(dialog.target().isShowing()).as("the same Enter accepts the dialog").isFalse();
+
+        if (which == Spinner.FONT_SIZE) {
+            pressButton(awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        }
+    }
+
     private DialogFixture open(Spinner which) {
         return switch (which) {
             case SONG_TEMPO -> {
                 resetSong();
-                var dialog = openSongSettings();
-                selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_MUSIC);
-                yield dialog;
+                yield openSongTempo();
             }
             case TEMPO_CHANGE -> {
                 loadFixture(TEMPO_CHANGE.fixture());
@@ -143,8 +167,7 @@ class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
 
     private static String spinnerName(Spinner which) {
         return switch (which) {
-            case SONG_TEMPO -> SongSettingsDialog.TEMPO_SPINNER;
-            case TEMPO_CHANGE -> TempoChangeDialog.TEMPO_SPINNER;
+            case SONG_TEMPO, TEMPO_CHANGE -> TempoDialog.TEMPO_SPINNER;
             case FONT_SIZE -> FontDialog.SIZE_SPINNER;
         };
     }

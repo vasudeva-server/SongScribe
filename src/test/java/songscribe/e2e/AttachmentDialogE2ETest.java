@@ -29,6 +29,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.JComboBox;
 
+import org.assertj.swing.core.MouseButton;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.JPopupMenuFixture;
@@ -46,7 +47,7 @@ import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.AnnotationDialog;
 import songscribe.ui.dialog.BeatChangeDialog;
-import songscribe.ui.dialog.TempoChangeDialog;
+import songscribe.ui.dialog.TempoDialog;
 
 /**
  * Opens an attachment dialog on an element of a fixture through the menu, and drives one of its
@@ -63,7 +64,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
 
     /**
      * The third note of each fixture, which carries no attachment. Not the first: the song's
-     * first element takes no tempo change, because Song Settings edits the song's own tempo.
+     * first element takes no tempo change, because the song's own tempo is in force there.
      */
     protected static final int BARE_NOTE = 2;
 
@@ -114,7 +115,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
     protected static final DialogCase TEMPO_CHANGE = new DialogCase(
         "tempo change",
         () -> Actions.TEMPO_CHANGE_ACTION,
-        TempoChangeDialog.class,
+        TempoDialog.class,
         LENIENT_TUPLETS,
         TEMPO_CHANGE_NOTE,
         Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE,
@@ -124,7 +125,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
                 ? attachment.getTempo()
                 : null;
         },
-        dialog -> changeCombo(dialog, TempoChangeDialog.TEMPO_TYPE_COMBO)
+        dialog -> changeCombo(dialog, TempoDialog.TEMPO_TYPE_COMBO)
     );
 
     /**
@@ -168,6 +169,15 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         return awaitDialog(
             () -> Objects.requireNonNull(findMenuItemForAction(null, action)).doClick(),
             dialogCase.dialogClass());
+    }
+
+    /** Opens the tempo dialog on the song's own tempo with a double-click on its mark. */
+    protected DialogFixture openSongTempo() {
+        performLayout(LINE);
+        enterSelectMode();
+        robot.click(screenPointOf(new HitTarget.SongTempo()), MouseButton.LEFT_BUTTON, DOUBLE_CLICK);
+
+        return awaitDialog(TempoDialog.class);
     }
 
     protected @Nullable Object valueAt(DialogCase dialogCase, int elementIndex) {

@@ -21,7 +21,6 @@ package songscribe.ui.dialog;
 
 import songscribe.dom.SongMetadata;
 import songscribe.dom.Ss;
-import songscribe.dom.Tempo;
 import songscribe.font.DocumentFonts;
 import songscribe.util.Copyable;
 
@@ -40,7 +39,6 @@ import songscribe.util.Copyable;
 public record SongSettingsInput(
     SongMetadata metadata,
     DocumentFonts fonts,
-    Tempo tempo,
     Ss lineWidthSs,
     LyricsContext lyrics
 ) implements Copyable<SongSettingsInput> {
@@ -50,7 +48,6 @@ public record SongSettingsInput(
      */
     @Override
     public SongSettingsInput copy() {
-        return new SongSettingsInput(
-            metadata, new DocumentFonts(fonts), tempo, lineWidthSs, lyrics);
+        return new SongSettingsInput(metadata, new DocumentFonts(fonts), lineWidthSs, lyrics);
     }
 }

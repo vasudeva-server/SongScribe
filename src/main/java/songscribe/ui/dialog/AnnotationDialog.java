@@ -65,7 +65,7 @@ import songscribe.ui.component.NonBlankTextArea;
  * the placement allows several.
  */
 @TestName("annotation")
-public class AnnotationDialog extends AttachmentDialog<Annotation> {
+public class AnnotationDialog extends MarkDialog<Annotation> {
 
     public static final String ALIGN_LEFT_RADIO = "align-left-radio";
     public static final String ALIGN_RIGHT_RADIO = "align-right-radio";

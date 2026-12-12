@@ -28,6 +28,7 @@ import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.NumberFormatter;
@@ -37,7 +38,8 @@ import javax.swing.text.NumberFormatter;
  * holds is outside a {@link NumericRange}.
  *
  * <p>Typed text outside the range never commits, and the arrows stop at its ends. Enter on such
- * text warns the user as leaving the field does, as {@link NumericRangeVerifier} states.
+ * text warns the user as leaving the field does, as {@link NumericRangeVerifier} states. Enter on
+ * text inside the range commits it and then presses the window's default button.
  */
 public class NumericSpinner extends JSpinner {
 
@@ -57,13 +59,13 @@ public class NumericSpinner extends JSpinner {
 
         var textField = ((DefaultEditor) getEditor()).getTextField();
         textField.setFormatterFactory(new DefaultFormatterFactory(new RangeFormatter(range)));
-        warnOnEnter(textField, NumericRangeVerifier.install(textField, range));
+        acceptOnEnter(textField, NumericRangeVerifier.install(textField, range));
     }
 
-    // JFormattedTextField binds Enter to a commit that consumes the key when the text does not
-    // parse, so neither the field's verifier nor the default button would run and the user would
-    // hear only a beep.
-    private static void warnOnEnter(JFormattedTextField textField, NumericRangeVerifier verifier) {
+    // JFormattedTextField binds Enter to a commit that is enabled while the text is edited and
+    // consumes the key, so neither the field's verifier nor the default button would run: the user
+    // would hear only a beep outside the range, and have to press Enter twice inside it.
+    private static void acceptOnEnter(JFormattedTextField textField, NumericRangeVerifier verifier) {
         var actionKey = textField.getInputMap().get(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
         var actions = textField.getActionMap();
         var commit = actions.get(actionKey);
@@ -79,9 +81,18 @@ public class NumericSpinner extends JSpinner {
             public void actionPerformed(ActionEvent event) {
                 if (verifier.acceptsOrWarns()) {
                     commit.actionPerformed(event);
+                    pressDefaultButton(textField);
                 }
             }
         });
+    }
+
+    private static void pressDefaultButton(JFormattedTextField textField) {
+        var defaultButton = SwingUtilities.getRootPane(textField).getDefaultButton();
+
+        if (defaultButton != null) {
+            defaultButton.doClick();
+        }
     }
 
     /**

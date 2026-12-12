@@ -66,6 +66,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.dialog.AttachmentDialogController;
 import songscribe.ui.dialog.KeyChangeDialogController;
 import songscribe.ui.dialog.SongSettingsDialog;
+import songscribe.ui.dialog.SongTempoController;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceModeManager;
 import songscribe.ui.edit.InsertionPointMode;
@@ -559,9 +560,9 @@ public class LineComponent extends ScoreComponent
         // a plain double-click in SELECT mode, or one in EDIT mode only once pressed has
         // already switched permanently to SELECT, which Alt does anywhere and a plain click does
         // on the staff lines in the clef/key signature column — and it additionally rules out
-        // playback. The attribution runs outside it on purpose; see its own method.
+        // playback. The attribution and the song's tempo run outside it on purpose; see their method.
         if (UIUtils.isLeftDoubleClick(e)) {
-            if (editDoubleClickedAttribution(clickHit)) {
+            if (editDoubleClickedSongMark(clickHit)) {
                 return;
             }
 
@@ -639,22 +640,28 @@ public class LineComponent extends ScoreComponent
     }
 
     /**
-     * Runs outside the {@code isSelectionActive} test on purpose, so the gesture works in EDIT
-     * mode as well as SELECT. The preview element takes precedence: the attribution's bottom
-     * edge can reach into the insertable pitch range, and claiming the click there would make
-     * those staff positions unreachable in EDIT mode.
+     * For the two marks that belong to the song: the attribution and the song's tempo. Runs
+     * outside the {@code isSelectionActive} test on purpose, so the gesture works in EDIT mode as
+     * well as SELECT. The preview element takes precedence: both marks can reach into the
+     * insertable pitch range, and claiming the click there would make those staff positions
+     * unreachable in EDIT mode.
      */
-    private boolean editDoubleClickedAttribution(@Nullable HitTarget clickHit) {
-        if (!(clickHit instanceof HitTarget.Attribution)) {
-            return false;
-        }
-
+    private boolean editDoubleClickedSongMark(@Nullable HitTarget clickHit) {
         if (PreviewElementManager.isPreviewClickTarget(this)) {
             return false;
         }
 
-        Actions.SONG_SETTINGS_ACTION.openAt(SongSettingsDialog.Section.ATTRIBUTION);
-        return true;
+        return switch (clickHit) {
+            case HitTarget.Attribution _ -> {
+                Actions.SONG_SETTINGS_ACTION.openAt(SongSettingsDialog.Section.ATTRIBUTION);
+                yield true;
+            }
+            case HitTarget.SongTempo _ -> {
+                SongTempoController.edit(MainFrame.getInstance(), getSong());
+                yield true;
+            }
+            case null, default -> false;
+        };
     }
 
     /**

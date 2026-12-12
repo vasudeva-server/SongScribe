@@ -6,23 +6,31 @@ Read `Tempo` first.
 
 - `Tempo`
 - `BeatsPerMinute`
+- `QuarterNotesPerMinute`
 - `TempoMarking`
+- `BeatChange`
 - `TempoMap`
-- `TempoResolver`
+- `SpeedRangeRule`
+- `MetronomeAttachment`
 - `TempoChangeAttachment`
-- `SongTempoMark`
+- `BeatChangeAttachment`
+- `MetronomePrint`
 - `TempoIO`
-- `TempoDidChangeNotification`
+- `PlaybackTempo`
 - `TempoChangeAction`
+- `BeatChangeAction`
+- `SongTempoController`
 - `TempoChangeController`
-- `TempoChangeDialog`
+- `BeatChangeController`
+- `TempoDialog`
+- `BeatChangeDialog`
 - `TempoSection`
 - `SongTempoMarkRenderer`
 - `TempoChangeRenderer`
 
 ## Rules
 
-- Make the command that adds a tempo change on the song's first element unavailable, and add no
-  guard or first-element tracking to the document model, because tracking would need undo brackets
-  that span a transfer between elements and would break on emptied lines and cross-line
-  displacement.
+- Make the commands that add a tempo change or a beat change on the song's first element
+  unavailable, and add no guard or first-element tracking to the document model, because tracking
+  would need undo brackets that span a transfer between elements and would break on emptied lines
+  and cross-line displacement.

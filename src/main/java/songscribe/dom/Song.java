@@ -52,7 +52,6 @@ import songscribe.message.notification.DocumentWasSavedNotification;
 import songscribe.message.notification.LayoutDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.SongMetadataDidChangeNotification;
-import songscribe.message.notification.TempoDidChangeNotification;
 import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
 
@@ -517,10 +516,6 @@ public final class Song implements Disposable {
         return formatVersion;
     }
 
-    /**
-     * Stays public because the undo replayer and the MusicXML header reader drive it from outside
-     * the editing UI.
-     */
     public void setTempo(Tempo tempo) {
         mutateMetadata(MetadataField.TEMPO, this.tempo, tempo, () -> this.tempo = tempo);
     }
@@ -1007,27 +1002,6 @@ public final class Song implements Disposable {
     @Handler
     public void metadataDidChange(SongMetadataDidChangeNotification update) {
         setMetadata(update.getMetadata());
-    }
-
-    @Handler
-    public void tempoDidChange(TempoDidChangeNotification update) {
-        // Capture in a local so the lambda below closes over what the song holds now rather
-        // than re-reading a field the replayer may have reassigned.
-        var currentTempo = tempo;
-
-        // An update whose values already match must not dirty the undo step — the settings
-        // dialog seeds its widgets from getTempo(), so confirming it unedited resends exactly
-        // what is already there.
-        var newTempo = update.getTempo();
-
-        if (currentTempo.equals(newTempo)) {
-            return;
-        }
-
-        withModification(() -> applyChange(
-            new MetadataChange(MetadataField.TEMPO, currentTempo, newTempo),
-            () -> tempo = newTempo
-        ));
     }
 
     @Handler

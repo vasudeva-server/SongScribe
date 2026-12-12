@@ -26,14 +26,14 @@ import songscribe.ui.component.MainFrame;
 import songscribe.util.Copyable;
 
 /**
- * Base dialog for adding, changing or removing an attachment on a staff element. A dialog
- * instance edits exactly one element.
+ * Base dialog for adding, changing or removing one mark on the score: an attachment on a staff
+ * element, or the song's own tempo, which is only ever changed.
  *
- * @param <C> the attachment's value type, never a node of the document graph
+ * @param <C> the mark's value type, never a node of the document graph
  */
-public abstract class AttachmentDialog<C extends Copyable<C>> extends StandardDialog<@Nullable C, C> {
+public abstract class MarkDialog<C extends Copyable<C>> extends StandardDialog<@Nullable C, C> {
 
-    protected AttachmentDialog(MainFrame mainFrame, String title, DialogOps<? extends @Nullable C, C> ops) {
+    protected MarkDialog(MainFrame mainFrame, String title, DialogOps<? extends @Nullable C, C> ops) {
         super(mainFrame, title, ops);
     }
 
@@ -41,8 +41,8 @@ public abstract class AttachmentDialog<C extends Copyable<C>> extends StandardDi
      * An implementation writes to controls and does not decide what the buttons say, which
      * {@link #populate} owns for the whole family.
      *
-     * @param existingChange the change the element already carries, or {@code null} when it
-     *                       carries none and the dialog is being opened to add one
+     * @param existingChange the mark that is there already, or {@code null} when there is none
+     *                       and the dialog is being opened to add one
      */
     protected abstract void populateControls(@Nullable C existingChange);
 

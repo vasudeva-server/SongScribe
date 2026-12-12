@@ -23,13 +23,10 @@ import java.awt.Font;
 
 import songscribe.Strings;
 import songscribe.dom.Song;
-import songscribe.dom.Tempo;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricRenderMetrics;
-import songscribe.message.MessageCenter;
 import songscribe.message.notification.SongMetadataDidChangeNotification;
-import songscribe.message.notification.TempoDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
@@ -65,7 +62,6 @@ public final class SongSettingsController extends DocumentDialogController<SongS
         return new SongSettingsInput(
             song.getMetadata(),
             getScoreView().getDocumentFonts(),
-            song.getTempo(),
             song.getLineWidthSs(),
             new LyricsContext(song.getLyricsText(), !song.getTranslatedLyrics().isEmpty())
         );
@@ -93,7 +89,7 @@ public final class SongSettingsController extends DocumentDialogController<SongS
     }
 
     /**
-     * Three writes, one bracket, one undo step named for the dialog. Each write is a no-op when
+     * Two writes, one bracket, one undo step named for the dialog. Each write is a no-op when
      * nothing about it changed, so an OK that changed nothing leaves the document clean.
      */
     @Override
@@ -102,8 +98,6 @@ public final class SongSettingsController extends DocumentDialogController<SongS
         var scoreView = getScoreView();
 
         withModification(Strings.get(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
-            applyTempo(song, values.tempo());
-
             // Song.setMetadata short-circuits on an equal record, so an unchanged commit adds
             // nothing to the bracket rather than needing change detection here.
             song.postWithModification(new SongMetadataDidChangeNotification(values.metadata()));
@@ -147,18 +141,5 @@ public final class SongSettingsController extends DocumentDialogController<SongS
         }
 
         return true;
-    }
-
-    /**
-     * Posts a {@link TempoDidChangeNotification} when the tempo differs from the song's and
-     * <strong>nothing at all when it does not</strong> — an OK that touched only the title must not
-     * dirty the document. Called from inside {@link #commit}'s bracket.
-     */
-    private static void applyTempo(Song song, Tempo tempo) {
-        if (tempo.equals(song.getTempo())) {
-            return;
-        }
-
-        song.withModification(() -> MessageCenter.post(new TempoDidChangeNotification(tempo)));
     }
 }

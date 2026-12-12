@@ -374,10 +374,10 @@ class LineSelectionHandler {
             case HitTarget.Trill trill -> selectTarget(trill);
             case HitTarget.Tuplet tuplet -> selectTarget(tuplet);
 
-            // A double-click target only, never selected: a press over the attribution does
-            // exactly what a press over the empty space above the staff does. Yielding false is
-            // also what leaves the rubber band armed there.
-            case HitTarget.Attribution _ -> false;
+            // Double-click targets only, never selected: a press over one does exactly what a
+            // press over the empty space above the staff does. Yielding false is also what leaves
+            // the rubber band armed there.
+            case HitTarget.Attribution _, HitTarget.SongTempo _ -> false;
         };
 
         // A band is possible only after a genuine miss — a stem, the space around a glyph,

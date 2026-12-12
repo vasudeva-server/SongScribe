@@ -35,7 +35,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.report.ReportRow;
 import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.BeatChangeDialog;
-import songscribe.ui.dialog.SongSettingsDialog;
+import songscribe.ui.dialog.TempoDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -100,13 +100,12 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
     }
 
     private void setSongTempo(BeatUnit beat, int bpm) {
-        var dialog = openSongSettings();
-        selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_TAB_MUSIC);
-        dialog.comboBox(SongSettingsDialog.TEMPO_TYPE_COMBO).selectItem(beat.ordinal());
-        dialog.spinner(SongSettingsDialog.TEMPO_SPINNER).select(bpm);
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
+        var dialog = openSongTempo();
+        dialog.comboBox(TempoDialog.TEMPO_TYPE_COMBO).selectItem(beat.ordinal());
+        dialog.spinner(TempoDialog.TEMPO_SPINNER).select(bpm);
+        pressButton(dialog, modifyLabel());
 
-        assertThat(songBpm()).as("Song Settings sets the tempo").isEqualTo(bpm);
+        assertThat(songBpm()).as("the tempo dialog sets the song's tempo").isEqualTo(bpm);
     }
 
     private int songBpm() {

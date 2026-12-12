@@ -28,12 +28,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadataFactory;
 import songscribe.dom.SyllableEnd;
-import songscribe.dom.Tempo;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
@@ -63,8 +61,6 @@ class SongSettingsControllerTest extends UnitTest {
 
     private static final String OTHER_TITLE = "Another Title";
 
-    private static final int TEMPO_STEP = 10;
-
     private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
 
     private static final double WIDEST_LINE_WIDTH_SS = 400.0;
@@ -74,8 +70,8 @@ class SongSettingsControllerTest extends UnitTest {
     private static final Font WIDER_LYRICS_FONT = LYRICS_FONT.deriveFont((float) WIDER_LYRICS_FONT_SIZE);
 
     /**
-     * The controller posts the tempo and the metadata to every song on the bus, so a song an
-     * earlier test built would take them too.
+     * The controller posts the metadata to every song on the bus, so a song an earlier test built
+     * would take it too.
      */
     private final List<Song> builtSongs = new ArrayList<>();
 
@@ -126,7 +122,7 @@ class SongSettingsControllerTest extends UnitTest {
         var controller = controllerFor(song, fonts);
 
         try (var undo = new SongUndo(song)) {
-            controller.ops().commit().accept(new SongSettingsOutput(song.getMetadata(), fonts, song.getTempo()));
+            controller.ops().commit().accept(new SongSettingsOutput(song.getMetadata(), fonts));
 
             assertThat(undo.changes()).as("the song changes").isEmpty();
             assertThat(song.isModified()).as("the song is modified").isFalse();
@@ -134,30 +130,22 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     @Test
-    void testAnOkThatChangesTheTempoAndTheMetadataIsOneUndoStepThatOneUndoTakesBack() {
+    void testAnOkThatChangesTheMetadataIsOneUndoStepThatOneUndoTakesBack() {
         var song = songWithLongSyllable();
         var fonts = fontsWithLyrics(LYRICS_FONT);
         var controller = controllerFor(song, fonts);
         var metadataBefore = song.getMetadata();
-        var tempoBefore = song.getTempo();
-        var otherTempo = new Tempo(
-            tempoBefore.beat(),
-            new BeatsPerMinute(tempoBefore.beatsPerMinute().value() + TEMPO_STEP),
-            tempoBefore.marking()
-        );
 
         try (var undo = new SongUndo(song)) {
             controller.ops().commit().accept(new SongSettingsOutput(
-                SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE), fonts, otherTempo));
+                SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE), fonts));
 
             assertThat(undo.changes()).as("the OK's song changes").hasSize(1);
             assertThat(song.getMetadata().title()).as("the title after the OK").isEqualTo(OTHER_TITLE);
-            assertThat(song.getTempo()).as("the tempo after the OK").isEqualTo(otherTempo);
 
             undo.undo();
 
             assertThat(song.getMetadata()).as("the metadata after one undo").isEqualTo(metadataBefore);
-            assertThat(song.getTempo()).as("the tempo after one undo").isEqualTo(tempoBefore);
         }
     }
 
@@ -190,7 +178,7 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     private static SongSettingsOutput outputWithLyrics(Song song, Font lyricsFont) {
-        return new SongSettingsOutput(song.getMetadata(), fontsWithLyrics(lyricsFont), song.getTempo());
+        return new SongSettingsOutput(song.getMetadata(), fontsWithLyrics(lyricsFont));
     }
 
     private static boolean fitsAt(Song song, Font lyricsFont, double lineWidthSs) {

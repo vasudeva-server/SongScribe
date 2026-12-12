@@ -39,7 +39,7 @@ import songscribe.util.Copyable;
  * carries one controller's operations and is never partial.
  *
  * @param <I>      what the dialog shows. Its bound permits {@code @Nullable} itself, for a family
- *                 like {@code AttachmentDialog} whose input is absent on Add
+ *                 like {@code MarkDialog} whose input is absent on Add
  * @param <O>      what the dialog's controls say on OK. Its bound permits {@code @Nullable}
  *                 itself, for a dialog that gathers nothing and names {@code @Nullable Void}
  * @param read     asked afresh on each opening; what it answers is already a copy

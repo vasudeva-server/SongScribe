@@ -290,9 +290,10 @@ public final class SelectionCoordinator implements Disposable {
             }
             case HitTarget.Tie _ -> throw new AssertionError("HitTarget.Tie is handled above the gate");
 
-            // A grace-note glissando is refused with an explanation and the attribution is a
-            // double-click target only, so neither can be what a Selection.Target holds.
-            case HitTarget.GraceGlissando _, HitTarget.Attribution _ -> false;
+            // A grace-note glissando is refused with an explanation, and the attribution and the
+            // song's tempo are double-click targets only, so none can be what a Selection.Target
+            // holds.
+            case HitTarget.GraceGlissando _, HitTarget.Attribution _, HitTarget.SongTempo _ -> false;
 
             case HitTarget.Selectable _ -> isSelectedTarget(target);
         };
@@ -409,8 +410,8 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     /**
-     * Forbidden on the song's first element, where the song's own tempo is edited in Song
-     * Settings, and on an element that holds a beat change, which shares its metronome slot.
+     * Forbidden on the song's first element, where the song's own tempo is in force and its mark
+     * opens it, and on an element that holds a beat change, which shares its metronome slot.
      */
     public boolean canChangeTempo() {
         return canHoldMetronomeMark(BeatChangeAttachment.class);

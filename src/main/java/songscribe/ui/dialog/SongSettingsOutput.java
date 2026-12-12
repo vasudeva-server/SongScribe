@@ -20,11 +20,10 @@
 package songscribe.ui.dialog;
 
 import songscribe.dom.SongMetadata;
-import songscribe.dom.Tempo;
 import songscribe.font.DocumentFonts;
 
 /**
- * What {@code SongSettingsDialog}'s four tabs say when OK is pressed — the answering half of
+ * What {@code SongSettingsDialog}'s three tabs say when OK is pressed — the answering half of
  * {@link SongSettingsInput}.
  *
  * <p><strong>Producible from any state the controls can reach.</strong> Whether the values may
@@ -35,10 +34,8 @@ import songscribe.font.DocumentFonts;
  *
  * @param fonts   the six edited roles replaced, the other two carried through from
  *                 {@link SongSettingsInput#fonts()}
- * @param tempo    owned by nobody else
  */
 public record SongSettingsOutput(
     SongMetadata metadata,
-    DocumentFonts fonts,
-    Tempo tempo
+    DocumentFonts fonts
 ) {}

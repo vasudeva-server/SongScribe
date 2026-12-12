@@ -80,6 +80,7 @@ public final class HitRegionBuilder {
         addTies(layoutResult, builder);
         addBeams(line, layoutResult, builder);
         addAttribution(layoutResult, builder);
+        addSongTempoMark(layoutResult, builder);
         addStaffLine(line, builder);
 
         return builder.build();
@@ -240,6 +241,14 @@ public final class HitRegionBuilder {
     private static void addAttribution(LayoutResult layoutResult, HitRegistry.Builder builder) {
         for (var entry : layoutResult.decorationLayouts().<Attribution>getDecorationLayoutsByType(Attribution.class)) {
             addRegion(builder, entry.getValue().inkRectSs(), new HitTarget.Attribution());
+        }
+    }
+
+    private static void addSongTempoMark(LayoutResult layoutResult, HitRegistry.Builder builder) {
+        var songTempoMark = layoutResult.decorationLayouts().songTempoMark();
+
+        if (songTempoMark != null) {
+            addRegion(builder, songTempoMark.inkRectSs(), new HitTarget.SongTempo());
         }
     }
 

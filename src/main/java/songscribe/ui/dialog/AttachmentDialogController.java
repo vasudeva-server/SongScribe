@@ -36,7 +36,7 @@ import songscribe.ui.component.MainFrame;
 import songscribe.util.Copyable;
 
 /**
- * The controller family behind every {@link AttachmentDialog}, and the two gestures that open one:
+ * The controller family behind every {@link MarkDialog} on an attachment, and the two gestures that open one:
  * {@link #edit} for a click on an attachment, and the {@code editXxxOnSelection} methods for a
  * menu action. This is where the document meets the dialog, which holds no element, line or
  * score.
@@ -160,7 +160,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
      */
     private static void openOnSelection(
         MainFrame mainFrame,
-        BiFunction<MainFrame, AttachmentTarget, AttachmentDialog<?>> dialogFactory
+        BiFunction<MainFrame, AttachmentTarget, MarkDialog<?>> dialogFactory
     ) {
         var target = selectionTarget(mainFrame);
 
@@ -195,7 +195,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         return new BeatChangeDialog(mainFrame, new BeatChangeController(target).ops());
     }
 
-    private static TempoChangeDialog tempoChangeDialog(MainFrame mainFrame, AttachmentTarget target) {
-        return new TempoChangeDialog(mainFrame, new TempoChangeController(target).ops());
+    private static TempoDialog tempoChangeDialog(MainFrame mainFrame, AttachmentTarget target) {
+        return new TempoDialog(mainFrame, TempoDialog.Subject.CHANGE, new TempoChangeController(target).ops());
     }
 }

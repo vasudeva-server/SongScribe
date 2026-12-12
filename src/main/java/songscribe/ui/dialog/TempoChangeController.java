@@ -28,7 +28,7 @@ import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 
 /**
- * Reads and writes the tempo change on one element, for {@link TempoChangeDialog}. A tempo
+ * Reads and writes the tempo change on one element, for {@link TempoDialog}. A tempo
  * change carries the beat, so it redefines the beat from its element onwards as a beat change
  * does.
  *

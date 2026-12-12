@@ -248,6 +248,15 @@ public sealed interface HitTarget {
         }
     }
 
+    /** Not {@link Selectable}: the song always has a tempo, so there is nothing to delete or copy. */
+    record SongTempo() implements HitTarget {
+
+        @Override
+        public HitPriority priority() {
+            return HitPriority.SONG_TEMPO;
+        }
+    }
+
     /** Not {@link Selectable}: the block is edited in Song Settings, never on the page. */
     record Attribution() implements HitTarget {
 

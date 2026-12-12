@@ -66,7 +66,7 @@ import songscribe.util.UIUtils;
  *
  * @param <I> what to show — already a copy, so a subclass may edit it in place without reaching
  *            the document. Its bound permits {@code @Nullable} itself, for a family like
- *            {@code AttachmentDialog} whose input is absent on Add
+ *            {@code MarkDialog} whose input is absent on Add
  * @param <O> what the controls say, gathered on OK. Its bound permits {@code @Nullable} itself,
  *            for a dialog that gathers nothing and names {@code @Nullable Void}
  */

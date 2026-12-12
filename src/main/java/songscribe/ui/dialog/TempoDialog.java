@@ -29,18 +29,39 @@ import songscribe.checks.TestName;
 import songscribe.dom.Tempo;
 import songscribe.ui.component.MainFrame;
 
-@TestName("tempo-change")
-public class TempoChangeDialog extends AttachmentDialog<Tempo> {
+/**
+ * Edits one tempo: the song's own, or a tempo change on an element.
+ */
+@TestName("tempo")
+public class TempoDialog extends MarkDialog<Tempo> {
 
     public static final String TEMPO_TYPE_COMBO = TempoSection.TEMPO_TYPE_COMBO;
     public static final String TEMPO_SPINNER = TempoSection.TEMPO_SPINNER;
 
+    /**
+     * Which tempo the dialog edits. A description relative to the tempo before it, such as
+     * "Slower", is offered only for a tempo change.
+     */
+    public enum Subject {
+        SONG(Strings.DIALOG_TEMPO_TITLE, List.of("tempos")),
+        CHANGE(Strings.DIALOG_TEMPO_CHANGE_TITLE, List.of("tempochanges", "tempos"));
+
+        private final String titleKey;
+        private final List<String> descriptionFileNames;
+
+        Subject(String titleKey, List<String> descriptionFileNames) {
+            this.titleKey = titleKey;
+            this.descriptionFileNames = descriptionFileNames;
+        }
+    }
+
     private final TempoSection tempoSection;
 
-    public TempoChangeDialog(MainFrame mainFrame, DialogOps<? extends @Nullable Tempo, Tempo> ops) {
-        super(mainFrame, Strings.get(Strings.DIALOG_TEMPO_CHANGE_TITLE), ops);
+    public TempoDialog(
+        MainFrame mainFrame, Subject subject, DialogOps<? extends @Nullable Tempo, Tempo> ops) {
+        super(mainFrame, Strings.get(subject.titleKey), ops);
 
-        tempoSection = new TempoSection(bindings(), List.of("tempochanges", "tempos"));
+        tempoSection = new TempoSection(bindings(), subject.descriptionFileNames);
         contentPanel.add(BorderLayout.CENTER, tempoSection);
     }
 
