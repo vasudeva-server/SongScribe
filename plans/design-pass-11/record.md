@@ -16,7 +16,7 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 | 1 Inventory | ✅ | with 2 | — | |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | [step-3-build.md](step-3-build.md) | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -48,10 +48,13 @@ None. The register held no carry-forward finding tagged for pass 11.
 
 ## Findings raised
 
-- **→ Step 4.** The Javadoc of `AttachmentDialogController.dataWasModified` says that a write of a
-  beat-defining attachment checks every later tuplet again. No code does: a tuplet keeps itself on
-  that change (`Tuplet.outcomeForModification`), and the beat barrier is judged only when a tuplet
-  is made.
+- **→ Step 5.** Contracts a test derives from, with the callers that rely on each: `BeatsPerMinute.of`
+  and the constructor range; `QuarterNotesPerMinute.isInRange` (tolerance at both ends of `MIN` and
+  `MAX`); `BeatChange.applyTo`; `TempoMap` (`isBarrier`, `speedChangesAt`, `firstOutOfRange`); the
+  speed after a repeat jump or a skipped ending, and the end of the sequence, which are clauses of
+  `MidiSequenceBuilder`; `SpeedRangeRule.apply` (every speed in
+  range afterwards, one report entry per removed beat change); `MetronomePrint.marking` (the table of
+  shown, hidden with text, hidden without text, and whitespace-only text).
 - **→ Step 5.** `src/test/java/songscribe/prefs/PrefsTest.java` uses
   `PrefsKey.TEMPO_CHANGE_PERCENT` as an arbitrary `int` preference. The key now holds a
   `PlaybackTempo`, so the test needs a key that holds an `int`.
@@ -78,18 +81,30 @@ None. The register held no carry-forward finding tagged for pass 11.
 
 ## Domain promises decided
 
-### `TempoMap`
+### `MidiSequenceBuilder`
 
-`TempoMap` speed at a location reached by a repeat
+Speed of the element that playback lands on after a repeat jumps back or an ending is skipped
 
-  Proposing: when playback jumps back to the start of a repeated section, the section plays
-  from the speed in force at that location in the score, not the speed in force where the jump
-  was made.
+  Proposing: that element plays at the speed in force at its location in the score, not at the
+  speed that was in force where playback left off.
 
-  Today: `MidiSequenceBuilder.buildSequenceWithRepeats` carries `currentTempo` across the jump
-  and sends no tempo event, so a tempo change inside the section makes the repeat start at the
-  changed speed. So the proposal is a change. It follows from shape E (item 2), which answers
-  the speed by score position; the user chose E but did not confirm this consequence.
+  Today: the proposal and the code agree. `MidiSequenceBuilder.buildSequenceWithRepeats` and
+  `addLineSkippingFirstEndings` send a speed event, from `TempoMap.quarterNotesPerMinuteAt`, at the
+  element they land on. Before step 2 the repeat carried the speed across the jump and sent no
+  event, so step 2 changed the behavior; the user chose shape E but did not confirm this
+  consequence.
 
   Also defensible: the repeat continues at the speed in force at the jump, as a performer who
   carries the later tempo into the repeat would play it.
+
+End of the sequence
+
+  Proposing: the sequence, and so the playback, ends where the last played element's written
+  duration ends, not where its sound releases.
+
+  Today: the proposal and the code agree. `MidiSequenceBuilder.buildSequence` places
+  `END_OF_TRACK` at that tick, and `PlaybackController` stops on it. The promise comes from a
+  reading of the method body and its comment.
+
+  Also defensible: playback ends when the last sound releases, because a listener hears nothing
+  after that.

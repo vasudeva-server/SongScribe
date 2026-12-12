@@ -30,10 +30,9 @@ import org.jspecify.annotations.Nullable;
  */
 public interface SliderStep extends PrefsValue {
 
-    /** @return the text under this step's notch, or {@code null} for a notch the product leaves unmarked */
+    /** @return the text under this step's notch, or {@code null} for a notch left unmarked */
     @Nullable String label();
 
-    /** @return the position of every constant of {@code type}, in declaration order */
     static <E extends Enum<E> & SliderStep> int[] positions(Class<E> type) {
         var positions = new int[type.getEnumConstants().length];
 
@@ -44,7 +43,7 @@ public interface SliderStep extends PrefsValue {
         return positions;
     }
 
-    /** @return the label of every constant of {@code type}, in declaration order */
+    /** A {@code null} element is a step left unmarked. */
     static <E extends Enum<E> & SliderStep> @Nullable String[] labels(Class<E> type) {
         var steps = type.getEnumConstants();
         @Nullable String[] labels = new String[steps.length];
@@ -58,7 +57,6 @@ public interface SliderStep extends PrefsValue {
 
     /**
      * @param position the {@linkplain Enum#ordinal() position} of a constant of {@code type}
-     * @return that constant
      */
     static <E extends Enum<E> & SliderStep> E atPosition(Class<E> type, int position) {
         return type.getEnumConstants()[position];

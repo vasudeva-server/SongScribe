@@ -24,9 +24,6 @@ import songscribe.util.Copyable;
 /**
  * The tempo of a song, or of one tempo change within it: a beat unit, a speed in beats of that
  * unit per minute, and a marking saying what is drawn.
- *
- * <p>Immutable, compared by value. Every tempo draws something, by the shape of
- * {@link TempoMarking}.
  */
 public record Tempo(BeatUnit beat, BeatsPerMinute beatsPerMinute, TempoMarking marking)
     implements Copyable<Tempo> {

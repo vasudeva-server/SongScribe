@@ -24,22 +24,15 @@ import songscribe.util.Copyable;
 /**
  * A metric modulation, written "{@code duration} = {@code beat}": from this point the length that
  * {@code duration} had lasts as long as {@code beat} does, and the music counts in {@code beat}.
- *
- * @param duration the note value whose length before the change is carried across it
- * @param beat     the note value that takes on that length, and the beat after the change
  */
 public record BeatChange(BeatUnit duration, BeatUnit beat) implements Copyable<BeatChange> {
 
     /**
-     * The speed after this change, given the speed before it: the old {@code duration} now lasts
-     * as long as the new {@code beat}, so the speed is multiplied by {@code beat.ticks()} /
-     * {@code duration.ticks()}.
+     * The speed is multiplied by {@code beat.ticks()} / {@code duration.ticks()}, so that the old
+     * {@code duration} lasts as long as the new {@code beat}: at dotted crotchet = 80, which is 120
+     * quarter notes per minute, "dotted crotchet = crotchet" gives 80.
      *
-     * <p>Dotted crotchet = 80 is 120 quarter notes per minute; after "dotted crotchet = crotchet"
-     * the speed is 80.
-     *
-     * @param speedBefore the speed in force before the change
-     * @return the speed in force after it, which can be out of range
+     * <p>The result can be out of range.
      */
     public QuarterNotesPerMinute applyTo(QuarterNotesPerMinute speedBefore) {
         return new QuarterNotesPerMinute(speedBefore.value() * beat.ticks() / duration.ticks());

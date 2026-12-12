@@ -203,10 +203,6 @@ public class LineTrackBuilder {
         return ticks;
     }
 
-    /**
-     * Sends the speed in force at {@code location}, scaled by
-     * {@link PlaybackSettings#tempo()}.
-     */
     void addSpeedEvent(
         Track track,
         int ticks,

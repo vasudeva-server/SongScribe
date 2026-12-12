@@ -88,19 +88,11 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     /**
      * {@inheritDoc}
      *
-     * <p>Answered by comparing {@code values} with the attachment's current value, which the
-     * family's single type parameter makes a real comparison rather than one between unrelated
-     * types.
-     *
      * <p>An element carrying nothing yet reads {@code null}, which no gathered value equals, so an
      * Add always writes.
      *
-     * <p>Without this the commit would reach {@link Line#modifyElement}, which records
-     * unconditionally: an unchanged OK would add an undo step and dirty the document. For a
-     * beat-defining attachment it would also re-validate every tuplet from the element forward
-     * under {@code STRICT}, which can drop one that a lenient file load accepted.
-     *
-     * @implSpec Compares with {@code equals}, which every value type in this family defines.
+     * <p>Answering {@code true} for an unchanged value would make an unchanged OK add an undo step
+     * and dirty the document, because the commit records unconditionally.
      */
     @Override
     protected boolean dataWasModified(T values) {

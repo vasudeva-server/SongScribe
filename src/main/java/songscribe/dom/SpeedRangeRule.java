@@ -39,7 +39,7 @@ final class SpeedRangeRule implements ModificationRule {
      *
      * @effects afterwards, every speed in {@code song} is in range
      *     ({@link QuarterNotesPerMinute#isInRange}); each beat change that took the speed out of
-     *     range, given the marks that stay before it, is removed into the same bracket
+     *     range, given the marks that stay before it, is removed
      * @effects records to {@code report} one {@link RecordedChange#beatChangeRemoved} entry for each
      *     beat change removed
      */

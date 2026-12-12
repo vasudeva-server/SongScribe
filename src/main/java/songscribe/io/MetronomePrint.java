@@ -31,23 +31,16 @@ public enum MetronomePrint {
     HIDDEN;
 
     /**
-     * The marking a file states, with the pair that draws nothing repaired to a metronome.
+     * A hidden metronome with no description would draw nothing, so it is repaired to a shown
+     * {@link TempoMarking.Metronome} rather than discarded: the beat unit and the speed beside it
+     * are good, and a discarded song tempo would silently revert to the defaults.
      *
-     * <p>This is the conversion every file reader makes, and the point at which the file's two
-     * separate values become one marking. It repairs rather than discards, because only the print
-     * state is wrong: the beat unit and the speed beside it are good, and they drive beaming and
-     * playback. A discarded song tempo would silently revert to the defaults, and a discarded
-     * tempo change would vanish.
-     *
-     * <p>The description is stripped, so text of whitespace alone counts as no text at all and
-     * is repaired the same way an absent description is.
+     * <p>The description is stripped, so text of whitespace alone counts as no text at all.
      *
      * @param description the description the file states, {@code ""} when it states none
-     * @param log         the reader's logger, which receives one warning when the pair is repaired
-     * @return a {@link TempoMarking.Metronome} when this is {@link #SHOWN}; a
-     *         {@link TempoMarking.TextOnly} when this is {@link #HIDDEN} and the description has
-     *         text; otherwise a {@link TempoMarking.Metronome}, repaired
-     * @invariant the marking is never a {@link TempoMarking.TextOnly} carrying blank text
+     * @param log         receives one warning when the pair is repaired
+     * @return a {@link TempoMarking.TextOnly} when this is {@link #HIDDEN} and the description has
+     *         text; otherwise a {@link TempoMarking.Metronome}
      */
     public TempoMarking marking(String description, Logger log) {
         var text = description.strip();

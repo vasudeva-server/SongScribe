@@ -96,9 +96,6 @@ public final class TempoMap {
         return at(location).speed();
     }
 
-    /**
-     * The speed in force before the element's own mark.
-     */
     public QuarterNotesPerMinute quarterNotesPerMinuteBefore(ElementLocation location) {
         return at(location).speedBefore();
     }

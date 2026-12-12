@@ -48,6 +48,13 @@ import songscribe.ui.playback.MidiMetaMessageTypes;
  * nothing, and the chain releases once, where its last note releases: at the end of that note's
  * sounding duration, after its articulation and {@link PlaybackSettings#noteDurationPercent()}
  * shorten it. Every note of the chain still advances time by its own written duration.
+ *
+ * <p>Each element plays at the speed in force at its location in the score, scaled by
+ * {@link PlaybackSettings#tempo()}. That holds also for the element that playback lands on after a
+ * repeat jumps back or an ending is skipped, whatever speed was in force where playback left off.
+ *
+ * <p>The sequence ends where the last played element's written duration ends, not where that
+ * element's sound releases, because the end of the sequence is what stops playback.
  */
 public class MidiSequenceBuilder {
 
@@ -65,29 +72,17 @@ public class MidiSequenceBuilder {
         this.settings = settings;
     }
 
-    /**
-     * Starts at the song's own tempo scaled by {@link PlaybackSettings#tempo()} and
-     * ends at the end of the last played element's written duration.
-     */
     public Sequence buildFullSequence() throws InvalidMidiDataException {
         var tempoMap = TempoMap.of(song);
         return buildSequence(
             tempoMap, new ElementLocation(0, 0), song.getTempo().quarterNotesPerMinute());
     }
 
-    /**
-     * Starts at the speed in force at {@code start}, scaled by
-     * {@link PlaybackSettings#tempo()}.
-     */
     public Sequence buildFromNoteToEnd(ElementLocation start) throws InvalidMidiDataException {
         var tempoMap = TempoMap.of(song);
         return buildSequence(tempoMap, start, tempoMap.quarterNotesPerMinuteAt(start));
     }
 
-    /**
-     * The sequence starts at {@code startQuarterNotesPerMinute}. Where the element at
-     * {@code start} changes the speed, it sends its own tempo event as it plays.
-     */
     private Sequence buildSequence(
         TempoMap tempoMap,
         ElementLocation start,
@@ -161,10 +156,6 @@ public class MidiSequenceBuilder {
      * A {@code :|} or {@code :|:} plays the section it closes twice, jumping back to
      * {@link RepeatSections#sectionStart}, which may lie on an earlier line. A {@code :|} with
      * no open section plays as an ordinary bar. On the replay pass a first ending is skipped.
-     * After a jump back or a skip, playback resumes at the speed in force at the element it
-     * lands on.
-     *
-     * @return the tick at the end of the last played element
      */
     private int buildSequenceWithRepeats(
         Track track,
@@ -263,10 +254,7 @@ public class MidiSequenceBuilder {
     /**
      * With repeats off, each first-ending span is skipped so only the common section and the
      * second ending are played. One {@link SlideMidiHelper} is shared across the segments so
-     * grace-note/slide state survives the skipped gaps. After a skip, playback resumes at the
-     * speed in force at the element it lands on.
-     *
-     * @return the tick at the end of the last played element
+     * grace-note/slide state survives the skipped gaps.
      */
     private int addLineSkippingFirstEndings(
         Track track,

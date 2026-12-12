@@ -47,10 +47,9 @@ public final class MidiEventFactory {
     }
 
     /**
-     * Plays at {@code quarterNotesPerMinute} scaled by {@code playbackTempo}.
-     *
-     * @param quarterNotesPerMinute {@linkplain QuarterNotesPerMinute#isInRange() in range}: MIDI holds a tempo in three bytes, and a speed outside
-     *                              the range gives a tempo that does not fit them at some
+     * @param quarterNotesPerMinute {@linkplain QuarterNotesPerMinute#isInRange() in range}: MIDI
+     *                              holds a tempo in three bytes, and a speed outside the range
+     *                              gives a tempo that does not fit them at some
      *                              {@link PlaybackTempo}
      */
     public static void addTempoEvent(

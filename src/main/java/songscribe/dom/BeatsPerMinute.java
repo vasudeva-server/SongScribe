@@ -26,6 +26,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>{@value #MIN} to {@value #MAX} is the range of a tempo, not a limit of a control: no tempo
  * outside it exists.
+ *
+ * @param value {@value #MIN} to {@value #MAX}
  */
 public record BeatsPerMinute(int value) {
 

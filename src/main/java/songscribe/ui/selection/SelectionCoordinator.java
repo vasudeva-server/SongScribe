@@ -424,9 +424,6 @@ public final class SelectionCoordinator implements Disposable {
         return canHoldMetronomeMark(TempoChangeAttachment.class);
     }
 
-    /**
-     * @param otherMark the class of the mark that the command does not edit
-     */
     private boolean canHoldMetronomeMark(Class<? extends MetronomeAttachment> otherMark) {
         var selectedElement = getSingleSelectedElement();
 

@@ -30,9 +30,6 @@ public class TempoDidChangeNotification extends Message {
 
     private final Tempo tempo;
 
-    /**
-     * @param tempo the song's tempo to become
-     */
     public TempoDidChangeNotification(Tempo tempo) {
         this.tempo = tempo;
     }
