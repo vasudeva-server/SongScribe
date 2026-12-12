@@ -41,6 +41,8 @@
 # cat on a .java path is denied outright, with no escape hatch: it prints a whole
 # file of any size past the Read hook, which sees only the Read tool. cat
 # redirected into the file writes it, so that is allowed.
+#
+# sed -i modifies files and is always allowed, whatever it names.
 
 set -euo pipefail
 
@@ -88,11 +90,62 @@ strip_heredoc_bodies() {
   printf '%s' "$out"
 }
 
+# Drop every command that edits files with `sed -i`. The .java names in its script
+# and its operands would otherwise count as the target of a search beside it. The
+# command is split at separators outside quotes, because a sed script can hold `|`,
+# `;` and `&`. The separators stay, because the checks below split at them.
+strip_sed_edits() {
+  awk '
+    function flush() {
+      if (segment !~ sed_edit) {
+        printf "%s", segment
+      }
+
+      segment = ""
+    }
+
+    BEGIN {
+      single_quote = sprintf("%c", 39)
+      prefix = "^[ \t]*((do|then|else|xargs|[{(]|[A-Za-z_][A-Za-z0-9_]*=[^ \t]*)[ \t]+)*"
+      sed_edit = prefix "sed[ \t]+(.*[ \t])?(-[A-Za-z]*i|--in-place)"
+    }
+
+    { text = text $0 "\n" }
+
+    END {
+      for (i = 1; i <= length(text); i++) {
+        char = substr(text, i, 1)
+
+        if (char == "\\" && quote != single_quote) {
+          segment = segment char substr(text, ++i, 1)
+        } else if (quote != "") {
+          segment = segment char
+
+          if (char == quote) {
+            quote = ""
+          }
+        } else if (char == "\"" || char == single_quote) {
+          quote = char
+          segment = segment char
+        } else if (char ~ /[;|&\n]/) {
+          flush()
+          printf "%s", char
+        } else {
+          segment = segment char
+        }
+      }
+
+      flush()
+    }
+  ' <<< "$1"
+}
+
 cmd=$(strip_heredoc_bodies "$cmd")
+cmd=$(strip_sed_edits "$cmd")
 
 matches() {
   local pattern="$1"
-  printf '%s' "$cmd" | grep -qE "$pattern"
+  grep -qE "$pattern" <<< "$cmd"
 }
 
 deny() {
