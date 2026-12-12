@@ -268,10 +268,11 @@ public final class SongFactory {
      *
      * @param builders one per line, in song order
      * @return the loaded song, its report, and the build
-     * @throws StrandedKeyChangeException when a line holds a key change that restates the key in effect
+     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
+     *     leaves a speed out of range
      */
     public static SongLoad.LoadedSong<LoadBuild> loadSong(LineBuilder... builders)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         return loadSongWithMarks(song -> noMarks(), builders);
     }
 
@@ -281,10 +282,11 @@ public final class SongFactory {
      *
      * @param lines the elements of each line, in song order
      * @return the loaded song, its report, and the build
-     * @throws StrandedKeyChangeException when a line holds a key change that restates the key in effect
+     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
+     *     leaves a speed out of range
      */
     public static SongLoad.LoadedSong<LoadBuild> loadSongOfLines(List<? extends List<? extends StaffElement>> lines)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         return loadSong(buildersOf(lines));
     }
 
@@ -295,10 +297,11 @@ public final class SongFactory {
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
      * @return the loaded song, its report, and the build
-     * @throws StrandedKeyChangeException when a line holds a key change that restates the key in effect
+     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
+     *     leaves a speed out of range
      */
     public static SongLoad.LoadedSong<LoadBuild> loadCompactSong(Key startingKey, String... notations)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         return loadCompactSong(song -> noMarks(), startingKey, notations);
     }
 
@@ -310,11 +313,12 @@ public final class SongFactory {
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
      * @return the loaded song, its report, and the build
-     * @throws StrandedKeyChangeException when a line holds a key change that restates the key in effect
+     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
+     *     leaves a speed out of range
      */
     public static SongLoad.LoadedSong<LoadBuild> loadCompactSong(
         Function<Song, PendingMarks> marksOf, Key startingKey, String... notations
-    ) throws StrandedKeyChangeException {
+    ) throws RefusedSongException {
         return loadSongWithMarks(marksOf, compactBuilders(startingKey, notations));
     }
 
@@ -323,7 +327,7 @@ public final class SongFactory {
      */
     private static SongLoad.LoadedSong<LoadBuild> loadSongWithMarks(
         Function<Song, PendingMarks> marksOf, LineBuilder... builders
-    ) throws StrandedKeyChangeException {
+    ) throws RefusedSongException {
         return SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song, builders);
 

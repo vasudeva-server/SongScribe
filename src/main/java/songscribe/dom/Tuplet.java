@@ -50,22 +50,18 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     /**
-     * The beat travels with the range because resolving it walks every element before the anchor
-     * ({@link TempoMap#beatAt}).
+     * The map travels with the range because the beat at the anchor and the beat changes inside the
+     * range are read from it, and building it walks every element of the song. Sites that share a
+     * song share one map.
      *
-     * @param line  one of its song's lines
-     * @param range both of its indices are indices of {@code line}
-     * @param beat  the beat in effect at {@code range.begin()} of {@code line}, including a beat
-     *              the anchor itself defines
+     * @param line     one of its song's lines
+     * @param range    both of its indices are indices of {@code line}
+     * @param tempoMap the map of {@code line}'s song, as the song is now
      */
-    public record Site(Line line, ElementRange range, BeatUnit beat) {
+    public record Site(Line line, ElementRange range, TempoMap tempoMap) {
 
         public static Site at(Line line, ElementRange range) {
-            return new Site(
-                line,
-                range,
-                TempoMap.of(line.getSong()).beatAt(new ElementLocation(line.index(), range.begin()))
-            );
+            return new Site(line, range, TempoMap.of(line.getSong()));
         }
     }
 

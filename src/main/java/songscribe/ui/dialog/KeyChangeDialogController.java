@@ -26,7 +26,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
-import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
@@ -152,7 +151,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * @param values the key the notator chose, already known to fit
      */
     @Override
-    protected EditOutcome commit(Key values) {
+    protected AfterCommit commit(Key values) {
         return switch (site.binding()) {
             case LINE_KEY -> changeLineKey(values);
             case EXISTING_KEY_CHANGE -> changeMidLineKey(values);
@@ -169,13 +168,13 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * <p>The undo step is named <em>Add</em> where the line inherited its key until now and
      * <em>Change</em> where it already had one of its own.
      */
-    private EditOutcome changeLineKey(Key key) {
+    private AfterCommit changeLineKey(Key key) {
         var stranding = KeyChangeStranding.ofLineKeyChange(line, key);
 
-        return line.getSong().withModification(lineKeyLabel(), () -> {
+        return AfterCommit.of(line.getSong().edit(lineKeyLabel(), () -> {
             stranding.sweep();
             line.setKey(key);
-        });
+        }));
     }
 
     /**
@@ -188,7 +187,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * further along the line that the new key strands. The sweep runs first, so the key change's
      * own index is still the one this route was given when the in-place edit lands.
      */
-    private EditOutcome changeMidLineKey(Key key) {
+    private AfterCommit changeMidLineKey(Key key) {
         var keyChange = site.boundKeyChange();
         var keyBefore = line.keyBefore(elementIndex);
         var strandsItself = key == keyBefore;
@@ -210,7 +209,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         var stranding = KeyChangeStranding.ofMidLineEdit(
             line, onLine, line.keyAtEndUnder(elementIndex + 1, key));
 
-        return line.getSong().withModification(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY), () -> {
+        return AfterCommit.of(line.getSong().edit(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY), () -> {
             stranding.sweep();
 
             if (!strandsItself) {
@@ -219,7 +218,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
                 // resulting mutation, on undo and redo as well as forward.
                 line.modifyElement(elementIndex, ElementField.KEY, () -> keyChange.setKey(key));
             }
-        });
+        }));
     }
 
     /**
@@ -236,7 +235,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * leaves restating what is already in effect is removed with its barline, in this same
      * bracket, before the new element lands.
      */
-    private EditOutcome insertKeyChange(Key key) {
+    private AfterCommit insertKeyChange(Key key) {
         if (elementIndex < Line.FIRST_LEGAL_KEY_CHANGE_INDEX
             || elementIndex > line.effectiveElementCount()) {
 
@@ -261,13 +260,13 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         var stranding = KeyChangeStranding.ofMidLineEdit(
             line, strandedAfter, line.keyAtEndUnder(elementIndex, key));
 
-        return line.getSong().withModification(Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY), () -> {
+        return AfterCommit.of(line.getSong().edit(Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY), () -> {
             // Swept before the elements land, so the ranges it removes name pre-insertion
             // indices.
             stranding.sweep();
 
             line.insertRun(elementIndex, inserted);
-        });
+        }));
     }
 
     /**

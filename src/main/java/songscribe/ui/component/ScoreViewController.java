@@ -24,9 +24,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
@@ -46,6 +44,7 @@ import songscribe.dom.ProjectedEdit;
 import songscribe.dom.SongStart;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
+import songscribe.dom.StartingMark;
 import songscribe.dom.Tempo;
 import songscribe.dom.TieReach;
 import songscribe.error.RuntimeError;
@@ -115,6 +114,7 @@ import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackState;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
+import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletToggleInfo;
 import songscribe.undo.OpNames;
@@ -745,52 +745,62 @@ public final class ScoreViewController {
             return;
         }
 
-        var line = range.line();
-
-        // Widened once here and passed to the stranding and the deletion, so the range the key
-        // changes are computed against is the range that goes.
-        var bounds = line.effectiveRange(range.range());
-
-        var stranding = deletionStranding(line, bounds);
-
-        var fragment = Fragment.capture(line, range.range());
+        var fragment = Fragment.capture(range.line(), range.range());
 
         // No label: the Cut action's op-name (Tier A) names this outermost step.
-        editSelection(null, () -> {
-            deleteElementRange(line, bounds, stranding);
-            line.getSong().whenAccepted(() -> clipboardManager.setFragment(fragment));
-            return true;
+        deleteSelectedRange(null, range, () -> clipboardManager.setFragment(fragment));
+    }
+
+    /**
+     * Changes nothing when the user cancels the question about the starting tempo.
+     *
+     * @param label        as in {@link #editSelection}
+     * @param whenAccepted a change to state outside the song that belongs to the deletion
+     */
+    private void deleteSelectedRange(@Nullable String label, Selection.Range selected, Runnable whenAccepted) {
+        var line = selected.line();
+
+        // Widened once here and passed to each prediction and to the deletion, so the range they
+        // are computed against is the range that goes.
+        var bounds = line.effectiveRange(selected.range());
+        var stranding = deletionStranding(line, bounds);
+        var startingMarkStep = StartingMarkPrompt.ask(
+            StartingMark.ofEdit(ProjectedEdit.replacing(line, bounds.range(), List.of())));
+
+        if (startingMarkStep == null) {
+            return;
+        }
+
+        // Not fit-gated: the range freed the head and accidental of the note after it, so the line
+        // can never get wider.
+        editSelection(label, () -> {
+            // The stranded ranges name pre-removal indices, so they go before the range does.
+            stranding.sweep();
+            line.deleteRange(bounds);
+            startingMarkStep.run();
+            line.getSong().whenAccepted(whenAccepted);
         });
     }
 
     /**
      * The selection is cleared before the handlers of
      * {@link songscribe.message.notification.SongDidChangeNotification} run, because they would
-     * otherwise query selection indices that no longer exist on the changed line.
+     * otherwise query selection indices that no longer exist on the changed line. When the song
+     * refuses the edit, the selection stays.
      *
      * @param label the undo step's op-name, or {@code null} to keep the op-name of the action
      *              that runs
-     * @param edit  answers whether it changed the song; when it did not, or the song
-     *              refused the edit, the selection stays
+     * @param edit  always completes the gesture, so the selection goes
      */
-    private void editSelection(@Nullable String label, BooleanSupplier edit) {
+    private void editSelection(@Nullable String label, Runnable edit) {
         var song = score.getSong();
 
-        Supplier<Boolean> body = () -> {
-            var changed = edit.getAsBoolean();
+        var outcome = song.edit(label, () -> {
+            edit.run();
+            song.whenAccepted(selectionCoordinator::clearSelection);
+        });
 
-            if (changed) {
-                song.whenAccepted(selectionCoordinator::clearSelection);
-            }
-
-            return changed;
-        };
-
-        var changed = label == null
-            ? song.withModificationResult(body)
-            : song.withModificationResult(label, body);
-
-        if (Boolean.TRUE.equals(changed)) {
+        if (outcome == EditOutcome.ACCEPTED) {
             endSelectionEdit();
         }
     }
@@ -850,27 +860,13 @@ public final class ScoreViewController {
         var targetLine = selectionCoordinator.getActiveLine();
 
         if (range != null) {
-            var line = range.line();
-            var selected = range.range();
-
-            // Widened once here and passed to the stranding and the deletion, so the range the
-            // key changes are computed against is the range that goes.
-            var bounds = line.effectiveRange(selected);
-
-            var stranding = deletionStranding(line, bounds);
-
             // Name the undo step from the categories of the user-selected elements
             // (computed before removal, while they are still present on the line).
-            var selectedTypes = line.getElements(selected).stream()
+            var selectedTypes = range.line().getElements(range.range()).stream()
                 .map(StaffElement::getType)
                 .toList();
-            var deleteLabel = OpNames.deleteLabel(selectedTypes);
 
-            // deleteElementRange's own bracket nests inside the one opened here, which names
-            // the step: the op name is captured only at the outermost bracket.
-            editSelection(deleteLabel, () -> {
-                deleteElementRange(line, bounds, stranding);
-                return true;
+            deleteSelectedRange(OpNames.deleteLabel(selectedTypes), range, () -> {
             });
             return;
         }
@@ -886,10 +882,16 @@ public final class ScoreViewController {
             // Computed against the lines as they stand, before the bracket opens. The stranding
             // never names the deleted line itself: the line deletion takes it away whole.
             var stranding = KeyChangeStranding.ofLineDeletion(deletedLine);
+            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofLineDeletion(deletedLine));
 
-            outcome = song.withModification(OpNames.deleteLineLabel(), () -> {
+            if (startingMarkStep == null) {
+                return;
+            }
+
+            outcome = song.edit(OpNames.deleteLineLabel(), () -> {
                 stranding.sweep();
                 song.deleteLine(lineIndex);
+                startingMarkStep.run();
             });
         }
 
@@ -912,22 +914,20 @@ public final class ScoreViewController {
                 var elementIndex = line.getElementIndex(slideElement);
                 var slide = slideElement.getSlide();
 
-                // A slide selection is only ever made on an element that carries a slide;
-                // guard anyway so the @Nullable getSlide() result isn't passed on unchecked.
                 if (slide == null) {
-                    yield EditOutcome.ACCEPTED;
+                    throw RuntimeError.exit("A selected slide's element has no slide");
                 }
 
-                yield line.getSong().withModification(
+                yield line.getSong().edit(
                     OpNames.deleteSlideLabel(slide), () -> line.removeSlide(elementIndex)
                 );
             }
 
             case HitTarget.Ending(var ending) ->
-                line.getSong().withModification(OpNames.deleteEndingLabel(), () -> ending.removeFrom());
+                line.getSong().edit(OpNames.deleteEndingLabel(), () -> ending.removeFrom());
 
             case HitTarget.Hairpin(var hairpin) ->
-                line.getSong().withModification(OpNames.deleteHairpinLabel(hairpin), () -> hairpin.removeFrom());
+                line.getSong().edit(OpNames.deleteHairpinLabel(hairpin), () -> hairpin.removeFrom());
 
             // A cross-line tie's anchor sits on only the first of its two lines (see
             // HitTarget.Tie), which is not necessarily the line the hit was made against, so
@@ -936,28 +936,28 @@ public final class ScoreViewController {
                 var anchor = tie.anchor();
                 var anchorLine = anchor.requireParentLine();
 
-                yield anchorLine.getSong().withModification(
+                yield anchorLine.getSong().edit(
                     OpNames.removeTieLabel(), () -> anchorLine.removeTie(anchor));
             }
 
             case HitTarget.Beam(var beam) ->
-                line.getSong().withModification(OpNames.removeBeamLabel(), () -> beam.removeFrom());
+                line.getSong().edit(OpNames.removeBeamLabel(), () -> beam.removeFrom());
 
             case HitTarget.Tuplet(var tuplet) ->
-                line.getSong().withModification(OpNames.removeTupletLabel(), () -> tuplet.removeFrom());
+                line.getSong().edit(OpNames.removeTupletLabel(), () -> tuplet.removeFrom());
 
             // The explicit label is not optional: the generic SpanRemoval's unlabeled fallback
             // op-name is the literal text "Ending", so an unlabeled trill removal would make
             // the undo menu read "Undo Ending".
             case HitTarget.Trill(var trill) ->
-                line.getSong().withModification(OpNames.removeTrillLabel(), () -> trill.removeFrom());
+                line.getSong().edit(OpNames.removeTrillLabel(), () -> trill.removeFrom());
 
             case HitTarget.Articulation articulationTarget -> {
                 var note = articulationTarget.note();
                 var type = articulationTarget.type();
                 var elementIndex = line.getElementIndex(note);
 
-                yield line.getSong().withModification(OpNames.removeArticulationLabel(type), () ->
+                yield line.getSong().edit(OpNames.removeArticulationLabel(type), () ->
                     line.modifyElement(elementIndex, ElementField.ARTICULATION,
                         () -> note.removeArticulation(type)));
             }
@@ -985,13 +985,13 @@ public final class ScoreViewController {
 
         var kind = target.kind();
 
-        return line.getSong().withModification(OpNames.removeAttachmentLabel(attachment), () ->
+        return line.getSong().edit(OpNames.removeAttachmentLabel(attachment), () ->
             line.modifyElement(elementIndex, kind.field(), () -> element.removeAttachment(kind)));
     }
 
     /**
-     * Callers compute it <b>before</b> opening a modification bracket and hand it to
-     * {@link #deleteElementRange}, which sweeps it inside.
+     * Callers compute it <b>before</b> opening a modification bracket, and sweep it inside before
+     * the range goes.
      */
     private static KeyChangeStranding deletionStranding(Line line, StaffElementRun.EffectiveRange bounds) {
         var range = bounds.range();
@@ -1007,38 +1007,32 @@ public final class ScoreViewController {
     }
 
     /**
-     * Callers clear the selection first and open the outermost bracket, which names the undo
-     * step; the bracket opened here only nests.
-     * <p>
-     * Not fit-gated: the range freed the head and accidental of the note after it, so the line
-     * can never get wider.
-     * <p>
-     * {@code stranding} is computed by the caller before any bracket opens, against the
-     * pre-removal line; its ranges name pre-removal indices, so it is swept before the range
-     * goes.
-     */
-    private void deleteElementRange(
-        Line line,
-        StaffElementRun.EffectiveRange range,
-        KeyChangeStranding stranding) {
-
-        line.getSong().withModification(() -> {
-            stranding.sweep();
-            line.deleteRange(range);
-        });
-    }
-
-    /**
-     * Only {@link #INSERTED} means the line was mutated.
+     * Why a paste does not go ahead. Nothing in the song changed.
      */
     public enum FragmentInsertOutcome {
-        /** The paste happened, or the gesture was spent on a fragment that reduced to nothing. */
-        INSERTED,
         LINE_FULL,
         EMPTY,
         CANCELLED,
         /** The user may pick another point. */
         DECLINED_BY_ALERT
+    }
+
+    /**
+     * A paste with every check made and every question answered, before any of it has landed.
+     */
+    public sealed interface PastePreparation {
+
+        /**
+         * @param landing makes the paste. Run it once, with the line as it was when the paste was
+         *     prepared, as one edit of the song. It can change nothing: every key change in the
+         *     fragment can restate the running key, or the fragment can hold only barlines at the
+         *     start of the song. The gesture is spent then too
+         */
+        record Ready(Runnable landing) implements PastePreparation {
+        }
+
+        record Stopped(FragmentInsertOutcome reason) implements PastePreparation {
+        }
     }
 
     private static final int REMOVE_AND_PASTE_OPTION = 0;
@@ -1055,67 +1049,55 @@ public final class ScoreViewController {
     }
 
     /**
-     * Must be called inside a modification bracket, so paste-replace's delete and insert are one
-     * undo step. A refusal mutates nothing, leaves the caller's bracket empty and posts no
-     * notification; callers decide recovery.
+     * Makes every check of a paste of the clipboard, and shows every alert and question it needs.
+     * No modification bracket is open, so a paste that stops here leaves nothing to reverse.
      *
      * <p>A breath mark stands only immediately after a duration element, and no barline stands
-     * first in the song ({@link SongStart}); the paste enforces both on the fragment's ends
-     * before the fit gate runs. At the song-start slot, leading barlines are dropped, and the
-     * key of the last key change dropped with them becomes {@code line}'s own key, inside the
-     * caller's bracket.
+     * first in the song ({@link SongStart}), so what lands can be less than the clipboard holds.
      *
-     * <p>A fragment carrying a key change re-keys the lines inheriting past it, so the paste
-     * removes every key change it leaves restating the key in effect. A line a moved key leaves
-     * overflowing is <b>not</b> fit-gated.
-     *
-     * <p>The paste reports every span it removes or leaves out into the open bracket's report.
-     *
-     * <p>Every question to the user is asked before the first change, so declining leaves the
-     * bracket empty and records no undo step.
-     *
-     * @return {@code INSERTED} also when the fragment reduced to nothing (every key change it
-     *     carried restates the running key, or it held only barlines dropped at the start of
-     *     the song): the gesture is spent and the caller should complete it. Only
-     *     {@code INSERTED} means the line was mutated
+     * <p>A line that a moved key leaves overflowing is <b>not</b> fit-gated.
      */
-    public FragmentInsertOutcome tryInsertFragment(Line line, StaffElementRun.InsertionTarget target) {
+    public PastePreparation preparePaste(Line line, StaffElementRun.InsertionTarget target) {
         var fragment = clipboardManager.getFragment();
 
         if (fragment == null || fragment.elements().isEmpty()) {
-            return FragmentInsertOutcome.EMPTY;
+            return new PastePreparation.Stopped(FragmentInsertOutcome.EMPTY);
         }
 
         var insertIndex = target.insertIndex();
-        var deleteRange = target.deleteRange();
 
-        // The elements the paste-replace removes, for the projections and the spacing
-        // calculation, which read the raw range. The paired grace note before the caller's
-        // selection is already inside it, so the clones are positioned against a predecessor
-        // that survives.
-        var rawDeleteRange = deleteRange == null ? null : deleteRange.range();
-
-        var keyAtInsertion = line.keyBefore(insertIndex);
-
-        // Fresh clones every paste — the stored fragment is never itself inserted. The clones
-        // carry no line back-reference until the paste inserts them, so building them early
-        // touches nothing — which is also why the fit gate can measure these clones rather than
-        // the stored fragment's elements.
-        //
         // A fragment carries the key it was copied under, so one of its own key changes can
         // arrive restating the key already running where it lands. It is dropped here rather
         // than deleted after the insertion, so the chain walk, the fit measurement and the
         // span reconciliation all see the run that actually lands.
-        var reduction = fragment.instantiate().withoutRedundantKeyChanges(keyAtInsertion);
+        var reduction = fragment.instantiate().withoutRedundantKeyChanges(line.keyBefore(insertIndex));
+        var elements = reduction.fragment().elements();
 
-        // No barline stands first in the song, so at the song-start slot the barlines that
-        // start the fragment are dropped — each with the key change it may carry, which cannot
-        // outlive it — and the paste goes ahead with the rest, as one more thing the song changed
-        // on its own. Dropped here rather than after the insertion, for the same reason the
-        // redundant key changes are.
-        //
-        // A key change dropped with its barline set the key the rest of the fragment sounds in,
-        // so that key becomes the line's own key when the paste lands.
+        // A paste-replace deletes from insertIndex, so the predecessor this reads is the same
+        // before and after the deletion.
+        if (!elements.isEmpty()
+                && elements.getFirst().getType().isBreathMark()
+                && !line.canLeadRunAt(insertIndex)) {
+
+            if (elements.size() == 1) {
+                OptionDialogs.showErrorMessage(
+                    null, Strings.ALERT_TITLE_PASTE, new LocalizedMessage(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
+                return new PastePreparation.Stopped(FragmentInsertOutcome.DECLINED_BY_ALERT);
+            }
+
+            if (!confirmRemoveLeadingBreathMark()) {
+                return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
+            }
+
+            // A breath mark anchors no span, so every fragment span survives.
+            reduction = new Fragment.Reduction(
+                new Fragment(elements.subList(1, elements.size()), reduction.fragment().spans()),
+                reduction.strandedSpans());
+        }
+
+        // Follows the breath mark, because a barline can stand behind it. A key change dropped with
+        // its barline set the key the rest of the fragment sounds in, so that key becomes the
+        // line's own key when the paste lands.
         StaffElementRun.@Nullable LeadingBars droppedBars = null;
 
         if (line.isSongStartAt(insertIndex)) {
@@ -1127,92 +1109,93 @@ public final class ScoreViewController {
             }
         }
 
-        var movedKey = droppedBars == null ? null : droppedBars.movedKey();
+        var edit = projectedPaste(line, target, reduction.fragment().elements(), droppedBars);
+        var refusal = refusalToLand(edit);
 
-        var instantiated = reduction.fragment();
-
-        // A fragment of nothing but a key change restating the key already running here, and the
-        // barline behind it, or of nothing but barlines dropped at the start of the song, leaves
-        // nothing to place. What is left of the paste is the deletion a paste-replace owes, and
-        // the key a dropped key change moves; a pure insertion moving no key has nothing left to
-        // do at all. Either way the gesture is spent, not declined.
-        if (instantiated.elements().isEmpty()) {
-            landFragment(line, target, reduction, droppedBars);
-            return FragmentInsertOutcome.INSERTED;
+        if (refusal != null) {
+            return new PastePreparation.Stopped(refusal);
         }
 
-        // A breath mark stands only immediately after a duration element, so the fragment is
-        // tested at both ends before anything is measured or mutated. A paste-replace deletes
-        // from insertIndex, so the predecessor the leading test reads is the same before and
-        // after the deletion; its trailing test can never fail, because the effective range
-        // already takes a breath mark after the range into the deletion.
-        var leadsWithBreathMark = instantiated.elements().getFirst().getType().isBreathMark();
+        var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofEdit(edit));
 
-        if (leadsWithBreathMark && !line.canLeadRunAt(insertIndex)) {
-            if (instantiated.elements().size() == 1) {
-                OptionDialogs.showErrorMessage(
-                    null, Strings.ALERT_TITLE_PASTE, new LocalizedMessage(Strings.ALERT_PASTE_BREATH_MARK_NOT_HERE));
-                return FragmentInsertOutcome.DECLINED_BY_ALERT;
-            }
-
-            if (!confirmRemoveLeadingBreathMark()) {
-                return FragmentInsertOutcome.CANCELLED;
-            }
-
-            // The leading breath mark is dropped here rather than after the insertion, so the
-            // chain walk, the fit measurement and the span reconciliation below all see the run
-            // that actually lands. A breath mark anchors no span, so every fragment span survives.
-            var elements = instantiated.elements();
-            instantiated = new Fragment(elements.subList(1, elements.size()), instantiated.spans());
-            reduction = new Fragment.Reduction(instantiated, reduction.strandedSpans());
+        if (startingMarkStep == null) {
+            return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
         }
 
-        var clones = instantiated.elements();
+        var landingReduction = reduction;
+        var landingDroppedBars = droppedBars;
 
-        if (!line.canTrailRunAt(insertIndex, clones.getLast().getType())) {
+        return new PastePreparation.Ready(() -> {
+            landFragment(line, target, landingReduction, landingDroppedBars);
+            startingMarkStep.run();
+        });
+    }
+
+    /**
+     * The line as the paste will leave it, starting in the key a dropped key change moves onto it.
+     *
+     * @param droppedBars as in {@link #landFragment}
+     */
+    private static ProjectedEdit projectedPaste(
+        Line line, StaffElementRun.InsertionTarget target, List<StaffElement> clones,
+        StaffElementRun.@Nullable LeadingBars droppedBars
+    ) {
+        var deleteRange = target.deleteRange();
+        var splice = (deleteRange == null)
+            ? ProjectedEdit.inserting(line, target.insertIndex(), clones)
+            : ProjectedEdit.replacing(line, deleteRange.range(), clones);
+        var movedKey = (droppedBars == null) ? null : droppedBars.movedKey();
+
+        return (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
+    }
+
+    /**
+     * Shows the alert for the refusal it answers. The line is left as it was, and a paste that can
+     * land has the accidentals of its own elements decided.
+     *
+     * @return {@code null} when the paste can land
+     */
+    private @Nullable FragmentInsertOutcome refusalToLand(ProjectedEdit edit) {
+        var line = edit.line();
+        var clones = edit.inserted();
+
+        // What is left of the paste is the deletion a paste-replace owes, and the key a dropped
+        // key change moves.
+        if (clones.isEmpty()) {
+            return null;
+        }
+
+        // Not asked of a paste-replace: its effective range takes a breath mark after the range into
+        // the deletion, and a breath mark at the insert index is one that it deletes.
+        if (edit.removed().isEmpty()
+                && !line.canTrailRunAt(edit.index(), clones.getLast().getType())) {
+
+
             OptionDialogs.showErrorMessage(
                 null, Strings.ALERT_TITLE_PASTE, new LocalizedMessage(Strings.ALERT_PASTE_NOT_BEFORE_BREATH_MARK));
             return FragmentInsertOutcome.DECLINED_BY_ALERT;
         }
 
-        // The line as the paste will leave it: the deleted range swapped for the clones, starting
-        // in the key a dropped key change moves onto it. The key moves only once the paste lands,
-        // so the walk and the fit measurement read it from the projection.
-        var splice = (rawDeleteRange == null)
-            ? ProjectedEdit.inserting(line, insertIndex, clones)
-            : ProjectedEdit.replacing(line, rawDeleteRange, clones);
-        var edit = (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
-        var restamps = edit.walk();
-
-        // The LINE_FULL refusal leaves the line exactly as it was (C1), so it lives inside the
-        // fit gate: it stamps the walk's accidentals, runs this check with them in place so the
-        // projection measures the right widths, and then puts every live note back as it was,
-        // leaving only the clones stamped.
         var lyricRenderMetrics = score.getLyricRenderMetrics();
 
+        // The check runs inside the fit gate, with the walk's accidentals stamped so the projection
+        // measures the right widths.
         var verdict = AccidentalFitGate.judge(
-            line, restamps, clones, lyricRenderMetrics,
+            line, edit.walk(), clones, lyricRenderMetrics,
             () -> InsertionSpacingCalculator.calculateFragmentInsertion(edit, lyricRenderMetrics)
                 .fitsWithinLine(line.getSong().getLineWidthSs().value()));
 
-        var committed = FitRefusals.accepts(
+        var fits = FitRefusals.accepts(
             verdict, null,
             () -> OptionDialogs.showErrorMessage(
                 null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(Strings.ERROR_LINE_FULL_PASTE)));
 
-        if (!committed) {
-            return FragmentInsertOutcome.LINE_FULL;
-        }
-
-        landFragment(line, target, reduction, droppedBars);
-
-        return FragmentInsertOutcome.INSERTED;
+        return fits ? null : FragmentInsertOutcome.LINE_FULL;
     }
 
     /**
-     * The changes are made only once the paste is certain to happen, so a refused paste leaves
-     * the bracket empty. The key is set before the fragment lands, so the stranded key changes
-     * are measured against the key the line now starts in.
+     * The key is set before the fragment lands, so the stranded key changes are measured against
+     * the key the line now starts in.
      *
      * @param droppedBars the barlines dropped from the start of the fragment; {@code null} when
      *     the paste dropped none
@@ -1257,12 +1240,12 @@ public final class ScoreViewController {
         // change at begin, which the raw begin would leave out of the spacing measurement.
         var effective = line.effectiveRange(range.range());
 
-        // One bracket for the whole replace — delete + insert is a single undo
-        // step. On LINE_FULL tryInsertFragment mutates nothing, so the bracket
-        // closes empty and posts no notification.
-        editSelection(null, () ->
-            tryInsertFragment(line, new StaffElementRun.InsertionTarget.Replacing(effective))
-                == FragmentInsertOutcome.INSERTED);
+        var preparation = preparePaste(line, new StaffElementRun.InsertionTarget.Replacing(effective));
+
+        // One bracket for the whole replace — delete + insert is a single undo step.
+        if (preparation instanceof PastePreparation.Ready(var landing)) {
+            editSelection(null, landing);
+        }
     }
 
     @Handler

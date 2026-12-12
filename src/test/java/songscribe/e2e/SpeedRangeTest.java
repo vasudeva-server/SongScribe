@@ -41,6 +41,7 @@ import songscribe.message.notification.ClipboardDidChangeNotification;
 import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.BeatChangeDialog;
 import songscribe.ui.dialog.TempoDialog;
+import songscribe.ui.edit.InsertionPointMode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,6 +60,21 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
 
     /** The note that carries the tempo change of {@link #buildAFastSectionInASlowSong}. */
     private static final int TEMPO_CHANGE_INDEX = 1;
+
+    /** The tempo change that gives {@link #buildASlowSectionBeforeADoublingBeatChangeAndAFastNote} its slow section. */
+    private static final int SLOW_TEMPO_INDEX = 1;
+
+    /** The note that carries the beat change that doubles the speed. */
+    private static final int DOUBLING_BEAT_CHANGE_INDEX = 2;
+
+    /** The note that carries a tempo change fast enough that a doubling goes past the range. */
+    private static final int FAST_NOTE_INDEX = 3;
+
+    /** With a semibreve beat, a speed that a doubling keeps in range. */
+    private static final int SLOW_SEMIBREVE_BPM = 60;
+
+    /** With a semibreve beat, a speed in range that a doubling takes out of range. */
+    private static final int FAST_SEMIBREVE_BPM = 150;
 
     @Test
     void testTheDialogRefusesABeatChangeThatLeavesTheRange() {
@@ -149,16 +165,78 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
         assertThat(undoLabel()).as("Undo still names the last accepted edit").isEqualTo(undoLabel);
     }
 
+    @Test
+    void testARefusedPasteOverATempoChangeKeepsItTheSelectionAndLeavesNoPasteMode() {
+        buildAFastSectionInASlowSong();
+        selectNote(LINE, 0);
+        pressShortcut(Actions.COPY_ACTION);
+        selectNote(LINE, TEMPO_CHANGE_INDEX);
+        var selected = selectedElement();
+        var undoLabel = undoLabel();
+
+        pressShortcut(Actions.PASTE_ACTION);
+        dismissRefusal(awaitAlert());
+
+        assertThat(valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+        assertThat(selectedElement()).as("the note stays selected").isNotNull().isSameAs(selected);
+        assertThat(GuiActionRunner.execute(InsertionPointMode::isActive)).as("no paste mode starts").isFalse();
+        assertThat(undoLabel()).as("Undo still names the last accepted edit").isEqualTo(undoLabel);
+    }
+
+    @Test
+    void testARefusedPasteAtAnInsertionPointKeepsTheSelectionAndPasteMode() {
+        buildASlowSectionBeforeADoublingBeatChangeAndAFastNote();
+        selectNote(LINE, FAST_NOTE_INDEX);
+        pressShortcut(Actions.COPY_ACTION);
+        deselectSelection();
+        var selected = selectedElement();
+        var undoLabel = undoLabel();
+        var elementCount = elementCount();
+
+        try {
+            clickAction(Actions.PASTE_ACTION);
+            assertThat(pasteModeIsActive()).as("the paste starts paste mode").isTrue();
+
+            var insertionPoint = insertionPointBefore(LINE, DOUBLING_BEAT_CHANGE_INDEX, MIDDLE_STAFF_LINE);
+            clickAt(insertionPoint);
+            dismissRefusal(awaitAlert());
+
+            assertThat(pasteModeIsActive()).as("paste mode is as it was before the click").isTrue();
+            assertThat(selectedElement()).as("the selection is as it was").isSameAs(selected);
+            assertThat(undoLabel()).as("Undo still names the last accepted edit").isEqualTo(undoLabel);
+            assertThat(elementCount()).as("nothing is pasted").isEqualTo(elementCount);
+        } finally {
+            pressKey(KeyEvent.VK_ESCAPE, 0);
+        }
+    }
+
+    /**
+     * The song stays in range throughout. A fast note that is pasted before the doubling beat
+     * change takes that beat change past the fastest speed.
+     */
+    private void buildASlowSectionBeforeADoublingBeatChangeAndAFastNote() {
+        resetSong();
+        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
+        addTempoChange(SLOW_TEMPO_INDEX, BeatUnit.SEMI_BREVE, SLOW_SEMIBREVE_BPM);
+
+        var dialog = openDialog(BEAT_CHANGE, DOUBLING_BEAT_CHANGE_INDEX);
+        dialog.comboBox(BeatChangeDialog.DURATION_COMBO).selectItem(BeatUnit.QUAVER.ordinal());
+        pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+
+        addTempoChange(FAST_NOTE_INDEX, BeatUnit.SEMI_BREVE, FAST_SEMIBREVE_BPM);
+        assertThat(valueAt(TEMPO_CHANGE, FAST_NOTE_INDEX)).as("the fast note stands in the song").isNotNull();
+    }
+
+    private boolean pasteModeIsActive() {
+        return Boolean.TRUE.equals(GuiActionRunner.execute(InsertionPointMode::isActive));
+    }
+
     /** Without the tempo change on {@value #TEMPO_CHANGE_INDEX}, the later beat change leaves the range. */
     private void buildAFastSectionInASlowSong() {
         buildThreeNotes();
         setSongTempo(BeatUnit.QUAVER, SLOWEST_BPM);
 
-        var dialog = openDialog(TEMPO_CHANGE, TEMPO_CHANGE_INDEX);
-        dialog.comboBox(TempoDialog.TEMPO_TYPE_COMBO).selectItem(BeatUnit.QUAVER.ordinal());
-        dialog.spinner(TempoDialog.TEMPO_SPINNER).select(TWICE_SLOWEST_BPM);
-        pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
-
+        addTempoChange(TEMPO_CHANGE_INDEX, BeatUnit.QUAVER, TWICE_SLOWEST_BPM);
         addHalvingBeatChange();
     }
 
@@ -203,8 +281,7 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
 
     private void setSongTempo(BeatUnit beat, int bpm) {
         var dialog = openSongTempo();
-        dialog.comboBox(TempoDialog.TEMPO_TYPE_COMBO).selectItem(beat.ordinal());
-        dialog.spinner(TempoDialog.TEMPO_SPINNER).select(bpm);
+        fillTempo(dialog, beat, bpm);
         pressButton(dialog, modifyLabel());
 
         assertThat(songBpm()).as("the tempo dialog sets the song's tempo").isEqualTo(bpm);

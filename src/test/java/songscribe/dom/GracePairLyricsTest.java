@@ -68,7 +68,7 @@ class GracePairLyricsTest extends UnitTest {
     /** Makes the one-line song of {@code elements} whose lyrics a row asserts. */
     @FunctionalInterface
     private interface Arrange {
-        Song songOf(List<StaffElement> elements) throws StrandedKeyChangeException;
+        Song songOf(List<StaffElement> elements) throws RefusedSongException;
     }
 
     /** Edits the one line of a song, inside a modification bracket the test opens. */
@@ -164,7 +164,7 @@ class GracePairLyricsTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("pairCases")
     void testAPairedGraceNoteAndItsHostHoldOneSyllableTheGraceNotes(PairCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var song = testCase.arrange().songOf(testCase.elements());
 
         assertThat(notation(song.getLine(0))).isEqualTo(testCase.expected());
@@ -181,7 +181,7 @@ class GracePairLyricsTest extends UnitTest {
         };
     }
 
-    private static Song loaded(List<StaffElement> elements) throws StrandedKeyChangeException {
+    private static Song loaded(List<StaffElement> elements) throws RefusedSongException {
         return loadSong(line -> elements.forEach(line::append)).song();
     }
 

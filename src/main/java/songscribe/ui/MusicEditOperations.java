@@ -30,6 +30,7 @@ import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
+import songscribe.dom.EditAnswer;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
@@ -169,7 +170,7 @@ public final class MusicEditOperations {
         var beginIndex = bounds.begin();
         var endIndex = bounds.end();
 
-        return Boolean.TRUE.equals(line.getSong().withModificationResult(() -> {
+        var answer = line.getSong().editForResult(null, () -> {
             if (bounds.size() == 1) {
                 return toggleBoundaryTie(line, beginIndex);
             }
@@ -177,7 +178,9 @@ public final class MusicEditOperations {
             toggleTieBetween(line.noteAt(beginIndex), line.noteAt(endIndex));
 
             return true;
-        }));
+        });
+
+        return answer instanceof EditAnswer.Accepted<Boolean>(var changed) && changed;
     }
 
     /** The one statement of "if tied, remove, else add" behind every tie toggle. */

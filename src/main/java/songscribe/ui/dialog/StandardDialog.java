@@ -30,7 +30,6 @@ import javax.swing.JPanel;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.EditOutcome;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
 import songscribe.ui.OptionDialogs;
@@ -119,7 +118,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
         if (remove != null) {
             var removeButton = new JButton(Strings.get(Strings.LABEL_BUTTON_REMOVE));
             removeButton.addActionListener(_ -> {
-                if (remove.get() == EditOutcome.ACCEPTED) {
+                if (remove.get() == AfterCommit.CLOSE) {
                     setVisible(false);
                 }
             });
@@ -224,7 +223,7 @@ public abstract class StandardDialog<I extends @Nullable Copyable<I>, O extends 
             return false;
         }
 
-        return ops.commit().apply(values) == EditOutcome.ACCEPTED;
+        return ops.commit().apply(values) == AfterCommit.CLOSE;
     }
 
     /**

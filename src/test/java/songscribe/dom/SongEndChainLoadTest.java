@@ -116,7 +116,7 @@ class SongEndChainLoadTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("loadCases")
-    void testTheChainThatTheLastLyricLeavesOpenIsClosed(LoadCase testCase) throws StrandedKeyChangeException {
+    void testTheChainThatTheLastLyricLeavesOpenIsClosed(LoadCase testCase) throws RefusedSongException {
         var loaded = loadSong(testCase.lines().toArray(LineBuilder[]::new));
 
         assertThat(notation(loaded.song())).containsExactlyElementsOf(testCase.expected());
@@ -124,7 +124,7 @@ class SongEndChainLoadTest extends UnitTest {
     }
 
     @Test
-    void testTheWordOfEachScriptEnds() throws StrandedKeyChangeException {
+    void testTheWordOfEachScriptEnds() throws RefusedSongException {
         var note = withLyric(syllable("a", SyllableEnd.CONTINUES), Song.Script.BENGALI,
             new Lyric.Syllable(text("b"), SyllableEnd.CONTINUES));
 

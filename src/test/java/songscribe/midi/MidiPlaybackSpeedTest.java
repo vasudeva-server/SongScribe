@@ -52,14 +52,15 @@ import songscribe.dom.TempoMarking;
 import songscribe.midi.MidiSequences.NoteSpeed;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.byLessThan;
 import static songscribe.dom.SpanFactory.endingOver;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.midi.MidiSequences.PLAIN_PLAYBACK;
 import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
 import static songscribe.midi.MidiSequences.expectedMicrosecondsPerQuarter;
-import static songscribe.midi.MidiSequences.noteOnPitches;
 import static songscribe.midi.MidiSequences.noteSpeeds;
 import static songscribe.midi.MidiSequences.playbackOf;
 
@@ -77,15 +78,21 @@ class MidiPlaybackSpeedTest extends UnitTest {
     private static final int B_POSITION = 2;
     private static final int C_POSITION = 4;
 
-    private static final int SLOWER_BPM = 60;
+    private static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() / 2;
 
     private static final int PIANO = 0;
-    private static final int SHORT_NOTE_PERCENT = 50;
+    private static final double WHOLE_PERCENT = 100.0;
+    private static final PlaybackNoteDuration SHORT_NOTES = PlaybackNoteDuration.PERCENT_32;
 
     /** The ending over the notes B and C of {@link #tempoChangeInRepeat}: from index 2 to index 4. */
     private static final ElementRange ENDING_OVER_B_AND_C = new ElementRange(2, 4);
 
-    private static final int C_INDEX_IN_THREE_NOTES = 2;
+    private static final int C_INDEX_IN_THREE_CROTCHETS = 2;
+
+    private static final int THREE_CROTCHETS = 3;
+
+    /** A, B, A, B and C: {@link #tempoChangeInRepeat} played with its repeat taken. */
+    private static final int NOTES_OF_THE_REPEATED_SECTION = 5;
 
     private static final QuarterNotesPerMinute SONG_SPEED = Tempo.DEFAULT.quarterNotesPerMinute();
 
@@ -237,7 +244,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
                 line.append(note(C_POSITION));
             })
         }, null);
-        var fromC = new ElementLocation(FIRST_LINE, C_INDEX_IN_THREE_NOTES);
+        var fromC = new ElementLocation(FIRST_LINE, C_INDEX_IN_THREE_CROTCHETS);
 
         var actual = noteSpeeds(new MidiSequenceBuilder(song, PLAIN_PLAYBACK).buildFromNoteToEnd(fromC));
 
@@ -252,7 +259,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         var song = song(new SongFactory.LineBuilder[] {
             lineWithoutAccidentals(line -> line.append(note(A_POSITION)))
         }, null);
-        var settings = new PlaybackSettings(PIANO, playbackTempo, SHORT_NOTE_PERCENT, false);
+        var settings = new PlaybackSettings(PIANO, playbackTempo, SHORT_NOTES, false);
 
         var actual = noteSpeeds(playbackOf(song, settings));
 
@@ -260,13 +267,31 @@ class MidiPlaybackSpeedTest extends UnitTest {
             .containsExactly(expectedMicrosecondsPerQuarter(SONG_SPEED, playbackTempo));
     }
 
+    @ParameterizedTest
+    @EnumSource(PlaybackNoteDuration.class)
+    void testANoteSoundsForTheChosenShareOfItsWrittenDuration(PlaybackNoteDuration noteDuration) throws Exception {
+        var song = song(new SongFactory.LineBuilder[] {
+            lineWithoutAccidentals(line -> line.append(note(A_POSITION)))
+        }, null);
+        var settings = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, noteDuration, false);
+
+        var releaseTick = lastNoteOffTick(playbackOf(song, settings));
+
+        // Most shares of a crotchet are not a whole number of ticks.
+        var share = BeatUnit.CROTCHET.ticks() * noteDuration.percent() / WHOLE_PERCENT;
+        assertThat((double) releaseTick).isCloseTo(share, byLessThan(1.0));
+    }
+
     /**
      * @param description the case, as the test's display name
      * @param lines       the song's lines
+     * @param writtenCrotchets the written length of every element that plays, in crotchets
      * @param settings    how the playback sounds the song, with notes that release before their
      *                    written end
      */
-    private record EndCase(String description, SongFactory.LineBuilder[] lines, PlaybackSettings settings) {}
+    private record EndCase(
+        String description, SongFactory.LineBuilder[] lines, int writtenCrotchets, PlaybackSettings settings
+    ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("endCases")
@@ -275,8 +300,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
         var sequence = playbackOf(song, testCase.settings());
 
-        var playedNotes = noteOnPitches(sequence).size();
-        var writtenEnd = (long) playedNotes * BeatUnit.CROTCHET.ticks();
+        var writtenEnd = (long) testCase.writtenCrotchets() * BeatUnit.CROTCHET.ticks();
         assertThat(lastNoteOffTick(sequence))
             .as("the last note releases before its written end")
             .isLessThan(writtenEnd);
@@ -284,8 +308,8 @@ class MidiPlaybackSpeedTest extends UnitTest {
     }
 
     static Stream<EndCase> endCases() {
-        var shortNotes = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTE_PERCENT, false);
-        var shortNotesWithRepeats = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTE_PERCENT, true);
+        var shortNotes = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTES, false);
+        var shortNotesWithRepeats = new PlaybackSettings(PIANO, PlaybackTempo.PERCENT_100, SHORT_NOTES, true);
 
         return Stream.of(
             new EndCase("three notes",
@@ -296,10 +320,19 @@ class MidiPlaybackSpeedTest extends UnitTest {
                         line.append(note(C_POSITION));
                     })
                 },
-                shortNotes),
+                THREE_CROTCHETS, shortNotes),
+            new EndCase("a song that ends in a rest",
+                new SongFactory.LineBuilder[] {
+                    lineWithoutAccidentals(line -> {
+                        line.append(note(A_POSITION));
+                        line.append(note(B_POSITION));
+                        line.append(crotchetRest());
+                    })
+                },
+                THREE_CROTCHETS, shortNotes),
             new EndCase("a repeated section ends after the notes the repeat plays",
                 tempoChangeInRepeat(),
-                shortNotesWithRepeats)
+                NOTES_OF_THE_REPEATED_SECTION, shortNotesWithRepeats)
         );
     }
 
@@ -347,7 +380,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
     }
 
     private static int microseconds(QuarterNotesPerMinute speed, PlaybackSettings settings) {
-        return expectedMicrosecondsPerQuarter(speed, settings.tempo());
+        return expectedMicrosecondsPerQuarter(speed, settings.playbackTempo());
     }
 
     private String letterOf(NoteSpeed note) {

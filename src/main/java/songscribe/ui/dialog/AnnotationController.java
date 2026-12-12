@@ -25,7 +25,6 @@ import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.EditOutcome;
 
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
@@ -66,7 +65,7 @@ public final class AnnotationController extends AttachmentDialogController<Annot
      * the other side of the staff: the annotation goes where layout places it on the new side.
      */
     @Override
-    protected EditOutcome commit(Annotation change) {
+    protected AfterCommit commit(Annotation change) {
         var element = element();
         var current = read();
         var placementChanged = current != null && current.placement() != change.placement();

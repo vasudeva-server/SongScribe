@@ -57,7 +57,7 @@ class TerminalLoadPassTest extends UnitTest {
     @MethodSource("terminalCases")
     void testEveryFinalDoubleBarLineThatIsNotLastIsRemovedAndReportedAndTheLastElementIsATerminal(
         TerminalCase testCase
-    ) throws StrandedKeyChangeException {
+    ) throws RefusedSongException {
         var loaded = loadCompactSong(STARTING_KEY, testCase.notations());
         var song = loaded.song();
 
@@ -93,7 +93,7 @@ class TerminalLoadPassTest extends UnitTest {
     }
 
     @Test
-    void testABarLineEndingTheSongBecomesItsFinalBarLineAndAnEndingOnItStays() throws StrandedKeyChangeException {
+    void testABarLineEndingTheSongBecomesItsFinalBarLineAndAnEndingOnItStays() throws RefusedSongException {
         var loaded = loadCompactSong(
             song -> {
                 var line = song.getLine(0);

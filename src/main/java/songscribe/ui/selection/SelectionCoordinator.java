@@ -550,7 +550,7 @@ public final class SelectionCoordinator implements Disposable {
         }
 
         return selection.line().getElements(selection.range()).stream()
-            .anyMatch(element -> element.getType().canCarryAnnotation());
+            .anyMatch(element -> element.getType().canHold(AttachmentKind.ANNOTATION));
     }
 
     /**

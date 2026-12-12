@@ -19,6 +19,9 @@
  */
 package songscribe.midi;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaMessage;
 import javax.sound.midi.MidiEvent;
@@ -34,7 +37,7 @@ import songscribe.ui.playback.MidiMetaMessageTypes;
  */
 public final class MidiEventFactory {
 
-    private static final int MICROSECONDS_PER_MINUTE = 60_000_000;
+    private static final BigInteger MICROSECONDS_PER_MINUTE = BigInteger.valueOf(60_000_000);
     private static final int PERCENT = 100;
 
     private static final int TEMPO_MESSAGE_LENGTH = 3;
@@ -47,6 +50,9 @@ public final class MidiEventFactory {
     }
 
     /**
+     * The event holds the length of one quarter note at {@code quarterNotesPerMinute} scaled by
+     * {@code playbackTempo}, to the nearest microsecond.
+     *
      * @param quarterNotesPerMinute {@linkplain QuarterNotesPerMinute#isInRange() in range}: MIDI
      *                              holds a tempo in three bytes, and a speed outside the range
      *                              gives a tempo that does not fit them at some
@@ -58,8 +64,10 @@ public final class MidiEventFactory {
         QuarterNotesPerMinute quarterNotesPerMinute,
         PlaybackTempo playbackTempo
     ) throws InvalidMidiDataException {
-        var midiTempo = (int) Math.round(
-            (double) MICROSECONDS_PER_MINUTE * PERCENT / (quarterNotesPerMinute.value() * playbackTempo.percent()));
+        var playedSpeed = quarterNotesPerMinute.scaledBy(playbackTempo.percent(), PERCENT);
+        var midiTempo = new BigDecimal(MICROSECONDS_PER_MINUTE.multiply(playedSpeed.denominator()))
+            .divide(new BigDecimal(playedSpeed.numerator()), 0, RoundingMode.HALF_UP)
+            .intValueExact();
         var tempoMessage = new MetaMessage();
         tempoMessage.setMessage(
             MidiMetaMessageTypes.SET_TEMPO,

@@ -24,11 +24,14 @@ import java.io.IOException;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.ChangeReport;
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
 import songscribe.dom.SongLoad;
+import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.StrandedKeyChangeException;
 import songscribe.font.DocumentFonts;
 
@@ -111,6 +114,19 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
      * {@link songscribe.io.musicxml.SoftwareProvenance#check} refuses.
      */
     record UnsupportedVersion(File file, String version) implements Failure {}
+
+    /**
+     * A speed out of range gives {@link ParseError}, so the user sees a damaged file.
+     *
+     * @param log the reader's, which gets the place of a speed out of range as an error
+     */
+    static Failure refused(Logger log, File file, RefusedSongException cause) {
+        return switch (cause) {
+            case StrandedKeyChangeException stranded -> new StrandedKeyChange(file, stranded);
+            case SpeedOutOfRangeException outOfRange ->
+                new ParseError(file, DocumentValidation.corrupt(log, "Corrupt document: {}", outOfRange.getMessage()));
+        };
+    }
 
     default Song songOrThrow() throws IOException, SAXException, SongIO.NewerVersionException {
         return switch (this) {

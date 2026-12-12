@@ -25,16 +25,12 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.slf4j.Logger;
 
 import songscribe.UnitTest;
 import songscribe.dom.TempoMarking;
+import songscribe.io.MetronomePrint.PrintedMarking;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 /**
  * {@link MetronomePrint#marking}: the marking a file's description and its print flag state. The
@@ -50,45 +46,42 @@ class MetronomePrintTest extends UnitTest {
      * @param print               the file's flag
      * @param statedDescription   the description the file states
      * @param expectedMarking     the marking that results
-     * @param expectedRepairCount how many warnings the repair logs
+     * @param expectedRepaired    whether the answer says that it repaired the pair
      */
     private record MarkingCase(
         String description,
         MetronomePrint print,
         String statedDescription,
         TempoMarking expectedMarking,
-        int expectedRepairCount
+        boolean expectedRepaired
     ) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("markingCases")
     void testTheFlagAndTheDescriptionStateTheMarkingAndWhetherItIsRepaired(MarkingCase testCase) {
-        var log = mock(Logger.class);
+        var printed = testCase.print().marking(testCase.statedDescription());
 
-        var marking = testCase.print().marking(testCase.statedDescription(), log);
-
-        assertThat(marking).isEqualTo(testCase.expectedMarking());
-        verify(log, times(testCase.expectedRepairCount())).warn(anyString());
+        assertThat(printed).isEqualTo(new PrintedMarking(testCase.expectedMarking(), testCase.expectedRepaired()));
     }
 
     static Stream<MarkingCase> markingCases() {
         return Stream.of(
             new MarkingCase("shown, no description", MetronomePrint.SHOWN, "",
-                new TempoMarking.Metronome(""), 0),
+                new TempoMarking.Metronome(""), false),
             new MarkingCase("shown, a description", MetronomePrint.SHOWN, TEXT,
-                new TempoMarking.Metronome(TEXT), 0),
+                new TempoMarking.Metronome(TEXT), false),
             new MarkingCase("shown, a padded description is stripped", MetronomePrint.SHOWN, "  " + TEXT + " ",
-                new TempoMarking.Metronome(TEXT), 0),
+                new TempoMarking.Metronome(TEXT), false),
             new MarkingCase("shown, whitespace alone is no description", MetronomePrint.SHOWN, "   ",
-                new TempoMarking.Metronome(""), 0),
+                new TempoMarking.Metronome(""), false),
             new MarkingCase("hidden, a description draws as text only", MetronomePrint.HIDDEN, TEXT,
-                new TempoMarking.TextOnly(TEXT), 0),
+                new TempoMarking.TextOnly(TEXT), false),
             new MarkingCase("hidden, a padded description is stripped", MetronomePrint.HIDDEN, "  " + TEXT + " ",
-                new TempoMarking.TextOnly(TEXT), 0),
-            new MarkingCase("hidden, no description is shown and warned of", MetronomePrint.HIDDEN, "",
-                new TempoMarking.Metronome(""), 1),
-            new MarkingCase("hidden, whitespace alone is shown and warned of", MetronomePrint.HIDDEN, "   ",
-                new TempoMarking.Metronome(""), 1)
+                new TempoMarking.TextOnly(TEXT), false),
+            new MarkingCase("hidden, no description is shown and repaired", MetronomePrint.HIDDEN, "",
+                new TempoMarking.Metronome(""), true),
+            new MarkingCase("hidden, whitespace alone is shown and repaired", MetronomePrint.HIDDEN, "   ",
+                new TempoMarking.Metronome(""), true)
         );
     }
 

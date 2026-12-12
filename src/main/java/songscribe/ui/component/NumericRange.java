@@ -30,7 +30,12 @@ package songscribe.ui.component;
  * names a number in the range, and blank names none; {@link #acceptsInput} says whether a field
  * should let the text stand, which for blank is what {@link Blank} says.
  */
-public record NumericRange(int min, int max, Blank blank) {
+public record NumericRange(Bounds bounds, Blank blank) {
+
+    /**
+     * The least and the greatest integer a range holds.
+     */
+    public record Bounds(int min, int max) {}
 
     public enum Blank {
         ACCEPTED,
@@ -64,7 +69,7 @@ public record NumericRange(int min, int max, Blank blank) {
         try {
             var value = Integer.parseInt(stripped);
 
-            return value >= min && value <= max;
+            return value >= bounds.min() && value <= bounds.max();
         } catch (NumberFormatException e) {
             return false;
         }

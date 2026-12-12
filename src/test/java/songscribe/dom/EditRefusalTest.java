@@ -42,7 +42,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.dom.TempoSongs.NO_MARK;
 import static songscribe.dom.TempoSongs.beatChange;
 import static songscribe.dom.TempoSongs.lines;
@@ -52,7 +51,7 @@ import static songscribe.dom.TempoSongs.tempo;
 import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
- * What {@link Song#withModification(Runnable)} and {@link Song#whenAccepted} promise about an edit
+ * What {@link Song#edit}, {@link Song#editForResult} and {@link Song#whenAccepted} promise about an edit
  * that the song refuses, and about one it accepts.
  */
 class EditRefusalTest extends UnitTest {
@@ -68,6 +67,8 @@ class EditRefusalTest extends UnitTest {
     private static final int TEMPO_CHANGE_INDEX = 1;
 
     private static final String FOLLOW_UP = "follow-up";
+    private static final String FIRST_FOLLOW_UP = "first follow-up";
+    private static final String SECOND_FOLLOW_UP = "second follow-up";
     private static final String SONG_DID_CHANGE = "song did change";
     private static final String EDIT_WAS_REFUSED = "edit was refused";
 
@@ -158,18 +159,6 @@ class EditRefusalTest extends UnitTest {
         return songOf(tempo(BeatUnit.CROTCHET, FAST_BPM), lines(marks(NO_MARK, eighthSpeed())));
     }
 
-    private static Song slowSongWithATempoChangeOnABarline() {
-        var barline = singleBarline();
-        barline.putAttachment(tempoChange(BeatUnit.CROTCHET, FAST_BPM));
-        var slowed = crotchet();
-        slowed.putAttachment(eighthSpeed());
-
-        var song = songOfLines(List.of(List.of(crotchet(), barline, crotchet(), slowed)));
-        song.withoutMutationTracking(() -> song.setTempo(tempo(BeatUnit.CROTCHET, SLOWEST_BPM)));
-
-        return song;
-    }
-
     /** The element that carries the tempo change also ends a word and begins a tie. */
     private static Song slowSongWithAWordAndATieAtItsTempoChange() {
         var marked = syllable("lo", SyllableEnd.WORD_END);
@@ -219,9 +208,10 @@ class EditRefusalTest extends UnitTest {
             new RefusedCase("deleting the line that carries a tempo change",
                 EditRefusalTest::slowSongWithAFastSection, song -> song.deleteLine(FIRST_LINE)),
 
-            // The edit deletes only the note. The barline goes because it would stand first.
-            new RefusedCase("a deletion after which the song removes the barline that carries a tempo change",
-                EditRefusalTest::slowSongWithATempoChangeOnABarline, song -> deleteElement(song, FIRST_ELEMENT)));
+            // The edit deletes only the first note. The song then removes the mark of the note that
+            // stands first.
+            new RefusedCase("a deletion after which the song removes the mark that stands on the first element",
+                EditRefusalTest::slowSongWithAFastSection, song -> deleteElement(song, FIRST_ELEMENT)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -234,7 +224,7 @@ class EditRefusalTest extends UnitTest {
         var wasModified = song.isModified();
 
         EventRecorder.whileRecording(events -> {
-            var outcome = song.withModification(() -> {
+            var outcome = song.edit(null, () -> {
                 song.whenAccepted(() -> events.add(FOLLOW_UP));
                 testCase.edit().accept(song);
             });
@@ -248,20 +238,20 @@ class EditRefusalTest extends UnitTest {
     }
 
     @Test
-    void testARefusedEditAnswersNoResultAndTheNextEditIsAccepted() {
+    void testARefusedEditAnswersNoValueAndTheNextEditIsAccepted() {
         var song = fastSong();
 
-        var refused = song.withModificationResult(() -> {
+        var refused = song.editForResult(null, () -> {
             setTempo(song, SLOWEST_BPM);
             return true;
         });
-        var accepted = song.withModificationResult(() -> {
+        var accepted = song.editForResult(null, () -> {
             setTempo(song, SLIGHTLY_FASTER_BPM);
             return true;
         });
 
-        assertThat(refused).isNull();
-        assertThat(accepted).isTrue();
+        assertThat(refused).isEqualTo(new EditAnswer.Refused<Boolean>());
+        assertThat(accepted).isEqualTo(new EditAnswer.Accepted<>(true));
         assertThat(song.getTempo()).isEqualTo(tempo(BeatUnit.CROTCHET, SLIGHTLY_FASTER_BPM));
     }
 
@@ -270,7 +260,7 @@ class EditRefusalTest extends UnitTest {
         var song = fastSong();
 
         EventRecorder.whileRecording(events -> {
-            var outcome = song.withModification(() -> {
+            var outcome = song.edit(null, () -> {
                 // Out of range until the outer bracket ends: only the outermost bracket judges.
                 song.withModification(() -> setTempo(song, SLOWEST_BPM));
                 song.whenAccepted(() -> events.add(FOLLOW_UP));
@@ -280,5 +270,29 @@ class EditRefusalTest extends UnitTest {
             assertThat(outcome).isEqualTo(EditOutcome.ACCEPTED);
             assertThat(events).containsExactly(FOLLOW_UP, SONG_DID_CHANGE);
         });
+    }
+
+    @Test
+    void testSeveralFollowUpsRunInTheOrderOfTheCalls() {
+        var song = fastSong();
+        var ran = new ArrayList<String>();
+
+        song.edit(null, () -> {
+            song.whenAccepted(() -> ran.add(FIRST_FOLLOW_UP));
+            setTempo(song, SLIGHTLY_FASTER_BPM);
+            song.whenAccepted(() -> ran.add(SECOND_FOLLOW_UP));
+        });
+
+        assertThat(ran).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP);
+    }
+
+    @Test
+    void testAFollowUpWithNoOpenEditRunsAtOnce() {
+        var song = fastSong();
+        var ran = new ArrayList<String>();
+
+        song.whenAccepted(() -> ran.add(FOLLOW_UP));
+
+        assertThat(ran).containsExactly(FOLLOW_UP);
     }
 }

@@ -82,6 +82,7 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.LintingNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.ZoomDidChangeNotification;
+import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -461,8 +462,9 @@ public final class ScoreView
         var playWithRepeats = Prefs.getBoolean(PrefsKey.PLAY_WITH_REPEATS);
 
         PlaybackController.setInstrument(Prefs.getInt(PrefsKey.INSTRUMENT));
-        PlaybackController.setTempo(Prefs.getChoice(PrefsKey.TEMPO_CHANGE_PERCENT, PlaybackTempo.class));
-        PlaybackController.setNoteDurationPercent(Prefs.getInt(PrefsKey.PLAYBACK_NOTE_DURATION));
+        PlaybackController.setPlaybackTempo(Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class));
+        PlaybackController.setNoteDuration(
+            Prefs.getChoice(PrefsKey.PLAYBACK_NOTE_DURATION, PlaybackNoteDuration.class));
         PlaybackController.setPlayWithRepeats(playWithRepeats);
         PlaybackController.applyVolumeFromPrefs();
         PlaybackController.applyPrefsDuringPlayback();

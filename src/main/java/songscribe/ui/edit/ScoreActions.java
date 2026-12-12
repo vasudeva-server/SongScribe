@@ -24,7 +24,6 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Line;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.prefs.PrefsKey;
@@ -39,7 +38,7 @@ public interface ScoreActions {
         PrefsKey.PLAY_INSERTED_NOTE,
         PrefsKey.PLAY_WITH_REPEATS,
         PrefsKey.INSTRUMENT,
-        PrefsKey.TEMPO_CHANGE_PERCENT,
+        PrefsKey.PLAYBACK_TEMPO,
         PrefsKey.PLAYBACK_NOTE_DURATION,
         PrefsKey.PLAYBACK_VOLUME
     );

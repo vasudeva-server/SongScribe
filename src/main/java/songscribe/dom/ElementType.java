@@ -333,14 +333,16 @@ public enum ElementType {
     }
 
     /**
-     * A breath mark and a key change cannot carry an annotation that survives a save/reload
-     * round trip: the file has no item of its own for either. Attaching one anyway would lose it
-     * silently, so the annotation action disables itself for such an element. The action asks
-     * whether <em>any</em> selected element can carry one, which is why a key change selected
-     * together with its barline leaves the action enabled.
+     * A type holds only what survives a save and a reload. The file format has no item for a
+     * breath mark or a key change, and on a barline or a repeat it has a place for an annotation
+     * only, so an attachment this refuses would be lost without a sign.
      */
-    public boolean canCarryAnnotation() {
-        return !isBreathMark() && !isKeyChange();
+    public boolean canHold(AttachmentKind<?> attachmentKind) {
+        return switch (kind) {
+            case NOTE, GRACE_NOTE, REST -> true;
+            case BARLINE, REPEAT -> attachmentKind == AttachmentKind.ANNOTATION;
+            case BREATH_MARK, KEY_CHANGE -> false;
+        };
     }
 
     /**

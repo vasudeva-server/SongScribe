@@ -22,14 +22,12 @@ package songscribe.io.musicxml;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
-import songscribe.dom.StrandedKeyChangeException;
-import songscribe.font.DocumentFonts;
+import songscribe.dom.RefusedSongException;
 import songscribe.io.SongLoadResult;
 
 /**
@@ -51,7 +49,7 @@ public final class MusicXmlReader {
      * {@link songscribe.font.DocumentFonts#defaultFonts()}.
      */
     public static SongLoadResult.Success read(InputSource source)
-        throws IOException, SAXException, StrandedKeyChangeException {
+        throws IOException, SAXException, RefusedSongException {
         return SongLoadResult.Success.loaded(SongMapper.map(MusicXmlSerializer.unmarshal(source)));
     }
 
@@ -61,7 +59,7 @@ public final class MusicXmlReader {
      * "damaged" to different results. Opening it here is also what closes it.
      */
     public static SongLoadResult.Success read(File file)
-        throws IOException, SAXException, StrandedKeyChangeException {
+        throws IOException, SAXException, RefusedSongException {
         try (var stream = new FileInputStream(file)) {
             var source = new InputSource(stream);
             // The location travels with the stream so the parser can still resolve

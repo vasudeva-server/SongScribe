@@ -25,7 +25,6 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.EditOutcome;
 import songscribe.util.Copyable;
 
 /**
@@ -46,15 +45,15 @@ import songscribe.util.Copyable;
  * @param wasModified asked first on OK, before {@code validate}
  * @param commit      reached only with values {@code wasModified} and {@code validate} both
  *                    accepted. The dialog closes only when it answers
- *                    {@link EditOutcome#ACCEPTED}
+ *                    {@link AfterCommit#CLOSE}
  * @param remove      {@code null} when this dialog offers no Remove, in which case no Remove
  *                    button is built at all. The dialog closes only when it answers
- *                    {@link EditOutcome#ACCEPTED}
+ *                    {@link AfterCommit#CLOSE}
  */
 public record DialogOps<I extends @Nullable Copyable<I>, O extends @Nullable Object>(
     Supplier<I> read,
     Predicate<O> wasModified,
     Function<O, ValidationResult> validate,
-    Function<O, EditOutcome> commit,
-    @Nullable Supplier<EditOutcome> remove
+    Function<O, AfterCommit> commit,
+    @Nullable Supplier<AfterCommit> remove
 ) {}

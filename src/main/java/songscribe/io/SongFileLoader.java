@@ -27,7 +27,7 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.FileExtensions;
-import songscribe.dom.StrandedKeyChangeException;
+import songscribe.dom.RefusedSongException;
 import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.util.FileUtils;
 
@@ -54,9 +54,9 @@ public final class SongFileLoader {
      *         {@link SongLoadResult.WrongSoftware} for a document another program wrote and
      *         {@link SongLoadResult.UnsupportedVersion} for one written by a SongScribe version
      *         this program does not read; {@link SongLoadResult.StrandedKeyChange};
-     *         {@link SongLoadResult.ParseError} for a document that is not well formed or holds a
-     *         value damaged beyond reading; {@link SongLoadResult.IoError} when the file cannot be
-     *         read.
+     *         {@link SongLoadResult.ParseError} for a document that is not well formed, holds a
+     *         value damaged beyond reading, or has a speed out of range;
+     *         {@link SongLoadResult.IoError} when the file cannot be read.
      *     <li>any other extension, or none: {@link SongLoadResult.UnsupportedFileFormat}, naming
      *         the extension.
      *     </ul>
@@ -94,8 +94,8 @@ public final class SongFileLoader {
             return new SongLoadResult.UnsupportedVersion(file, e.version());
         } catch (MusicXmlReader.InvalidFormatException e) {
             return new SongLoadResult.InvalidFileFormat(file, e.detail());
-        } catch (StrandedKeyChangeException e) {
-            return new SongLoadResult.StrandedKeyChange(file, e);
+        } catch (RefusedSongException e) {
+            return SongLoadResult.refused(LOG, file, e);
         } catch (SAXException e) {
             return new SongLoadResult.ParseError(file, e);
         } catch (IOException e) {

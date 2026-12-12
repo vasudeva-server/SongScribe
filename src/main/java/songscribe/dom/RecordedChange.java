@@ -19,6 +19,8 @@
  */
 package songscribe.dom;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
@@ -38,6 +40,18 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
             ChangeHeading.ACCIDENTALS_CONVERTED,
             Strings.get(Strings.REPORT_ACCIDENTALS_DETAIL),
             null);
+    }
+
+    /**
+     * One entry for {@code line}, however many hidden tempos it held and showed.
+     *
+     * @param line {@code null} when the song has no line to name
+     */
+    public static RecordedChange hiddenTempoShown(@Nullable Line line) {
+        return new RecordedChange(
+            ChangeHeading.HIDDEN_TEMPOS_SHOWN,
+            Strings.get(Strings.REPORT_REASON_HIDDEN_TEMPO_NO_DESCRIPTION),
+            line == null ? null : ChangeLines.on(line));
     }
 
     /**
@@ -135,18 +149,36 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     }
 
     /**
-     * Each removed mark gets one entry, on {@code line}.
+     * Each removed attachment gets one entry, on {@code line}.
+     *
+     * @param reasonKey the key of the string that says why the attachment was removed
      */
-    public static RecordedChange redundantMarkRemoved(Line line, MetronomeAttachment mark) {
-        var heading = switch (mark) {
+    public static RecordedChange attachmentRemoved(Line line, Attachment attachment, String reasonKey) {
+        var heading = switch (attachment) {
+            case AnnotationAttachment ignored -> ChangeHeading.ANNOTATIONS_REMOVED;
+            case DynamicAttachment ignored -> ChangeHeading.DYNAMICS_REMOVED;
+            case FermataAttachment ignored -> ChangeHeading.FERMATAS_REMOVED;
             case TempoChangeAttachment ignored -> ChangeHeading.TEMPO_CHANGES_REMOVED;
             case BeatChangeAttachment ignored -> ChangeHeading.BEAT_CHANGES_REMOVED;
         };
-        var reason = switch (mark) {
-            case TempoChangeAttachment ignored -> Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT;
-            case BeatChangeAttachment ignored -> Strings.REPORT_REASON_BEAT_CHANGE_REDUNDANT;
-        };
 
-        return new RecordedChange(heading, Strings.get(reason), ChangeLines.on(line));
+        return new RecordedChange(heading, Strings.get(reasonKey), ChangeLines.on(line));
+    }
+
+    /**
+     * One entry, on {@code line}, for each attachment of {@code element} that {@code holder} cannot
+     * hold ({@link ElementType#canHold}).
+     *
+     * @param element still holds the attachments
+     * @param holder the type that {@code element} has, or that it is converted to
+     */
+    public static List<RecordedChange> attachmentsNotHeld(Line line, StaffElement element, ElementType holder) {
+        var reasonKey = holder.isBar()
+            ? Strings.REPORT_REASON_BAR_CANNOT_HOLD
+            : Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT;
+
+        return element.attachmentsNotHeldBy(holder).stream()
+            .map(attachment -> attachmentRemoved(line, attachment, reasonKey))
+            .toList();
     }
 }

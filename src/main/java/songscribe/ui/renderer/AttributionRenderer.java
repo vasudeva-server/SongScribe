@@ -25,8 +25,8 @@ import java.awt.Graphics2D;
 import songscribe.layout.TextBlock;
 
 /**
- * Draws the song's attribution block above the right end of the first line's staff. The block is
- * inert, with no {@code HitTarget} to resolve a color from, so it always paints in
+ * Draws the song's attribution block above the right end of the first line's staff. The block
+ * can never be selected, hovered or played back, so it always paints in
  * {@link RenderingUtils#ELEMENT_COLOR}. It decides nothing: {@link TextBlock} resolved
  * every font and position at layout time.
  */

@@ -30,8 +30,8 @@ import songscribe.message.mutation.Mutation;
  * posted, and every reported change goes into the load's report, in the order reported.
  *
  * <p>A modification bracket groups nothing in a load, so a bracket runs its body and nothing
- * else, and no bracket is required. A load is not a suspension: a suspension nested in a load
- * still reports into the load's report.
+ * else, every edit is accepted, and no bracket is required. A load is not a suspension: a
+ * suspension nested in a load still reports into the load's report.
  */
 final class LoadSession extends ModificationSession {
 
@@ -77,25 +77,24 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    EditOutcome withModification(Runnable body) {
+    void withModification(Runnable body) {
+        body.run();
+    }
+
+    @Override
+    void withModification(String label, Runnable body) {
+        body.run();
+    }
+
+    @Override
+    EditOutcome edit(@Nullable String label, Runnable body) {
         body.run();
         return EditOutcome.ACCEPTED;
     }
 
     @Override
-    EditOutcome withModification(String label, Runnable body) {
-        body.run();
-        return EditOutcome.ACCEPTED;
-    }
-
-    @Override
-    <T> @Nullable T withModificationResult(Supplier<T> body) {
-        return body.get();
-    }
-
-    @Override
-    <T> @Nullable T withModificationResult(String label, Supplier<T> body) {
-        return body.get();
+    <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body) {
+        return new EditAnswer.Accepted<>(body.get());
     }
 
     @Override

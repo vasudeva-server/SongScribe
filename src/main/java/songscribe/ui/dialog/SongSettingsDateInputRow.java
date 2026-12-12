@@ -59,7 +59,7 @@ final class SongSettingsDateInputRow {
     // constant rather than reached through yearField so that the derivations below ask
     // the rule directly instead of through a Swing control.
     private static final NumericRange YEAR_RANGE =
-        new NumericRange(YEAR_MIN, YEAR_MAX, NumericRange.Blank.ACCEPTED);
+        new NumericRange(new NumericRange.Bounds(YEAR_MIN, YEAR_MAX), NumericRange.Blank.ACCEPTED);
     private static final int DAYS_IN_MONTH_MAX = 31;
 
     static final int NONE_INDEX = 0;

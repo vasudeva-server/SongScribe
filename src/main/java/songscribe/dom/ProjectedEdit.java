@@ -196,6 +196,13 @@ public final class ProjectedEdit {
     }
 
     /**
+     * {@link #elements()} as a run that stands where the line stands in its song.
+     */
+    StaffElementRun run() {
+        return run;
+    }
+
+    /**
      * As {@link StaffElementRun#keyBefore(int, Key)} over {@link #elements()}, with the line
      * starting in {@link #startKey()}.
      *

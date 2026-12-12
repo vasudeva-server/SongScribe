@@ -32,7 +32,8 @@ import songscribe.font.FontKey;
 import songscribe.ui.component.MainFrame;
 
 /**
- * The Song Settings dialog: a widget shell over the song's title, attribution and fonts. It holds no song and no score.
+ * The Song Settings dialog: a widget shell over the song's title, attribution and fonts. It holds
+ * no song and no score.
  *
  * <p><strong>Two of its records span tabs, which is why they are assembled here.</strong> The
  * metadata is split between the Title and Attribution tabs and the fonts across three tabs.

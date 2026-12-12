@@ -35,32 +35,32 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  * <p>A mark is the attachment of one element, and {@link #NO_MARK} is an element with none. A song
  * is built outside any modification bracket, so no modification rule has judged its marks.
  */
-final class TempoSongs {
+public final class TempoSongs {
 
-    static final @Nullable Attachment NO_MARK = null;
+    public static final @Nullable Attachment NO_MARK = null;
 
     private TempoSongs() {}
 
-    static Tempo tempo(BeatUnit beat, int beatsPerMinute) {
+    public static Tempo tempo(BeatUnit beat, int beatsPerMinute) {
         return new Tempo(beat, new BeatsPerMinute(beatsPerMinute), new TempoMarking.Metronome(""));
     }
 
-    static Attachment tempoChange(BeatUnit beat, int beatsPerMinute) {
+    public static TempoChangeAttachment tempoChange(BeatUnit beat, int beatsPerMinute) {
         return new TempoChangeAttachment(tempo(beat, beatsPerMinute));
     }
 
-    static Attachment beatChange(BeatUnit duration, BeatUnit beat) {
+    public static BeatChangeAttachment beatChange(BeatUnit duration, BeatUnit beat) {
         return new BeatChangeAttachment(new BeatChange(duration, beat));
     }
 
     /** The marks of one line's elements, in order. */
-    static List<@Nullable Attachment> marks(@Nullable Attachment... marks) {
+    public static List<@Nullable Attachment> marks(@Nullable Attachment... marks) {
         return Arrays.asList(marks);
     }
 
     /** The marks of each line, in song order. */
     @SafeVarargs
-    static List<List<@Nullable Attachment>> lines(List<@Nullable Attachment>... lines) {
+    public static List<List<@Nullable Attachment>> lines(List<@Nullable Attachment>... lines) {
         return List.of(lines);
     }
 
@@ -69,7 +69,7 @@ final class TempoSongs {
      * @param lines     the marks of each element of each line, in song order
      * @return a song of one crotchet per mark
      */
-    static Song songOf(Tempo songTempo, List<List<@Nullable Attachment>> lines) {
+    public static Song songOf(Tempo songTempo, List<List<@Nullable Attachment>> lines) {
         var elementLines = new ArrayList<List<StaffElement>>();
 
         for (var marks : lines) {
@@ -90,7 +90,7 @@ final class TempoSongs {
      * @param mark    the attachment it carries, or {@link #NO_MARK}
      * @return {@code element}
      */
-    static StaffElement marked(StaffElement element, @Nullable Attachment mark) {
+    public static StaffElement marked(StaffElement element, @Nullable Attachment mark) {
         if (mark != null) {
             element.putAttachment(mark);
         }
@@ -103,7 +103,7 @@ final class TempoSongs {
      * @param lines     the elements of each line, in song order, with the marks they carry
      * @return a song of exactly those elements
      */
-    static Song songOfElements(Tempo songTempo, List<? extends List<? extends StaffElement>> lines) {
+    public static Song songOfElements(Tempo songTempo, List<? extends List<? extends StaffElement>> lines) {
         var song = songOfLines(lines);
 
         song.withoutMutationTracking(() -> song.setTempo(songTempo));

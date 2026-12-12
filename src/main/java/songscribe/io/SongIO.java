@@ -20,9 +20,7 @@
 package songscribe.io;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -36,22 +34,14 @@ import songscribe.Strings;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.PartialDate;
-import songscribe.dom.PendingBeam;
-import songscribe.dom.PendingEnding;
 import songscribe.dom.PendingMarks;
-import songscribe.dom.PendingTie;
-import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.Song.LyricsSource;
 import songscribe.dom.SongMetadata;
-import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.font.DocumentFonts;
-import songscribe.layout.InsertionSpacingCalculator;
-import songscribe.layout.PageModel;
 import songscribe.util.DateUtils;
 
 public final class SongIO {
@@ -382,6 +372,10 @@ public final class SongIO {
                 if (tc != null) {
                     if (tempoReader.getPos10() == 0) {
                         tempo = tc;
+
+                        if (tempoReader.shownHiddenMetronome()) {
+                            changes.songTempoShown();
+                        }
                     } else {
                         var firstElementInLine = 0;
 
@@ -400,6 +394,11 @@ public final class SongIO {
 
                                 var element = line.getElement(idx);
                                 DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(tc));
+
+                                if (tempoReader.shownHiddenMetronome()) {
+                                    changes.hiddenTempoShown(line);
+                                }
+
                                 break;
                             }
 
@@ -451,6 +450,10 @@ public final class SongIO {
                 if (t != null) {
                     tempo = t;
                     where = Where.SONG;
+
+                    if (tempoReader.shownHiddenMetronome()) {
+                        changes.songTempoShown();
+                    }
                 }
             } else if (where == Where.SONG) {
                 leaf.close(qName, (tag, str) -> {

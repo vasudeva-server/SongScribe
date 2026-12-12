@@ -46,17 +46,14 @@ public class NumericSpinner extends JSpinner {
     private static final int STEP = 1;
 
     /**
-     * @param range        its {@link NumericRange#blank()} is {@link NumericRange.Blank#REJECTED},
-     *                     because a spinner always holds a value
-     * @param initialValue within {@code range}
+     * The spinner rejects blank text, because it always holds a value.
+     *
+     * @param initialValue within {@code bounds}
      */
-    public NumericSpinner(NumericRange range, int initialValue) {
-        super(new SpinnerNumberModel(initialValue, range.min(), range.max(), STEP));
+    public NumericSpinner(NumericRange.Bounds bounds, int initialValue) {
+        super(new SpinnerNumberModel(initialValue, bounds.min(), bounds.max(), STEP));
 
-        if (range.blank() != NumericRange.Blank.REJECTED) {
-            throw new IllegalArgumentException("A spinner cannot hold a blank value");
-        }
-
+        var range = new NumericRange(bounds, NumericRange.Blank.REJECTED);
         var textField = ((DefaultEditor) getEditor()).getTextField();
         textField.setFormatterFactory(new DefaultFormatterFactory(new RangeFormatter(range)));
         acceptOnEnter(textField, NumericRangeVerifier.install(textField, range));
@@ -106,8 +103,8 @@ public class NumericSpinner extends JSpinner {
         RangeFormatter(NumericRange range) {
             super(ungroupedIntegerFormat());
             setValueClass(Integer.class);
-            setMinimum(range.min());
-            setMaximum(range.max());
+            setMinimum(range.bounds().min());
+            setMaximum(range.bounds().max());
         }
 
         // DefaultFormatter installs this filter on the field's document each time the field takes

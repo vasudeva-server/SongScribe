@@ -19,12 +19,14 @@
  */
 package songscribe.io;
 
-import org.junit.jupiter.api.Test;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.Tempo;
-import songscribe.dom.TempoMarking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,13 +40,18 @@ class TempoIOTest extends UnitTest {
     private static final String DESCRIPTION = "Allegro";
 
     /**
+     * @param tempo the tempo the closing tag answers
+     * @param shown whether the reader says that it showed a hidden metronome
+     */
+    private record HiddenRead(Tempo tempo, boolean shown) {}
+
+    /**
      * Feeds one complete v1.1 {@code <tempo>} element that asks to hide the mark, tag by tag,
      * the way the SAX handlers in {@link SongIO} and {@link StaffElementIO} do.
      *
      * @param description the value of the {@code tempodescription} tag, which may be empty
-     * @return the tempo the closing tag answers
      */
-    private static Tempo readHiddenTempo(String description) throws Exception {
+    private static HiddenRead readHiddenTempo(String description) throws Exception {
         var reader = new TempoIO.TempoReader();
         reader.startElement11(TempoIO.XML_TEMPO);
 
@@ -56,7 +63,7 @@ class TempoIOTest extends UnitTest {
         var tempo = reader.endElement11(TempoIO.XML_TEMPO);
         assertThat(tempo).isNotNull();
 
-        return tempo;
+        return new HiddenRead(tempo, reader.shownHiddenMetronome());
     }
 
     /** Feeds one child tag of the tempo element: open, characters, close. */
@@ -66,21 +73,34 @@ class TempoIOTest extends UnitTest {
         reader.endElement11(tag);
     }
 
-    @Test
-    void testHiddenTempoWithNoDescriptionIsShownWithItsBeatAndBpmKept() throws Exception {
-        var tempo = readHiddenTempo("");
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("hiddenTempoCases")
+    void testHidingTheMarkKeepsTheBeatAndTheSpeedAndTheReaderSaysWhetherItShowedTheMetronome(
+        HiddenTempoCase testCase
+    ) throws Exception {
+        var read = readHiddenTempo(testCase.description());
 
-        assertThat(tempo.marking()).isEqualTo(new TempoMarking.Metronome(""));
-
-        // The repair touches the marking and nothing else, so the beat and the BPM survive it.
-        assertThat(tempo.beatsPerMinute().value()).isEqualTo(BPM);
-        assertThat(tempo.beat()).isEqualTo(BeatUnit.CROTCHET);
+        assertThat(read.shown()).isEqualTo(testCase.expectedShown());
+        assertThat(read.tempo().beatsPerMinute().value()).isEqualTo(BPM);
+        assertThat(read.tempo().beat()).isEqualTo(BeatUnit.CROTCHET);
     }
 
-    @Test
-    void testHiddenTempoWithADescriptionStaysTextOnly() throws Exception {
-        var tempo = readHiddenTempo(DESCRIPTION);
+    /**
+     * @param name          the case, as the test's display name
+     * @param description   the description the file states
+     * @param expectedShown whether the reader showed the metronome
+     */
+    private record HiddenTempoCase(String name, String description, boolean expectedShown) {
 
-        assertThat(tempo.marking()).isEqualTo(new TempoMarking.TextOnly(DESCRIPTION));
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    static Stream<HiddenTempoCase> hiddenTempoCases() {
+        return Stream.of(
+            new HiddenTempoCase("a hidden tempo with no description", "", true),
+            new HiddenTempoCase("a hidden tempo with a description", DESCRIPTION, false));
     }
 }

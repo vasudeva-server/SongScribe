@@ -148,7 +148,7 @@ final class EditSession extends ModificationSession {
 
     private void beginModification(@Nullable String explicitLabel) {
         if (modificationDepth == 0) {
-            // explicitLabel is the Tier-B name from the labeled withModification overload;
+            // explicitLabel is the Tier-B name that the caller of the bracket gave;
             // otherwise the Tier-A name that UIAction.actionPerformed left pending in UndoController.
             openEdit = new OpenEdit(song, explicitLabel != null ? explicitLabel : UndoController.getPendingOpName());
         }
@@ -157,12 +157,12 @@ final class EditSession extends ModificationSession {
     }
 
     /**
-     * The one statement of when the modification rules ({@link ModificationRules}) run: once per
-     * edit, just before the outermost bracket closes, so the removals they record undo with the
-     * edit. They do not run on an empty batch (so never while tracking is suspended), inside a
-     * replay, or when the body threw, because that edit stopped part way. The speeds are
-     * judged under the same conditions, after the rules, because a rule can delete an element that
-     * holds a metronome mark.
+     * The one statement of when the modification rules ({@link ModificationRules}) run and the
+     * metronome marks are settled ({@link MetronomeMarks#settle}): once per edit, just before the
+     * outermost bracket closes, so the removals they record undo with the edit. Neither happens on
+     * an empty batch (so never while tracking is suspended), inside a replay, or when the body
+     * threw, because that edit stopped part way. The marks come after the rules, because a rule can
+     * delete an element that holds a mark, or one that stands before it.
      */
     private EditOutcome endModification() {
         var edit = requireOpenEdit("endModification");
@@ -172,7 +172,7 @@ final class EditSession extends ModificationSession {
                 // A copy: each removal a rule records is appended to the live batch.
                 rules.apply(song, List.copyOf(edit.batch), edit.report);
 
-                if (TempoMap.of(song).firstOutOfRange() != null) {
+                if (MetronomeMarks.settle(song) != null) {
                     refuse(edit);
                 }
             }
@@ -242,30 +242,34 @@ final class EditSession extends ModificationSession {
     }
 
     @Override
-    EditOutcome withModification(Runnable body) {
-        return inBracket(null, body);
+    void withModification(Runnable body) {
+        inBracket(null, body);
     }
 
     @Override
-    EditOutcome withModification(String label, Runnable body) {
+    void withModification(String label, Runnable body) {
+        inBracket(label, body);
+    }
+
+    @Override
+    EditOutcome edit(@Nullable String label, Runnable body) {
+        if (isModifying()) {
+            throw new IllegalStateException("an edit was started inside an open modification bracket");
+        }
+
         return inBracket(label, body);
     }
 
     @Override
-    <T> @Nullable T withModificationResult(Supplier<T> body) {
-        return resultOf(null, body);
-    }
+    <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body) {
+        var refused = new EditAnswer.Refused<T>();
+        var answer = new AtomicReference<EditAnswer<T>>(refused);
+        var outcome = edit(label, () -> answer.set(new EditAnswer.Accepted<>(body.get())));
 
-    @Override
-    <T> @Nullable T withModificationResult(String label, Supplier<T> body) {
-        return resultOf(label, body);
-    }
-
-    private <T> @Nullable T resultOf(@Nullable String explicitLabel, Supplier<T> body) {
-        var result = new AtomicReference<@Nullable T>();
-        var outcome = inBracket(explicitLabel, () -> result.set(body.get()));
-
-        return outcome == EditOutcome.ACCEPTED ? result.get() : null;
+        return switch (outcome) {
+            case ACCEPTED -> answer.get();
+            case REFUSED -> refused;
+        };
     }
 
     @Override

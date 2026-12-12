@@ -30,8 +30,12 @@ public record Tempo(BeatUnit beat, BeatsPerMinute beatsPerMinute, TempoMarking m
 
     // The description is persisted to MusicXML and read back verbatim, so it is deliberately
     // not a localized string.
-    public static final Tempo DEFAULT =
-        new Tempo(BeatUnit.CROTCHET, new BeatsPerMinute(120), new TempoMarking.Metronome("Moderate"));
+    private static final int DEFAULT_BEATS_PER_MINUTE = 120;
+
+    public static final Tempo DEFAULT = new Tempo(
+        BeatUnit.CROTCHET,
+        new BeatsPerMinute(DEFAULT_BEATS_PER_MINUTE),
+        new TempoMarking.Metronome("Moderate"));
 
     public QuarterNotesPerMinute quarterNotesPerMinute() {
         return QuarterNotesPerMinute.of(beatsPerMinute, beat);

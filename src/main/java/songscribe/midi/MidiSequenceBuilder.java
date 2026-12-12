@@ -37,6 +37,7 @@ import songscribe.dom.Ending;
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.RepeatSections;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.TempoMap;
 import songscribe.ui.playback.MidiMetaMessageTypes;
 
@@ -46,11 +47,11 @@ import songscribe.ui.playback.MidiMetaMessageTypes;
  *
  * <p>A tie chain sounds as one note. Its first note strikes, the notes tied into it strike
  * nothing, and the chain releases once, where its last note releases: at the end of that note's
- * sounding duration, after its articulation and {@link PlaybackSettings#noteDurationPercent()}
+ * sounding duration, after its articulation and {@link PlaybackSettings#noteDuration()}
  * shorten it. Every note of the chain still advances time by its own written duration.
  *
  * <p>Each element plays at the speed in force at its location in the score, scaled by
- * {@link PlaybackSettings#tempo()}. That holds also for the element that playback lands on after a
+ * {@link PlaybackSettings#playbackTempo()}. That holds also for the element that playback lands on after a
  * repeat jumps back or an ending is skipped, whatever speed was in force where playback left off.
  *
  * <p>The sequence ends where the last played element's written duration ends, not where that
@@ -96,9 +97,10 @@ public class MidiSequenceBuilder {
         addProgramChange(track, settings.instrument());
 
         MidiEventFactory.addTempoEvent(
-            track, 0, startQuarterNotesPerMinute, settings.tempo());
+            track, 0, startQuarterNotesPerMinute, settings.playbackTempo());
 
-        var velocityMap = VelocityMap.build(song, VelocityMap.MAX_VELOCITY);
+        var inputs = new LineTrackBuilder.PlaybackInputs(
+            settings, VelocityMap.build(song, VelocityMap.MAX_VELOCITY));
 
         var ticks = 0;
         var lines = song.getLines();
@@ -112,21 +114,22 @@ public class MidiSequenceBuilder {
                 var lineStart = (i == startLine && startNote > 0) ? startNote : 0;
                 var lineEnd = line.effectiveElementCount() - 1;
 
+                if (lineEnd < lineStart) {
+                    continue;
+                }
+
                 var builder = new LineTrackBuilder(line, tempoMap);
                 var endings = line.spanRegistry().findEndings();
 
                 if (endings.isEmpty()) {
-                    ticks = (lineStart > 0)
-                        ? builder.addToTrack(track, i, ticks, settings,
-                            lineStart, lineEnd, velocityMap)
-                        : builder.addToTrack(track, i, ticks, settings, velocityMap);
+                    ticks = builder.addToTrack(track, ticks, new ElementRange(lineStart, lineEnd), inputs);
                 } else {
                     ticks = addLineSkippingFirstEndings(
-                        track, builder, i, lineStart, lineEnd, ticks, endings, velocityMap);
+                        track, builder, i, new ElementRange(lineStart, lineEnd), ticks, endings, inputs);
                 }
             }
         } else {
-            ticks = buildSequenceWithRepeats(track, tempoMap, start, velocityMap);
+            ticks = buildSequenceWithRepeats(track, tempoMap, start, inputs);
         }
 
         // Place END_OF_TRACK at the end of the last note's full written duration.
@@ -161,7 +164,7 @@ public class MidiSequenceBuilder {
         Track track,
         TempoMap tempoMap,
         ElementLocation start,
-        VelocityMap velocityMap
+        LineTrackBuilder.PlaybackInputs inputs
     ) throws InvalidMidiDataException {
         var ticks = 0;
         var lines = song.getLines();
@@ -237,9 +240,7 @@ public class MidiSequenceBuilder {
                 }
 
                 ticks = builder.addToTrack(
-                    track, lineIndex, ticks, settings,
-                    noteIndex, noteIndex, slideHelper, velocityMap
-                );
+                    track, ticks, ElementRange.single(noteIndex), inputs, slideHelper);
             }
 
             lineIndex++;
@@ -260,12 +261,13 @@ public class MidiSequenceBuilder {
         Track track,
         LineTrackBuilder builder,
         int lineIndex,
-        int lineStart,
-        int lineEnd,
+        ElementRange played,
         int startTicks,
         List<? extends Ending> endings,
-        VelocityMap velocityMap
+        LineTrackBuilder.PlaybackInputs inputs
     ) throws InvalidMidiDataException {
+        var lineStart = played.begin();
+        var lineEnd = played.end();
         var skipSpans = new ArrayList<IndexSpan>();
 
         for (var ending : endings) {
@@ -306,9 +308,7 @@ public class MidiSequenceBuilder {
             }
 
             ticks = builder.addToTrack(
-                track, lineIndex, ticks, settings,
-                span.start(), span.end(), slideHelper, velocityMap
-            );
+                track, ticks, new ElementRange(span.start(), span.end()), inputs, slideHelper);
         }
 
         slideHelper.createPendingResets(track, ticks, 0);

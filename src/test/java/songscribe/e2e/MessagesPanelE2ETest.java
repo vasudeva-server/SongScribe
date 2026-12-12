@@ -23,10 +23,12 @@ package songscribe.e2e;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
+import java.io.File;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
 import javax.swing.JToolTip;
@@ -40,10 +42,14 @@ import org.assertj.swing.fixture.JListFixture;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
 
 import songscribe.dom.ElementType;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
+import songscribe.prefs.RecentDocumentsManager;
+import songscribe.report.ReportRow;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportPanel;
@@ -72,6 +78,27 @@ abstract class MessagesPanelE2ETest extends LyricEditorE2ETest {
     protected static final int NOTE = 0;
     protected static final int REPEAT = 1;
     protected static final int REST = 2;
+
+    private @Nullable File openedFile = null;
+
+    /** Opens {@code file} as File &gt; Open does, and takes it out of the recent documents at the end of the class. */
+    protected void openFile(File file) {
+        openedFile = file;
+        GuiActionRunner.execute(() -> MainFrame.getInstance().handleOpenFile(file));
+        pause();
+    }
+
+    @AfterAll
+    void forgetTheOpenedFile() {
+        var file = openedFile;
+
+        if (file != null) {
+            GuiActionRunner.execute(() -> {
+                RecentDocumentsManager.remove(file.toPath().toAbsolutePath());
+                MainFrame.getInstance().setCurrentFile(null);
+            });
+        }
+    }
 
     /**
      * Builds line {@value #LINE}: a note with no lyric, a left repeat with no right repeat after
@@ -181,6 +208,11 @@ abstract class MessagesPanelE2ETest extends LyricEditorE2ETest {
         pause();
     }
 
+    /** The number of elements of line {@value #LINE}, without the final barline that the song maintains. */
+    protected int elementCount() {
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(LINE).effectiveElementCount()));
+    }
+
     protected List<LintFinding> findings() {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLinter().getReport().findings()));
     }
@@ -188,6 +220,21 @@ abstract class MessagesPanelE2ETest extends LyricEditorE2ETest {
     /** The number of change rows, which come before the lint rows. */
     protected int changeRowCount() {
         return rowCount() - findings().size();
+    }
+
+    /** The change rows, as the user reads them. */
+    protected List<ReportRow.ChangeRow> changeRows() {
+        var list = reportList();
+
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+            var model = list.getModel();
+
+            return IntStream.range(0, model.getSize())
+                .mapToObj(model::getElementAt)
+                .filter(ReportRow.ChangeRow.class::isInstance)
+                .map(ReportRow.ChangeRow.class::cast)
+                .toList();
+        }));
     }
 
     /** The index of the lint row of the first finding whose mark {@code matches} accepts. */

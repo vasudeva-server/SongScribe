@@ -19,6 +19,9 @@
  */
 package songscribe.dom;
 
+import java.util.List;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -71,6 +74,42 @@ class StaffElementAttachmentsTest extends UnitTest {
         assertThat(element.findAttachment(kind)).isNull();
         assertThat(element.getAttachments().stream().<AttachmentKind<?>>map(Attachment::kind))
             .containsExactlyInAnyOrderElementsOf(otherKinds);
+    }
+
+    /**
+     * @param attachment the attachment the converted element carries
+     * @param target     the type it is converted to
+     */
+    private record ConversionCase(AttachmentCase attachment, ElementType target) {
+
+        @Override
+        public String toString() {
+            return attachment + " to " + target;
+        }
+    }
+
+    static Stream<ConversionCase> conversionCases() {
+        return AttachmentCase.cases().flatMap(attachment ->
+            Stream.of(ElementType.values()).map(target -> new ConversionCase(attachment, target)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("conversionCases")
+    void testAConversionKeepsExactlyTheAttachmentsThatTheTargetTypeCanHold(ConversionCase testCase) {
+        var source = lineOf(crotchet()).getElement(0);
+        var attachment = testCase.attachment().builder().get();
+        var kind = attachment.kind();
+        source.putAttachment(attachment);
+
+        var converted = StaffElement.convertedFrom(testCase.target(), source);
+
+        var expectedKinds = testCase.target().canHold(kind)
+            ? List.<AttachmentKind<?>>of(kind)
+            : List.<AttachmentKind<?>>of();
+
+        assertThat(converted.getAttachments().stream().<AttachmentKind<?>>map(Attachment::kind))
+            .containsExactlyElementsOf(expectedKinds);
+        assertThat(source.getAttachments()).as("the source is left untouched").containsExactly(attachment);
     }
 
     @Test

@@ -24,7 +24,7 @@ package songscribe.dom;
  * A document that holds a stranded key change: a mid-line key change that restates the key
  * already in effect. The model cannot represent one, so the document cannot be read.
  */
-public final class StrandedKeyChangeException extends Exception {
+public final class StrandedKeyChangeException extends RefusedSongException {
 
     private final int lineNumber;
 

@@ -19,6 +19,7 @@
  */
 package songscribe.ui.dialog;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -42,14 +43,16 @@ import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
-import songscribe.dom.TempoChangeAttachment;
-import songscribe.dom.TempoMarking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.dom.TempoSongs.beatChange;
+import static songscribe.dom.TempoSongs.marked;
+import static songscribe.dom.TempoSongs.tempo;
+import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
  * That every attachment controller answers {@link DialogController#dataWasModified} by <em>value</em>.
@@ -72,24 +75,26 @@ class AttachmentDialogControllerTest extends UnitTest {
 
     private static final String ANNOTATION_TEXT = "dolce";
     private static final String OTHER_ANNOTATION_TEXT = "cresc.";
-    private static final String TEMPO_DESCRIPTION = "Moderate";
-    private static final int BPM = 100;
-    private static final int OTHER_BPM = 132;
-    private static final int SLOWER_BPM = 100;
+    private static final int SONG_BPM = Tempo.DEFAULT.beatsPerMinute().value();
+    private static final int BPM_STEP = 20;
+    private static final int SLOWER_BPM = SONG_BPM - BPM_STEP;
+    private static final int OTHER_BPM = SONG_BPM + BPM_STEP;
+
+    private static final BeatChange THREE_AGAINST_TWO = new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET);
 
     /** The speed that a dotted crotchet beat change from the song's tempo comes to. */
-    private static final int THREE_AGAINST_TWO_BPM = 80;
+    private static final int THREE_AGAINST_TWO_BPM = THREE_AGAINST_TWO.applyTo(Tempo.DEFAULT.quarterNotesPerMinute())
+        .wholeBeatsPerMinute(BeatUnit.CROTCHET).value();
+
+    /** A beat change that quadruples the speed, so that it leaves the range from the fastest speed. */
+    private static final BeatChange PAST_THE_FASTEST = new BeatChange(BeatUnit.CROTCHET, BeatUnit.SEMI_BREVE);
 
     private static Annotation annotation(String text) {
         return Annotation.of(text);
     }
 
-    private static BeatChange beatChange(BeatUnit duration) {
+    private static BeatChange beatChangeFrom(BeatUnit duration) {
         return new BeatChange(duration, BeatUnit.CROTCHET);
-    }
-
-    private static Tempo tempo(int bpm) {
-        return new Tempo(BeatUnit.CROTCHET, new BeatsPerMinute(bpm), new TempoMarking.Metronome(TEMPO_DESCRIPTION));
     }
 
     /**
@@ -132,21 +137,21 @@ class AttachmentDialogControllerTest extends UnitTest {
                 "beat change",
                 BeatChangeController.class,
                 element -> element.putAttachment(
-                    new BeatChangeAttachment(beatChange(BeatUnit.CROTCHET_DOTTED))),
+                    new BeatChangeAttachment(beatChangeFrom(BeatUnit.CROTCHET_DOTTED))),
                 target -> new BeatChangeController(target)
-                    .dataWasModified(beatChange(BeatUnit.CROTCHET_DOTTED)),
+                    .dataWasModified(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)),
                 target -> new BeatChangeController(target)
-                    .dataWasModified(beatChange(BeatUnit.QUAVER))
+                    .dataWasModified(beatChangeFrom(BeatUnit.QUAVER))
             ),
             new ModificationCase(
                 "tempo change",
                 TempoChangeController.class,
                 element -> element.putAttachment(
-                    new TempoChangeAttachment(tempo(BPM))),
+                    tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
                 target -> new TempoChangeController(target)
-                    .dataWasModified(tempo(BPM)),
+                    .dataWasModified(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 target -> new TempoChangeController(target)
-                    .dataWasModified(tempo(OTHER_BPM))
+                    .dataWasModified(tempo(BeatUnit.CROTCHET, OTHER_BPM))
             )
         );
     }
@@ -212,15 +217,28 @@ class AttachmentDialogControllerTest extends UnitTest {
      * @param description the case, as the test's display name
      * @param target      the note that takes the proposed mark, in a song at {@link Tempo#DEFAULT}
      * @param ask         validates the proposed mark in the controller of its kind
-     * @param refusalKey  the {@link Strings} key of the message that refuses it, or {@code null}
-     *                    when the controller accepts it
+     * @param refusal     the title and the message that refuse it, or {@code null} when the
+     *                    controller accepts it
      */
     private record MarkValidationCase(
         String description,
         Supplier<AttachmentTarget> target,
         Function<AttachmentTarget, ValidationResult> ask,
-        @Nullable String refusalKey
+        @Nullable Refusal refusal
     ) {}
+
+    /**
+     * @param titleKey   the {@link Strings} key of the title of the refusal
+     * @param messageKey the {@link Strings} key of its message
+     */
+    private record Refusal(String titleKey, String messageKey) {}
+
+    private static final Refusal OUT_OF_RANGE =
+        new Refusal(Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE, Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE);
+
+    private static Refusal redundant(String messageKey) {
+        return new Refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, messageKey);
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("markValidationCases")
@@ -229,12 +247,14 @@ class AttachmentDialogControllerTest extends UnitTest {
     ) {
         var result = testCase.ask().apply(testCase.target().get());
 
-        if (testCase.refusalKey() == null) {
+        var refusal = testCase.refusal();
+
+        if (refusal == null) {
             assertThat(result.isValid()).isTrue();
         } else {
             assertThat(result.failures()).singleElement().satisfies(failure -> {
-                assertThat(failure.titleKey()).isEqualTo(Strings.ALERT_TITLE_REDUNDANT_MARK);
-                assertThat(failure.message().key()).isEqualTo(testCase.refusalKey());
+                assertThat(failure.titleKey()).isEqualTo(refusal.titleKey());
+                assertThat(failure.message().key()).isEqualTo(refusal.messageKey());
             });
         }
     }
@@ -261,10 +281,21 @@ class AttachmentDialogControllerTest extends UnitTest {
     }
 
     private static StaffElement noteWith(MetronomeAttachment mark) {
-        var note = crotchet();
-        note.putAttachment(mark);
+        return marked(crotchet(), mark);
+    }
 
-        return note;
+    /**
+     * The third note of a song whose second note states the fastest speed, followed by
+     * {@code after}.
+     */
+    private static AttachmentTarget targetAtTheFastestSpeed(List<StaffElement> after) {
+        var elements = new ArrayList<StaffElement>();
+        elements.add(crotchet());
+        elements.add(noteWith(tempoChange(BeatUnit.SEMI_BREVE, BeatsPerMinute.MAX)));
+        elements.add(crotchet());
+        elements.addAll(after);
+
+        return targetIn(elements, 2);
     }
 
     private static AttachmentTarget targetIn(List<StaffElement> elements, int index) {
@@ -275,36 +306,47 @@ class AttachmentDialogControllerTest extends UnitTest {
 
     static Stream<MarkValidationCase> markValidationCases() {
         var songTempo = Tempo.DEFAULT;
-        var threeAgainstTwo = new BeatChange(BeatUnit.CROTCHET_DOTTED, songTempo.beat());
 
         return Stream.of(
             new MarkValidationCase("a tempo change that restates the song's tempo",
                 AttachmentDialogControllerTest::loneNote,
                 target -> new TempoChangeController(target).validate(songTempo),
-                Strings.ERROR_TEMPO_CHANGE_REDUNDANT),
+                redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a beat change that restates the beat and the speed",
                 AttachmentDialogControllerTest::loneNote,
                 target -> new BeatChangeController(target).validate(new BeatChange(songTempo.beat(), songTempo.beat())),
-                Strings.ERROR_BEAT_CHANGE_REDUNDANT),
+                redundant(Strings.ERROR_BEAT_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that makes the next tempo change redundant",
-                () -> noteBefore(new TempoChangeAttachment(tempo(THREE_AGAINST_TWO_BPM))),
-                target -> new TempoChangeController(target).validate(tempo(THREE_AGAINST_TWO_BPM)),
-                Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT),
+                () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
+                target -> new TempoChangeController(target).validate(tempo(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
+                redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
             new MarkValidationCase("a beat change that makes the next tempo change redundant",
-                () -> noteBefore(new TempoChangeAttachment(tempo(THREE_AGAINST_TWO_BPM))),
-                target -> new BeatChangeController(target).validate(threeAgainstTwo),
-                Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT),
+                () -> noteBefore(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)),
+                target -> new BeatChangeController(target).validate(THREE_AGAINST_TWO),
+                redundant(Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT)),
+            new MarkValidationCase("a beat change that takes the speed out of range",
+                () -> targetAtTheFastestSpeed(List.of()),
+                target -> new BeatChangeController(target).validate(PAST_THE_FASTEST),
+                OUT_OF_RANGE),
+            new MarkValidationCase("a beat change that is out of range and leaves another mark redundant",
+                () -> targetAtTheFastestSpeed(List.of(noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)))),
+                target -> new BeatChangeController(target).validate(PAST_THE_FASTEST),
+                OUT_OF_RANGE),
+            new MarkValidationCase("a tempo change that is redundant and leaves another mark redundant",
+                () -> targetIn(List.of(crotchet(), crotchet(), noteWith(beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET))), 1),
+                target -> new TempoChangeController(target).validate(songTempo),
+                redundant(Strings.ERROR_TEMPO_CHANGE_REDUNDANT)),
             new MarkValidationCase("a tempo change that restates the tempo at the start of a section that ends slower",
-                () -> firstNoteOfASectionEndingWith(new TempoChangeAttachment(tempo(SLOWER_BPM))),
+                () -> firstNoteOfASectionEndingWith(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
                 target -> new TempoChangeController(target).validate(songTempo),
                 null),
             new MarkValidationCase("a tempo change that changes the speed",
                 AttachmentDialogControllerTest::loneNote,
-                target -> new TempoChangeController(target).validate(tempo(SLOWER_BPM)),
+                target -> new TempoChangeController(target).validate(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 null),
             new MarkValidationCase("a beat change that changes the speed",
                 AttachmentDialogControllerTest::loneNote,
-                target -> new BeatChangeController(target).validate(threeAgainstTwo),
+                target -> new BeatChangeController(target).validate(THREE_AGAINST_TWO),
                 null)
         );
     }

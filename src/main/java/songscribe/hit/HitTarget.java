@@ -74,7 +74,7 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return element.getParentLine() == line;
+            return element.getParentLine() == line && element.getLyricForScript(script) != null;
         }
     }
 
@@ -87,7 +87,7 @@ public sealed interface HitTarget {
 
         @Override
         public boolean isLiveOn(Line line) {
-            return owner.getParentLine() == line;
+            return owner.getParentLine() == line && owner.getSlide() != null;
         }
     }
 

@@ -87,7 +87,7 @@ class TupletLoadPassTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("addedCases")
-    void testAPendingTupletIsAddedWithItsRatioAndOffset(AddedCase testCase) throws StrandedKeyChangeException {
+    void testAPendingTupletIsAddedWithItsRatioAndOffset(AddedCase testCase) throws RefusedSongException {
         var loaded = loadWithTuplet(testCase.statedRatio());
         var line = loaded.song().getLine(LINE);
 
@@ -117,7 +117,7 @@ class TupletLoadPassTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("droppedCases")
     void testAPendingTupletTheValidatorRejectsIsDroppedWithItsReason(DroppedCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = loadWithTuplet(testCase.statedRatio());
         var line = loaded.song().getLine(LINE);
 
@@ -140,7 +140,7 @@ class TupletLoadPassTest extends UnitTest {
      * one pending tuplet over {@link #SPAN} as the only mark the reader found.
      */
     private static SongLoad.LoadedSong<SongFactory.LoadBuild> loadWithTuplet(@Nullable TupletNormalTime statedRatio)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         return loadCompactSong(
             song -> new PendingMarks(
                 List.of(pendingOver(song.getLine(LINE), statedRatio, Y_OFFSET_SS)),

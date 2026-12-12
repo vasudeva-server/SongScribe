@@ -39,6 +39,7 @@ import songscribe.Strings;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.BeatUnit;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
@@ -171,6 +172,19 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
             dialogCase.dialogClass());
     }
 
+    /** Sets the beat and the speed that an open tempo dialog shows. */
+    protected static void fillTempo(DialogFixture dialog, BeatUnit beat, int bpm) {
+        dialog.comboBox(TempoDialog.TEMPO_TYPE_COMBO).selectItem(beat.ordinal());
+        dialog.spinner(TempoDialog.TEMPO_SPINNER).select(bpm);
+    }
+
+    /** Adds a tempo change, which must not be redundant, to an element of line {@value #LINE}. */
+    protected void addTempoChange(int elementIndex, BeatUnit beat, int bpm) {
+        var dialog = openDialog(TEMPO_CHANGE, elementIndex);
+        fillTempo(dialog, beat, bpm);
+        pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+    }
+
     /** Opens the tempo dialog on the song's own tempo with a double-click on its mark. */
     protected DialogFixture openSongTempo() {
         performLayout(LINE);
@@ -241,6 +255,11 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
     protected HitTarget.Articulation articulationTarget(int noteIndex, ArticulationType type) {
         return Objects.requireNonNull(GuiActionRunner.execute(
             () -> new HitTarget.Articulation((NoteElement) song().getLine(LINE).getElement(noteIndex), type)));
+    }
+
+    protected HitTarget.Slide slideTarget(int noteIndex) {
+        return Objects.requireNonNull(GuiActionRunner.execute(
+            () -> new HitTarget.Slide((NoteElement) song().getLine(LINE).getElement(noteIndex))));
     }
 
     /** Lays out line {@value #LINE} and selects {@code target} with a click on its region. */

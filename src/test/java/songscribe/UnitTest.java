@@ -36,6 +36,8 @@ import org.junit.jupiter.api.TestInstance;
 
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.EditAnswer;
+import songscribe.dom.EditOutcome;
 import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
@@ -165,8 +167,9 @@ public abstract class UnitTest {
 
     /**
      * Creates a minimal Song mock that does not enforce the edit invariants, with both
-     * {@code withModification} overloads (plain and labeled), both {@code withoutMutationTracking}
-     * forms and {@code applyChange} delegating directly to the runnable. Shared by
+     * {@code withModification} overloads (plain and labeled), {@code edit}, {@code editForResult},
+     * both {@code withoutMutationTracking} forms and {@code applyChange} delegating directly to the
+     * caller's code. {@code edit} and {@code editForResult} accept every edit. Shared by
      * {@link #detachedLine()} and
      * {@link songscribe.ui.selection.ReflectionTestHelper}.
      *
@@ -195,6 +198,12 @@ public abstract class UnitTest {
             .when(songMock).withModification(any(Runnable.class));
         doAnswer(answerVoid((String label, Runnable body) -> body.run()))
             .when(songMock).withModification(any(String.class), any(Runnable.class));
+        doAnswer(invocation -> {
+            invocation.<Runnable>getArgument(1).run();
+            return EditOutcome.ACCEPTED;
+        }).when(songMock).edit(any(), any());
+        doAnswer(invocation -> new EditAnswer.Accepted<>(invocation.<Supplier<?>>getArgument(1).get()))
+            .when(songMock).editForResult(any(), any());
         doAnswer(answerVoid(Runnable::run))
             .when(songMock).withoutMutationTracking(any(Runnable.class));
         doAnswer(invocation -> invocation.<Supplier<?>>getArgument(0).get())

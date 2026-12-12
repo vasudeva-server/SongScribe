@@ -86,14 +86,14 @@ class PairedGraceMelismaLoadTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("loadCases")
     void testAMelismaThatStopsOnAPairedGraceNoteEndsBeforeIt(LoadCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = loadSong(line -> testCase.elements().forEach(line::append));
 
         assertThat(notation(loaded.song())).containsExactly(testCase.expected());
     }
 
     @Test
-    void testEachChangedLineIsReportedOnce() throws StrandedKeyChangeException {
+    void testEachChangedLineIsReportedOnce() throws RefusedSongException {
         var loaded = loadSong(
             line -> {
                 line.append(syllable("a", SyllableEnd.MELISMA));

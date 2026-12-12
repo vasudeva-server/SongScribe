@@ -77,13 +77,15 @@ public final class SongLoad {
      *     modified flag unset; the caller marks the song modified when the report is not empty
      * @throws X when {@code build} throws it
      * @throws Y when {@code build} throws it
-     * @throws StrandedKeyChangeException when the song {@code build} built holds a key change
-     *     that restates the key already in effect
+     * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
+     *     {@code build} built holds a key change that restates the key already in effect, and a
+     *     {@link SpeedOutOfRangeException} when a speed in the song is out of range once the load
+     *     stages have removed every mark that the song cannot keep
      * @effects when {@code build} or a load stage throws, or the song is refused, the song is
      *     disposed and the exception propagates
      */
     public static <R extends SongBuild.Built, X extends Exception, Y extends Exception>
-        LoadedSong<R> run(SongBuild<R, X, Y> build) throws X, Y, StrandedKeyChangeException {
+        LoadedSong<R> run(SongBuild<R, X, Y> build) throws X, Y, RefusedSongException {
         var song = Song.newInLoad();
         R built;
         ChangeReport report;

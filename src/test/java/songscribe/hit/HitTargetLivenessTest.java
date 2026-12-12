@@ -19,6 +19,7 @@
  */
 package songscribe.hit;
 
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -31,16 +32,21 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentCase;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Line;
+import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Slide;
+import songscribe.dom.Song;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * A target that names a decoration by its place, an attachment kind or an articulation type on one
- * note, stays live when a put replaces the decoration or the note's state is restored from a
- * snapshot, and is not live once the decoration is removed. Every attachment kind and every
- * articulation type is a row.
+ * A target that names a decoration by its place on one note (an attachment kind, an articulation
+ * type, the slide, or the lyric of a script) stays live when a put replaces the decoration or the
+ * note's state is restored from a snapshot, and is not live once the decoration is removed. Every
+ * attachment kind, articulation type, slide and script is a row.
  */
 class HitTargetLivenessTest extends UnitTest {
 
@@ -118,6 +124,56 @@ class HitTargetLivenessTest extends UnitTest {
         }
     }
 
+    private static final class SlideSubject extends Subject {
+
+        private final Slide slide;
+
+        SlideSubject(Slide slide) {
+            this.slide = slide;
+            put();
+        }
+
+        @Override
+        HitTarget.Selectable target() {
+            return new HitTarget.Slide(note);
+        }
+
+        @Override
+        void put() {
+            note.setSlide(slide);
+        }
+
+        @Override
+        void remove() {
+            line.removeSlide(0);
+        }
+    }
+
+    private static final class LyricSubject extends Subject {
+
+        private final Song.Script script;
+
+        LyricSubject(Song.Script script) {
+            this.script = script;
+            put();
+        }
+
+        @Override
+        HitTarget.Selectable target() {
+            return new HitTarget.Lyric(note, script);
+        }
+
+        @Override
+        void put() {
+            note.putLyric(script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END));
+        }
+
+        @Override
+        void remove() {
+            note.removeLyricForScript(script);
+        }
+    }
+
     private record LivenessCase(String description, Supplier<Subject> subject) {
 
         @Override
@@ -127,11 +183,16 @@ class HitTargetLivenessTest extends UnitTest {
     }
 
     static Stream<LivenessCase> livenessCases() {
-        return Stream.concat(
+        return Stream.of(
             AttachmentCase.cases().map(attachmentCase -> new LivenessCase(
                 attachmentCase.toString(), () -> new AttachmentSubject(attachmentCase))),
             Stream.of(ArticulationType.values()).map(type -> new LivenessCase(
-                type.toString(), () -> new ArticulationSubject(type))));
+                type.toString(), () -> new ArticulationSubject(type))),
+            Stream.of(Slide.values()).map(slide -> new LivenessCase(
+                slide.toString(), () -> new SlideSubject(slide))),
+            Stream.of(Song.Script.values()).map(script -> new LivenessCase(
+                script + " lyric", () -> new LyricSubject(script)))
+        ).flatMap(Function.identity());
     }
 
     @ParameterizedTest(name = "{0}")

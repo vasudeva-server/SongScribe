@@ -23,7 +23,6 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.EditOutcome;
 import songscribe.util.Copyable;
 
 /**
@@ -93,12 +92,12 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
     /**
      * Called only after {@link #dataWasModified} answered that these values change something and
      * {@link #validate} accepted them, so an implementation takes both as preconditions. One that
-     * writes the document does so through {@link DocumentDialogController#withModification}.
+     * writes the document does so through {@link DocumentDialogController#edit}.
      *
-     * @return {@link EditOutcome#REFUSED} when the song refused the edit, so that the dialog stays
-     *     open; a commit that edits no song answers {@link EditOutcome#ACCEPTED}
+     * @return {@link AfterCommit#STAY_OPEN} when the song refused the edit; a commit that edits no
+     *     song answers {@link AfterCommit#CLOSE}
      */
-    protected abstract EditOutcome commit(O values);
+    protected abstract AfterCommit commit(O values);
 
     /**
      * Asked once, when {@link #ops()} assembles the bundle, so the answer decides whether a
@@ -108,7 +107,7 @@ public abstract class DialogController<I extends @Nullable Copyable<I>, O extend
      * @return the removal to run, answering as {@link #commit} does, or {@code null} when this
      *     dialog has no Remove button
      */
-    protected @Nullable Supplier<EditOutcome> removal() {
+    protected @Nullable Supplier<AfterCommit> removal() {
         return null;
     }
 

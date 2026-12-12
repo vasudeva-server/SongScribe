@@ -21,10 +21,8 @@ package songscribe.io;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -341,6 +339,10 @@ public final class LineIO {
 
                     if (noteReader.droppedLyric()) {
                         changes.lyricDropped(line);
+                    }
+
+                    if (noteReader.shownHiddenTempo()) {
+                        changes.hiddenTempoShown(line);
                     }
 
                     currentDraft.append(n);

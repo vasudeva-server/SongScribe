@@ -56,7 +56,7 @@ class LeadingBarLoadPassTest extends UnitTest {
     /** Loads a case's song. */
     @FunctionalInterface
     private interface SongSource {
-        SongLoad.LoadedSong<SongFactory.LoadBuild> load() throws StrandedKeyChangeException;
+        SongLoad.LoadedSong<SongFactory.LoadBuild> load() throws RefusedSongException;
     }
 
     /**
@@ -84,7 +84,7 @@ class LeadingBarLoadPassTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("loadCases")
-    void testEveryLeadingBarLineIsRemovedAndReportedOnItsLine(LoadCase testCase) throws StrandedKeyChangeException {
+    void testEveryLeadingBarLineIsRemovedAndReportedOnItsLine(LoadCase testCase) throws RefusedSongException {
         var loaded = testCase.song().load();
         var line = loaded.song().getLine(testCase.lineIndex());
 

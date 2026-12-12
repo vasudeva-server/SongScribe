@@ -1,23 +1,32 @@
-# Design Pass — `dom`: `Tempo`, `TempoResolver`, `SongTempoMark`, `TempoMarking`, `BeatChange`
+# Design Pass — `dom`: `Tempo`, `BeatsPerMinute`, `QuarterNotesPerMinute`, `TempoMarking`, `BeatChange`, `TempoMap`, `MetronomeMarks`, `StartingMark`
 
 Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production: `Tempo.java`, `BeatsPerMinute.java`, `TempoMarking.java`,
-`BeatChange.java`, `TempoMap.java`, and, from step 3, `QuarterNotesPerMinute.java`,
-and from step 7b `EditOutcome.java`, `EditSession.java` and `MutationReplayer.java`, all in `src/main/java/songscribe/dom/`;
-`src/main/java/songscribe/io/MetronomePrint.java` and
-`src/main/java/songscribe/midi/PlaybackTempo.java`, also from step 3. From step 7b, in
-`src/main/java/songscribe/ui/dialog/`: `SongTempoController.java`, `TempoDialog.java` and
-`MarkDialog.java`; and `NumericSpinner.java` in `src/main/java/songscribe/ui/component/`. Tests, all under
-`src/test/java/songscribe/`: `dom/BeatsPerMinuteTest.java`, `dom/QuarterNotesPerMinuteTest.java`,
-`dom/BeatChangeTest.java`, `dom/TempoMapTest.java`, `dom/EditRefusalTest.java` (fixture
-`dom/TempoSongs.java`), `io/MetronomePrintTest.java`, `midi/MidiPlaybackSpeedTest.java`,
-`midi/MidiEventFactoryTest.java` (helpers added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java` (trimmed),
-`io/musicxml/MusicXmlTempoReadTest.java`, `e2e/SpeedRangeTest.java`,
-`e2e/MetronomeCommandsTest.java`, `e2e/SongTempoDialogTest.java`, `e2e/RepeatMergeKeepsTempoChangeTest.java`, `e2e/NumericSpinnerRangeTest.java`, `e2e/PreferencesDialogTest.java`.
-From the redundant-mark work, production in `src/main/java/songscribe/dom/`: `RedundantMarks.java` and `RedundantMarkRule.java`; in `src/main/java/songscribe/ui/dialog/`: `MetronomeDialogController.java`. Its test files are those that [the plan](../tempo-reconciliation.md) lists in Phase 4.
+**Target.** Production, under `src/main/java/songscribe/`:
+
+- `dom/`: `Tempo.java`, `BeatsPerMinute.java`, `QuarterNotesPerMinute.java`, `TempoMarking.java`,
+  `BeatChange.java`, `TempoMap.java`, `MetronomeMarks.java`, `StartingMark.java`,
+  `AttachmentLoadPass.java`, `EditSession.java`, `EditOutcome.java`, `EditAnswer.java`,
+  `MutationReplayer.java`, `RefusedSongException.java`, `SpeedOutOfRangeException.java`
+- `io/`: `MetronomePrint.java`
+- `midi/`: `PlaybackTempo.java`, `PlaybackNoteDuration.java`
+- `ui/component/`: `NumericSpinner.java`, `StartingMarkPrompt.java`
+- `ui/dialog/`: `MetronomeDialogController.java`, `SongTempoController.java`, `TempoDialog.java`,
+  `MarkDialog.java`, `AfterCommit.java`
+
+Tests, under `src/test/java/songscribe/`:
+
+- `dom/`: `BeatsPerMinuteTest.java`, `QuarterNotesPerMinuteTest.java`, `BeatChangeTest.java`,
+  `TempoMapTest.java`, `MetronomeMarksTest.java`, `EditRefusalTest.java`, `SongLoadTest.java`
+  (fixture `TempoSongs.java`)
+- `io/`: `MetronomePrintTest.java`, `TempoIOTest.java`, `musicxml/MusicXmlTempoReadTest.java`
+- `midi/`: `MidiPlaybackSpeedTest.java`, `MidiEventFactoryTest.java` (fixture `MidiSequences.java`)
+- `ui/dialog/`: `AttachmentDialogControllerTest.java`
+- `e2e/`: `SpeedRangeTest.java`, `MetronomeCommandsTest.java`, `SongTempoDialogTest.java`,
+  `RedundantTempoChangeTest.java`, `NumericSpinnerRangeTest.java`, `PreferencesDialogTest.java`,
+  `StartingMarkPromptTest.java`, `AttachmentNotHeldReportTest.java`
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -76,17 +85,6 @@ None. The register held no carry-forward finding tagged for pass 11.
 - **→ Row 27.** `dom` imports `midi` for `MidiSequenceBuilder.PPQ` (`NoteValue.java:28`). The
   tick resolution is a fact about note values, so `dom` owns it and `midi` reads it.
 
-- **→ Step 8.** `DirectionBuilder.setSoundTempo` writes the speed without rounding. After a chain
-  of four or more beat changes, the division can write text such as `83.00000000000001`; chains of
-  one to three write exact text. The reader ignores `<sound tempo>`, so only another program reads
-  it. Whether the writer rounds, and to how many places, is open.
-- **→ The user decides.** `StaffElement.applyConversionFrom` (`dom/StaffElement.java`) copies every
-  attachment, whatever the new type is. A click that replaces a note with a barline so leaves the
-  note's metronome mark on the barline, although `Tempo Change…` and `Beat Change…` are disabled on
-  a barline. A fermata and a dynamic are copied the same way. Its Javadoc promises only the
-  attributes that still apply under the new type.
-- **→ Step 8.** `SizePane.FONT_SIZE_RANGE` holds the unnamed literals 6 and 128.
-
 ## Decisions at the visual gate
 
 The user decided these at step 7b. They bind where an earlier findings document disagrees.
@@ -105,19 +103,17 @@ The user decided these at step 7b. They bind where an earlier findings document 
    buttons, delete, cut and paste. This replaces findings-3 item 3, where `SpeedRangeRule` removes
    and reports.
    Built: the check runs in `EditSession.endModification`, at the close of the outermost bracket and
-   after the modification rules, because `SamePitchRule` and `SongStartRule` delete elements there
-   and a grace note or a barline can hold a metronome mark. A refused edit is reversed and leaves
-   nothing; `Song.withModification` answers `EditOutcome`, `Song.whenAccepted` takes the changes an
-   edit makes outside the song, and `ScoreViewController.editWasRefused` shows the one alert, with
-   the user's text. `MetronomeDialogController.validate` refuses an out-of-range beat change with its own title and text.
-   `MutationReplayer` and `FontTarget` moved from `undo` to `dom`. `EditModeManager.elementWasModified`
-   dropped the marks of a repeat barline it merged; it keeps them now. `EditRefusalTest` and
-   `e2e/SpeedRangeTest` pass.
+   after the modification rules, because `SamePitchRule` deletes a grace note there, and a grace
+   note can hold a metronome mark. A barline holds no mark (`ElementType.canHold`). A refused edit is
+   reversed and leaves nothing; `Song.edit` answers `EditOutcome`, `Song.whenAccepted` takes the
+   changes an edit makes outside the song, and `ScoreViewController.editWasRefused` shows the one
+   alert, with the user's text. `MetronomeDialogController.validate` refuses an out-of-range beat
+   change with its own title and text.
 4. A tempo change or beat change is redundant when the beat and the speed in force at its element
    equal those in force before it, unless it is a repeat restatement: a tempo change at the start of
    a repeated section that repeats the tempo before it, in a section whose tempo at the closing
    repeat is different. The user writes a restatement; the song never adds one. An edit that makes a
-   mark redundant is accepted, and `RedundantMarkRule` removes and reports the mark in the same
+   mark redundant is accepted, and `MetronomeMarks.settle` removes and reports the mark in the same
    edit; a load removes and reports it likewise. The tempo dialog and the Beat Change dialog refuse a
    mark that is redundant or that makes another mark redundant. See
    [tempo-reconciliation.md](../tempo-reconciliation.md).
@@ -132,26 +128,10 @@ not "quaver" and "crotchet".
 
 Speed of the element that playback lands on after a repeat jumps back or an ending is skipped
 
-  Proposing: that element plays at the speed in force at its location in the score, not at the
-  speed that was in force where playback left off.
-
-  Today: the proposal and the code agree. `MidiSequenceBuilder.buildSequenceWithRepeats` and
-  `addLineSkippingFirstEndings` send a speed event, from `TempoMap.quarterNotesPerMinuteAt`, at the
-  element they land on. Before step 2 the repeat carried the speed across the jump and sent no
-  event, so step 2 changed the behavior; the user chose shape E but did not confirm this
-  consequence.
-
-  Also defensible: the repeat continues at the speed in force at the jump, as a performer who
-  carries the later tempo into the repeat would play it.
+  Confirmed by the user: after a repeat, each note plays at the speed written at its own place in
+  the score, not at the speed that was in force where playback left off. The code does this.
 
 End of the sequence
 
-  Proposing: the sequence, and so the playback, ends where the last played element's written
-  duration ends, not where its sound releases.
-
-  Today: the proposal and the code agree. `MidiSequenceBuilder.buildSequence` places
-  `END_OF_TRACK` at that tick, and `PlaybackController` stops on it. The promise comes from a
-  reading of the method body and its comment.
-
-  Also defensible: playback ends when the last sound releases, because a listener hears nothing
-  after that.
+  Confirmed by the user: playback ends where the written length of the last note or rest ends, not
+  where its sound releases. The code does this.

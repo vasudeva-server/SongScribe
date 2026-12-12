@@ -33,8 +33,7 @@ final class ModificationRules {
         new SamePitchRule(),
         new SongStartRule(),
         new TieRule(),
-        new EndingSectionRule(),
-        new RedundantMarkRule());
+        new EndingSectionRule());
 
     void apply(Song song, List<Mutation> batch, ChangeReport.Builder report) {
         for (var rule : rules) {

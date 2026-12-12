@@ -870,37 +870,67 @@ public final class Song implements Disposable {
      * proper removal mutation lands in the batch.
      *
      * <p>The song refuses an edit that leaves the speed outside the range of
-     * {@link QuarterNotesPerMinute} at any element. A change that {@code body} makes to state
-     * outside the song goes through {@link #whenAccepted}.
+     * {@link QuarterNotesPerMinute} at any element. It judges only when the outermost bracket
+     * closes, so nothing here tells the caller of a refusal: a caller that acts on it opens the
+     * outermost bracket with {@link #edit} or {@link #editForResult}. A change that {@code body}
+     * makes to state outside the song goes through {@link #whenAccepted}.
      *
-     * @return whether the song kept the edit. Only the outermost bracket can refuse, so a nested
-     *     one always answers {@link EditOutcome#ACCEPTED}
+     * <p>One edit must not change both a document font and a speed. The song does not hold the
+     * document fonts, so it cannot reverse a font change, and a refusal of such an edit throws
+     * {@link IllegalStateException}.
+     *
      * @invariant during an edit, every state change made inside the bracket is recorded as a
      *     mutation in its batch
-     * @effects a refused edit leaves the song as it was before {@code body} ran, posts no
-     *     {@link SongDidChangeNotification}, and posts one
+     * @effects a refused edit leaves the song as it was before the outermost bracket opened, posts
+     *     no {@link SongDidChangeNotification}, and posts one
      *     {@link songscribe.message.notification.EditWasRefusedNotification}
+     * @effects after a refused edit, the song holds the same element objects as before it, not
+     *     copies. The selection finds a selected mark by its element, so a copy would lose it
      */
-    public EditOutcome withModification(Runnable body) {
-        return modifications.withModification(body);
+    public void withModification(Runnable body) {
+        modifications.withModification(body);
     }
 
     /**
-     * @return {@code body}'s answer, or {@code null} when the song refused the edit
+     * The label is captured only if this is the outermost bracket: a labeled bracket nested
+     * inside an open one never replaces the op-name the outermost bracket captured.
+     * {@code body} carries the same obligations, and a refusal has the same effects, as on
+     * {@link #withModification(Runnable)}.
      */
-    public <T> @Nullable T withModificationResult(Supplier<T> body) {
-        return modifications.withModificationResult(body);
+    public void withModification(String label, Runnable body) {
+        modifications.withModification(label, body);
     }
 
     /**
-     * The label is captured only if this is the outermost bracket, as on
-     * {@link #withModification(String, Runnable)}. {@code body} carries the same recording
-     * obligation stated on {@link #withModification(Runnable)}.
+     * Makes one whole edit, for a caller that acts on whether the song kept it. No modification
+     * bracket is open, because only the outermost bracket can refuse.
      *
-     * @return {@code body}'s answer, or {@code null} when the song refused the edit
+     * <p>{@code body} carries the obligations stated on {@link #withModification(Runnable)}: it
+     * records every change to the song, and it does not change both a document font and a speed.
+     * A refusal has the effects stated there: the song is as it was before the edit, with the same
+     * element objects, so a selected mark is still found by its element.
+     *
+     * @param label the name of the undo step, or {@code null} to keep the name that is pending in
+     *     {@link songscribe.undo.UndoController}
+     * @return whether the song kept the edit; during a load, always {@link EditOutcome#ACCEPTED}
+     * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
      */
-    public <T> @Nullable T withModificationResult(String label, Supplier<T> body) {
-        return modifications.withModificationResult(label, body);
+    public EditOutcome edit(@Nullable String label, Runnable body) {
+        return modifications.edit(label, body);
+    }
+
+    /**
+     * Makes one whole edit, as {@link #edit} does and under the same obligations, for a caller
+     * that also needs a value from {@code body}. No modification bracket is open.
+     *
+     * @param label the name of the undo step, or {@code null} to keep the name that is pending in
+     *     {@link songscribe.undo.UndoController}
+     * @return the value of {@code body}, or that the song refused the edit; during a load, always
+     *     the value
+     * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
+     */
+    public <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body) {
+        return modifications.editForResult(label, body);
     }
 
     /**
@@ -911,19 +941,11 @@ public final class Song implements Disposable {
      * @effects {@code followUp} runs after the outermost bracket closes and before its
      *     {@link SongDidChangeNotification}, in the order of the calls; it never runs when the
      *     edit is refused. With no bracket open it runs at once
+     * @effects {@code followUp} also runs when the body of the edit throws after this call, because
+     *     the changes made before the throw stay in the song
      */
     public void whenAccepted(Runnable followUp) {
         modifications.whenAccepted(followUp);
-    }
-
-    /**
-     * The label is captured only if this is the outermost bracket: a labeled bracket nested
-     * inside an open one never replaces the op-name the outermost bracket captured.
-     * {@code body} carries the same recording obligation stated on
-     * {@link #withModification(Runnable)}.
-     */
-    public EditOutcome withModification(String label, Runnable body) {
-        return modifications.withModification(label, body);
     }
 
     /**

@@ -22,7 +22,6 @@ package songscribe.ui.dialog;
 import java.awt.Font;
 
 import songscribe.Strings;
-import songscribe.dom.EditOutcome;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
@@ -94,11 +93,11 @@ public final class SongSettingsController extends DocumentDialogController<SongS
      * nothing about it changed, so an OK that changed nothing leaves the document clean.
      */
     @Override
-    protected EditOutcome commit(SongSettingsOutput values) {
+    protected AfterCommit commit(SongSettingsOutput values) {
         var song = getSong();
         var scoreView = getScoreView();
 
-        return withModification(Strings.get(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
+        return edit(Strings.get(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
             // Song.setMetadata short-circuits on an equal record, so an unchanged commit adds
             // nothing to the bracket rather than needing change detection here.
             song.postWithModification(new SongMetadataDidChangeNotification(values.metadata()));

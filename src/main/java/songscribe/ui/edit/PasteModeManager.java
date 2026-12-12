@@ -25,7 +25,7 @@ import songscribe.dom.Line;
 import songscribe.dom.StaffElementRun;
 import songscribe.ui.component.InsertionPointOverlay;
 import songscribe.ui.component.ScoreView;
-import songscribe.undo.UndoController;
+import songscribe.ui.component.ScoreViewController;
 
 /**
  * Paste's half of the "click to place" interaction: the clipboard fragment, what counts as a
@@ -68,26 +68,30 @@ public final class PasteModeManager implements InsertionPointMode.Client {
 
     /**
      * A paste that the song refuses, {@code LINE_FULL}, {@code DECLINED_BY_ALERT} and
-     * {@code EMPTY} decline the point: the song is as it was, so the mode stays live. {@code INSERTED} completes the placement and retains
-     * the clipboard. {@code CANCELLED} (the user chose Cancel on a confirm) completes it too:
-     * declining is a decision about the paste, not about this insertion point.
+     * {@code EMPTY} decline the point: the song is as it was, so the mode stays live. A paste that
+     * lands completes the placement and retains the clipboard. {@code CANCELLED} (the user chose
+     * Cancel on a confirm) completes it too: declining is a decision about the paste, not about
+     * this insertion point.
      */
     @Override
     public InsertionPointMode.Placement insertionPointChosen(Line line, int index) {
-        var controller = scoreView.getController();
+        var preparation = scoreView.getController()
+            .preparePaste(line, new StaffElementRun.InsertionTarget.AtIndex(index));
 
-        // Placement bypasses UIAction.actionPerformed (it is driven by a mouse click
-        // or Return keypress, not a Cmd+V dispatch), so the Tier-A op-name capture
-        // that PasteAction relies on must be set here around the bracket instead.
-        var outcome = UndoController.withPendingOpNameResult(
-            Strings.get(Strings.ACTION_EDIT_OP_PASTE),
-            () -> line.getSong().withModificationResult(
-                () -> controller.tryInsertFragment(line, new StaffElementRun.InsertionTarget.AtIndex(index))));
+        return switch (preparation) {
+            case ScoreViewController.PastePreparation.Stopped(var reason) -> switch (reason) {
+                case LINE_FULL, EMPTY, DECLINED_BY_ALERT -> InsertionPointMode.Placement.DECLINED;
+                case CANCELLED -> InsertionPointMode.Placement.COMPLETED;
+            };
 
-        return switch (outcome) {
-            case null -> InsertionPointMode.Placement.DECLINED;
-            case LINE_FULL, EMPTY, DECLINED_BY_ALERT -> InsertionPointMode.Placement.DECLINED;
-            case INSERTED, CANCELLED -> InsertionPointMode.Placement.COMPLETED;
+            // Placement bypasses UIAction.actionPerformed (it is driven by a mouse click
+            // or Return keypress, not a Cmd+V dispatch), so the op-name of the paste is
+            // given to the edit here.
+            case ScoreViewController.PastePreparation.Ready(var landing) -> switch (
+                line.getSong().edit(Strings.get(Strings.ACTION_EDIT_OP_PASTE), landing)) {
+                case ACCEPTED -> InsertionPointMode.Placement.COMPLETED;
+                case REFUSED -> InsertionPointMode.Placement.DECLINED;
+            };
         };
     }
 

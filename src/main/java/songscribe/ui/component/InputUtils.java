@@ -45,6 +45,9 @@ public final class InputUtils {
 
     private InputUtils() {}
 
+    /**
+     * @param component its document is an {@link AbstractDocument}
+     */
     public static void addIntegerFilter(JTextComponent component, int maxChars) {
         ((AbstractDocument) component.getDocument())
             .setDocumentFilter(new CustomDocumentFilter(INTEGER_REGEX, maxChars));
@@ -55,16 +58,23 @@ public final class InputUtils {
         return new CustomDocumentFilter(INTEGER_REGEX, NO_MAX_CHARS);
     }
 
+    /**
+     * @param field its document is an {@link AbstractDocument}
+     */
     public static void addDecimalFilter(JTextField field) {
         addDecimalFilter(field, NO_MAX_CHARS);
     }
 
+    /**
+     * @param field its document is an {@link AbstractDocument}
+     */
     public static void addDecimalFilter(JTextField field, int maxChars) {
         var document = (AbstractDocument) field.getDocument();
         document.setDocumentFilter(new DecimalDocumentFilter(maxChars));
     }
 
     /**
+     * @param field    its document is an {@link AbstractDocument}
      * @param maxLines at least 1
      */
     public static void addMaxLinesFilter(JTextComponent field, int maxLines) {

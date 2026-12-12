@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<composition version="2.10">
+  <keys>0</keys>
+  <keytype>FLATS</keytype>
+  <songtitle>Untitled</songtitle>
+  <linewidth>94.5</linewidth>
+  <dynamicLayout>true</dynamicLayout>
+  <lines>
+    <line>
+      <lyricsypos>5.0</lyricsypos>
+      <notes>
+        <note type="CROTCHET">
+          <staffposition>0</staffposition>
+        </note>
+        <note type="SINGLE_BARLINE">
+          <tempo>
+            <visibletempo>60</visibletempo>
+            <tempotype>CROTCHET</tempotype>
+          </tempo>
+        </note>
+        <note type="CROTCHET">
+          <staffposition>0</staffposition>
+        </note>
+        <note type="BREATH_MARK">
+          <fermata/>
+        </note>
+        <note type="CROTCHET">
+          <staffposition>0</staffposition>
+        </note>
+        <note type="FINAL_DOUBLE_BARLINE">
+          <staffposition>0</staffposition>
+        </note>
+      </notes>
+    </line>
+  </lines>
+  <view/>
+</composition>

@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -34,6 +35,7 @@ import javax.swing.JSlider;
 import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.Strings;
 import songscribe.checks.TestNames;
 import songscribe.layout.PageModel;
+import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -72,7 +75,7 @@ class PreferencesDialogTest extends E2ETest {
         PrefsKey.PLAY_SELECTED_NOTE,
         PrefsKey.PLAYBACK_NOTE_DURATION,
         PrefsKey.PLAYBACK_VOLUME,
-        PrefsKey.TEMPO_CHANGE_PERCENT,
+        PrefsKey.PLAYBACK_TEMPO,
         PrefsKey.INSTRUMENT
     );
 
@@ -187,6 +190,17 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
+    void testTheDurationSliderHasOneStopForEachNoteDurationWithItsLabel() {
+        var dialog = openPreferences();
+        selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
+        var slider = dialog.slider(PreferencesDialog.DURATION_SLIDER).target();
+
+        assertThat(GuiActionRunner.execute(() -> tickLabels(slider)))
+            .containsExactlyElementsOf(
+                Arrays.stream(PlaybackNoteDuration.values()).map(PlaybackNoteDuration::label).toList());
+    }
+
+    @Test
     void testADragLandingOnAStopChangesTheSetting() {
         var dialog = openPreferences();
         selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
@@ -214,7 +228,7 @@ class PreferencesDialogTest extends E2ETest {
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
 
         assertThat(GuiActionRunner.execute(() -> tickLabels(slider)))
-            .containsExactly("50%", "75%", "100%", "125%", "150%");
+            .containsExactlyElementsOf(Arrays.stream(PlaybackTempo.values()).map(PlaybackTempo::label).toList());
 
         for (var tempo : PlaybackTempo.values()) {
             GuiActionRunner.execute(() -> slider.setValue(tempo.ordinal()));
@@ -335,21 +349,21 @@ class PreferencesDialogTest extends E2ETest {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> scoreView().getInsets().left));
     }
 
-    /** The label of each stop, from the slider's minimum up. Read it on the event thread. */
-    private static List<String> tickLabels(JSlider slider) {
+    /** The label of each stop, from the slider's minimum up, {@code null} for an unmarked one. Read it on the event thread. */
+    private static List<@Nullable String> tickLabels(JSlider slider) {
         var labels = slider.getLabelTable();
 
         return IntStream.iterate(
                 slider.getMinimum(),
                 stop -> stop <= slider.getMaximum(),
                 stop -> stop + slider.getMajorTickSpacing())
-            .mapToObj(stop -> ((JLabel) labels.get(stop)).getText())
+            .<@Nullable String>mapToObj(stop -> labels.get(stop) instanceof JLabel label ? label.getText() : null)
             .toList();
     }
 
     private static int tempoPosition() {
         return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> Prefs.getChoice(PrefsKey.TEMPO_CHANGE_PERCENT, PlaybackTempo.class).ordinal()));
+            () -> Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class).ordinal()));
     }
 
     private List<JDialog> showingPreferencesWindows() {

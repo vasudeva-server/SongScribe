@@ -68,6 +68,7 @@ public final class TempoIO {
         private BeatUnit beat = Tempo.DEFAULT.beat();
         private String description = "";
         private MetronomePrint print = MetronomePrint.SHOWN;
+        private boolean shownHiddenMetronome = false;
 
         private final LeafTagText leaf = new LeafTagText();
 
@@ -86,6 +87,7 @@ public final class TempoIO {
                 beat = Tempo.DEFAULT.beat();
                 description = "";
                 print = MetronomePrint.SHOWN;
+                shownHiddenMetronome = false;
                 leaf.reset();
             } else {
                 leaf.open(qName);
@@ -132,7 +134,9 @@ public final class TempoIO {
             }
 
             inTempo = false;
-            return new Tempo(beat, beatsPerMinute, print.marking(description, LOG));
+            var printed = print.marking(description);
+            shownHiddenMetronome = printed.repaired();
+            return new Tempo(beat, beatsPerMinute, printed.marking());
         }
 
         @Nullable
@@ -178,6 +182,16 @@ public final class TempoIO {
 
         public void characters(char[] ch, int start, int length) {
             leaf.append(ch, start, length);
+        }
+
+        /**
+         * Valid only after an {@code endElement} returns a non-null tempo.
+         *
+         * @return whether that tempo was hidden with no description, and was shown
+         *         ({@link MetronomePrint#marking})
+         */
+        public boolean shownHiddenMetronome() {
+            return shownHiddenMetronome;
         }
 
         public int getPos10() {

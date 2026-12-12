@@ -20,6 +20,7 @@
 package songscribe.io.musicxml;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import org.audiveris.proxymusic.Direction;
@@ -59,6 +60,8 @@ final class DirectionBuilder {
      * The model has one hairpin level, so the number never has to distinguish wedges.
      */
     private static final int WEDGE_NUMBER = 1;
+
+    private static final int MAX_SOUND_TEMPO_DECIMAL_PLACES = 6;
 
     private DirectionBuilder() {}
 
@@ -110,7 +113,9 @@ final class DirectionBuilder {
     private static void setSoundTempo(
             BuildContext context, Direction direction, QuarterNotesPerMinute speed) {
         var sound = context.factory().createSound();
-        sound.setTempo(BigDecimal.valueOf(speed.value()).stripTrailingZeros());
+        var tempo = new BigDecimal(speed.numerator()).divide(
+            new BigDecimal(speed.denominator()), MAX_SOUND_TEMPO_DECIMAL_PLACES, RoundingMode.HALF_UP);
+        sound.setTempo(tempo.stripTrailingZeros());
         direction.setSound(sound);
     }
 

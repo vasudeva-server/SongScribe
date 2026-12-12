@@ -759,7 +759,7 @@ final class MeasureMapper {
         // "The first" measure is taken from document order, not from the number attribute.
         var firstMeasureIndex = sites.getFirst().measureIndex;
         var songTempoTaken = false;
-        Tempo pendingTempo = null;
+        BuiltTempo pendingTempo = null;
         BeatChange pendingBeatChange = null;
 
         for (var site : sites) {
@@ -789,22 +789,26 @@ final class MeasureMapper {
                 }
 
                 // A non-annotation direction's <words> is the tempo mark's description.
-                var tempo = buildTempo(metronome, content.placement() == null ? textOf(content.words()) : null);
+                var built = buildTempo(metronome, content.placement() == null ? textOf(content.words()) : null);
 
-                if (tempo == null) {
+                if (built == null) {
                     continue;
                 }
 
                 if (!songTempoTaken && site.measureIndex == firstMeasureIndex) {
                     songTempoTaken = true;
-                    song.setTempo(tempo);
+                    song.setTempo(built.tempo());
+
+                    if (built.shownHidden()) {
+                        changes.songTempoShown();
+                    }
                 } else {
                     if (pendingTempo != null) {
                         LOG.warn(
                             "Dropping unbound tempo <direction>: a second one arrived before a note to bind it to");
                     }
 
-                    pendingTempo = tempo;
+                    pendingTempo = built;
                 }
 
                 continue;
@@ -819,7 +823,12 @@ final class MeasureMapper {
             var element = noteSite.element();
 
             if (pendingTempo != null) {
-                DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(pendingTempo));
+                DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(pendingTempo.tempo()));
+
+                if (pendingTempo.shownHidden()) {
+                    changes.hiddenTempoShown(noteSite.line());
+                }
+
                 pendingTempo = null;
             }
 
@@ -840,7 +849,8 @@ final class MeasureMapper {
 
     /**
      * A {@code print-object="no"} metronome with no description states a tempo that draws
-     * nothing; it is shown rather than dropped. See {@link MetronomePrint#marking}.
+     * nothing; it is shown rather than dropped, and the result says so. See
+     * {@link MetronomePrint#marking}.
      *
      * @param description {@code null} when the direction carries no words, or carries words that
      *                    belong to an annotation rather than to this tempo
@@ -848,7 +858,7 @@ final class MeasureMapper {
      *         reader does not know
      */
     @Nullable
-    private static Tempo buildTempo(Metronome metronome, @Nullable String description) throws SAXException {
+    private static BuiltTempo buildTempo(Metronome metronome, @Nullable String description) throws SAXException {
         var beatUnit = metronome.getBeatUnit();
         var perMinute = metronome.getPerMinute();
         var perMinuteValue = perMinute == null ? null : perMinute.getValue();
@@ -876,10 +886,15 @@ final class MeasureMapper {
 
         // print-object="no" hides the mark; the default is shown.
         var print = metronome.getPrintObject() == YesNo.NO ? MetronomePrint.HIDDEN : MetronomePrint.SHOWN;
-        var marking = print.marking(description == null ? "" : description, LOG);
+        var printed = print.marking(description == null ? "" : description);
 
-        return new Tempo(duration, beatsPerMinute, marking);
+        return new BuiltTempo(new Tempo(duration, beatsPerMinute, printed.marking()), printed.repaired());
     }
+
+    /**
+     * @param shownHidden whether the metronome was hidden with no description, and was shown
+     */
+    private record BuiltTempo(Tempo tempo, boolean shownHidden) {}
 
     /**
      * Returns {@code null} when the metronome is unsupported: not exactly two

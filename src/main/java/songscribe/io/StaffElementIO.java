@@ -261,6 +261,10 @@ public final class StaffElementIO {
         // line that lost one is reported once.
         private boolean droppedLyric = false;
 
+        // True when the current element holds a tempo change that was hidden with no description
+        // and was shown. LineIO.LineReader reads this after each note and records the element's line.
+        private boolean shownHiddenTempo = false;
+
         // State for the lyric currently being parsed (valid while where == LYRIC)
         private int lyricNumber;
         private String lyricSyllabic = "";
@@ -289,12 +293,21 @@ public final class StaffElementIO {
             return droppedLyric;
         }
 
+        /**
+         * A hidden tempo change with no description is shown, not refused. Valid only after
+         * {@code endElement11} returns a non-null element.
+         */
+        public boolean shownHiddenTempo() {
+            return shownHiddenTempo;
+        }
+
         public boolean startElement10(String qName, Attributes attributes) throws SAXException {
             if (qName.equals(XML_NOTE)) {
                 leaf.reset();
                 where = Where.ELEMENT;
                 trillFlagged = false;
                 droppedLyric = false;
+                shownHiddenTempo = false;
                 stemForced = false;
                 stemUp = false;
                 var type = attributes.getValue(XML_TYPE);
@@ -331,6 +344,7 @@ public final class StaffElementIO {
                 where = Where.ELEMENT;
                 trillFlagged = false;
                 droppedLyric = false;
+                shownHiddenTempo = false;
                 stemForced = false;
                 stemUp = false;
 
@@ -419,6 +433,7 @@ public final class StaffElementIO {
 
                 if (t != null) {
                     DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(t));
+                    shownHiddenTempo |= tempoReader.shownHiddenMetronome();
                     where = Where.ELEMENT;
                 }
             } else if (where == Where.ANNOTATION) {

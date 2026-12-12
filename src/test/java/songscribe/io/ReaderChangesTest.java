@@ -31,11 +31,11 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.LineRange;
 import songscribe.dom.PendingMarks;
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.SongLoad;
-import songscribe.dom.StrandedKeyChangeException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.addLines;
@@ -106,6 +106,23 @@ class ReaderChangesTest extends UnitTest {
                     syllableEntry(THIRD_LINE), syllableEntry(FIRST_LINE),
                     wordEntry(SECOND_LINE), wordEntry(FIRST_LINE))),
             new ReportCase(
+                "shown hidden tempos come after every other entry, one for each line in the order recorded",
+                (changes, song) -> {
+                    changes.hiddenTempoShown(song.getLine(SECOND_LINE));
+                    changes.wordEnded(song.getLine(FIRST_LINE));
+                    changes.hiddenTempoShown(song.getLine(THIRD_LINE));
+                    changes.hiddenTempoShown(song.getLine(SECOND_LINE));
+                },
+                List.of(wordEntry(FIRST_LINE), hiddenTempoEntry(SECOND_LINE), hiddenTempoEntry(THIRD_LINE))),
+            new ReportCase(
+                "the song's own shown tempo counts for the first line and joins a tempo change shown there",
+                (changes, song) -> {
+                    changes.hiddenTempoShown(song.getLine(SECOND_LINE));
+                    changes.songTempoShown();
+                    changes.hiddenTempoShown(song.getLine(FIRST_LINE));
+                },
+                List.of(hiddenTempoEntry(FIRST_LINE), hiddenTempoEntry(SECOND_LINE))),
+            new ReportCase(
                 "no recorded change gives no entry",
                 (_, _) -> {
                 },
@@ -114,7 +131,7 @@ class ReaderChangesTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("reportCases")
-    void testReportedEntriesFollowTheFixedOrder(ReportCase testCase) throws StrandedKeyChangeException {
+    void testReportedEntriesFollowTheFixedOrder(ReportCase testCase) throws RefusedSongException {
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song,
                 line -> line.append(crotchet()),
@@ -141,6 +158,10 @@ class ReaderChangesTest extends UnitTest {
 
     private static ReportedChange wordEntry(int lineIndex) {
         return entry(ChangeHeading.WORDS_ENDED, Strings.REPORT_WORDS_DETAIL, lineIndex);
+    }
+
+    private static ReportedChange hiddenTempoEntry(int lineIndex) {
+        return entry(ChangeHeading.HIDDEN_TEMPOS_SHOWN, Strings.REPORT_REASON_HIDDEN_TEMPO_NO_DESCRIPTION, lineIndex);
     }
 
     private static ReportedChange entry(ChangeHeading heading, String detailKey, int lineIndex) {

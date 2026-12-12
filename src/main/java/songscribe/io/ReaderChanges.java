@@ -23,6 +23,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Line;
 import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
@@ -38,6 +40,8 @@ public final class ReaderChanges {
     private final Set<Line> linesThatDroppedLyrics = new LinkedHashSet<>();
     private final Set<Line> linesThatDroppedSyllables = new LinkedHashSet<>();
     private final Set<Line> linesThatEndedWords = new LinkedHashSet<>();
+    private final Set<Line> linesThatShowedHiddenTempos = new LinkedHashSet<>();
+    private boolean songTempoShown = false;
 
     /**
      * Records that the reader converted a retired accidental to its replacement.
@@ -69,6 +73,20 @@ public final class ReaderChanges {
     }
 
     /**
+     * Records that the reader showed the hidden tempo of the song itself.
+     */
+    public void songTempoShown() {
+        songTempoShown = true;
+    }
+
+    /**
+     * Records that the reader showed a hidden tempo change on an element of {@code line}.
+     */
+    public void hiddenTempoShown(Line line) {
+        linesThatShowedHiddenTempos.add(line);
+    }
+
+    /**
      * Must be called once, after the reader has read the whole file.
      *
      * @effects reports through {@link Song#report}, in this order, one
@@ -76,7 +94,10 @@ public final class ReaderChanges {
      *     one {@link RecordedChange#lyricDropped} entry for each line that lost a lyric, then one
      *     {@link RecordedChange#syllableDropped} entry for each line that lost a syllable, then one
      *     {@link RecordedChange#wordEnded} entry for each line on which a word was ended; each group
-     *     is in the order in which its lines were first recorded
+     *     is in the order in which its lines were first recorded; then one
+     *     {@link RecordedChange#hiddenTempoShown} entry for each line that held a hidden tempo shown,
+     *     where the song's own tempo counts for the song's first line, and has no place when the song
+     *     has no line
      */
     public void reportTo(Song song) {
         if (accidentalConverted) {
@@ -86,6 +107,21 @@ public final class ReaderChanges {
         reportEach(song, linesThatDroppedLyrics, RecordedChange::lyricDropped);
         reportEach(song, linesThatDroppedSyllables, RecordedChange::syllableDropped);
         reportEach(song, linesThatEndedWords, RecordedChange::wordEnded);
+        reportHiddenTempos(song);
+    }
+
+    private void reportHiddenTempos(Song song) {
+        var lines = new LinkedHashSet<@Nullable Line>();
+
+        if (songTempoShown) {
+            lines.add(song.getLines().isEmpty() ? null : song.getLines().getFirst());
+        }
+
+        lines.addAll(linesThatShowedHiddenTempos);
+
+        for (var line : lines) {
+            song.report(RecordedChange.hiddenTempoShown(line));
+        }
     }
 
     private static void reportEach(Song song, Set<Line> lines, Function<Line, RecordedChange> changeOn) {

@@ -93,7 +93,7 @@ class GraceGlissandoLoadPassTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("graceCases")
     void testAGraceNoteThatEndsItsLineLosesItsGlissandoAndTheLineIsReported(GraceCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = loadSong(line -> testCase.elements().forEach(line::append));
         var grace = (NoteElement) loaded.song().getLine(FIRST_LINE).getElement(testCase.graceIndex());
         var report = loaded.report();
@@ -106,7 +106,7 @@ class GraceGlissandoLoadPassTest extends UnitTest {
     }
 
     @Test
-    void testEachChangedLineIsReportedOnceInLineOrder() throws StrandedKeyChangeException {
+    void testEachChangedLineIsReportedOnceInLineOrder() throws RefusedSongException {
         var loaded = loadSong(
             line -> {
                 line.append(crotchet());

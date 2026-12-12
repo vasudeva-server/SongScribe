@@ -67,7 +67,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
 
     // A song need not be numbered, so an empty field stands.
     private static final NumericRange SONG_NUMBER_RANGE =
-        new NumericRange(SONG_NUMBER_MIN, SONG_NUMBER_MAX, NumericRange.Blank.ACCEPTED);
+        new NumericRange(
+            new NumericRange.Bounds(SONG_NUMBER_MIN, SONG_NUMBER_MAX), NumericRange.Blank.ACCEPTED);
     private static final int TITLE_FIELD_COLUMNS = 47;
     private static final int TAKE_FIRST_WORDS_DEFAULT = 4;
     private static final int TAKE_FIRST_WORDS_MIN = 1;
@@ -118,9 +119,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     private final ValueProperty<Boolean> subtitleEmpty = new ValueProperty<>(true);
 
     // The song's lyrics, which the Take button derives a title from and is disabled without,
-    // and the width the previews wrap at — the stored line width, not the pending one, so the
-    // preview shows the score as it stands rather than as the Music tab might change it. Both
-    // are set by populate on every opening.
+    // and the width the previews wrap at, which is the song's line width. Both are set by
+    // populate on every opening.
     //
     // The lyrics stay a plain field: nothing observes them. They cannot change while the
     // dialog is up, so populate sets the Take button's enablement once from them.

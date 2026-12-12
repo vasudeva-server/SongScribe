@@ -61,7 +61,7 @@ final class PrefsUpgrade {
         Map.entry("playInsertingNote", PrefsKey.PLAY_INSERTED_NOTE),
         Map.entry("withrepeat", PrefsKey.PLAY_WITH_REPEATS),
         Map.entry("tipindex", PrefsKey.TIP_INDEX),
-        Map.entry("tempochange", PrefsKey.TEMPO_CHANGE_PERCENT),
+        Map.entry("tempochange", PrefsKey.PLAYBACK_TEMPO),
         Map.entry("dpi", PrefsKey.EXPORT_DPI),
         Map.entry("showtip", PrefsKey.SHOW_TIPS),
         Map.entry("playcontinuously", PrefsKey.LOOP_PLAYBACK),

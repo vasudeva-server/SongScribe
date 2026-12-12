@@ -30,8 +30,8 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
-import songscribe.dom.StrandedKeyChangeException;
 
 /**
  * Loads a {@link songscribe.dom.Song} from a file without requiring a {@code ScoreView}.
@@ -51,8 +51,8 @@ public final class SongLoader {
      * @return {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion} for a document
      *     whose version is newer than this program reads; {@link SongLoadResult.ParseError} for
      *     one that is not well formed, has no {@code <song>} or {@code <composition>} element,
-     *     has no readable {@code version} attribute on that element, or carries a value damaged
-     *     beyond reading; {@link SongLoadResult.StrandedKeyChange};
+     *     has no readable {@code version} attribute on that element, carries a value damaged
+     *     beyond reading, or has a speed out of range; {@link SongLoadResult.StrandedKeyChange};
      *     {@link SongLoadResult.IoError} when the file cannot be read
      */
     public static SongLoadResult load(File file) {
@@ -64,13 +64,13 @@ public final class SongLoader {
             return new SongLoadResult.ParseError(file, e);
         } catch (IOException e) {
             return new SongLoadResult.IoError(file, e);
-        } catch (StrandedKeyChangeException e) {
-            return new SongLoadResult.StrandedKeyChange(file, e);
+        } catch (RefusedSongException e) {
+            return SongLoadResult.refused(LOG, file, e);
         }
     }
 
     private static SongLoadResult.Success read(InputSource source)
-        throws SAXException, IOException, StrandedKeyChangeException {
+        throws SAXException, IOException, RefusedSongException {
         SAXParser parser;
 
         try {
@@ -82,9 +82,8 @@ public final class SongLoader {
         var loaded = SongLoad.<LegacyBuild, SAXException, IOException>run(song -> {
             var reader = new SongIO.DocumentReader(song);
             parser.parse(source, reader);
-            var build = reader.finishBuild();
-            DocumentValidation.requireSpeedsInRange(LOG, song);
-            return build;
+
+            return reader.finishBuild();
         });
 
         return SongLoadResult.Success.loaded(loaded);

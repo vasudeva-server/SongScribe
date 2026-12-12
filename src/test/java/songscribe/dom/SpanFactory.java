@@ -36,13 +36,6 @@ public final class SpanFactory {
     /** The normal-note count of a duplet: two notes in the time of three. */
     public static final int DUPLET_NORMAL_NOTES = 3;
 
-    /**
-     * The beat a test tuplet is judged against. The span is judged under
-     * {@link TupletValidator.Strictness#LENIENT}, which does not apply the beat barrier, so the
-     * beat only names the site.
-     */
-    private static final BeatUnit TUPLET_BEAT = BeatUnit.CROTCHET;
-
     private SpanFactory() {}
 
     /**
@@ -84,7 +77,7 @@ public final class SpanFactory {
 
     /** The tuplet of {@code grade} with the stated {@code ratio} over {@code range}, not yet added. */
     private static Tuplet tupletOver(Line line, ElementRange range, TupletGrade grade, TupletNormalTime ratio) {
-        var site = new Tuplet.Site(line, range, TUPLET_BEAT);
+        var site = Tuplet.Site.at(line, range);
 
         return switch (Tuplet.spanningStated(site, grade, ratio, TupletValidator.Strictness.LENIENT)) {
             case Spanning.Spanned<Tuplet> spanned -> spanned.span();

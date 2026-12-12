@@ -44,7 +44,7 @@ public enum PrefsKey {
     RECENT_FILES("recentFiles"),
     SHOW_TIPS("showTips"),
     STARTUP_ACTION("startupAction"),
-    TEMPO_CHANGE_PERCENT("tempoChangePercent"),
+    PLAYBACK_TEMPO("tempoChangePercent"),
     TIP_INDEX("tipIndex"),
     UNITS("units");
 

@@ -35,7 +35,7 @@ public record BeatChange(BeatUnit duration, BeatUnit beat) implements Copyable<B
      * <p>The result can be out of range.
      */
     public QuarterNotesPerMinute applyTo(QuarterNotesPerMinute speedBefore) {
-        return new QuarterNotesPerMinute(speedBefore.value() * beat.ticks() / duration.ticks());
+        return speedBefore.scaledBy(beat.ticks(), duration.ticks());
     }
 
     @Override

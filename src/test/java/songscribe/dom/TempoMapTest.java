@@ -47,32 +47,34 @@ import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
  * {@link TempoMap}'s contract: what each element's mark makes of the beat and the speed in force,
- * whether it is a barrier, whether it changes the speed, and where the speed first leaves the
+ * whether it changes the beat, whether it changes the speed, and where the speed first leaves the
  * range.
  *
  * <p>Every song starts at {@link Tempo#DEFAULT}. The marks are {@link TempoSongs}'.
  */
 class TempoMapTest extends UnitTest {
 
-    private static final int HALF_SPEED_BPM = 60;
-    private static final int SOME_SLOWER_BPM = 100;
-    private static final int DOUBLE_SPEED_BPM = 240;
-    private static final int SONG_BPM = 120;
-    private static final int THREE_AGAINST_TWO_BPM = 80;
-    private static final int SLOWER_REPEAT_BPM = 90;
-    private static final String OTHER_DESCRIPTION = "Allegro";
-
     private static final Tempo SONG_TEMPO = Tempo.DEFAULT;
+    private static final QuarterNotesPerMinute SONG_SPEED = SONG_TEMPO.quarterNotesPerMinute();
+    private static final int SONG_BPM = SONG_TEMPO.beatsPerMinute().value();
+    private static final int SLOWER_STEP_BPM = 20;
+    private static final int HALF_SPEED_BPM = SONG_BPM / 2;
+    private static final int SOME_SLOWER_BPM = SONG_BPM - SLOWER_STEP_BPM;
+    private static final int DOUBLE_SPEED_BPM = SONG_BPM * 2;
+    private static final int THREE_AGAINST_TWO_BPM = new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)
+        .applyTo(SONG_SPEED).wholeBeatsPerMinute(BeatUnit.CROTCHET).value();
+    private static final int SLOWER_REPEAT_BPM = SONG_BPM - SLOWER_STEP_BPM / 2;
+    private static final String OTHER_DESCRIPTION = "Allegro";
 
     /**
      * What is in force at one element.
      *
      * @param beat         the beat the element counts in
      * @param speed        the speed the element plays at
-     * @param barrier      whether the element is a barrier
+     * @param beatChanges  whether the element's beat differs from the beat before it
      * @param speedChanges whether the element's speed differs from the speed before it
      */
-    private record InForce(BeatUnit beat, QuarterNotesPerMinute speed, boolean barrier, boolean speedChanges) {}
+    private record InForce(BeatUnit beat, QuarterNotesPerMinute speed, boolean beatChanges, boolean speedChanges) {}
 
     /**
      * @param description the case, as the test's display name
@@ -86,7 +88,6 @@ class TempoMapTest extends UnitTest {
     void testEachMarkSetsWhatIsInForceAtItsElementAndAfterIt(InForceCase testCase) {
         var tempoMap = TempoMap.of(songOf(SONG_TEMPO, testCase.lines()));
         var actual = new ArrayList<InForce>();
-        var speedsBefore = new ArrayList<QuarterNotesPerMinute>();
 
         for (var i = 0; i < testCase.lines().size(); i++) {
             for (var j = 0; j < testCase.lines().get(i).size(); j++) {
@@ -95,24 +96,16 @@ class TempoMapTest extends UnitTest {
                 actual.add(new InForce(
                     tempoMap.beatAt(location),
                     tempoMap.quarterNotesPerMinuteAt(location),
-                    tempoMap.isBarrier(location),
+                    tempoMap.beatChangesAt(location),
                     tempoMap.speedChangesAt(location)));
-                speedsBefore.add(tempoMap.quarterNotesPerMinuteBefore(location));
             }
         }
 
-        var expectedSpeedsBefore = new ArrayList<QuarterNotesPerMinute>();
-        expectedSpeedsBefore.add(SONG_TEMPO.quarterNotesPerMinute());
-        testCase.expected().stream().map(InForce::speed).forEach(expectedSpeedsBefore::add);
-        expectedSpeedsBefore.removeLast();
-
         assertThat(actual).isEqualTo(testCase.expected());
-        assertThat(speedsBefore).as("the speed before each element is the speed after the one before it")
-            .isEqualTo(expectedSpeedsBefore);
     }
 
     static Stream<InForceCase> inForceCases() {
-        var songSpeed = SONG_TEMPO.quarterNotesPerMinute();
+        var songSpeed = SONG_SPEED;
         var songBeat = SONG_TEMPO.beat();
         var slower = tempo(BeatUnit.QUAVER, SOME_SLOWER_BPM);
         var halved = tempo(songBeat, HALF_SPEED_BPM);
@@ -134,23 +127,23 @@ class TempoMapTest extends UnitTest {
                     new InForce(slower.beat(), slower.quarterNotesPerMinute(), true, true),
                     new InForce(slower.beat(), slower.quarterNotesPerMinute(), false, false))),
 
-            new InForceCase("a tempo change that restates the beat is no barrier but changes the speed",
+            new InForceCase("a tempo change that restates the beat changes the speed and not the beat",
                 lines(marks(new TempoChangeAttachment(halved))),
                 List.of(new InForce(songBeat, halved.quarterNotesPerMinute(), false, true))),
 
-            new InForceCase("a tempo change to a new beat at the same speed is a barrier and changes no speed",
+            new InForceCase("a tempo change to a new beat at the same speed changes the beat and not the speed",
                 lines(marks(new TempoChangeAttachment(newBeatSameSpeed))),
                 List.of(new InForce(newBeatSameSpeed.beat(), songSpeed, true, false))),
 
-            new InForceCase("a beat change that keeps the beat scales the speed and is no barrier",
+            new InForceCase("a beat change that keeps the beat scales the speed and not the beat",
                 lines(marks(NO_MARK, new BeatChangeAttachment(threeAgainstTwo))),
                 List.of(unmarked, new InForce(songBeat, threeAgainstTwo.applyTo(songSpeed), false, true))),
 
-            new InForceCase("a beat change to a new beat scales the speed and is a barrier",
+            new InForceCase("a beat change to a new beat scales the speed and the beat",
                 lines(marks(new BeatChangeAttachment(toMinim))),
                 List.of(new InForce(BeatUnit.MINIM, toMinim.applyTo(songSpeed), true, true))),
 
-            new InForceCase("a beat change that restates the beat and the speed is no barrier and changes no speed",
+            new InForceCase("a beat change that restates the beat and the speed changes nothing",
                 lines(marks(new BeatChangeAttachment(restating))),
                 List.of(unmarked)),
 
@@ -164,19 +157,19 @@ class TempoMapTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(BeatUnit.class)
-    void testABeatChangeThatRestatesTheSpeedChangesNothingWhateverTheSpeed(BeatUnit beat) {
+    void testABeatChangeFromABeatToItselfChangesNothingWhateverTheBeat(BeatUnit beat) {
         var song = songOf(
             tempo(BeatUnit.CROTCHET, SOME_SLOWER_BPM),
             lines(marks(
                 beatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET),
                 beatChange(beat, beat))));
         var tempoMap = TempoMap.of(song);
+        var scaled = new ElementLocation(0, 0);
         var restated = new ElementLocation(0, 1);
 
-        assertThat(tempoMap.speedChangesAt(new ElementLocation(0, 0))).as("the 3:2 change scales the speed").isTrue();
+        assertThat(tempoMap.speedChangesAt(scaled)).as("the 3:2 change scales the speed").isTrue();
         assertThat(tempoMap.speedChangesAt(restated)).isFalse();
-        assertThat(tempoMap.quarterNotesPerMinuteAt(restated))
-            .isEqualTo(tempoMap.quarterNotesPerMinuteBefore(restated));
+        assertThat(tempoMap.quarterNotesPerMinuteAt(restated)).isEqualTo(tempoMap.quarterNotesPerMinuteAt(scaled));
     }
 
     /**
@@ -232,7 +225,8 @@ class TempoMapTest extends UnitTest {
     ) {
         var tempoMap = TempoMap.of(songOfElements(SONG_TEMPO, testCase.lines()));
 
-        assertThat(tempoMap.redundantMarks()).containsExactlyElementsOf(testCase.expected());
+        assertThat(tempoMap.redundantMarks()).extracting(TempoMap.PlacedMark::location)
+            .containsExactlyElementsOf(testCase.expected());
     }
 
     private static StaffElement noteWith(@Nullable Attachment mark) {
@@ -254,6 +248,10 @@ class TempoMapTest extends UnitTest {
 
     private static Attachment noEffect() {
         return beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET);
+    }
+
+    private static Attachment sameSpeedInAnotherBeat() {
+        return tempoChange(BeatUnit.QUAVER, DOUBLE_SPEED_BPM);
     }
 
     private static Attachment slowerRepeatTempo() {
@@ -297,6 +295,14 @@ class TempoMapTest extends UnitTest {
                     crotchet(), repeatLeft(), noteWith(songTempoRestated()), crotchet(), singleBarline(),
                     noteWith(slowerRepeatTempo()), repeatRight())),
                 none),
+
+            new RedundantCase("a restatement in a section whose closing repeat differs only in the beat",
+                List.of(repeatedSection(noteWith(songTempoRestated()), noteWith(sameSpeedInAnotherBeat()))), none),
+
+            new RedundantCase("a restatement before a closing repeat that no opening repeat matches",
+                List.of(List.of(crotchet(), noteWith(songTempoRestated()), noteWith(slowerRepeatTempo()),
+                    repeatRight())),
+                List.of(new ElementLocation(0, 1))),
 
             new RedundantCase("a restatement in a section that ends at its first tempo",
                 List.of(repeatedSection(noteWith(songTempoRestated()), crotchet())),
@@ -400,8 +406,7 @@ class TempoMapTest extends UnitTest {
                 answers.add(List.of(
                     tempoMap.beatAt(location),
                     tempoMap.quarterNotesPerMinuteAt(location),
-                    tempoMap.quarterNotesPerMinuteBefore(location),
-                    tempoMap.isBarrier(location),
+                    tempoMap.beatChangesAt(location),
                     tempoMap.speedChangesAt(location)));
             }
         }

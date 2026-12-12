@@ -50,7 +50,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * {@link #validateStated} is the path for a stated ratio, {@link #validate} for a derived one.
  *
  * <p>A {@link TempoMap} is built for one song, so judging many tuplets of one song goes through
- * {@link #sitesFrom}, which builds one map for the whole run.
+ * {@link #sitesFrom}, which gives one map to every site of the run.
  */
 public final class TupletValidator {
 
@@ -143,8 +143,7 @@ public final class TupletValidator {
     static SpanContext measure(Tuplet.Site site) {
         var line = site.line();
         var range = site.range();
-        var tempoMap = TempoMap.of(line.getSong());
-        var measure = new SpanMeasure(range, site.beat(), tempoMap, line.index());
+        var measure = new SpanMeasure(range, site.tempoMap(), line.index());
 
         for (var index = range.begin(); index <= range.end(); index++) {
             measure.add(line.getElement(index), index);
@@ -323,7 +322,9 @@ public final class TupletValidator {
      *
      * @param from must exist in {@code song}
      */
-    public static <T> List<Sited<T>> sitesFrom(Song song, ElementLocation from, AnchoredTuplets<T> tuplets) {
+    public static <T> List<Sited<T>> sitesFrom(
+        Song song, ElementLocation from, AnchoredTuplets<T> tuplets
+    ) {
         var sited = new ArrayList<Sited<T>>();
         var tempoMap = TempoMap.of(song);
         var firstIndex = from.elementIndex();
@@ -336,7 +337,8 @@ public final class TupletValidator {
 
                 if (anchored != null) {
                     var range = new ElementRange(index, anchored.endIndex());
-                    sited.add(new Sited<>(anchored.tuplet(), new Tuplet.Site(line, range, tempoMap.beatAt(new ElementLocation(lineIndex, index)))));
+                    var site = new Tuplet.Site(line, range, tempoMap);
+                    sited.add(new Sited<>(anchored.tuplet(), site));
                 }
             }
 
@@ -356,18 +358,18 @@ public final class TupletValidator {
         private int writtenTicks = 0;
 
         /**
-         * @param beatAtAnchor including a beat the anchor itself defines: a barrier on the anchor
-         *                     defines the tuplet's beat rather than splitting it
+         * The beat is the one in effect at the anchor, including a beat the anchor itself defines:
+         * a barrier on the anchor defines the tuplet's beat rather than splitting it.
          */
-        private SpanMeasure(ElementRange span, BeatUnit beatAtAnchor, TempoMap tempoMap, int lineIndex) {
+        private SpanMeasure(ElementRange span, TempoMap tempoMap, int lineIndex) {
             this.span = span;
-            beat = beatAtAnchor;
+            beat = tempoMap.beatAt(new ElementLocation(lineIndex, span.begin()));
             this.tempoMap = tempoMap;
             this.lineIndex = lineIndex;
         }
 
         private void add(StaffElement element, int index) {
-            if (index != span.begin() && tempoMap.isBarrier(new ElementLocation(lineIndex, index))) {
+            if (index != span.begin() && tempoMap.beatChangesAt(new ElementLocation(lineIndex, index))) {
                 placementFaults.add(PlacementFault.BEAT_BARRIER);
             }
 

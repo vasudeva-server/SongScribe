@@ -34,6 +34,7 @@ import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.TempoMap;
 import songscribe.error.RuntimeError;
 import songscribe.ui.playback.MidiMetaMessageTypes;
@@ -80,57 +81,41 @@ public class LineTrackBuilder {
         return (int) (endOffset - startOffset);
     }
 
-    public void addToTrack(
-        Track track,
-        int lineIndex,
-        int startTicks,
-        PlaybackSettings settings
-    ) throws InvalidMidiDataException {
-        addToTrack(track, lineIndex, startTicks, settings,
-            0, line.effectiveElementCount() - 1, (VelocityMap) null);
+    /**
+     * What a call of {@code addToTrack} plays with, besides where it plays.
+     *
+     * @param velocityMap {@code null} plays every note at the default velocity
+     */
+    public record PlaybackInputs(PlaybackSettings settings, @Nullable VelocityMap velocityMap) {}
+
+    /**
+     * Adds the whole line, and flushes the pending pitch bend and expression resets at its end so
+     * that the state is clean when the sequence loops or the next line starts.
+     *
+     * <p>Requires that the line holds an element that {@link Line#effectiveElementCount} counts,
+     * because an {@link ElementRange} cannot be empty.
+     *
+     * @return the tick at which the line ends
+     */
+    public int addToTrack(Track track, int startTicks, PlaybackInputs inputs) throws InvalidMidiDataException {
+        return addToTrack(track, startTicks, new ElementRange(0, line.effectiveElementCount() - 1), inputs);
     }
 
+    /**
+     * Adds {@code range} of the line, and flushes the pending pitch bend and expression resets at
+     * its end so that the state is clean when the sequence loops or the next line starts.
+     *
+     * @return the tick at which {@code range} ends
+     */
     public int addToTrack(
         Track track,
-        int lineIndex,
         int startTicks,
-        PlaybackSettings settings,
-        @Nullable VelocityMap velocityMap
-    ) throws InvalidMidiDataException {
-        return addToTrack(track, lineIndex, startTicks, settings,
-            0, line.effectiveElementCount() - 1, velocityMap);
-    }
-
-    @SuppressWarnings("UnusedReturnValue")
-    public int addToTrack(
-        Track track,
-        int lineIndex,
-        int startTicks,
-        PlaybackSettings settings,
-        int startElement,
-        int endElement
-    ) throws InvalidMidiDataException {
-        return addToTrack(track, lineIndex, startTicks, settings,
-            startElement, endElement, (VelocityMap) null);
-    }
-
-    public int addToTrack(
-        Track track,
-        int lineIndex,
-        int startTicks,
-        PlaybackSettings settings,
-        int startElement,
-        int endElement,
-        @Nullable VelocityMap velocityMap
+        ElementRange range,
+        PlaybackInputs inputs
     ) throws InvalidMidiDataException {
         var slideHelper = new SlideMidiHelper();
-        var endTicks = addToTrack(
-            track, lineIndex, startTicks, settings,
-            startElement, endElement, slideHelper, velocityMap
-        );
+        var endTicks = addToTrack(track, startTicks, range, inputs, slideHelper);
 
-        // Flush pending pitch bend/expression resets so the state
-        // is clean when the sequence loops or the next line starts.
         slideHelper.createPendingResets(track, endTicks, 0);
 
         return endTicks;
@@ -139,38 +124,19 @@ public class LineTrackBuilder {
     /**
      * The caller is responsible for flushing pending resets when done.
      */
-    @SuppressWarnings("UnusedReturnValue")
     public int addToTrack(
         Track track,
-        int lineIndex,
         int startTicks,
-        PlaybackSettings settings,
-        int startElement,
-        int endElement,
+        ElementRange range,
+        PlaybackInputs inputs,
         SlideMidiHelper slideHelper
     ) throws InvalidMidiDataException {
-        return addToTrack(track, lineIndex, startTicks, settings,
-            startElement, endElement, slideHelper, null);
-    }
-
-    /**
-     * The caller is responsible for flushing pending resets when done.
-     */
-    public int addToTrack(
-        Track track,
-        int lineIndex,
-        int startTicks,
-        PlaybackSettings settings,
-        int startElement,
-        int endElement,
-        SlideMidiHelper slideHelper,
-        @Nullable VelocityMap velocityMap
-    ) throws InvalidMidiDataException {
+        var lineIndex = line.index();
         var ticks = startTicks;
 
-        var actualEnd = Math.min(endElement, line.elementCount() - 1);
+        var actualEnd = Math.min(range.end(), line.elementCount() - 1);
 
-        for (var i = startElement; i <= actualEnd; i++) {
+        for (var i = range.begin(); i <= actualEnd; i++) {
             var element = line.getElement(i);
 
             // Emit a key signature event where this line establishes its own key (index 0,
@@ -191,13 +157,12 @@ public class LineTrackBuilder {
             var location = new ElementLocation(lineIndex, i);
 
             if (tempoMap.speedChangesAt(location)) {
-                addSpeedEvent(track, ticks, location, settings);
+                addSpeedEvent(track, ticks, location, inputs.settings());
             }
 
             addColorizeMetaMessage(track, lineIndex, i, ticks);
 
-            ticks = addNoteMessages(track, lineIndex, i, ticks, settings,
-                slideHelper, velocityMap);
+            ticks = addNoteMessages(track, i, ticks, inputs, slideHelper);
         }
 
         return ticks;
@@ -210,7 +175,7 @@ public class LineTrackBuilder {
         PlaybackSettings settings
     ) throws InvalidMidiDataException {
         MidiEventFactory.addTempoEvent(
-            track, ticks, tempoMap.quarterNotesPerMinuteAt(location), settings.tempo());
+            track, ticks, tempoMap.quarterNotesPerMinuteAt(location), settings.playbackTempo());
     }
 
     private void addColorizeMetaMessage(
@@ -235,13 +200,14 @@ public class LineTrackBuilder {
 
     private int addNoteMessages(
         Track track,
-        int lineIndex,
         int elementIndex,
         int ticks,
-        PlaybackSettings settings,
-        SlideMidiHelper slideHelper,
-        @Nullable VelocityMap velocityMap
+        PlaybackInputs inputs,
+        SlideMidiHelper slideHelper
     ) throws InvalidMidiDataException {
+        var lineIndex = line.index();
+        var settings = inputs.settings();
+        var velocityMap = inputs.velocityMap();
         var element = line.getElement(elementIndex);
         var type = element.getType();
         var trackTicks = ticks;
@@ -295,7 +261,7 @@ public class LineTrackBuilder {
     /**
      * For connecting glissandos, the note sustains for its full written duration (ignoring
      * staccato) and slides toward the next note's pitch. For a fall, the sounding
-     * duration respects staccato/noteDurationPercent and the slide goes down.
+     * duration respects staccato/noteDuration and the slide goes down.
      */
     private void addSlideMessages(
         Track track,
@@ -420,7 +386,7 @@ public class LineTrackBuilder {
 
     static int calculateSoundingPercent(NoteElement element, PlaybackSettings settings) {
         var midiOverride = element.findMidiDurationOverride();
-        return (midiOverride == null) ? settings.noteDurationPercent() : midiOverride;
+        return (midiOverride == null) ? settings.noteDuration().percent() : midiOverride;
     }
 
     static int noteVelocity(

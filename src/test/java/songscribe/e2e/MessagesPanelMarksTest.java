@@ -22,24 +22,19 @@ package songscribe.e2e;
 
 import java.awt.Color;
 import java.awt.event.KeyEvent;
-import java.io.File;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
 import javax.swing.SwingUtilities;
 
 import org.assertj.swing.edt.GuiActionRunner;
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Fixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
-import songscribe.prefs.RecentDocumentsManager;
 import songscribe.report.ReportRows;
 import songscribe.ui.action.Actions;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -59,20 +54,6 @@ class MessagesPanelMarksTest extends MessagesPanelE2ETest {
     private static final int BARLINE = 1;
 
     private static final int DOUBLE_CLICK = 2;
-
-    private @Nullable File openedFile = null;
-
-    @AfterAll
-    void forgetTheOpenedFile() {
-        var file = openedFile;
-
-        if (file != null) {
-            GuiActionRunner.execute(() -> {
-                RecentDocumentsManager.remove(file.toPath().toAbsolutePath());
-                MainFrame.getInstance().setCurrentFile(null);
-            });
-        }
-    }
 
     @Test
     void testAMissingLyricMarkTakesNoHorizontalSpace() {
@@ -103,7 +84,6 @@ class MessagesPanelMarksTest extends MessagesPanelE2ETest {
 
     @Test
     void testOpeningAFileWithFindingsShowsTheHiddenPanel() throws Exception {
-        var file = Fixtures.file(FIXTURE_WITH_FINDINGS);
         var loadedStatus = GuiActionRunner.execute(() -> {
             var loaded = Fixtures.load(FIXTURE_WITH_FINDINGS);
             var song = loaded.song();
@@ -116,9 +96,7 @@ class MessagesPanelMarksTest extends MessagesPanelE2ETest {
         resetSong();
         hideMessagesPanel();
 
-        openedFile = file;
-        GuiActionRunner.execute(() -> MainFrame.getInstance().handleOpenFile(file));
-        pause();
+        openFile(Fixtures.file(FIXTURE_WITH_FINDINGS));
 
         assertThat(isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
     }

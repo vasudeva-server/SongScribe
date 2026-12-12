@@ -21,7 +21,6 @@ package songscribe.ui.dialog;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.EditOutcome;
 import songscribe.dom.Song;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -68,7 +67,7 @@ abstract class DocumentDialogController<I extends @Nullable Copyable<I>, O exten
      *
      * @param label the undo-step name, already resolved to display text
      */
-    protected final EditOutcome withModification(String label, Runnable mutator) {
-        return getSong().withModification(label, mutator);
+    protected final AfterCommit edit(String label, Runnable mutator) {
+        return AfterCommit.of(getSong().edit(label, mutator));
     }
 }

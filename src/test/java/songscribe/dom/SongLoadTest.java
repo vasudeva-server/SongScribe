@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -50,6 +51,7 @@ import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.dom.TempoSongs.beatChange;
 import static songscribe.dom.TempoSongs.marked;
+import static songscribe.dom.TempoSongs.tempo;
 import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
@@ -91,6 +93,16 @@ class SongLoadTest extends UnitTest {
 
     private static final int SLOWER_BPM = SONG_BPM - 20;
 
+    /** How many times a crotchet beat's speed the beat change "semibreve = quaver" divides by. */
+    private static final int EIGHTHS_TO_THE_SEMIBREVE = BeatUnit.SEMI_BREVE.ticks() / BeatUnit.QUAVER.ticks();
+
+    /** The slowest song tempo, which only the fast section that a mark states keeps the eighth speed in range. */
+    private static final int SLOW_SONG_BPM = BeatsPerMinute.MIN;
+
+    private static final int FAST_SECTION_BPM = SLOW_SONG_BPM * EIGHTHS_TO_THE_SEMIBREVE;
+
+    private static final int LEADING_ELEMENT_INDEX = 0;
+
     /** The staff position of the first sharp of a sharp key: a bare note there sounds the key's sharp. */
     private static final int FIRST_SHARPED_POSITION = -4;
 
@@ -110,7 +122,7 @@ class SongLoadTest extends UnitTest {
     /** Loads a case's song. */
     @FunctionalInterface
     interface SongSource {
-        SongLoad.LoadedSong<LoadBuild> load() throws StrandedKeyChangeException;
+        SongLoad.LoadedSong<LoadBuild> load() throws RefusedSongException;
     }
 
     /** Asserts what a case's load must have done. */
@@ -121,7 +133,7 @@ class SongLoadTest extends UnitTest {
 
     @Test
     void testTheReportHoldsTheBuildsEntriesAndThenTheStagesEntriesEachInTheOrderRecorded()
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var grade = TupletGrade.TRIPLET;
         var sameCount = ratioOf(grade.number(), NoteValue.QUARTER);
 
@@ -182,7 +194,7 @@ class SongLoadTest extends UnitTest {
     }
 
     @Test
-    void testACleanLoadGivesAnEmptyReport() throws StrandedKeyChangeException {
+    void testACleanLoadGivesAnEmptyReport() throws RefusedSongException {
         var loaded = loadSong(line -> {
             line.append(crotchet());
             line.append(singleBarline());
@@ -194,7 +206,7 @@ class SongLoadTest extends UnitTest {
 
     @Test
     void testALoadRemovesARedundantTempoChangeAndARedundantBeatChangeAndReportsBothOnTheirLines()
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = loadSongOfLines(List.of(
             List.of(crotchet(), marked(crotchet(), tempoChange(Tempo.DEFAULT.beat(), SONG_BPM))),
             List.of(
@@ -230,7 +242,7 @@ class SongLoadTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("orderCases")
-    void testEachOrderingConstraintOfTheStagesHoldsAfterALoad(OrderCase testCase) throws StrandedKeyChangeException {
+    void testEachOrderingConstraintOfTheStagesHoldsAfterALoad(OrderCase testCase) throws RefusedSongException {
         testCase.verification().verify(testCase.source().load());
     }
 
@@ -273,6 +285,28 @@ class SongLoadTest extends UnitTest {
                         .containsExactlyElementsOf(TWO_NOTES_AND_TERMINAL);
                     assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
                         .containsExactly(ChangeHeading.BREATH_MARKS_REMOVED, ChangeHeading.LEADING_BARS_REMOVED);
+                }),
+
+            new OrderCase("a stage that takes the mark that made a later mark necessary leaves the later mark redundant",
+                () -> loadSongOfLines(List.of(List.of(
+                    crotchet(),
+                    marked(breathMark(), tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
+                    crotchet(),
+                    marked(crotchet(), tempoChange(Tempo.DEFAULT.beat(), SONG_BPM))))),
+                loaded -> {
+                    var line = loaded.song().getLine(FIRST_LINE);
+
+                    assertThat(line.getElement(1).findAttachment(AttachmentKind.METRONOME)).isNull();
+                    assertThat(line.getElement(3).findAttachment(AttachmentKind.METRONOME)).isNull();
+                    assertThat(loaded.report().changes()).containsExactly(
+                        new ReportedChange(
+                            ChangeHeading.TEMPO_CHANGES_REMOVED,
+                            Strings.get(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT),
+                            new LineRange(FIRST_LINE, FIRST_LINE)),
+                        new ReportedChange(
+                            ChangeHeading.TEMPO_CHANGES_REMOVED,
+                            Strings.get(Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT),
+                            new LineRange(FIRST_LINE, FIRST_LINE)));
                 }),
 
             new OrderCase("the final accidental stamp sees a removed final double barline",
@@ -329,7 +363,7 @@ class SongLoadTest extends UnitTest {
     }
 
     @Test
-    void testAKeyChangeThatChangesTheKeyInEffectSurvivesTheLoad() throws StrandedKeyChangeException {
+    void testAKeyChangeThatChangesTheKeyInEffectSurvivesTheLoad() throws RefusedSongException {
         var loaded = loadSong(
             line -> {
                 line.line().setKey(DOCUMENT_KEY);
@@ -345,7 +379,7 @@ class SongLoadTest extends UnitTest {
     }
 
     @Test
-    void testALineWhoseOwnKeyEqualsItsInheritedKeyLoadsWithNoKeyOfItsOwn() throws StrandedKeyChangeException {
+    void testALineWhoseOwnKeyEqualsItsInheritedKeyLoadsWithNoKeyOfItsOwn() throws RefusedSongException {
         var loaded = loadSong(
             line -> {
                 line.line().setKey(DOCUMENT_KEY);
@@ -399,7 +433,7 @@ class SongLoadTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("removedSpanCases")
     void testASpanAStageRemovalTakesIsReportedAfterTheEntryForThatRemoval(RemovedSpanCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = testCase.source().load();
 
         assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
@@ -453,7 +487,7 @@ class SongLoadTest extends UnitTest {
 
     @Test
     void testTheLoadPostsNothingAndLeavesTheSongUnmodifiedAndAnEditAfterwardsPostsANotification()
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var recorder = new BatchRecorder();
 
         try {
@@ -470,6 +504,111 @@ class SongLoadTest extends UnitTest {
         } finally {
             recorder.dispose();
         }
+    }
+
+    @Test
+    void testAMarkOnTheFirstElementIsRemovedAndReportedAndTheSongsTempoDoesNotChange() throws RefusedSongException {
+        var loaded = loadSongOfLines(List.of(List.of(
+            marked(crotchet(), tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)), crotchet())));
+
+        assertThat(loaded.song().getLine(FIRST_LINE).getElement(LEADING_ELEMENT_INDEX)
+            .findAttachment(AttachmentKind.METRONOME)).isNull();
+        assertThat(loaded.song().getTempo()).isEqualTo(Tempo.DEFAULT);
+        assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
+            ChangeHeading.TEMPO_CHANGES_REMOVED,
+            Strings.get(Strings.REPORT_REASON_MARK_FIRST_ELEMENT),
+            new LineRange(FIRST_LINE, FIRST_LINE)));
+    }
+
+    /**
+     * A slow song whose beat change stays in range only while a fast tempo change stands before
+     * it, and where that tempo change is.
+     *
+     * @param description the case, as the test's display name
+     * @param elements    the elements of the song's one line
+     * @param offender    the element whose beat change leaves the range once the tempo change is gone
+     */
+    private record RefusedLoadCase(String description, List<StaffElement> elements, ElementLocation offender) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("refusedLoadCases")
+    void testALoadWhoseRepairTakesTheMarkThatKeptALaterBeatChangeInRangeIsRefused(RefusedLoadCase testCase) {
+        var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
+
+        assertThatThrownBy(() -> SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+            song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
+            addLines(song, builder);
+
+            return new LoadBuild(SongFactory.noMarks());
+        })).isInstanceOfSatisfying(SpeedOutOfRangeException.class, thrown ->
+            assertThat(thrown.location()).isEqualTo(testCase.offender()));
+    }
+
+    static Stream<RefusedLoadCase> refusedLoadCases() {
+        var fastSection = tempoChange(BeatUnit.CROTCHET, FAST_SECTION_BPM);
+
+        return Stream.of(
+            new RefusedLoadCase("a mark on the first element",
+                List.of(marked(crotchet(), fastSection), crotchet(), marked(crotchet(), eighthSpeed())),
+                new ElementLocation(FIRST_LINE, 2)),
+            new RefusedLoadCase("a mark on a barline",
+                List.of(crotchet(), marked(singleBarline(), fastSection), marked(crotchet(), eighthSpeed())),
+                new ElementLocation(FIRST_LINE, 2)));
+    }
+
+    private static Attachment eighthSpeed() {
+        return beatChange(BeatUnit.SEMI_BREVE, BeatUnit.QUAVER);
+    }
+
+    /**
+     * An attachment on an element that cannot hold it, and what the load reports.
+     *
+     * @param description the case, as the test's display name
+     * @param holder      builds the element that carries the attachment
+     * @param attachment  builds the attachment
+     * @param heading     the heading of the report entry, or {@code null} when the element keeps it
+     * @param reasonKey   the {@link Strings} key of the reason, when there is a heading
+     */
+    private record NotHeldCase(
+        String description,
+        Supplier<StaffElement> holder,
+        Supplier<Attachment> attachment,
+        @Nullable ChangeHeading heading,
+        @Nullable String reasonKey
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("notHeldCases")
+    void testAnAttachmentItsElementCannotHoldIsTakenAndReported(NotHeldCase testCase) throws RefusedSongException {
+        var holder = testCase.holder().get();
+        holder.putAttachment(testCase.attachment().get());
+
+        var loaded = loadSongOfLines(List.of(List.of(crotchet(), holder, crotchet())));
+        var kind = testCase.attachment().get().kind();
+        var heading = testCase.heading();
+        var reasonKey = testCase.reasonKey();
+
+        if (heading == null || reasonKey == null) {
+            assertThat(holder.findAttachment(kind)).isNotNull();
+            assertThat(loaded.report().isEmpty()).isTrue();
+        } else {
+            assertThat(holder.findAttachment(kind)).isNull();
+            assertThat(loaded.report().changes()).containsExactly(
+                new ReportedChange(heading, Strings.get(reasonKey), new LineRange(FIRST_LINE, FIRST_LINE)));
+        }
+    }
+
+    static Stream<NotHeldCase> notHeldCases() {
+        return Stream.of(
+            new NotHeldCase("a fermata on a barline", StaffElementFactory::singleBarline, FermataAttachment::new,
+                ChangeHeading.FERMATAS_REMOVED, Strings.REPORT_REASON_BAR_CANNOT_HOLD),
+            new NotHeldCase("a tempo change on a barline", StaffElementFactory::singleBarline,
+                () -> tempoChange(BeatUnit.CROTCHET, SLOWER_BPM),
+                ChangeHeading.TEMPO_CHANGES_REMOVED, Strings.REPORT_REASON_BAR_CANNOT_HOLD),
+            new NotHeldCase("an annotation on a barline", StaffElementFactory::singleBarline,
+                () -> new AnnotationAttachment(Annotation.of("dolce")), null, null),
+            new NotHeldCase("a fermata on a breath mark", StaffElementFactory::breathMark, FermataAttachment::new,
+                ChangeHeading.FERMATAS_REMOVED, Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT));
     }
 
     private static PendingMarks marksOf(List<PendingBeam> beams, List<PendingTie> ties) {

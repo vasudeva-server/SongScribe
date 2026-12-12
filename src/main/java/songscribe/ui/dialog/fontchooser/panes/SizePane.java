@@ -44,8 +44,10 @@ import songscribe.ui.dialog.FontDialog;
 public class SizePane extends JPanel {
 
     private static final int DEFAULT_FONT_SIZE = 12;
-    private static final NumericRange FONT_SIZE_RANGE =
-        new NumericRange(6, 128, NumericRange.Blank.REJECTED);
+    private static final int MIN_FONT_SIZE = 6;
+    private static final int MAX_FONT_SIZE = 128;
+    private static final NumericRange.Bounds FONT_SIZE_BOUNDS =
+        new NumericRange.Bounds(MIN_FONT_SIZE, MAX_FONT_SIZE);
     private static final int LAST_SIZE_AT_STEP_ONE = 14;
     private static final int SIZE_COLUMN_WIDTH = 80;
     private static final int SIZE_COLUMN_MIN_WIDTH = 70;
@@ -53,7 +55,7 @@ public class SizePane extends JPanel {
 
     private final JList<Integer> sizeList = new JList<>();
 
-    private final JSpinner sizeSpinner = new NumericSpinner(FONT_SIZE_RANGE, DEFAULT_FONT_SIZE);
+    private final JSpinner sizeSpinner = new NumericSpinner(FONT_SIZE_BOUNDS, DEFAULT_FONT_SIZE);
 
     private final DefaultListModel<Integer> sizeListModel =
         new DefaultListModel<>();
@@ -141,7 +143,7 @@ public class SizePane extends JPanel {
     }
 
     private void initSizeListModel() {
-        var size = FONT_SIZE_RANGE.min();
+        var size = FONT_SIZE_BOUNDS.min();
         var step = 1;
         var ceil = LAST_SIZE_AT_STEP_ONE;
 
@@ -154,7 +156,7 @@ public class SizePane extends JPanel {
             }
 
             size += step;
-        } while (size <= FONT_SIZE_RANGE.max());
+        } while (size <= FONT_SIZE_BOUNDS.max());
     }
 
     @Override

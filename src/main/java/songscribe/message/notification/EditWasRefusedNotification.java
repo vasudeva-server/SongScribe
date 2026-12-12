@@ -23,7 +23,8 @@ import songscribe.message.Message;
 
 /**
  * Posted when a song refuses an edit, after the song is back as it was before the edit. The code
- * that made the edit has not yet run on.
+ * that made the edit is still running, so a handler must not show a modal dialog at once: the
+ * dialog would run the event loop before that code has put its own state back.
  */
 public final class EditWasRefusedNotification extends Message {
 }

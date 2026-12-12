@@ -59,7 +59,10 @@ public enum HitPriority {
     /** Outranks only {@link #STAFF_LINE}, so any overlap resolves to the more precise target. */
     ATTRIBUTION(20),
 
-    /** Outranks only {@link #STAFF_LINE}, so any overlap resolves to the more precise target. */
+    /**
+     * The same rank as {@link #ATTRIBUTION}, because neither can be selected: each is a target for
+     * a double-click only, so everything more precise than a staff line must win over both.
+     */
     SONG_TEMPO(20),
 
     STAFF_LINE(10);

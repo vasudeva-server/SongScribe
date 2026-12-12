@@ -86,10 +86,6 @@ public final class DecorationLayouts {
         return decorationLayout;
     }
 
-    public Map<LineElement, DecorationLayout> getDecorationLayouts() {
-        return layouts;
-    }
-
     public <T extends LineElement> List<Map.Entry<T, DecorationLayout>> getDecorationLayoutsByType(
         Class<? extends T> type) {
 

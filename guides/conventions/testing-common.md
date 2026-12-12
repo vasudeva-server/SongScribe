@@ -81,7 +81,8 @@ test should exist at all.
   read (see [Manual Verification Guide](./testing-manual.md)).
 - Write no test for trivial accessors, pure data holders, display wiring with no branching,
   framework behavior, or pure rendering to a `Graphics2D` with no computed geometry.
-- Run an e2e test by name, never as a suite, and never without the user's approval.
+- Run an e2e test by name, never as a suite, and only when it is necessary, as *Choosing e2e targets*
+  in [development.md](../../.claude/rules/development.md) defines.
 
 ## Triaging a test a change surfaced
 

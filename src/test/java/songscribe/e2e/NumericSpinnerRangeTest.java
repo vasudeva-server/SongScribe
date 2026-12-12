@@ -30,6 +30,7 @@ import javax.swing.SpinnerNumberModel;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -42,7 +43,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The range of each integer spinner a dialog shows: the tempo dialog's, on the song's tempo
- * and on a tempo change, and the font chooser's size. Typed text above the maximum warns on Tab and on
+ * and on a tempo change, and the font chooser's size. One spinner walks the whole behavior;
+ * every spinner checks the Enter. Typed text above the maximum warns on Tab and on
  * Enter, keeps focus in the field and never reaches the spinner's value; an arrow keeps the value
  * inside the range; a letter does not go in; a value inside the range, typed one key at a time
  * through a first digit below the minimum, commits; and one Enter on a value inside the range
@@ -60,15 +62,18 @@ class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
 
     private static final String EMPTY = "";
 
+    /** The spinner that the full walk covers; every spinner shares the one filter and the one range check. */
+    private static final Spinner WALKED_SPINNER = Spinner.SONG_TEMPO;
+
     enum Spinner {
         SONG_TEMPO,
         TEMPO_CHANGE,
         FONT_SIZE
     }
 
-    @ParameterizedTest(name = "{0}")
-    @EnumSource(Spinner.class)
-    void testATypedValueOutsideTheRangeWarnsAndNeverReachesTheSpinner(Spinner which) {
+    @Test
+    void testATypedValueOutsideTheRangeWarnsAndNeverReachesTheSpinner() {
+        var which = WALKED_SPINNER;
         var dialog = open(which);
         var spinner = robot.finder().findByName(dialog.target(), spinnerName(which), JSpinner.class, true);
         var field = textFieldOf(spinner);

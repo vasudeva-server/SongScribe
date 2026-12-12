@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
@@ -78,6 +79,11 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * <p>The lyrics of {@code source} are kept only when {@code targetType} can bear a syllable
      * ({@link ElementType#bearsSyllableText()}).
      *
+     * <p>Each attachment of {@code source} is kept, with its hand-placed offsets, when
+     * {@code targetType} can hold it ({@link ElementType#canHold}). The result holds none of the
+     * others, which {@link #attachmentsNotHeldBy} answers for {@code source}; a caller whose
+     * conversion can drop one reports it.
+     *
      * <p>A tied note converted to a type that can carry a tie keeps its tie. A tied note
      * converted to a type that cannot, such as a grace note, is not tied.
      *
@@ -114,6 +120,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
         // copy reports null until a line actually takes it.
 
         attachments.replaceWithCopiesOf(source.attachments);
+        source.attachmentsNotHeldBy(getType()).forEach(dropped -> attachments.remove(dropped.kind()));
 
         applySubtypeConversionFrom(source);
     }
@@ -225,6 +232,15 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      */
     public Collection<Attachment> getAttachments() {
         return attachments.view();
+    }
+
+    /**
+     * The result does not show later writes to this element.
+     */
+    public List<Attachment> attachmentsNotHeldBy(ElementType holder) {
+        return getAttachments().stream()
+            .filter(attachment -> !holder.canHold(attachment.kind()))
+            .toList();
     }
 
     /**

@@ -237,8 +237,4 @@ class MessagesPanelSelectionTest extends MessagesPanelE2ETest {
         assertThat(view.y <= line.y && line.getMaxY() <= view.getMaxY())
             .as(gesture + " scrolls the whole line into view").isTrue();
     }
-
-    private int elementCount() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(LINE).effectiveElementCount()));
-    }
 }

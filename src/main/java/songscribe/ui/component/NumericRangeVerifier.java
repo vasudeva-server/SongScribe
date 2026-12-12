@@ -71,7 +71,7 @@ final class NumericRangeVerifier extends InputVerifier {
         OptionDialogs.showWarningMessage(
             field,
             Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE,
-            LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, range.min(), range.max())
+            LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, range.bounds().min(), range.bounds().max())
         );
         return false;
     }

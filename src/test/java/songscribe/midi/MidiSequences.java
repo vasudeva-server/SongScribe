@@ -20,12 +20,17 @@
 
 package songscribe.midi;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import javax.sound.midi.InvalidMidiDataException;
 import javax.sound.midi.MetaMessage;
 import javax.sound.midi.Sequence;
 import javax.sound.midi.ShortMessage;
+
+import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.dom.Song;
@@ -35,15 +40,14 @@ import songscribe.ui.playback.MidiMetaMessageTypes;
 final class MidiSequences {
 
     private static final int PIANO = 0;
-    private static final int FULL_PERCENT = 100;
 
     /** Every written note sounds for its full length, at the written tempo, without repeats. */
     static final PlaybackSettings PLAIN_PLAYBACK = new PlaybackSettings(
-        PIANO, PlaybackTempo.PERCENT_100, FULL_PERCENT, false);
+        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, false);
 
     /** Every written note sounds for its full length, at the written tempo, with repeats taken. */
     static final PlaybackSettings REPEATED_PLAYBACK = new PlaybackSettings(
-        PIANO, PlaybackTempo.PERCENT_100, FULL_PERCENT, true);
+        PIANO, PlaybackTempo.PERCENT_100, PlaybackNoteDuration.PERCENT_100, true);
 
     private MidiSequences() {}
 
@@ -70,8 +74,8 @@ final class MidiSequences {
     private static final int BYTE_MASK = 0xFF;
     private static final int BITS_PER_BYTE = 8;
 
-    private static final double MICROSECONDS_PER_MINUTE = 60_000_000.0;
-    private static final double PERCENT_DIVISOR = 100.0;
+    private static final BigInteger MICROSECONDS_PER_MINUTE = BigInteger.valueOf(60_000_000L);
+    private static final BigInteger PERCENT = BigInteger.valueOf(100);
 
     /**
      * The MIDI tempo of playing at {@code speed} under {@code playbackTempo}, from the MIDI
@@ -79,9 +83,12 @@ final class MidiSequences {
      * percentage.
      */
     static int expectedMicrosecondsPerQuarter(QuarterNotesPerMinute speed, PlaybackTempo playbackTempo) {
-        var scaledSpeed = speed.value() * playbackTempo.percent() / PERCENT_DIVISOR;
+        var microseconds = MICROSECONDS_PER_MINUTE.multiply(speed.denominator()).multiply(PERCENT);
+        var quarterNotesTimesPercent = speed.numerator().multiply(BigInteger.valueOf(playbackTempo.percent()));
 
-        return (int) Math.round(MICROSECONDS_PER_MINUTE / scaledSpeed);
+        return new BigDecimal(microseconds)
+            .divide(new BigDecimal(quarterNotesTimesPercent), 0, RoundingMode.HALF_UP)
+            .intValueExact();
     }
 
     /**
@@ -93,7 +100,7 @@ final class MidiSequences {
         var speeds = new ArrayList<NoteSpeed>();
 
         for (var track : sequence.getTracks()) {
-            var microseconds = -1;
+            @Nullable Integer microseconds = null;
 
             for (var i = 0; i < track.size(); i++) {
                 var message = track.get(i).getMessage();
@@ -102,6 +109,10 @@ final class MidiSequences {
                     microseconds = microsecondsOf(meta);
                 } else if (message instanceof ShortMessage shortMessage
                         && shortMessage.getCommand() == ShortMessage.NOTE_ON && shortMessage.getData2() > 0) {
+                    if (microseconds == null) {
+                        throw new AssertionError("Note " + shortMessage.getData1() + " strikes before any tempo event");
+                    }
+
                     speeds.add(new NoteSpeed(shortMessage.getData1(), microseconds));
                 }
             }

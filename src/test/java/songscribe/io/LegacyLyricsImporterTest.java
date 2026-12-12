@@ -36,11 +36,11 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineRange;
 import songscribe.dom.LyricNotes;
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.SongLoad;
-import songscribe.dom.StrandedKeyChangeException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.notation;
@@ -148,7 +148,7 @@ class LegacyLyricsImporterTest extends UnitTest {
     }
 
     @Test
-    void testASyllableOnTheHostOfAPairedGraceNoteIsReportedAsDroppedOnItsLine() throws StrandedKeyChangeException {
+    void testASyllableOnTheHostOfAPairedGraceNoteIsReportedAsDroppedOnItsLine() throws RefusedSongException {
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song, line -> {
                 line.append(pairedGrace(null));
@@ -223,7 +223,7 @@ class LegacyLyricsImporterTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("danglingWordCases")
     void testAWordWithNoKeptNextSyllableEndsOnItsLastKeptSyllable(DanglingWordCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
             addLines(song, testCase.lines().toArray(LineBuilder[]::new));
 

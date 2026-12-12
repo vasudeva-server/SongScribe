@@ -33,6 +33,7 @@ import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.FermataAttachment;
+import songscribe.dom.Slide;
 import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
@@ -41,8 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Delete removes a selected decoration from the element that holds it, and Undo puts back one
- * equal to it. One row is an attachment and one an articulation, because the two are selected
- * through different targets; that each kind is removed and restored is unit-tested.
+ * equal to it. One row is an attachment, one an articulation and one a slide, because the three are
+ * selected through different targets; that each kind is removed and restored is unit-tested.
  */
 class DecorationDeleteUndoTest extends AttachmentDialogE2ETest {
 
@@ -74,7 +75,11 @@ class DecorationDeleteUndoTest extends AttachmentDialogE2ETest {
             new DeleteCase(
                 "articulation",
                 Articulation.class,
-                DecorationDeleteUndoTest::selectAnArticulationOfANewNote)
+                DecorationDeleteUndoTest::selectAnArticulationOfANewNote),
+            new DeleteCase(
+                "slide",
+                Slide.class,
+                DecorationDeleteUndoTest::selectTheFallOfANewNote)
         );
     }
 
@@ -110,11 +115,18 @@ class DecorationDeleteUndoTest extends AttachmentDialogE2ETest {
         return selectDecoration(articulationTarget(DECORATED_NOTE, ArticulationType.ACCENT));
     }
 
+    private HitTarget.Selectable selectTheFallOfANewNote() {
+        buildANoteWith(Actions.FALL_ACTION);
+
+        return selectDecoration(slideTarget(DECORATED_NOTE));
+    }
+
     /** The decoration that {@code target} names, or {@code null} when its element holds none. */
     private static @Nullable Object decorationOn(HitTarget.Selectable target) {
         return GuiActionRunner.execute(() -> switch (target) {
             case HitTarget.Attachment(var element, var kind) -> element.findAttachment(kind);
             case HitTarget.Articulation(var note, var type) -> note.findArticulation(type);
+            case HitTarget.Slide(var owner) -> owner.getSlide();
             default -> throw new AssertionError("not a decoration: " + target);
         });
     }

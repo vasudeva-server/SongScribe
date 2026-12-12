@@ -73,7 +73,7 @@ class TieLoadPassTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("tieCases")
     void testAPendingTieIsAddedOnlyWhileItHoldsAndEveryOtherIsReported(TieCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = loadCompactSong(
             song -> new PendingMarks(
                 List.of(), List.of(), List.of(), List.of(), List.of(),

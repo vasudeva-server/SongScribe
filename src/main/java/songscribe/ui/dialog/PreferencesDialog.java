@@ -67,11 +67,14 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.binding.Transform;
 import songscribe.checks.TestName;
+import songscribe.dom.BeatUnit;
+import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.QuarterNotesPerMinute;
 import songscribe.font.MusescoreIconFont;
 import songscribe.layout.PageModel;
 import songscribe.midi.MidiEventFactory;
 import songscribe.midi.MidiSequenceBuilder;
+import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackTempo;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -313,13 +316,6 @@ public class PreferencesDialog extends BaseDialog {
 
     private final class PlayTab extends Tab {
 
-        private static final int[] VALID_DURATION_STOPS = { 32, 49, 66, 83, 100 };
-        private static final @Nullable String[] DURATION_LABELS = {
-            Strings.get(Strings.LABEL_PREFS_STACCATO), null,
-            Strings.get(Strings.LABEL_PREFS_NORMAL), null,
-            Strings.get(Strings.LABEL_PREFS_LEGATO),
-        };
-
         private final JCheckBox playInsertingNoteCheck = new JCheckBox(
             Strings.get(Strings.LABEL_PREFS_PLAY_INSERTED_NOTE)
         );
@@ -327,7 +323,8 @@ public class PreferencesDialog extends BaseDialog {
             Strings.get(Strings.LABEL_PREFS_PLAY_SELECTED_NOTE)
         );
 
-        private final TickSlider durationSlider = new TickSlider(VALID_DURATION_STOPS, DURATION_LABELS);
+        private final TickSlider durationSlider = new TickSlider(
+            SliderStep.positions(PlaybackNoteDuration.class), SliderStep.labels(PlaybackNoteDuration.class));
         private final TickSlider volumeSlider = new TickSlider(
             SliderStep.positions(PlaybackVolume.class), SliderStep.labels(PlaybackVolume.class));
         private final TickSlider tempoSlider = new TickSlider(
@@ -361,12 +358,15 @@ public class PreferencesDialog extends BaseDialog {
             );
 
             bindings().bindBidirectional(
-                Prefs.intProperty(PrefsKey.PLAYBACK_NOTE_DURATION),
-                Controls.tick(durationSlider)
+                Prefs.choiceProperty(PrefsKey.PLAYBACK_NOTE_DURATION, PlaybackNoteDuration.class),
+                Controls.tick(durationSlider),
+                new Transform<>(
+                    PlaybackNoteDuration::ordinal,
+                    position -> SliderStep.atPosition(PlaybackNoteDuration.class, position))
             );
 
             bindings().bindBidirectional(
-                Prefs.choiceProperty(PrefsKey.TEMPO_CHANGE_PERCENT, PlaybackTempo.class),
+                Prefs.choiceProperty(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class),
                 Controls.tick(tempoSlider),
                 new Transform<>(PlaybackTempo::ordinal, position -> SliderStep.atPosition(PlaybackTempo.class, position))
             );
@@ -680,9 +680,9 @@ public class PreferencesDialog extends BaseDialog {
             private @Nullable MetaEventListener endListener = null;
 
             private static final int SCALE_VELOCITY = 70;
-            private static final double SCALE_QUARTER_NOTES_PER_MINUTE = 120;
+            private static final int SCALE_BEATS_PER_MINUTE = 120;
             private static final QuarterNotesPerMinute SCALE_TEMPO =
-                new QuarterNotesPerMinute(SCALE_QUARTER_NOTES_PER_MINUTE);
+                QuarterNotesPerMinute.of(new BeatsPerMinute(SCALE_BEATS_PER_MINUTE), BeatUnit.CROTCHET);
 
             static final int SINGLE_NOTE_PITCH = 61;
 

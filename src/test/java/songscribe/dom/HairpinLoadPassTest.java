@@ -77,7 +77,7 @@ class HairpinLoadPassTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("addedCases")
-    void testAPendingHairpinIsAddedWithItsKindAndBothOffsets(AddedCase testCase) throws StrandedKeyChangeException {
+    void testAPendingHairpinIsAddedWithItsKindAndBothOffsets(AddedCase testCase) throws RefusedSongException {
         var loaded = load(PITCH + " " + PITCH + " " + PITCH, line -> List.of(pending(testCase.kind(), line, SPAN)));
         var line = loaded.song().getLine(LINE);
 
@@ -98,7 +98,7 @@ class HairpinLoadPassTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("droppedCases")
     void testAPendingHairpinTheFactoryRefusesIsDroppedWithItsReason(DroppedCase testCase)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var loaded = load(testCase.notation(), line -> List.of(pending(Hairpin.Kind.CRESCENDO, line, SPAN)));
 
         assertThat(loaded.song().getLine(LINE).spanRegistry().findSpans(Hairpin.class)).isEmpty();
@@ -118,7 +118,7 @@ class HairpinLoadPassTest extends UnitTest {
     @ParameterizedTest(name = "{0} first")
     @MethodSource("oppositeKindOrders")
     void testOfTwoOverlappingPendingHairpinsOfOppositeKindsTheLaterIsDropped(Hairpin.Kind first)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var second = first.opposite();
 
         var loaded = load(FOUR_NOTES,
@@ -144,7 +144,7 @@ class HairpinLoadPassTest extends UnitTest {
      */
     private static SongLoad.LoadedSong<SongFactory.LoadBuild> load(
         String notation, Function<Line, List<PendingHairpin>> hairpinsOn
-    ) throws StrandedKeyChangeException {
+    ) throws RefusedSongException {
         return loadCompactSong(
             song -> new PendingMarks(
                 List.of(), List.of(), hairpinsOn.apply(song.getLine(LINE)), List.of(), List.of(), List.of()),

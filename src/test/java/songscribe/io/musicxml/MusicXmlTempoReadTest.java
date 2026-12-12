@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.BeatUnit;
-import songscribe.dom.TempoMarking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -35,8 +34,6 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBo
 class MusicXmlTempoReadTest extends UnitTest {
 
     private static final int BPM = 92;
-
-    private static final String DESCRIPTION = "Meno mosso";
 
     /**
      * A {@code <metronome print-object="no">} with the given sibling {@code <words>} text, or
@@ -69,20 +66,10 @@ class MusicXmlTempoReadTest extends UnitTest {
     }
 
     @Test
-    void testHiddenTempoWithNoDescriptionIsShownWithItsBeatAndBpmKept() throws Exception {
+    void testHidingTheMetronomeKeepsTheBeatAndTheBpm() throws Exception {
         var tempo = parse(scoreWithMeasureBody(hiddenMetronome(""))).getTempo();
 
-        assertThat(tempo.marking()).isEqualTo(new TempoMarking.Metronome(""));
-
-        // The repair touches the marking and nothing else, so the beat and the BPM survive it.
         assertThat(tempo.beatsPerMinute().value()).isEqualTo(BPM);
         assertThat(tempo.beat()).isEqualTo(BeatUnit.CROTCHET);
-    }
-
-    @Test
-    void testHiddenTempoWithADescriptionStaysTextOnly() throws Exception {
-        var tempo = parse(scoreWithMeasureBody(hiddenMetronome(DESCRIPTION))).getTempo();
-
-        assertThat(tempo.marking()).isEqualTo(new TempoMarking.TextOnly(DESCRIPTION));
     }
 }

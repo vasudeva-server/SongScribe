@@ -57,7 +57,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Ties** — `Tie`, `BezierBow`, `TieLoadPass`, `TieRule`, where a tie is drawn, or when a tie is kept or removed: [Ties](guides/subsystems/ties.md).
 - **The score view** — `ScoreView`, its panels, `ScoreComponent`, `LineComponent`, overlays, or a mouse listener on a score component: [The Score View](guides/subsystems/score-view.md).
 - **Selection** — `SelectionCoordinator`, `Selection`, drag selection, `SweepRange`, or hit regions: [Selection](guides/subsystems/selection.md) and [Selection concepts](guides/concepts/selection.md).
-- **Song tempo** — `Tempo`, `TempoMarking`, `SongTempoMark`, or a tempo change: [Song Tempo](guides/subsystems/song-tempo.md).
+- **Song tempo** — `Tempo`, `TempoMarking`, `TempoMap`, `MetronomeMarks`, or a tempo change or beat change: [Song Tempo](guides/subsystems/song-tempo.md).
 - **`JOptionPane`-based alerts, confirms, or input prompts**: [OptionDialogs](guides/conventions/option-dialogs.md).
 - **Complex dialogs** (`BaseDialog`, `StandardDialog`, tabs, validation/commit lifecycle), **or the controller behind one** (`DialogOps`, `DialogController`, any `*Controller` in `ui/dialog/`): [Dialogs](guides/conventions/dialogs.md). It states what a dialog may and may not touch, which is the rule a controller exists to keep, and that the controller rather than the dialog is what carries tests.
 - **User preferences** (`Prefs`, `PrefsKey`, `defaults.json`, `PrefsDidChangeNotification`): [Preferences](guides/conventions/prefs.md).

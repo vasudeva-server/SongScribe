@@ -54,8 +54,8 @@ class PrefsTest extends UnitTest {
     private static final String LETTER = PageModel.Size.LETTER.storedValue();
     private static final String A4 = PageModel.Size.A4.storedValue();
 
-    private static final int SHORTER_DURATION = 60;
-    private static final int LONGER_DURATION = 90;
+    private static final int FIRST_INSTRUMENT = 60;
+    private static final int SECOND_INSTRUMENT = 90;
 
     /**
      * A stored page size in a case no constant is spelled in, and deliberately not the
@@ -96,13 +96,13 @@ class PrefsTest extends UnitTest {
     @Test
     void testViewIsNotNotifiedWhenAnotherKeyChanges() {
         var pageSize = Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class);
-        Prefs.put(PrefsKey.PLAYBACK_NOTE_DURATION, SHORTER_DURATION);
+        Prefs.put(PrefsKey.INSTRUMENT, FIRST_INSTRUMENT);
 
         var notifications = new AtomicInteger();
         var observation = pageSize.observe(notifications::incrementAndGet);
 
         try {
-            Prefs.put(PrefsKey.PLAYBACK_NOTE_DURATION, LONGER_DURATION);
+            Prefs.put(PrefsKey.INSTRUMENT, SECOND_INSTRUMENT);
 
             assertThat(notifications).hasValue(0);
         } finally {
@@ -113,12 +113,12 @@ class PrefsTest extends UnitTest {
     @Test
     void testResetAllNotifiesEveryView() {
         var pageSize = Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class);
-        var noteDuration = Prefs.intProperty(PrefsKey.PLAYBACK_NOTE_DURATION);
+        var instrument = Prefs.intProperty(PrefsKey.INSTRUMENT);
 
         var pageSizeNotifications = new AtomicInteger();
-        var noteDurationNotifications = new AtomicInteger();
+        var instrumentNotifications = new AtomicInteger();
         var pageSizeObservation = pageSize.observe(pageSizeNotifications::incrementAndGet);
-        var noteDurationObservation = noteDuration.observe(noteDurationNotifications::incrementAndGet);
+        var instrumentObservation = instrument.observe(instrumentNotifications::incrementAndGet);
 
         try {
             // ALL names no individual key, so a view that only matched its own would
@@ -126,10 +126,10 @@ class PrefsTest extends UnitTest {
             Prefs.resetAll();
 
             assertThat(pageSizeNotifications).hasValue(1);
-            assertThat(noteDurationNotifications).hasValue(1);
+            assertThat(instrumentNotifications).hasValue(1);
         } finally {
             pageSizeObservation.cancel();
-            noteDurationObservation.cancel();
+            instrumentObservation.cancel();
         }
     }
 
@@ -216,10 +216,10 @@ class PrefsTest extends UnitTest {
         return Stream.of(
             new RoundTripCase(
                 "int view writes through to the store",
-                view(() -> Prefs.intProperty(PrefsKey.PLAYBACK_NOTE_DURATION)),
-                SHORTER_DURATION,
-                LONGER_DURATION,
-                () -> Prefs.getInt(PrefsKey.PLAYBACK_NOTE_DURATION)
+                view(() -> Prefs.intProperty(PrefsKey.INSTRUMENT)),
+                FIRST_INSTRUMENT,
+                SECOND_INSTRUMENT,
+                () -> Prefs.getInt(PrefsKey.INSTRUMENT)
             ),
             new RoundTripCase(
                 "boolean view writes through to the store",

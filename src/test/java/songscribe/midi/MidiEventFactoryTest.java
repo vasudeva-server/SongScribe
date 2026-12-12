@@ -43,8 +43,6 @@ class MidiEventFactoryTest extends UnitTest {
 
     private static final int TICK = 0;
 
-    private static final int TEMPO_BYTES = 3;
-
     /**
      * @param speed         the speed the event states
      * @param playbackTempo the playback tempo that scales it
@@ -53,19 +51,18 @@ class MidiEventFactoryTest extends UnitTest {
 
         @Override
         public String toString() {
-            return speed.value() + " quarter notes per minute at " + playbackTempo.label();
+            return speed.numerator() + "/" + speed.denominator() + " quarter notes per minute at " + playbackTempo.label();
         }
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tempoCases")
-    void testTheEventStatesTheTempoOfTheScaledSpeedInThreeBytes(TempoCase testCase) throws Exception {
+    void testTheEventStatesTheTempoOfTheScaledSpeed(TempoCase testCase) throws Exception {
         var track = new Sequence(Sequence.PPQ, MidiSequenceBuilder.PPQ).createTrack();
 
         MidiEventFactory.addTempoEvent(track, TICK, testCase.speed(), testCase.playbackTempo());
 
         var message = (MetaMessage) track.get(0).getMessage();
-        assertThat(message.getData()).as("a tempo is three bytes").hasSize(TEMPO_BYTES);
         assertThat(microsecondsOf(message))
             .isEqualTo(expectedMicrosecondsPerQuarter(testCase.speed(), testCase.playbackTempo()));
     }

@@ -80,13 +80,25 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
         throw unsupported("replay");
     }
 
-    abstract EditOutcome withModification(Runnable body);
+    abstract void withModification(Runnable body);
 
-    abstract EditOutcome withModification(String label, Runnable body);
+    abstract void withModification(String label, Runnable body);
 
-    abstract <T> @Nullable T withModificationResult(Supplier<T> body);
+    /**
+     * No modification bracket is open.
+     *
+     * @param label {@code null} keeps the name that is pending in
+     *     {@link songscribe.undo.UndoController}
+     */
+    abstract EditOutcome edit(@Nullable String label, Runnable body);
 
-    abstract <T> @Nullable T withModificationResult(String label, Supplier<T> body);
+    /**
+     * No modification bracket is open.
+     *
+     * @param label {@code null} keeps the name that is pending in
+     *     {@link songscribe.undo.UndoController}
+     */
+    abstract <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body);
 
     abstract void whenAccepted(Runnable followUp);
 

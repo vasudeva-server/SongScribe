@@ -27,8 +27,8 @@ import java.net.URISyntaxException;
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
-import songscribe.dom.StrandedKeyChangeException;
 import songscribe.io.SongLoadResult;
 import songscribe.io.SongLoader;
 import songscribe.io.musicxml.MusicXmlReader;
@@ -86,7 +86,7 @@ public final class Fixtures {
         if (file.getName().endsWith(MUSICXML_EXTENSION)) {
             try {
                 return MusicXmlReader.read(file);
-            } catch (IOException | SAXException | StrandedKeyChangeException e) {
+            } catch (IOException | SAXException | RefusedSongException e) {
                 throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);
             }
         }

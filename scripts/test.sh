@@ -29,7 +29,7 @@
 # above because there is no one class to check it against. Name the classes.
 #
 # There is deliberately no form that runs both suites. e2e tests drive a real GUI,
-# are slow, and need explicit approval before they run, so nothing reaches them by
+# are slow, and take over the mouse and keyboard, so nothing reaches them by
 # default — `e2e` has to be typed. Run the two in sequence when you want both.
 
 set -euo pipefail

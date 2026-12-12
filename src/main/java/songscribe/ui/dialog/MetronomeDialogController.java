@@ -21,7 +21,6 @@ package songscribe.ui.dialog;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.TempoMap;
@@ -32,9 +31,9 @@ import songscribe.util.Copyable;
  * The controllers of the marks that carry a beat: a tempo change and a beat change. Both write
  * a {@link MetronomeAttachment} on the element.
  *
- * <p>The controller refuses a mark that takes the speed out of range, a mark that is redundant, and
- * a mark that makes another mark redundant, each judged over {@link TempoMap#withMark} for the
- * target's location. The dialog stays open on a refused choice.
+ * <p>The controller refuses, in this order, a mark that takes the speed out of range, a mark that is
+ * redundant, and a mark that makes another mark redundant. The user sees only the first reason that
+ * applies, and the dialog stays open.
  *
  * @param <T> the mark's value type
  */
@@ -50,9 +49,6 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
         return AttachmentKind.METRONOME;
     }
 
-    /**
-     * @return the mark that carries {@code values}
-     */
     protected abstract MetronomeAttachment markOf(T values);
 
     /**
@@ -71,13 +67,13 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
             return refusal(Strings.ALERT_TITLE_SPEED_OUT_OF_RANGE, Strings.ERROR_BEAT_CHANGE_OUT_OF_RANGE);
         }
 
-        var redundantMarks = tempoMap.redundantMarks();
+        var redundantLocations = tempoMap.redundantMarks().stream().map(TempoMap.PlacedMark::location).toList();
 
-        if (redundantMarks.contains(location)) {
+        if (redundantLocations.contains(location)) {
             return refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, redundantMessageKey());
         }
 
-        if (!redundantMarks.isEmpty()) {
+        if (!redundantLocations.isEmpty()) {
             return refusal(Strings.ALERT_TITLE_REDUNDANT_MARK, Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT);
         }
 
@@ -89,7 +85,7 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
     }
 
     @Override
-    protected final EditOutcome commit(T values) {
+    protected final AfterCommit commit(T values) {
         var element = element();
 
         return modifyTarget(commitOp(), () -> element.putAttachment(markOf(values)));

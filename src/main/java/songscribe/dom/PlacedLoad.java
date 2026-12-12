@@ -32,25 +32,38 @@ import java.util.function.Function;
 record PlacedLoad(Song song) {
 
     /**
-     * The word gaps are filled first and unreported, because a file stores no lyric on a note
-     * inside a word, and every repair after them reads a word by its carriers. The grace-note
-     * glissando stage runs next, before the terminal stage can add a barline
-     * after the last line's last element, because the grace-note repairs after it read the host
-     * of every paired grace note. The terminal stage runs after the placements, so a span on a final barline it removes, or
-     * on a last element it replaces, is judged by the span sweep and reported. The lyric repairs
-     * come next: the ending of the chains at a repeat, the ending of a word and the stopping of a
-     * melisma at the song's end, the shortening of a melisma that stops on a paired grace note, and
-     * last the grace-host melisma repair. The chain repairs come first because each can stop a
-     * melisma on a paired grace note, which the shortening then moves to the lyric before it. The
-     * grace-host repair is last because it moves a host's syllable only onto an empty grace note,
-     * and because it gives a word-final syllable on a paired grace note its melisma over the host,
-     * which an ended word can need. The breath-mark
-     * stage precedes the leading-bar stage, because a breath mark that stands first is removed and
-     * can leave a barline first. The redundant-mark removal follows every stage that removes an
-     * element, because a removed element can hold a mark. The final accidental stamp is last,
-     * because every removal changes what the chain walk reads.
+     * The order has these reasons:
+     * <ul>
+     *   <li>The attachments that an element cannot hold are removed first, because a stage that
+     *       removes or replaces an element takes its attachments with it and does not report
+     *       them.</li>
+     *   <li>The word gaps are filled next and unreported, because a file stores no lyric on a note
+     *       inside a word, and every repair after them reads a word by its carriers.</li>
+     *   <li>The grace-note glissando stage precedes the terminal stage, which can add a barline
+     *       after the last line's last element, because the grace-note repairs after it read the
+     *       host of every paired grace note.</li>
+     *   <li>The terminal stage runs after the placements, so a span on a final barline it removes,
+     *       or on a last element it replaces, is judged by the span sweep and reported.</li>
+     *   <li>The chain repairs, which end the chains at a repeat and the words and melismas at the
+     *       song's end, precede the shortening of a melisma that stops on a paired grace note,
+     *       because each can stop a melisma on a paired grace note, which the shortening then moves
+     *       to the lyric before it.</li>
+     *   <li>The grace-host melisma repair is the last lyric repair, because it moves a host's
+     *       syllable only onto an empty grace note, and because it gives a word-final syllable on a
+     *       paired grace note its melisma over the host, which an ended word can need.</li>
+     *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
+     *       first is removed and can leave a barline first.</li>
+     *   <li>The metronome marks are settled after every stage that removes an element, because a
+     *       removed element can hold a mark, and its removal can leave a mark on the song's first
+     *       element. The speeds are judged there and not before, because a mark that a repair
+     *       removes is no reason to refuse the file.</li>
+     *   <li>The final accidental stamp is last, because every removal changes what the chain walk
+     *       reads.</li>
+     * </ul>
      */
-    void repair() {
+    void repair() throws SpeedOutOfRangeException {
+        AttachmentLoadPass.run(song);
+
         var lines = song.getLines();
         lines.forEach(Line::fillWordGaps);
 
@@ -71,7 +84,13 @@ record PlacedLoad(Song song) {
 
         BreathMarkLoadPass.run(song);
         LeadingBarLoadPass.run(song);
-        RedundantMarks.removeAll(song);
+
+        var outOfRange = MetronomeMarks.settle(song);
+
+        if (outOfRange != null) {
+            throw new SpeedOutOfRangeException(outOfRange);
+        }
+
         song.stampAccidentalsAfterParsing();
     }
 

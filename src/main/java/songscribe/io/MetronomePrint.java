@@ -19,8 +19,6 @@
  */
 package songscribe.io;
 
-import org.slf4j.Logger;
-
 import songscribe.dom.TempoMarking;
 
 /**
@@ -38,21 +36,24 @@ public enum MetronomePrint {
      * <p>The description is stripped, so text of whitespace alone counts as no text at all.
      *
      * @param description the description the file states, {@code ""} when it states none
-     * @param log         receives one warning when the pair is repaired
      * @return a {@link TempoMarking.TextOnly} when this is {@link #HIDDEN} and the description has
-     *         text; otherwise a {@link TempoMarking.Metronome}
+     *         text; otherwise a {@link TempoMarking.Metronome}. It is marked repaired when this is
+     *         {@link #HIDDEN} and the description has no text.
      */
-    public TempoMarking marking(String description, Logger log) {
+    public PrintedMarking marking(String description) {
         var text = description.strip();
 
         if (this == HIDDEN && !text.isEmpty()) {
-            return new TempoMarking.TextOnly(text);
+            return new PrintedMarking(new TempoMarking.TextOnly(text), false);
         }
 
-        if (this == HIDDEN) {
-            log.warn("Showing a hidden metronome that carries no description");
-        }
-
-        return new TempoMarking.Metronome(text);
+        return new PrintedMarking(new TempoMarking.Metronome(text), this == HIDDEN);
     }
+
+    /**
+     * @param marking  what the file's description and print flag state
+     * @param repaired whether the file hid the metronome and gave no description, so that
+     *                 {@code marking} shows it
+     */
+    public record PrintedMarking(TempoMarking marking, boolean repaired) {}
 }

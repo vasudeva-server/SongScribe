@@ -26,7 +26,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
-
 import songscribe.dom.SongFactory.LineBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,7 +52,7 @@ class BreathMarkLoadPassTest extends UnitTest {
     @ParameterizedTest(name = "line {0}")
     @ValueSource(ints = {0, 1, 2})
     void testEveryBreathMarkNotFollowingADurationElementIsRemovedAndItsLineReportedOnce(int lineIndex)
-        throws StrandedKeyChangeException {
+        throws RefusedSongException {
         var builders = new LineBuilder[lineIndex + 1];
 
         for (var i = 0; i < lineIndex; i++) {
@@ -86,7 +85,7 @@ class BreathMarkLoadPassTest extends UnitTest {
     }
 
     @Test
-    void testEachLineThatLosesABreathMarkIsReportedOnceInLineOrder() throws StrandedKeyChangeException {
+    void testEachLineThatLosesABreathMarkIsReportedOnceInLineOrder() throws RefusedSongException {
         LineBuilder losesTwo = line -> {
             line.append(breathMark());       // leads the line — removed
             line.append(crotchet());

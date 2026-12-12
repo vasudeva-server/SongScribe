@@ -24,19 +24,22 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
-import songscribe.dom.ElementChange;
-import songscribe.dom.Line;
 import songscribe.dom.Dottable;
+import songscribe.dom.ElementChange;
+import songscribe.dom.ElementType;
+import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.RecordedChange;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
+import songscribe.dom.StartingMark;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.FitRefusals;
+import songscribe.ui.component.StartingMarkPrompt;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.undo.OpNames;
 
@@ -154,7 +157,17 @@ final class PreviewElementInserter {
                 return;
             }
 
-            song.withModification(opLabel, () -> modifyExistingElement(lc, insertionIndex, replacement, line));
+            var startingMarkStep = StartingMarkPrompt.ask(
+                startingMarkAfterReplacement(line, insertionIndex, replacement));
+
+            if (startingMarkStep == null) {
+                return;
+            }
+
+            song.withModification(opLabel, () -> {
+                modifyExistingElement(lc, insertionIndex, replacement, line);
+                startingMarkStep.run();
+            });
             return;
         }
 
@@ -312,6 +325,25 @@ final class PreviewElementInserter {
     }
 
     /**
+     * A grace note means nothing without a pitched host.
+     */
+    private static boolean takesGraceNoteAlong(Line line, int index, ElementType incoming) {
+        return line.isPairedGraceNoteTarget(index) && !incoming.isPitchedNote();
+    }
+
+    /**
+     * @return {@code null} when the replacement leaves no mark on the song's first element
+     */
+    private static @Nullable StartingMark startingMarkAfterReplacement(
+        Line line, int index, StaffElement replacement) {
+
+        var begin = takesGraceNoteAlong(line, index, replacement.getType()) ? index - 1 : index;
+
+        return StartingMark.ofEdit(ProjectedEdit.replacing(
+            line, new StaffElementRun.ElementRange(begin, index), List.of(replacement)));
+    }
+
+    /**
      * A breath mark following a non-duration replacement is deleted through {@code deleteRange},
      * so the deletion's glissando and syllable repairs apply to it.
      *
@@ -326,6 +358,9 @@ final class PreviewElementInserter {
         }
 
         var previewType = replacement.getType();
+
+        RecordedChange.attachmentsNotHeld(line, line.getElement(elementIndex), previewType)
+            .forEach(line.getSong()::report);
 
         // line.replace removes, and reports, each span the replacement invalidates, by that
         // span's own outcomeFor; it also marks the song modified.
@@ -346,8 +381,7 @@ final class PreviewElementInserter {
         // glissando to the replaced host), and the replacement is not a pitched note, remove the
         // grace note. For pitched note replacements the glissando reattaches automatically since
         // a replacement preserves the element index.
-        if (line.isPairedGraceNoteTarget(elementIndex)
-                && !previewType.isPitchedNote()) {
+        if (takesGraceNoteAlong(line, elementIndex, previewType)) {
             line.deleteRange(line.effectiveRange(StaffElementRun.ElementRange.single(elementIndex - 1)));
             elementIndex--;
         }

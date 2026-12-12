@@ -70,7 +70,7 @@ class TempoSection extends JPanel {
 
     private final JComboBox<BeatUnit> tempoTypeCombo;
     private final NumericSpinner tempoSpinner = new NumericSpinner(
-        new NumericRange(BeatsPerMinute.MIN, BeatsPerMinute.MAX, NumericRange.Blank.REJECTED),
+        new NumericRange.Bounds(BeatsPerMinute.MIN, BeatsPerMinute.MAX),
         Tempo.DEFAULT.beatsPerMinute().value()
     );
     private final OtherValueComboBox tempoDescriptionCombo;

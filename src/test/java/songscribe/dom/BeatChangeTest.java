@@ -28,7 +28,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 
 /**
  * {@link BeatChange#applyTo}: after "{@code duration} = {@code beat}", the length that
@@ -36,12 +35,10 @@ import static org.assertj.core.api.Assertions.within;
  */
 class BeatChangeTest extends UnitTest {
 
-    private static final double ARITHMETIC_TOLERANCE = 1e-9;
-
     private static final int DOTTED_CROTCHET_BPM = 80;
 
     /** A dotted crotchet lasts as long as a crotchet at the speed the old crotchet beat gave it. */
-    private static final double EXPECTED_QUARTER_NOTES_PER_MINUTE = DOTTED_CROTCHET_BPM;
+    private static final int EXPECTED_QUARTER_NOTES_PER_MINUTE = DOTTED_CROTCHET_BPM;
 
     private static final QuarterNotesPerMinute SPEED_BEFORE = Tempo.DEFAULT.quarterNotesPerMinute();
 
@@ -56,12 +53,10 @@ class BeatChangeTest extends UnitTest {
     void testTheOldDurationLastsAsLongAsTheNewBeat(BeatChange beatChange) {
         var speedAfter = beatChange.applyTo(SPEED_BEFORE);
 
-        // Time is ticks / speed: the same time for the old duration at the old speed and the new
-        // beat at the new speed.
-        var secondsOfOldDuration = beatChange.duration().ticks() / SPEED_BEFORE.value();
-        var secondsOfNewBeat = beatChange.beat().ticks() / speedAfter.value();
-
-        assertThat(secondsOfNewBeat).isCloseTo(secondsOfOldDuration, within(ARITHMETIC_TOLERANCE));
+        // Time is ticks / speed: the old duration at the old speed lasts as long as the new beat at
+        // the new speed, so scaling the new speed by duration / beat gives the old speed back.
+        assertThat(speedAfter.scaledBy(beatChange.duration().ticks(), beatChange.beat().ticks()))
+            .isEqualTo(SPEED_BEFORE);
     }
 
     @Test
@@ -72,6 +67,7 @@ class BeatChangeTest extends UnitTest {
         var after = new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET)
             .applyTo(dottedCrotchetAtEighty.quarterNotesPerMinute());
 
-        assertThat(after.value()).isCloseTo(EXPECTED_QUARTER_NOTES_PER_MINUTE, within(ARITHMETIC_TOLERANCE));
+        assertThat(after).isEqualTo(QuarterNotesPerMinute.of(
+            new BeatsPerMinute(EXPECTED_QUARTER_NOTES_PER_MINUTE), BeatUnit.CROTCHET));
     }
 }
