@@ -31,12 +31,19 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
+import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.dom.TempoSongs.NO_MARK;
 import static songscribe.dom.TempoSongs.beatChange;
 import static songscribe.dom.TempoSongs.lines;
+import static songscribe.dom.TempoSongs.marked;
 import static songscribe.dom.TempoSongs.marks;
 import static songscribe.dom.TempoSongs.songOf;
+import static songscribe.dom.TempoSongs.songOfElements;
 import static songscribe.dom.TempoSongs.tempo;
+import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
  * {@link TempoMap}'s contract: what each element's mark makes of the beat and the speed in force,
@@ -50,6 +57,10 @@ class TempoMapTest extends UnitTest {
     private static final int HALF_SPEED_BPM = 60;
     private static final int SOME_SLOWER_BPM = 100;
     private static final int DOUBLE_SPEED_BPM = 240;
+    private static final int SONG_BPM = 120;
+    private static final int THREE_AGAINST_TWO_BPM = 80;
+    private static final int SLOWER_REPEAT_BPM = 90;
+    private static final String OTHER_DESCRIPTION = "Allegro";
 
     private static final Tempo SONG_TEMPO = Tempo.DEFAULT;
 
@@ -203,5 +214,201 @@ class TempoMapTest extends UnitTest {
                 lines(marks(NO_MARK, fourTimesFaster), marks(fourTimesFaster, fourTimesFaster)),
                 new ElementLocation(1, 0))
         );
+    }
+
+    /**
+     * @param description the case, as the test's display name
+     * @param lines       the elements of each line, in song order, with their marks
+     * @param expected    where the redundant marks are, in song order
+     */
+    private record RedundantCase(
+        String description, List<List<StaffElement>> lines, List<ElementLocation> expected
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("redundantCases")
+    void testAMarkIsRedundantWhenItLeavesTheBeatAndTheSpeedAsTheyWereUnlessItRestatesATempoForARepeat(
+        RedundantCase testCase
+    ) {
+        var tempoMap = TempoMap.of(songOfElements(SONG_TEMPO, testCase.lines()));
+
+        assertThat(tempoMap.redundantMarks()).containsExactlyElementsOf(testCase.expected());
+    }
+
+    private static StaffElement noteWith(@Nullable Attachment mark) {
+        return marked(crotchet(), mark);
+    }
+
+    private static Attachment songTempoRestated() {
+        return tempoChange(SONG_TEMPO.beat(), SONG_BPM);
+    }
+
+    private static Attachment songTempoWithOtherDescription() {
+        return new TempoChangeAttachment(
+            new Tempo(SONG_TEMPO.beat(), SONG_TEMPO.beatsPerMinute(), new TempoMarking.Metronome(OTHER_DESCRIPTION)));
+    }
+
+    private static Attachment threeAgainstTwo() {
+        return beatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET);
+    }
+
+    private static Attachment noEffect() {
+        return beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET);
+    }
+
+    private static Attachment slowerRepeatTempo() {
+        return tempoChange(SONG_TEMPO.beat(), SLOWER_REPEAT_BPM);
+    }
+
+    static Stream<RedundantCase> redundantCases() {
+        var none = List.<ElementLocation>of();
+
+        return Stream.of(
+            new RedundantCase("a tempo change that repeats the song's tempo",
+                List.of(List.of(noteWith(songTempoRestated()))), List.of(new ElementLocation(0, 0))),
+
+            new RedundantCase("a tempo change that repeats the song's tempo with another description",
+                List.of(List.of(noteWith(songTempoWithOtherDescription()))), List.of(new ElementLocation(0, 0))),
+
+            new RedundantCase("a tempo change that repeats the result of a beat change",
+                List.of(List.of(noteWith(threeAgainstTwo()), noteWith(tempoChange(BeatUnit.CROTCHET, THREE_AGAINST_TWO_BPM)))),
+                List.of(new ElementLocation(0, 1))),
+
+            new RedundantCase("a beat change with no effect",
+                List.of(List.of(noteWith(noEffect()))), List.of(new ElementLocation(0, 0))),
+
+            new RedundantCase("a tempo change that returns to the song's tempo after a beat change",
+                List.of(List.of(noteWith(threeAgainstTwo()), noteWith(songTempoRestated()))), none),
+
+            new RedundantCase("each of two equal beat changes that change the speed",
+                List.of(List.of(noteWith(threeAgainstTwo()), noteWith(threeAgainstTwo()))), none),
+
+            new RedundantCase("a restatement at the start of a repeated section that ends at another tempo",
+                List.of(repeatedSection(noteWith(songTempoRestated()), noteWith(slowerRepeatTempo()))), none),
+
+            new RedundantCase("a restatement in a section that crosses a line break",
+                List.of(
+                    List.of(crotchet(), repeatLeft()),
+                    List.of(noteWith(songTempoRestated()), noteWith(slowerRepeatTempo()), repeatRight())),
+                none),
+
+            new RedundantCase("a restatement in a section whose tempo changes later, past a barline",
+                List.of(List.of(
+                    crotchet(), repeatLeft(), noteWith(songTempoRestated()), crotchet(), singleBarline(),
+                    noteWith(slowerRepeatTempo()), repeatRight())),
+                none),
+
+            new RedundantCase("a restatement in a section that ends at its first tempo",
+                List.of(repeatedSection(noteWith(songTempoRestated()), crotchet())),
+                List.of(new ElementLocation(0, 2))),
+
+            new RedundantCase("a tempo change after the first note of a section",
+                List.of(List.of(
+                    crotchet(), repeatLeft(), crotchet(), noteWith(songTempoRestated()),
+                    noteWith(slowerRepeatTempo()), repeatRight())),
+                List.of(new ElementLocation(0, 3))),
+
+            new RedundantCase("a restatement in a section with no closing repeat",
+                List.of(List.of(crotchet(), repeatLeft(), noteWith(songTempoRestated()),
+                    noteWith(slowerRepeatTempo()))),
+                List.of(new ElementLocation(0, 2))),
+
+            new RedundantCase("a restatement in a section that starts at the start of the song",
+                List.of(List.of(repeatLeft(), noteWith(songTempoRestated()), noteWith(slowerRepeatTempo()),
+                    repeatRight())),
+                List.of(new ElementLocation(0, 1))),
+
+            new RedundantCase("a beat change with no effect in a repeated section is not a restatement",
+                List.of(repeatedSection(noteWith(noEffect()), noteWith(slowerRepeatTempo()))),
+                List.of(new ElementLocation(0, 2)))
+        );
+    }
+
+    /**
+     * A note, a left repeat, {@code first}, {@code last} and a right repeat.
+     */
+    private static List<StaffElement> repeatedSection(StaffElement first, StaffElement last) {
+        return List.of(crotchet(), repeatLeft(), first, last, repeatRight());
+    }
+
+    /**
+     * @param description the case, as the test's display name
+     * @param lines       the marks of each element of each line, in song order
+     * @param location    the element that takes the mark
+     * @param mark        the mark
+     */
+    private record WithMarkCase(
+        String description, List<List<@Nullable Attachment>> lines, ElementLocation location, MetronomeAttachment mark
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("withMarkCases")
+    void testAMapWithAMarkAnswersAsAMapOfASongThatHoldsItAndLeavesTheSongAlone(WithMarkCase testCase) {
+        var song = songOf(SONG_TEMPO, testCase.lines());
+        var twin = songOf(SONG_TEMPO, testCase.lines());
+        var marksBefore = marksOf(song);
+
+        twin.elementAt(testCase.location()).putAttachment(testCase.mark());
+
+        var withMark = TempoMap.withMark(song, testCase.location(), testCase.mark());
+
+        assertThat(answersOf(twin, withMark)).isEqualTo(answersOf(twin, TempoMap.of(twin)));
+        assertThat(marksOf(song)).isEqualTo(marksBefore);
+    }
+
+    static Stream<WithMarkCase> withMarkCases() {
+        var first = new ElementLocation(0, 0);
+        var slower = new TempoChangeAttachment(tempo(BeatUnit.CROTCHET, SOME_SLOWER_BPM));
+        var toMinim = new BeatChangeAttachment(new BeatChange(BeatUnit.CROTCHET, BeatUnit.MINIM));
+        var restated = new TempoChangeAttachment(SONG_TEMPO);
+
+        return Stream.of(
+            new WithMarkCase("a tempo change on an unmarked element",
+                lines(marks(NO_MARK, NO_MARK), marks(NO_MARK)), new ElementLocation(0, 1), slower),
+            new WithMarkCase("a beat change that replaces a tempo change",
+                lines(marks(tempoChange(BeatUnit.QUAVER, DOUBLE_SPEED_BPM), NO_MARK)), first, toMinim),
+            new WithMarkCase("a mark that is itself redundant",
+                lines(marks(NO_MARK, NO_MARK)), first, restated),
+            new WithMarkCase("a mark that makes a later mark redundant",
+                lines(marks(NO_MARK), marks(tempoChange(BeatUnit.CROTCHET, SOME_SLOWER_BPM))), first, slower),
+            new WithMarkCase("a beat change before another beat change",
+                lines(marks(NO_MARK, beatChange(BeatUnit.CROTCHET, BeatUnit.SEMI_BREVE))), first, toMinim)
+        );
+    }
+
+    private static List<@Nullable Attachment> marksOf(Song song) {
+        var found = new ArrayList<@Nullable Attachment>();
+
+        for (var line : song.getLines()) {
+            for (var element : line.getElements()) {
+                found.add(element.findAttachment(AttachmentKind.METRONOME));
+            }
+        }
+
+        return found;
+    }
+
+    /** Every answer {@code tempoMap} gives for {@code song}, in a form that compares by value. */
+    private static List<@Nullable Object> answersOf(Song song, TempoMap tempoMap) {
+        var answers = new ArrayList<@Nullable Object>();
+        var lines = song.getLines();
+
+        for (var i = 0; i < lines.size(); i++) {
+            for (var j = 0; j < lines.get(i).getElements().size(); j++) {
+                var location = new ElementLocation(i, j);
+
+                answers.add(List.of(
+                    tempoMap.beatAt(location),
+                    tempoMap.quarterNotesPerMinuteAt(location),
+                    tempoMap.quarterNotesPerMinuteBefore(location),
+                    tempoMap.isBarrier(location),
+                    tempoMap.speedChangesAt(location)));
+            }
+        }
+
+        answers.add(tempoMap.redundantMarks());
+        answers.add(tempoMap.firstOutOfRange());
+
+        return answers;
     }
 }

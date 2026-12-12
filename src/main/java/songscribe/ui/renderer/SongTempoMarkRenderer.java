@@ -25,8 +25,9 @@ import java.awt.Graphics2D;
 
 /**
  * Draws the song's tempo at the right edge of the first line's staff header. The mark is inert:
- * it has no {@code HitTarget} and can never be selected, hovered or played back, so it always
- * paints in {@link RenderingUtils#ELEMENT_COLOR}. It draws through the same
+ * its hit target is {@code HitTarget.SongTempo}, and a double-click on it opens the tempo dialog,
+ * but it can never be selected, hovered or played back, so it always paints in
+ * {@link RenderingUtils#ELEMENT_COLOR}. It draws through the same
  * {@link MetronomeRenderer#drawContent} core as every per-note tempo change.
  */
 public final class SongTempoMarkRenderer {

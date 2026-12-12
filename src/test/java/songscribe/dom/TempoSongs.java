@@ -76,19 +76,35 @@ final class TempoSongs {
             var elements = new ArrayList<StaffElement>();
 
             for (var mark : marks) {
-                var element = crotchet();
-
-                if (mark != null) {
-                    element.putAttachment(mark);
-                }
-
-                elements.add(element);
+                elements.add(marked(crotchet(), mark));
             }
 
             elementLines.add(elements);
         }
 
-        var song = songOfLines(elementLines);
+        return songOfElements(songTempo, elementLines);
+    }
+
+    /**
+     * @param element the element to mark
+     * @param mark    the attachment it carries, or {@link #NO_MARK}
+     * @return {@code element}
+     */
+    static StaffElement marked(StaffElement element, @Nullable Attachment mark) {
+        if (mark != null) {
+            element.putAttachment(mark);
+        }
+
+        return element;
+    }
+
+    /**
+     * @param songTempo the song's own tempo
+     * @param lines     the elements of each line, in song order, with the marks they carry
+     * @return a song of exactly those elements
+     */
+    static Song songOfElements(Tempo songTempo, List<? extends List<? extends StaffElement>> lines) {
+        var song = songOfLines(lines);
 
         song.withoutMutationTracking(() -> song.setTempo(songTempo));
 

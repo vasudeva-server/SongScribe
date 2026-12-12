@@ -168,13 +168,13 @@
         <direction-type>
           <metronome>
             <beat-unit>quarter</beat-unit>
-            <per-minute>120</per-minute>
+            <per-minute>100</per-minute>
           </metronome>
         </direction-type>
         <direction-type>
           <words>Moderate</words>
         </direction-type>
-        <sound tempo="120"/>
+        <sound tempo="100"/>
       </direction>
       <note>
         <pitch>

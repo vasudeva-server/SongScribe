@@ -17,6 +17,7 @@ and from step 7b `EditOutcome.java`, `EditSession.java` and `MutationReplayer.ja
 `midi/MidiEventFactoryTest.java` (helpers added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java` (trimmed),
 `io/musicxml/MusicXmlTempoReadTest.java`, `e2e/SpeedRangeTest.java`,
 `e2e/MetronomeCommandsTest.java`, `e2e/SongTempoDialogTest.java`, `e2e/RepeatMergeKeepsTempoChangeTest.java`, `e2e/NumericSpinnerRangeTest.java`, `e2e/PreferencesDialogTest.java`.
+From the redundant-mark work, production in `src/main/java/songscribe/dom/`: `RedundantMarks.java` and `RedundantMarkRule.java`; in `src/main/java/songscribe/ui/dialog/`: `MetronomeDialogController.java`. Its test files are those that [the plan](../tempo-reconciliation.md) lists in Phase 4.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -108,10 +109,18 @@ The user decided these at step 7b. They bind where an earlier findings document 
    and a grace note or a barline can hold a metronome mark. A refused edit is reversed and leaves
    nothing; `Song.withModification` answers `EditOutcome`, `Song.whenAccepted` takes the changes an
    edit makes outside the song, and `ScoreViewController.editWasRefused` shows the one alert, with
-   the user's text. `BeatChangeController.validate` keeps its own text for its own result.
+   the user's text. `MetronomeDialogController.validate` refuses an out-of-range beat change with its own title and text.
    `MutationReplayer` and `FontTarget` moved from `undo` to `dom`. `EditModeManager.elementWasModified`
    dropped the marks of a repeat barline it merged; it keeps them now. `EditRefusalTest` and
    `e2e/SpeedRangeTest` pass.
+4. A tempo change or beat change is redundant when the beat and the speed in force at its element
+   equal those in force before it, unless it is a repeat restatement: a tempo change at the start of
+   a repeated section that repeats the tempo before it, in a section whose tempo at the closing
+   repeat is different. The user writes a restatement; the song never adds one. An edit that makes a
+   mark redundant is accepted, and `RedundantMarkRule` removes and reports the mark in the same
+   edit; a load removes and reports it likewise. The tempo dialog and the Beat Change dialog refuse a
+   mark that is redundant or that makes another mark redundant. See
+   [tempo-reconciliation.md](../tempo-reconciliation.md).
 
 After a fix in a later step, run only the classes that cover it, never a whole suite, as the user
 decided. Any e2e run needs the user's approval. Say "eighth note" and "quarter note" to the user,

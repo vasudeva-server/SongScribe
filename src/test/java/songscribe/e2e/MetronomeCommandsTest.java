@@ -20,8 +20,10 @@
 
 package songscribe.e2e;
 
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import org.assertj.swing.fixture.DialogFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -29,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.ui.action.Actions;
+import songscribe.ui.dialog.TempoDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -42,19 +45,32 @@ class MetronomeCommandsTest extends AttachmentDialogE2ETest {
 
     private static final int FIRST_NOTE = 0;
 
+    /**
+     * The Tempo Change dialog opens on the song's tempo, which it refuses to add as a change, so a
+     * tempo change is added after the speed moves. The Beat Change dialog opens on a change.
+     */
     static Stream<Arguments> addedAndOther() {
-        return Stream.of(arguments(TEMPO_CHANGE, BEAT_CHANGE), arguments(BEAT_CHANGE, TEMPO_CHANGE));
+        Consumer<DialogFixture> speedUp = dialog -> dialog.spinner(TempoDialog.TEMPO_SPINNER).increment();
+        Consumer<DialogFixture> asOpened = dialog -> {};
+
+        return Stream.of(
+            arguments(TEMPO_CHANGE, BEAT_CHANGE, speedUp),
+            arguments(BEAT_CHANGE, TEMPO_CHANGE, asOpened));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("addedAndOther")
-    void testAddingOneMarkDisablesTheOthersCommandAtOnceAndUndoEnablesIt(DialogCase added, DialogCase other) {
+    void testAddingOneMarkDisablesTheOthersCommandAtOnceAndUndoEnablesIt(
+        DialogCase added, DialogCase other, Consumer<DialogFixture> changeTheOpenedValue
+    ) {
         buildThreeNotes();
         selectNote(LINE, BARE_NOTE);
         assertThat(isEnabled(added.action().get())).as("a bare note enables " + added).isTrue();
         assertThat(isEnabled(other.action().get())).as("a bare note enables " + other).isTrue();
 
-        pressButton(openDialog(added, BARE_NOTE), Strings.get(Strings.LABEL_BUTTON_ADD));
+        var dialog = openDialog(added, BARE_NOTE);
+        changeTheOpenedValue.accept(dialog);
+        pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
 
         assertThat(valueAt(added, BARE_NOTE)).as("the note holds the " + added).isNotNull();
         assertThat(isEnabled(added.action().get())).as("the command that edits the mark stays enabled").isTrue();

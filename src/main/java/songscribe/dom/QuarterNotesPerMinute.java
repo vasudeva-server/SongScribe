@@ -45,8 +45,8 @@ public record QuarterNotesPerMinute(double value) {
     public static final QuarterNotesPerMinute MAX = of(
         new BeatsPerMinute(BeatsPerMinute.MAX), Collections.max(Arrays.asList(BeatUnit.values()), BY_LENGTH));
 
-    // A chain of beat changes that returns to an end of the range can miss it by the rounding error
-    // of its divisions.
+    // A chain of beat changes that returns to a speed can miss it by the rounding error of its
+    // divisions.
     private static final double ROUNDING_TOLERANCE = 1e-6;
 
     public static QuarterNotesPerMinute of(BeatsPerMinute beatsPerMinute, BeatUnit beat) {
@@ -59,5 +59,16 @@ public record QuarterNotesPerMinute(double value) {
      */
     public boolean isInRange() {
         return value >= MIN.value - ROUNDING_TOLERANCE && value <= MAX.value + ROUNDING_TOLERANCE;
+    }
+
+    /**
+     * Whether the two are one speed to a musician. {@link #equals} is not usable for that, because a
+     * chain of beat changes that returns to a speed can miss it by a rounding error.
+     *
+     * @return {@code true} exactly when the two values are equal or differ only by a rounding error
+     * @invariant {@code a.isSameSpeedAs(b) == b.isSameSpeedAs(a)}
+     */
+    public boolean isSameSpeedAs(QuarterNotesPerMinute other) {
+        return Math.abs(value - other.value) <= ROUNDING_TOLERANCE;
     }
 }

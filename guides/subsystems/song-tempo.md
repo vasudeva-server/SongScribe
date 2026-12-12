@@ -10,6 +10,8 @@ Read `Tempo` first.
 - `TempoMarking`
 - `BeatChange`
 - `TempoMap`
+- `RedundantMarks`
+- `RedundantMarkRule`
 - `MetronomeAttachment`
 - `TempoChangeAttachment`
 - `BeatChangeAttachment`
@@ -19,6 +21,7 @@ Read `Tempo` first.
 - `TempoChangeAction`
 - `BeatChangeAction`
 - `SongTempoController`
+- `MetronomeDialogController`
 - `TempoChangeController`
 - `BeatChangeController`
 - `TempoDialog`
@@ -33,3 +36,5 @@ Read `Tempo` first.
   unavailable, and add no guard or first-element tracking to the document model, because tracking
   would need undo brackets that span a transfer between elements and would break on emptied lines
   and cross-line displacement.
+- Ask `TempoMap` whether a mark is redundant, and never compare a mark with the mark before it,
+  because a beat change is relative to the speed before it.

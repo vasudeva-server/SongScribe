@@ -41,6 +41,8 @@ class QuarterNotesPerMinuteTest extends UnitTest {
 
     private static final double SECONDS_PER_MINUTE = 60.0;
 
+    private static final double CHAIN_START_SPEED = 97.0;
+
     private static final Comparator<QuarterNotesPerMinute> BY_VALUE =
         Comparator.comparingDouble(QuarterNotesPerMinute::value);
 
@@ -122,5 +124,39 @@ class QuarterNotesPerMinuteTest extends UnitTest {
         }
 
         assertThat(misses).isEmpty();
+    }
+
+    /**
+     * @param description the case, as the test's display name
+     * @param first       one speed
+     * @param second      the other
+     * @param same        whether they are one speed to a musician
+     */
+    private record SameSpeedCase(
+        String description, QuarterNotesPerMinute first, QuarterNotesPerMinute second, boolean same
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("sameSpeedCases")
+    void testTwoSpeedsAreOneSpeedWhenTheyDifferByNoMoreThanARoundingErrorWhicheverIsAsked(SameSpeedCase testCase) {
+        assertThat(testCase.first().isSameSpeedAs(testCase.second())).isEqualTo(testCase.same());
+        assertThat(testCase.second().isSameSpeedAs(testCase.first())).isEqualTo(testCase.same());
+    }
+
+    static Stream<SameSpeedCase> sameSpeedCases() {
+        var start = new QuarterNotesPerMinute(CHAIN_START_SPEED);
+        var beats = BeatUnit.values();
+        var chained = start;
+
+        for (var i = 0; i < beats.length; i++) {
+            chained = new BeatChange(beats[i], beats[(i + 1) % beats.length]).applyTo(chained);
+        }
+
+        return Stream.of(
+            new SameSpeedCase("a chain of beat changes that returns to its first speed", start, chained, true),
+            new SameSpeedCase("a speed and itself", start, start, true),
+            new SameSpeedCase("two speeds that differ",
+                start, new QuarterNotesPerMinute(CHAIN_START_SPEED + 1), false)
+        );
     }
 }

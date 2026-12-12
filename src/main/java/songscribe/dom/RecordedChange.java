@@ -133,4 +133,20 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
             Strings.get(Strings.REPORT_MELISMAS_DETAIL),
             ChangeLines.on(line));
     }
+
+    /**
+     * Each removed mark gets one entry, on {@code line}.
+     */
+    public static RecordedChange redundantMarkRemoved(Line line, MetronomeAttachment mark) {
+        var heading = switch (mark) {
+            case TempoChangeAttachment ignored -> ChangeHeading.TEMPO_CHANGES_REMOVED;
+            case BeatChangeAttachment ignored -> ChangeHeading.BEAT_CHANGES_REMOVED;
+        };
+        var reason = switch (mark) {
+            case TempoChangeAttachment ignored -> Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT;
+            case BeatChangeAttachment ignored -> Strings.REPORT_REASON_BEAT_CHANGE_REDUNDANT;
+        };
+
+        return new RecordedChange(heading, Strings.get(reason), ChangeLines.on(line));
+    }
 }

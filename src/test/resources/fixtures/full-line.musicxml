@@ -87,18 +87,6 @@
           <line>2</line>
         </clef>
       </attributes>
-      <direction>
-        <direction-type>
-          <metronome>
-            <beat-unit>quarter</beat-unit>
-            <per-minute>120</per-minute>
-          </metronome>
-        </direction-type>
-        <direction-type>
-          <words>Moderate</words>
-        </direction-type>
-        <sound tempo="120"/>
-      </direction>
       <note>
         <pitch>
           <step>B</step>

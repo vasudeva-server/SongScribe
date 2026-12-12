@@ -31,8 +31,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
-import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.SongFactory.LineBuilder;
+import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.SongFactory.addLines;
 import static songscribe.dom.SongFactory.loadCompactSong;
 import static songscribe.dom.SongFactory.loadSong;
+import static songscribe.dom.SongFactory.loadSongOfLines;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.SpanFactory.TRIPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.ratioOf;
@@ -47,6 +48,9 @@ import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.TempoSongs.beatChange;
+import static songscribe.dom.TempoSongs.marked;
+import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
  * {@link SongLoad#run}: the report it returns, the order its stages run in, the refusal of a song
@@ -81,6 +85,11 @@ class SongLoadTest extends UnitTest {
     private static final double NO_OFFSET_SS = 0.0;
 
     private static final int PITCH = 3;
+
+    /** The speed of the song's own tempo, which a redundant tempo change restates. */
+    private static final int SONG_BPM = Tempo.DEFAULT.beatsPerMinute().value();
+
+    private static final int SLOWER_BPM = SONG_BPM - 20;
 
     /** The staff position of the first sharp of a sharp key: a bare note there sounds the key's sharp. */
     private static final int FIRST_SHARPED_POSITION = -4;
@@ -181,6 +190,32 @@ class SongLoadTest extends UnitTest {
         });
 
         assertThat(loaded.report().isEmpty()).isTrue();
+    }
+
+    @Test
+    void testALoadRemovesARedundantTempoChangeAndARedundantBeatChangeAndReportsBothOnTheirLines()
+        throws StrandedKeyChangeException {
+        var loaded = loadSongOfLines(List.of(
+            List.of(crotchet(), marked(crotchet(), tempoChange(Tempo.DEFAULT.beat(), SONG_BPM))),
+            List.of(
+                marked(crotchet(), beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)),
+                marked(crotchet(), tempoChange(Tempo.DEFAULT.beat(), SLOWER_BPM)))));
+        var song = loaded.song();
+
+        assertThat(song.getLine(FIRST_LINE).getElement(1).findAttachment(AttachmentKind.METRONOME)).isNull();
+        assertThat(song.getLine(SECOND_LINE).getElement(0).findAttachment(AttachmentKind.METRONOME)).isNull();
+        assertThat(song.getLine(SECOND_LINE).getElement(1).findAttachment(AttachmentKind.METRONOME))
+            .as("a mark that changes the tempo stays")
+            .isNotNull();
+        assertThat(loaded.report().changes()).containsExactly(
+            new ReportedChange(
+                ChangeHeading.TEMPO_CHANGES_REMOVED,
+                Strings.get(Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT),
+                new LineRange(FIRST_LINE, FIRST_LINE)),
+            new ReportedChange(
+                ChangeHeading.BEAT_CHANGES_REMOVED,
+                Strings.get(Strings.REPORT_REASON_BEAT_CHANGE_REDUNDANT),
+                new LineRange(SECOND_LINE, SECOND_LINE)));
     }
 
     /**

@@ -22,8 +22,6 @@ package songscribe.ui.dialog;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AttachmentKind;
-import songscribe.dom.EditOutcome;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
@@ -36,17 +34,13 @@ import songscribe.dom.TempoChangeAttachment;
  * <p>The value crossing the dialog interface is a {@link Tempo}, not the
  * {@link TempoChangeAttachment} that holds it, which is a node in the document graph.
  *
- * <p>Every tempo is one a song may have, so {@link DialogController#validate} keeps its default.
+ * <p>A tempo change that restates the beat and the speed in force before it, or that makes another
+ * mark redundant, is refused, as {@link MetronomeDialogController} states.
  */
-public final class TempoChangeController extends AttachmentDialogController<Tempo> {
+public final class TempoChangeController extends MetronomeDialogController<Tempo> {
 
     public TempoChangeController(AttachmentTarget target) {
         super(target);
-    }
-
-    @Override
-    protected AttachmentKind<MetronomeAttachment> kind() {
-        return AttachmentKind.METRONOME;
     }
 
     @Override
@@ -66,9 +60,12 @@ public final class TempoChangeController extends AttachmentDialogController<Temp
     }
 
     @Override
-    protected EditOutcome commit(Tempo change) {
-        var element = element();
+    protected String redundantMessageKey() {
+        return Strings.ERROR_TEMPO_CHANGE_REDUNDANT;
+    }
 
-        return modifyTarget(commitOp(), () -> element.putAttachment(new TempoChangeAttachment(change)));
+    @Override
+    protected MetronomeAttachment markOf(Tempo values) {
+        return new TempoChangeAttachment(values);
     }
 }

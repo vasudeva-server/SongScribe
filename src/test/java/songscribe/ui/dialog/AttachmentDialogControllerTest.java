@@ -19,14 +19,19 @@
  */
 package songscribe.ui.dialog;
 
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
@@ -34,13 +39,17 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
+import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.TempoMarking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
  * That every attachment controller answers {@link DialogController#dataWasModified} by <em>value</em>.
@@ -66,6 +75,10 @@ class AttachmentDialogControllerTest extends UnitTest {
     private static final String TEMPO_DESCRIPTION = "Moderate";
     private static final int BPM = 100;
     private static final int OTHER_BPM = 132;
+    private static final int SLOWER_BPM = 100;
+
+    /** The speed that a dotted crotchet beat change from the song's tempo comes to. */
+    private static final int THREE_AGAINST_TWO_BPM = 80;
 
     private static Annotation annotation(String text) {
         return Annotation.of(text);
@@ -180,6 +193,119 @@ class AttachmentDialogControllerTest extends UnitTest {
     @Test
     void testCasesCoverEveryAttachmentController() {
         assertThat(modificationCases().<Class<?>>map(ModificationCase::controllerType))
-            .containsExactlyInAnyOrder(AttachmentDialogController.class.getPermittedSubclasses());
+            .containsExactlyInAnyOrderElementsOf(leavesOf(AttachmentDialogController.class).toList());
+    }
+
+    private static Stream<Class<?>> leavesOf(Class<?> type) {
+        var permitted = type.getPermittedSubclasses();
+
+        if (permitted == null) {
+            return Stream.of(type);
+        }
+
+        return Stream.of(permitted).flatMap(AttachmentDialogControllerTest::leavesOf);
+    }
+
+    /**
+     * One metronome controller's answer about a mark proposed for a note that has none.
+     *
+     * @param description the case, as the test's display name
+     * @param target      the note that takes the proposed mark, in a song at {@link Tempo#DEFAULT}
+     * @param ask         validates the proposed mark in the controller of its kind
+     * @param refusalKey  the {@link Strings} key of the message that refuses it, or {@code null}
+     *                    when the controller accepts it
+     */
+    private record MarkValidationCase(
+        String description,
+        Supplier<AttachmentTarget> target,
+        Function<AttachmentTarget, ValidationResult> ask,
+        @Nullable String refusalKey
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markValidationCases")
+    void testAMetronomeControllerRefusesARedundantMarkAndOneThatMakesAnotherRedundantAndAcceptsAnyOther(
+        MarkValidationCase testCase
+    ) {
+        var result = testCase.ask().apply(testCase.target().get());
+
+        if (testCase.refusalKey() == null) {
+            assertThat(result.isValid()).isTrue();
+        } else {
+            assertThat(result.failures()).singleElement().satisfies(failure -> {
+                assertThat(failure.titleKey()).isEqualTo(Strings.ALERT_TITLE_REDUNDANT_MARK);
+                assertThat(failure.message().key()).isEqualTo(testCase.refusalKey());
+            });
+        }
+    }
+
+    /** The only note of a song. */
+    private static AttachmentTarget loneNote() {
+        return targetIn(List.of(crotchet()), 0);
+    }
+
+    /** The first of two notes, the second of which carries {@code laterMark}. */
+    private static AttachmentTarget noteBefore(MetronomeAttachment laterMark) {
+        return targetIn(List.of(crotchet(), noteWith(laterMark)), 0);
+    }
+
+    /**
+     * The first note of a repeated section that does not start the song, and whose last note
+     * carries {@code lastMark}.
+     */
+    private static AttachmentTarget firstNoteOfASectionEndingWith(MetronomeAttachment lastMark) {
+        var sectionStart = crotchet();
+        var elements = List.of(crotchet(), repeatLeft(), sectionStart, noteWith(lastMark), repeatRight());
+
+        return targetIn(elements, elements.indexOf(sectionStart));
+    }
+
+    private static StaffElement noteWith(MetronomeAttachment mark) {
+        var note = crotchet();
+        note.putAttachment(mark);
+
+        return note;
+    }
+
+    private static AttachmentTarget targetIn(List<StaffElement> elements, int index) {
+        var line = songOfLines(elements).getLine(0);
+
+        return new AttachmentTarget(line, line.getElement(index));
+    }
+
+    static Stream<MarkValidationCase> markValidationCases() {
+        var songTempo = Tempo.DEFAULT;
+        var threeAgainstTwo = new BeatChange(BeatUnit.CROTCHET_DOTTED, songTempo.beat());
+
+        return Stream.of(
+            new MarkValidationCase("a tempo change that restates the song's tempo",
+                AttachmentDialogControllerTest::loneNote,
+                target -> new TempoChangeController(target).validate(songTempo),
+                Strings.ERROR_TEMPO_CHANGE_REDUNDANT),
+            new MarkValidationCase("a beat change that restates the beat and the speed",
+                AttachmentDialogControllerTest::loneNote,
+                target -> new BeatChangeController(target).validate(new BeatChange(songTempo.beat(), songTempo.beat())),
+                Strings.ERROR_BEAT_CHANGE_REDUNDANT),
+            new MarkValidationCase("a tempo change that makes the next tempo change redundant",
+                () -> noteBefore(new TempoChangeAttachment(tempo(THREE_AGAINST_TWO_BPM))),
+                target -> new TempoChangeController(target).validate(tempo(THREE_AGAINST_TWO_BPM)),
+                Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT),
+            new MarkValidationCase("a beat change that makes the next tempo change redundant",
+                () -> noteBefore(new TempoChangeAttachment(tempo(THREE_AGAINST_TWO_BPM))),
+                target -> new BeatChangeController(target).validate(threeAgainstTwo),
+                Strings.ERROR_MARK_MAKES_ANOTHER_REDUNDANT),
+            new MarkValidationCase("a tempo change that restates the tempo at the start of a section that ends slower",
+                () -> firstNoteOfASectionEndingWith(new TempoChangeAttachment(tempo(SLOWER_BPM))),
+                target -> new TempoChangeController(target).validate(songTempo),
+                null),
+            new MarkValidationCase("a tempo change that changes the speed",
+                AttachmentDialogControllerTest::loneNote,
+                target -> new TempoChangeController(target).validate(tempo(SLOWER_BPM)),
+                null),
+            new MarkValidationCase("a beat change that changes the speed",
+                AttachmentDialogControllerTest::loneNote,
+                target -> new BeatChangeController(target).validate(threeAgainstTwo),
+                null)
+        );
     }
 }

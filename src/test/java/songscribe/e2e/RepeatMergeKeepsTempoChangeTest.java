@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.ui.action.Actions;
+import songscribe.ui.dialog.TempoDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,6 +45,7 @@ class RepeatMergeKeepsTempoChangeTest extends AttachmentDialogE2ETest {
     void testAStartRepeatClickedAfterAnEndRepeatMergesThemAndKeepsTheTempoChange() {
         buildThreeNotes();
         var dialog = openDialog(TEMPO_CHANGE, MARKED_INDEX);
+        dialog.spinner(TempoDialog.TEMPO_SPINNER).increment();
         pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
         var tempoChange = valueAt(TEMPO_CHANGE, MARKED_INDEX);
         assertThat(tempoChange).as("the note carries the tempo change").isNotNull();

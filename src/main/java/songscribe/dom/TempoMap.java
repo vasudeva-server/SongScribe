@@ -20,7 +20,12 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.SequencedMap;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -35,34 +40,64 @@ import org.jspecify.annotations.Nullable;
  * the speed in force before the element.
  *
  * <p>A map answers for the song as it was when the map was built, and an edit does not update it.
- * A caller builds one for a run and never keeps one across an edit. Every query takes a location
- * that names an element of the song as it was built.
+ * A caller builds one for a run and never keeps one across an edit that can change a beat or a
+ * speed. A location passed to a query names an element of the song as it was when the map was built.
+ *
+ * <p>A song without its {@link #redundantMarks()} gives the same beat and the same speed, as
+ * {@link QuarterNotesPerMinute#isSameSpeedAs} compares speeds, at every element. One map therefore
+ * answers for a run that removes them all.
  */
 public final class TempoMap {
 
     private final List<InForce[]> lines;
+    private final List<ElementLocation> redundantMarks;
 
-    private TempoMap(List<InForce[]> lines) {
+    private TempoMap(List<InForce[]> lines, List<ElementLocation> redundantMarks) {
         this.lines = lines;
+        this.redundantMarks = redundantMarks;
     }
 
     public static TempoMap of(Song song) {
+        return walk(song, (_, element) -> element.findAttachment(AttachmentKind.METRONOME));
+    }
+
+    /**
+     * The map of {@code song} as it would be if the element at {@code location} carried
+     * {@code mark} in place of any mark it has.
+     *
+     * @param song     it is not changed
+     * @param location names an element of {@code song}
+     * @param mark     it need not be on any element
+     * @return a map whose every answer equals that of {@link #of} for a song that differs from
+     *     {@code song} only in that mark
+     */
+    public static TempoMap withMark(Song song, ElementLocation location, MetronomeAttachment mark) {
+        return walk(
+            song,
+            (visited, element) ->
+                visited.equals(location) ? mark : element.findAttachment(AttachmentKind.METRONOME));
+    }
+
+    private static TempoMap walk(Song song, MarkSource marks) {
         var songTempo = song.getTempo();
         var beat = songTempo.beat();
         var speed = songTempo.quarterNotesPerMinute();
+        var songLines = song.getLines();
         var lines = new ArrayList<InForce[]>();
+        var unchangingMarks = new LinkedHashMap<ElementLocation, MetronomeAttachment>();
 
-        for (var line : song.getLines()) {
-            var elements = line.getElements();
+        for (var i = 0; i < songLines.size(); i++) {
+            var elements = songLines.get(i).getElements();
             var elementCount = elements.size();
-            var inForce = new InForce[elementCount];
+            var inForceOnLine = new InForce[elementCount];
 
-            for (var i = 0; i < elementCount; i++) {
-                var element = elements.get(i);
+            for (var j = 0; j < elementCount; j++) {
+                var location = new ElementLocation(i, j);
+                var mark = marks.markAt(location, elements.get(j));
                 var beatBefore = beat;
                 var speedBefore = speed;
 
-                switch (element.findAttachment(AttachmentKind.METRONOME)) {
+                switch (mark) {
                     case null -> {}
                     case TempoChangeAttachment tempoChange -> {
                         var tempo = tempoChange.getTempo();
@@ -76,13 +111,95 @@ public final class TempoMap {
                     }
                 }
 
-                inForce[i] = new InForce(beat, speed, beat != beatBefore, speedBefore);
+                var inForce = new InForce(beat, speed, beat != beatBefore, speedBefore);
+                inForceOnLine[j] = inForce;
+
+                if (mark != null && !inForce.changesTempo()) {
+                    unchangingMarks.put(location, mark);
+                }
             }
 
-            lines.add(inForce);
+            lines.add(inForceOnLine);
         }
 
-        return new TempoMap(List.copyOf(lines));
+        return new TempoMap(List.copyOf(lines), withoutRepeatRestatements(unchangingMarks, song, lines));
+    }
+
+    private static List<ElementLocation> withoutRepeatRestatements(
+        SequencedMap<ElementLocation, MetronomeAttachment> unchangingMarks, Song song, List<InForce[]> lines
+    ) {
+        if (unchangingMarks.values().stream().noneMatch(TempoChangeAttachment.class::isInstance)) {
+            return List.copyOf(unchangingMarks.keySet());
+        }
+
+        var restatementSites = repeatRestatementSites(song, lines);
+
+        return unchangingMarks.entrySet().stream()
+            .filter(entry -> !(entry.getValue() instanceof TempoChangeAttachment
+                && restatementSites.contains(entry.getKey())))
+            .map(Map.Entry::getKey)
+            .toList();
+    }
+
+    private static boolean startsSongSection(Song song, List<ElementLocation> before) {
+        return before.stream().noneMatch(location -> song.elementAt(location).getType().isDuration());
+    }
+
+    /**
+     * @param lines at least one line has an element
+     */
+    private static Set<ElementLocation> repeatRestatementSites(Song song, List<InForce[]> lines) {
+        var repeatSections = RepeatSections.of(song);
+        var locations = locationsIn(lines);
+        var sites = new HashSet<ElementLocation>();
+
+        for (var i = 0; i < locations.size(); i++) {
+            var location = locations.get(i);
+
+            if (!song.elementAt(location).getType().closesRepeat()) {
+                continue;
+            }
+
+            var sectionStart = repeatSections.sectionStart(location);
+
+            if (sectionStart == null) {
+                continue;
+            }
+
+            var sectionStartIndex = locations.indexOf(sectionStart);
+
+            if (startsSongSection(song, locations.subList(0, sectionStartIndex))) {
+                continue;
+            }
+
+            var atRightRepeat = at(lines, location);
+
+            for (var j = sectionStartIndex; j < i; j++) {
+                var candidate = locations.get(j);
+
+                if (!at(lines, candidate).isSameTempoAs(atRightRepeat)) {
+                    sites.add(candidate);
+                }
+
+                if (song.elementAt(candidate).getType().isDuration()) {
+                    break;
+                }
+            }
+        }
+
+        return sites;
+    }
+
+    private static List<ElementLocation> locationsIn(List<InForce[]> lines) {
+        var locations = new ArrayList<ElementLocation>();
+
+        for (var i = 0; i < lines.size(); i++) {
+            for (var j = 0; j < lines.get(i).length; j++) {
+                locations.add(new ElementLocation(i, j));
+            }
+        }
+
+        return locations;
     }
 
     /**
@@ -121,6 +238,33 @@ public final class TempoMap {
     }
 
     /**
+     * The elements whose mark tells the performer nothing. A mark is redundant when neither the beat
+     * nor the speed in force at its element differs from the one in force before it, unless the mark
+     * is a repeat restatement. Speeds are compared with {@link QuarterNotesPerMinute#isSameSpeedAs},
+     * and the description of a tempo change does not count.
+     *
+     * <p>A repeat restatement tells the performer which tempo to return to on the second pass of a
+     * repeated section. It is a tempo change, never a beat change, for which all of these hold:
+     * <ul>
+     *   <li>A right repeat ({@link ElementType#closesRepeat()}) closes the section, and
+     *       {@link RepeatSections#sectionStart} answers where the section starts.</li>
+     *   <li>No note or rest comes before the section, because the song's own tempo mark stands
+     *       there; a section that starts on the song's first element, or just after an opening
+     *       repeat that leads the song, is such a section.</li>
+     *   <li>The tempo change stands on an element from the section start to the first note or rest
+     *       ({@link ElementType#isDuration()}) of the section, both included.</li>
+     *   <li>The beat or the speed in force at the right repeat differs from the one in force at the
+     *       tempo change.</li>
+     * </ul>
+     *
+     * @return the location of every redundant mark, in song order; an element with no mark is never
+     *     in the list, and the list is unmodifiable
+     */
+    public List<ElementLocation> redundantMarks() {
+        return redundantMarks;
+    }
+
+    /**
      * Whether the element changes the beat: a mark that restates the beat in force before it is
      * not a barrier.
      */
@@ -135,11 +279,24 @@ public final class TempoMap {
     public boolean speedChangesAt(ElementLocation location) {
         var inForce = at(location);
 
-        return !inForce.speed().equals(inForce.speedBefore());
+        return !inForce.speed().isSameSpeedAs(inForce.speedBefore());
     }
 
     private InForce at(ElementLocation location) {
+        return at(lines, location);
+    }
+
+    private static InForce at(List<InForce[]> lines, ElementLocation location) {
         return lines.get(location.lineIndex())[location.elementIndex()];
+    }
+
+    @FunctionalInterface
+    private interface MarkSource {
+
+        /**
+         * @return {@code null} when the element holds no mark
+         */
+        @Nullable MetronomeAttachment markAt(ElementLocation location, StaffElement element);
     }
 
     private record InForce(
@@ -147,5 +304,14 @@ public final class TempoMap {
         QuarterNotesPerMinute speed,
         boolean isBarrier,
         QuarterNotesPerMinute speedBefore
-    ) {}
+    ) {
+
+        boolean changesTempo() {
+            return isBarrier || !speed.isSameSpeedAs(speedBefore);
+        }
+
+        boolean isSameTempoAs(InForce other) {
+            return beat == other.beat && speed.isSameSpeedAs(other.speed);
+        }
+    }
 }

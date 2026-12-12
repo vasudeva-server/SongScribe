@@ -46,8 +46,9 @@ record PlacedLoad(Song song) {
      * and because it gives a word-final syllable on a paired grace note its melisma over the host,
      * which an ended word can need. The breath-mark
      * stage precedes the leading-bar stage, because a breath mark that stands first is removed and
-     * can leave a barline first. The final accidental stamp is last, because every removal changes
-     * what the chain walk reads.
+     * can leave a barline first. The redundant-mark removal follows every stage that removes an
+     * element, because a removed element can hold a mark. The final accidental stamp is last,
+     * because every removal changes what the chain walk reads.
      */
     void repair() {
         var lines = song.getLines();
@@ -70,6 +71,7 @@ record PlacedLoad(Song song) {
 
         BreathMarkLoadPass.run(song);
         LeadingBarLoadPass.run(song);
+        RedundantMarks.removeAll(song);
         song.stampAccidentalsAfterParsing();
     }
 

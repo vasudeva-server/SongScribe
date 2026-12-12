@@ -52,7 +52,7 @@ import songscribe.util.Copyable;
  */
 public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     extends DialogController<@Nullable T, T>
-    permits AnnotationController, BeatChangeController, TempoChangeController {
+    permits AnnotationController, MetronomeDialogController {
 
     public enum AttachmentOp { ADD, CHANGE, REMOVE }
 
