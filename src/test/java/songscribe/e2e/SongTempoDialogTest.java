@@ -20,13 +20,21 @@
 
 package songscribe.e2e;
 
+import java.awt.Window;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import javax.swing.JDialog;
 
+import org.assertj.swing.core.MouseButton;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Tempo;
+import songscribe.engraving.StaffPosition;
+import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.TempoDialog;
 
@@ -34,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A double-click on the song's tempo mark opens the tempo dialog on the song's own tempo, which
- * it changes as one undo step.
+ * it changes as one undo step. In edit mode the click enters a note instead.
  */
 class SongTempoDialogTest extends AttachmentDialogE2ETest {
 
@@ -56,6 +64,31 @@ class SongTempoDialogTest extends AttachmentDialogE2ETest {
         clickAction(Actions.UNDO_ACTION);
 
         assertThat(songTempo()).as("one Undo restores it").isEqualTo(before);
+    }
+
+    @Test
+    void testInEditModeADoubleClickOnTheMarkEntersANoteAndOpensNoDialog() {
+        buildThreeNotes();
+        performLayout(LINE);
+        var markPoint = screenPointOf(new HitTarget.SongTempo());
+        enterEditMode();
+        selectDuration(Actions.QUARTER_NOTE_ACTION);
+        var before = staffPositions();
+
+        robot.click(markPoint, MouseButton.LEFT_BUTTON, DOUBLE_CLICK);
+        robot.waitForIdle();
+
+        assertThat(Arrays.stream(Window.getWindows())
+            .filter(window -> window instanceof JDialog && window.isShowing())
+            .toList()).as("no dialog opens").isEmpty();
+        assertThat(staffPositions()).as("the click enters a note").isNotEqualTo(before);
+    }
+
+    private List<StaffPosition> staffPositions() {
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(LINE).getElements().stream()
+            .filter(NoteElement.class::isInstance)
+            .map(element -> ((NoteElement) element).getStaffPosition())
+            .toList()));
     }
 
     private Tempo songTempo() {

@@ -16,7 +16,7 @@ and from step 7b `EditOutcome.java`, `EditSession.java` and `MutationReplayer.ja
 `dom/TempoSongs.java`), `io/MetronomePrintTest.java`, `midi/MidiPlaybackSpeedTest.java`,
 `midi/MidiEventFactoryTest.java` (helpers added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java` (trimmed),
 `io/musicxml/MusicXmlTempoReadTest.java`, `e2e/SpeedRangeTest.java`,
-`e2e/MetronomeCommandsTest.java`, `e2e/SongTempoDialogTest.java`, `e2e/NumericSpinnerRangeTest.java`, `e2e/PreferencesDialogTest.java`.
+`e2e/MetronomeCommandsTest.java`, `e2e/SongTempoDialogTest.java`, `e2e/RepeatMergeKeepsTempoChangeTest.java`, `e2e/NumericSpinnerRangeTest.java`, `e2e/PreferencesDialogTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -26,8 +26,8 @@ and from step 7b `EditOutcome.java`, `EditSession.java` and `MutationReplayer.ja
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | `e2e` classes untouched, none run |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | 🔄 | n/a | — | Passed once, at `6178008c`. For the work at the visual gate, only the covering classes run |
-| 7b Visual gate | 🔄 | n/a | — | Resume at *After item 3*, item 2 |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -113,21 +113,9 @@ The user decided these at step 7b. They bind where an earlier findings document 
    dropped the marks of a repeat barline it merged; it keeps them now. `EditRefusalTest` and
    `e2e/SpeedRangeTest` pass.
 
-### After item 3
-
-1. Done: the unit classes and the seven e2e classes that cover item 3 passed. After a fix, run only
-   the classes that cover it, never a whole suite, as the user decided.
-2. Give the user a new list of visual checks, derived from the call sites. The user has reported
-   only the alert of a refused beat change, which passed. Not yet reported: the song tempo mark, a
-   tempo change, a beat change, a hidden metronome, the spinner's layout, the Font dialog, the
-   Preferences sliders, and playback at 50% and 150%. New since then: the double-click on the song
-   tempo mark, in edit mode too, where the note preview must win; no test covers that. Also new: a refused edit, from the tempo dialog, its Remove button, delete, cut,
-   paste and a click that replaces a note, where nothing may change; and a tempo mark on a repeat
-   barline, which must stay when a click merges it with the opposite repeat. Also new: an alert
-   shown with no parent centers on the active window (`OptionDialogs.defaultParent`), so check the
-   refusal, paste and line-full alerts. Say "eighth
-   note" and "quarter note" to the user, not "quaver" and "crotchet".
-3. Mark 7a and 7b ✅.
+After a fix in a later step, run only the classes that cover it, never a whole suite, as the user
+decided. Any e2e run needs the user's approval. Say "eighth note" and "quarter note" to the user,
+not "quaver" and "crotchet".
 
 ## Domain promises decided
 

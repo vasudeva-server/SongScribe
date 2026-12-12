@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.awt.event.KeyEvent;
 import java.util.Objects;
 import javax.swing.SwingUtilities;
 
@@ -30,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
+import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
@@ -115,10 +117,23 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
     }
 
     @Test
+    void testARefusedDeleteOfATempoChangeKeepsItAndItsSelection() {
+        buildAFastSectionInASlowSong();
+        var mark = selectDecoration(attachmentTarget(TEMPO_CHANGE_INDEX, AttachmentKind.METRONOME));
+
+        pressKey(KeyEvent.VK_DELETE, 0);
+        dismissRefusal(awaitAlert());
+
+        assertThat(valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+        assertThat(selectedTarget()).as("the mark stays selected").isEqualTo(mark);
+    }
+
+    @Test
     void testARefusedCutKeepsTheSelectionAndTheClipboard() {
         buildAFastSectionInASlowSong();
         selectNote(LINE, TEMPO_CHANGE_INDEX);
         var selected = selectedElement();
+        var undoLabel = undoLabel();
         var clipboard = new ClipboardRecorder();
 
         try {
@@ -131,6 +146,7 @@ class SpeedRangeTest extends AttachmentDialogE2ETest {
         assertThat(valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
         assertThat(selectedElement()).as("the note stays selected").isNotNull().isSameAs(selected);
         assertThat(clipboard.changed).as("the clipboard is as it was").isFalse();
+        assertThat(undoLabel()).as("Undo still names the last accepted edit").isEqualTo(undoLabel);
     }
 
     /** Without the tempo change on {@value #TEMPO_CHANGE_INDEX}, the later beat change leaves the range. */
