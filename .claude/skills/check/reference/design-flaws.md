@@ -123,10 +123,10 @@ test assert A or B?", stop and answer the prior question first — *should this
 exist in this form at all?* Then either ask a question worth asking, or present
 the design finding and let the user choose between fixing it and living with it.
 
-This applies to framing you inherit from the agents. An agent that closes with
+This applies to framing you inherit from the agents. A collector that closes with
 "this needs a decision about X" has often already narrowed X to the wrong axis;
-the agents see the review target, not the design. *How to Write Findings* makes
-you rewrite an agent's prose — this makes you re-derive its question. If the
+a collector sees its own batch and rules, not the design. *How to Write Findings*
+makes you rewrite an agent's prose — this makes you re-derive its question. If the
 honest answer to "which side should own this" is "neither, in this form," that
 is the finding.
 
@@ -246,4 +246,6 @@ behind rather than what it saves.
 If the user declines the design fix, do **not** quietly fall back to papering
 over its symptoms, or to writing the workaround tests anyway. Say which of the
 remaining fixes are workarounds that will need redoing once the design is
-corrected, and let the user decide about those too.
+corrected, and let the user decide about those too. A production bug is the
+exception: it is fixed even when the only fix left is a workaround, and the
+summary says that the flaw remains.

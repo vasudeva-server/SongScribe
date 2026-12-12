@@ -1,26 +1,21 @@
 # The Four Review Axes
 
-Four agents, one per axis. Design and Contract & API inherit the session's
-model and effort; Correctness & Efficiency and Test Conformance run on
-**sonnet**.
+An axis is a set of rules. The table in `.claude/skills/check/SKILL.md` assigns
+the rules to agents: three **collectors**, which look for defects and symptoms,
+and one **diagnosis agent**, which looks for their cause. Rule numbers are unique
+within an axis, and an agent applies only the rules it owns.
 
-The two inherited axes are the ones where a smaller model reliably returns a
-plausible-sounding workaround instead of the actual cause, or a contract
-paraphrased out of the method body instead of a promise. Those are the two
-failures this skill exists to avoid.
-
-| Axis | Model | Input | Covers |
-|---|---|---|---|
-| Design | inherit | production scope, plus the tests when the test scope is non-empty | architecture, boundaries, reuse and duplication, wrong abstractions |
-| Contract & API | inherit | production scope, plus the doc scope when it is non-empty | clauses a caller does not need; missing preconditions, null meanings, reasons and class-level facts; full contracts where tests derive; promises duplicated into prose; naming; signature quality; test-only surface |
-| Correctness & Efficiency | sonnet | production scope | real defects, null contracts, repeated or redundant work |
-| Test Conformance | sonnet | test scope and its production counterparts | should each test exist at all, and does it exercise what the contract promises |
+| Axis | Covers |
+|---|---|
+| 1. Design | architecture, boundaries, reuse and duplication, wrong abstractions, invariants the types could carry |
+| 2. Contract & API | clauses a caller does not need; missing preconditions, null meanings, reasons and class-level facts; full contracts where tests derive; promises duplicated into prose; naming; signature quality; test-only surface |
+| 3. Correctness & Efficiency | real defects, null contracts, repeated or redundant work |
+| 4. Test Conformance | should each test exist at all, and does it exercise what the contract promises |
 
 ## The prompt preamble
 
-Every agent this skill spawns gets this text at the top of its prompt, followed
-by its own axis brief and the material it is reviewing. Reproduce it as written;
-do not paraphrase it away.
+Every agent this skill spawns gets this text at the top of its prompt. Reproduce
+it as written; do not paraphrase it away.
 
 > Read `.claude/rules/ide.md` and follow it for all Java exploration.
 >
@@ -57,19 +52,50 @@ do not paraphrase it away.
 > misleading shared helper, a stale comment or guide. Do not filter those out
 > for being out of scope.
 
-Agents read the two doctrine files rather than receiving pasted copies: it costs
-one tool call each and keeps a single copy authoritative, so an edit to the
-doctrine reaches every agent on the next run with nothing to re-synchronize.
+Agents read the doctrine files and their own rules in this file rather than
+receiving pasted copies: that keeps a single copy authoritative, so an edit
+reaches every agent on the next run with nothing to re-synchronize.
+
+## What a collector returns
+
+1. **Findings** under the rules it owns, written per `check-findings.md`.
+2. **Symptoms** — anything in the material that matches a tell in
+   `design-flaws.md`, whether or not it is a finding under an owned rule. One
+   line each: the file and line, and what is there. Give no cause and no fix,
+   because the diagnosis agent needs the observation and not a theory about it.
+
+A collector changes no file. It says so plainly when it found nothing.
+
+## What the diagnosis agent returns
+
+It changes no file at any point, and it reports twice.
+
+**First diagnosis**, from the code alone: the findings under the rules it owns.
+Start from structure with `jet_brains_get_symbols_overview`, and open the bodies
+the diagnosis depends on.
+
+**Final diagnosis**, after a message gives the path of the evidence file:
+
+1. Test the first diagnosis against the evidence. Keep, correct or withdraw each
+   finding, and add any that the evidence exposes. A diagnosis that explains few
+   of the symptoms in its area is probably not the cause.
+2. Mark every numbered item in the evidence file as exactly one of:
+   - **independent** — no design finding accounts for it;
+   - **explained by** a named design finding — and say whether its own fix would
+     stand or would be a workaround;
+   - **refuted** — with the file and line that show it is wrong. Doubt is not a
+     refutation; mark a doubtful item independent and state the doubt.
+3. Return the complete set of findings, not the changes since the first report.
 
 ---
 
 ## Axis 1: Design
 
 The other axes look for defects; this one looks for the reason the defects are
-there. Give it the review target — and, when the test scope is non-empty, the
-tests too, because a test that strains is evidence about the production design —
-along with this question: *if you had to explain every awkward thing in this code
-with one structural mistake, what would it be?*
+there. Where tests are in the material, read them too, because a test that
+strains is evidence about the production design. The question is: *if you had to
+explain every awkward thing in this code with one structural mistake, what would
+it be?*
 
 ### Structure
 
@@ -164,8 +190,8 @@ production code, so difficulty writing one is evidence about the code.
     make the mistake look intentional and make correcting it look expensive.
     Report the design flaw and count these tests as *removals*, not as breakage.
 
-When the Contract & API axis reports a member reachable only from tests, its
-structural diagnosis belongs here: the decomposition is wrong (item 6), and that
+When the evidence reports a member reachable only from tests, its structural
+diagnosis belongs here: the decomposition is wrong (item 6), and that
 is what needs saying.
 
 ### Before proposing anything
@@ -327,7 +353,7 @@ This check is mechanical and has no judgment call in it.
 
 ---
 
-## Axis 3: Correctness & Efficiency — sonnet
+## Axis 3: Correctness & Efficiency
 
 Real defects in the production scope. This axis surfaces candidates that the
 orchestrator re-validates before fixing, so state confidence plainly.
@@ -378,7 +404,7 @@ say so.
 
 ---
 
-## Axis 4: Test Conformance — sonnet
+## Axis 4: Test Conformance
 
 Given the test scope and its production counterparts. Read
 `guides/conventions/testing-common.md` in full, and

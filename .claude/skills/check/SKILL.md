@@ -37,8 +37,8 @@ not paraphrase them into prompts.
   may never be proposed, how to report a design finding without arguing against
   it, and the approval rule for design-level findings. This one binds what you
   may *do* and how you may *frame* it, not just what you may report.
-- **`reference/axes.md`** — the prompt preamble every agent opens with, and the
-  four axis briefs.
+- **`reference/axes.md`** — the prompt preamble every agent opens with, the four
+  axis briefs, and what the collectors and the diagnosis agent each return.
 
 Paths in this file are relative to `.claude/skills/check/`.
 
@@ -50,8 +50,8 @@ first, then resolve the remaining token as the scope.
 ### Flags
 
 - **`--fix`** — suppress interactive questions and fix every finding, including
-  minor and low-confidence ones. Design findings and changes to an existing
-  contract are the exceptions; see Phase 3.
+  minor and low-confidence ones. Design findings, changes to an existing
+  contract, and findings the diagnosis refutes are the exceptions; see Phase 3.
 - **`--tests-only`** — review the tests rather than the production code. Run
   Test Conformance and Design over the `*Test.java` files in scope and their
   production counterparts; skip Contract & API and Correctness & Efficiency.
@@ -121,8 +121,10 @@ Resolution steps:
 4. Read the full content of each file using Serena's
    `jet_brains_get_symbols_overview` (depth=2) for an efficient overview, then
    read specific symbol bodies only as needed.
-5. If there are many files, process them in batches of ~5–8 files per agent
-   invocation to stay within context limits, running multiple rounds of Phase 2.
+5. If there are many files, split them into batches of ~5–8 files for the
+   collectors in Phase 2, one agent per collector per batch. The diagnosis agent
+   is never batched: a flaw that crosses two batches is visible only to an agent
+   that holds the whole scope.
 
 ### Mode C: Commit Review
 
@@ -138,7 +140,8 @@ After resolving the scope in any mode, split it into three subsets:
 - **Production scope** — all `.java` source files that do not end in
   `Test.java`.
 - **Test scope** — all `*Test.java` files.
-- **Doc scope** — every changed `guides/**/*.md` and `plans/*.md`, plus every
+- **Doc scope** — every changed `guides/**/*.md` and `plans/*.md` except
+  `plans/check-findings.md`, which is this skill's own output, plus every
   file in `guides/subsystems/` or `guides/concepts/` that names a type in the
   production scope. Mode B resolves no changed files, so there the scope is the
   guides that name a type alone.
@@ -158,35 +161,71 @@ neither of the other two subsets.
 
 Any scope may be empty. If all three are empty, say so and stop.
 
-## Phase 2: Launch the Axes in Parallel
+## Phase 2: Collect and Diagnose
 
-Launch every applicable agent concurrently in a single message via the Agent
-tool. Open each prompt with the preamble in **`reference/axes.md`**, reproduced
-as written, then that axis's brief from the same file, then the material being
-reviewed.
+Three **collectors** look for defects and symptoms. One **diagnosis agent** looks
+for the structural cause behind them. It reads the code and diagnoses it before
+it sees what the collectors found, so that its diagnosis is its own and not an
+arrangement of theirs.
 
-| Axis | Model | Runs when |
-|---|---|---|
-| Design | inherit | any scope is non-empty |
-| Contract & API | inherit | production or doc scope non-empty, and no `--tests-only` |
-| Correctness & Efficiency | sonnet | production scope non-empty, and no `--tests-only` |
-| Test Conformance | sonnet | test scope non-empty |
+| Agent | Model | Rules it owns in `axes.md` | Material | Runs when |
+|---|---|---|---|---|
+| Correctness & Efficiency | `opus` | Axis 3 | production scope | production scope non-empty, and no `--tests-only` |
+| Contract Mechanics | `sonnet` | Axis 2, rules 1–2 and 15–21 | production scope | production scope non-empty, and no `--tests-only` |
+| Test Conformance | `sonnet` | Axis 4 | test scope and its production counterparts | test scope non-empty |
+| Diagnosis | `fable` | Axis 1, and Axis 2 rules 3–14 | production, test and doc scopes, and the production counterparts | always |
 
-Give the Design agent the tests as well when the test scope is non-empty: a test
-that strains is evidence about the production design, and that diagnosis is this
-axis's job.
+With `--tests-only`, the diagnosis agent owns Axis 1 alone and gets no doc scope.
 
-Give the Contract & API agent the doc scope as well when it is non-empty. A
-promise stated in two places is one finding, and that axis is the only one
-holding both copies — see rule 12 in `reference/axes.md`.
+The models are fixed so that the session's model does not change what a review
+finds. A missed bug has no second check, because the orchestrator can validate
+only what an agent reported. Root-cause analysis and contract judgment are where
+a smaller model returns a plausible-sounding workaround instead of the actual
+cause, or a contract paraphrased out of the method body instead of a promise the
+domain requires.
 
-With every scope populated that is four agents in one message.
+The doc scope goes to the diagnosis agent alone. A promise stated in two places
+is one finding, and only an agent that holds both copies can see it — see rule
+12 in `reference/axes.md`.
 
-Design and Contract & API run on the inherited model/effort by design. Root-cause
-analysis and contract judgment are the two axes where a smaller model reliably
-returns a plausible-sounding workaround instead of the actual cause, or a
-contract paraphrased out of the method body instead of a promise the domain
-requires.
+### Step 1: Launch every agent in one message
+
+Start each agent with the Agent tool, `subagent_type: "general-purpose"` and the
+`model` from the table. **Never use a fork: a fork ignores `model`.**
+
+Each prompt gives, in this order:
+
+1. the preamble in `reference/axes.md`, reproduced as written;
+2. the absolute working directory;
+3. the sections and rule numbers the agent owns, to be read from
+   `reference/axes.md`, and its return format from the same file;
+4. the repo-relative path of every file in its material, and the git command
+   that prints the diff in Modes A and C;
+5. an instruction to report and stop, not to widen the search, when something is
+   not in the named places.
+
+Tell the diagnosis agent that the collectors are running and that their findings
+will follow in a message. Tell it nothing about what they might contain.
+
+If the `fable` agent cannot start, tell the user and ask how to proceed. Never
+substitute another model silently.
+
+### Step 2: Write the evidence file
+
+When every collector has returned, write their reports to one file **outside the
+repository**, in the session's scratchpad directory. Inside `plans/` it would
+enter the doc scope of the next review. Copy each report as it was returned, and
+number every finding and symptom once across the whole file (E1, E2, …).
+Collectors never write this file themselves.
+
+### Step 3: Send the evidence to the diagnosis agent
+
+Once the diagnosis agent has returned its first diagnosis **and** the evidence
+file is complete, send the agent the file's absolute path with `SendMessage`, and
+ask for the final diagnosis described in `reference/axes.md`.
+
+When no collector ran, or none returned a finding or a symptom, skip this step:
+the first diagnosis is the final one.
 
 **Style conformance is not an axis.** It is the cheapest finding to produce, and
 spending an agent on it crowds out the quietest ones. Apply the Java style rules
@@ -223,8 +262,32 @@ runs here automatically.
 
 ## Phase 3: Report, Approve, Fix
 
-Wait for every launched agent to complete, then choose the path based on whether
-`--fix` was in `$ARGUMENTS`.
+Start when the final diagnosis is in. Choose the path based on whether `--fix`
+was in `$ARGUMENTS`.
+
+### What the marks in the final diagnosis decide
+
+The final diagnosis marks every numbered item in the evidence file. The evidence
+file stays the source of each item; the mark decides only where it goes.
+
+- **Independent** — an ordinary finding. Report it under its own axis. A symptom
+  with this mark becomes a finding only if you can name what it breaks or what it
+  keeps costing; otherwise it was an observation, and it ends here.
+- **Explained by a design finding** — list it under that design finding. Say
+  whether its fix stands on its own or becomes pointless once the design is
+  corrected.
+- **Refuted** — read the code the agent cites and confirm the refutation
+  yourself. If it does not hold, the item is independent. If it does, the item is
+  a questionable finding. Never drop it silently.
+
+**A production bug is reported as a bug whatever its mark.** A design flaw that
+explains a bug does not make the bug wait for the design decision. If the user
+declines the design fix, fix the bug anyway, even where the only fix left is a
+workaround, and say in the summary that the flaw remains.
+
+When the user asks why a design finding is what it is, send the question to the
+diagnosis agent with `SendMessage`, so the answer comes from the reasoning that
+produced the finding. Give the answer to the user yourself.
 
 **Before checking any Javadocs**, read `guides/conventions/contracts.md`
 and the **Contracts in Javadoc** section of `.claude/rules/java.md` in full —
@@ -250,6 +313,23 @@ Where a question covers more than one finding, name them all. Where it covers
 none — a genuine ambiguity the review raised no finding about — say that instead
 of inventing a number.
 
+### Do not ask when one option has no real downside
+
+Before every AskUserQuestion, apply the exception in `~/.claude/rules/base.md`:
+when exactly one option has no real downside, and the advisor agrees, take it
+instead of asking. All of that rule's conditions hold here, including its test
+for what counts as a con.
+
+- **It covers how to fix a finding**: the shape of a fix, where extracted code
+  goes, which of two corrections to apply.
+- **It never covers whether to act.** The approval cases below, a musical or
+  domain judgment, a questionable finding, and the final approval in Path B are
+  always the user's decision.
+
+For each option taken this way, tell the user which one, and the con that ruled
+out each other option. In Path B, put this with the finding in the approval list;
+in Path A, put it in the summary.
+
 ### Two kinds of finding require explicit approval, in both paths
 
 1. **Design findings** — per *Approval* in `design-flaws.md`. Present the flaw,
@@ -273,16 +353,19 @@ get it confirmed before writing it.
    code. `--fix` means "don't pester me about ordinary fixes"; it does not
    authorize restructuring the user's architecture or altering what the code
    promises its callers unattended. If there are none, skip to step 2.
-2. **Fix every remaining finding immediately** — every finding from every axis,
-   including minor and low-confidence ones, **and including findings in code
-   outside the review target** (see *Findings Outside the Review Target* in
+2. **Fix every remaining finding immediately** — every finding from every axis
+   except those whose refutation you confirmed, which go in the summary with the
+   reason. This includes minor and low-confidence findings, **and findings in
+   code outside the review target** (see *Findings Outside the Review Target* in
    `check-findings.md`). Do not ask any questions about these. Apply approved design
    and contract changes here too, along with the test changes they enable.
 3. **Do not paper over a declined finding.** If the user declined the structural
    fix, apply only the fixes that stand on their own. Where the only available
    fix would have been a workaround around the declined flaw — another parameter
    or cache in production code, another mock or test-only accessor in a test —
-   leave it and say so in the summary rather than adding debt.
+   leave it and say so in the summary rather than adding debt. A production bug
+   is the exception: fix it, as *What the marks in the final diagnosis decide*
+   states.
 4. **Compile and test.** After any change under `src/main/` or `src/test/`, run
    the relevant `./scripts/test.sh <target>` (unit only), which builds both trees
    itself. Where no test class covers the change, run `./scripts/compile.sh --test`.
@@ -340,8 +423,8 @@ get it confirmed before writing it.
    "does X belong in either, in this form?" first.
 
 3. **Questionable findings.** For any finding you believe is a false positive or
-   not worth addressing, present it via AskUserQuestion and ask whether the user
-   wants it fixed anyway, saying plainly why you think it is not worth acting
+   not worth addressing, including every refutation you confirmed, present it
+   via AskUserQuestion and ask whether the user wants it fixed anyway, saying plainly why you think it is not worth acting
    on. Do not silently skip findings. **"It's outside the review target" is not
    a reason to put a finding here** — see *Findings Outside the Review Target* —
    and neither is **"the fix would be a big change"** or **"the fix would mean
@@ -364,8 +447,9 @@ get it confirmed before writing it.
 5. **Fix.** After approval, fix the approved issues, following the guides read at
    the start of this phase for any contract or test work. If a design fix was
    declined, apply only the fixes that stand on their own and say which ones you
-   left undone because their only fix would have been a workaround. After any
-   change under `src/main/` or `src/test/`, run the relevant
-   `./scripts/test.sh <target>` (unit only), which builds both trees itself.
+   left undone because their only fix would have been a workaround. A production
+   bug is the exception, as in Path A step 3. After any change under `src/main/`
+   or `src/test/`, run the relevant `./scripts/test.sh <target>` (unit only),
+   which builds both trees itself.
    Where no test class covers the change, run `./scripts/compile.sh --test`.
    Briefly summarize what changed, in the same plain language.
