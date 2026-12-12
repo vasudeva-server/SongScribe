@@ -72,10 +72,11 @@ class AttachmentDialogCommitTest extends AttachmentDialogE2ETest {
         assertOneUndoStep(dialogCase.changeOpKey(), cleanTitle);
         assertThat(valueAt(dialogCase, carrier)).as("Undo restores the value").isEqualTo(carried);
 
-        var adding = openDialog(dialogCase, BARE_NOTE);
+        var bare = dialogCase.bareIndex();
+        var adding = openDialog(dialogCase, bare);
         pressButton(adding, Strings.get(Strings.LABEL_BUTTON_ADD));
-        assertThat(valueAt(dialogCase, BARE_NOTE)).as("Add on an element carrying none writes").isNotNull();
+        assertThat(valueAt(dialogCase, bare)).as("Add on an element carrying none writes").isNotNull();
         assertOneUndoStep(dialogCase.addOpKey(), cleanTitle);
-        assertThat(valueAt(dialogCase, BARE_NOTE)).as("Undo takes the added one away").isNull();
+        assertThat(valueAt(dialogCase, bare)).as("Undo takes the added one away").isNull();
     }
 }

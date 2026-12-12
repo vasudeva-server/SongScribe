@@ -542,6 +542,14 @@ public final class LineSpans {
     }
 
     /**
+     * The editor's rule for where a tempo change or a beat change may go: not on a tuplet after its
+     * first element.
+     */
+    public boolean forbidsMetronomeMarkAt(int elementIndex) {
+        return hasSpan(Tuplet.class, range -> Tuplet.forbidsMetronomeMarkAt(range, elementIndex));
+    }
+
+    /**
      * The editor's rule for where a text dynamic may go: on a hairpin's anchor or end element,
      * never under the wedge. The rule covers the bound, not only an element two hairpins share,
      * so deleting one of two back-to-back hairpins leaves a legal dynamic and nothing needs

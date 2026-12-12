@@ -71,10 +71,9 @@ class TempoMapTest extends UnitTest {
      *
      * @param beat         the beat the element counts in
      * @param speed        the speed the element plays at
-     * @param beatChanges  whether the element's beat differs from the beat before it
      * @param speedChanges whether the element's speed differs from the speed before it
      */
-    private record InForce(BeatUnit beat, QuarterNotesPerMinute speed, boolean beatChanges, boolean speedChanges) {}
+    private record InForce(BeatUnit beat, QuarterNotesPerMinute speed, boolean speedChanges) {}
 
     /**
      * @param description the case, as the test's display name
@@ -96,7 +95,6 @@ class TempoMapTest extends UnitTest {
                 actual.add(new InForce(
                     tempoMap.beatAt(location),
                     tempoMap.quarterNotesPerMinuteAt(location),
-                    tempoMap.beatChangesAt(location),
                     tempoMap.speedChangesAt(location)));
             }
         }
@@ -113,7 +111,7 @@ class TempoMapTest extends UnitTest {
         var threeAgainstTwo = new BeatChange(BeatUnit.CROTCHET_DOTTED, songBeat);
         var toMinim = new BeatChange(songBeat, BeatUnit.MINIM);
         var restating = new BeatChange(songBeat, songBeat);
-        var unmarked = new InForce(songBeat, songSpeed, false, false);
+        var unmarked = new InForce(songBeat, songSpeed, false);
 
         return Stream.of(
             new InForceCase("no mark: the song's tempo holds throughout, across a line break",
@@ -124,24 +122,24 @@ class TempoMapTest extends UnitTest {
                 lines(marks(NO_MARK, new TempoChangeAttachment(slower)), marks(NO_MARK)),
                 List.of(
                     unmarked,
-                    new InForce(slower.beat(), slower.quarterNotesPerMinute(), true, true),
-                    new InForce(slower.beat(), slower.quarterNotesPerMinute(), false, false))),
+                    new InForce(slower.beat(), slower.quarterNotesPerMinute(), true),
+                    new InForce(slower.beat(), slower.quarterNotesPerMinute(), false))),
 
             new InForceCase("a tempo change that restates the beat changes the speed and not the beat",
                 lines(marks(new TempoChangeAttachment(halved))),
-                List.of(new InForce(songBeat, halved.quarterNotesPerMinute(), false, true))),
+                List.of(new InForce(songBeat, halved.quarterNotesPerMinute(), true))),
 
             new InForceCase("a tempo change to a new beat at the same speed changes the beat and not the speed",
                 lines(marks(new TempoChangeAttachment(newBeatSameSpeed))),
-                List.of(new InForce(newBeatSameSpeed.beat(), songSpeed, true, false))),
+                List.of(new InForce(newBeatSameSpeed.beat(), songSpeed, false))),
 
             new InForceCase("a beat change that keeps the beat scales the speed and not the beat",
                 lines(marks(NO_MARK, new BeatChangeAttachment(threeAgainstTwo))),
-                List.of(unmarked, new InForce(songBeat, threeAgainstTwo.applyTo(songSpeed), false, true))),
+                List.of(unmarked, new InForce(songBeat, threeAgainstTwo.applyTo(songSpeed), true))),
 
             new InForceCase("a beat change to a new beat scales the speed and the beat",
                 lines(marks(new BeatChangeAttachment(toMinim))),
-                List.of(new InForce(BeatUnit.MINIM, toMinim.applyTo(songSpeed), true, true))),
+                List.of(new InForce(BeatUnit.MINIM, toMinim.applyTo(songSpeed), true))),
 
             new InForceCase("a beat change that restates the beat and the speed changes nothing",
                 lines(marks(new BeatChangeAttachment(restating))),
@@ -150,8 +148,8 @@ class TempoMapTest extends UnitTest {
             new InForceCase("a beat change scales the speed that a tempo change set",
                 lines(marks(new TempoChangeAttachment(slower), new BeatChangeAttachment(toMinim))),
                 List.of(
-                    new InForce(slower.beat(), slower.quarterNotesPerMinute(), true, true),
-                    new InForce(BeatUnit.MINIM, toMinim.applyTo(slower.quarterNotesPerMinute()), true, true)))
+                    new InForce(slower.beat(), slower.quarterNotesPerMinute(), true),
+                    new InForce(BeatUnit.MINIM, toMinim.applyTo(slower.quarterNotesPerMinute()), true)))
         );
     }
 
@@ -406,7 +404,6 @@ class TempoMapTest extends UnitTest {
                 answers.add(List.of(
                     tempoMap.beatAt(location),
                     tempoMap.quarterNotesPerMinuteAt(location),
-                    tempoMap.beatChangesAt(location),
                     tempoMap.speedChangesAt(location)));
             }
         }

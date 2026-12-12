@@ -412,6 +412,8 @@ public final class SelectionCoordinator implements Disposable {
     /**
      * Forbidden on the song's first element, where the song's own tempo is in force and its mark
      * opens it, and on an element that holds a beat change, which shares its metronome slot.
+     * Forbidden on a tuplet after its first note, unless the note already holds a tempo change,
+     * which the command then edits.
      */
     public boolean canChangeTempo() {
         return canHoldMetronomeMark(BeatChangeAttachment.class);
@@ -419,20 +421,34 @@ public final class SelectionCoordinator implements Disposable {
 
     /**
      * Forbidden on the song's first element, where the song's own tempo states the beat, and on
-     * an element that holds a tempo change, which shares its metronome slot.
+     * an element that holds a tempo change, which shares its metronome slot. Forbidden on a
+     * tuplet after its first note, unless the note already holds a beat change, which the command
+     * then edits.
      */
     public boolean canChangeBeat() {
         return canHoldMetronomeMark(TempoChangeAttachment.class);
     }
 
     private boolean canHoldMetronomeMark(Class<? extends MetronomeAttachment> otherMark) {
-        var selectedElement = getSingleSelectedElement();
+        var selection = getRange();
+
+        if (selection == null) {
+            return false;
+        }
+
+        var selectedElement = selection.singleElement();
 
         if (selectedElement == null || selectedElement == scoreView.getSong().firstElement()) {
             return false;
         }
 
-        return !otherMark.isInstance(selectedElement.findAttachment(AttachmentKind.METRONOME));
+        var mark = selectedElement.findAttachment(AttachmentKind.METRONOME);
+
+        if (mark != null) {
+            return !otherMark.isInstance(mark);
+        }
+
+        return !selection.line().spanRegistry().forbidsMetronomeMarkAt(selection.range().begin());
     }
 
     public int getSelectionSize() {

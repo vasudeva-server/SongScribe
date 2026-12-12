@@ -56,8 +56,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * and needs no conventional span.
  *
  * <p>The ratio, the fermata, the pitched-note count, the conventional span and the redundancy
- * test hold under both strictnesses. The beat barrier and the bar or breath mark inside the span
- * hold under {@link Strictness#STRICT} only.
+ * test hold under both strictnesses. The tempo change or beat change after the first element, and
+ * the bar or breath mark inside the span, hold under {@link Strictness#STRICT} only.
  */
 class TupletValidatorTest extends UnitTest {
 
@@ -65,6 +65,9 @@ class TupletValidatorTest extends UnitTest {
 
     /** The middle of the three notes a triplet spans. */
     private static final int MIDDLE_INDEX = 1;
+
+    /** The last of the three notes a triplet spans. */
+    private static final int LAST_INDEX = 2;
 
     /** Three quavers under a 3 in a crotchet beat: two quavers' time. */
     private static final TupletNormalTime TRIPLET_OF_QUAVERS = ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.EIGHTH);
@@ -166,11 +169,16 @@ class TupletValidatorTest extends UnitTest {
                 () -> List.of(crotchet(), graceQuaver(), minimRest()),
                 TupletGrade.TRIPLET, invalid(Strings.REPORT_REASON_TOO_FEW_NOTES)),
 
-            derived("a beat change inside the span is a barrier",
-                TupletValidatorTest::beatChangeInside, Strictness.STRICT,
-                invalid(Strings.REPORT_REASON_BEAT_BARRIER)),
-            derived("a beat change inside the span is no barrier",
-                TupletValidatorTest::beatChangeInside, Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS)),
+            markAfterFirstNote("a tempo change to a new beat", TupletValidatorTest::newBeat),
+            markAfterFirstNote("a tempo change that keeps the beat", TupletValidatorTest::sameBeat),
+            markAfterFirstNote("a beat change", TupletValidatorTest::beatChange),
+            derivedUnderBoth("a tempo change on the first note",
+                () -> markedQuavers(0, sameBeat()), TupletGrade.TRIPLET, valid(TRIPLET_OF_QUAVERS)),
+            stated("a stated ratio over a tempo change on the last note, strict",
+                () -> markedQuavers(LAST_INDEX, newBeat()), Strictness.STRICT,
+                invalid(Strings.REPORT_REASON_TUPLET_METRONOME_MARK)),
+            stated("a stated ratio over a tempo change on the last note, lenient",
+                () -> markedQuavers(LAST_INDEX, newBeat()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS)),
             derived("a barline inside the span divides it",
                 () -> withInside(singleBarline()), Strictness.STRICT,
                 invalid(Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK)),
@@ -281,12 +289,34 @@ class TupletValidatorTest extends UnitTest {
         return elements;
     }
 
-    /** Three quavers, the last of which sets a dotted beat. */
-    private static List<StaffElement> beatChangeInside() {
+    /** Three quavers, the one at {@code index} of which holds {@code mark}. */
+    private static List<StaffElement> markedQuavers(int index, MetronomeAttachment mark) {
         var elements = quaversFor(TupletGrade.TRIPLET);
-        elements.getLast().putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
+        elements.get(index).putAttachment(mark);
 
         return elements;
+    }
+
+    /** The mark on each note after the first, refused under one strictness and kept under the other. */
+    private static Stream<ValidationCase> markAfterFirstNote(String description, Supplier<MetronomeAttachment> mark) {
+        return Stream.of(MIDDLE_INDEX, LAST_INDEX).flatMap(index -> Stream.concat(
+            derived(description + " at index " + index,
+                () -> markedQuavers(index, mark.get()), Strictness.STRICT,
+                invalid(Strings.REPORT_REASON_TUPLET_METRONOME_MARK)),
+            derived(description + " at index " + index,
+                () -> markedQuavers(index, mark.get()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS))));
+    }
+
+    private static MetronomeAttachment newBeat() {
+        return new TempoChangeAttachment(DOTTED_BEAT_TEMPO);
+    }
+
+    private static MetronomeAttachment sameBeat() {
+        return new TempoChangeAttachment(Tempo.DEFAULT);
+    }
+
+    private static MetronomeAttachment beatChange() {
+        return new BeatChangeAttachment(new BeatChange(BeatUnit.CROTCHET, BeatUnit.MINIM));
     }
 
     /** Three quavers with {@code inside} between the first and the second. */

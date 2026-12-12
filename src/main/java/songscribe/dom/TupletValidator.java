@@ -62,8 +62,8 @@ public final class TupletValidator {
     }
 
     /**
-     * The beat barrier and the bar or breath mark inside the span hold under {@link #STRICT}
-     * only.
+     * The rules on a tempo change or a beat change, and on a bar or a breath mark, inside the span
+     * hold under {@link #STRICT} only.
      */
     public enum Strictness {
 
@@ -82,7 +82,7 @@ public final class TupletValidator {
         NO_CONVENTIONAL_SPAN,
         POWER_OF_TWO_RATIO,
         FERMATA,
-        BEAT_BARRIER,
+        METRONOME_MARK,
         BAR_OR_BREATH_MARK,
         TOO_FEW_NOTES;
 
@@ -96,7 +96,7 @@ public final class TupletValidator {
                 case NO_CONVENTIONAL_SPAN -> Strings.REPORT_REASON_NO_CONVENTIONAL_SPAN;
                 case POWER_OF_TWO_RATIO -> Strings.REPORT_REASON_POWER_OF_TWO;
                 case FERMATA -> Strings.REPORT_REASON_FERMATA;
-                case BEAT_BARRIER -> Strings.REPORT_REASON_BEAT_BARRIER;
+                case METRONOME_MARK -> Strings.REPORT_REASON_TUPLET_METRONOME_MARK;
                 case BAR_OR_BREATH_MARK -> Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK;
                 case TOO_FEW_NOTES -> Strings.REPORT_REASON_TOO_FEW_NOTES;
             };
@@ -105,13 +105,13 @@ public final class TupletValidator {
 
     enum PlacementFault {
         FERMATA,
-        BEAT_BARRIER,
+        METRONOME_MARK,
         BAR_OR_BREATH_MARK;
 
         private Reason reason() {
             return switch (this) {
                 case FERMATA -> Reason.FERMATA;
-                case BEAT_BARRIER -> Reason.BEAT_BARRIER;
+                case METRONOME_MARK -> Reason.METRONOME_MARK;
                 case BAR_OR_BREATH_MARK -> Reason.BAR_OR_BREATH_MARK;
             };
         }
@@ -143,7 +143,8 @@ public final class TupletValidator {
     static SpanContext measure(Tuplet.Site site) {
         var line = site.line();
         var range = site.range();
-        var measure = new SpanMeasure(range, site.tempoMap(), line.index());
+        var beat = site.tempoMap().beatAt(new ElementLocation(line.index(), range.begin()));
+        var measure = new SpanMeasure(range, beat);
 
         for (var index = range.begin(); index <= range.end(); index++) {
             measure.add(line.getElement(index), index);
@@ -158,8 +159,8 @@ public final class TupletValidator {
      * <p>The checks run in this order, and the first that fails is the answer: the span holds
      * some written duration; it divides into N equal parts; the share is a notatable value; no
      * element carries a fermata; the span holds at least {@value Span#MIN_PITCHED_NOTES} pitched
-     * notes; under {@link Strictness#STRICT} only, the beat does not change after the anchor,
-     * and no bar or breath mark stands before the last element; the beat offers a conventional
+     * notes; under {@link Strictness#STRICT} only, no tempo change or beat change stands after the
+     * anchor, and no bar or breath mark stands before the last element; the beat offers a conventional
      * span for M; and N / M is not a power of two.
      *
      * <p>The conventional span and the power of two hold under both strictnesses, because a
@@ -219,16 +220,16 @@ public final class TupletValidator {
      * property of the derivation rather than of the tuplet. What is still checked is that
      * the ratio is self-consistent — the stated V must equal {@code S / N} — and that the
      * span's contents and placement do not break it. Under {@link Strictness#STRICT} the placement
-     * check includes the beat barrier and the bar or breath mark, which is what makes a
+     * check includes the metronome mark and the bar or breath mark, which is what makes a
      * paste drop a tuplet the destination genuinely splits while leaving one it merely would
      * not have derived alone.
      *
      * <p>The checks run in this order, and the first that fails is the answer: N differs from
      * the stated M; the span holds some written duration; it divides into N equal parts; the
      * share equals the stated V; no element carries a fermata; the span holds at least
-     * {@value Span#MIN_PITCHED_NOTES} pitched notes; and under {@link Strictness#STRICT} only, the
-     * beat does not change after the anchor, and no bar or breath mark stands before the last
-     * element.
+     * {@value Span#MIN_PITCHED_NOTES} pitched notes; and under {@link Strictness#STRICT} only, no
+     * tempo change or beat change stands after the anchor, and no bar or breath mark stands before
+     * the last element.
      *
      * @param context    the span as measured by {@link #measure}
      * @param grade      N, as stated
@@ -290,8 +291,8 @@ public final class TupletValidator {
             return null;
         }
 
-        if (faults.contains(PlacementFault.BEAT_BARRIER)) {
-            return PlacementFault.BEAT_BARRIER.reason();
+        if (faults.contains(PlacementFault.METRONOME_MARK)) {
+            return PlacementFault.METRONOME_MARK.reason();
         }
 
         if (faults.contains(PlacementFault.BAR_OR_BREATH_MARK)) {
@@ -353,24 +354,17 @@ public final class TupletValidator {
         private final ElementRange span;
         private final BeatUnit beat;
         private final EnumSet<PlacementFault> placementFaults = EnumSet.noneOf(PlacementFault.class);
-        private final TempoMap tempoMap;
-        private final int lineIndex;
         private int writtenTicks = 0;
 
-        /**
-         * The beat is the one in effect at the anchor, including a beat the anchor itself defines:
-         * a barrier on the anchor defines the tuplet's beat rather than splitting it.
-         */
-        private SpanMeasure(ElementRange span, TempoMap tempoMap, int lineIndex) {
+        private SpanMeasure(ElementRange span, BeatUnit beat) {
             this.span = span;
-            beat = tempoMap.beatAt(new ElementLocation(lineIndex, span.begin()));
-            this.tempoMap = tempoMap;
-            this.lineIndex = lineIndex;
+            this.beat = beat;
         }
 
         private void add(StaffElement element, int index) {
-            if (index != span.begin() && tempoMap.beatChangesAt(new ElementLocation(lineIndex, index))) {
-                placementFaults.add(PlacementFault.BEAT_BARRIER);
+            if (Tuplet.forbidsMetronomeMarkAt(span, index)
+                && element.findAttachment(AttachmentKind.METRONOME) != null) {
+                placementFaults.add(PlacementFault.METRONOME_MARK);
             }
 
             var type = element.getType();

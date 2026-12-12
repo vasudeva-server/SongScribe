@@ -5,8 +5,6 @@ Read `ModificationSession` first.
 ## Membership
 
 - `ModificationSession`
-- `EditSession`
-- `LoadSession`
 - `EditOutcome`
 - `EditAnswer`
 - `Mutation`

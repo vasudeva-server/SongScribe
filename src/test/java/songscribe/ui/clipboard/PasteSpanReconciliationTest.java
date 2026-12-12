@@ -46,14 +46,12 @@ import songscribe.dom.LineRange;
 import songscribe.dom.NoteValue;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Span;
-import songscribe.dom.Spanning;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StaffElementRun.InsertionTarget;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
-import songscribe.dom.TupletValidator;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.SongDidChangeNotification;
 
@@ -381,80 +379,56 @@ class PasteSpanReconciliationTest extends UnitTest {
         );
     }
 
-    // A tuplet the destination's beat splits: the source beat is already dotted where the tuplet
-    // begins, so a later change to the dotted beat is no barrier there, and in a destination
-    // running a crotchet beat it is one.
-
-    private static final int BEAT_LEAD_INDEX = 0;
-    private static final ElementRange FIRST_TRIPLET = new ElementRange(1, 3);
-    private static final ElementRange SECOND_TRIPLET = new ElementRange(4, 6);
+    private static final ElementRange FIRST_TRIPLET = new ElementRange(0, 2);
+    private static final ElementRange SECOND_TRIPLET = new ElementRange(3, 5);
 
     /**
-     * {@code length} quavers of a one-line song, each of {@code beatChangeIndices} carrying a
-     * change to the dotted beat.
+     * {@code length} quavers of a one-line song, the one at {@code markedIndex} carrying a tempo
+     * change. A triplet over that quaver can only come from an older file.
      */
-    private static Line quaversChangingBeatAt(int length, int... beatChangeIndices) {
-        var notation = String.join(" ", Collections.nCopies(length, QUAVER_TOKEN));
-        var line = lineOfNotation(notation);
+    private static Line quaversWithTempoChangeAt(int length, int markedIndex) {
+        var line = lineOfNotation(String.join(" ", Collections.nCopies(length, QUAVER_TOKEN)));
 
-        line.getSong().withoutMutationTracking(() -> {
-            for (var index : beatChangeIndices) {
-                line.getElement(index).putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
-            }
-        });
+        line.getSong().withoutMutationTracking(() ->
+            line.getElement(markedIndex).putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO)));
 
         return line;
     }
 
-    /** The triplet over {@code range} of {@code source}, which the source's own beat accepts. */
-    private static Tuplet strictlyValidTriplet(Line source, ElementRange range) {
-        var tuplet = tripletOver(source, range, NoteValue.EIGHTH);
-        addWithoutTracking(source.getSong(), () -> tuplet);
-
-        assertThat(Tuplet.spanningStated(
-            Tuplet.Site.at(source, range), tuplet.getGrade(), tuplet.getRatio(), TupletValidator.Strictness.STRICT))
-            .as("the source's beat accepts the tuplet, so only the destination can refuse it")
-            .isInstanceOf(Spanning.Spanned.class);
-
-        return tuplet;
+    private static void addTriplet(Line source, ElementRange range) {
+        addWithoutTracking(source.getSong(), () -> tripletOver(source, range, NoteValue.EIGHTH));
     }
 
-    /** The range {@code original} lands at when only {@code captured} is pasted, at the line's start. */
-    private static ElementRange landedAt(ElementRange original, ElementRange captured) {
-        return new ElementRange(original.begin() - captured.begin(), original.end() - captured.begin());
-    }
-
-    private static ReportedChange beatBarrierReport() {
+    private static ReportedChange metronomeMarkReport() {
         return new ReportedChange(
             ChangeHeading.TUPLETS_REMOVED,
-            Strings.get(Strings.REPORT_REASON_BEAT_BARRIER),
+            Strings.get(Strings.REPORT_REASON_TUPLET_METRONOME_MARK),
             new LineRange(FIRST_LINE, FIRST_LINE));
     }
 
     @Test
-    void testATupletTheDestinationsBeatSplitsIsNotAddedAndIsReportedWithTheRulesReason() {
-        var source = quaversChangingBeatAt(FIRST_TRIPLET.end() + 1, BEAT_LEAD_INDEX, FIRST_TRIPLET.end());
-        strictlyValidTriplet(source, FIRST_TRIPLET);
+    void testATupletWithATempoChangeAfterItsFirstNoteIsNotAddedAndIsReportedWithTheRulesReason() {
+        var source = quaversWithTempoChangeAt(FIRST_TRIPLET.size(), FIRST_TRIPLET.end());
+        addTriplet(source, FIRST_TRIPLET);
 
         var pasted = paste(Fragment.capture(source, FIRST_TRIPLET).instantiate(), lineOfNotation(EMPTY_LINE), 0);
 
         assertThat(pasted.spansOnLine()).isEmpty();
-        assertThat(pasted.reports())
-            .containsExactly(beatBarrierReport());
+        assertThat(pasted.reports()).containsExactly(metronomeMarkReport());
     }
 
     @Test
     void testEverySpanOfAFragmentIsEitherAddedOrReportedNeverBoth() {
-        var source = quaversChangingBeatAt(SECOND_TRIPLET.end() + 1, BEAT_LEAD_INDEX, SECOND_TRIPLET.end());
-        strictlyValidTriplet(source, FIRST_TRIPLET);
-        strictlyValidTriplet(source, SECOND_TRIPLET);
+        var source = quaversWithTempoChangeAt(SECOND_TRIPLET.end() + 1, SECOND_TRIPLET.end());
+        addTriplet(source, FIRST_TRIPLET);
+        addTriplet(source, SECOND_TRIPLET);
         var captured = new ElementRange(FIRST_TRIPLET.begin(), SECOND_TRIPLET.end());
 
         var pasted = paste(Fragment.capture(source, captured).instantiate(), lineOfNotation(EMPTY_LINE), 0);
 
         assertThat(pasted.spansOnLine()).singleElement().isInstanceOfSatisfying(Tuplet.class, tuplet ->
-            assertThat(tuplet.range()).isEqualTo(landedAt(FIRST_TRIPLET, captured)));
-        assertThat(pasted.reports()).containsExactly(beatBarrierReport());
+            assertThat(tuplet.range()).isEqualTo(FIRST_TRIPLET));
+        assertThat(pasted.reports()).containsExactly(metronomeMarkReport());
     }
 
     private static final Key RUNNING_KEY = Key.TWO_SHARPS;

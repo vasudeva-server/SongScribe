@@ -58,8 +58,9 @@ final class TupletLoadPass {
     /**
      * Adds to {@code song} every pending tuplet that can stand, and records what it did.
      *
-     * <p>Each pending tuplet is judged under {@link TupletValidator.Strictness#LENIENT}: the beat
-     * barrier and the structural boundary constrain creation, not a document that already exists.
+     * <p>Each pending tuplet is judged under {@link TupletValidator.Strictness#LENIENT}: the rules
+     * on a metronome mark and on a bar or breath mark inside the tuplet constrain creation, not a
+     * document that already exists.
      * A stated ratio stands when {@link Tuplet#spanningStated} accepts it, and an absent one is
      * the ratio {@link Tuplet#spanning} derives, each at the beat in effect at the tuplet's anchor.
      * An added tuplet takes the pending tuplet's offset as its

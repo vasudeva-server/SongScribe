@@ -130,14 +130,14 @@ table, never up the numbers.
 | 8  | Ties | `dom`: `Tie`, `TieLoadPass`, `TieRule`, `TieReach` | ✅ | `Tie.judge` is the one judgment of whether a tie holds, and `TieLoadPass` on a load and `TieRule` after an edit both ask it. A deletion primitive unties a tie into what it removes, and reports nothing. `TieRule` reports each other tie that it removes, and removes a beam that holds both notes of a tie that stays. The design is in the Javadoc of `Tie`, `TieRule`, `TieLoadPass` and `Line`. |
 | 9  | Lyrics | `dom`: `Lyric`, `LyricChain`, `LyricPosition`, `LyricRun`, `DetachedRun`, `LyricAt`, `LyricEdit`, `LyricWrite`, `AtRepeat`, `GracePairLyrics`, `GraceGlissandoLoadPass`, `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`; plus `io`: `StoredLyric` | ✅ | Words and melismas run the length of the song: `LyricPosition` steps across a line break through `Line.nextRun` and `previousRun`, and stops at a repeat, so every walk, repair and editor key crosses a line edge with no edge case of its own. `Lyric` is sealed over `Syllable` and `Carrier`; a syllable's place in its word and its melisma is one `SyllableEnd`, its text is a non-blank `SyllableText`, and `Syllabic` is derived, never stored. `LyricChain` is the one chain over one script, and `LyricChain.commit` is the one route for a single-lyric edit. `DetachedLyricRun` is `DetachedRun`, and `EditableRun` dissolved into `Line`. The design it arrived at is `guides/subsystems/lyrics.md`. |
 | 10 | Attachments | `dom`: `Attachment`, `AttachmentKind`, `KeyedMarks`, `Annotation`, `AnnotationAttachment`, `BeatChangeAttachment`, `DynamicAttachment`, `FermataAttachment`, `MetronomeAttachment`, `TempoChangeAttachment` | ✅ | An element holds at most one attachment of each kind. `StaffElement` is the one route, over a package-private `KeyedMarks` keyed by `AttachmentKind`, which a note's articulations share. A put keeps the hand-placed offsets of the attachment it replaces. `AttachmentKind` carries the `ElementField` that an edit of its kind writes. An attachment holds no link to its element: a selection names the element and the kind, so it stays on an attachment that a put replaced. Annotation placement and alignment are `dom` types (`Direction`, `Annotation.Alignment`), so no file in `dom` imports proxymusic, and an annotation below the staff is drawn below the lyrics. The glyph measurements that only `layout` reads are in `layout`. `AttachmentRemoval` dissolved. The design is in the Javadoc of `AttachmentKind`, `StaffElement`, `KeyedMarks` and `HitTarget.Attachment`. |
-| 11 | Tempo and beat | `dom`: `Tempo`, `BeatsPerMinute`, `QuarterNotesPerMinute`, `TempoMarking`, `BeatChange`, `TempoMap`, `MetronomeMarks`, `StartingMark` | 🔄 | `guides/subsystems/song-tempo.md`. |
-| 12 | Song | `dom`: `Song`, `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `SongAttribution`, `ModificationSession`, `TerminalMaintainer`, `PartialDate`, `IndexedList`, `LineDraft`, `ProvisionalInsertion`, `Replay`, `SamePitchRule`, `KeyInheritance`, `EditSession`, `LoadSession`, `NestingCounter`, `SongStart`, `SongStartRule`, `RepeatSections`, `ChangeHeading`, `RecordedChange`, `ChangeLines`, `LineRange` | ⏳ | The large model, less key state, which pass 0 settled. Decouple from everything above it as far as it will go. Pass 6 moved the terminal-write policy onto `TerminalMaintainer` as three checks `Song` exposes, and made `Song.maintainKeyInvariant` private. |
-| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of rows 6 to 9, so it follows row 12, and the readers of row 16 consume it. |
+| 11 | Tempo and beat | `dom`: `Tempo`, `BeatsPerMinute`, `QuarterNotesPerMinute`, `TempoMarking`, `BeatChange`, `TempoMap`, `MetronomeMarks`, `StartingMark`; plus `io`: `MetronomePrint` | ✅ | `TempoMap` is the one answer to which beat and which speed are in force at an element. It is built in one walk over the song, and playback, the tuplet rules and the MusicXML writer all ask it by `ElementLocation`. A beat change scales the speed. `QuarterNotesPerMinute` holds a speed as an exact fraction and states the range that a song keeps. An element holds one metronome mark, a tempo change or a beat change, because both are the one `AttachmentKind.METRONOME`. A tuplet takes a mark on its first note only (`Tuplet.forbidsMetronomeMarkAt`). An edit that takes a speed out of range is refused and reversed whole, and `Song.edit` answers `EditOutcome`. `MetronomeMarks.settle` runs at the close of an edit and of a load: it removes and reports a mark on the first element and each redundant mark. `StartingMark` finds a mark that an edit would leave first, and `StartingMarkPrompt` asks the user before the edit. `ElementType.canHold` states which attachments a type holds. `SongTempoMark` and `TempoResolver` dissolved. The design it arrived at is `guides/subsystems/song-tempo.md`. |
+| 12 | Song | `dom`: `Song`, `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `SongAttribution`, `ModificationSession`, `TerminalMaintainer`, `PartialDate`, `IndexedList`, `LineDraft`, `ProvisionalInsertion`, `Replay`, `SamePitchRule`, `KeyInheritance`, `EditSession`, `LoadSession`, `NestingCounter`, `SongStart`, `SongStartRule`, `RepeatSections`, `ChangeHeading`, `RecordedChange`, `ChangeLines`, `LineRange`, `EditOutcome`, `EditAnswer`, `MutationReplayer`, `FontTarget` | ⏳ | The large model, less key state, which pass 0 settled. Decouple from everything above it as far as it will go. Pass 6 moved the terminal-write policy onto `TerminalMaintainer` as three checks `Song` exposes, and made `Song.maintainKeyInvariant` private. |
+| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of rows 6 to 9, so it follows row 12, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* — `plans/message-subscription-delegate.md` settles part of what a read of `message` would otherwise have to discover, so this pass inherits rather than derives: one bus with no scope stack; a publication-error policy the application entry point installs, defaulting to log-only; `MessageSubscription` as the only route to a registration, with `MessageCenter.subscribe`/`unsubscribe` package-private behind it; and a registration whose end is its owner's `dispose()`. That plan is remediation, not a pass, and it leaves `message/notification`, `message/command` and the 28-plus-28 message types they carry untouched. |
-| 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | Two halves: `undo` replays mutations, and `lifecycle` builds `Shutdown` and `Disposable`. `guides/conventions/lifecycle.md`. How those two are built is this pass's; what the application does about a fatal error is row 30's, so this pass is not the one expected to answer it. `plans/message-subscription-delegate.md` makes the thing every `Disposable` implementor acquires a `MessageSubscription` field and rewrites the class Javadoc sentence that says so, so this pass reads a `Disposable` whose content is already settled and does not re-derive it. |
+| 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | Two halves: `undo` holds the undo steps and their names, and replays a step through `dom.MutationReplayer`, and `lifecycle` builds `Shutdown` and `Disposable`. `guides/conventions/lifecycle.md`. How those two are built is this pass's; what the application does about a fatal error is row 30's, so this pass is not the one expected to answer it. `plans/message-subscription-delegate.md` makes the thing every `Disposable` implementor acquires a `MessageSubscription` field and rewrites the class Javadoc sentence that says so, so this pass reads a `Disposable` whose content is already settled and does not re-derive it. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `dom`: `CollisionRegion`; plus `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
@@ -246,7 +246,7 @@ the reason for it is still in hand.
   give that. If it cannot, the return is dead, and the contract of `addTie` can require an untied
   anchor. If it can, the second tie is a duplicate in the file, and the reader states what it
   does with one.
-- **→ Pass 12.** `Line` holds a concrete `Song` (`dom/Line.java:72`) and calls ten of its
+- **→ Pass 12.** `Line` holds a concrete `Song` (`dom/Line.java:75`) and calls ten of its
   members: `lineCount`, `applyChange`, `getLine`, `indexOfLine`, `keyInheritance`,
   `checkTerminalPolicyForInsertion`, `checkTerminalPolicyForReplacement`,
   `checkTerminalPolicyForRemoval`, `isTerminal` and `isReplaying`; `LineSpans` also calls
@@ -284,7 +284,7 @@ the reason for it is still in hand.
   that is deliberately not recorded. A fix for accidental intent alone is a special case
   of this rule, not a fix.
 - **→ Pass 12.** `ModificationSessionTest` (`dom`) holds the four tests of the gate that
-  `ModificationSession.endModification` puts on every rule, through the tie rule. Row 12
+  `EditSession.endModification` puts on every rule, through the tie rule. Row 12
   owns `ModificationSession` and may rewrite them.
 - **→ Pass 12.** One of those four, `testOneUndoRestoresTheEditAndWhatARuleRemovedForIt`, is
   a promise of every rule: what a rule changes joins the edit's batch. Three tests pin the same
@@ -292,11 +292,6 @@ the reason for it is still in hand.
   `SongStartRuleTest.testDeletingTheFirstNoteBeforeABarlineRemovesTheBarlineMovesItsKeyAndUndoRestoresBoth`
   and `HairpinTest.testAnEditThatBringsAStructuralBarInsideAHairpinRemovesItReportedAndUndoRestoresIt`.
   Triage the undo half of each as a duplicate.
-- **→ Pass 6b.** `LoadPassesTest.testABareNoteAfterABarlineSoundsWhatIsInForce…` and
-  `testAParenthesizedAccidentalReadsAsAPlainOne` test the accidental stamp on
-  `accidental-load.musicxml`. Their subject is not a span.
-- **→ Pass 12.** `TupletValidator.validateFrom` has no direct test; `TupletBeatRuleTest`
-  reaches it.
 - **→ Pass 18.** `ElementColumn.setXSs` is package-private, and five `layout`
   methods write a column's X through it: `LayoutEngine.placeColumnsHorizontally`
   writes the solved X, then `LayoutEngine.positionTerminalFlushRight` and
@@ -329,7 +324,7 @@ the reason for it is still in hand.
   the sign of a missing type: an accumulator for `SongMetadata`'s components that
   the mapping methods write into and that builds the record once.
 - **→ Pass 12.** `Song` builds and exposes the one `Linter` of the song
-  (`dom/Song.java:214`, `:431`), so `dom` imports `lint` while every `lint` check walks a
+  (`dom/Song.java:209`, `:414`), so `dom` imports `lint` while every `lint` check walks a
   `Song` (`getLines`, `elementAt`, `locationOf`, `getActiveScript`). Row 12 decides who owns
   the linter. If `Song` keeps it, row 31 is reviewed against a `Song` that depends on it.
 - **→ Pass 16.** `SyllabicMapping.forExtendType` (`io/musicxml/SyllabicMapping.java:87`)
@@ -357,6 +352,28 @@ the reason for it is still in hand.
   and `SongSettingsDialogTest`.
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
   untriaged.
+- **→ Pass 12.** `Attribution.getUserXOffsetSs` (`dom/Attribution.java`) always answers `0.0`, but
+  the setter that it inherits from `LineElement` still stores a value. So `Attribution` is a
+  `LineElement` that refuses part of what a `LineElement` promises. Pass 11 removed the same fault
+  from the song's tempo mark: it deleted the element type, and `DecorationLayouts` holds the mark
+  outside the table that user offsets shift.
+- **→ Pass 13.** `MetadataChange` (`message/mutation/MetadataChange.java:25`) holds its old and new
+  value as `@Nullable Object`, and its constructor checks each type at runtime through
+  `FieldTypeValidator`. A reader of a tempo change must therefore cast to `Tempo`. The correct
+  structure gives each metadata field a change with typed values, so a tempo change holds two
+  `Tempo`s.
+- **→ Pass 23.** `TempoSectionTest` tests the wiring of a widget in a unit test: when the checkbox
+  is enabled, and when the (none) row can be chosen. `guides/conventions/dialogs.md` puts tests on
+  the controller, and wiring belongs in an e2e test.
+- **→ Pass 27.** `dom` imports `midi` for `MidiSequenceBuilder.PPQ` (`dom/NoteValue.java:28`). The
+  tick resolution is a fact about note values: `NoteValue` states every length in terms of it. The
+  correct structure: `dom` declares it and `midi` reads it.
+- **→ Pass 27.** Two branches of `MidiSequenceBuilder` have no test. In `buildSequenceWithRepeats`,
+  a closing repeat that also ends a second ending must not start a third pass
+  (`isEndingClosingMarker`). In `addLineSkippingFirstEndings`, playback can start inside a first
+  ending, so the skipped span starts at the start note and not at the bracket. `MidiRepeatTest` has
+  one ending, whose second bracket ends on a note, and it always plays from the start of the song.
+  `MidiPlaybackSpeedTest` plays from a given note, but in a song with no ending.
 
 ## Blockers
 

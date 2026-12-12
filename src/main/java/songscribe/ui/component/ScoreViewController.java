@@ -45,7 +45,6 @@ import songscribe.dom.SongStart;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.dom.StartingMark;
-import songscribe.dom.Tempo;
 import songscribe.dom.TieReach;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
@@ -79,7 +78,6 @@ import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineScopedMutation;
 import songscribe.message.mutation.MetadataChange;
-import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.EditWasRefusedNotification;
@@ -575,38 +573,14 @@ public final class ScoreViewController {
         return false;
     }
 
-    /**
-     * A metadata change reaches every line only when it redefined the song's beat; the rest is
-     * drawn outside the staves or on line 0 alone (see {@link #invalidateMetadataViews}).
-     */
     private static boolean invalidatesEveryLine(SongDidChangeNotification message) {
         for (var mutation : message.getMutations()) {
             if (mutation instanceof FontChange || mutation instanceof LayoutChange) {
                 return true;
             }
-
-            if (mutation instanceof MetadataChange metadataChange && redefinesBeat(metadataChange)) {
-                return true;
-            }
         }
 
         return false;
-    }
-
-    /**
-     * {@link MetadataField#TEMPO} covers both the beat and its display, so the recorded values
-     * decide. A tempo change always records a {@link Tempo} on both sides.
-     */
-    private static boolean redefinesBeat(MetadataChange change) {
-        if (change.field() != MetadataField.TEMPO) {
-            return false;
-        }
-
-        if (change.oldValue() instanceof Tempo oldTempo && change.newValue() instanceof Tempo newTempo) {
-            return oldTempo.beat() != newTempo.beat();
-        }
-
-        throw new IllegalStateException("A tempo change must record a Tempo on both sides: " + change);
     }
 
     /**
@@ -628,9 +602,6 @@ public final class ScoreViewController {
                     invalidate(mainPanel.getSubtitleComponent());
                 }
 
-                // Reached only for a tempo edit that left the beat alone; one that redefined it
-                // was answered by invalidatesEveryLine. Either way the marking is line 0's, so
-                // invalidating that line is all the marking itself needs.
                 case TEMPO -> firstLineAffected = true;
 
                 case FOOTNOTES -> invalidate(mainPanel.getFootnotesComponent());

@@ -50,9 +50,8 @@ public final class Tuplet extends Span<StaffElement> {
     }
 
     /**
-     * The map travels with the range because the beat at the anchor and the beat changes inside the
-     * range are read from it, and building it walks every element of the song. Sites that share a
-     * song share one map.
+     * The map travels with the range because the beat at the anchor is read from it, and building it
+     * walks every element of the song. Sites that share a song share one map.
      *
      * @param line     one of its song's lines
      * @param range    both of its indices are indices of {@code line}
@@ -63,6 +62,15 @@ public final class Tuplet extends Span<StaffElement> {
         public static Site at(Line line, ElementRange range) {
             return new Site(line, range, TempoMap.of(line.getSong()));
         }
+    }
+
+    /**
+     * A tempo change or a beat change never stands on a tuplet after its first element. On the first
+     * element it takes effect where the tuplet starts, so a section can open with a tuplet at a new
+     * tempo. An older file can hold a tuplet that breaks this rule.
+     */
+    static boolean forbidsMetronomeMarkAt(ElementRange tupletRange, int elementIndex) {
+        return tupletRange.contains(elementIndex) && elementIndex != tupletRange.begin();
     }
 
     /**

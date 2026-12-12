@@ -39,11 +39,15 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 /**
  * Which of the Tempo Change and Beat Change commands the selected note enables. A note holds at
  * most one of the two marks, so the mark it holds disables the command for the other, and the
- * song's first element takes neither.
+ * song's first element takes neither. On a tuplet, only the first note takes a new mark, and a later
+ * note that holds one keeps the command that edits it.
  */
 class MetronomeCommandsTest extends AttachmentDialogE2ETest {
 
     private static final int FIRST_NOTE = 0;
+
+    /** The last note of the first triplet of {@value #LENIENT_TUPLETS}, which carries no mark. */
+    private static final int BARE_TRIPLET_END = 2;
 
     /**
      * The Tempo Change dialog opens on the song's tempo, which it refuses to add as a change, so a
@@ -91,5 +95,25 @@ class MetronomeCommandsTest extends AttachmentDialogE2ETest {
         assertThat(isEnabled(Actions.ANNOTATION_ACTION)).as("the first note is selected").isTrue();
         assertThat(isEnabled(Actions.TEMPO_CHANGE_ACTION)).as("tempo change").isFalse();
         assertThat(isEnabled(Actions.BEAT_CHANGE_ACTION)).as("beat change").isFalse();
+    }
+
+    @Test
+    void testATupletEnablesANewMarkOnItsFirstNoteOnlyAndKeepsTheCommandOfAMarkItHolds() {
+        loadFixture(LENIENT_TUPLETS);
+
+        assertCommands(BARE_TRIPLET_START, true, true);
+        assertCommands(BARE_TRIPLET_END, false, false);
+        assertCommands(TEMPO_CHANGE_NOTE, true, false);
+        assertCommands(BEAT_CHANGE_NOTE, false, true);
+    }
+
+    private void assertCommands(int noteIndex, boolean tempoChange, boolean beatChange) {
+        selectNote(LINE, noteIndex);
+
+        assertThat(isEnabled(Actions.ANNOTATION_ACTION)).as("note %d is selected", noteIndex).isTrue();
+        assertThat(isEnabled(Actions.TEMPO_CHANGE_ACTION)).as("tempo change on note %d", noteIndex)
+            .isEqualTo(tempoChange);
+        assertThat(isEnabled(Actions.BEAT_CHANGE_ACTION)).as("beat change on note %d", noteIndex)
+            .isEqualTo(beatChange);
     }
 }

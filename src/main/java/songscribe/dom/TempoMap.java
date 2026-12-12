@@ -202,9 +202,6 @@ public final class TempoMap {
         return locations;
     }
 
-    /**
-     * The beat that beams and tuplets count in.
-     */
     public BeatUnit beatAt(ElementLocation location) {
         return at(location).beat();
     }
@@ -257,14 +254,6 @@ public final class TempoMap {
      */
     public List<PlacedMark> redundantMarks() {
         return redundantMarks;
-    }
-
-    /**
-     * Whether the beat at the element differs from the beat in force before it: a mark that
-     * restates that beat does not change it.
-     */
-    public boolean beatChangesAt(ElementLocation location) {
-        return at(location).beatChanges();
     }
 
     /**

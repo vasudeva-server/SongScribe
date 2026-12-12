@@ -64,7 +64,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
     protected static final String HAND_PLACED_ANNOTATION = "hand-placed-annotation";
 
     /**
-     * The third note of each fixture, which carries no attachment. Not the first: the song's
+     * The third note of a line of three, which carries no attachment. Not the first: the song's
      * first element takes no tempo change, because the song's own tempo is in force there.
      */
     protected static final int BARE_NOTE = 2;
@@ -74,6 +74,12 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
 
     /** The one note that {@link #buildANoteWith} inserts. */
     protected static final int DECORATED_NOTE = 0;
+
+    /**
+     * The first note of the second triplet of {@value #LENIENT_TUPLETS}, which carries no
+     * attachment. No later note of a triplet takes a new tempo change or beat change.
+     */
+    protected static final int BARE_TRIPLET_START = 3;
 
     /** The second note of the first triplet of {@value #LENIENT_TUPLETS}, which carries a beat change. */
     protected static final int BEAT_CHANGE_NOTE = 1;
@@ -87,6 +93,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         AnnotationDialog.class,
         HAND_PLACED_ANNOTATION,
         ANNOTATED_NOTE,
+        BARE_NOTE,
         Strings.ACTION_EDIT_OP_ADD_ANNOTATION,
         Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION,
         element -> {
@@ -103,6 +110,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         BeatChangeDialog.class,
         LENIENT_TUPLETS,
         BEAT_CHANGE_NOTE,
+        BARE_TRIPLET_START,
         Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE,
         Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE,
         element -> {
@@ -119,6 +127,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         TempoDialog.class,
         LENIENT_TUPLETS,
         TEMPO_CHANGE_NOTE,
+        BARE_TRIPLET_START,
         Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE,
         Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE,
         element -> {
@@ -138,6 +147,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
      * @param dialogClass  the dialog the action opens
      * @param fixture      the fixture whose line {@value #LINE} carries one on {@code carrierIndex}
      * @param carrierIndex the element that carries one
+     * @param bareIndex    an element of that line that carries none and takes one
      * @param addOpKey     the string key of the operation an Add records
      * @param changeOpKey  the string key of the operation a changed OK records
      * @param valueOf      the value an element carries, or {@code null} when it carries none
@@ -150,6 +160,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         Class<?> dialogClass,
         String fixture,
         int carrierIndex,
+        int bareIndex,
         String addOpKey,
         String changeOpKey,
         Function<StaffElement, @Nullable Object> valueOf,

@@ -31,3 +31,5 @@ A corpus test is the one exception to "a test with no full contract to derive it
 ## Spelling
 
 The file header uses "Sri Chinmoy Centre" with British spelling, but *you* should always use "center" in the American spelling.
+
+When you write to the user, say "eighth note" and "quarter note", never "quaver" and "crotchet", although the code uses those names.

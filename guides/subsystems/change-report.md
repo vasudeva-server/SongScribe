@@ -12,6 +12,7 @@ Read `ChangeReport` first.
 - `ChangeHeading`
 - `LineRange`
 - `ModificationRule`
+- `MetronomeMarks`
 - `SongLoad`
 - `ReportRows`
 - `ReportRow`
