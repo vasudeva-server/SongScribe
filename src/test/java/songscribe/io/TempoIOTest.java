@@ -28,6 +28,10 @@ import songscribe.dom.TempoMarking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * The legacy reader maps the file's hide flag to {@link MetronomePrint#HIDDEN}; what the flag and
+ * the description state is {@link MetronomePrintTest}'s.
+ */
 class TempoIOTest extends UnitTest {
 
     private static final int BPM = 100;
@@ -76,20 +80,6 @@ class TempoIOTest extends UnitTest {
     @Test
     void testHiddenTempoWithADescriptionStaysTextOnly() throws Exception {
         var tempo = readHiddenTempo(DESCRIPTION);
-
-        assertThat(tempo.marking()).isEqualTo(new TempoMarking.TextOnly(DESCRIPTION));
-    }
-
-    @Test
-    void testHiddenTempoWhoseDescriptionIsOnlyWhitespaceIsShown() throws Exception {
-        var tempo = readHiddenTempo("   ");
-
-        assertThat(tempo.marking()).isEqualTo(new TempoMarking.Metronome(""));
-    }
-
-    @Test
-    void testDescriptionIsStrippedOfSurroundingWhitespace() throws Exception {
-        var tempo = readHiddenTempo("  " + DESCRIPTION + "  ");
 
         assertThat(tempo.marking()).isEqualTo(new TempoMarking.TextOnly(DESCRIPTION));
     }

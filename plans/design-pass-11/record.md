@@ -8,8 +8,13 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 `BeatChange.java`, `TempoMap.java`, and, from step 3, `QuarterNotesPerMinute.java` and
 `SpeedRangeRule.java`, all in `src/main/java/songscribe/dom/`;
 `src/main/java/songscribe/io/MetronomePrint.java` and
-`src/main/java/songscribe/midi/PlaybackTempo.java`, also from step 3. Tests:
-`src/test/java/songscribe/dom/TempoMarkingTest.java`.
+`src/main/java/songscribe/midi/PlaybackTempo.java`, also from step 3. Tests, all under
+`src/test/java/songscribe/`: `dom/BeatsPerMinuteTest.java`, `dom/QuarterNotesPerMinuteTest.java`,
+`dom/BeatChangeTest.java`, `dom/TempoMapTest.java`, `dom/SpeedRangeRuleTest.java` (fixture
+`dom/TempoSongs.java`), `io/MetronomePrintTest.java`, `midi/MidiPlaybackSpeedTest.java`, `midi/MidiEventFactoryTest.java` (helpers
+added to `midi/MidiSequences.java`); kept from other rows: `io/TempoIOTest.java` (trimmed),
+`io/musicxml/MusicXmlTempoReadTest.java`, `e2e/SpeedRangeTest.java`,
+`e2e/MetronomeCommandsTest.java`, `e2e/PreferencesDialogTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -17,7 +22,7 @@ Run by `/design-pass 11` — register row `11`, *Tempo and beat*.
 | 2 Class design | ✅ | ✅ | [step-2-build.md](step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | [step-3-build.md](step-3-build.md) | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `e2e` classes untouched, none run |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -48,16 +53,7 @@ None. The register held no carry-forward finding tagged for pass 11.
 
 ## Findings raised
 
-- **→ Step 5.** Contracts a test derives from, with the callers that rely on each: `BeatsPerMinute.of`
-  and the constructor range; `QuarterNotesPerMinute.isInRange` (tolerance at both ends of `MIN` and
-  `MAX`); `BeatChange.applyTo`; `TempoMap` (`isBarrier`, `speedChangesAt`, `firstOutOfRange`); the
-  speed after a repeat jump or a skipped ending, and the end of the sequence, which are clauses of
-  `MidiSequenceBuilder`; `SpeedRangeRule.apply` (every speed in
-  range afterwards, one report entry per removed beat change); `MetronomePrint.marking` (the table of
-  shown, hidden with text, hidden without text, and whitespace-only text).
-- **→ Step 5.** `src/test/java/songscribe/prefs/PrefsTest.java` uses
-  `PrefsKey.TEMPO_CHANGE_PERCENT` as an arbitrary `int` preference. The key now holds a
-  `PlaybackTempo`, so the test needs a key that holds an `int`.
+- **→ Row 23.** `TempoSectionTest` (checkbox enablement, the none row) tests a widget's wiring in a unit test; the dialog guide puts that in the controller's tests or an e2e path.
 - **→ Step 9.** `src/test/manual/songscribe/ui/dialog/Preferences.md` line 3 does not list
   `PlaybackTempo` and `SliderStep`.
 - **→ Step 9.** `guides/subsystems/song-tempo.md` lists the deleted `TempoResolver` and

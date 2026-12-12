@@ -29,9 +29,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.binding.Property;
 import songscribe.layout.PageModel;
 import songscribe.ui.Appearance;
-import songscribe.binding.Property;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,8 +54,8 @@ class PrefsTest extends UnitTest {
     private static final String LETTER = PageModel.Size.LETTER.storedValue();
     private static final String A4 = PageModel.Size.A4.storedValue();
 
-    private static final int SLOWER_TEMPO = 80;
-    private static final int FASTER_TEMPO = 120;
+    private static final int SHORTER_DURATION = 60;
+    private static final int LONGER_DURATION = 90;
 
     /**
      * A stored page size in a case no constant is spelled in, and deliberately not the
@@ -96,13 +96,13 @@ class PrefsTest extends UnitTest {
     @Test
     void testViewIsNotNotifiedWhenAnotherKeyChanges() {
         var pageSize = Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class);
-        Prefs.put(PrefsKey.TEMPO_CHANGE_PERCENT, SLOWER_TEMPO);
+        Prefs.put(PrefsKey.PLAYBACK_NOTE_DURATION, SHORTER_DURATION);
 
         var notifications = new AtomicInteger();
         var observation = pageSize.observe(notifications::incrementAndGet);
 
         try {
-            Prefs.put(PrefsKey.TEMPO_CHANGE_PERCENT, FASTER_TEMPO);
+            Prefs.put(PrefsKey.PLAYBACK_NOTE_DURATION, LONGER_DURATION);
 
             assertThat(notifications).hasValue(0);
         } finally {
@@ -113,12 +113,12 @@ class PrefsTest extends UnitTest {
     @Test
     void testResetAllNotifiesEveryView() {
         var pageSize = Prefs.choiceProperty(PrefsKey.PAGE_SIZE, PageModel.Size.class);
-        var tempo = Prefs.intProperty(PrefsKey.TEMPO_CHANGE_PERCENT);
+        var noteDuration = Prefs.intProperty(PrefsKey.PLAYBACK_NOTE_DURATION);
 
         var pageSizeNotifications = new AtomicInteger();
-        var tempoNotifications = new AtomicInteger();
+        var noteDurationNotifications = new AtomicInteger();
         var pageSizeObservation = pageSize.observe(pageSizeNotifications::incrementAndGet);
-        var tempoObservation = tempo.observe(tempoNotifications::incrementAndGet);
+        var noteDurationObservation = noteDuration.observe(noteDurationNotifications::incrementAndGet);
 
         try {
             // ALL names no individual key, so a view that only matched its own would
@@ -126,10 +126,10 @@ class PrefsTest extends UnitTest {
             Prefs.resetAll();
 
             assertThat(pageSizeNotifications).hasValue(1);
-            assertThat(tempoNotifications).hasValue(1);
+            assertThat(noteDurationNotifications).hasValue(1);
         } finally {
             pageSizeObservation.cancel();
-            tempoObservation.cancel();
+            noteDurationObservation.cancel();
         }
     }
 
@@ -216,10 +216,10 @@ class PrefsTest extends UnitTest {
         return Stream.of(
             new RoundTripCase(
                 "int view writes through to the store",
-                view(() -> Prefs.intProperty(PrefsKey.TEMPO_CHANGE_PERCENT)),
-                SLOWER_TEMPO,
-                FASTER_TEMPO,
-                () -> Prefs.getInt(PrefsKey.TEMPO_CHANGE_PERCENT)
+                view(() -> Prefs.intProperty(PrefsKey.PLAYBACK_NOTE_DURATION)),
+                SHORTER_DURATION,
+                LONGER_DURATION,
+                () -> Prefs.getInt(PrefsKey.PLAYBACK_NOTE_DURATION)
             ),
             new RoundTripCase(
                 "boolean view writes through to the store",
