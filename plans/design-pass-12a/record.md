@@ -29,7 +29,7 @@ Tests of other rows that also test members of the target:
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -66,7 +66,7 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-None.
+- **→ Pass 16.** No test reads a song with no line that holds a hidden tempo. `ReaderChanges.reportTo` documents that case: its entry has no place. The MusicXML reader reports through `ReaderChanges` (`io/ReaderChanges.java`), and row 17, which names `io`, is skipped.
 
 ## Domain promises decided
 
