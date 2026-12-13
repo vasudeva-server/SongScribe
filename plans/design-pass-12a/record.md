@@ -31,7 +31,7 @@ Tests of other rows that also test members of the target:
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | The only visible surface is the rows of the Messages panel. Left: the user's look at four cases. (1) Open `build/design-pass-12a-visual/report-entries.musicxml`, an untracked file: a date out of range, a removed tuplet, an updated tuplet. (2) Replace a beamed eighth note with a quarter note. (3) Delete the first note of a trill. (4) Paste a note inside a tuplet. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | Carry the decision of item 9 to the register, tagged `→ Pass 12d` (item 11 builds `RecordedChange.leadingBarsRemoved` on it) and `→ Pass 12b` (items 10 and 13 report through it). |
 
