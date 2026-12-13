@@ -243,7 +243,9 @@ public final class RecordedChange {
      * hold ({@link ElementType#canHold}).
      *
      * @param element still holds the attachments
-     * @param holder the type that {@code element} has, or that it is converted to
+     * @param holder the type that {@code element} has, or that it is converted to; an edit passes
+     *     only a bar, because the reason recorded for any other type says that the file placed the
+     *     attachment there
      */
     public static List<RecordedChange> attachmentsNotHeld(Line line, StaffElement element, ElementType holder) {
         var reason = holder.isBar()

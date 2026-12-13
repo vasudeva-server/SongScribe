@@ -26,7 +26,7 @@ package songscribe.dom;
  * nothing about it after any later edit.
  *
  * @param firstIndex the index of the line the change starts on
- * @param lastIndex  the index of the line the change ends on
- * @invariant {@code firstIndex <= lastIndex}; the record does not check it
+ * @param lastIndex  the index of the line the change ends on, which is not less than
+ *                   {@code firstIndex}; the record does not check it
  */
 public record LineRange(int firstIndex, int lastIndex) { }
