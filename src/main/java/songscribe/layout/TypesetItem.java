@@ -33,4 +33,6 @@ public sealed interface TypesetItem permits GlyphItem, TextItem {
      * text, the glyph origin for a glyph.
      */
     double baselineOffsetSs();
+
+    TypesetItem translateYSs(double dySs);
 }

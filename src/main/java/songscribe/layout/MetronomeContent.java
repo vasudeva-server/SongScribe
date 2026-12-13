@@ -32,6 +32,7 @@ import songscribe.dom.NoteValue;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
 import songscribe.font.TextMeasurement;
+import songscribe.smufl.BBox;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
 
@@ -42,7 +43,9 @@ import songscribe.smufl.SMuFLMetadata;
  *
  * @param items   the drawable items, left to right, positioned relative to the content's
  *                top-left corner
- * @param regions one collision region per ink run, for vertical stacking
+ * @param regions one collision region per ink run, for vertical stacking. A note's region is
+ *                exactly as tall as the note's ink, and the highest region starts at the
+ *                content's top edge.
  */
 public record MetronomeContent(
     List<TypesetItem> items, double widthSs, List<CollisionRegion> regions)
@@ -51,12 +54,14 @@ public record MetronomeContent(
     public static final String EQUALS_STR = " = ";
 
     /**
+     * A letter whose ink reaches from the baseline to the x-height and no further.
+     */
+    private static final String X_HEIGHT_LETTER = "x";
+
+    /**
      * The size of a metronome mark's note glyphs relative to the music font.
      */
     public static final float NOTE_SCALE = 0.8f;
-
-    private static final double QUARTER_NOTE_HEIGHT_SS =
-        SMuFLMetadata.bboxSs(SMuFLGlyph.MET_NOTE_QUARTER_UP).heightSs() * NOTE_SCALE;
 
     public MetronomeContent {
         items = List.copyOf(items);
@@ -83,9 +88,9 @@ public record MetronomeContent(
      * @param font the resolved annotation font, unscaled, in pixel units
      */
     public static MetronomeContent forBeatChange(BeatChange beatChange, Font font) {
-        var builder = new Builder(font);
+        var builder = new Builder(font, EqualsCenter.FONT_DESIGN);
         builder.appendNote(beatChange.duration());
-        builder.appendText(EQUALS_STR);
+        builder.appendEquals();
         builder.appendNote(beatChange.beat());
 
         return builder.build();
@@ -95,14 +100,16 @@ public record MetronomeContent(
      * @param font the resolved annotation font, unscaled, in pixel units
      */
     public static MetronomeContent forTempo(Tempo tempo, Font font) {
-        var builder = new Builder(font);
+        var hasDescription = !tempo.marking().description().isEmpty();
+        var builder = new Builder(
+            font, hasDescription ? EqualsCenter.X_HEIGHT : EqualsCenter.FONT_DESIGN);
 
         switch (tempo.marking()) {
             case TempoMarking.Metronome metronome -> {
                 builder.appendNote(tempo.beat());
                 // The "=" and the BPM/description are separate items because they are drawn as
                 // two separate strings at two positions.
-                builder.appendText(EQUALS_STR);
+                builder.appendEquals();
                 builder.appendText(
                     bpmWithDescription(tempo.beatsPerMinute().value(), metronome.description()));
             }
@@ -125,13 +132,32 @@ public record MetronomeContent(
     }
 
     /**
+     * The height at which the equals sign is centered.
+     */
+    private enum EqualsCenter {
+        /**
+         * Where the font itself puts the sign, which suits the digits and the notes.
+         */
+        FONT_DESIGN,
+
+        /**
+         * Halfway up the lowercase letters, which suits a description.
+         */
+        X_HEIGHT
+    }
+
+    /**
      * Gap advances count toward the total width but belong to no region.
+     *
+     * <p>Until {@link #build}, every y is relative to the text baseline, because the top edge
+     * depends on the tallest part.
      */
     private static final class Builder {
 
         private final Font font;
         private final Font scaledFont;
-        private final double textBaselineOffsetSs;
+        private final double equalsBaselineYSs;
+        private final double equalsCenterYSs;
         private final double textAscentSs;
         private final double textDescentSs;
         private final List<TypesetItem> items = new ArrayList<>();
@@ -144,24 +170,32 @@ public record MetronomeContent(
          */
         private double pendingGapSs = 0;
 
-        private Builder(Font font) {
+        private Builder(Font font, EqualsCenter equalsCenter) {
             this.font = font;
             scaledFont = DocumentScale.fontSizedInSs(font);
-            // Text sits on the note cap-height baseline, so a marking's silhouette does not
-            // change shape when its BPM changes from 120 to 132.
-            textBaselineOffsetSs = QUARTER_NOTE_HEIGHT_SS;
+            var designedCenterYSs = inkCenterYSs(EQUALS_STR, font);
+            equalsCenterYSs = switch (equalsCenter) {
+                case FONT_DESIGN -> designedCenterYSs;
+                case X_HEIGHT -> inkCenterYSs(X_HEIGHT_LETTER, font);
+            };
+            equalsBaselineYSs = equalsCenterYSs - designedCenterYSs;
             // Ascent and descent come from the font, not from the characters, so they are
             // resolved once for every text item in this content.
             textAscentSs = TextMeasurement.fontAscentSs(font).value();
             textDescentSs = TextMeasurement.fontDescentSs(font).value();
         }
 
+        private static double inkCenterYSs(String text, Font font) {
+            return DocumentScale.pxToSs(
+                TextMeasurement.requireVisualBounds(text, font).getCenterY());
+        }
+
         private void appendNote(BeatUnit unit) {
             payPendingGap();
 
             var glyph = metronomeGlyphFor(unit.noteValue());
-            var baselineOffsetSs =
-                -SMuFLMetadata.bboxSs(glyph).topSs() * NOTE_SCALE;
+            var bbox = SMuFLMetadata.bboxSs(glyph);
+            var baselineOffsetSs = noteOriginYSs(unit.noteValue(), bbox);
             var noteStartSs = cursorSs;
             var noteAdvanceSs =
                 SMuFLMetadata.advanceWidthSs(glyph) * NOTE_SCALE;
@@ -183,24 +217,47 @@ public record MetronomeContent(
 
             // The note and its dot are one continuous run of ink, so they share one region.
             regions.add(new CollisionRegion(
-                noteStartSs, 0, cursorSs - noteStartSs,
-                QUARTER_NOTE_HEIGHT_SS));
+                noteStartSs,
+                baselineOffsetSs + bbox.topSs() * NOTE_SCALE,
+                cursorSs - noteStartSs,
+                bbox.heightSs() * NOTE_SCALE));
+        }
+
+        /**
+         * A note with a stem stands on the text baseline. A whole note has no stem, so it is
+         * centered on the equals sign.
+         */
+        private double noteOriginYSs(NoteValue value, BBox bbox) {
+            if (value == NoteValue.WHOLE) {
+                var bboxCenterYSs = (bbox.topSs() + bbox.bottomSs()) / 2;
+
+                return equalsCenterYSs - bboxCenterYSs * NOTE_SCALE;
+            }
+
+            return -bbox.bottomSs() * NOTE_SCALE;
+        }
+
+        private void appendEquals() {
+            appendText(EQUALS_STR, equalsBaselineYSs);
         }
 
         private void appendText(String text) {
-            if (text.isEmpty()) {
-                return;
-            }
+            appendText(text, 0);
+        }
 
+        /**
+         * @param text must not be empty
+         */
+        private void appendText(String text, double baselineYSs) {
             payPendingGap();
 
             var advanceSs = TextMeasurement.textWidthSs(font, text).value();
-            items.add(new TextItem(text, scaledFont, cursorSs, textBaselineOffsetSs));
-            // The text hangs from its baseline, so its region starts an ascent above that
-            // baseline and reaches a descent below it.
+            items.add(new TextItem(text, scaledFont, cursorSs, baselineYSs));
+            // The region is the line box of the shared text baseline, whatever the baseline of
+            // this run, so that the equals sign does not change how closely the mark stacks.
             regions.add(new CollisionRegion(
                 cursorSs,
-                textBaselineOffsetSs - textAscentSs,
+                -textAscentSs,
                 advanceSs,
                 textAscentSs + textDescentSs));
             cursorSs += advanceSs;
@@ -212,7 +269,15 @@ public record MetronomeContent(
         }
 
         private MetronomeContent build() {
-            return new MetronomeContent(items, cursorSs, regions);
+            var topYSs = regions.stream()
+                .mapToDouble(CollisionRegion::yOffsetSs)
+                .min()
+                .orElse(0);
+
+            return new MetronomeContent(
+                items.stream().map(item -> item.translateYSs(-topYSs)).toList(),
+                cursorSs,
+                regions.stream().map(region -> region.translateYSs(-topYSs)).toList());
         }
     }
 }
