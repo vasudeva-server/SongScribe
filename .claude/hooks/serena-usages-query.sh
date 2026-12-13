@@ -7,6 +7,11 @@
 # a search over .java, and everything we want to spare (docs, scripts, gradle,
 # properties) is not.
 #
+# Each search in a command is judged on its own, by the files it names. A search at
+# the end of a pipe that names no file is judged by what the commands in front of it
+# print: `git status | grep foo` passes, and `sed -n 1,9p Foo.java | grep foo` is the
+# same search as `grep foo Foo.java`.
+#
 # Three kinds of query get told apart, and they are gated differently:
 #
 #   - A search whose pattern is a single bare identifier (PascalCase,
@@ -90,21 +95,27 @@ strip_heredoc_bodies() {
   printf '%s' "$out"
 }
 
-# Drop every command that edits files with `sed -i`. The .java names in its script
-# and its operands would otherwise count as the target of a search beside it. The
-# command is split at separators outside quotes, because a sed script can hold `|`,
-# `;` and `&`. The separators stay, because the checks below split at them.
-strip_sed_edits() {
+# Print one line for each simple command: `pipe` when it reads the output of the
+# line before, else `start`, then a tab, then the command. Only a separator outside
+# quotes splits, because a pattern or a sed script can hold `|`, `;` and `&`.
+#
+# The text of a `sed -i` command is left out. The .java names in its script and its
+# operands would otherwise count as the target of a search beside it.
+split_segments() {
   awk '
-    function flush() {
-      if (segment !~ sed_edit) {
-        printf "%s", segment
+    function flush(next_link) {
+      if (segment ~ sed_edit) {
+        segment = ""
       }
 
+      gsub(/\n/, " ", segment)
+      printf "%s\t%s\n", link, segment
       segment = ""
+      link = next_link
     }
 
     BEGIN {
+      link = "start"
       single_quote = sprintf("%c", 39)
       prefix = "^[ \t]*((do|then|else|xargs|[{(]|[A-Za-z_][A-Za-z0-9_]*=[^ \t]*)[ \t]+)*"
       sed_edit = prefix "sed[ \t]+(.*[ \t])?(-[A-Za-z]*i|--in-place)"
@@ -127,25 +138,42 @@ strip_sed_edits() {
         } else if (char == "\"" || char == single_quote) {
           quote = char
           segment = segment char
+        } else if (char == "&" && (segment ~ /[<>]$/ || substr(text, i + 1, 1) == ">")) {
+          # A redirection, such as `2>&1` or `&>file`.
+          segment = segment char
+        } else if (char == "|" && substr(text, i + 1, 1) != "|") {
+          if (substr(text, i + 1, 1) == "&") {
+            i++
+          }
+
+          flush("pipe")
         } else if (char ~ /[;|&\n]/) {
-          flush()
-          printf "%s", char
+          if (substr(text, i + 1, 1) == char) {
+            i++
+          }
+
+          flush("start")
         } else {
           segment = segment char
         }
       }
 
-      flush()
+      flush("start")
     }
   ' <<< "$1"
 }
 
-cmd=$(strip_heredoc_bodies "$cmd")
-cmd=$(strip_sed_edits "$cmd")
+written=$(strip_heredoc_bodies "$cmd")
+segments=$(split_segments "$written")
+cmd=$(cut -f 2- <<< "$segments")
 
 matches() {
   local pattern="$1"
   grep -qE "$pattern" <<< "$cmd"
+}
+
+has_escape_hatch() {
+  grep -qE "$ESCAPE_HATCH" <<< "$written"
 }
 
 deny() {
@@ -162,11 +190,7 @@ readonly JAVA_PATH='\.java\b'
 readonly CAT_INTO_JAVA='(^|[[:space:]])cat[[:space:]].*>[[:space:]]*[^[:space:]]*\.java\b'
 
 cats_java_source() {
-  local segments="$cmd" segment
-  segments=${segments//&&/$'\n'}
-  segments=${segments//||/$'\n'}
-  segments=${segments//|/$'\n'}
-  segments=${segments//;/$'\n'}
+  local segment
 
   while IFS= read -r segment; do
     if grep -qE "$CAT_INTO_JAVA" <<< "$segment"; then
@@ -176,7 +200,7 @@ cats_java_source() {
     if grep -qE "$TEXT_TOOL" <<< "$segment" && grep -qE "$JAVA_PATH" <<< "$segment"; then
       return 0
     fi
-  done <<< "$segments"
+  done <<< "$cmd"
 
   return 1
 }
@@ -198,44 +222,20 @@ fi
 # Not a text search at all. A stray PROSE=1 here has no effect anywhere below,
 # so catch it rather than let it silently pass as a habit.
 if ! matches '\b(rg|grep)\b'; then
-  if matches "$ESCAPE_HATCH"; then
+  if has_escape_hatch; then
     deny 'PROSE=1 has no effect on a command that is not an rg/grep search — it only ever excuses a text search over Java source. Drop it.'
   fi
   exit 0
 fi
 
-# A search for a constructor declaration passes.
-if matches '\\s\*\\\('; then
-  exit 0
-fi
-
-# Markers only ever appear in comments, and no symbolic tool finds them.
-if matches '\b(TODO|FIXME|XXX|HACK)\b'; then
-  exit 0
-fi
-
-# --- Does this search Java source? ---
-
-# src/main/java, not src/main/resources — the latter holds Strings.properties.
-readonly JAVA_TARGET='\.java\b|src/[^ ]*/java|-t[[:space:]]*java|--type[= ]java'
-readonly NON_JAVA_TARGET='\.(md|txt|json|xml|gradle|properties|sh|yml|yaml|html|csv|log|groovy|py)\b|(^|[[:space:]])(docs|scripts|\.claude|build|gradle)/'
-
-# A search naming only non-Java paths is fine. A search naming no path at all
-# defaults to the working directory, which is a Java repo — so it counts.
-if ! matches "$JAVA_TARGET" && matches "$NON_JAVA_TARGET"; then
-  exit 0
-fi
-
 # --- Extract the search pattern (best-effort, not a shell parser) ---
 #
-# Grab from the rg/grep invocation up to the next pipe or semicolon. A quoted
+# Takes the text from the rg/grep invocation to the end of its command. A quoted
 # argument is taken whole — a quoted multi-word phrase must stay one candidate
 # token, or naive whitespace-splitting would peel off its first word and that
 # first word alone can look identifier-shaped even though the phrase it came
 # from plainly isn't. Only when nothing is quoted do we fall back to word
 # splitting to find the first non-flag token.
-
-segment=$(printf '%s' "$cmd" | grep -oE '\b(rg|grep)\b[^|;]*' | head -1)
 
 extract_query() {
   local seg="$1"
@@ -274,7 +274,87 @@ extract_query() {
   done
 }
 
-query=$(extract_query "$segment")
+# --- Does a search read Java source? ---
+
+# src/main/java, not src/main/resources — the latter holds Strings.properties.
+readonly JAVA_TARGET='\.java\b|src/[^ ]*/java|-t[[:space:]]*java|--type[= ]java'
+readonly NON_JAVA_TARGET='\.(md|txt|json|xml|gradle|properties|sh|yml|yaml|html|csv|log|groovy|py)\b|(^|[[:space:]])(docs|scripts|\.claude|build|gradle)/'
+
+# The commands that print the content of the files they name. The output of any
+# other command, such as `git status` or `find`, is not Java source.
+readonly CONTENT_PRINTER='(^|[[:space:](])(cat|sed|head|tail|awk|rg|grep|git[[:space:]]+show)([[:space:]]|$)'
+
+# Text that names no path, or only a shell variable, is judged by the whole command:
+# a path can stand in an assignment or a `cd` beside it. A command that names no
+# path at all reads the working directory, which is a Java repo — so it counts.
+names_java() {
+  local text="$1"
+
+  if grep -qE "$JAVA_TARGET" <<< "$text"; then
+    return 0
+  fi
+
+  if grep -qE "$NON_JAVA_TARGET" <<< "$text"; then
+    return 1
+  fi
+
+  matches "$JAVA_TARGET" || ! matches "$NON_JAVA_TARGET"
+}
+
+# Print the paths in the arguments of a search: every word that is not the pattern,
+# a flag, a redirection, a number or only punctuation.
+extract_operands() {
+  local arguments="$1" query="$2"
+  local before after word
+  local -a words
+
+  # The program name goes first, because a pattern can contain it.
+  arguments=${arguments#*[[:space:]]}
+  before=${arguments%%"$query"*}
+  after=${arguments#"$before"}
+  read -ra words <<< "$before ${after#"$query"}"
+
+  for word in ${words[@]+"${words[@]}"}; do
+    if [[ "$word" == -* || "$word" == *[\<\>]* || ! "$word" =~ [A-Za-z.] ]]; then
+      continue
+    fi
+
+    printf '%s ' "$word"
+  done
+}
+
+# $1 is the text in front of rg/grep, which can be `xargs` or a `find` with -exec.
+# $4 holds the commands whose output is piped into this one, one on each line.
+reads_java() {
+  local lead="$1" arguments="$2" query="$3" upstream="$4"
+  local operands source first_source
+  operands=$(extract_operands "$arguments" "$query")
+
+  if [[ "$lead" =~ (^|[[:space:]])xargs([[:space:]]|$) ]]; then
+    names_java "$upstream $lead $operands"
+    return
+  fi
+
+  if [[ -z "$upstream" || -n "$operands" ]]; then
+    names_java "$lead $operands"
+    return
+  fi
+
+  first_source=${upstream%%$'\n'*}
+
+  if grep -qE "$CONTENT_PRINTER" <<< "$first_source" && names_java "$first_source"; then
+    return 0
+  fi
+
+  # A later command that names no path only filters what the first one printed.
+  while IFS= read -r source; do
+    if grep -qE "$CONTENT_PRINTER" <<< "$source" && grep -qE "$JAVA_TARGET" <<< "$source"; then
+      return 0
+    fi
+  done <<< "$upstream"
+
+  return 1
+}
 
 serena_evidence() {
   local ident="$1"
@@ -291,20 +371,6 @@ serena_evidence() {
 
 readonly IDENT_SHAPE='^[A-Za-z_][A-Za-z0-9_]*$'
 
-if [[ -n "$query" && "$query" =~ $IDENT_SHAPE ]]; then
-  if serena_evidence "$query"; then
-    exit 0
-  fi
-
-  deny "\"$query\" looks like a single symbol name, not prose. PROSE=1 does not excuse this — it only covers phrase/text search, and a bare identifier is a symbol query by shape.
-
-Try serena first:
-  find_symbol(\"$query\")
-  find_referencing_symbols(\"Class/$query\", file)
-
-If \"$query\" is genuinely just a word, not a Java symbol, running find_symbol on it and getting nothing back is itself the evidence this hook looks for — run it, then retry the rg/grep command."
-fi
-
 # "new SomeException(" and friends: a constructor call-site search. This is
 # multi-token (fails IDENT_SHAPE) but is still a symbol query, not prose — it
 # asks where a type is constructed, which find_referencing_symbols answers
@@ -313,29 +379,58 @@ fi
 # constructor becomes "add PROSE=1" instead of "use serena".
 readonly CTOR_CALL_SHAPE='^new[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)'
 
-if [[ -n "$query" && "$query" =~ $CTOR_CALL_SHAPE ]]; then
-  class_name="${BASH_REMATCH[1]}"
+# Deny one search over Java source, or return when it is allowed.
+judge_java_search() {
+  local arguments="$1" query="$2"
+  local class_name reason
 
-  if serena_evidence "$class_name"; then
-    exit 0
+  # A search for a constructor declaration passes.
+  if grep -qE '\\s\*\\\(' <<< "$arguments"; then
+    return 0
   fi
 
-  deny "\"$query\" is a constructor call-site search for $class_name, not prose. PROSE=1 does not excuse this — it only covers phrase/text search, and a constructor call is a symbol query by shape.
+  # Markers only ever appear in comments, and no symbolic tool finds them.
+  if grep -qE '\b(TODO|FIXME|XXX|HACK)\b' <<< "$arguments"; then
+    return 0
+  fi
+
+  if [[ "$query" =~ $IDENT_SHAPE ]]; then
+    if serena_evidence "$query"; then
+      return 0
+    fi
+
+    deny "\"$query\" looks like a single symbol name, not prose. PROSE=1 does not excuse this — it only covers phrase/text search, and a bare identifier is a symbol query by shape.
+
+Try serena first:
+  find_symbol(\"$query\")
+  find_referencing_symbols(\"Class/$query\", file)
+
+If \"$query\" is genuinely just a word, not a Java symbol, running find_symbol on it and getting nothing back is itself the evidence this hook looks for — run it, then retry the rg/grep command."
+  fi
+
+  if [[ "$query" =~ $CTOR_CALL_SHAPE ]]; then
+    class_name="${BASH_REMATCH[1]}"
+
+    if serena_evidence "$class_name"; then
+      return 0
+    fi
+
+    deny "\"$query\" is a constructor call-site search for $class_name, not prose. PROSE=1 does not excuse this — it only covers phrase/text search, and a constructor call is a symbol query by shape.
 
 Use these first:
   find_symbol(\"$class_name\")
   ide_find_references(language: \"Java\", symbol: \"<package>.$class_name#$class_name(ParamType)\")
 
 If \"$class_name\" is genuinely not a Java type, running find_symbol on it and getting nothing back is itself the evidence this hook looks for — run it, then retry the rg/grep command."
-fi
+  fi
 
-# Not identifier-shaped: a real phrase/regex search. This is the case PROSE=1
-# exists for.
-if matches "$ESCAPE_HATCH"; then
-  exit 0
-fi
+  # Not identifier-shaped: a real phrase/regex search. This is the case PROSE=1
+  # exists for.
+  if has_escape_hatch; then
+    return 0
+  fi
 
-read -r -d '' reason <<'EOF' || true
+  read -r -d '' reason <<'EOF' || true
 This searches Java source, where rg answers incompletely: it searches only the
 paths you name, matches text rather than types, and counts comments and string
 literals as code.
@@ -353,10 +448,31 @@ answer, because they are about text rather than about symbols:
 Put PROSE=1 anywhere in the command as its own word; it need not come first, so
 it works inside a loop or a pipeline.
 
-You do not need it for a command that names only non-Java paths (docs/, scripts/,
-.claude/, or a .md/.json/.xml/.sh/.gradle/... file) — those already pass
-untouched. A search naming no path at all defaults to this Java repo, so it counts
-as searching Java.
+You do not need it for a search that names only non-Java paths (docs/, scripts/,
+.claude/, or a .md/.json/.xml/.sh/.gradle/... file), or that filters output which is
+not Java source (git status | grep ...) — those already pass untouched. A search
+naming no path at all defaults to this Java repo, so it counts as searching Java.
 EOF
 
-deny "$reason"
+  deny "$reason"
+}
+
+upstream=""
+
+while IFS=$'\t' read -r link segment; do
+  if [[ "$link" == start ]]; then
+    upstream=""
+  fi
+
+  if grep -qE '\b(rg|grep)\b' <<< "$segment"; then
+    arguments=$(grep -oE '\b(rg|grep)\b.*' <<< "$segment")
+    lead=${segment%"$arguments"}
+    query=$(extract_query "$arguments")
+
+    if reads_java "$lead" "$arguments" "$query" "$upstream"; then
+      judge_java_search "$arguments" "$query"
+    fi
+  fi
+
+  upstream+="${upstream:+$'\n'}$segment"
+done <<< "$segments"
