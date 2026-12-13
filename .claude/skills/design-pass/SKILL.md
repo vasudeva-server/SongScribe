@@ -14,15 +14,20 @@ Take one target from *whatever it is now* to *illegal states unrepresentable,
 Javadoc only where the code cannot say it, tests only where the design cannot
 enforce the promise*. Committed step by step, resumable across context clears.
 
-**A pass commits at the end of every step from 2 through 9**, on the pass's
-branch. Inside a step, it snapshots to the stash. *Things that stay true
-throughout* states both rules.
+**A pass covers one system.** Step 1 maps the row, and a row that holds more
+than one system is split there, before any design work. *One system per pass*
+states the rule.
 
-**Three steps are reviewed before they are executed**: class design (step 2),
-unrepresentable states and placement (step 3), and close out (step 9). Each
-writes what it found to a findings document, opens it for review, and stops —
-see *The review gate*. Steps 4 through 7 decide and execute with no review, and
-the adversarial review of step 8 reads everything they made.
+**A pass commits at the end of every step from 2 through 9**, and at the end of
+step 1 when step 1 splits the row, on the pass's branch. Inside a step, it
+snapshots to the stash. *Things that stay true throughout* states both rules.
+
+**Four steps are reviewed before they are executed**: the map (step 1), class
+design (step 2), unrepresentable states and placement (step 3), and close out
+(step 9). Each writes a findings document and stops. A new session has the
+advisor check the document and opens it for review — see *The review gate*. Steps
+4 through 7 decide and execute with no review, and the adversarial review of step
+8 reads everything they made.
 
 Paths in this file are relative to `.claude/skills/design-pass/`.
 
@@ -38,12 +43,36 @@ Steps run in the order of attack: what a type can carry never becomes a contract
 clause, and what a contract can state never becomes a test. **Work that arrives
 at the test step in volume means the earlier steps were skipped.**
 
+### One system per pass
+
+**The work of one gate is one system**: a set of types that only make sense
+together, as `plans/design-pass-register.md` states under *The unit is a system,
+not a package*. A findings document over several systems holds more items than
+one review can decide, and its advisor check reads more code than one
+conversation can hold.
+
+- **Step 1 maps every row**, marked *(undecomposed)* or not. A map that names
+  one system changes nothing. A map that names more than one splits the register
+  row at step 1, and the pass goes on as the first system in the map's order.
+- **A findings document holds at most eight decisions.** A step that finds more
+  has a target that is still more than one system. Stop before you write the
+  document, say so, and go back to step 1 to split the row again. Never write
+  the longer document.
+- **An item that spans two systems belongs to the later one** in the map's
+  order. The later pass reads the tree the earlier one left, on the same terms
+  as a later step reads the tree of an earlier step.
+
 ### The review gate
 
-**A gated step — 2, 3 or 9 — writes its findings, opens them for review, and
-stops.** Nothing in the tree changes until that review is complete and every
-question — the user's and yours — is resolved. A gated step that edits first and
-reports afterwards has spent the decision the review exists to make.
+**A gated step — 1, 2, 3 or 9 — writes its findings and stops. A new session has
+the advisor check them, and then opens them for review.** Nothing in the tree
+changes until that review is complete and every question — the user's and yours —
+is resolved. A gated step that edits first and reports afterwards has spent the
+decision the review exists to make.
+
+**The map of step 1 has a gate only when it decides something**: it names more
+than one system, or it holds a question about which system owns a piece of
+state. A map that names one system and asks nothing is not opened.
 
 **Steps 4 through 7 have no gate.** The types and the placement they build on
 passed the gate of step 3, and what they decide past that — the contracts, the
@@ -61,14 +90,9 @@ cost, say so and let them lift it; do not decide it for them.
 
 The documents live in one directory per pass, `plans/design-pass-<pass>/`, where
 `<pass>` is the register row the pass took — the number with its suffix, so a
-split row `14b` gets `plans/design-pass-14b/`. Inside it, one file per step: a
-pass on row 3 writes `plans/design-pass-3/findings-1-2.md`, then
-`plans/design-pass-3/findings-3.md`, and so on. The record lives there too, as
-`record.md`; step 0 creates the directory.
-
-**Steps 1 and 2 share one document**, because the inventory is what the
-class-design argument is made from and neither is reviewable without the other.
-Steps 3 and 9 each have their own.
+split row `14b` gets `plans/design-pass-14b/`. Inside it, one file per gated
+step: `findings-1.md`, `findings-2.md`, `findings-3.md` and `findings-9.md`. The
+record lives there too, as `record.md`; step 0 creates the directory.
 
 **Steps 4 through 8 have no findings document.** Steps 4 and 5 write contracts
 and tests against the types step 3 settled. Steps 6 and 7 run something and
@@ -84,48 +108,69 @@ earlier step's answer changes what the later question even is. This is also why
 the gate is per step and not one document up front: the tree step 3 reads is the
 tree step 2 left.
 
-Each document states, for its step, two things and no more:
+**Each step takes its facts from the tree it reads, and no document carries
+them to a later step.** There is no inventory. A list of guards written before
+step 2 names lines that step 2 then moves, so step 3 finds its own guards in the
+tree step 2 left.
 
-1. **What it found** — the facts the step's own reading produced, with file and
-   line.
-2. **What needs deciding** — one list holding everything that wants the user's
-   confirmation or the user's decision, each item separately decidable, with the
-   correct structure stated concretely. Never one coherent proposal the user can
-   only agree to.
+#### What a findings document holds
 
-**A proposal and the question it turns on are one item.** Where an item cannot be
-settled from the code — a domain promise you would be guessing at, a fork whose
-answer changes which structure is right — the question is stated inside that
-item, with what each answer makes the correct structure. It never becomes a
-second list the user has to carry back to the proposal it decides. What you
-could not decide, and what you decided but are not certain of, both belong here:
-a question you did not ask is a decision you made silently.
+**Only what the user decides or confirms, in two parts and no other:**
 
-Then:
+1. **Decisions** — each fork where two or more structures are sound, and each
+   question the code cannot settle: a domain promise you would be guessing at,
+   or an answer that changes which structure is right. Each item is separately
+   decidable and states each structure concretely, with what each answer makes
+   the correct structure. Never one coherent proposal the user can only agree
+   to.
+2. **Confirmations** — everything else the step will do, and everything it
+   found and will leave. Each entry is separately refusable and holds three
+   things: the structure, stated concretely; the evidence; and, where another
+   structure was possible, the con that rules it out. The kinds are:
+   - **a defect**, with its fix;
+   - **a dead member or a guard no caller can reach**, with its deletion;
+   - **a structure with one sound form**;
+   - **what stays** — a guard or a `@Nullable` the step keeps, a thing it
+     deliberately did not abstract — with the reason. An absence cannot be
+     approved unless it is named.
+
+**A confirmation the review does not mark is approved.** A decision is open
+until the user answers it.
+
+**A fact appears only inside the item it supports.** The document has no
+account of the current structure, no *What it found* and no summary. The build
+reads an item and its **Decision:** line, and a fact that no item uses gives the
+user nothing to decide.
+
+**Evidence is a file and line, or a query.** A claim that nothing reads, writes
+or reaches a member states the Serena query that shows it and what the query
+answered. That is its proof, and the advisor is not asked about it.
+
+**A proposal and the question it turns on are one item.** The question is stated
+inside the decision it settles, never in a second list the user has to carry
+back to the proposal. What you could not decide, and what you decided but are
+not certain of, both belong in *Decisions*: a question you did not ask is a
+decision you made silently.
+
+**A defect is a confirmation, and its fix waits for the gate.** This is the one
+exception to the rule that a defect is fixed in the pass that finds it: the fix
+is still not weighed — it is stated, and it is built with everything else when
+the gate opens — but nothing changes ahead of the gate, so the tree the document
+describes is the tree the review reads.
+
+#### Running the gate
 
 - **Read `~/.claude/skills/roughdraft/SKILL.md`** before the first gate of a
   pass. It holds the roughdraft flavored markup (rfm) the review comes back in.
+- **Stop when the document is written.** The session that writes a findings
+  document never asks the advisor about it and never opens it. *The advisor
+  check* states how the session ends and what the next one does.
 - **Pass the findings through the advisor before you open them**, always, at
-  every gate. The main session calls it once the document is written. Ask it to
-  test every item of *What needs deciding*, not only the items that hold
-  options:
-  - whether each claim and each con holds in the code, with file and line;
-  - whether each con names a call site, a behavior or a case that breaks. Size,
-    follow-up work, and a change to a test or to a plan are not cons;
-  - whether an item with options is a real choice, and whether an item with one
-    structure leaves out a sound alternative.
-
-  Then correct the document. **An item where exactly one option has no real
-  downside is not a choice**: when the advisor agrees, rewrite it as that one
-  structure, with the con that ruled out each other option. It stays in the
-  document for review. Keep options only where each one has a real con, or where
-  two or more have none. Where you have primary evidence that contradicts the
-  advisor, call it once more with that evidence. Where it still disagrees, keep
-  the options. When the advisor is not available, say so to the user and stop;
-  do not open an unreviewed document.
-- **Open it.** `roughdraft open "<absolute path to the document>"`. The command
-  **blocks until the user closes the review session**, so the waiting is the tool
-  call itself, not a turn you end and hope to be woken from. Nothing changes
+  every gate, in a new session, as *The advisor check* states.
+- **Open it.** Mark the step's *Gate* 📖, then run
+  `roughdraft open "<absolute path to the document>"`. The command **blocks
+  until the user closes the review session**, so the waiting is the tool call
+  itself, not a turn you end and hope to be woken from. Nothing changes
   while it is open: no production file, no test file, no `guides/` file, no
   register row. **The document you open is plain Markdown**: never write a
   `<span id="rd-…">` or any other review anchor into it yourself — those are
@@ -146,21 +191,84 @@ Then:
   leaves the user unable to tell agreement from oversight. **A mark that only
   approves — "ok", "agree", "yes" — is answered by executing it, not by a
   reply.**
-- **The gate opens when nothing asked is unanswered**, and a review that asked
-  nothing opens it at once. A mark you interpreted rather than asked about is
+- **The gate opens when nothing asked is unanswered** and every decision has
+  the user's answer. A mark you interpreted rather than asked about is
   unanswered. Rounds are cheap; a misread comment is what this whole gate
   exists to prevent.
-- **Write the decision into every item, then execute the step**, and
-  commit. When the gate opens, each item of *What needs deciding* gets one
-  line at its head, **Decision:**, that states the structure the review
-  settled — the item as approved, as the user changed it, or refused. A
-  decision reached in the terminal is in no file until this line holds it, and
-  a later step or a new session reads the document, not the conversation. This
-  is not a reply: it is written once, after the round, and the document is not
-  opened again.
+- **Write the decision into the document, then execute the step**, and
+  commit. When the gate opens, each item of *Decisions*, and each confirmation
+  the review marked, gets one line at its head, **Decision:**, that states the
+  structure the review settled — the item as approved, as the user changed it,
+  or refused. *Confirmations* gets one such line at its head: approved as
+  written, except the entries that carry their own line. A decision reached in
+  the terminal is in no file until this line holds it, and a later step or a
+  new session reads the document, not the conversation. This is not a reply: it
+  is written once, after the round, and the document is not opened again.
 
 The findings documents are working memory on the same terms as the record, and
 step 9 deletes them with it.
+
+### The advisor check
+
+**A document is written in one session and checked by the advisor in the next.**
+A `/clear` starts the next session: it empties the conversation, and background
+work continues.
+Each advisor call sends the whole conversation, so what bounds a call is the
+length of the conversation, not the length of the question. A session that read
+the target, or that ran the agent that did, is long, and a call from it can time
+out on every try. A new session holds only the document and the code its items
+name.
+
+**The session that writes the document** ends with it:
+
+1. Mark the step's *Gate* 📝 in the record.
+2. Snapshot.
+3. Tell the user that the document is written, and that `/clear` and then
+   `/design-pass <pass>` checks it with the advisor. Then stop, and do not call the
+   advisor.
+
+**The advisor checks judgments, not facts.** These go to it:
+
+- every item of *Decisions*;
+- every confirmation that rules out another structure.
+
+Every other confirmation rests on its evidence, and is not sent.
+
+**The next session starts with the check.** Do it directly after step 0:
+
+1. Read the document. Read no file of the target as a whole.
+2. Take the items that go to the advisor a few at a time. For each group, read
+   only the code that its claims name, then call the advisor on that group. The
+   advisor sees only the conversation, so a claim whose code is not in it is not
+   tested. Ask it:
+   - whether each claim and each con holds in the code, with file and line;
+   - whether each con names a call site, a behavior or a case that breaks. Size,
+     follow-up work, and a change to a test or to a plan are not cons;
+   - whether a decision is a real choice, and whether a confirmation leaves out
+     a sound alternative.
+3. Correct the document after each group. **A decision where exactly one
+   structure has no real downside is not a choice**: when the advisor agrees,
+   move it to *Confirmations* as that one structure, with the con that ruled out
+   each other one. Keep a decision only where each structure has a real con, or
+   where two or more have none. Where the advisor shows a sound alternative to a
+   confirmation, move it to *Decisions*.
+4. Write into the step's *Notes* which items are checked, so that a session that
+   stops here resumes at the next one. Delete the note when all are checked.
+
+**An item is checked when the advisor agrees with it, or when you corrected it
+to exactly what the advisor stated.** Such a correction does not go to the
+advisor again. An item goes once more only when its structure is new: one that
+neither the document nor the advisor stated. Where you have primary evidence
+that contradicts the advisor, call it once more with that evidence; where it
+still disagrees, the item becomes a decision that states both structures.
+
+**When a call times out, do not repeat it.** Snapshot, and tell the user to run
+`/clear` and then `/design-pass <pass>`, which starts at the first item that is
+not checked. When the first call of a session times out, the length of the
+conversation is probably not the cause: say that the advisor is not available, and stop.
+Never open a document with an item that the advisor did not check.
+
+When every item is checked, the same session opens the document for review.
 
 ### Every step leaves the pass resumable
 
@@ -168,8 +276,8 @@ step 9 deletes them with it.
 next step from the files alone.** Nothing the next step acts on lives only in
 the conversation. It is in one of four places:
 
-- **the tree**, committed — or, at the end of step 1, snapshotted;
-- **a findings document**, with a **Decision:** line on every item;
+- **the tree**, committed, or snapshotted inside a step;
+- **a findings document**, with its **Decision:** lines written;
 - **the record** — the step's row marked ✅, *Findings raised* tagged
   `**→ Step N.**` for each fact a later step acts on, *Domain promises decided*,
   and a *Notes* entry for any other fact that a later step acts on and no other
@@ -196,8 +304,8 @@ session can too. The prompt gives:
 - `plans/design-pass-<pass>/record.md`, whose *Target* holds every production
   and test path, and the step's document under `reference/`, by its path from
   the working directory;
-- the findings documents of steps 1 to 3, whose **Decision:** lines are the
-  design the step builds on;
+- the findings documents of steps 1 to 3, where the pass has them, whose
+  **Decision:** lines are the design the step builds on;
 - the doctrine below, which the agent reads itself rather than receiving a
   summary of;
 - *"Read `.claude/rules/ide.md` and follow it for all Java exploration and
@@ -260,9 +368,9 @@ left.
 
 See [reference/step-0-resolve-check-resume.md](reference/step-0-resolve-check-resume.md).
 
-## Step 1: Inventory
+## Step 1: Map the row
 
-See [reference/step-1-inventory.md](reference/step-1-inventory.md).
+See [reference/step-1-map.md](reference/step-1-map.md).
 
 ## Step 2: Class design
 
@@ -326,12 +434,13 @@ See [reference/step-9-close-out.md](reference/step-9-close-out.md).
   step in its instructions. The commit takes every file the step changed, the
   pass's documents under `plans/design-pass-<pass>/` included. A gated step
   commits once, when its work after the gate is done — never at the gate, where
-  it has changed only its findings document. Steps 0 and 1 do not commit:
-  step 2's commit takes the record, the register lines step 0 claimed, and the
-  findings document of step 1. Step 7 commits after each gate, and step 8
+  it has changed only its findings document. Step 0 does not commit. Step 1
+  commits only when it splits the row, and that commit takes the register and
+  the record. Otherwise step 2's commit takes the record, the register lines
+  step 0 claimed, and the map. Step 7 commits after each gate, and step 8
   after each round of fixes; a gate or a review round that needs no fix
   commits the record's status change alone. Never amend, and never push.
-- **Snapshot inside a step**: at the end of step 1, at the end of each phase of
+- **Snapshot inside a step**: when a findings document is written, at the end of each phase of
   a step's plan, after each change or coherent group in steps 3 through 5, and
   at the end of a delegated agent's work. One Bash call, which leaves the
   working tree untouched:
@@ -348,9 +457,8 @@ See [reference/step-9-close-out.md](reference/step-9-close-out.md).
   is lost work.
 - **Steps decompose; the record links where.** A step whose approved work spans
   more than one sitting gets an execution plan in `plans/` via
-  `/make-plan`, and the record's row for that step links it. Step 3 over a
-  package, and any step that turns out to touch tens of files, are the usual
-  cases.
+  `/make-plan`, and the record's row for that step links it. A step that turns
+  out to touch tens of files is the usual case.
 
   The step's findings document holds *what was decided*; the plan holds *what is
   left to do*, one phase at a time, with a dashboard the implementer ticks; the

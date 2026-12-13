@@ -9,9 +9,22 @@ carry, and which type owns each operation — and both go to one review, because
 both are answered from the same type set and an operation is often placed on a
 type the first question introduces.
 
+### What the step reads
+
+**Read every type of the system in the tree step 2 left**, and find there:
+
+- **every guard**, with the callers that can actually produce the value it
+  rejects, from `jet_brains_find_referencing_symbols`;
+- **every `@Nullable`**, with which of the three answers in `design.md` applies;
+- **every invariant that no type carries**, on the owner that step 2's
+  **Decision:** lines name.
+
+No earlier document lists these. Step 2 moved the code, so the tree is the one
+place that holds them as they are.
+
 ### What a type can carry
 
-From step 1's inventory, in this order:
+In this order:
 
 1. **Closed enums** where the domain is a known finite set currently guarded by a
    validating constructor.
@@ -29,17 +42,23 @@ naming any caller, named as a verb on its arguments. A `*Utils` or `*Helper`
 static bag in the target is a finding: its contents are redistributed to the
 types owning the invariants, and anything left that names no owner **goes back
 to step 2** — a concept with no type is a class-design decision, not something
-this step can place, so it is an item in *What needs deciding*, asking which
+this step can place, so it is a decision, asking which
 type the concept wants, rather than a move you invent an owner for.
 
 ### The findings document
 
-Each type change and each move is a design change, so every one of them goes
-into `plans/design-pass-<pass>/findings-3.md` **as a separately decidable item**.
-A type change states file and line, the correct structure concretely, and the
-recommendation. A move states what moves, to which type, and the invariant that
-type owns which makes it the owner. Whether to do each is the user's call, and a
-proposal bundled so that one no takes the rest with it has removed that call.
+`plans/design-pass-<pass>/findings-3.md`, in the form *What a findings document
+holds* in `SKILL.md` states. Each type change and each move is a design change,
+so every one of them is **its own item**: a decision where more than one
+structure is sound or the code cannot settle it, and a confirmation otherwise.
+A type change states file and line and the correct structure concretely. A move
+states what moves, to which type, and the invariant that type owns which makes
+it the owner. Whether to do each is the user's call, and a proposal bundled so
+that one no takes the rest with it has removed that call.
+
+**Every guard and every `@Nullable` the step found is in the document once**: in
+the item that retires it, or as a confirmation that it stays, with the reason.
+A guard no production caller can reach is a confirmation that deletes it.
 
 **A move onto a type that this document itself proposes names that item.** The
 move is then decidable only together with the type, and the item says where the
@@ -51,13 +70,12 @@ ownerless case above.
 the code currently checks at runtime. That pair is the yield the user is deciding
 on: every guard retired is a runtime check the compiler now makes instead, and a
 proposal that introduces types without retiring guards has added structure
-without moving anything. Both come from step 1's inventory of `@Nullable`s and
-guards, and both stand before the per-change detail.
+without moving anything. Each count names the items it comes from.
 
-**Then the review gate: advisor, open, review, resolve.** Nothing is created and nothing
-moves before it. Only what survives it is built, **types first, then moves** —
-and then the guards the types retired are deleted, with the tests that were
-pinned to them.
+**Then the review gate: stop, advisor check in a new session, open, review,
+resolve.** Nothing is created and nothing moves before it. Only what survives it
+is built, **types first, then moves** — and then the guards the types retired are
+deleted, with the tests that were pinned to them.
 
 **This is the last review until the adversarial review of step 8.** Steps 4
 through 7 decide and execute on their own, so a type or placement question left
