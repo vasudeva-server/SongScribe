@@ -30,8 +30,8 @@ Tests of other rows that also test members of the target:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | The only visible surface is the rows of the Messages panel. Left: the user's look at four cases. (1) Open `build/design-pass-12a-visual/report-entries.musicxml`, an untracked file: a date out of range, a removed tuplet, an updated tuplet. (2) Replace a beamed eighth note with a quarter note. (3) Delete the first note of a trill. (4) Paste a note inside a tuplet. |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | Carry the decision of item 9 to the register, tagged `→ Pass 12d` (item 11 builds `RecordedChange.leadingBarsRemoved` on it) and `→ Pass 12b` (items 10 and 13 report through it). |
 
@@ -66,7 +66,7 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Pass 16.** No test reads a song with no line that holds a hidden tempo. `ReaderChanges.reportTo` documents that case: its entry has no place. The MusicXML reader reports through `ReaderChanges` (`io/ReaderChanges.java`), and row 17, which names `io`, is skipped.
+- **→ Pass 12e.** **The user decided: a file with no line is corrupt, and each reader refuses it.** This replaces the structure of item 3 of `plans/design-pass-12e/findings-3.md`, which adds an empty line and rules the refusal out. The refusal comes before `ReaderChanges.reportTo`, so the null line of `RecordedChange.hiddenTempoShown` (`:118` of that document keeps it) and the null place in `ReaderChanges.reportHiddenTempos` (`io/ReaderChanges.java:117`) go too. **One exception, also the user's decision:** a v1.0 file with no notes is not corrupt, and it opens with one empty line, because that format has no line of its own and its reader makes the first line at the first note. The reader makes that line before `ReaderChanges.reportTo`, so the null still goes. The question to the user also named the MusicXML file that this program saved from such a song (one measure, no new system, no note), and the answer is read to cover it: that file opens with one empty line too, made by its reader. Confirm that reading at the gate of pass 12e, because only v1.0 was named on the button that the user chose.
 
 ## Domain promises decided
 
