@@ -26,6 +26,14 @@ is judged by how many lines or branches ran.
 Every review also applies the Java style rules in `.claude/rules/java.md`. Once
 the review is done and fixes are applied, stop: the user decides what runs next.
 
+### Refuse to run over unfinished findings
+
+Before anything else, check whether `plans/check-findings.md` exists. If it does,
+**stop**: read no doctrine, resolve no scope, and launch no agent. Tell the user
+that the file holds the findings of an earlier review, and that `/check` runs
+again once they delete or move it. No flag overrides this, `--fix` included.
+Never delete, move or overwrite the file yourself to get past the check.
+
 ### Doctrine (read all three before Phase 2)
 
 These files govern every phase. Read them yourself before launching agents; do
@@ -44,8 +52,10 @@ Paths in this file are relative to `.claude/skills/check/`.
 
 ## Phase 1: Determine Scope
 
-`$ARGUMENTS` may contain optional flags plus a scope token. Parse all flags
-first, then resolve the remaining token as the scope.
+`$ARGUMENTS` may contain optional flags, a scope token, and a path filter, in the
+form `[flags] [scope] [-- <pathspec>...]`. Split off everything after a
+standalone `--` as the path filter, parse the flags, then resolve the remaining
+token as the scope.
 
 ### Flags
 
@@ -58,14 +68,28 @@ first, then resolve the remaining token as the scope.
   Design still runs because a test that strains is evidence about the production
   design, and that diagnosis is the whole reason to audit tests separately.
 
+### Path filter
+
+The filter is one or more git pathspecs, relative to the repository root. It
+limits a Mode A or Mode C review to the matching files. Append `-- <pathspec>...`
+to every git command in those modes that prints a diff or lists files, the
+command given to each agent included. Quote each pathspec, so that git expands
+its wildcards and the shell does not.
+
+If a pathspec that does not exclude files (`:!`) matches no changed file, name it
+and stop, because a misspelled path would otherwise drop files from the review
+silently. Mode B takes no filter: if one is given, say so and stop.
+
 ### Mode selection (the remaining token)
 
 - **Empty** → Mode A (working-tree diff).
-- **A git commit-ish** → Mode C (commit). Before treating a non-empty argument
-  as a package or file, test whether it is a commit: run
-  `git rev-parse --verify --quiet "$ARGUMENTS^{commit}"`. If
-  that succeeds, and the argument is not also an existing file or directory
-  path, use Mode C.
+- **A commit range** (`<from>..<to>` or `<from>...<to>`) → Mode C, when
+  `git rev-parse --verify --quiet "<end>^{commit}"` succeeds for each end. An
+  omitted end is `HEAD`. If an end does not resolve, name it and stop.
+- **A git commit-ish** → Mode C. Before treating a non-empty token as a package
+  or file, test whether it is a commit: run
+  `git rev-parse --verify --quiet "<token>^{commit}"`. If that succeeds, and the
+  token is not also an existing file or directory path, use Mode C.
 - **Anything else** → Mode B (package or file).
 
 ### Mode A: Git Diff (default)
@@ -126,12 +150,19 @@ Resolution steps:
    is never batched: a flaw that crosses two batches is visible only to an agent
    that holds the whole scope.
 
-### Mode C: Commit Review
+### Mode C: Commit or Range Review
 
-- Run `git show <commit>` to get the diff for the review
-  target.
-- Run `git diff-tree --no-commit-id --name-only -r <commit>`
-  to get the list of changed file paths. Exclude deleted files.
+- **One commit**: run `git show <commit>` to get the diff, and
+  `git diff-tree --no-commit-id --name-only -r <commit>` to get the list of
+  changed file paths.
+- **A range**: run `git diff <range>` to get the cumulative diff, and
+  `git diff --name-only <range>` to get the list of changed file paths. Run
+  `git log --oneline <from>..<to>` to list the commits.
+- Exclude deleted files, and files that a later commit deleted. Where a later
+  commit renamed a file, use its current path.
+- **The diff selects what to review; the working tree is what is judged.** When
+  later commits changed the same code, report only what is still wrong in the
+  current file. Tell every agent this.
 
 ### Partitioning the resolved scope
 
@@ -376,7 +407,7 @@ get it confirmed before writing it.
 
 ### Path B: Interactive mode (default)
 
-1. **Write findings** to `plans/check-findings.md`, overwriting any existing content,
+1. **Write findings** to `plans/check-findings.md`,
    in a single organized document, in this order:
 
    - any concrete **production bug**, first;
