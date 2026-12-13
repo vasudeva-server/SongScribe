@@ -47,7 +47,7 @@
 # file of any size past the Read hook, which sees only the Read tool. cat
 # redirected into the file writes it, so that is allowed.
 #
-# sed -i modifies files and is always allowed, whatever it names.
+# sed -i and perl -i modify files and are always allowed, whatever they name.
 
 set -euo pipefail
 
@@ -97,14 +97,16 @@ strip_heredoc_bodies() {
 
 # Print one line for each simple command: `pipe` when it reads the output of the
 # line before, else `start`, then a tab, then the command. Only a separator outside
-# quotes splits, because a pattern or a sed script can hold `|`, `;` and `&`.
+# quotes splits, because a pattern or a script can hold `|`, `;` and `&`.
 #
-# The text of a `sed -i` command is left out. The .java names in its script and its
-# operands would otherwise count as the target of a search beside it.
+# The text of a `sed -i` or `perl -i` command is left out. The .java names in its
+# script and its operands would otherwise count as the target of a search beside it.
+# Only the perl switches that take no text can stand before the `i`, because the
+# module name in `-Mstrict` also holds one.
 split_segments() {
   awk '
     function flush(next_link) {
-      if (segment ~ sed_edit) {
+      if (segment ~ sed_edit || segment ~ perl_edit) {
         segment = ""
       }
 
@@ -119,6 +121,7 @@ split_segments() {
       single_quote = sprintf("%c", 39)
       prefix = "^[ \t]*((do|then|else|xargs|[{(]|[A-Za-z_][A-Za-z0-9_]*=[^ \t]*)[ \t]+)*"
       sed_edit = prefix "sed[ \t]+(.*[ \t])?(-[A-Za-z]*i|--in-place)"
+      perl_edit = prefix "perl[ \t]+(.*[ \t])?-[acflnpstuwSTUWX0-9]*i"
     }
 
     { text = text $0 "\n" }
