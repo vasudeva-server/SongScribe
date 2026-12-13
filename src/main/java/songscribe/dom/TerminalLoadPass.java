@@ -20,8 +20,6 @@
 
 package songscribe.dom;
 
-import songscribe.Strings;
-
 /**
  * Gives a loaded song the terminal an edited song keeps: a final double barline stands only as
  * the song's last element, and the last element is a valid terminal.
@@ -38,7 +36,7 @@ final class TerminalLoadPass {
      *     ({@link TerminalType})
      * @effects records to the load's report, in document order, one entry under
      *     {@link ChangeHeading#FINAL_BARLINES_REMOVED} with
-     *     {@link Strings#REPORT_REASON_FINAL_BARLINE_NOT_LAST} on the line of each final double bar
+     *     {@link ChangeReason.General#FINAL_BARLINE_NOT_LAST} on the line of each final double bar
      *     line removed, before the entries of the spans its removal takes
      * @effects records no entry for making the last element a valid terminal; a span that change
      *     takes is reported by its own entry
@@ -50,10 +48,7 @@ final class TerminalLoadPass {
             while (i < line.elementCount()) {
                 if (line.getElement(i).getType() == ElementType.FINAL_DOUBLE_BARLINE
                     && !isSongLastElement(line, i)) {
-                    song.report(new RecordedChange(
-                        ChangeHeading.FINAL_BARLINES_REMOVED,
-                        Strings.get(Strings.REPORT_REASON_FINAL_BARLINE_NOT_LAST),
-                        ChangeLines.on(line)));
+                    song.report(RecordedChange.finalBarlineRemoved(line));
                     line.removeElement(i);
                 } else {
                     i++;

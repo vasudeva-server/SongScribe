@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
@@ -43,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReportPanelStatusTest extends UnitTest {
 
     private static final ChangeReport ONE_CHANGE = new ChangeReport(
-        List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, "", null)));
+        List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, ChangeReason.General.BEAM_TIED_NOTES, null)));
 
     @Test
     void testAnUndoAfterChangesReturnsTheStatusToEmpty() {

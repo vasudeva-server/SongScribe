@@ -1,0 +1,156 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.dom;
+
+import songscribe.Strings;
+
+/**
+ * Why the song made a change on its own, as the user is told about it.
+ *
+ * <p>A reason holds values only, because a finished {@link ChangeReport} holds no model object.
+ */
+public sealed interface ChangeReason
+    permits ChangeReason.General, ChangeReason.NoDate, ChangeReason.DatePartKept, ChangeReason.DateOutOfRange,
+    ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
+
+    /**
+     * @return plain text
+     */
+    String text();
+
+    enum General implements ChangeReason {
+        ACCIDENTALS_CONVERTED(Strings.REPORT_ACCIDENTALS_DETAIL),
+        BAR_CANNOT_HOLD(Strings.REPORT_REASON_BAR_CANNOT_HOLD),
+        BEAM_INSERTION_NOT_BEAMABLE(Strings.REPORT_REASON_BEAM_INSERTION_NOT_BEAMABLE),
+        BEAM_NOT_BEAMABLE(Strings.REPORT_REASON_BEAM_NOT_BEAMABLE),
+        BEAM_TIED_NOTES(Strings.REPORT_REASON_BEAM_TIED_NOTES),
+        BEAM_TOO_FEW_NOTES(Strings.REPORT_REASON_BEAM_TOO_FEW_NOTES),
+        BEAM_UNBEAMABLE_ELEMENT(Strings.REPORT_REASON_BEAM_UNBEAMABLE_ELEMENT),
+        BEAT_CHANGE_REDUNDANT(Strings.REPORT_REASON_BEAT_CHANGE_REDUNDANT),
+        BREATH_MARK_HOST(Strings.REPORT_REASON_BREATH_MARK_HOST),
+        ENDING_BAR_AFTER_END(Strings.REPORT_REASON_ENDING_BAR_AFTER_END),
+        ENDING_NOT_VALID(Strings.REPORT_REASON_ENDING_NOT_VALID),
+        ENDING_NO_OPEN_SECTION(Strings.REPORT_REASON_ENDING_NO_OPEN_SECTION),
+        ENDING_SPLIT_NOT_RIGHT_REPEAT(Strings.REPORT_REASON_ENDING_SPLIT_NOT_RIGHT_REPEAT),
+        ENDPOINT_DELETED(Strings.REPORT_REASON_ENDPOINT_DELETED),
+        FINAL_BARLINE_NOT_LAST(Strings.REPORT_REASON_FINAL_BARLINE_NOT_LAST),
+        GRACE_GLISSANDO_HOST(Strings.REPORT_REASON_GRACE_GLISSANDO_HOST),
+        GRACE_NOTE_SAME_PITCH(Strings.REPORT_REASON_GRACE_NOTE_SAME_PITCH),
+        HAIRPIN_ENDPOINT_INVALID(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_INVALID),
+        HAIRPIN_ENDPOINT_UNUSABLE(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_UNUSABLE),
+        HAIRPIN_NON_SINGLE_BAR(Strings.REPORT_REASON_HAIRPIN_NON_SINGLE_BAR),
+        HAIRPIN_OPPOSITE_OVERLAP(Strings.REPORT_REASON_HAIRPIN_OPPOSITE_OVERLAP),
+        HAIRPIN_TOO_FEW_NOTES(Strings.REPORT_REASON_HAIRPIN_TOO_FEW_NOTES),
+        HIDDEN_TEMPO_NO_DESCRIPTION(Strings.REPORT_REASON_HIDDEN_TEMPO_NO_DESCRIPTION),
+        LEADING_BAR(Strings.REPORT_REASON_LEADING_BAR),
+        LEADING_BAR_KEY(Strings.REPORT_REASON_LEADING_BAR_KEY),
+        LYRICS_OF_NO_SCRIPT(Strings.REPORT_LYRICS_DETAIL),
+        LYRIC_CHAIN_ACROSS_REPEAT(Strings.REPORT_LYRIC_CHAINS_DETAIL),
+        MARK_FIRST_ELEMENT(Strings.REPORT_REASON_MARK_FIRST_ELEMENT),
+        MELISMA_AT_SONG_END(Strings.REPORT_MELISMAS_SONG_END_DETAIL),
+        MELISMA_ON_GRACE_NOTE(Strings.REPORT_MELISMAS_DETAIL),
+        PASTE_FRAGMENT_DROPPED(Strings.REPORT_REASON_PASTE_FRAGMENT_DROPPED),
+        PASTE_STRADDLED(Strings.REPORT_REASON_PASTE_STRADDLED),
+        REPLACED(Strings.REPORT_REASON_REPLACED),
+        SYLLABLES_NOT_PLACED(Strings.REPORT_SYLLABLES_DETAIL),
+        TEMPO_CHANGE_REDUNDANT(Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT),
+        TRILL_ENDPOINT_UNUSABLE(Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+        TRILL_REST_OR_BREATH_MARK(Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK),
+        TUPLET_INTERIOR_CHANGED(Strings.REPORT_REASON_TUPLET_INTERIOR_CHANGED),
+        WORD_AT_SONG_END(Strings.REPORT_WORDS_SONG_END_DETAIL),
+        WORD_CUT(Strings.REPORT_WORDS_DETAIL);
+
+        private final String key;
+
+        General(String key) {
+            this.key = key;
+        }
+
+        @Override
+        public String text() {
+            return Strings.get(key);
+        }
+    }
+
+    /** What a date of the song is the date of. */
+    enum DatedPart {
+        MUSIC,
+        WORDS
+    }
+
+    /**
+     * The file states a date that is no date.
+     *
+     * @param stated the date, as the file states it
+     */
+    record NoDate(DatedPart part, String stated) implements ChangeReason {
+
+        @Override
+        public String text() {
+            var key = switch (part) {
+                case MUSIC -> Strings.REPORT_REASON_DATE_MUSIC;
+                case WORDS -> Strings.REPORT_REASON_DATE_WORDS;
+            };
+
+            return Strings.get(key, stated);
+        }
+    }
+
+    /**
+     * The file states a date of the music that is no date, and its year, or its year and month, was
+     * kept.
+     *
+     * @param stated the whole date, as the file states it
+     */
+    record DatePartKept(String stated) implements ChangeReason {
+
+        @Override
+        public String text() {
+            return Strings.get(Strings.REPORT_REASON_DATE_MUSIC_PART, stated);
+        }
+    }
+
+    /**
+     * @param date a date that {@code years} does not contain
+     */
+    record DateOutOfRange(DatedPart part, PartialDate date, PersonYears years) implements ChangeReason {
+
+        @Override
+        public String text() {
+            var key = switch (part) {
+                case MUSIC -> Strings.REPORT_REASON_DATE_MUSIC_RANGE;
+                case WORDS -> Strings.REPORT_REASON_DATE_WORDS_RANGE;
+            };
+
+            return Strings.get(key, date.isoDate(), years.firstYear(), years.lastYear());
+        }
+    }
+
+    /**
+     * The file states no ratio for a tuplet, so the ratio was derived.
+     */
+    record RatioDerived(TupletGrade grade, TupletNormalTime ratio) implements ChangeReason {
+
+        @Override
+        public String text() {
+            return Strings.get(Strings.REPORT_UPDATED_DETAIL, grade.number(), ratio.normalNotes());
+        }
+    }
+}

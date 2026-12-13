@@ -26,7 +26,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,46 +116,46 @@ class TieLoadPassTest extends UnitTest {
 
             new TieCase("a tie on a rest is reported as damaged and not added",
                 new String[] {"R " + TIED}, List.of(firstNote),
-                List.of(removed(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT, FIRST_LINE, FIRST_LINE)),
+                List.of(removed(MarkDamage.WRONG_ELEMENT, FIRST_LINE, FIRST_LINE)),
                 List.of()),
 
             new TieCase("a tie on a grace note is reported as damaged and not added",
                 new String[] {"g" + TIED + " " + TIED}, List.of(firstNote),
-                List.of(removed(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT, FIRST_LINE, FIRST_LINE)),
+                List.of(removed(MarkDamage.WRONG_ELEMENT, FIRST_LINE, FIRST_LINE)),
                 List.of()),
 
             new TieCase("a tie to a note at another pitch is removed as not held",
                 new String[] {TIED + " " + OTHER}, List.of(firstNote),
-                List.of(removed(Strings.REPORT_REASON_TIE_NOT_HELD, FIRST_LINE, FIRST_LINE)),
+                List.of(removed(Tie.Judgment.Reason.NOT_HELD, FIRST_LINE, FIRST_LINE)),
                 List.of()),
 
             new TieCase("damaged and broken ties are reported in the order the reader found them",
                 new String[] {TIED + " " + OTHER + " R"}, List.of(firstNote, thirdElement),
                 List.of(
-                    removed(Strings.REPORT_REASON_TIE_NOT_HELD, FIRST_LINE, FIRST_LINE),
-                    removed(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT, FIRST_LINE, FIRST_LINE)),
+                    removed(Tie.Judgment.Reason.NOT_HELD, FIRST_LINE, FIRST_LINE),
+                    removed(MarkDamage.WRONG_ELEMENT, FIRST_LINE, FIRST_LINE)),
                 List.of()),
 
             new TieCase("a damaged tie found before a broken one is reported first",
                 new String[] {"R " + TIED + " " + OTHER}, List.of(firstNote, secondNote),
                 List.of(
-                    removed(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT, FIRST_LINE, FIRST_LINE),
-                    removed(Strings.REPORT_REASON_TIE_NOT_HELD, FIRST_LINE, FIRST_LINE)),
+                    removed(MarkDamage.WRONG_ELEMENT, FIRST_LINE, FIRST_LINE),
+                    removed(Tie.Judgment.Reason.NOT_HELD, FIRST_LINE, FIRST_LINE)),
                 List.of()),
 
             new TieCase("a tie on the song's last note is removed as having no following note",
                 new String[] {TIED}, List.of(firstNote),
-                List.of(removed(Strings.REPORT_REASON_TIE_NO_FOLLOWING_NOTE, FIRST_LINE, FIRST_LINE)),
+                List.of(removed(Tie.Judgment.Reason.NO_FOLLOWING_NOTE, FIRST_LINE, FIRST_LINE)),
                 List.of()),
 
             new TieCase("a tie that holds stays beside one that is removed",
                 new String[] {TIED + " " + TIED + " " + OTHER}, List.of(firstNote, secondNote),
-                List.of(removed(Strings.REPORT_REASON_TIE_NOT_HELD, FIRST_LINE, FIRST_LINE)),
+                List.of(removed(Tie.Judgment.Reason.NOT_HELD, FIRST_LINE, FIRST_LINE)),
                 List.of(firstNote)));
     }
 
-    private static ReportedChange removed(String reasonKey, int firstLine, int lastLine) {
+    private static ReportedChange removed(ChangeReason reason, int firstLine, int lastLine) {
         return new ReportedChange(
-            ChangeHeading.TIES_REMOVED, Strings.get(reasonKey), new LineRange(firstLine, lastLine));
+            ChangeHeading.TIES_REMOVED, reason, new LineRange(firstLine, lastLine));
     }
 }

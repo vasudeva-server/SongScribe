@@ -24,8 +24,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
-
 /**
  * Turns the ties a reader found into the song's ties, or drops them.
  */
@@ -41,8 +39,8 @@ final class TieLoadPass {
      *     finds to hold; no other pending tie is on the song afterwards
      * @effects changes no element of {@code song} to make a pending tie hold
      * @effects records to the load's report, in the order of {@code ties}, one entry for each
-     *     pending tie dropped: the {@link Tie.Judgment.Broken#entry() entry} for
-     *     {@link Tie.Judgment.Reason#DAMAGED_ANCHOR} on the anchor's line when the anchor cannot
+     *     pending tie dropped: {@link ChangeHeading#TIES_REMOVED} with
+     *     {@link MarkDamage#WRONG_ELEMENT} on the anchor's line when the anchor cannot
      *     carry a tie, otherwise the {@link Tie.Judgment.Broken#entry() entry} {@link Tie#judge}
      *     gives
      */
@@ -51,7 +49,8 @@ final class TieLoadPass {
             var line = pending.anchor().requireParentLine();
 
             if (!(tieableAnchor(pending) instanceof NoteElement note)) {
-                song.report(new Tie.Judgment.Broken(Tie.Judgment.Reason.DAMAGED_ANCHOR, ChangeLines.on(line)).entry());
+                song.report(RecordedChange.damagedMark(
+                    ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT, ChangeLines.on(line)));
             } else if (Tie.judge(note) instanceof Tie.Judgment.Broken broken) {
                 song.report(broken.entry());
             } else {

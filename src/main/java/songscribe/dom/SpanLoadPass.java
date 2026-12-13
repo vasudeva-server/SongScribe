@@ -104,7 +104,7 @@ final class SpanLoadPass {
 
             case Spanning.Refused<S> refused -> {
                 LOG.warn("Load pass: dropped an ill-formed span ({}) over elements {}-{} of line {} ({})",
-                    refused.heading(), range.begin(), range.end(), lineIndex, refused.reasonKey());
+                    refused.heading(), range.begin(), range.end(), lineIndex, refused.reason());
 
                 song.report(refused.reportedAt(ChangeLines.on(line)));
             }

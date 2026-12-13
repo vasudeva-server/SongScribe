@@ -24,7 +24,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
@@ -114,7 +113,7 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
      * @effects records one {@link SpanRemoval} per displaced span, then a {@link SpanAddition}
      *     for this span; afterwards the line holds this span and none of the displaced ones;
      *     under {@link Displacement#REPLACE_OVERLAPPING}, each displaced span is also reported
-     *     with {@link Strings#REPORT_REASON_REPLACED}; what is recorded, and what is thrown
+     *     with {@link ChangeReason.General#REPLACED}; what is recorded, and what is thrown
      *     outside a bracket, is {@link Song#applyChange}'s promise
      * @throws IllegalStateException under the conditions {@link #line} throws
      */
@@ -173,7 +172,7 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
     public SpanOutcome outcomeFor(ElementChange change) {
         return outcomeWhen(
             change instanceof ElementChange.Deletion deletion && isEndpointDeletedBy(deletion),
-            Strings.REPORT_REASON_ENDPOINT_DELETED);
+            ChangeReason.General.ENDPOINT_DELETED);
     }
 
     protected final boolean isEndpointDeletedBy(ElementChange.Deletion deletion) {
@@ -182,8 +181,8 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
         return deletedElements.contains(anchorElement) || deletedElements.contains(endElement);
     }
 
-    protected static SpanOutcome outcomeWhen(boolean invalidated, String reasonKey) {
-        return invalidated ? new SpanOutcome.Remove(reasonKey) : SpanOutcome.Keep.INSTANCE;
+    protected static SpanOutcome outcomeWhen(boolean invalidated, ChangeReason reason) {
+        return invalidated ? new SpanOutcome.Remove(reason) : SpanOutcome.Keep.INSTANCE;
     }
 
     protected abstract ChangeHeading reportHeading();
@@ -192,8 +191,8 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
         return ChangeLines.on(line());
     }
 
-    public RecordedChange reportedAs(String reasonKey) {
-        return reportedAt(reasonKey, changeLines());
+    public RecordedChange reportedAs(ChangeReason reason) {
+        return reportedAt(reason, changeLines());
     }
 
     /**
@@ -201,8 +200,8 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
      *
      * @param where {@code null} for an entry with no place
      */
-    public RecordedChange reportedAt(String reasonKey, @Nullable ChangeLines where) {
-        return new RecordedChange(reportHeading(), Strings.get(reasonKey), where);
+    public RecordedChange reportedAt(ChangeReason reason, @Nullable ChangeLines where) {
+        return new RecordedChange(reportHeading(), reason, where);
     }
 
     /**
@@ -213,8 +212,8 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
      * Unlike {@link #removeFrom}, a second call is not a no-op: it reports again. The caller
      * holds a span that is in its line's registry.
      */
-    public final void removeReported(String reasonKey) {
-        line().getSong().report(reportedAs(reasonKey));
+    public final void removeReported(ChangeReason reason) {
+        line().getSong().report(reportedAs(reason));
         removeFrom();
     }
 

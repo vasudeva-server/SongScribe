@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
@@ -140,7 +139,7 @@ class EndingSectionRuleTest extends UnitTest {
                 assertThat(endingsAfter).isEmpty();
                 assertThat(reports.reports()).singleElement().isEqualTo(List.of(new ReportedChange(
                     ChangeHeading.ENDINGS_REMOVED,
-                    Strings.get(Strings.REPORT_REASON_ENDING_NO_OPEN_SECTION),
+                    ChangeReason.General.ENDING_NO_OPEN_SECTION,
                     testCase.reportedAt())));
             } else {
                 assertThat(endingsAfter).singleElement().isSameAs(fixture.ending());

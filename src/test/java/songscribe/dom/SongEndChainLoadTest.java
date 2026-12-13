@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.SongFactory.LineBuilder;
 
@@ -140,19 +139,19 @@ class SongEndChainLoadTest extends UnitTest {
 
     private static ReportedChange melismaEntry(int lineIndex) {
         return new ReportedChange(
-            ChangeHeading.MELISMAS_ENDED, Strings.get(Strings.REPORT_MELISMAS_SONG_END_DETAIL),
+            ChangeHeading.MELISMAS_ENDED, ChangeReason.General.MELISMA_AT_SONG_END,
             new LineRange(lineIndex, lineIndex));
     }
 
     private static ReportedChange shortenedEntry(int lineIndex) {
         return new ReportedChange(
-            ChangeHeading.MELISMAS_SHORTENED, Strings.get(Strings.REPORT_MELISMAS_DETAIL),
+            ChangeHeading.MELISMAS_SHORTENED, ChangeReason.General.MELISMA_ON_GRACE_NOTE,
             new LineRange(lineIndex, lineIndex));
     }
 
     private static ReportedChange songEndEntry(int lineIndex) {
         return new ReportedChange(
-            ChangeHeading.WORDS_ENDED, Strings.get(Strings.REPORT_WORDS_SONG_END_DETAIL),
+            ChangeHeading.WORDS_ENDED, ChangeReason.General.WORD_AT_SONG_END,
             new LineRange(lineIndex, lineIndex));
     }
 }

@@ -37,9 +37,9 @@ public final class ReportedChanges {
         return under(report, heading).map(ReportedChange::where).toList();
     }
 
-    /** The reason each entry under {@code heading} gives, in the order recorded. */
+    /** The text of the reason each entry under {@code heading} gives, in the order recorded. */
     public static List<String> reasonsReportedUnder(ChangeReport report, ChangeHeading heading) {
-        return under(report, heading).map(ReportedChange::description).toList();
+        return under(report, heading).map(change -> change.reason().text()).toList();
     }
 
     private static Stream<ReportedChange> under(ChangeReport report, ChangeHeading heading) {

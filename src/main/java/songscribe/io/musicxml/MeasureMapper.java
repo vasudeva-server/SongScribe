@@ -44,7 +44,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
-import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
@@ -57,6 +56,7 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
+import songscribe.dom.MarkDamage;
 import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
@@ -117,29 +117,6 @@ final class MeasureMapper {
     // A SongScribe metric modulation always relates exactly two note values
     // (duration equals beat), so the writer emits exactly two <metronome-note>s.
     private static final int METRIC_MODULATION_NOTE_COUNT = 2;
-
-    private enum Damage {
-
-        NO_END(Strings.REPORT_REASON_DAMAGED_NO_END),
-
-        NO_START(Strings.REPORT_REASON_DAMAGED_NO_START),
-
-        LINE_BREAK(Strings.REPORT_REASON_DAMAGED_LINE_BREAK),
-
-        UNBOUND(Strings.REPORT_REASON_DAMAGED_UNBOUND),
-
-        WRONG_ELEMENT(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT),
-
-        TUPLET_NUMBER(Strings.REPORT_REASON_DAMAGED_TUPLET_NUMBER),
-
-        NORMAL_NOTES(Strings.REPORT_REASON_DAMAGED_NORMAL_NOTES);
-
-        private final String reasonKey;
-
-        Damage(String reasonKey) {
-            this.reasonKey = reasonKey;
-        }
-    }
 
     private record NoteSite(Note pmNote, StaffElement element, Line line) {}
 
@@ -628,7 +605,7 @@ final class MeasureMapper {
                             // The writer states no horizontal offset for an ending.
                             pendingEndings.add(new PendingEnding(anchor, end, new UserOffset(0, open.yOffsetSs())));
                         } else {
-                            dropDamaged(ChangeHeading.ENDINGS_REMOVED, Damage.NO_START, at(end));
+                            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, at(end));
                         }
 
                         open = null;
@@ -653,7 +630,7 @@ final class MeasureMapper {
      */
     private void dropOpenEnding(@Nullable OpenEnding open) {
         if (open != null) {
-            dropDamaged(ChangeHeading.ENDINGS_REMOVED, Damage.NO_END, at(open.anchor()));
+            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_END, at(open.anchor()));
         }
     }
 
@@ -979,7 +956,7 @@ final class MeasureMapper {
 
     private void dropUnboundWedges(List<Wedge> wedges) {
         for (var _ : wedges) {
-            dropDamaged(ChangeHeading.HAIRPINS_REMOVED, Damage.UNBOUND, null);
+            dropDamaged(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.UNBOUND, null);
         }
 
         wedges.clear();
@@ -1011,7 +988,7 @@ final class MeasureMapper {
 
             // Only one hairpin is ever open, so a second start finds no stop of its own.
             if (start != null || (open != null && !hasStop)) {
-                dropDamaged(ChangeHeading.HAIRPINS_REMOVED, Damage.NO_END, at(noteSite.element()));
+                dropDamaged(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.NO_END, at(noteSite.element()));
                 continue;
             }
 
@@ -1038,7 +1015,7 @@ final class MeasureMapper {
         }
 
         if (open == null) {
-            dropDamaged(ChangeHeading.HAIRPINS_REMOVED, Damage.NO_START, at(noteSite.element()));
+            dropDamaged(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.NO_START, at(noteSite.element()));
             return null;
         }
 
@@ -1075,7 +1052,7 @@ final class MeasureMapper {
                 var glissando = markedNote(open.opener());
 
                 if (glissando == null || markedNote(note) == null) {
-                    dropDamaged(ChangeHeading.GLISSANDOS_REMOVED, Damage.WRONG_ELEMENT, through(open, note));
+                    dropDamaged(ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT, through(open, note));
                 } else {
                     glissando.setSlide(Slide.GLISSANDO);
                 }
@@ -1184,7 +1161,7 @@ final class MeasureMapper {
             // SongScribe writes <normal-notes> beside every <normal-type> that states a ratio, so
             // a stated ratio without a positive count is damaged.
             if (normalNotes <= 0) {
-                dropDamaged(ChangeHeading.TUPLETS_REMOVED, Damage.NORMAL_NOTES, through(open, end));
+                dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.NORMAL_NOTES, through(open, end));
                 return;
             }
 
@@ -1194,7 +1171,7 @@ final class MeasureMapper {
         var grade = TupletGrade.of(marker.actualNotes());
 
         if (grade == null) {
-            dropDamaged(ChangeHeading.TUPLETS_REMOVED, Damage.TUPLET_NUMBER, through(open, end));
+            dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(open, end));
             return;
         }
 
@@ -1258,7 +1235,7 @@ final class MeasureMapper {
             return true;
         }
 
-        dropDamaged(heading, Damage.LINE_BREAK, through(open, end));
+        dropDamaged(heading, MarkDamage.LINE_BREAK, through(open, end));
         return false;
     }
 
@@ -1267,19 +1244,19 @@ final class MeasureMapper {
      */
     private void dropDangling(ChangeHeading heading, @Nullable OpenMark open) {
         if (open != null) {
-            dropDamaged(heading, Damage.NO_END, at(open.opener().element()));
+            dropDamaged(heading, MarkDamage.NO_END, at(open.opener().element()));
         }
     }
 
     private void dropOrphanStop(ChangeHeading heading, NoteSite stop) {
-        dropDamaged(heading, Damage.NO_START, at(stop.element()));
+        dropDamaged(heading, MarkDamage.NO_START, at(stop.element()));
     }
 
     /**
      * @param where {@code null} when the mark sat on no element
      */
-    private void dropDamaged(ChangeHeading heading, Damage damage, @Nullable ChangeLines where) {
-        drop(new RecordedChange(heading, Strings.get(damage.reasonKey), where));
+    private void dropDamaged(ChangeHeading heading, MarkDamage damage, @Nullable ChangeLines where) {
+        drop(RecordedChange.damagedMark(heading, damage, where));
     }
 
     private void drop(RecordedChange entry) {

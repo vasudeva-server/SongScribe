@@ -24,7 +24,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -81,24 +80,24 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
      *
      * @param range indices of {@code elements}
      * @return {@code null} when a trill may cover {@code range};
-     *     {@link Strings#REPORT_REASON_TRILL_ENDPOINT_UNUSABLE} when the element at either end
+     *     {@link ChangeReason.General#TRILL_ENDPOINT_UNUSABLE} when the element at either end
      *     is not a pitched note or is a grace note; otherwise
-     *     {@link Strings#REPORT_REASON_TRILL_REST_OR_BREATH_MARK} when an element of
+     *     {@link ChangeReason.General#TRILL_REST_OR_BREATH_MARK} when an element of
      *     {@code range} is a rest or a breath mark
      */
-    private static @Nullable String illFormedReason(List<? extends StaffElement> elements, ElementRange range) {
+    private static @Nullable ChangeReason illFormedReason(List<? extends StaffElement> elements, ElementRange range) {
         var anchorType = elements.get(range.begin()).getType();
         var endType = elements.get(range.end()).getType();
 
         if (!anchorType.isPitchedNote() || !endType.isPitchedNote()) {
-            return Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE;
+            return ChangeReason.General.TRILL_ENDPOINT_UNUSABLE;
         }
 
         for (var index = range.begin(); index <= range.end(); index++) {
             var type = elements.get(index).getType();
 
             if (type.isRest() || type.isBreathMark()) {
-                return Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK;
+                return ChangeReason.General.TRILL_REST_OR_BREATH_MARK;
             }
         }
 
@@ -115,7 +114,7 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
      *
      * @param change the pending change, not yet applied to {@code change.line()}
      * @return a {@link SpanOutcome.Remove} whose reason is
-     *     {@link Strings#REPORT_REASON_ENDPOINT_DELETED} when an endpoint is not present after
+     *     {@link ChangeReason.General#ENDPOINT_DELETED} when an endpoint is not present after
      *     the change, or the reason {@link #illFormedReason} answers for the projection;
      *     otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
@@ -125,12 +124,12 @@ public final class Trill extends Span<NoteElement> implements IntrinsicHeight {
         var endIndex = change.projectedEndpointIndexOf(getEndElement());
 
         if (anchorIndex == null || endIndex == null) {
-            return new SpanOutcome.Remove(Strings.REPORT_REASON_ENDPOINT_DELETED);
+            return new SpanOutcome.Remove(ChangeReason.General.ENDPOINT_DELETED);
         }
 
-        var reasonKey = illFormedReason(change.projectedElements(), new ElementRange(anchorIndex, endIndex));
+        var reason = illFormedReason(change.projectedElements(), new ElementRange(anchorIndex, endIndex));
 
-        return reasonKey == null ? SpanOutcome.Keep.INSTANCE : new SpanOutcome.Remove(reasonKey);
+        return reason == null ? SpanOutcome.Keep.INSTANCE : new SpanOutcome.Remove(reason);
     }
 
     @Override

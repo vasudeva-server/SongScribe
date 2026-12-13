@@ -52,8 +52,6 @@ public record ChangeReport(List<ReportedChange> changes) {
     /**
      * The collector of one edit's or one load's report: the only place a change is recorded.
      *
-     * <p>A builder belongs to one song.
-     *
      * <p>EDT-only, like the model it reports on; no locking.
      *
      * @invariant every line a recorded entry names is still a line of the song when
@@ -61,18 +59,13 @@ public record ChangeReport(List<ReportedChange> changes) {
      */
     public static final class Builder {
 
-        private final Song song;
         private final List<RecordedChange> changes = new ArrayList<>();
-
-        public Builder(Song song) {
-            this.song = song;
-        }
 
         /**
          * Appends {@code change} to the report being built.
          *
-         * @param change the change to record; its lines, when it has any, are lines of this
-         *               builder's song
+         * @param change the change to record; its lines, when it has any, are lines of the
+         *               song that the edit or the load changes
          * @effects {@code change} becomes the last entry of the report {@link #build()} returns;
          *     an entry equal to one already recorded is appended again, not merged
          */
@@ -97,7 +90,7 @@ public record ChangeReport(List<ReportedChange> changes) {
             var reported = new ArrayList<ReportedChange>(changes.size());
 
             for (var change : changes) {
-                reported.add(new ReportedChange(change.heading(), change.description(), resolve(change.where())));
+                reported.add(new ReportedChange(change.heading(), change.reason(), resolve(change.where())));
             }
 
             return new ChangeReport(reported);
@@ -108,9 +101,7 @@ public record ChangeReport(List<ReportedChange> changes) {
                 return null;
             }
 
-            var lines = song.getLines();
-
-            return new LineRange(lines.indexOf(where.first()), lines.indexOf(where.last()));
+            return new LineRange(where.first().index(), where.last().index());
         }
     }
 }

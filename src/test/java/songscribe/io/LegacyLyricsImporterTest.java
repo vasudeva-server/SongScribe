@@ -29,18 +29,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Fixtures;
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineRange;
 import songscribe.dom.LyricNotes;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
+import songscribe.dom.SongFactory;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.SongFactory.LoadBuild;
-import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -241,12 +241,12 @@ class LegacyLyricsImporterTest extends UnitTest {
 
     private static ReportedChange syllableEntry(int lineIndex) {
         return new ReportedChange(
-            ChangeHeading.LYRICS_REMOVED, Strings.get(Strings.REPORT_SYLLABLES_DETAIL),
+            ChangeHeading.LYRICS_REMOVED, ChangeReason.General.SYLLABLES_NOT_PLACED,
             new LineRange(lineIndex, lineIndex));
     }
 
     private static ReportedChange wordEntry(int lineIndex) {
         return new ReportedChange(
-            ChangeHeading.WORDS_ENDED, Strings.get(Strings.REPORT_WORDS_DETAIL), new LineRange(lineIndex, lineIndex));
+            ChangeHeading.WORDS_ENDED, ChangeReason.General.WORD_CUT, new LineRange(lineIndex, lineIndex));
     }
 }

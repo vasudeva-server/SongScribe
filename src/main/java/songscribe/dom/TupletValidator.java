@@ -73,33 +73,28 @@ public final class TupletValidator {
         LENIENT
     }
 
-    private enum Reason {
-        EMPTY_SPAN,
-        NOT_DIVISIBLE,
-        SHARE_NOT_NOTATABLE,
-        STATED_VALUE_MISMATCH,
-        NUMBER_EQUALS_NORMAL_NOTES,
-        NO_CONVENTIONAL_SPAN,
-        POWER_OF_TWO_RATIO,
-        FERMATA,
-        METRONOME_MARK,
-        BAR_OR_BREATH_MARK,
-        TOO_FEW_NOTES;
+    enum Reason implements ChangeReason {
+        EMPTY_SPAN(Strings.REPORT_REASON_EMPTY_SPAN),
+        NOT_DIVISIBLE(Strings.REPORT_REASON_NOT_DIVISIBLE),
+        SHARE_NOT_NOTATABLE(Strings.REPORT_REASON_NOT_NOTATABLE),
+        STATED_VALUE_MISMATCH(Strings.REPORT_REASON_STATED_VALUE_MISMATCH),
+        NUMBER_EQUALS_NORMAL_NOTES(Strings.REPORT_REASON_NUMBER_EQUALS_NORMAL_NOTES),
+        NO_CONVENTIONAL_SPAN(Strings.REPORT_REASON_NO_CONVENTIONAL_SPAN),
+        POWER_OF_TWO_RATIO(Strings.REPORT_REASON_POWER_OF_TWO),
+        FERMATA(Strings.REPORT_REASON_FERMATA),
+        METRONOME_MARK(Strings.REPORT_REASON_TUPLET_METRONOME_MARK),
+        BAR_OR_BREATH_MARK(Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK),
+        TOO_FEW_NOTES(Strings.REPORT_REASON_TOO_FEW_NOTES);
 
-        private String messageKey() {
-            return switch (this) {
-                case EMPTY_SPAN -> Strings.REPORT_REASON_EMPTY_SPAN;
-                case NOT_DIVISIBLE -> Strings.REPORT_REASON_NOT_DIVISIBLE;
-                case SHARE_NOT_NOTATABLE -> Strings.REPORT_REASON_NOT_NOTATABLE;
-                case STATED_VALUE_MISMATCH -> Strings.REPORT_REASON_STATED_VALUE_MISMATCH;
-                case NUMBER_EQUALS_NORMAL_NOTES -> Strings.REPORT_REASON_NUMBER_EQUALS_NORMAL_NOTES;
-                case NO_CONVENTIONAL_SPAN -> Strings.REPORT_REASON_NO_CONVENTIONAL_SPAN;
-                case POWER_OF_TWO_RATIO -> Strings.REPORT_REASON_POWER_OF_TWO;
-                case FERMATA -> Strings.REPORT_REASON_FERMATA;
-                case METRONOME_MARK -> Strings.REPORT_REASON_TUPLET_METRONOME_MARK;
-                case BAR_OR_BREATH_MARK -> Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK;
-                case TOO_FEW_NOTES -> Strings.REPORT_REASON_TOO_FEW_NOTES;
-            };
+        private final String key;
+
+        Reason(String key) {
+            this.key = key;
+        }
+
+        @Override
+        public String text() {
+            return Strings.get(key);
         }
     }
 
@@ -122,7 +117,7 @@ public final class TupletValidator {
         record Valid(TupletNormalTime ratio) implements Result {
         }
 
-        record Invalid(String reasonKey) implements Result {
+        record Invalid(Reason reason) implements Result {
         }
     }
 
@@ -457,6 +452,6 @@ public final class TupletValidator {
     }
 
     private static Result invalid(Reason reason) {
-        return new Result.Invalid(reason.messageKey());
+        return new Result.Invalid(reason);
     }
 }

@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -41,7 +40,6 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
-import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.quaver;
 
@@ -83,12 +81,12 @@ class TieRuleTest extends UnitTest {
      * @param edit        makes the edit, inside a modification bracket
      * @param endIndex    the index the tie from the first element ends on afterwards, or
      *                    {@code null} when the first element is no longer tied
-     * @param reasonKey   the {@link Strings} key of the reason the rule reports the removal under
+     * @param reason      the reason the rule reports the removal under
      *                    {@link ChangeHeading#TIES_REMOVED}, or {@code null} when the edit
      *                    reports no tie
      */
     private record EditCase(
-        String description, Consumer<Line> edit, @Nullable Integer endIndex, @Nullable String reasonKey
+        String description, Consumer<Line> edit, @Nullable Integer endIndex, @Nullable ChangeReason reason
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -103,7 +101,7 @@ class TieRuleTest extends UnitTest {
             var first = (NoteElement) line.getElement(ANCHOR);
             var expectedEnd = testCase.endIndex();
 
-            assertTieReport(reports, testCase.reasonKey(), ON_FIRST_LINE);
+            assertTieReport(reports, testCase.reason(), ON_FIRST_LINE);
 
             if (expectedEnd == null) {
                 assertThat(first.isTiedToNext()).as("the tie is removed, not only broken").isFalse();
@@ -118,29 +116,31 @@ class TieRuleTest extends UnitTest {
     }
 
     /**
-     * Asserts that the reports hold one tie removal under {@code reasonKey}, placed on
-     * {@code where}, or none when {@code reasonKey} is {@code null}.
+     * Asserts that the reports hold one tie removal under {@code reason}, placed on
+     * {@code where}, or none when {@code reason} is {@code null}.
      */
-    private static void assertTieReport(ReportRecorder reports, @Nullable String reasonKey, @Nullable LineRange where) {
+    private static void assertTieReport(
+        ReportRecorder reports, @Nullable ChangeReason reason, @Nullable LineRange where
+    ) {
         var tieEntries = reports.reports().stream()
             .flatMap(List::stream)
             .filter(change -> change.heading().equals(ChangeHeading.TIES_REMOVED))
             .toList();
 
-        if (reasonKey == null) {
+        if (reason == null) {
             assertThat(tieEntries).as("the edit reports no tie").isEmpty();
             return;
         }
 
         assertThat(tieEntries).singleElement()
-            .extracting(ReportedChange::description, ReportedChange::where)
-            .containsExactly(Strings.get(reasonKey), where);
+            .extracting(ReportedChange::reason, ReportedChange::where)
+            .containsExactly(reason, where);
     }
 
     static Stream<EditCase> editCases() {
         return Stream.of(
             new EditCase("moving one note to another pitch removes it",
-                line -> move(line, END, OTHER), null, Strings.REPORT_REASON_TIE_NOT_HELD),
+                line -> move(line, END, OTHER), null, Tie.Judgment.Reason.NOT_HELD),
             new EditCase("moving both notes to one new pitch keeps it",
                 line -> {
                     move(line, ANCHOR, OTHER);
@@ -150,10 +150,10 @@ class TieRuleTest extends UnitTest {
             new EditCase("a same-pitch note inserted between them keeps it, ending on that note",
                 line -> line.addElement(END, note(TIED)), END, null),
             new EditCase("a note at another pitch inserted between them removes it",
-                line -> line.addElement(END, note(OTHER)), null, Strings.REPORT_REASON_TIE_NOT_HELD),
+                line -> line.addElement(END, note(OTHER)), null, Tie.Judgment.Reason.NOT_HELD),
             new EditCase("replacing the end with a rest removes it, with no note following",
                 line -> line.setElement(END, crotchetRest()),
-                null, Strings.REPORT_REASON_TIE_NO_FOLLOWING_NOTE)
+                null, Tie.Judgment.Reason.NO_FOLLOWING_NOTE)
         );
     }
 
@@ -177,10 +177,10 @@ class TieRuleTest extends UnitTest {
             assertThat(line.spanRegistry().findBeamAt(END)).as("no beam holds both tied notes").isNull();
             assertThat(reports.reports()).singleElement().satisfies(entries ->
                 assertThat(entries)
-                    .extracting(ReportedChange::heading, ReportedChange::description)
+                    .extracting(ReportedChange::heading, ReportedChange::reason)
                     .containsExactly(tuple(
                         ChangeHeading.BEAMS_REMOVED,
-                        Strings.get(Strings.REPORT_REASON_BEAM_TIED_NOTES))));
+                        ChangeReason.General.BEAM_TIED_NOTES)));
         });
     }
 
@@ -192,10 +192,10 @@ class TieRuleTest extends UnitTest {
      * @param lines       the song's lines in compact notation; the first line ends in {@code ~}, so
      *                    its last note is tied to the second line's first
      * @param edit        makes the edit, inside a modification bracket
-     * @param reasonKey   the {@link Strings} key of the reason the rule reports the removal under
+     * @param reason      the reason the rule reports the removal under
      *                    {@link ChangeHeading#TIES_REMOVED}
      */
-    private record CrossLineCase(String description, String[] lines, Consumer<Song> edit, String reasonKey) {}
+    private record CrossLineCase(String description, String[] lines, Consumer<Song> edit, ChangeReason reason) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("crossLineCases")
@@ -212,7 +212,7 @@ class TieRuleTest extends UnitTest {
             song.withModification(() -> testCase.edit().accept(song));
 
             assertThat(anchor.isTiedToNext()).isFalse();
-            assertTieReport(reports, testCase.reasonKey(), ACROSS_THE_LINE_BREAK);
+            assertTieReport(reports, testCase.reason(), ACROSS_THE_LINE_BREAK);
         });
     }
 
@@ -220,7 +220,7 @@ class TieRuleTest extends UnitTest {
         return Stream.of(
             new CrossLineCase("moving the next line's first note to another pitch removes it",
                 new String[] {TIED + " ~", TIED + " " + OTHER},
-                song -> move(song.getLine(SECOND_LINE), ANCHOR, OTHER), Strings.REPORT_REASON_TIE_NOT_HELD),
+                song -> move(song.getLine(SECOND_LINE), ANCHOR, OTHER), Tie.Judgment.Reason.NOT_HELD),
             new CrossLineCase("inserting a line after it, whose first note is at another pitch, removes it",
                 new String[] {TIED + " ~", "" + TIED},
                 song -> {
@@ -228,7 +228,7 @@ class TieRuleTest extends UnitTest {
                     song.withoutMutationTracking(() -> inserted.addElement(note(OTHER)));
                     song.addLine(SECOND_LINE, inserted);
                 },
-                Strings.REPORT_REASON_TIE_NOT_HELD)
+                Tie.Judgment.Reason.NOT_HELD)
         );
     }
 }

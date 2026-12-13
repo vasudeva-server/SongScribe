@@ -150,26 +150,28 @@ public final class Tie {
         record Broken(Reason reason, ChangeLines where) implements Judgment {
 
             RecordedChange entry() {
-                return new RecordedChange(ChangeHeading.TIES_REMOVED, Strings.get(reason.key), where);
+                return RecordedChange.tieRemoved(reason, where);
             }
         }
 
         /** Why a tie does not stay. */
-        enum Reason {
+        enum Reason implements ChangeReason {
 
             /** No note a tie can end on follows the anchor. */
             NO_FOLLOWING_NOTE(Strings.REPORT_REASON_TIE_NO_FOLLOWING_NOTE),
 
             /** The two notes no longer sit at one staff position sounding one alteration. */
-            NOT_HELD(Strings.REPORT_REASON_TIE_NOT_HELD),
-
-            /** A file ties an element that cannot carry a tie. */
-            DAMAGED_ANCHOR(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT);
+            NOT_HELD(Strings.REPORT_REASON_TIE_NOT_HELD);
 
             private final String key;
 
             Reason(String key) {
                 this.key = key;
+            }
+
+            @Override
+            public String text() {
+                return Strings.get(key);
             }
         }
     }

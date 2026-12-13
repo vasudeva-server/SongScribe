@@ -30,7 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.TupletValidator.Result;
@@ -125,28 +124,28 @@ class TupletValidatorTest extends UnitTest {
                 () -> quaversFor(TupletGrade.TRIPLET), TupletGrade.TRIPLET, valid(TRIPLET_OF_QUAVERS)),
             derivedUnderBoth("a span of grace notes holds no time",
                 () -> List.of(graceQuaver(), graceQuaver()), TupletGrade.TRIPLET,
-                invalid(Strings.REPORT_REASON_EMPTY_SPAN)),
+                invalid(TupletValidator.Reason.EMPTY_SPAN)),
             derivedUnderBoth("three quavers do not divide into seven equal parts",
                 () -> quaversFor(TupletGrade.TRIPLET), TupletGrade.SEPTUPLET,
-                invalid(Strings.REPORT_REASON_NOT_DIVISIBLE)),
+                invalid(TupletValidator.Reason.NOT_DIVISIBLE)),
             derivedUnderBoth("four quavers do not divide into five equal parts",
                 () -> quaversFor(TupletGrade.QUADRUPLET), TupletGrade.QUINTUPLET,
-                invalid(Strings.REPORT_REASON_NOT_DIVISIBLE)),
+                invalid(TupletValidator.Reason.NOT_DIVISIBLE)),
             derivedUnderBoth("two crotchets divide into three parts that no note value writes",
                 () -> List.of(crotchet(), crotchet()), TupletGrade.TRIPLET,
-                invalid(Strings.REPORT_REASON_NOT_NOTATABLE)),
+                invalid(TupletValidator.Reason.SHARE_NOT_NOTATABLE)),
             derivedUnderBoth("four quavers divide into six parts that no note value writes",
                 () -> quaversFor(TupletGrade.QUADRUPLET), TupletGrade.SEXTUPLET,
-                invalid(Strings.REPORT_REASON_NOT_NOTATABLE)),
+                invalid(TupletValidator.Reason.SHARE_NOT_NOTATABLE)),
             derivedUnderBoth("three quavers under a dotted beat have no conventional span",
                 () -> dottedBeatQuavers(TupletGrade.TRIPLET), TupletGrade.TRIPLET,
-                invalid(Strings.REPORT_REASON_NO_CONVENTIONAL_SPAN)),
+                invalid(TupletValidator.Reason.NO_CONVENTIONAL_SPAN)),
             derivedUnderBoth("two quavers under a dotted beat are a duplet of 2:3",
                 () -> dottedBeatQuavers(TupletGrade.DUPLET), TupletGrade.DUPLET,
                 valid(ratioOf(DUPLET_NORMAL_NOTES, NoteValue.EIGHTH))),
             derivedUnderBoth("four quavers under a 4 are a power of two",
                 () -> quaversFor(TupletGrade.QUADRUPLET), TupletGrade.QUADRUPLET,
-                invalid(Strings.REPORT_REASON_POWER_OF_TWO)),
+                invalid(TupletValidator.Reason.POWER_OF_TWO_RATIO)),
             derivedUnderBoth("five sixteenths under a 5 give 5:4",
                 () -> notesFor(TupletGrade.QUINTUPLET, StaffElementFactory::semiquaver), TupletGrade.QUINTUPLET,
                 valid(ratioOf(FOUR_NORMAL_NOTES, NoteValue.SIXTEENTH))),
@@ -158,16 +157,16 @@ class TupletValidatorTest extends UnitTest {
                 valid(ratioOf(FOUR_NORMAL_NOTES, NoteValue.THIRTY_SECOND))),
             derivedUnderBoth("a fermata inside the span",
                 TupletValidatorTest::fermataQuavers, TupletGrade.TRIPLET,
-                invalid(Strings.REPORT_REASON_FERMATA)),
+                invalid(TupletValidator.Reason.FERMATA)),
             derivedUnderBoth("one note and two rests hold too few notes",
                 () -> List.of(crotchet(), crotchetRest(), crotchetRest()),
-                TupletGrade.TRIPLET, invalid(Strings.REPORT_REASON_TOO_FEW_NOTES)),
+                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.TOO_FEW_NOTES)),
             derivedUnderBoth("three rests hold too few notes",
                 () -> List.of(crotchetRest(), crotchetRest(), crotchetRest()),
-                TupletGrade.TRIPLET, invalid(Strings.REPORT_REASON_TOO_FEW_NOTES)),
+                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.TOO_FEW_NOTES)),
             derivedUnderBoth("a note, a grace note and a rest hold too few notes",
                 () -> List.of(crotchet(), graceQuaver(), minimRest()),
-                TupletGrade.TRIPLET, invalid(Strings.REPORT_REASON_TOO_FEW_NOTES)),
+                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.TOO_FEW_NOTES)),
 
             markAfterFirstNote("a tempo change to a new beat", TupletValidatorTest::newBeat),
             markAfterFirstNote("a tempo change that keeps the beat", TupletValidatorTest::sameBeat),
@@ -176,17 +175,17 @@ class TupletValidatorTest extends UnitTest {
                 () -> markedQuavers(0, sameBeat()), TupletGrade.TRIPLET, valid(TRIPLET_OF_QUAVERS)),
             stated("a stated ratio over a tempo change on the last note, strict",
                 () -> markedQuavers(LAST_INDEX, newBeat()), Strictness.STRICT,
-                invalid(Strings.REPORT_REASON_TUPLET_METRONOME_MARK)),
+                invalid(TupletValidator.Reason.METRONOME_MARK)),
             stated("a stated ratio over a tempo change on the last note, lenient",
                 () -> markedQuavers(LAST_INDEX, newBeat()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS)),
             derived("a barline inside the span divides it",
                 () -> withInside(singleBarline()), Strictness.STRICT,
-                invalid(Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK)),
+                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
             derived("a barline inside the span divides nothing",
                 () -> withInside(singleBarline()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS)),
             derived("a breath mark inside the span divides it",
                 () -> withInside(breathMark()), Strictness.STRICT,
-                invalid(Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK)),
+                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
             derived("a breath mark inside the span divides nothing",
                 () -> withInside(breathMark()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS)),
             derived("a barline that ends the span breaks nothing",
@@ -195,26 +194,26 @@ class TupletValidatorTest extends UnitTest {
             statedUnderBoth("a stated number equal to the grade re-times nothing",
                 () -> quaversFor(TupletGrade.TRIPLET), TupletGrade.TRIPLET,
                 ratioOf(TupletGrade.TRIPLET.number(), NoteValue.QUARTER),
-                invalid(Strings.REPORT_REASON_NUMBER_EQUALS_NORMAL_NOTES)),
+                invalid(TupletValidator.Reason.NUMBER_EQUALS_NORMAL_NOTES)),
             statedUnderBoth("a stated value that is not the span's own share",
                 () -> quaversFor(TupletGrade.TRIPLET), TupletGrade.TRIPLET,
                 ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER),
-                invalid(Strings.REPORT_REASON_STATED_VALUE_MISMATCH)),
+                invalid(TupletValidator.Reason.STATED_VALUE_MISMATCH)),
             statedUnderBoth("a stated ratio a dotted beat would not derive is echoed",
                 () -> dottedBeatQuavers(TupletGrade.TRIPLET), TupletGrade.TRIPLET, TRIPLET_OF_QUAVERS,
                 valid(TRIPLET_OF_QUAVERS)),
             statedUnderBoth("a stated ratio over a fermata",
                 TupletValidatorTest::fermataQuavers, TupletGrade.TRIPLET, TRIPLET_OF_QUAVERS,
-                invalid(Strings.REPORT_REASON_FERMATA)),
+                invalid(TupletValidator.Reason.FERMATA)),
             statedUnderBoth("a stated ratio over a span of grace notes, which holds no time",
                 () -> List.of(graceQuaver(), graceQuaver()), TupletGrade.TRIPLET, TRIPLET_OF_QUAVERS,
-                invalid(Strings.REPORT_REASON_EMPTY_SPAN)),
+                invalid(TupletValidator.Reason.EMPTY_SPAN)),
             statedUnderBoth("a stated ratio over a span that does not divide by the grade",
                 () -> quaversFor(TupletGrade.TRIPLET), TupletGrade.SEPTUPLET, TRIPLET_OF_QUAVERS,
-                invalid(Strings.REPORT_REASON_NOT_DIVISIBLE)),
+                invalid(TupletValidator.Reason.NOT_DIVISIBLE)),
             stated("a stated ratio over a barline inside the span, strict",
                 () -> withInside(singleBarline()), Strictness.STRICT,
-                invalid(Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK)),
+                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
             stated("a stated ratio over a barline inside the span, lenient",
                 () -> withInside(singleBarline()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS))
         ).flatMap(cases -> cases);
@@ -224,8 +223,8 @@ class TupletValidatorTest extends UnitTest {
         return new Result.Valid(ratio);
     }
 
-    private static Result invalid(String reasonKey) {
-        return new Result.Invalid(reasonKey);
+    private static Result invalid(TupletValidator.Reason reason) {
+        return new Result.Invalid(reason);
     }
 
     /** A derived case for each strictness, all with the same verdict. */
@@ -302,7 +301,7 @@ class TupletValidatorTest extends UnitTest {
         return Stream.of(MIDDLE_INDEX, LAST_INDEX).flatMap(index -> Stream.concat(
             derived(description + " at index " + index,
                 () -> markedQuavers(index, mark.get()), Strictness.STRICT,
-                invalid(Strings.REPORT_REASON_TUPLET_METRONOME_MARK)),
+                invalid(TupletValidator.Reason.METRONOME_MARK)),
             derived(description + " at index " + index,
                 () -> markedQuavers(index, mark.get()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS))));
     }

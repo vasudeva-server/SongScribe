@@ -21,7 +21,6 @@ package songscribe.dom;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.TempoMap.PlacedMark;
 import songscribe.message.mutation.ElementField;
 
@@ -65,7 +64,7 @@ final class MetronomeMarks {
         var tempoMap = TempoMap.of(song);
 
         for (var redundant : tempoMap.redundantMarks()) {
-            remove(song, redundant, redundancyReasonKey(redundant.mark()));
+            remove(song, redundant, redundancyReason(redundant.mark()));
         }
 
         return tempoMap.firstOutOfRange();
@@ -82,14 +81,14 @@ final class MetronomeMarks {
         var mark = song.elementAt(location).findAttachment(AttachmentKind.METRONOME);
 
         if (mark != null) {
-            remove(song, new PlacedMark(location, mark), Strings.REPORT_REASON_MARK_FIRST_ELEMENT);
+            remove(song, new PlacedMark(location, mark), ChangeReason.General.MARK_FIRST_ELEMENT);
         }
     }
 
-    private static String redundancyReasonKey(MetronomeAttachment mark) {
+    private static ChangeReason redundancyReason(MetronomeAttachment mark) {
         return switch (mark) {
-            case TempoChangeAttachment _ -> Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT;
-            case BeatChangeAttachment _ -> Strings.REPORT_REASON_BEAT_CHANGE_REDUNDANT;
+            case TempoChangeAttachment _ -> ChangeReason.General.TEMPO_CHANGE_REDUNDANT;
+            case BeatChangeAttachment _ -> ChangeReason.General.BEAT_CHANGE_REDUNDANT;
         };
     }
 
@@ -105,11 +104,11 @@ final class MetronomeMarks {
             () -> element.removeAttachment(AttachmentKind.METRONOME));
     }
 
-    private static void remove(Song song, PlacedMark placed, String reasonKey) {
+    private static void remove(Song song, PlacedMark placed, ChangeReason reason) {
         var location = placed.location();
         var line = song.getLine(location.lineIndex());
 
         removeUnreported(line, location.elementIndex());
-        song.report(RecordedChange.attachmentRemoved(line, placed.mark(), reasonKey));
+        song.report(RecordedChange.attachmentRemoved(line, placed.mark(), reason));
     }
 }

@@ -24,7 +24,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeError;
 
@@ -51,7 +50,7 @@ import songscribe.error.RuntimeError;
  * @invariant exactly one bar stands strictly inside the range: the split, where the two
  *            brackets part, and it is a {@link ElementType#REPEAT_RIGHT}; a
  *            {@link ElementType#REPEAT_LEFT_RIGHT} there is refused with
- *            {@link Strings#REPORT_REASON_ENDING_SPLIT_NOT_RIGHT_REPEAT}
+ *            {@link ChangeReason.General#ENDING_SPLIT_NOT_RIGHT_REPEAT}
  * @invariant the end is a note, a rest, a {@link ElementType#SINGLE_BARLINE}, a
  *            {@link ElementType#DOUBLE_BARLINE}, a {@link ElementType#FINAL_DOUBLE_BARLINE} or a
  *            {@link ElementType#REPEAT_LEFT}
@@ -96,9 +95,9 @@ public final class Ending extends Span<StaffElement> {
      *     nothing; or
      *     {@link Spanning.Refused} with {@link Spanning.Cause#RANGE} and the reason
      *     {@link #illFormedReason} answers when the range is ill formed; with
-     *     {@link Spanning.Cause#OTHER_SPAN} and {@link Strings#REPORT_REASON_ENDING_NOT_VALID}
+     *     {@link Spanning.Cause#OTHER_SPAN} and {@link ChangeReason.General#ENDING_NOT_VALID}
      *     when it overlaps an ending already on {@code line}; or with {@link Spanning.Cause#RANGE}
-     *     and {@link Strings#REPORT_REASON_ENDING_NO_OPEN_SECTION} when its split closes no
+     *     and {@link ChangeReason.General#ENDING_NO_OPEN_SECTION} when its split closes no
      *     open repeat section. Every refusal carries {@link ChangeHeading#ENDINGS_REMOVED}
      *     as its heading.
      * @throws IllegalStateException if the range is well formed and overlaps no ending, and
@@ -124,20 +123,20 @@ public final class Ending extends Span<StaffElement> {
         }
 
         if (line.spanRegistry().hasSpan(Ending.class, Span.overlapping(range))) {
-            return refused(Strings.REPORT_REASON_ENDING_NOT_VALID, Spanning.Cause.OTHER_SPAN);
+            return refused(ChangeReason.General.ENDING_NOT_VALID, Spanning.Cause.OTHER_SPAN);
         }
 
         var splitIndex = requireSplitIndex(elements, range);
 
         if (!closesOpenSection(sections, line, splitIndex)) {
-            return refused(Strings.REPORT_REASON_ENDING_NO_OPEN_SECTION, Spanning.Cause.RANGE);
+            return refused(ChangeReason.General.ENDING_NO_OPEN_SECTION, Spanning.Cause.RANGE);
         }
 
         return new Spanning.Spanned<>(new Ending(elements.get(range.begin()), elements.get(range.end())), List.of());
     }
 
-    private static Spanning<Ending> refused(String reasonKey, Spanning.Cause cause) {
-        return new Spanning.Refused<>(reasonKey, cause, REPORT_HEADING);
+    private static Spanning<Ending> refused(ChangeReason reason, Spanning.Cause cause) {
+        return new Spanning.Refused<>(reason, cause, REPORT_HEADING);
     }
 
     /**
@@ -154,29 +153,29 @@ public final class Ending extends Span<StaffElement> {
      *
      * @return {@code null} when the ending is well formed
      */
-    private static @Nullable String illFormedReason(List<StaffElement> elements, ElementRange span) {
+    private static @Nullable ChangeReason illFormedReason(List<StaffElement> elements, ElementRange span) {
         var anchorIndex = span.begin();
         var endIndex = span.end();
         var anchorType = elements.get(anchorIndex).getType();
 
         if (!isAnchorType(anchorType) || !hasOpeningPredecessor(elements, anchorIndex)) {
-            return Strings.REPORT_REASON_ENDING_NOT_VALID;
+            return ChangeReason.General.ENDING_NOT_VALID;
         }
 
         var splitIndex = splitIndexOf(elements, span);
 
         if (splitIndex == null) {
-            return Strings.REPORT_REASON_ENDING_NOT_VALID;
+            return ChangeReason.General.ENDING_NOT_VALID;
         }
 
         if (elements.get(splitIndex).getType() != ElementType.REPEAT_RIGHT) {
-            return Strings.REPORT_REASON_ENDING_SPLIT_NOT_RIGHT_REPEAT;
+            return ChangeReason.General.ENDING_SPLIT_NOT_RIGHT_REPEAT;
         }
 
         var endType = elements.get(endIndex).getType();
 
         if (!isValidEnd(endType)) {
-            return Strings.REPORT_REASON_ENDING_NOT_VALID;
+            return ChangeReason.General.ENDING_NOT_VALID;
         }
 
         var first = firstBracketOf(elements, span, splitIndex);
@@ -185,11 +184,11 @@ public final class Ending extends Span<StaffElement> {
             && isWellFormedBracket(elements, first) && isWellFormedBracket(elements, second);
 
         if (!bracketsWellFormed) {
-            return Strings.REPORT_REASON_ENDING_NOT_VALID;
+            return ChangeReason.General.ENDING_NOT_VALID;
         }
 
         return barFollowsEndBar(elements, endIndex)
-            ? Strings.REPORT_REASON_ENDING_BAR_AFTER_END
+            ? ChangeReason.General.ENDING_BAR_AFTER_END
             : null;
     }
 
@@ -425,9 +424,9 @@ public final class Ending extends Span<StaffElement> {
      */
     @Override
     public SpanOutcome outcomeFor(ElementChange change) {
-        var reasonKey = illFormedReasonAfter(change);
+        var reason = illFormedReasonAfter(change);
 
-        return reasonKey == null ? SpanOutcome.Keep.INSTANCE : new SpanOutcome.Remove(reasonKey);
+        return reason == null ? SpanOutcome.Keep.INSTANCE : new SpanOutcome.Remove(reason);
     }
 
     @Override
@@ -438,12 +437,12 @@ public final class Ending extends Span<StaffElement> {
     /**
      * @return {@code null} when the ending is well formed in the projection
      */
-    private @Nullable String illFormedReasonAfter(ElementChange change) {
+    private @Nullable ChangeReason illFormedReasonAfter(ElementChange change) {
         var anchorIndex = change.projectedEndpointIndexOf(getAnchorElement());
         var endIndex = change.projectedEndpointIndexOf(getEndElement());
 
         if (anchorIndex == null || endIndex == null) {
-            return Strings.REPORT_REASON_ENDPOINT_DELETED;
+            return ChangeReason.General.ENDPOINT_DELETED;
         }
 
         return illFormedReason(change.projectedElements(), new ElementRange(anchorIndex, endIndex));

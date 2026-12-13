@@ -25,7 +25,6 @@ import java.math.RoundingMode;
 import java.util.Collections;
 import java.util.List;
 
-import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.ElementField;
 
@@ -108,8 +107,8 @@ public final class Tuplet extends Span<StaffElement> {
                 yield new Spanning.Spanned<>(tuplet, List.of());
             }
 
-            case TupletValidator.Result.Invalid(var reasonKey) ->
-                new Spanning.Refused<>(reasonKey, Spanning.Cause.RANGE, REPORT_HEADING);
+            case TupletValidator.Result.Invalid(var reason) ->
+                new Spanning.Refused<>(reason, Spanning.Cause.RANGE, REPORT_HEADING);
         };
     }
 
@@ -167,8 +166,8 @@ public final class Tuplet extends Span<StaffElement> {
      *
      * @param change the pending change, not yet applied to {@code change.line()}
      * @return a {@link SpanOutcome.Remove} whose reason is
-     *     {@link Strings#REPORT_REASON_FERMATA} for a fermata written inside the group,
-     *     or {@link Strings#REPORT_REASON_TUPLET_INTERIOR_CHANGED} when {@code change}
+     *     {@link TupletValidator.Reason#FERMATA} for a fermata written inside the group,
+     *     or {@link ChangeReason.General#TUPLET_INTERIOR_CHANGED} when {@code change}
      *     otherwise invalidates it; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
@@ -204,14 +203,14 @@ public final class Tuplet extends Span<StaffElement> {
         var fields = modification.fields();
 
         if (fields.contains(ElementField.FERMATA)) {
-            return new SpanOutcome.Remove(Strings.REPORT_REASON_FERMATA);
+            return new SpanOutcome.Remove(TupletValidator.Reason.FERMATA);
         }
 
         return interiorChangedWhen(!Collections.disjoint(fields, ElementField.DURATION_AFFECTING));
     }
 
     private static SpanOutcome interiorChangedWhen(boolean invalidated) {
-        return outcomeWhen(invalidated, Strings.REPORT_REASON_TUPLET_INTERIOR_CHANGED);
+        return outcomeWhen(invalidated, ChangeReason.General.TUPLET_INTERIOR_CHANGED);
     }
 
     @Override

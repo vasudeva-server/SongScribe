@@ -27,7 +27,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -71,9 +70,9 @@ class HairpinLoadPassTest extends UnitTest {
      *
      * @param description the case, as the test's display name
      * @param notation    the song's one line, in compact notation
-     * @param refusalKey  the reason reported for the dropped hairpin
+     * @param refusal  the reason reported for the dropped hairpin
      */
-    private record DroppedCase(String description, String notation, String refusalKey) {}
+    private record DroppedCase(String description, String notation, ChangeReason refusal) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("addedCases")
@@ -104,14 +103,14 @@ class HairpinLoadPassTest extends UnitTest {
         assertThat(loaded.song().getLine(LINE).spanRegistry().findSpans(Hairpin.class)).isEmpty();
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.HAIRPINS_REMOVED,
-            Strings.get(testCase.refusalKey()),
+            testCase.refusal(),
             new LineRange(LINE, LINE)));
     }
 
     static Stream<DroppedCase> droppedCases() {
         return Stream.of(
             new DroppedCase("a hairpin that ends on a rest is dropped",
-                PITCH + " " + PITCH + " R", Strings.REPORT_REASON_HAIRPIN_ENDPOINT_UNUSABLE)
+                PITCH + " " + PITCH + " R", ChangeReason.General.HAIRPIN_ENDPOINT_UNUSABLE)
         );
     }
 
@@ -130,7 +129,7 @@ class HairpinLoadPassTest extends UnitTest {
         });
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.HAIRPINS_REMOVED,
-            Strings.get(Strings.REPORT_REASON_HAIRPIN_OPPOSITE_OVERLAP),
+            ChangeReason.General.HAIRPIN_OPPOSITE_OVERLAP,
             new LineRange(LINE, LINE)));
     }
 

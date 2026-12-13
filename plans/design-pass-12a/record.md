@@ -26,7 +26,7 @@ Tests of other rows that also test members of the target:
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | `.idea/inspectionProfiles/Project_Default.xml` is changed and is not the pass's work: keep it out of every commit. |
-| 3 Unrepresentable states and placement | 🔄 | 📝 | — | The advisor check of `findings-3.md` is in progress. Checked: none. Left: item 9, and the `@Nullable`s that stay. Each item that is left was corrected after an answer of the advisor, and the advisor did not see the corrected text. |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -65,6 +65,9 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
+
+- **→ Step 4.** `ChangeReport.Builder.build` now throws for a line that is not in its song, because it asks `Line.index()`. The class invariant of the builder states the obligation, and no clause states the consequence.
+- **→ Step 5.** `TupletLoadPassTest` and `SongLoadTest` compare a `ChangeReason.RatioDerived` and not its text, so no unit test reads the order of its two numbers in `report.updated.detail`. The text tests of the date reasons stay in `MusicXmlDateReadTest`, `LegacyMusicDateTest` and `PersonDateCase`.
 
 ## Domain promises decided
 

@@ -29,7 +29,6 @@ import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
@@ -137,7 +136,7 @@ public final class LineSpans {
     private record SpanAt<S extends Span<?>>(S span, ElementRange range) {
     }
 
-    private record Removal(Span<?> span, String reasonKey) {
+    private record Removal(Span<?> span, ChangeReason reason) {
     }
 
     /**
@@ -176,7 +175,7 @@ public final class LineSpans {
 
             switch (span.outcomeFor(change)) {
                 case SpanOutcome.Keep _ -> { }
-                case SpanOutcome.Remove remove -> removed.add(new Removal(span, remove.reasonKey()));
+                case SpanOutcome.Remove remove -> removed.add(new Removal(span, remove.reason()));
                 case SpanOutcome.Reshape reshape -> collectReshape(reshapedByKind, reshape);
             }
         }
@@ -208,7 +207,7 @@ public final class LineSpans {
         var decision = decide(change);
 
         decision.deleted().forEach(span -> span.removeFrom());
-        decision.removed().forEach(removal -> removal.span().removeReported(removal.reasonKey()));
+        decision.removed().forEach(removal -> removal.span().removeReported(removal.reason()));
 
         var reshapedByKind = decision.reshapedByKind();
 
@@ -439,7 +438,7 @@ public final class LineSpans {
 
         sameKindSpans(span).stream()
             .filter(existing -> overlapsSpan.test(existing.range()))
-            .forEach(existing -> existing.removeReported(Strings.REPORT_REASON_REPLACED));
+            .forEach(existing -> existing.removeReported(ChangeReason.General.REPLACED));
     }
 
     public void removeOverlapping(Class<? extends Span<?>> type, ElementRange range) {

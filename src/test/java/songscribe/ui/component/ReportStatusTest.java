@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Script;
@@ -45,7 +46,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 class ReportStatusTest extends UnitTest {
 
     private static final ChangeReport ONE_CHANGE = new ChangeReport(
-        List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, "", null)));
+        List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, ChangeReason.General.BEAM_TIED_NOTES, null)));
 
     private static final SongFactory.LineBuilder NO_NOTES = line -> { };
 

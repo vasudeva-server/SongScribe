@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
@@ -97,21 +96,21 @@ class MetronomeMarksTest extends UnitTest {
     /**
      * @param location  where the removed mark stands after the edit
      * @param heading   the heading its removal is reported under
-     * @param reasonKey the {@link Strings} key of the reason the removal gives
+     * @param reason the reason the removal gives
      */
-    private record Removal(ElementLocation location, ChangeHeading heading, String reasonKey) {
+    private record Removal(ElementLocation location, ChangeHeading heading, ChangeReason reason) {
 
         ReportedChange report() {
             var line = location.lineIndex();
 
-            return new ReportedChange(heading, Strings.get(reasonKey), new LineRange(line, line));
+            return new ReportedChange(heading, reason, new LineRange(line, line));
         }
     }
 
     private static Removal redundantTempoChange(int lineIndex, int elementIndex) {
         return new Removal(
             new ElementLocation(lineIndex, elementIndex), ChangeHeading.TEMPO_CHANGES_REMOVED,
-            Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT);
+            ChangeReason.General.TEMPO_CHANGE_REDUNDANT);
     }
 
     /** The state of a song that an undo must restore. */
@@ -170,7 +169,7 @@ class MetronomeMarksTest extends UnitTest {
                     beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)))),
                 song -> removeMark(song, new ElementLocation(FIRST_LINE, 1)),
                 List.of(new Removal(new ElementLocation(FIRST_LINE, 2), ChangeHeading.BEAT_CHANGES_REMOVED,
-                    Strings.REPORT_REASON_BEAT_CHANGE_REDUNDANT))),
+                    ChangeReason.General.BEAT_CHANGE_REDUNDANT))),
 
             new RedundantEditCase("deleting a note that holds a tempo change",
                 () -> songOf(SONG_TEMPO, lines(marks(
@@ -253,7 +252,7 @@ class MetronomeMarksTest extends UnitTest {
             assertThat(reports.reports().stream().flatMap(List::stream).toList())
                 .contains(new ReportedChange(
                     ChangeHeading.TEMPO_CHANGES_REMOVED,
-                    Strings.get(Strings.REPORT_REASON_MARK_FIRST_ELEMENT),
+                    ChangeReason.General.MARK_FIRST_ELEMENT,
                     new LineRange(FIRST_LINE, FIRST_LINE)));
         });
     }

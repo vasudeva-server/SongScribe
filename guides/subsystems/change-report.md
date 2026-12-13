@@ -10,6 +10,8 @@ Read `ChangeReport` first.
 - `ChangeLines`
 - `ReportedChange`
 - `ChangeHeading`
+- `ChangeReason`
+- `MarkDamage`
 - `LineRange`
 - `ModificationRule`
 - `MetronomeMarks`

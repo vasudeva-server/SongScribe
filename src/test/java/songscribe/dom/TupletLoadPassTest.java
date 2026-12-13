@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -81,9 +80,9 @@ class TupletLoadPassTest extends UnitTest {
      *
      * @param description the case, as the test's display name
      * @param statedRatio the ratio the file states
-     * @param reasonKey   the {@code Strings} key of the validator's reason, which the pass reports
+     * @param reason      the validator's reason, which the pass reports
      */
-    private record DroppedCase(String description, TupletNormalTime statedRatio, String reasonKey) {}
+    private record DroppedCase(String description, TupletNormalTime statedRatio, ChangeReason reason) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("addedCases")
@@ -109,7 +108,7 @@ class TupletLoadPassTest extends UnitTest {
             new AddedCase("an absent ratio is derived from the beat and reported as updated", null,
                 List.of(new ReportedChange(
                     ChangeHeading.TUPLETS_UPDATED,
-                    Strings.get(Strings.REPORT_UPDATED_DETAIL, TRIPLET_GRADE, TRIPLET_NORMAL_NOTES),
+                    new ChangeReason.RatioDerived(TupletGrade.TRIPLET, TWO_CROTCHETS),
                     lineRange())))
         );
     }
@@ -123,7 +122,7 @@ class TupletLoadPassTest extends UnitTest {
 
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.TUPLETS_REMOVED,
-            Strings.get(testCase.reasonKey()),
+            testCase.reason(),
             lineRange()));
         assertThat(line.spanRegistry().findSpans(Tuplet.class)).isEmpty();
     }
@@ -131,7 +130,7 @@ class TupletLoadPassTest extends UnitTest {
     static Stream<DroppedCase> droppedCases() {
         return Stream.of(
             new DroppedCase("a stated ratio the validator rejects is dropped with the validator's reason",
-                SAME_COUNT, Strings.REPORT_REASON_NUMBER_EQUALS_NORMAL_NOTES)
+                SAME_COUNT, TupletValidator.Reason.NUMBER_EQUALS_NORMAL_NOTES)
         );
     }
 

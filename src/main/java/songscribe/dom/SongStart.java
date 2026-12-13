@@ -21,8 +21,6 @@ package songscribe.dom;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
-
 /**
  * The rule that no barline stands first in the song.
  *
@@ -136,13 +134,13 @@ public final class SongStart {
      * are.
      */
     public static RecordedChange removedEntry(Line line, @Nullable Key movedKey) {
-        var reasonKey = movedKey == null
-            ? Strings.REPORT_REASON_LEADING_BAR
-            : Strings.REPORT_REASON_LEADING_BAR_KEY;
+        var reason = movedKey == null
+            ? ChangeReason.General.LEADING_BAR
+            : ChangeReason.General.LEADING_BAR_KEY;
 
         return new RecordedChange(
             ChangeHeading.LEADING_BARS_REMOVED,
-            Strings.get(reasonKey),
+            reason,
             ChangeLines.on(line));
     }
 }

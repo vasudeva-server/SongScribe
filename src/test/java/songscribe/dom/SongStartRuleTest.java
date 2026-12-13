@@ -24,7 +24,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
@@ -66,7 +65,7 @@ class SongStartRuleTest extends UnitTest {
                 assertThat(line.getKey()).isEqualTo(Key.TWO_SHARPS);
                 assertThat(reports.reports()).singleElement().isEqualTo(List.of(new ReportedChange(
                     ChangeHeading.LEADING_BARS_REMOVED,
-                    Strings.get(Strings.REPORT_REASON_LEADING_BAR_KEY),
+                    ChangeReason.General.LEADING_BAR_KEY,
                     new LineRange(FIRST_LINE, FIRST_LINE))));
             });
 

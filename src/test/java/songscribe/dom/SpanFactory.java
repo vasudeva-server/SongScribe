@@ -82,7 +82,7 @@ public final class SpanFactory {
         return switch (Tuplet.spanningStated(site, grade, ratio, TupletValidator.Strictness.LENIENT)) {
             case Spanning.Spanned<Tuplet> spanned -> spanned.span();
             case Spanning.Refused<Tuplet> refused ->
-                throw new AssertionError("no " + grade + " over " + range + ": " + refused.reasonKey());
+                throw new AssertionError("no " + grade + " over " + range + ": " + refused.reason());
         };
     }
 
@@ -114,7 +114,7 @@ public final class SpanFactory {
         return switch (Trill.spanning(line, range)) {
             case Spanning.Spanned<Trill> spanned -> spanned.span();
             case Spanning.Refused<Trill> refused ->
-                throw new AssertionError("no trill over " + range + ": " + refused.reasonKey());
+                throw new AssertionError("no trill over " + range + ": " + refused.reason());
         };
     }
 
@@ -130,7 +130,7 @@ public final class SpanFactory {
         return switch (Beam.spanning(line, range)) {
             case Spanning.Spanned<Beam> spanned -> spanned.span();
             case Spanning.Refused<Beam> refused ->
-                throw new AssertionError("no beam over " + range + ": " + refused.reasonKey());
+                throw new AssertionError("no beam over " + range + ": " + refused.reason());
         };
     }
 
@@ -182,7 +182,7 @@ public final class SpanFactory {
         return switch (Ending.spanning(line, range)) {
             case Spanning.Spanned<Ending> spanned -> spanned.span();
             case Spanning.Refused<Ending> refused ->
-                throw new AssertionError("no ending over " + range + ": " + refused.reasonKey());
+                throw new AssertionError("no ending over " + range + ": " + refused.reason());
         };
     }
 
@@ -201,7 +201,7 @@ public final class SpanFactory {
         return switch (Hairpin.spanning(line, kind, range)) {
             case Spanning.Spanned<Hairpin> spanned -> spanned.span();
             case Spanning.Refused<Hairpin> refused ->
-                throw new AssertionError("no " + kind + " over " + range + ": " + refused.reasonKey());
+                throw new AssertionError("no " + kind + " over " + range + ": " + refused.reason());
         };
     }
 }

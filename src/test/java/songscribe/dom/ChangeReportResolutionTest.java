@@ -23,7 +23,6 @@ package songscribe.dom;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,7 +43,7 @@ class ChangeReportResolutionTest extends UnitTest {
     void testALineInsertedInFrontOfARecordedLineMovesTheReportedIndex() {
         var song = songOfEmptyLines();
         var recordedLine = song.getLine(FIRST_LINE);
-        var builder = new ChangeReport.Builder(song);
+        var builder = new ChangeReport.Builder();
 
         builder.record(changeOn(ChangeLines.on(recordedLine)));
         song.withoutMutationTracking(() -> song.addLine(FIRST_LINE, new Line(song)));
@@ -60,7 +59,7 @@ class ChangeReportResolutionTest extends UnitTest {
     void testALineRemovedInFrontOfARecordedLineMovesTheReportedIndexDown() {
         var song = songOfEmptyLines();
         var recordedLine = song.getLine(SECOND_LINE);
-        var builder = new ChangeReport.Builder(song);
+        var builder = new ChangeReport.Builder();
 
         builder.record(changeOn(ChangeLines.on(recordedLine)));
         song.withoutMutationTracking(() -> song.removeLine(FIRST_LINE));
@@ -74,8 +73,7 @@ class ChangeReportResolutionTest extends UnitTest {
 
     @Test
     void testAnEntryWithNoPlaceHasNoLineRange() {
-        var song = songOfEmptyLines();
-        var builder = new ChangeReport.Builder(song);
+        var builder = new ChangeReport.Builder();
 
         builder.record(changeOn(null));
 
@@ -89,7 +87,7 @@ class ChangeReportResolutionTest extends UnitTest {
     @Test
     void testATieAcrossALineBreakReportsBothLines() {
         var song = songOfEmptyLines();
-        var builder = new ChangeReport.Builder(song);
+        var builder = new ChangeReport.Builder();
 
         builder.record(changeOn(new ChangeLines(song.getLine(FIRST_LINE), song.getLine(SECOND_LINE))));
 
@@ -105,6 +103,6 @@ class ChangeReportResolutionTest extends UnitTest {
     }
 
     private static RecordedChange changeOn(@Nullable ChangeLines where) {
-        return new RecordedChange(ChangeHeading.TIES_REMOVED, Strings.get(Strings.REPORT_REASON_TIE_NOT_HELD), where);
+        return new RecordedChange(ChangeHeading.TIES_REMOVED, Tie.Judgment.Reason.NOT_HELD, where);
     }
 }

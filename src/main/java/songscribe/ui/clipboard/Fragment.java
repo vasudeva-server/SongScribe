@@ -28,13 +28,12 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.DetachedRun;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
-import songscribe.dom.LyricRun;
 import songscribe.dom.NoteElement;
 import songscribe.dom.SongStart;
 import songscribe.dom.Span;
@@ -353,8 +352,8 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
         }
 
         /** The same reason a deletion that takes a span's endpoint gives. */
-        public String reasonKey() {
-            return Strings.REPORT_REASON_ENDPOINT_DELETED;
+        public ChangeReason reason() {
+            return ChangeReason.General.ENDPOINT_DELETED;
         }
     }
 }

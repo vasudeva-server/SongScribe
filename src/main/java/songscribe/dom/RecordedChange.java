@@ -23,14 +23,48 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
-
 /**
  * One change the song made on its own during an edit or a load, before its report is built.
- *
- * @param where {@code null} only for a change with no place in the song
  */
-public record RecordedChange(ChangeHeading heading, String description, @Nullable ChangeLines where) {
+public final class RecordedChange {
+
+    private final ChangeHeading heading;
+
+    private final ChangeReason reason;
+
+    private final @Nullable ChangeLines where;
+
+    /**
+     * Not public, so that another package cannot pair a heading with a reason that does not belong
+     * to it.
+     *
+     * @param where {@code null} only for a change with no place in the song
+     */
+    RecordedChange(ChangeHeading heading, ChangeReason reason, @Nullable ChangeLines where) {
+        this.heading = heading;
+        this.reason = reason;
+        this.where = where;
+    }
+
+    ChangeHeading heading() {
+        return heading;
+    }
+
+    ChangeReason reason() {
+        return reason;
+    }
+
+    /**
+     * @return {@code null} only for a change with no place in the song
+     */
+    @Nullable ChangeLines where() {
+        return where;
+    }
+
+    @Override
+    public String toString() {
+        return heading + " (" + reason + ')';
+    }
 
     /**
      * One entry stands for every accidental conversion in the file.
@@ -38,7 +72,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange accidentalsConverted() {
         return new RecordedChange(
             ChangeHeading.ACCIDENTALS_CONVERTED,
-            Strings.get(Strings.REPORT_ACCIDENTALS_DETAIL),
+            ChangeReason.General.ACCIDENTALS_CONVERTED,
             null);
     }
 
@@ -46,7 +80,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
      * @param stated the date of the music, as the file states it
      */
     public static RecordedChange musicDateDropped(String stated) {
-        return dateDropped(Strings.REPORT_REASON_DATE_MUSIC, stated);
+        return dateDropped(new ChangeReason.NoDate(ChangeReason.DatedPart.MUSIC, stated));
     }
 
     /**
@@ -55,36 +89,32 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
      * @param stated the whole date, as the file states it
      */
     public static RecordedChange musicDatePartDropped(String stated) {
-        return dateDropped(Strings.REPORT_REASON_DATE_MUSIC_PART, stated);
+        return dateDropped(new ChangeReason.DatePartKept(stated));
     }
 
     /**
      * @param stated the date of the words, as the file states it
      */
     public static RecordedChange wordsDateDropped(String stated) {
-        return dateDropped(Strings.REPORT_REASON_DATE_WORDS, stated);
+        return dateDropped(new ChangeReason.NoDate(ChangeReason.DatedPart.WORDS, stated));
     }
 
     /**
      * @param date a date of the music that {@code years} does not contain
      */
     public static RecordedChange musicDateOutOfRange(PartialDate date, PersonYears years) {
-        return dateOutOfRange(Strings.REPORT_REASON_DATE_MUSIC_RANGE, date, years);
+        return dateDropped(new ChangeReason.DateOutOfRange(ChangeReason.DatedPart.MUSIC, date, years));
     }
 
     /**
      * @param date a date of the words that {@code years} does not contain
      */
     public static RecordedChange wordsDateOutOfRange(PartialDate date, PersonYears years) {
-        return dateOutOfRange(Strings.REPORT_REASON_DATE_WORDS_RANGE, date, years);
+        return dateDropped(new ChangeReason.DateOutOfRange(ChangeReason.DatedPart.WORDS, date, years));
     }
 
-    private static RecordedChange dateOutOfRange(String reasonKey, PartialDate date, PersonYears years) {
-        return dateDropped(reasonKey, date.isoDate(), years.firstYear(), years.lastYear());
-    }
-
-    private static RecordedChange dateDropped(String reasonKey, Object... args) {
-        return new RecordedChange(ChangeHeading.DATES_REMOVED, Strings.get(reasonKey, args), null);
+    private static RecordedChange dateDropped(ChangeReason reason) {
+        return new RecordedChange(ChangeHeading.DATES_REMOVED, reason, null);
     }
 
     /**
@@ -95,7 +125,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange hiddenTempoShown(@Nullable Line line) {
         return new RecordedChange(
             ChangeHeading.HIDDEN_TEMPOS_SHOWN,
-            Strings.get(Strings.REPORT_REASON_HIDDEN_TEMPO_NO_DESCRIPTION),
+            ChangeReason.General.HIDDEN_TEMPO_NO_DESCRIPTION,
             line == null ? null : ChangeLines.on(line));
     }
 
@@ -105,7 +135,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange lyricDropped(Line line) {
         return new RecordedChange(
             ChangeHeading.LYRICS_REMOVED,
-            Strings.get(Strings.REPORT_LYRICS_DETAIL),
+            ChangeReason.General.LYRICS_OF_NO_SCRIPT,
             ChangeLines.on(line));
     }
 
@@ -115,7 +145,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange syllableDropped(Line line) {
         return new RecordedChange(
             ChangeHeading.LYRICS_REMOVED,
-            Strings.get(Strings.REPORT_SYLLABLES_DETAIL),
+            ChangeReason.General.SYLLABLES_NOT_PLACED,
             ChangeLines.on(line));
     }
 
@@ -126,7 +156,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange wordEnded(Line line) {
         return new RecordedChange(
             ChangeHeading.WORDS_ENDED,
-            Strings.get(Strings.REPORT_WORDS_DETAIL),
+            ChangeReason.General.WORD_CUT,
             ChangeLines.on(line));
     }
 
@@ -137,7 +167,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange songEndWordEnded(Line line) {
         return new RecordedChange(
             ChangeHeading.WORDS_ENDED,
-            Strings.get(Strings.REPORT_WORDS_SONG_END_DETAIL),
+            ChangeReason.General.WORD_AT_SONG_END,
             ChangeLines.on(line));
     }
 
@@ -147,7 +177,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange lyricChainsEnded(Line line) {
         return new RecordedChange(
             ChangeHeading.LYRIC_CHAINS_ENDED,
-            Strings.get(Strings.REPORT_LYRIC_CHAINS_DETAIL),
+            ChangeReason.General.LYRIC_CHAIN_ACROSS_REPEAT,
             ChangeLines.on(line));
     }
 
@@ -157,7 +187,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange glissandoRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.GLISSANDOS_REMOVED,
-            Strings.get(Strings.REPORT_REASON_GRACE_GLISSANDO_HOST),
+            ChangeReason.General.GRACE_GLISSANDO_HOST,
             ChangeLines.on(line));
     }
 
@@ -168,7 +198,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange samePitchGraceNoteRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.GRACE_NOTES_REMOVED,
-            Strings.get(Strings.REPORT_REASON_GRACE_NOTE_SAME_PITCH),
+            ChangeReason.General.GRACE_NOTE_SAME_PITCH,
             ChangeLines.on(line));
     }
 
@@ -179,7 +209,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange songEndMelismaStopped(Line line) {
         return new RecordedChange(
             ChangeHeading.MELISMAS_ENDED,
-            Strings.get(Strings.REPORT_MELISMAS_SONG_END_DETAIL),
+            ChangeReason.General.MELISMA_AT_SONG_END,
             ChangeLines.on(line));
     }
 
@@ -189,16 +219,14 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     public static RecordedChange melismasShortened(Line line) {
         return new RecordedChange(
             ChangeHeading.MELISMAS_SHORTENED,
-            Strings.get(Strings.REPORT_MELISMAS_DETAIL),
+            ChangeReason.General.MELISMA_ON_GRACE_NOTE,
             ChangeLines.on(line));
     }
 
     /**
      * Each removed attachment gets one entry, on {@code line}.
-     *
-     * @param reasonKey the key of the string that says why the attachment was removed
      */
-    public static RecordedChange attachmentRemoved(Line line, Attachment attachment, String reasonKey) {
+    static RecordedChange attachmentRemoved(Line line, Attachment attachment, ChangeReason reason) {
         var heading = switch (attachment) {
             case AnnotationAttachment ignored -> ChangeHeading.ANNOTATIONS_REMOVED;
             case DynamicAttachment ignored -> ChangeHeading.DYNAMICS_REMOVED;
@@ -207,7 +235,7 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
             case BeatChangeAttachment ignored -> ChangeHeading.BEAT_CHANGES_REMOVED;
         };
 
-        return new RecordedChange(heading, Strings.get(reasonKey), ChangeLines.on(line));
+        return new RecordedChange(heading, reason, ChangeLines.on(line));
     }
 
     /**
@@ -218,12 +246,57 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
      * @param holder the type that {@code element} has, or that it is converted to
      */
     public static List<RecordedChange> attachmentsNotHeld(Line line, StaffElement element, ElementType holder) {
-        var reasonKey = holder.isBar()
-            ? Strings.REPORT_REASON_BAR_CANNOT_HOLD
-            : Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT;
+        var reason = holder.isBar()
+            ? ChangeReason.General.BAR_CANNOT_HOLD
+            : MarkDamage.WRONG_ELEMENT;
 
         return element.attachmentsNotHeldBy(holder).stream()
-            .map(attachment -> attachmentRemoved(line, attachment, reasonKey))
+            .map(attachment -> attachmentRemoved(line, attachment, reason))
             .toList();
+    }
+
+    /**
+     * @param where the lines of the two notes the tie joined
+     */
+    static RecordedChange tieRemoved(Tie.Judgment.Reason reason, ChangeLines where) {
+        return new RecordedChange(ChangeHeading.TIES_REMOVED, reason, where);
+    }
+
+    /**
+     * Each line that lost a breath mark gets one entry, however many it lost.
+     */
+    static RecordedChange breathMarkRemoved(Line line) {
+        return new RecordedChange(
+            ChangeHeading.BREATH_MARKS_REMOVED,
+            ChangeReason.General.BREATH_MARK_HOST,
+            ChangeLines.on(line));
+    }
+
+    /**
+     * Each removed final double barline gets one entry, on {@code line}.
+     */
+    static RecordedChange finalBarlineRemoved(Line line) {
+        return new RecordedChange(
+            ChangeHeading.FINAL_BARLINES_REMOVED,
+            ChangeReason.General.FINAL_BARLINE_NOT_LAST,
+            ChangeLines.on(line));
+    }
+
+    /**
+     * @param tuplet a tuplet on {@code line} whose ratio the file does not state
+     */
+    static RecordedChange tupletUpdated(Line line, Tuplet tuplet) {
+        return new RecordedChange(
+            ChangeHeading.TUPLETS_UPDATED,
+            new ChangeReason.RatioDerived(tuplet.getGrade(), tuplet.getRatio()),
+            ChangeLines.on(line));
+    }
+
+    /**
+     * @param heading the heading for the removal of the damaged mark's kind
+     * @param where {@code null} when the mark has no place in the song
+     */
+    public static RecordedChange damagedMark(ChangeHeading heading, MarkDamage damage, @Nullable ChangeLines where) {
+        return new RecordedChange(heading, damage, where);
     }
 }
