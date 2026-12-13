@@ -35,6 +35,7 @@ import songscribe.dom.Span;
 import songscribe.dom.Spanning;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
+import songscribe.dom.TempoMap;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletValidator;
@@ -231,16 +232,18 @@ public record PasteSpanReconciliation(
     public Settlement settle(Line line) {
         var spansToAdd = new ArrayList<Span<?>>(fragmentSpansKept.size());
         var reports = new ArrayList<RecordedChange>();
-        var sections = RepeatSections.of(line.getSong());
+        var song = line.getSong();
+        var sections = RepeatSections.of(song);
+        var tempoMap = TempoMap.of(song);
 
         for (var dropped : fragmentSpansDropped) {
-            reports.add(dropped.span().reportedAs(dropped.reason()));
+            reports.add(dropped.span().entry(dropped.reason()));
         }
 
         for (var span : fragmentSpansKept) {
             switch (span) {
                 case Tuplet tuplet -> settleWith(tuplet, Tuplet.spanningStated(
-                    Tuplet.Site.at(line, tuplet.range()), tuplet.getGrade(), tuplet.getRatio(),
+                    new Tuplet.Site(line, tuplet.range(), tempoMap), tuplet.getGrade(), tuplet.getRatio(),
                     TupletValidator.Strictness.STRICT), spansToAdd, reports);
                 case Beam beam -> settleWith(beam, Beam.spanning(line, beam.range()), spansToAdd, reports);
                 case Ending ending -> settleWith(
@@ -265,7 +268,7 @@ public record PasteSpanReconciliation(
                 spanned.copyBaseStateFrom(fragmentSpan);
                 spansToAdd.add(spanned);
             }
-            case Spanning.Refused<S> refused -> reports.add(fragmentSpan.reportedAs(refused.reason()));
+            case Spanning.Refused<S> refused -> reports.add(fragmentSpan.entry(refused.reason()));
         }
     }
 

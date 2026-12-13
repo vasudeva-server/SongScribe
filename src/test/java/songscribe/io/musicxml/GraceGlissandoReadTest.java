@@ -28,12 +28,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
 import songscribe.dom.NoteElement;
-import songscribe.dom.ReportedChange;
 import songscribe.dom.SongFactory;
 import songscribe.io.SongLoadResult;
 import songscribe.io.SongLoader;
@@ -164,7 +163,7 @@ class GraceGlissandoReadTest extends UnitTest {
             assertThat(note.getSlide()).as("the grace note's slide").isNull();
         });
         assertThat(reasonsReportedUnder(result.report(), ChangeHeading.GLISSANDOS_REMOVED))
-            .allMatch(Strings.get(Strings.REPORT_REASON_GRACE_GLISSANDO_HOST)::equals);
+            .allMatch(ChangeReason.General.GRACE_GLISSANDO_HOST::equals);
         assertThat(linesReportedUnder(result.report(), ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactly(new LineRange(FIRST_LINE_INDEX, FIRST_LINE_INDEX));
     }

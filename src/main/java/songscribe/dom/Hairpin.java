@@ -96,7 +96,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      *     {@link Spanning.Refused}, judged over the converged range, with
      *     {@link Spanning.Cause#RANGE} and
      *     <ul>
-     *       <li>{@link ChangeReason.General#HAIRPIN_ENDPOINT_UNUSABLE} when the anchor
+     *       <li>{@link ChangeReason.HairpinEndpoint#UNUSABLE} when the anchor
      *           fails {@link #canAnchorAt} or the end fails {@link #canEndAt};</li>
      *       <li>{@link ChangeReason.General#HAIRPIN_TOO_FEW_NOTES} when it fails
      *           {@link Span#holdsEnoughPitchedNotes};</li>
@@ -116,7 +116,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         var convergedRange = convergence.range();
 
         if (!canAnchorAt(elements, convergedRange) || !canEndAt(elements, convergedRange.end())) {
-            return refused(ChangeReason.General.HAIRPIN_ENDPOINT_UNUSABLE, Spanning.Cause.RANGE);
+            return refused(ChangeReason.HairpinEndpoint.UNUSABLE, Spanning.Cause.RANGE);
         }
 
         if (!holdsEnoughPitchedNotes(elements, convergedRange)) {
@@ -206,7 +206,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      *     change that removes no element; for a deletion this hairpin survives, a
      *     {@link SpanOutcome.Reshape} naming this hairpin and its projected span, and otherwise
      *     a {@link SpanOutcome.Remove}. A {@code Remove} gives the reason
-     *     {@link ChangeReason.General#HAIRPIN_ENDPOINT_INVALID} when the change leaves
+     *     {@link ChangeReason.HairpinEndpoint#NO_LONGER_USABLE} when the change leaves
      *     the anchor or the end breaking rule 1 or 2,
      *     {@link ChangeReason.General#HAIRPIN_TOO_FEW_NOTES} for rule 3,
      *     {@link ChangeReason.General#HAIRPIN_NON_SINGLE_BAR} for rule 4, and
@@ -236,7 +236,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         var endIndex = change.projectedEndpointIndexOf(end);
 
         if (anchorIndex == null || endIndex == null || endIndex <= anchorIndex) {
-            return new SpanOutcome.Remove(ChangeReason.General.HAIRPIN_ENDPOINT_INVALID);
+            return new SpanOutcome.Remove(ChangeReason.HairpinEndpoint.NO_LONGER_USABLE);
         }
 
         var span = new ElementRange(anchorIndex, endIndex);
@@ -244,7 +244,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         // The anchor predicate reads the host after an anchor, so each is asked about the line
         // as it will be, rather than having its rule restated over the change alone.
         if (!canAnchorAt(projected, span) || !canEndAt(projected, endIndex)) {
-            return new SpanOutcome.Remove(ChangeReason.General.HAIRPIN_ENDPOINT_INVALID);
+            return new SpanOutcome.Remove(ChangeReason.HairpinEndpoint.NO_LONGER_USABLE);
         }
 
         if (!holdsEnoughPitchedNotes(projected, span)) {

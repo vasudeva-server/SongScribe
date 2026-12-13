@@ -73,7 +73,7 @@ public final class TupletValidator {
         LENIENT
     }
 
-    enum Reason implements ChangeReason {
+    public enum Reason implements ChangeReason {
         EMPTY_SPAN(Strings.REPORT_REASON_EMPTY_SPAN),
         NOT_DIVISIBLE(Strings.REPORT_REASON_NOT_DIVISIBLE),
         SHARE_NOT_NOTATABLE(Strings.REPORT_REASON_NOT_NOTATABLE),

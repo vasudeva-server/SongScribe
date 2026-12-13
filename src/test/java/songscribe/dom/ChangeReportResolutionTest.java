@@ -43,6 +43,8 @@ class ChangeReportResolutionTest extends UnitTest {
 
     private static final int SECOND_LINE = 1;
 
+    private static final int THIRD_LINE = 2;
+
     /**
      * @param recordedFirst the index, in the fixture, of the first line the change names
      * @param recordedLast the index, in the fixture, of the last line the change names
@@ -71,10 +73,10 @@ class ChangeReportResolutionTest extends UnitTest {
                 song -> song.removeLine(FIRST_LINE),
                 new LineRange(FIRST_LINE, FIRST_LINE)),
             new ResolutionCase(
-                "a tie across a line break reports both lines",
+                "a line inserted in front of two recorded lines moves both indices up",
                 FIRST_LINE, SECOND_LINE,
-                song -> { },
-                new LineRange(FIRST_LINE, SECOND_LINE)));
+                song -> song.addLine(FIRST_LINE, new Line(song)),
+                new LineRange(SECOND_LINE, THIRD_LINE)));
     }
 
     @ParameterizedTest

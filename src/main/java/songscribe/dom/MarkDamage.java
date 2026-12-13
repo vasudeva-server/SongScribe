@@ -33,10 +33,16 @@ public enum MarkDamage implements ChangeReason {
     LINE_BREAK(Strings.REPORT_REASON_DAMAGED_LINE_BREAK),
     /** The file places the mark where no note follows to hold it. */
     UNBOUND(Strings.REPORT_REASON_DAMAGED_UNBOUND),
+    /** The file places another mark of the same kind on the same element. */
+    DUPLICATE(Strings.REPORT_REASON_DAMAGED_DUPLICATE),
+    /** The file states the mark in a form that has no meaning to this program. */
+    UNREADABLE(Strings.REPORT_REASON_DAMAGED_UNREADABLE),
     /** The file places the mark on an element that cannot carry it. */
     WRONG_ELEMENT(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT),
     /** The file states a tuplet number that no tuplet can have. */
     TUPLET_NUMBER(Strings.REPORT_REASON_DAMAGED_TUPLET_NUMBER),
+    /** The file states a tuplet number that cannot be read, and the tuplet became a triplet. */
+    UNREADABLE_TUPLET_NUMBER(Strings.REPORT_REASON_DAMAGED_TUPLET_NUMBER_UNREADABLE),
     /**
      * The file states the note value of the tuplet's ratio, and not how many of those notes the
      * tuplet takes the time of.

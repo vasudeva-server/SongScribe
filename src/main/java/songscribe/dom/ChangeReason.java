@@ -27,7 +27,7 @@ import songscribe.Strings;
  * <p>A reason holds values only, because a finished {@link ChangeReport} holds no model object.
  */
 public sealed interface ChangeReason
-    permits ChangeReason.General, ChangeReason.NoDate, ChangeReason.DatePartKept, ChangeReason.DateOutOfRange,
+    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.NoDate, ChangeReason.DatePartKept, ChangeReason.DateOutOfRange,
     ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
 
     /**
@@ -48,13 +48,12 @@ public sealed interface ChangeReason
         ENDING_BAR_AFTER_END(Strings.REPORT_REASON_ENDING_BAR_AFTER_END),
         ENDING_NOT_VALID(Strings.REPORT_REASON_ENDING_NOT_VALID),
         ENDING_NO_OPEN_SECTION(Strings.REPORT_REASON_ENDING_NO_OPEN_SECTION),
+        ENDING_OVERLAP(Strings.REPORT_REASON_ENDING_OVERLAP),
         ENDING_SPLIT_NOT_RIGHT_REPEAT(Strings.REPORT_REASON_ENDING_SPLIT_NOT_RIGHT_REPEAT),
         ENDPOINT_DELETED(Strings.REPORT_REASON_ENDPOINT_DELETED),
         FINAL_BARLINE_NOT_LAST(Strings.REPORT_REASON_FINAL_BARLINE_NOT_LAST),
         GRACE_GLISSANDO_HOST(Strings.REPORT_REASON_GRACE_GLISSANDO_HOST),
         GRACE_NOTE_SAME_PITCH(Strings.REPORT_REASON_GRACE_NOTE_SAME_PITCH),
-        HAIRPIN_ENDPOINT_INVALID(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_INVALID),
-        HAIRPIN_ENDPOINT_UNUSABLE(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_UNUSABLE),
         HAIRPIN_NON_SINGLE_BAR(Strings.REPORT_REASON_HAIRPIN_NON_SINGLE_BAR),
         HAIRPIN_OPPOSITE_OVERLAP(Strings.REPORT_REASON_HAIRPIN_OPPOSITE_OVERLAP),
         HAIRPIN_TOO_FEW_NOTES(Strings.REPORT_REASON_HAIRPIN_TOO_FEW_NOTES),
@@ -86,6 +85,24 @@ public sealed interface ChangeReason
         @Override
         public String text() {
             return Strings.get(key);
+        }
+    }
+
+    /** The element at an end of a hairpin cannot hold that end. */
+    enum HairpinEndpoint implements ChangeReason {
+        /** The element held the end until the song changed. */
+        NO_LONGER_USABLE(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_VERB_NO_LONGER),
+        UNUSABLE(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_VERB_CANNOT);
+
+        private final String verbKey;
+
+        HairpinEndpoint(String verbKey) {
+            this.verbKey = verbKey;
+        }
+
+        @Override
+        public String text() {
+            return Strings.get(Strings.REPORT_REASON_HAIRPIN_ENDPOINT, Strings.get(verbKey));
         }
     }
 

@@ -95,7 +95,7 @@ public final class Ending extends Span<StaffElement> {
      *     nothing; or
      *     {@link Spanning.Refused} with {@link Spanning.Cause#RANGE} and the reason
      *     {@link #illFormedReason} answers when the range is ill formed; with
-     *     {@link Spanning.Cause#OTHER_SPAN} and {@link ChangeReason.General#ENDING_NOT_VALID}
+     *     {@link Spanning.Cause#OTHER_SPAN} and {@link ChangeReason.General#ENDING_OVERLAP}
      *     when it overlaps an ending already on {@code line}; or with {@link Spanning.Cause#RANGE}
      *     and {@link ChangeReason.General#ENDING_NO_OPEN_SECTION} when its split closes no
      *     open repeat section. Every refusal carries {@link ChangeHeading#ENDINGS_REMOVED}
@@ -123,7 +123,7 @@ public final class Ending extends Span<StaffElement> {
         }
 
         if (line.spanRegistry().hasSpan(Ending.class, Span.overlapping(range))) {
-            return refused(ChangeReason.General.ENDING_NOT_VALID, Spanning.Cause.OTHER_SPAN);
+            return refused(ChangeReason.General.ENDING_OVERLAP, Spanning.Cause.OTHER_SPAN);
         }
 
         var splitIndex = requireSplitIndex(elements, range);

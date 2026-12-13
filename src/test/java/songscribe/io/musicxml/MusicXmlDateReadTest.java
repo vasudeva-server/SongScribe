@@ -26,9 +26,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.PartialDate;
 import songscribe.io.PersonDateCase;
 
@@ -62,7 +62,7 @@ class MusicXmlDateReadTest extends UnitTest {
      */
     private record DateCase(
         String description, String music, String words, PartialDate expectedMusic, PartialDate expectedWords,
-        List<String> reasons
+        List<ChangeReason> reasons
     ) {
 
         @Override
@@ -78,13 +78,13 @@ class MusicXmlDateReadTest extends UnitTest {
         return Stream.of(
             new DateCase("blank text states no date", "", "", none, none, List.of()),
             new DateCase("a music date that does not exist", "1983-02-31", VALID_DATE, none, valid,
-                List.of(Strings.get(Strings.REPORT_REASON_DATE_MUSIC, "1983-02-31"))),
+                List.of(new ChangeReason.NoDate(ChangeReason.DatedPart.MUSIC, "1983-02-31"))),
             new DateCase("a words date that does not exist", VALID_DATE, "1983-02-31", valid, none,
-                List.of(Strings.get(Strings.REPORT_REASON_DATE_WORDS, "1983-02-31"))),
+                List.of(new ChangeReason.NoDate(ChangeReason.DatedPart.WORDS, "1983-02-31"))),
             new DateCase("two malformed dates", "1970s", "Spring", none, none,
                 List.of(
-                    Strings.get(Strings.REPORT_REASON_DATE_MUSIC, "1970s"),
-                    Strings.get(Strings.REPORT_REASON_DATE_WORDS, "Spring")))
+                    new ChangeReason.NoDate(ChangeReason.DatedPart.MUSIC, "1970s"),
+                    new ChangeReason.NoDate(ChangeReason.DatedPart.WORDS, "Spring")))
         );
     }
 

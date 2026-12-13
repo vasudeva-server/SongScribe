@@ -115,9 +115,7 @@ public final class Beam extends Span<NoteElement> {
         }
 
         for (var index = joined.begin(); index <= joined.end(); index++) {
-            var type = line.getElement(index).getType();
-
-            if (!type.isBeamable() && !type.isGraceNote()) {
+            if (!mayStandInside(line.getElement(index).getType())) {
                 return refused(ChangeReason.General.BEAM_UNBEAMABLE_ELEMENT);
             }
         }
@@ -233,12 +231,14 @@ public final class Beam extends Span<NoteElement> {
     private boolean insertionBreaksInvariant(ElementChange.Insertion insertion) {
         var beamRange = range();
         var index = insertion.index();
-        var insertedType = insertion.inserted().getType();
 
         return beamRange.begin() < index
             && index <= beamRange.end()
-            && !insertedType.isBeamable()
-            && !insertedType.isGraceNote();
+            && !mayStandInside(insertion.inserted().getType());
+    }
+
+    private static boolean mayStandInside(ElementType type) {
+        return type.isBeamable() || type.isGraceNote();
     }
 
     @Override
@@ -257,7 +257,14 @@ public final class Beam extends Span<NoteElement> {
     }
 
     private static boolean pairBreaksInvariant(ElementRange beamRange, int replacedIndex, StaffElement newElement) {
-        return beamRange.contains(replacedIndex) && !newElement.getType().isBeamable();
+        if (!beamRange.contains(replacedIndex)) {
+            return false;
+        }
+
+        var newType = newElement.getType();
+        var replacesEndpoint = replacedIndex == beamRange.begin() || replacedIndex == beamRange.end();
+
+        return replacesEndpoint ? !newType.isBeamable() : !mayStandInside(newType);
     }
 
     /**

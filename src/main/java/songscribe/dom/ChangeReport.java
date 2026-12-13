@@ -28,11 +28,6 @@ import org.jspecify.annotations.Nullable;
  * The changes the song made on its own during one edit or one load, in the order they were
  * recorded, for the user to be told about.
  *
- * <p>A finished report never changes after {@link Builder#build()} returns it, and its entries
- * hold line indices rather than model objects, so its holders can keep it without copying. The
- * owner of the edit or the load decides whether a change is recorded at all; neither type knows
- * of modification brackets, undo replay or suspended tracking.
- *
  * @param changes the entries, in the order recorded
  * @invariant {@link #changes()} holds every recorded entry exactly once, in the order recorded
  * @invariant {@link #changes()} is unmodifiable and never changes
@@ -53,19 +48,12 @@ public record ChangeReport(List<ReportedChange> changes) {
      * The collector of one edit's or one load's report: the only place a change is recorded.
      *
      * <p>EDT-only, like the model it reports on; no locking.
-     *
-     * @invariant every line a recorded entry names is still a line of the song when
-     *     {@link #build()} runs
      */
     public static final class Builder {
 
         private final List<RecordedChange> changes = new ArrayList<>();
 
         /**
-         * Appends {@code change} to the report being built.
-         *
-         * @param change the change to record; its lines, when it has any, are lines of the
-         *               song that the edit or the load changes
          * @effects {@code change} becomes the last entry of the report {@link #build()} returns;
          *     an entry recorded twice appears twice, not merged
          */
@@ -74,14 +62,12 @@ public record ChangeReport(List<ReportedChange> changes) {
         }
 
         /**
-         * Returns the report of the entries recorded so far, each entry's lines resolved to
-         * their indices in the song as it stands when this method runs.
+         * Every line that a recorded entry names is still a line of the song.
          *
          * @return a report holding one {@link ReportedChange} per recorded entry, in the order
-         *     recorded, which entries recorded into this builder afterwards do not reach
+         *     recorded, each naming its lines by their indices in the song as it is when this
+         *     method runs; entries recorded into this builder afterwards do not reach it
          * @invariant an entry recorded with no lines has no {@link LineRange}
-         * @throws IllegalStateException if a recorded entry names a line that is no longer a line
-         *     of the song, which breaks the builder's invariant
          */
         public ChangeReport build() {
             var reported = new ArrayList<ReportedChange>(changes.size());

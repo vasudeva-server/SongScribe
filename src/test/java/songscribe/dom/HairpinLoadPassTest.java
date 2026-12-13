@@ -110,7 +110,7 @@ class HairpinLoadPassTest extends UnitTest {
     static Stream<DroppedCase> droppedCases() {
         return Stream.of(
             new DroppedCase("a hairpin that ends on a rest is dropped",
-                PITCH + " " + PITCH + " R", ChangeReason.General.HAIRPIN_ENDPOINT_UNUSABLE)
+                PITCH + " " + PITCH + " R", ChangeReason.HairpinEndpoint.UNUSABLE)
         );
     }
 

@@ -187,8 +187,17 @@ final class MeasureMapper {
 
     /**
      * @param anchor {@code null} while a note-anchored start awaits the next note
+     * @param line the anchor's line, or the line the start was met on while it awaits its note;
+     *     {@code null} when that was before the first line
      */
-    private record OpenEnding(@Nullable StaffElement anchor, double yOffsetSs) {}
+    private record OpenEnding(@Nullable StaffElement anchor, double yOffsetSs, @Nullable Line line) {}
+
+    /**
+     * A mark that awaits the element it binds to.
+     *
+     * @param line the line the mark was met on, {@code null} before the first line
+     */
+    private record Unbound<T>(T mark, @Nullable Line line) {}
 
     private final Song song;
 
@@ -554,31 +563,19 @@ final class MeasureMapper {
     }
 
     /**
-     * An ending is an intra-line span built on its {@code number="2"} stop, so a start still open
-     * when a new line starts or the part ends is a damaged mark, as is a {@code number="2"} stop
-     * with no start open on its line. A note-anchored start awaiting its note is not yet on a
-     * line, so a line break does not close it.
+     * An ending is an intra-line span built on its {@code number="2"} stop. A start that no stop
+     * pairs with is a damaged mark, as is a stop that no start pairs with, a pair on two lines,
+     * and a pair with no note between its start and its stop.
      */
     private void resolveEndings(List<ChildSite> sites) {
         OpenEnding open = null;
         StaffElement lastElement = null;
-        Line line = null;
 
         for (var site : sites) {
-            if (site.line != line) {
-                if (open != null && open.anchor() != null) {
-                    dropOpenEnding(open);
-                    open = null;
-                }
-
-                lastElement = null;
-                line = site.line;
-            }
-
             var noteSite = site.noteSite;
 
             if (noteSite != null && open != null && open.anchor() == null) {
-                open = new OpenEnding(noteSite.element(), open.yOffsetSs());
+                open = new OpenEnding(noteSite.element(), open.yOffsetSs(), noteSite.line());
             }
 
             if (site.child instanceof Barline barline) {
@@ -596,16 +593,13 @@ final class MeasureMapper {
                         // A note-anchored start (a null host) defers to the next note, which the
                         // invisible barline carrying it always precedes — including across a
                         // line break.
-                        open = new OpenEnding(host, MusicXmlUnits.tenthsToExactSs(marker.relativeY()));
+                        open = new OpenEnding(
+                            host, MusicXmlUnits.tenthsToExactSs(marker.relativeY()), site.line);
                     } else if (MusicXmlTags.NUMBER_2.equals(marker.number()) && isStop) {
-                        var end = host != null ? host : lastElement;
-                        var anchor = open == null ? null : open.anchor();
-
-                        if (open != null && anchor != null && end != null) {
-                            // The writer states no horizontal offset for an ending.
-                            pendingEndings.add(new PendingEnding(anchor, end, new UserOffset(0, open.yOffsetSs())));
+                        if (open == null) {
+                            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, on(site.line));
                         } else {
-                            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, at(end));
+                            closeEnding(open, host != null ? host : lastElement);
                         }
 
                         open = null;
@@ -626,32 +620,41 @@ final class MeasureMapper {
     }
 
     /**
-     * @param open {@code null} when none is open
+     * @param end {@code null} when no element precedes the stop
      */
-    private void dropOpenEnding(@Nullable OpenEnding open) {
-        if (open != null) {
-            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_END, at(open.anchor()));
+    private void closeEnding(OpenEnding open, @Nullable StaffElement end) {
+        var anchor = open.anchor();
+
+        if (anchor == null || end == null) {
+            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, on(open.line()));
+        } else if (pairsOnOneLine(ChangeHeading.ENDINGS_REMOVED, anchor, end)) {
+            // The writer states no horizontal offset for an ending.
+            pendingEndings.add(new PendingEnding(anchor, end, new UserOffset(0, open.yOffsetSs())));
         }
     }
 
     /**
-     * A second annotation arriving before the element it binds to replaces the first, and the
-     * loss is logged.
+     * @param open {@code null} when none is open
      */
-    private static void resolveAnnotations(List<ChildSite> sites) throws SAXException {
-        ReadAnnotation pending = null;
+    private void dropOpenEnding(@Nullable OpenEnding open) {
+        if (open != null) {
+            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_END, on(open.line()));
+        }
+    }
+
+    /**
+     * A second annotation arriving before the element it binds to replaces the first.
+     */
+    private void resolveAnnotations(List<ChildSite> sites) throws SAXException {
+        Unbound<ReadAnnotation> pending = null;
 
         for (var site : sites) {
             if (site.child instanceof Direction direction) {
                 var annotation = annotationOf(direction);
 
                 if (annotation != null) {
-                    if (pending != null) {
-                        LOG.warn(
-                            "Dropping unbound annotation <direction>: a second one arrived before an element to bind it to");
-                    }
-
-                    pending = annotation;
+                    dropPending(ChangeHeading.ANNOTATIONS_REMOVED, MarkDamage.DUPLICATE, pending);
+                    pending = new Unbound<>(annotation, site.line);
                 }
 
                 continue;
@@ -660,14 +663,12 @@ final class MeasureMapper {
             var host = site.annotationHost;
 
             if (host != null && pending != null) {
-                pending.attachTo(host);
+                pending.mark().attachTo(host);
                 pending = null;
             }
         }
 
-        if (pending != null) {
-            LOG.warn("Dropping annotation <direction> with no bound note");
-        }
+        dropPending(ChangeHeading.ANNOTATIONS_REMOVED, MarkDamage.UNBOUND, pending);
     }
 
     /**
@@ -726,7 +727,7 @@ final class MeasureMapper {
     /**
      * The first tempo mark of the first measure is the score's own tempo, wherever in the measure
      * it sits: it binds to no note. A second tempo or metric modulation arriving before the note
-     * replaces the first, and the loss is logged.
+     * replaces the first.
      */
     private void resolveMetronomes(List<ChildSite> sites) throws SAXException {
         if (sites.isEmpty()) {
@@ -736,8 +737,8 @@ final class MeasureMapper {
         // "The first" measure is taken from document order, not from the number attribute.
         var firstMeasureIndex = sites.getFirst().measureIndex;
         var songTempoTaken = false;
-        BuiltTempo pendingTempo = null;
-        BeatChange pendingBeatChange = null;
+        Unbound<BuiltTempo> pendingTempo = null;
+        Unbound<BeatChange> pendingBeatChange = null;
 
         for (var site : sites) {
             if (site.child instanceof Direction direction) {
@@ -753,39 +754,34 @@ final class MeasureMapper {
                 if (!metronomeNotes.isEmpty()) {
                     var beatChange = buildBeatChange(metronomeNotes);
 
-                    if (beatChange != null) {
-                        if (pendingBeatChange != null) {
-                            LOG.warn(
-                                "Dropping unbound metric-modulation <direction>: a second one arrived before a note to bind it to");
-                        }
-
-                        pendingBeatChange = beatChange;
+                    if (beatChange == null) {
+                        dropDamaged(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNREADABLE, on(site.line));
+                        continue;
                     }
 
+                    dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingBeatChange);
+                    pendingBeatChange = new Unbound<>(beatChange, site.line);
                     continue;
                 }
 
                 // A non-annotation direction's <words> is the tempo mark's description.
                 var built = buildTempo(metronome, content.placement() == null ? textOf(content.words()) : null);
 
-                if (built == null) {
-                    continue;
-                }
-
                 if (!songTempoTaken && site.measureIndex == firstMeasureIndex) {
                     songTempoTaken = true;
-                    song.setTempo(built.tempo());
 
-                    if (built.shownHidden()) {
-                        changes.songTempoShown();
+                    if (built != null) {
+                        song.setTempo(built.tempo());
+
+                        if (built.shownHidden()) {
+                            changes.songTempoShown();
+                        }
                     }
+                } else if (built == null) {
+                    dropDamaged(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNREADABLE, on(site.line));
                 } else {
-                    if (pendingTempo != null) {
-                        LOG.warn(
-                            "Dropping unbound tempo <direction>: a second one arrived before a note to bind it to");
-                    }
-
-                    pendingTempo = built;
+                    dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingTempo);
+                    pendingTempo = new Unbound<>(built, site.line);
                 }
 
                 continue;
@@ -800,9 +796,10 @@ final class MeasureMapper {
             var element = noteSite.element();
 
             if (pendingTempo != null) {
-                DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(pendingTempo.tempo()));
+                var builtTempo = pendingTempo.mark();
+                DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(builtTempo.tempo()));
 
-                if (pendingTempo.shownHidden()) {
+                if (builtTempo.shownHidden()) {
                     changes.hiddenTempoShown(noteSite.line());
                 }
 
@@ -810,18 +807,13 @@ final class MeasureMapper {
             }
 
             if (pendingBeatChange != null) {
-                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(pendingBeatChange));
+                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(pendingBeatChange.mark()));
                 pendingBeatChange = null;
             }
         }
 
-        if (pendingTempo != null) {
-            LOG.warn("Dropping tempo <direction> with no bound note");
-        }
-
-        if (pendingBeatChange != null) {
-            LOG.warn("Dropping metric-modulation <direction> with no bound note");
-        }
+        dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingTempo);
+        dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingBeatChange);
     }
 
     /**
@@ -910,30 +902,21 @@ final class MeasureMapper {
     }
 
     /**
-     * Every wedge binds to the next note after it. A hairpin is an intra-line span, so a start
-     * still open when a new line starts or the part ends is a damaged mark, as is a stop with no
-     * start open on its line, a second start while one is open, and a wedge no note follows on
-     * its line.
+     * Every wedge binds to the next note after it, including across a line break. A hairpin is an
+     * intra-line span, so a pair on two lines is a damaged mark, as is a start that no stop pairs
+     * with, a stop that no start pairs with, and a wedge that no note follows.
      */
     private void resolveHairpins(List<ChildSite> sites) {
-        var pendingWedges = new ArrayList<Wedge>();
+        var pendingWedges = new ArrayList<Unbound<Wedge>>();
         OpenHairpin open = null;
-        Line line = null;
 
         for (var site : sites) {
-            if (site.line != line) {
-                dropUnboundWedges(pendingWedges);
-                dropDangling(ChangeHeading.HAIRPINS_REMOVED, open);
-                open = null;
-                line = site.line;
-            }
-
             if (site.child instanceof Direction direction) {
                 for (var directionType : direction.getDirectionType()) {
                     var wedge = directionType.getWedge();
 
                     if (wedge != null) {
-                        pendingWedges.add(wedge);
+                        pendingWedges.add(new Unbound<>(wedge, site.line));
                     }
                 }
 
@@ -950,16 +933,16 @@ final class MeasureMapper {
             pendingWedges.clear();
         }
 
-        dropUnboundWedges(pendingWedges);
-        dropDangling(ChangeHeading.HAIRPINS_REMOVED, open);
-    }
+        for (var pending : pendingWedges) {
+            dropPending(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.UNBOUND, pending);
 
-    private void dropUnboundWedges(List<Wedge> wedges) {
-        for (var _ : wedges) {
-            dropDamaged(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.UNBOUND, null);
+            if (pending.mark().getType() == WedgeType.STOP) {
+                // The stop's own entry already stands for the hairpin it would have closed.
+                open = null;
+            }
         }
 
-        wedges.clear();
+        dropDangling(ChangeHeading.HAIRPINS_REMOVED, open);
     }
 
     /**
@@ -968,11 +951,12 @@ final class MeasureMapper {
      * hairpins can share a note.
      */
     @Nullable
-    private OpenHairpin applyWedges(@Nullable OpenHairpin open, NoteSite noteSite, List<Wedge> wedges) {
-        WedgeStart start = null;
+    private OpenHairpin applyWedges(@Nullable OpenHairpin open, NoteSite noteSite, List<Unbound<Wedge>> wedges) {
+        OpenHairpin started = null;
         var hasStop = false;
 
-        for (var wedge : wedges) {
+        for (var pending : wedges) {
+            var wedge = pending.mark();
             var type = wedge.getType();
 
             if (type == WedgeType.STOP) {
@@ -986,26 +970,23 @@ final class MeasureMapper {
                 continue;
             }
 
-            // Only one hairpin is ever open, so a second start finds no stop of its own.
-            if (start != null || (open != null && !hasStop)) {
-                dropDamaged(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.NO_END, at(noteSite.element()));
-                continue;
-            }
-
-            start = new WedgeStart(
+            dropDangling(ChangeHeading.HAIRPINS_REMOVED, started);
+            started = new OpenHairpin(noteSite, new WedgeStart(
                 kind,
                 MusicXmlUnits.tenthsToExactSs(wedge.getRelativeX()),
-                MusicXmlUnits.tenthsToExactSs(wedge.getRelativeY()));
+                MusicXmlUnits.tenthsToExactSs(wedge.getRelativeY())));
         }
 
-        if (open == null && start != null) {
-            return closeHairpin(new OpenHairpin(noteSite, start), noteSite, hasStop);
+        if (started == null) {
+            return closeHairpin(open, noteSite, hasStop);
         }
 
-        var stillOpen = closeHairpin(open, noteSite, hasStop);
+        if (open == null) {
+            return closeHairpin(started, noteSite, hasStop);
+        }
 
-        // The overlap drop above guarantees a start reaching here found nothing open.
-        return start == null ? stillOpen : new OpenHairpin(noteSite, start);
+        dropDangling(ChangeHeading.HAIRPINS_REMOVED, closeHairpin(open, noteSite, hasStop));
+        return started;
     }
 
     @Nullable
@@ -1015,11 +996,11 @@ final class MeasureMapper {
         }
 
         if (open == null) {
-            dropDamaged(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.NO_START, at(noteSite.element()));
-            return null;
+            dropOrphanStop(ChangeHeading.HAIRPINS_REMOVED, noteSite);
+        } else if (pairsOnOneLine(ChangeHeading.HAIRPINS_REMOVED, open.opener().element(), noteSite.element())) {
+            buildHairpin(open, noteSite.element());
         }
 
-        buildHairpin(open, noteSite.element());
         return null;
     }
 
@@ -1052,7 +1033,7 @@ final class MeasureMapper {
                 var glissando = markedNote(open.opener());
 
                 if (glissando == null || markedNote(note) == null) {
-                    dropDamaged(ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT, through(open, note));
+                    dropDamaged(ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT, through(open.opener().element(), note.element()));
                 } else {
                     glissando.setSlide(Slide.GLISSANDO);
                 }
@@ -1091,7 +1072,7 @@ final class MeasureMapper {
     }
 
     private void closeBeam(OpenBeam open, NoteSite end) {
-        if (pairsOnOneLine(ChangeHeading.BEAMS_REMOVED, open, end)) {
+        if (pairsOnOneLine(ChangeHeading.BEAMS_REMOVED, open.opener().element(), end.element())) {
             pendingBeams.add(new PendingBeam(open.opener().element(), end.element()));
         }
     }
@@ -1147,7 +1128,10 @@ final class MeasureMapper {
     }
 
     private void buildTuplet(OpenTuplet open, NoteSite end) {
-        if (!pairsOnOneLine(ChangeHeading.TUPLETS_REMOVED, open, end)) {
+        var first = open.opener().element();
+        var last = end.element();
+
+        if (!pairsOnOneLine(ChangeHeading.TUPLETS_REMOVED, first, last)) {
             return;
         }
 
@@ -1161,7 +1145,7 @@ final class MeasureMapper {
             // SongScribe writes <normal-notes> beside every <normal-type> that states a ratio, so
             // a stated ratio without a positive count is damaged.
             if (normalNotes <= 0) {
-                dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.NORMAL_NOTES, through(open, end));
+                dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.NORMAL_NOTES, through(first, last));
                 return;
             }
 
@@ -1171,12 +1155,12 @@ final class MeasureMapper {
         var grade = TupletGrade.of(marker.actualNotes());
 
         if (grade == null) {
-            dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(open, end));
+            dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(first, last));
             return;
         }
 
         pendingTuplets.add(new PendingTuplet(
-            open.opener().element(), end.element(), grade, statedRatio, marker.yOffsetSs()));
+            first, last, grade, statedRatio, marker.yOffsetSs()));
     }
 
     /**
@@ -1213,7 +1197,7 @@ final class MeasureMapper {
                 continue;
             }
 
-            if (pairsOnOneLine(ChangeHeading.TRILLS_REMOVED, open, note)) {
+            if (pairsOnOneLine(ChangeHeading.TRILLS_REMOVED, open.opener().element(), note.element())) {
                 closeTrill(open, note);
             }
 
@@ -1230,13 +1214,22 @@ final class MeasureMapper {
         pendingTrills.add(new PendingTrill(open.opener().element(), end.element(), open.yOffsetSs()));
     }
 
-    private boolean pairsOnOneLine(ChangeHeading heading, OpenMark open, NoteSite end) {
-        if (end.line() == open.opener().line()) {
+    private boolean pairsOnOneLine(ChangeHeading heading, StaffElement opener, StaffElement end) {
+        if (end.requireParentLine() == opener.requireParentLine()) {
             return true;
         }
 
-        dropDamaged(heading, MarkDamage.LINE_BREAK, through(open, end));
+        dropDamaged(heading, MarkDamage.LINE_BREAK, through(opener, end));
         return false;
+    }
+
+    /**
+     * @param pending {@code null} when no mark awaits its element
+     */
+    private void dropPending(ChangeHeading heading, MarkDamage damage, @Nullable Unbound<?> pending) {
+        if (pending != null) {
+            dropDamaged(heading, damage, on(pending.line()));
+        }
     }
 
     /**
@@ -1244,16 +1237,16 @@ final class MeasureMapper {
      */
     private void dropDangling(ChangeHeading heading, @Nullable OpenMark open) {
         if (open != null) {
-            dropDamaged(heading, MarkDamage.NO_END, at(open.opener().element()));
+            dropDamaged(heading, MarkDamage.NO_END, on(open.opener().line()));
         }
     }
 
     private void dropOrphanStop(ChangeHeading heading, NoteSite stop) {
-        dropDamaged(heading, MarkDamage.NO_START, at(stop.element()));
+        dropDamaged(heading, MarkDamage.NO_START, on(stop.line()));
     }
 
     /**
-     * @param where {@code null} when the mark sat on no element
+     * @param where {@code null} when the file puts the mark before its first line
      */
     private void dropDamaged(ChangeHeading heading, MarkDamage damage, @Nullable ChangeLines where) {
         drop(RecordedChange.damagedMark(heading, damage, where));
@@ -1267,18 +1260,15 @@ final class MeasureMapper {
     /**
      * Every element this reads sits on a line of the song.
      */
-    private static ChangeLines through(OpenMark open, NoteSite end) {
-        return new ChangeLines(
-            open.opener().element().requireParentLine(),
-            end.element().requireParentLine()
-        );
+    private static ChangeLines through(StaffElement opener, StaffElement end) {
+        return new ChangeLines(opener.requireParentLine(), end.requireParentLine());
     }
 
     /**
-     * @return {@code null} when {@code element} is {@code null}
+     * @return {@code null} when {@code line} is {@code null}
      */
-    private static @Nullable ChangeLines at(@Nullable StaffElement element) {
-        return element == null ? null : ChangeLines.on(element.requireParentLine());
+    private static @Nullable ChangeLines on(@Nullable Line line) {
+        return line == null ? null : ChangeLines.on(line);
     }
 
     /**

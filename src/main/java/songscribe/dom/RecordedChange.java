@@ -35,9 +35,6 @@ public final class RecordedChange {
     private final @Nullable ChangeLines where;
 
     /**
-     * Not public, so that another package cannot pair a heading with a reason that does not belong
-     * to it.
-     *
      * @param where {@code null} only for a change with no place in the song
      */
     RecordedChange(ChangeHeading heading, ChangeReason reason, @Nullable ChangeLines where) {
@@ -66,9 +63,6 @@ public final class RecordedChange {
         return heading + " (" + reason + ')';
     }
 
-    /**
-     * One entry stands for every accidental conversion in the file.
-     */
     public static RecordedChange accidentalsConverted() {
         return new RecordedChange(
             ChangeHeading.ACCIDENTALS_CONVERTED,
@@ -88,7 +82,7 @@ public final class RecordedChange {
      *
      * @param stated the whole date, as the file states it
      */
-    public static RecordedChange musicDatePartDropped(String stated) {
+    public static RecordedChange musicDatePartKept(String stated) {
         return dateDropped(new ChangeReason.DatePartKept(stated));
     }
 
@@ -118,8 +112,6 @@ public final class RecordedChange {
     }
 
     /**
-     * One entry for {@code line}, however many hidden tempos it held and showed.
-     *
      * @param line {@code null} when the song has no line to name
      */
     public static RecordedChange hiddenTempoShown(@Nullable Line line) {
@@ -129,9 +121,6 @@ public final class RecordedChange {
             line == null ? null : ChangeLines.on(line));
     }
 
-    /**
-     * Each line that lost a lyric gets one entry, however many it lost.
-     */
     public static RecordedChange lyricDropped(Line line) {
         return new RecordedChange(
             ChangeHeading.LYRICS_REMOVED,
@@ -139,9 +128,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each line that lost a syllable of a legacy lyric blob gets one entry, however many it lost.
-     */
     public static RecordedChange syllableDropped(Line line) {
         return new RecordedChange(
             ChangeHeading.LYRICS_REMOVED,
@@ -149,10 +135,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each line on which a word was ended, because the next syllable of the word was removed, gets
-     * one entry, however many were.
-     */
     public static RecordedChange wordEnded(Line line) {
         return new RecordedChange(
             ChangeHeading.WORDS_ENDED,
@@ -160,10 +142,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * The line on which the word that the song's last syllable continued was ended gets one entry,
-     * however many scripts held such a word.
-     */
     public static RecordedChange songEndWordEnded(Line line) {
         return new RecordedChange(
             ChangeHeading.WORDS_ENDED,
@@ -171,9 +149,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each line on which a lyric was rewritten gets one entry, however many were.
-     */
     public static RecordedChange lyricChainsEnded(Line line) {
         return new RecordedChange(
             ChangeHeading.LYRIC_CHAINS_ENDED,
@@ -181,9 +156,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each line that lost a glissando gets one entry, however many it lost.
-     */
     public static RecordedChange glissandoRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.GLISSANDOS_REMOVED,
@@ -191,10 +163,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each line that lost a grace note on its follower's pitch gets one entry, however many it
-     * lost.
-     */
     public static RecordedChange samePitchGraceNoteRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.GRACE_NOTES_REMOVED,
@@ -202,10 +170,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * The line on which the melisma that the song's last lyric sustained was stopped gets one
-     * entry, however many scripts held such a melisma.
-     */
     public static RecordedChange songEndMelismaStopped(Line line) {
         return new RecordedChange(
             ChangeHeading.MELISMAS_ENDED,
@@ -213,9 +177,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each line on which a lyric was rewritten gets one entry, however many were.
-     */
     public static RecordedChange melismasShortened(Line line) {
         return new RecordedChange(
             ChangeHeading.MELISMAS_SHORTENED,
@@ -223,9 +184,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each removed attachment gets one entry, on {@code line}.
-     */
     static RecordedChange attachmentRemoved(Line line, Attachment attachment, ChangeReason reason) {
         var heading = switch (attachment) {
             case AnnotationAttachment ignored -> ChangeHeading.ANNOTATIONS_REMOVED;
@@ -239,34 +197,20 @@ public final class RecordedChange {
     }
 
     /**
-     * One entry, on {@code line}, for each attachment of {@code element} that {@code holder} cannot
-     * hold ({@link ElementType#canHold}).
-     *
      * @param element still holds the attachments
-     * @param holder the type that {@code element} has, or that it is converted to; an edit passes
-     *     only a bar, because the reason recorded for any other type says that the file placed the
-     *     attachment there
+     * @param replacement the type that {@code element} is converted to: a bar, or a type that can
+     *     hold every attachment of {@code element} ({@link ElementType#canHold})
      */
-    public static List<RecordedChange> attachmentsNotHeld(Line line, StaffElement element, ElementType holder) {
-        var reason = holder.isBar()
-            ? ChangeReason.General.BAR_CANNOT_HOLD
-            : MarkDamage.WRONG_ELEMENT;
-
-        return element.attachmentsNotHeldBy(holder).stream()
-            .map(attachment -> attachmentRemoved(line, attachment, reason))
+    public static List<RecordedChange> attachmentsLostTo(ElementType replacement, Line line, StaffElement element) {
+        return element.attachmentsNotHeldBy(replacement).stream()
+            .map(attachment -> attachmentRemoved(line, attachment, ChangeReason.General.BAR_CANNOT_HOLD))
             .toList();
     }
 
-    /**
-     * @param where the lines of the two notes the tie joined
-     */
     static RecordedChange tieRemoved(Tie.Judgment.Reason reason, ChangeLines where) {
         return new RecordedChange(ChangeHeading.TIES_REMOVED, reason, where);
     }
 
-    /**
-     * Each line that lost a breath mark gets one entry, however many it lost.
-     */
     static RecordedChange breathMarkRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.BREATH_MARKS_REMOVED,
@@ -274,9 +218,6 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    /**
-     * Each removed final double barline gets one entry, on {@code line}.
-     */
     static RecordedChange finalBarlineRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.FINAL_BARLINES_REMOVED,
@@ -294,9 +235,16 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
+    public static RecordedChange tupletNumberUnreadable(Line line) {
+        return new RecordedChange(
+            ChangeHeading.TUPLETS_UPDATED,
+            MarkDamage.UNREADABLE_TUPLET_NUMBER,
+            ChangeLines.on(line));
+    }
+
     /**
      * @param heading the heading for the removal of the damaged mark's kind
-     * @param where {@code null} when the mark has no place in the song
+     * @param where {@code null} when the file puts the mark before its first line
      */
     public static RecordedChange damagedMark(ChangeHeading heading, MarkDamage damage, @Nullable ChangeLines where) {
         return new RecordedChange(heading, damage, where);

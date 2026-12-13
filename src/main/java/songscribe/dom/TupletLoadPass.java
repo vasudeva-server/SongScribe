@@ -121,7 +121,6 @@ final class TupletLoadPass {
     private static Placement place(Song song, TupletValidator.Sited<PendingTuplet> sited) {
         var pending = sited.tuplet();
         var site = sited.site();
-        var where = ChangeLines.on(site.line());
         var grade = pending.grade();
         var statedRatio = pending.statedRatio();
         var spanning = statedRatio == null
@@ -130,7 +129,7 @@ final class TupletLoadPass {
 
         return switch (spanning) {
             case Spanning.Refused<Tuplet> refused -> {
-                song.report(refused.reportedAt(where));
+                song.report(refused.entryAt(ChangeLines.on(site.line())));
                 yield Placement.DROPPED;
             }
 

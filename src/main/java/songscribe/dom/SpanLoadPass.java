@@ -68,7 +68,7 @@ final class SpanLoadPass {
      *     {@code song}, or its end does not sit in the anchor's line at or after the anchor
      * @effects adds a span to its anchor's line for every pending span not dropped; records to
      *     the load's report, in the order of {@code pendingSpans}, every pending span the pass
-     *     dropped, as {@link Spanning.Refused#reportedAt} states it on the span's line
+     *     dropped, as {@link Spanning.Refused#entryAt} states it on the span's line
      */
     static void run(Song song, List<? extends PendingSpan<?>> pendingSpans) {
         var sections = RepeatSections.of(song);
@@ -106,7 +106,7 @@ final class SpanLoadPass {
                 LOG.warn("Load pass: dropped an ill-formed span ({}) over elements {}-{} of line {} ({})",
                     refused.heading(), range.begin(), range.end(), lineIndex, refused.reason());
 
-                song.report(refused.reportedAt(ChangeLines.on(line)));
+                song.report(refused.entryAt(ChangeLines.on(line)));
             }
         }
     }

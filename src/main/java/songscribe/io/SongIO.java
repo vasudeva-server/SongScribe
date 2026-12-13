@@ -733,7 +733,7 @@ public final class SongIO {
             }
 
             if (month == null || !ChronoField.MONTH_OF_YEAR.range().isValidValue(month)) {
-                song.report(RecordedChange.musicDatePartDropped(stated));
+                song.report(RecordedChange.musicDatePartKept(stated));
                 return new PartialDate.YearOnly(parsedYear);
             }
 
@@ -746,7 +746,7 @@ public final class SongIO {
             var date = PartialDate.ofDayInMonth(yearMonth, dayNumber());
 
             if (!(date instanceof PartialDate.YearMonthDay)) {
-                song.report(RecordedChange.musicDatePartDropped(stated));
+                song.report(RecordedChange.musicDatePartKept(stated));
             }
 
             return date;

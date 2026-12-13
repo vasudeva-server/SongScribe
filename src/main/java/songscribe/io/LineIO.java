@@ -30,9 +30,12 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeLines;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
+import songscribe.dom.MarkDamage;
 import songscribe.dom.PendingBeam;
 import songscribe.dom.PendingEnding;
 import songscribe.dom.PendingHairpin;
@@ -40,6 +43,7 @@ import songscribe.dom.PendingMarks;
 import songscribe.dom.PendingTie;
 import songscribe.dom.PendingTrill;
 import songscribe.dom.PendingTuplet;
+import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.UserOffset;
@@ -235,7 +239,7 @@ public final class LineIO {
 
         private final List<PendingTuplet> pendingTupletData = new ArrayList<>();
 
-        private void parseTupletData(String str) {
+        private void parseTupletData(Line line, String str) {
             forEachSegment(str, (begin, end) -> {
                 var segment = parseSegmentAB(str, begin, end);
                 var grade = TupletGrade.TRIPLET.number();
@@ -249,6 +253,7 @@ public final class LineIO {
                         grade = Integer.parseInt(gradeText);
                     } catch (NumberFormatException _) {
                         LOG.warn("Corrupt document: malformed tuplet grade: '{}', using default {}", gradeText, grade);
+                        song.report(RecordedChange.tupletNumberUnreadable(line));
                     }
                 }
 
@@ -265,6 +270,8 @@ public final class LineIO {
 
                 if (grade == null) {
                     LOG.warn("Corrupt document: tuplet grade {} is outside 2..7, dropping tuplet", segment.grade());
+                    song.report(RecordedChange.damagedMark(
+                        ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, ChangeLines.on(line)));
                     continue;
                 }
 
@@ -341,6 +348,11 @@ public final class LineIO {
                         changes.lyricDropped(line);
                     }
 
+                    if (noteReader.droppedDynamic()) {
+                        song.report(RecordedChange.damagedMark(
+                            ChangeHeading.DYNAMICS_REMOVED, MarkDamage.UNREADABLE, ChangeLines.on(line)));
+                    }
+
                     if (noteReader.shownHiddenTempo()) {
                         changes.hiddenTempoShown(line);
                     }
@@ -374,7 +386,7 @@ public final class LineIO {
                         }
                         case XML_CRESCENDO -> parseHairpinEntries(Hairpin.Kind.CRESCENDO, str);
                         case XML_DIMINUENDO -> parseHairpinEntries(Hairpin.Kind.DIMINUENDO, str);
-                        case XML_TUPLETS, XML_TRIPLETS -> parseTupletData(str);
+                        case XML_TUPLETS, XML_TRIPLETS -> parseTupletData(line, str);
                         case XML_FSENDINGS -> parseEndingPairs(str);
                         case XML_TRILLS -> parseTrillPairs(str);
                     }

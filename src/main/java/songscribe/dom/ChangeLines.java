@@ -20,12 +20,9 @@
 package songscribe.dom;
 
 /**
- * The lines a recorded change was made on. The place stays right whatever lines the same edit or
- * load adds or removes around these lines before its report is built.
+ * The lines a recorded change was made on.
  *
- * @param first the line the change starts on, a line of the song that the edit or load changes
- * @param last  the line the change ends on, which is {@code first} or a later line of the same
- *              song; the record does not check it
+ * @param last {@code first} or a later line of the same song
  */
 public record ChangeLines(Line first, Line last) {
 
