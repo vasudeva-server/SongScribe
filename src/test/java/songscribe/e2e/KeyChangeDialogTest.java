@@ -46,101 +46,148 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Which keys count as a change is unit-tested in {@code KeyChangeSiteTest}; which key changes an
  * edit strands is in {@link KeyMoveStrandsKeyChangeTest}.
  */
-class KeyChangeDialogTest extends KeyChangeE2ETest {
+class KeyChangeDialogTest extends E2ETest {
 
     /** A key that no line or key change of the fixture carries or strands. */
     private static final Key UNUSED_KEY = Key.TWO_SHARPS;
 
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(app, score);
+    private final KeyChangeDriver keys = new KeyChangeDriver(score, dialogs);
+
     @Test
-    void testTheComboListsEveryKeyAndOpensOnTheKeyInEffectInAPopupThatFitsTheScreen() {
-        loadFixture(FIXTURE);
+    void testTheComboListsEveryKeyInAPopupThatFitsTheScreen() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var header = openOnHeader(SECOND_LINE);
-        var keys = header.comboBox(KeyChangeDialog.KEYS_COMBO).target();
-        assertThat(GuiActionRunner.execute(keys::getItemCount)).as("every key").isEqualTo(Key.allKeys().size());
-        assertThat(shownKey(header)).as("a line's header shows its own key").isEqualTo(ownKeyOf(SECOND_LINE));
-        requirePopupFitsTheScreenAndShowsTheKey(header, keys);
+        var header = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
+        var combo = header.comboBox(KeyChangeDialog.KEYS_COMBO).target();
+        assertThat(GuiActionRunner.execute(combo::getItemCount)).as("every key").isEqualTo(Key.allKeys().size());
+        requirePopupFitsTheScreenAndShowsTheKey(header, combo);
         cancel(header);
+    }
 
-        var keyChange = openOnKeyChange(SECOND_LINE, MID_LINE_KEY_CHANGE);
-        assertThat(shownKey(keyChange)).as("a mid-line key change shows its key").isEqualTo(keyChangeAt(SECOND_LINE));
+    @Test
+    void testTheDialogOpensOnTheOwnKeyOfALinesHeader() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
+
+        var header = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
+        assertThat(KeyChangeDriver.shownKey(header))
+            .as("a line's header shows its own key")
+            .isEqualTo(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE));
+        cancel(header);
+    }
+
+    @Test
+    void testTheDialogOpensOnTheKeyOfAMidLineKeyChange() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
+
+        var keyChange = keys.openOnKeyChange(KeyChangeDriver.SECOND_LINE, KeyChangeDriver.MID_LINE_KEY_CHANGE);
+        assertThat(KeyChangeDriver.shownKey(keyChange))
+            .as("a mid-line key change shows its key")
+            .isEqualTo(keyChangeAt(KeyChangeDriver.SECOND_LINE));
         cancel(keyChange);
+    }
 
-        var newPosition = openAtNewPosition(THIRD_LINE, SECOND_NOTE);
-        assertThat(shownKey(newPosition))
+    @Test
+    void testTheDialogOpensOnTheInheritedKeyAtANewPosition() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
+
+        var newPosition = keys.openAtNewPosition(KeyChangeDriver.THIRD_LINE, KeyChangeDriver.SECOND_NOTE);
+        assertThat(KeyChangeDriver.shownKey(newPosition))
             .as("a position with no key change shows the key it inherits")
-            .isEqualTo(runningKeyOf(THIRD_LINE));
+            .isEqualTo(keys.runningKeyOf(KeyChangeDriver.THIRD_LINE));
         cancel(newPosition);
     }
 
     @Test
-    void testOnlyAKeyThatChangesTheLineWritesOneUndoStep() {
-        loadFixture(FIXTURE);
+    void testAnUnchangedOkWritesNothing() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var cleanTitle = title();
-        var lineKey = ownKeyOf(SECOND_LINE);
-        assertUnmodified(cleanTitle, "the fixture loads clean");
+        var cleanTitle = UndoDriver.title();
+        UndoDriver.assertUnmodified(cleanTitle, "the fixture loads clean");
 
-        var unchanged = openOnHeader(SECOND_LINE);
+        var unchanged = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
         requireOkEnabled(unchanged);
-        pressOk(unchanged);
-        assertUnmodified(cleanTitle, "an unchanged OK writes nothing");
+        keys.pressOk(unchanged);
+        UndoDriver.assertUnmodified(cleanTitle, "an unchanged OK writes nothing");
+    }
 
-        var reverted = openOnHeader(SECOND_LINE);
-        choose(reverted, UNUSED_KEY);
+    @Test
+    void testAChangedAndRevertedOkWritesNothing() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
+
+        var cleanTitle = UndoDriver.title();
+        var lineKey = keys.ownKeyOf(KeyChangeDriver.SECOND_LINE);
+
+        var reverted = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
+        KeyChangeDriver.choose(reverted, UNUSED_KEY);
         requireOkEnabled(reverted);
-        choose(reverted, Objects.requireNonNull(lineKey));
-        pressOk(reverted);
-        assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
+        KeyChangeDriver.choose(reverted, Objects.requireNonNull(lineKey));
+        keys.pressOk(reverted);
+        UndoDriver.assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
+    }
 
-        var changed = openOnHeader(SECOND_LINE);
-        choose(changed, UNUSED_KEY);
-        pressOk(changed);
-        assertThat(ownKeyOf(SECOND_LINE)).as("the line takes the chosen key").isEqualTo(UNUSED_KEY);
-        assertOneUndoStep(Strings.ACTION_EDIT_OP_CHANGE_KEY, cleanTitle);
-        assertThat(ownKeyOf(SECOND_LINE)).as("Undo restores the line's key").isEqualTo(lineKey);
+    @Test
+    void testAKeyThatChangesTheLineWritesOneUndoStep() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
+
+        var cleanTitle = UndoDriver.title();
+        var lineKey = keys.ownKeyOf(KeyChangeDriver.SECOND_LINE);
+
+        var changed = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
+        KeyChangeDriver.choose(changed, UNUSED_KEY);
+        keys.pressOk(changed);
+        assertThat(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE)).as("the line takes the chosen key").isEqualTo(UNUSED_KEY);
+        undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_CHANGE_KEY, cleanTitle);
+        assertThat(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE)).as("Undo restores the line's key").isEqualTo(lineKey);
     }
 
     @Test
     void testAMidLineKeyChangeIsChangedInPlaceAndTheLineThatInheritsFollows() {
-        loadFixture(FIXTURE);
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var elements = elementsOf(THIRD_LINE);
-        var original = keyChangeElementAt(THIRD_LINE);
-        var inherited = runningKeyOf(FOURTH_LINE);
+        var elements = score.elementsOf(KeyChangeDriver.THIRD_LINE);
+        var original = keyChangeElementAt(KeyChangeDriver.THIRD_LINE);
+        var inherited = keys.runningKeyOf(KeyChangeDriver.FOURTH_LINE);
 
-        var dialog = openOnKeyChange(THIRD_LINE, MID_LINE_KEY_CHANGE);
-        choose(dialog, UNUSED_KEY);
-        pressOk(dialog);
+        var dialog = keys.openOnKeyChange(KeyChangeDriver.THIRD_LINE, KeyChangeDriver.MID_LINE_KEY_CHANGE);
+        KeyChangeDriver.choose(dialog, UNUSED_KEY);
+        keys.pressOk(dialog);
 
-        assertThat(keyChangeElementAt(THIRD_LINE)).as("the key change keeps its identity").isSameAs(original);
-        assertThat(keyChangeAt(THIRD_LINE)).as("the key change carries the new key").isEqualTo(UNUSED_KEY);
-        assertThat(elementsOf(THIRD_LINE))
+        assertThat(keyChangeElementAt(KeyChangeDriver.THIRD_LINE))
+            .as("the key change keeps its identity")
+            .isSameAs(original);
+        assertThat(keyChangeAt(KeyChangeDriver.THIRD_LINE)).as("the key change carries the new key").isEqualTo(UNUSED_KEY);
+        assertThat(score.elementsOf(KeyChangeDriver.THIRD_LINE))
             .as("no second key change and no barline appear")
             .hasSameSizeAs(elements);
-        assertThat(runningKeyOf(FOURTH_LINE)).as("the line that inherits takes the new key").isEqualTo(UNUSED_KEY);
+        assertThat(keys.runningKeyOf(KeyChangeDriver.FOURTH_LINE))
+            .as("the line that inherits takes the new key")
+            .isEqualTo(UNUSED_KEY);
 
-        undo();
-        assertThat(elementsOf(THIRD_LINE)).as("one Undo restores the key change").isEqualTo(elements);
-        assertThat(runningKeyOf(FOURTH_LINE)).as("and the next line's key on the same Undo").isEqualTo(inherited);
-        assertThat(canUndo()).as("the edit was one undo step").isFalse();
+        undo.undo();
+        assertThat(score.elementsOf(KeyChangeDriver.THIRD_LINE)).as("one Undo restores the key change").isEqualTo(elements);
+        assertThat(keys.runningKeyOf(KeyChangeDriver.FOURTH_LINE))
+            .as("and the next line's key on the same Undo")
+            .isEqualTo(inherited);
+        assertThat(UndoDriver.canUndo()).as("the edit was one undo step").isFalse();
     }
 
-    private void requirePopupFitsTheScreenAndShowsTheKey(DialogFixture dialog, JComboBox<?> keys) {
+    private void requirePopupFitsTheScreenAndShowsTheKey(DialogFixture dialog, JComboBox<?> combo) {
         dialog.comboBox(KeyChangeDialog.KEYS_COMBO).click();
-        robot.waitForIdle();
+        app.robot().waitForIdle();
 
         var popup = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> (ComboPopup) keys.getUI().getAccessibleChild(keys, 0)));
+            () -> (ComboPopup) combo.getUI().getAccessibleChild(combo, 0)));
         var popupBounds = Objects.requireNonNull(GuiActionRunner.execute(() -> {
             var component = (Component) popup;
 
             return new Rectangle(component.getLocationOnScreen(), component.getSize());
         }));
         var screenBounds = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> keys.getGraphicsConfiguration().getBounds()));
+            () -> combo.getGraphicsConfiguration().getBounds()));
         var usableBounds = Objects.requireNonNull(GuiActionRunner.execute(() -> {
-            var configuration = keys.getGraphicsConfiguration();
+            var configuration = combo.getGraphicsConfiguration();
             var insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
             var bounds = configuration.getBounds();
 
@@ -171,21 +218,21 @@ class KeyChangeDialogTest extends KeyChangeE2ETest {
             assertThat(scrolls).as("a popup that cannot show every key scrolls").isTrue();
         }
 
-        GuiActionRunner.execute(keys::hidePopup);
-        robot.waitForIdle();
+        GuiActionRunner.execute(combo::hidePopup);
+        app.robot().waitForIdle();
     }
 
     private void requireOkEnabled(DialogFixture dialog) {
-        button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireEnabled();
+        dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireEnabled();
     }
 
     private void cancel(DialogFixture dialog) {
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }
 
     private KeyChangeElement keyChangeElementAt(int lineIndex) {
         return (KeyChangeElement) Objects.requireNonNull(
-            GuiActionRunner.execute(() -> song().getLine(lineIndex).getElement(MID_LINE_KEY_CHANGE)));
+            GuiActionRunner.execute(() -> score.song().getLine(lineIndex).getElement(KeyChangeDriver.MID_LINE_KEY_CHANGE)));
     }
 
     private Key keyChangeAt(int lineIndex) {

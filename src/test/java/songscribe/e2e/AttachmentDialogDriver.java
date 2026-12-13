@@ -20,8 +20,6 @@
 
 package songscribe.e2e;
 
-import java.awt.Point;
-import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Objects;
@@ -36,11 +34,8 @@ import org.assertj.swing.fixture.JPopupMenuFixture;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.BeatUnit;
-import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
@@ -51,43 +46,43 @@ import songscribe.ui.dialog.BeatChangeDialog;
 import songscribe.ui.dialog.TempoDialog;
 
 /**
- * Opens an attachment dialog on an element of a fixture through the menu, and drives one of its
- * controls away from the value the element carries and back. Finds a decoration of line
- * {@value #LINE} through its hit region, and selects it with a click.
+ * Drives the dialogs that edit an attachment: opens one on an element of a fixture through the
+ * menu, or on the song's tempo through its mark, and moves one of its controls away from the value
+ * it shows and back.
  */
-abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
+final class AttachmentDialogDriver {
 
     /** One line of six eighth notes in two triplets, under a quarter-note beat. */
-    protected static final String LENIENT_TUPLETS = "lenient-tuplets";
+    static final String LENIENT_TUPLETS = "lenient-tuplets";
 
     /** Three quarter notes, the second carrying a left-aligned annotation with a user y offset. */
-    protected static final String HAND_PLACED_ANNOTATION = "hand-placed-annotation";
+    static final String HAND_PLACED_ANNOTATION = "hand-placed-annotation";
+
+    /** Four notes: 0 has a fermata, 1 an accent, 2 a fall, and 3 the dynamic mf. */
+    static final String DECORATED_NOTES = "decorated-notes";
 
     /**
      * The third note of a line of three, which carries no attachment. Not the first: the song's
      * first element takes no tempo change, because the song's own tempo is in force there.
      */
-    protected static final int BARE_NOTE = 2;
+    static final int BARE_NOTE = 2;
 
     /** The note of {@value #HAND_PLACED_ANNOTATION} that carries the annotation. */
-    protected static final int ANNOTATED_NOTE = 1;
-
-    /** The one note that {@link #buildANoteWith} inserts. */
-    protected static final int DECORATED_NOTE = 0;
+    static final int ANNOTATED_NOTE = 1;
 
     /**
      * The first note of the second triplet of {@value #LENIENT_TUPLETS}, which carries no
      * attachment. No later note of a triplet takes a new tempo change or beat change.
      */
-    protected static final int BARE_TRIPLET_START = 3;
+    static final int BARE_TRIPLET_START = 3;
 
     /** The second note of the first triplet of {@value #LENIENT_TUPLETS}, which carries a beat change. */
-    protected static final int BEAT_CHANGE_NOTE = 1;
+    static final int BEAT_CHANGE_NOTE = 1;
 
     /** The second note of the second triplet of {@value #LENIENT_TUPLETS}, which carries a tempo change. */
-    protected static final int TEMPO_CHANGE_NOTE = 4;
+    static final int TEMPO_CHANGE_NOTE = 4;
 
-    protected static final DialogCase ANNOTATION = new DialogCase(
+    static final DialogCase ANNOTATION = new DialogCase(
         "annotation",
         () -> Actions.ANNOTATION_ACTION,
         AnnotationDialog.class,
@@ -101,10 +96,10 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
 
             return attachment != null ? attachment.getAnnotation() : null;
         },
-        AttachmentDialogE2ETest::changeAlignment
+        AttachmentDialogDriver::changeAlignment
     );
 
-    protected static final DialogCase BEAT_CHANGE = new DialogCase(
+    static final DialogCase BEAT_CHANGE = new DialogCase(
         "beat change",
         () -> Actions.BEAT_CHANGE_ACTION,
         BeatChangeDialog.class,
@@ -121,7 +116,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         dialog -> changeCombo(dialog, BeatChangeDialog.DURATION_COMBO)
     );
 
-    protected static final DialogCase TEMPO_CHANGE = new DialogCase(
+    static final DialogCase TEMPO_CHANGE = new DialogCase(
         "tempo change",
         () -> Actions.TEMPO_CHANGE_ACTION,
         TempoDialog.class,
@@ -145,7 +140,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
      * @param action       opens the dialog on the selected element. A supplier, because the
      *                     actions exist only once the main window is built
      * @param dialogClass  the dialog the action opens
-     * @param fixture      the fixture whose line {@value #LINE} carries one on {@code carrierIndex}
+     * @param fixture      the fixture whose first line carries one on {@code carrierIndex}
      * @param carrierIndex the element that carries one
      * @param bareIndex    an element of that line that carries none and takes one
      * @param addOpKey     the string key of the operation an Add records
@@ -154,7 +149,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
      * @param change       moves one control of an open dialog to a value other than the one it
      *                     shows, and answers the gesture that moves it back
      */
-    protected record DialogCase(
+    record DialogCase(
         String description,
         Supplier<UIAction> action,
         Class<?> dialogClass,
@@ -173,43 +168,43 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         }
     }
 
-    /** Selects an element of line {@value #LINE} and opens the case's dialog on it from the menu. */
-    protected DialogFixture openDialog(DialogCase dialogCase, int elementIndex) {
-        selectNote(LINE, elementIndex);
+    private final AppDriver app;
+    private final ScoreDriver score;
+    private final DialogDriver dialogs;
+    private final HitRegionDriver hitRegions;
+
+    AttachmentDialogDriver(ScoreDriver score, DialogDriver dialogs, HitRegionDriver hitRegions) {
+        app = score.app();
+        this.score = score;
+        this.dialogs = dialogs;
+        this.hitRegions = hitRegions;
+    }
+
+    /** Selects an element of the first line and opens the case's dialog on it from the menu. */
+    DialogFixture openDialog(DialogCase dialogCase, int elementIndex) {
+        score.selectNote(ScoreDriver.FIRST_LINE, elementIndex);
         var action = dialogCase.action().get();
 
-        return awaitDialog(
-            () -> Objects.requireNonNull(findMenuItemForAction(null, action)).doClick(),
+        return dialogs.awaitDialog(
+            () -> Objects.requireNonNull(app.findMenuItemForAction(null, action)).doClick(),
             dialogCase.dialogClass());
     }
 
-    /** Sets the beat and the speed that an open tempo dialog shows. */
-    protected static void fillTempo(DialogFixture dialog, BeatUnit beat, int bpm) {
-        dialog.comboBox(TempoDialog.TEMPO_TYPE_COMBO).selectItem(beat.ordinal());
-        dialog.spinner(TempoDialog.TEMPO_SPINNER).select(bpm);
-    }
-
-    /** Adds a tempo change, which must not be redundant, to an element of line {@value #LINE}. */
-    protected void addTempoChange(int elementIndex, BeatUnit beat, int bpm) {
-        var dialog = openDialog(TEMPO_CHANGE, elementIndex);
-        fillTempo(dialog, beat, bpm);
-        pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
-    }
-
     /** Opens the tempo dialog on the song's own tempo with a double-click on its mark. */
-    protected DialogFixture openSongTempo() {
-        performLayout(LINE);
-        enterSelectMode();
-        robot.click(screenPointOf(new HitTarget.SongTempo()), MouseButton.LEFT_BUTTON, DOUBLE_CLICK);
+    DialogFixture openSongTempo() {
+        score.performLayout(ScoreDriver.FIRST_LINE);
+        score.enterSelectMode();
+        app.robot().click(hitRegions.screenPointOf(new HitTarget.SongTempo()), MouseButton.LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
 
-        return awaitDialog(TempoDialog.class);
+        return dialogs.awaitDialog(TempoDialog.class);
     }
 
-    protected @Nullable Object valueAt(DialogCase dialogCase, int elementIndex) {
-        return GuiActionRunner.execute(() -> dialogCase.valueOf().apply(song().getLine(LINE).getElement(elementIndex)));
+    @Nullable Object valueAt(DialogCase dialogCase, int elementIndex) {
+        return GuiActionRunner.execute(
+            () -> dialogCase.valueOf().apply(score.song().getLine(ScoreDriver.FIRST_LINE).getElement(elementIndex)));
     }
 
-    protected static String modifyLabel() {
+    static String modifyLabel() {
         return Strings.get(Strings.LABEL_BUTTON_MODIFY);
     }
 
@@ -217,7 +212,7 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
      * Chooses the longest item of the annotation dialog's presets menu, and answers the text the
      * text area then shows.
      */
-    protected static String selectLongestText(DialogFixture dialog) {
+    static String selectLongestText(DialogFixture dialog) {
         dialog.button(AnnotationDialog.PRESETS_BUTTON).click();
 
         var activePopup = dialog.robot().findActivePopupMenu();
@@ -239,77 +234,6 @@ abstract class AttachmentDialogE2ETest extends MessagesPanelE2ETest {
         }
 
         return text;
-    }
-
-    /**
-     * Builds line {@value #LINE} as one quarter note, selects it, and applies {@code decoration}
-     * to it.
-     */
-    protected void buildANoteWith(UIAction decoration) {
-        resetSong();
-        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
-        selectNote(LINE, DECORATED_NOTE);
-        clickAction(decoration);
-    }
-
-    /** Builds line {@value #LINE} as three quarter notes, so {@link #BARE_NOTE} is the last. */
-    protected void buildThreeNotes() {
-        resetSong();
-        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-    }
-
-    protected HitTarget.Attachment attachmentTarget(int elementIndex, AttachmentKind<?> kind) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new HitTarget.Attachment(song().getLine(LINE).getElement(elementIndex), kind)));
-    }
-
-    protected HitTarget.Articulation articulationTarget(int noteIndex, ArticulationType type) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new HitTarget.Articulation((NoteElement) song().getLine(LINE).getElement(noteIndex), type)));
-    }
-
-    protected HitTarget.Slide slideTarget(int noteIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new HitTarget.Slide((NoteElement) song().getLine(LINE).getElement(noteIndex))));
-    }
-
-    /** Lays out line {@value #LINE} and selects {@code target} with a click on its region. */
-    protected <T extends HitTarget.Selectable> T selectDecoration(T target) {
-        performLayout(LINE);
-        enterSelectMode();
-        clickAt(screenPointOf(target));
-
-        return target;
-    }
-
-    /** The screen point at the center of {@code target}'s region on line {@value #LINE}. */
-    protected Point screenPointOf(HitTarget target) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> layoutCenterOnScreen(lineComponentOf(LINE), regionBoundsSsOnEventThread(target))));
-    }
-
-    /**
-     * The bounds of {@code target}'s region on line {@value #LINE}, in the layout's line-local,
-     * midline-relative staff spaces.
-     */
-    protected Rectangle2D regionBoundsSs(HitTarget target) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> regionBoundsSsOnEventThread(target)));
-    }
-
-    protected HitTarget.@Nullable Selectable selectedTarget() {
-        return GuiActionRunner.execute(() -> scoreView().getSelectionCoordinator().getSelectedTarget());
-    }
-
-    /** Call it on the event thread. */
-    private Rectangle2D regionBoundsSsOnEventThread(HitTarget target) {
-        var layoutResult = Objects.requireNonNull(lineComponentOf(LINE).getLayoutResult());
-
-        return layoutResult.getHitRegistry().regions().stream()
-            .filter(candidate -> candidate.target().equals(target))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("the layout holds no region for " + target))
-            .shapeSs()
-            .getBounds2D();
     }
 
     /** Moves the annotation's alignment from left, the fixture's, to right. */

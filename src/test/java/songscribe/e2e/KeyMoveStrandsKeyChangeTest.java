@@ -39,68 +39,77 @@ import static org.assertj.core.api.Assertions.assertThat;
  * stranded key change with the barline in front of it, and one Undo restores what the edit
  * removed. Which key changes a move strands is unit-tested in {@code KeyChangeStrandingTest}.
  */
-class KeyMoveStrandsKeyChangeTest extends KeyChangeE2ETest {
+class KeyMoveStrandsKeyChangeTest extends E2ETest {
 
     /** The two notes of a copied run that also holds a barline and a key change. */
     private static final int NOTES_IN_COPIED_RUN = 2;
 
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(app, score);
+    private final KeyChangeDriver keys = new KeyChangeDriver(score, dialogs);
+
     @Test
     void testDeletingALineRemovesTheKeyChangeItStrandsAndOneUndoRestoresBoth() {
-        loadFixture(FIXTURE);
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
         var lineCount = lineCount();
-        var secondLine = elementsOf(SECOND_LINE);
-        var thirdLine = elementsOf(THIRD_LINE);
+        var secondLine = keys.describeElements(KeyChangeDriver.SECOND_LINE);
+        var thirdLine = keys.describeElements(KeyChangeDriver.THIRD_LINE);
 
-        enterSelectMode();
-        clickAt(staffHeaderPoint(SECOND_LINE));
-        clickAction(Actions.DELETE_ACTION);
+        score.enterSelectMode();
+        app.clickAt(score.staffHeaderPoint(KeyChangeDriver.SECOND_LINE));
+        app.clickAction(Actions.DELETE_ACTION);
 
         assertThat(lineCount()).as("the selected line is deleted").isEqualTo(lineCount - 1);
-        assertThat(runningKeyOf(SECOND_LINE))
+        assertThat(keys.runningKeyOf(KeyChangeDriver.SECOND_LINE))
             .as("the line after the deleted one takes the key of the line before it")
             .isEqualTo(Key.NO_ACCIDENTALS);
-        assertThat(elementsOf(SECOND_LINE))
+        assertThat(keys.describeElements(KeyChangeDriver.SECOND_LINE))
             .as("its key change to C, now restating the key in effect, goes with its barline")
-            .hasSize(thirdLine.size() - STRANDED_ELEMENT_COUNT)
+            .hasSize(thirdLine.size() - KeyChangeDriver.STRANDED_ELEMENT_COUNT)
             .noneMatch(element -> element.startsWith(KeyChangeElement.class.getSimpleName()))
             .noneMatch(element -> element.equals(BarElement.class.getSimpleName()));
 
-        clickAction(Actions.UNDO_ACTION);
+        undo.undo();
 
         assertThat(lineCount()).as("one Undo restores the deleted line").isEqualTo(lineCount);
-        assertThat(elementsOf(SECOND_LINE)).as("the deleted line returns as it was").isEqualTo(secondLine);
-        assertThat(elementsOf(THIRD_LINE))
+        assertThat(keys.describeElements(KeyChangeDriver.SECOND_LINE)).as("the deleted line returns as it was").isEqualTo(secondLine);
+        assertThat(keys.describeElements(KeyChangeDriver.THIRD_LINE))
             .as("the removed key change and its barline return on the same Undo")
             .isEqualTo(thirdLine);
-        assertThat(runningKeyOf(THIRD_LINE)).as("the line after it inherits D♭ again").isEqualTo(Key.FIVE_FLATS);
+        assertThat(keys.runningKeyOf(KeyChangeDriver.THIRD_LINE)).as("the line after it inherits D♭ again").isEqualTo(Key.FIVE_FLATS);
     }
 
     @Test
-    void testAPastedKeyChangeLandsOnlyWhereItChangesTheKeyAndRemovesTheOneItStrands() {
-        loadFixture(FIXTURE);
+    void testAPastedKeyChangeThatRestatesTheRunningKeyIsDroppedWithItsBarline() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var secondLineSize = elementsOf(SECOND_LINE).size();
+        var secondLineSize = keys.describeElements(KeyChangeDriver.SECOND_LINE).size();
 
-        copyRun(SECOND_LINE, SECOND_NOTE, NOTE_AFTER_KEY_CHANGE);
-        pasteAt(insertionPoint(SECOND_LINE, MIDDLE_STAFF_LINE));
+        copyRun(KeyChangeDriver.SECOND_LINE, KeyChangeDriver.SECOND_NOTE, KeyChangeDriver.NOTE_AFTER_KEY_CHANGE);
+        pasteAt(score.insertionPoint(KeyChangeDriver.SECOND_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
 
-        assertThat(elementsOf(SECOND_LINE))
+        assertThat(keys.describeElements(KeyChangeDriver.SECOND_LINE))
             .as("a key change to D♭ pasted where D♭ is already running is dropped with its barline")
             .hasSize(secondLineSize + NOTES_IN_COPIED_RUN)
             .filteredOn(element -> element.startsWith(KeyChangeElement.class.getSimpleName()))
             .hasSize(1);
+    }
 
-        copyRun(THIRD_LINE, SECOND_NOTE, NOTE_AFTER_KEY_CHANGE);
-        pasteAt(insertionPointBefore(THIRD_LINE, SECOND_NOTE, MIDDLE_STAFF_LINE));
+    @Test
+    void testAPastedKeyChangeThatChangesTheKeyLandsAndRemovesTheOneItStrands() {
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var thirdLine = elementsOf(THIRD_LINE);
+        copyRun(KeyChangeDriver.THIRD_LINE, KeyChangeDriver.SECOND_NOTE, KeyChangeDriver.NOTE_AFTER_KEY_CHANGE);
+        pasteAt(score.insertionPointBefore(KeyChangeDriver.THIRD_LINE, KeyChangeDriver.SECOND_NOTE, ScoreDriver.MIDDLE_STAFF_LINE));
+
+        var thirdLine = keys.describeElements(KeyChangeDriver.THIRD_LINE);
         var keyChanges = thirdLine.stream()
             .filter(element -> element.startsWith(KeyChangeElement.class.getSimpleName()))
             .toList();
         assertThat(keyChanges)
             .as("the pasted key change to C lands, and the original one it strands goes")
-            .containsExactly(describeKeyChange(Key.NO_ACCIDENTALS));
+            .containsExactly(KeyChangeDriver.describeKeyChange(Key.NO_ACCIDENTALS));
         assertThat(thirdLine.get(thirdLine.indexOf(keyChanges.getFirst()) - 1))
             .as("the pasted key change lands with its barline")
             .isEqualTo(BarElement.class.getSimpleName());
@@ -112,77 +121,77 @@ class KeyMoveStrandsKeyChangeTest extends KeyChangeE2ETest {
 
     @Test
     void testALineKeyThatStrandsItsKeyChangeRemovesItAndOneUndoRestoresIt() {
-        loadFixture(FIXTURE);
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var secondLine = elementsOf(SECOND_LINE);
-        var lineKey = ownKeyOf(SECOND_LINE);
-        var strandedKey = keyAt(SECOND_LINE, MID_LINE_KEY_CHANGE);
+        var secondLine = keys.describeElements(KeyChangeDriver.SECOND_LINE);
+        var lineKey = keys.ownKeyOf(KeyChangeDriver.SECOND_LINE);
+        var strandedKey = keyAt(KeyChangeDriver.SECOND_LINE, KeyChangeDriver.MID_LINE_KEY_CHANGE);
 
-        var dialog = openOnHeader(SECOND_LINE);
-        choose(dialog, strandedKey);
-        pressOk(dialog);
+        var dialog = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
+        KeyChangeDriver.choose(dialog, strandedKey);
+        keys.pressOk(dialog);
 
-        var stranded = secondLine.size() - STRANDED_ELEMENT_COUNT;
-        assertThat(elementsOf(SECOND_LINE))
+        var stranded = secondLine.size() - KeyChangeDriver.STRANDED_ELEMENT_COUNT;
+        assertThat(keys.describeElements(KeyChangeDriver.SECOND_LINE))
             .as("the key change that restates the new line key goes with its barline")
             .hasSize(stranded)
             .noneMatch(element -> element.startsWith(KeyChangeElement.class.getSimpleName()))
             .noneMatch(element -> element.equals(BarElement.class.getSimpleName()));
-        assertThat(ownKeyOf(SECOND_LINE)).as("the line takes the chosen key").isEqualTo(strandedKey);
-        assertThat(runningKeyOf(THIRD_LINE)).as("the next line still inherits it").isEqualTo(strandedKey);
+        assertThat(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE)).as("the line takes the chosen key").isEqualTo(strandedKey);
+        assertThat(keys.runningKeyOf(KeyChangeDriver.THIRD_LINE)).as("the next line still inherits it").isEqualTo(strandedKey);
 
-        undo();
-        assertThat(elementsOf(SECOND_LINE)).as("one Undo restores the key change and its barline").isEqualTo(secondLine);
-        assertThat(ownKeyOf(SECOND_LINE)).as("and the line key").isEqualTo(lineKey);
-        assertThat(canUndo()).as("the edit was one undo step").isFalse();
+        undo.undo();
+        assertThat(keys.describeElements(KeyChangeDriver.SECOND_LINE)).as("one Undo restores the key change and its barline").isEqualTo(secondLine);
+        assertThat(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE)).as("and the line key").isEqualTo(lineKey);
+        assertThat(UndoDriver.canUndo()).as("the edit was one undo step").isFalse();
 
-        redo();
-        assertThat(elementsOf(SECOND_LINE)).as("Redo removes them again").hasSize(stranded);
-        assertThat(ownKeyOf(SECOND_LINE)).as("Redo sets the line key again").isEqualTo(strandedKey);
+        undo.redo();
+        assertThat(keys.describeElements(KeyChangeDriver.SECOND_LINE)).as("Redo removes them again").hasSize(stranded);
+        assertThat(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE)).as("Redo sets the line key again").isEqualTo(strandedKey);
     }
 
     @Test
     void testAKeyChangeToTheKeyInFrontOfItIsRemovedAndTheNextLineFollows() {
-        loadFixture(FIXTURE);
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var secondLine = elementsOf(SECOND_LINE);
-        var keyInFront = Objects.requireNonNull(ownKeyOf(SECOND_LINE));
+        var secondLine = keys.describeElements(KeyChangeDriver.SECOND_LINE);
+        var keyInFront = Objects.requireNonNull(keys.ownKeyOf(KeyChangeDriver.SECOND_LINE));
 
-        var dialog = openOnKeyChange(SECOND_LINE, MID_LINE_KEY_CHANGE);
-        choose(dialog, keyInFront);
-        pressOk(dialog);
+        var dialog = keys.openOnKeyChange(KeyChangeDriver.SECOND_LINE, KeyChangeDriver.MID_LINE_KEY_CHANGE);
+        KeyChangeDriver.choose(dialog, keyInFront);
+        keys.pressOk(dialog);
 
-        assertThat(elementsOf(SECOND_LINE))
+        assertThat(keys.describeElements(KeyChangeDriver.SECOND_LINE))
             .as("the key change is removed with its barline rather than rewritten")
-            .hasSize(secondLine.size() - STRANDED_ELEMENT_COUNT)
+            .hasSize(secondLine.size() - KeyChangeDriver.STRANDED_ELEMENT_COUNT)
             .noneMatch(element -> element.startsWith(KeyChangeElement.class.getSimpleName()));
-        assertThat(runningKeyOf(THIRD_LINE)).as("the next line inherits the key in front").isEqualTo(keyInFront);
+        assertThat(keys.runningKeyOf(KeyChangeDriver.THIRD_LINE)).as("the next line inherits the key in front").isEqualTo(keyInFront);
     }
 
     @Test
     void testANewKeyChangeRemovesTheOneItStrandsFurtherAlongTheLine() {
-        loadFixture(FIXTURE);
+        score.loadFixture(KeyChangeDriver.FIXTURE);
 
-        var secondLineSize = elementsOf(SECOND_LINE).size();
-        var laterKey = keyAt(SECOND_LINE, MID_LINE_KEY_CHANGE);
+        var secondLineSize = keys.describeElements(KeyChangeDriver.SECOND_LINE).size();
+        var laterKey = keyAt(KeyChangeDriver.SECOND_LINE, KeyChangeDriver.MID_LINE_KEY_CHANGE);
 
-        var dialog = openAtNewPosition(SECOND_LINE, SECOND_NOTE);
-        choose(dialog, laterKey);
-        pressOk(dialog);
+        var dialog = keys.openAtNewPosition(KeyChangeDriver.SECOND_LINE, KeyChangeDriver.SECOND_NOTE);
+        KeyChangeDriver.choose(dialog, laterKey);
+        keys.pressOk(dialog);
 
-        var secondLine = elementsOf(SECOND_LINE);
+        var secondLine = keys.describeElements(KeyChangeDriver.SECOND_LINE);
         var keyChanges = secondLine.stream()
             .filter(element -> element.startsWith(KeyChangeElement.class.getSimpleName()))
             .toList();
         assertThat(keyChanges)
             .as("exactly one key change to that key stays on the line")
-            .containsExactly(describeKeyChange(laterKey));
+            .containsExactly(KeyChangeDriver.describeKeyChange(laterKey));
         assertThat(secondLine.get(secondLine.indexOf(keyChanges.getFirst()) - 1))
             .as("the new key change lands with a barline of its own")
             .isEqualTo(BarElement.class.getSimpleName());
         assertThat(secondLine.indexOf(keyChanges.getFirst()))
             .as("the key change that stays is the new one, behind the barline placed before the second note")
-            .isEqualTo(SECOND_NOTE + 1);
+            .isEqualTo(KeyChangeDriver.SECOND_NOTE + 1);
         assertThat(secondLine)
             .as("the stranded key change goes with its barline")
             .hasSize(secondLineSize)
@@ -192,26 +201,26 @@ class KeyMoveStrandsKeyChangeTest extends KeyChangeE2ETest {
 
     /** Selects the run from one note to another on a line and copies it. */
     private void copyRun(int lineIndex, int firstElementIndex, int lastElementIndex) {
-        enterSelectMode();
-        clickAt(noteScreenPosition(lineIndex, firstElementIndex));
-        shiftClickAt(noteScreenPosition(lineIndex, lastElementIndex));
-        clickAction(Actions.COPY_ACTION);
-        deselectSelection();
+        score.enterSelectMode();
+        app.clickAt(score.noteScreenPosition(lineIndex, firstElementIndex));
+        app.shiftClickAt(score.noteScreenPosition(lineIndex, lastElementIndex));
+        app.clickAction(Actions.COPY_ACTION);
+        ScoreDriver.deselectSelection();
     }
 
     private void pasteAt(Point screenPoint) {
-        clickAction(Actions.PASTE_ACTION);
-        clickAt(screenPoint);
-        performLayout(SECOND_LINE);
-        performLayout(THIRD_LINE);
+        app.clickAction(Actions.PASTE_ACTION);
+        app.clickAt(screenPoint);
+        score.performLayout(KeyChangeDriver.SECOND_LINE);
+        score.performLayout(KeyChangeDriver.THIRD_LINE);
     }
 
     private Key keyAt(int lineIndex, int elementIndex) {
         return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> ((KeyChangeElement) song().getLine(lineIndex).getElement(elementIndex)).getKey()));
+            () -> ((KeyChangeElement) score.song().getLine(lineIndex).getElement(elementIndex)).getKey()));
     }
 
     private int lineCount() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLines().size()));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getLines().size()));
     }
 }

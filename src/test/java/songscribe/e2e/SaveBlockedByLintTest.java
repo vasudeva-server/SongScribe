@@ -1,22 +1,22 @@
 /*
- * SongScribe song notation program
- * Copyright (C) Sri Chinmoy Centres International
- *
- * This file is part of SongScribe.
- *
- * SongScribe is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 3 of the License, or
- * (at your option) any later version.
- *
- * SongScribe is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
- */
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
 
 package songscribe.e2e;
 
@@ -29,7 +29,7 @@ import javax.swing.UIManager;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -49,71 +49,79 @@ import static org.assertj.core.api.Assertions.assertThat;
  * rows; "Yes" writes the file. The
  * checks are unit-tested; which rule blocks what is a declaration in {@link LintRule}.
  */
-class SaveBlockedByLintTest extends MessagesPanelE2ETest {
+class SaveBlockedByLintTest extends E2ETest {
 
     private static final String UNTOUCHED_CONTENT = "the file Save must not write";
 
     /** What a written MusicXML file holds and {@link #UNTOUCHED_CONTENT} does not. */
     private static final String WRITTEN_FILE_MARKER = "score-partwise";
 
-    @AfterAll
-    void clearTheCurrentFile() {
-        GuiActionRunner.execute(() -> MainFrame.getInstance().setCurrentFile(null));
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
+
+    @AfterEach
+    void forgetTheCurrentFile() {
+        app.forgetCurrentFile();
     }
 
     @Test
-    void testNoOnTheConfirmationWritesNothingAndKeepsTheCurrentFile(@TempDir Path directory)
+    void testNoOnSaveWritesNothingAndKeepsTheCurrentFileTheModifiedStateAndTheRows(@TempDir Path directory)
         throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
+        var rows = panel.rowCount();
 
         saveThroughTheMenuAnswering(UIManager.getString("OptionPane.noButtonText"));
 
         assertThat(Files.readString(file)).as("the file is not written").isEqualTo(UNTOUCHED_CONTENT);
         assertThat(MainFrame.getInstance().getCurrentFile()).as("the current file is unchanged")
             .isEqualTo(file.toFile());
-        assertThat(isModified()).as("the song is still unsaved").isTrue();
+        assertThat(UndoDriver.isModified()).as("the song is still unsaved").isTrue();
+        assertThat(panel.rowCount()).as("No on Save keeps the rows").isEqualTo(rows);
     }
 
     @Test
-    void testYesOnTheConfirmationWritesTheFile(@TempDir Path directory) throws IOException {
+    void testYesOnSaveWritesTheFile(@TempDir Path directory) throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
 
         saveThroughTheMenuAnswering(UIManager.getString("OptionPane.yesButtonText"));
 
         assertThat(Files.readString(file)).as("the file is written").contains(WRITTEN_FILE_MARKER);
-        assertThat(isModified()).as("the song is saved").isFalse();
+        assertThat(UndoDriver.isModified()).as("the song is saved").isFalse();
     }
 
     @Test
-    void testNoOnSaveSaveAsAndWindowCloseWritesNothingAndKeepsTheRows(@TempDir Path directory)
-        throws IOException {
+    void testNoOnSaveAsWritesNothingAndKeepsTheRows(@TempDir Path directory) throws IOException {
         var file = openAFileWithANoteWithNoLyric(directory);
-        var rows = rowCount();
-        var no = UIManager.getString("OptionPane.noButtonText");
-
-        saveThroughTheMenuAnswering(no);
-        assertThat(rowCount()).as("No on Save keeps the rows").isEqualTo(rows);
+        var rows = panel.rowCount();
 
         var saveAsItem = GuiActionRunner.execute(
-            () -> findMenuItem(null, item -> item.getAction() instanceof SaveAsAction));
+            () -> AppDriver.findMenuItem(null, item -> item.getAction() instanceof SaveAsAction));
         assertThat(saveAsItem).as("the File menu has a Save As item").isNotNull();
-        var saveAsAlert = awaitAlert(saveAsItem::doClick);
+        var saveAsAlert = dialogs.awaitAlert(saveAsItem::doClick);
         saveAsAlert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
-        pressButton(saveAsAlert, Objects.requireNonNull(no));
-        assertThat(rowCount()).as("No on Save As keeps the rows").isEqualTo(rows);
+        dialogs.pressButton(saveAsAlert, Objects.requireNonNull(UIManager.getString("OptionPane.noButtonText")));
+
+        assertThat(Files.readString(file)).as("No on Save As writes nothing").isEqualTo(UNTOUCHED_CONTENT);
+        assertThat(panel.rowCount()).as("No on Save As keeps the rows").isEqualTo(rows);
+    }
+
+    @Test
+    void testNoOnTheWindowCloseWritesNothingAndKeepsTheRows(@TempDir Path directory) throws IOException {
+        var file = openAFileWithANoteWithNoLyric(directory);
+        var rows = panel.rowCount();
 
         // "Don't Save" here quits the process; "Save" leads to the lint confirmation, and its "No"
         // cancels the quit.
         var frame = MainFrame.getInstance();
-        var saveChanges = awaitAlert(() -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
+        var saveChanges = dialogs.awaitAlert(() -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
         saveChanges.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
-        pressButton(saveChanges, Strings.get(Strings.BUTTON_SAVE));
-        var closeAlert = awaitAlert();
+        dialogs.pressButton(saveChanges, Strings.get(Strings.BUTTON_SAVE));
+        var closeAlert = dialogs.awaitAlert();
         closeAlert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
-        pressButton(closeAlert, Objects.requireNonNull(no));
-        assertThat(rowCount()).as("No on the close keeps the rows").isEqualTo(rows);
+        dialogs.pressButton(closeAlert, Objects.requireNonNull(UIManager.getString("OptionPane.noButtonText")));
 
-        assertThat(Files.readString(file)).as("no answer writes the file").isEqualTo(UNTOUCHED_CONTENT);
+        assertThat(Files.readString(file)).as("No on the close writes nothing").isEqualTo(UNTOUCHED_CONTENT);
+        assertThat(panel.rowCount()).as("No on the close keeps the rows").isEqualTo(rows);
     }
 
     /**
@@ -121,15 +129,16 @@ class SaveBlockedByLintTest extends MessagesPanelE2ETest {
      * inserts a note with no lyric, which the missing-lyric rule flags.
      */
     private Path openAFileWithANoteWithNoLyric(Path directory) throws IOException {
-        resetSong();
+        score.newSong();
+        panel.showMessagesPanel();
 
         var file = directory.resolve("blocked.musicxml");
         Files.writeString(file, UNTOUCHED_CONTENT);
         GuiActionRunner.execute(() -> MainFrame.getInstance().setCurrentFile(file.toFile()));
 
-        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
+        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
 
-        assertThat(GuiActionRunner.execute(() -> scoreView().getLintReport().hasFlag(LintRule.Flag.BLOCKS_OUTPUT)))
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getLintReport().hasFlag(LintRule.Flag.BLOCKS_OUTPUT)))
             .as("the note the click inserted has no lyric")
             .isTrue();
 
@@ -144,11 +153,11 @@ class SaveBlockedByLintTest extends MessagesPanelE2ETest {
         assertThat(buttonText).isNotNull();
 
         var saveItem = GuiActionRunner.execute(
-            () -> findMenuItem(null, item -> item.getAction() instanceof SaveAction));
+            () -> AppDriver.findMenuItem(null, item -> item.getAction() instanceof SaveAction));
         assertThat(saveItem).as("the File menu has a Save item").isNotNull();
 
-        var alert = awaitAlert(saveItem::doClick);
+        var alert = dialogs.awaitAlert(saveItem::doClick);
         alert.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
-        pressButton(alert, buttonText);
+        dialogs.pressButton(alert, buttonText);
     }
 }

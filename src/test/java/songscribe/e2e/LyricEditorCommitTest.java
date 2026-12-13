@@ -26,7 +26,6 @@ import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.dom.Script;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,31 +33,33 @@ import static org.assertj.core.api.Assertions.assertThat;
  * What the lyric editor writes when Enter commits text that reaches it by a paste, past the keys
  * the editor handles itself.
  */
-class LyricEditorCommitTest extends LyricEditorE2ETest {
+class LyricEditorCommitTest extends E2ETest {
 
-    private static final int LINE = 0;
+    /** Three notes; 0 and 2 have the lyric {@value LyricEditorDriver#SYLLABLE}. */
+    private static final String MIDDLE_NOTE_FIXTURE = "middle-note-without-lyric";
+
+    private static final int LINE = ScoreDriver.FIRST_LINE;
 
     private static final int NOTE = 0;
 
+    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
+
     @Test
     void testAPastedSpaceCommittedWithEnterErasesTheLyric() {
-        resetSong();
-        buildNotes(LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
-        openLyricEditorOn(LINE, NOTE);
-        type(SYLLABLE);
-        pressEditorKey(KeyEvent.VK_ENTER, 0);
-        assertThat(notationOn(LINE, NOTE)).as("the note holds a syllable before the paste").isEqualTo(SYLLABLE);
+        score.loadFixture(MIDDLE_NOTE_FIXTURE);
+        assertThat(lyrics.notationOn(LINE, NOTE)).as("the note holds a syllable before the paste")
+            .isEqualTo(LyricEditorDriver.SYLLABLE);
 
-        openLyricEditorOn(LINE, NOTE);
+        lyrics.openLyricEditorOn(LINE, NOTE);
         GuiActionRunner.execute(() -> {
-            var editor = activeEditor();
+            var editor = lyrics.activeEditor();
             editor.selectAll();
             editor.replaceSelection(" ");
         });
-        pressEditorKey(KeyEvent.VK_ENTER, 0);
+        lyrics.pressEditorKey(KeyEvent.VK_ENTER, 0);
 
         assertThat(GuiActionRunner.execute(
-            () -> song().getLine(LINE).getElement(NOTE).getLyricForScript(Script.LATIN)))
+            () -> score.song().getLine(LINE).getElement(NOTE).getLyricForScript(Script.LATIN)))
             .as("a pasted space committed with Enter erases the lyric")
             .isNull();
     }

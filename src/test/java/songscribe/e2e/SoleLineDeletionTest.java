@@ -35,53 +35,60 @@ import static org.assertj.core.api.Assertions.assertThat;
  * notes, and one Undo shows the deleted line again. Which key and which terminal the fresh line
  * takes in each case is unit-tested in {@code LineDeletionTest}.
  */
-class SoleLineDeletionTest extends KeyChangeE2ETest {
+class SoleLineDeletionTest extends E2ETest {
+
+    /** One line in {@link Key#NO_ACCIDENTALS} with two notes. */
+    private static final String SOLE_LINE_FIXTURE = "sole-line-in-c";
 
     private static final int SOLE_LINE = 0;
 
+    private final UndoDriver undo = new UndoDriver(app, score);
+    private final KeyChangeDriver keys = new KeyChangeDriver(score, new DialogDriver(app));
+
     @Test
     void testDeletingTheSoleLineShowsAFreshLineInItsKeyAndOneUndoShowsTheLineAgain() {
-        resetSong();
-        performLayout(SOLE_LINE);
+        score.loadFixture(SOLE_LINE_FIXTURE);
         var chosenKey = Key.NO_ACCIDENTALS;
-        assertThat(chosenKey).as("the line gets a key other than the default").isNotEqualTo(Key.DEFAULT);
-        var dialog = openOnHeader(SOLE_LINE);
-        choose(dialog, chosenKey);
-        pressOk(dialog);
-        enterEditMode();
-        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-        var elements = elementsOf(SOLE_LINE);
+        assertThat(chosenKey).as("the line has a key other than the default").isNotEqualTo(Key.DEFAULT);
+        assertThat(keys.ownKeyOf(SOLE_LINE)).as("the fixture's line has that key").isEqualTo(chosenKey);
+        var elements = score.elementsOf(SOLE_LINE);
 
-        enterSelectMode();
-        clickAt(staffHeaderPoint(SOLE_LINE));
-        clickAction(Actions.DELETE_ACTION);
+        deleteTheSoleLine();
 
         requireTheViewShowsOnlyTheSongsLine();
-        assertThat(effectiveElementCount()).as("the fresh line is empty").isZero();
-        assertThat(ownKeyOf(SOLE_LINE)).as("the fresh line takes the key of the deleted one").isEqualTo(chosenKey);
+        assertThat(score.elementCount(SOLE_LINE)).as("the fresh line is empty").isZero();
+        assertThat(keys.ownKeyOf(SOLE_LINE)).as("the fresh line takes the key of the deleted one").isEqualTo(chosenKey);
 
-        undo();
+        undo.undo();
 
         requireTheViewShowsOnlyTheSongsLine();
-        assertThat(elementsOf(SOLE_LINE)).as("one Undo restores the line").isEqualTo(elements);
-        assertThat(ownKeyOf(SOLE_LINE)).as("the line has its key again").isEqualTo(chosenKey);
+        assertThat(score.elementsOf(SOLE_LINE)).as("one Undo restores the line").isEqualTo(elements);
+        assertThat(keys.ownKeyOf(SOLE_LINE)).as("the line has its key again").isEqualTo(chosenKey);
+    }
 
-        redo();
-        enterEditMode();
-        buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
-        assertThat(effectiveElementCount()).as("a click enters a note on the fresh line").isEqualTo(1);
+    @Test
+    void testAClickEntersANoteOnTheFreshLine() {
+        score.loadFixture(SOLE_LINE_FIXTURE);
+
+        deleteTheSoleLine();
+
+        score.enterEditMode();
+        score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
+        assertThat(score.elementCount(SOLE_LINE)).as("a click enters a note on the fresh line").isEqualTo(1);
+    }
+
+    private void deleteTheSoleLine() {
+        score.enterSelectMode();
+        app.clickAt(score.staffHeaderPoint(SOLE_LINE));
+        app.clickAction(Actions.DELETE_ACTION);
     }
 
     private void requireTheViewShowsOnlyTheSongsLine() {
         GuiActionRunner.execute(() -> {
-            assertThat(song().getLines()).as("the song has one line").hasSize(1);
-            assertThat(Objects.requireNonNull(scoreView().getLineComponent(SOLE_LINE)).getLine())
+            assertThat(score.song().getLines()).as("the song has one line").hasSize(1);
+            assertThat(Objects.requireNonNull(score.scoreView().getLineComponent(SOLE_LINE)).getLine())
                 .as("the view shows that line")
-                .isSameAs(song().getLine(SOLE_LINE));
+                .isSameAs(score.song().getLine(SOLE_LINE));
         });
-    }
-
-    private int effectiveElementCount() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(SOLE_LINE).effectiveElementCount()));
     }
 }

@@ -318,15 +318,15 @@ the reason for it is still in hand.
   untriaged: their subject is the linter.
 - **→ Pass 32.** `report/ReportRowsTest` is untriaged.
 - **→ Pass 25.** These e2e tests were promoted from manual checks and are untriaged against the
-  design regime: `MessagesPanelE2ETest` (the base), `MessagesPanelMarksTest`,
+  design regime: `MessagesPanelDriver` (the driver), `MessagesPanelMarksTest`,
   `MessagesPanelSelectionTest` and `MessagesPanelToggleTest` test the Messages panel;
-  `LyricEditorE2ETest` (the base), `LyricEditorAtRepeatTest`, `LyricEditorCommitTest` and
+  `LyricEditorDriver` (the driver), `LyricEditorAtRepeatTest`, `LyricEditorCommitTest` and
   `LyricEditorLineFitTest` test the lyric editor. Pass 9 triaged only
   `LyricEditorAcrossLineBreakTest`.
 - **→ Pass 23.** These e2e tests were promoted from manual dialog checks and are untriaged:
-  `AttachmentDialogE2ETest` (the base), `AttachmentDialogCommitTest`,
-  `AnnotationOffsetSurvivesUndoTest`, `UnchangedCommitKeepsTupletsTest`, `KeyChangeE2ETest`
-  (the base), `KeyChangeDialogTest`, `KeyMoveStrandsKeyChangeTest`, `PreferencesDialogTest`
+  `AttachmentDialogDriver` (the driver), `AttachmentDialogCommitTest`,
+  `AnnotationOffsetSurvivesUndoTest`, `UnchangedCommitKeepsTupletsTest`, `KeyChangeDriver`
+  (the driver), `KeyChangeDialogTest`, `KeyMoveStrandsKeyChangeTest`, `PreferencesDialogTest`
   and `SongSettingsDialogTest`.
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
   untriaged.
