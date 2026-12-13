@@ -37,11 +37,13 @@ names a whole package, each list is that one directory.
 | `ui/selection` | `src/main/java/songscribe/ui/selection/` | `src/test/java/songscribe/ui/selection/` |
 | `dom`: `Key`, `KeySignature` | `…/songscribe/dom/Key.java`, `…/dom/KeySignature.java` | `…/test/…/dom/KeyTest.java`, `…/dom/KeySignatureTest.java` |
 
-A row marked *(undecomposed)* is a directory nobody has read yet. **Split it on
-the read**, never before: step 1 names the systems the directory actually holds,
-you take one of them, and step 9 rewrites the register's single row into those
-systems. Splitting from a directory listing predicts boundaries instead of
-finding them, which is the error the register exists to avoid.
+**Step 1 maps every row, and splits one that holds more than one system.** A
+row marked *(undecomposed)* is a directory nobody has read yet, and any other row
+can still turn out to be several systems. Split on the read, never before: step
+1 names the systems the row actually holds, rewrites the register's single row
+into those systems, and the pass goes on as the first of them. Splitting from a
+directory listing predicts boundaries instead of finding them, which is the
+error the register exists to avoid.
 
 Everything below calls the resolved target `<target>`, and everything the pass
 writes lives in `plans/design-pass-<pass>/` — the record and the findings
@@ -53,7 +55,10 @@ to be translated into a filename to be found again.
    context clear. If not, create the directory and the record from the template
    at [record-template.md](record-template.md).
 
-   **The *Gate* column decides where a resume lands.** A step marked 📖 stopped
+   **The *Gate* column decides where a resume lands.** A step marked 📝 has a
+   document that the advisor did not finish checking: do the rest of this step,
+   then start with *The advisor check* in `SKILL.md`, at the first item the
+   step's *Notes* does not name as checked. A step marked 📖 stopped
    at its review: open `plans/design-pass-<pass>/findings-<step>.md`, read what
    came back, and resolve it — the step has changed nothing in the tree, so
    there is nothing there to infer its state from.

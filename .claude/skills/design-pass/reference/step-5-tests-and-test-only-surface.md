@@ -12,6 +12,10 @@ work.
 
 ### Triage the tests
 
+**List every test class in the record's *Target***, with each method a test
+derives from, before you sort anything. This step makes that list itself, from
+the tree step 4 left.
+
 Each existing test resolves against the floor in `design.md`, not
 against a clause count:
 

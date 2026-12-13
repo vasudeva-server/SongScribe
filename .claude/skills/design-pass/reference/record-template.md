@@ -14,7 +14,7 @@ test path>.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
-| 1 Inventory | ⏳ | with 2 | — | |
+| 1 Map | ⏳ | ⏳ | — | |
 | 2 Class design | ⏳ | ⏳ | — | |
 | 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
@@ -25,10 +25,11 @@ test path>.
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
-*Gate* is the state of the step's findings document: ⏳ not written · 📖 open for
-review · ✅ resolved · n/a the step has no findings document. A gated step whose
-*Gate* is not ✅ has made no code change, so a resume that finds one 📖 reads the
-marked-up document rather than the tree.
+*Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
+advisor check is not complete · 📖 checked, and open for review · ✅ resolved ·
+n/a the step has no document. A map of step 1 that names one system and asks
+nothing has no document, and its *Gate* goes straight to ✅. A gated step whose *Gate* is not ✅ has made no code change, so
+a resume reads the document rather than the tree.
 
 *Plan* links the step's execution plan once it has one, and is where a resume
 picks up — take the first phase that plan's dashboard does not mark ✅. `—` means
