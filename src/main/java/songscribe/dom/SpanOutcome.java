@@ -31,7 +31,7 @@ public sealed interface SpanOutcome permits SpanOutcome.Keep, SpanOutcome.Remove
         INSTANCE
     }
 
-    record Remove(String reasonKey) implements SpanOutcome { }
+    record Remove(ChangeReason reason) implements SpanOutcome { }
 
     /**
      * @param range over the change's {@link ElementChange#projectedElements}, not over the

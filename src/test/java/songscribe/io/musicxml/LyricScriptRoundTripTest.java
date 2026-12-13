@@ -26,9 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
@@ -111,7 +111,7 @@ class LyricScriptRoundTripTest extends UnitTest {
 
         assertThat(result.report().changes()).singleElement().satisfies(change -> {
             assertThat(change.heading()).isEqualTo(ChangeHeading.LYRICS_REMOVED);
-            assertThat(change.description()).isEqualTo(Strings.get(Strings.REPORT_LYRICS_DETAIL));
+            assertThat(change.reason()).isEqualTo(ChangeReason.General.LYRICS_OF_NO_SCRIPT);
             assertThat(change.where()).isEqualTo(new LineRange(FIRST_LINE_INDEX, FIRST_LINE_INDEX));
         });
     }

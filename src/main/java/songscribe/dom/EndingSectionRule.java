@@ -21,7 +21,6 @@ package songscribe.dom;
 
 import java.util.List;
 
-import songscribe.Strings;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
@@ -55,7 +54,7 @@ final class EndingSectionRule implements ModificationRule {
      *
      * @effects when {@code batch} holds a mutation that can change a repeat section, removes
      *     every ending in the song whose split closes no open repeat section, and reports each
-     *     removal with {@link Strings#REPORT_REASON_ENDING_NO_OPEN_SECTION}
+     *     removal with {@link ChangeReason.General#ENDING_NO_OPEN_SECTION}
      */
     @Override
     public void apply(Song song, List<Mutation> batch) {
@@ -70,7 +69,7 @@ final class EndingSectionRule implements ModificationRule {
         for (var line : song.getLines()) {
             for (var ending : List.copyOf(line.spanRegistry().findEndings())) {
                 if (!Ending.closesOpenSection(sections, line, ending.getSplitIndex())) {
-                    ending.removeReported(Strings.REPORT_REASON_ENDING_NO_OPEN_SECTION);
+                    ending.removeReported(ChangeReason.General.ENDING_NO_OPEN_SECTION);
                 }
             }
         }

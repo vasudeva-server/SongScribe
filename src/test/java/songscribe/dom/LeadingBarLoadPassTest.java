@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -69,7 +68,7 @@ class LeadingBarLoadPassTest extends UnitTest {
      * @param ownKeyAfter   the line's own key afterwards, {@code null} when it inherits
      * @param keyAfter      the key the line's elements sound in afterwards
      * @param reportedAt    the line of each report entry, in order of removal
-     * @param reasonKey     the {@link Strings} key of each entry's description
+     * @param reason        the reason of each entry
      */
     private record LoadCase(
         String description,
@@ -79,7 +78,7 @@ class LeadingBarLoadPassTest extends UnitTest {
         @Nullable Key ownKeyAfter,
         Key keyAfter,
         List<LineRange> reportedAt,
-        String reasonKey
+        ChangeReason reason
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -93,7 +92,7 @@ class LeadingBarLoadPassTest extends UnitTest {
         assertThat(line.getKey()).isEqualTo(testCase.ownKeyAfter());
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.reportedAt().stream()
             .map(where -> new ReportedChange(
-                ChangeHeading.LEADING_BARS_REMOVED, Strings.get(testCase.reasonKey()), where))
+                ChangeHeading.LEADING_BARS_REMOVED, testCase.reason(), where))
             .toList());
     }
 
@@ -102,17 +101,17 @@ class LeadingBarLoadPassTest extends UnitTest {
             new LoadCase("a song that starts with two barlines loses both, one entry for the line",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "| | 3 3 F"),
                 FIRST_LINE, TWO_NOTES_AND_FINAL_BAR, Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
-                List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR),
+                List.of(ON_FIRST_LINE), ChangeReason.General.LEADING_BAR),
 
             new LoadCase("two barlines with a key change behind the second: the key change's key moves onto the line",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "| | K:TWO_SHARPS 3 3 F"),
                 FIRST_LINE, TWO_NOTES_AND_FINAL_BAR, Key.TWO_SHARPS, Key.TWO_SHARPS,
-                List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR_KEY),
+                List.of(ON_FIRST_LINE), ChangeReason.General.LEADING_BAR_KEY),
 
             new LoadCase("a first line of only barlines and a barline starting the second: one entry per line",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "| |", "| 3 3 F"),
                 SECOND_LINE, TWO_NOTES_AND_FINAL_BAR, null, Key.NO_ACCIDENTALS,
-                List.of(ON_FIRST_LINE, ON_SECOND_LINE), Strings.REPORT_REASON_LEADING_BAR),
+                List.of(ON_FIRST_LINE, ON_SECOND_LINE), ChangeReason.General.LEADING_BAR),
 
             new LoadCase("a song that holds only its terminal keeps it and reports nothing",
                 () -> loadSong(line -> {
@@ -120,32 +119,32 @@ class LeadingBarLoadPassTest extends UnitTest {
                     line.append(finalDoubleBarline());
                 }),
                 FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
-                List.of(), Strings.REPORT_REASON_LEADING_BAR),
+                List.of(), ChangeReason.General.LEADING_BAR),
 
             new LoadCase("an empty first line and a barline starting the second: the entry is on the second",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "", "| 3 3 F"),
                 SECOND_LINE, TWO_NOTES_AND_FINAL_BAR, null, Key.NO_ACCIDENTALS,
-                List.of(ON_SECOND_LINE), Strings.REPORT_REASON_LEADING_BAR),
+                List.of(ON_SECOND_LINE), ChangeReason.General.LEADING_BAR),
 
             new LoadCase("a barline with a key change behind it takes the key change along and moves its key onto the line",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "| K:TWO_SHARPS 3 3 F"),
                 FIRST_LINE, TWO_NOTES_AND_FINAL_BAR, Key.TWO_SHARPS, Key.TWO_SHARPS,
-                List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR_KEY),
+                List.of(ON_FIRST_LINE), ChangeReason.General.LEADING_BAR_KEY),
 
             new LoadCase("several barlines each with a key change: the line ends in the last key",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "| K:TWO_SHARPS | K:FOUR_SHARPS 3 3 F"),
                 FIRST_LINE, TWO_NOTES_AND_FINAL_BAR, Key.FOUR_SHARPS, Key.FOUR_SHARPS,
-                List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR_KEY),
+                List.of(ON_FIRST_LINE), ChangeReason.General.LEADING_BAR_KEY),
 
             new LoadCase("barlines followed by the terminal leave the terminal alone",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "| | F"),
                 FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
-                List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR),
+                List.of(ON_FIRST_LINE), ChangeReason.General.LEADING_BAR),
 
             new LoadCase("a barline with a key change followed by the terminal leaves the terminal in the moved key",
                 () -> loadCompactSong(Key.NO_ACCIDENTALS, "| K:TWO_SHARPS F"),
                 FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.TWO_SHARPS, Key.TWO_SHARPS,
-                List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR_KEY),
+                List.of(ON_FIRST_LINE), ChangeReason.General.LEADING_BAR_KEY),
 
             new LoadCase("a later line with its own key keeps it when the first line's key moves",
                 () -> loadSong(
@@ -158,12 +157,12 @@ class LeadingBarLoadPassTest extends UnitTest {
                         addCompactElements(second, "3 3 F");
                     }),
                 SECOND_LINE, TWO_NOTES_AND_FINAL_BAR, Key.FOUR_SHARPS, Key.FOUR_SHARPS,
-                List.of(ON_FIRST_LINE), Strings.REPORT_REASON_LEADING_BAR_KEY),
+                List.of(ON_FIRST_LINE), ChangeReason.General.LEADING_BAR_KEY),
 
             new LoadCase("a song built with no element loads holding only its terminal and reports nothing",
                 () -> loadSong(line -> line.line().setKey(Key.NO_ACCIDENTALS)),
                 FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
-                List.of(), Strings.REPORT_REASON_LEADING_BAR)
+                List.of(), ChangeReason.General.LEADING_BAR)
         );
     }
 }

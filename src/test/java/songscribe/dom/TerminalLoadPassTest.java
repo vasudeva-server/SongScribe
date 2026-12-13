@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,7 +63,7 @@ class TerminalLoadPassTest extends UnitTest {
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.removedOn().stream()
             .map(lineIndex -> new ReportedChange(
                 ChangeHeading.FINAL_BARLINES_REMOVED,
-                Strings.get(Strings.REPORT_REASON_FINAL_BARLINE_NOT_LAST),
+                ChangeReason.General.FINAL_BARLINE_NOT_LAST,
                 new LineRange(lineIndex, lineIndex)))
             .toList());
 

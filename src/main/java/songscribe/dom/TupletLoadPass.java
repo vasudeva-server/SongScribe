@@ -27,8 +27,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.Strings;
-
 /**
  * Turns the tuplets a reader found into the song's tuplets, or drops them.
  *
@@ -144,10 +142,7 @@ final class TupletLoadPass {
                     yield Placement.STATED;
                 }
 
-                song.report(new RecordedChange(
-                    ChangeHeading.TUPLETS_UPDATED,
-                    Strings.get(Strings.REPORT_UPDATED_DETAIL, grade.number(), tuplet.getRatio().normalNotes()),
-                    where));
+                song.report(RecordedChange.tupletUpdated(site.line(), tuplet));
                 yield Placement.UPDATED;
             }
         };

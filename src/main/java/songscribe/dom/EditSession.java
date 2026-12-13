@@ -78,9 +78,9 @@ final class EditSession extends ModificationSession {
 
         private int depth = 0;
 
-        OpenEdit(Song song, @Nullable String label) {
+        OpenEdit(@Nullable String label) {
             this.label = label;
-            this.report = new ChangeReport.Builder(song);
+            this.report = new ChangeReport.Builder();
         }
     }
 
@@ -144,7 +144,7 @@ final class EditSession extends ModificationSession {
         var edit = openEdit;
 
         if (edit == null) {
-            edit = new OpenEdit(song, label);
+            edit = new OpenEdit(label);
             openEdit = edit;
         }
 

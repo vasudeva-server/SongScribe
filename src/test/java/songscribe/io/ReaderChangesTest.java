@@ -26,16 +26,16 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
 import songscribe.dom.PendingMarks;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
-import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.SongFactory;
+import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.SongLoad;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +52,7 @@ class ReaderChangesTest extends UnitTest {
     private static final int THIRD_LINE = 2;
 
     private static final ReportedChange ACCIDENTALS_ENTRY = new ReportedChange(
-        ChangeHeading.ACCIDENTALS_CONVERTED, Strings.get(Strings.REPORT_ACCIDENTALS_DETAIL), null);
+        ChangeHeading.ACCIDENTALS_CONVERTED, ChangeReason.General.ACCIDENTALS_CONVERTED, null);
 
     /** What a case records, on a song of three lines. */
     @FunctionalInterface
@@ -150,22 +150,22 @@ class ReaderChangesTest extends UnitTest {
     }
 
     private static ReportedChange lyricEntry(int lineIndex) {
-        return entry(ChangeHeading.LYRICS_REMOVED, Strings.REPORT_LYRICS_DETAIL, lineIndex);
+        return entry(ChangeHeading.LYRICS_REMOVED, ChangeReason.General.LYRICS_OF_NO_SCRIPT, lineIndex);
     }
 
     private static ReportedChange syllableEntry(int lineIndex) {
-        return entry(ChangeHeading.LYRICS_REMOVED, Strings.REPORT_SYLLABLES_DETAIL, lineIndex);
+        return entry(ChangeHeading.LYRICS_REMOVED, ChangeReason.General.SYLLABLES_NOT_PLACED, lineIndex);
     }
 
     private static ReportedChange wordEntry(int lineIndex) {
-        return entry(ChangeHeading.WORDS_ENDED, Strings.REPORT_WORDS_DETAIL, lineIndex);
+        return entry(ChangeHeading.WORDS_ENDED, ChangeReason.General.WORD_CUT, lineIndex);
     }
 
     private static ReportedChange hiddenTempoEntry(int lineIndex) {
-        return entry(ChangeHeading.HIDDEN_TEMPOS_SHOWN, Strings.REPORT_REASON_HIDDEN_TEMPO_NO_DESCRIPTION, lineIndex);
+        return entry(ChangeHeading.HIDDEN_TEMPOS_SHOWN, ChangeReason.General.HIDDEN_TEMPO_NO_DESCRIPTION, lineIndex);
     }
 
-    private static ReportedChange entry(ChangeHeading heading, String detailKey, int lineIndex) {
-        return new ReportedChange(heading, Strings.get(detailKey), new LineRange(lineIndex, lineIndex));
+    private static ReportedChange entry(ChangeHeading heading, ChangeReason reason, int lineIndex) {
+        return new ReportedChange(heading, reason, new LineRange(lineIndex, lineIndex));
     }
 }

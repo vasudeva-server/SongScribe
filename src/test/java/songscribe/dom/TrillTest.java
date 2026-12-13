@@ -28,7 +28,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -80,9 +79,9 @@ class TrillTest extends UnitTest {
      *
      * @param description the line, as the test's display name
      * @param elements    makes the line's elements, in order
-     * @param reasonKey   the {@code Strings} key of the reason refused
+     * @param reason      the reason refused
      */
-    private record RefusedRangeCase(String description, Supplier<List<StaffElement>> elements, String reasonKey) {}
+    private record RefusedRangeCase(String description, Supplier<List<StaffElement>> elements, ChangeReason reason) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("acceptedRanges")
@@ -107,7 +106,7 @@ class TrillTest extends UnitTest {
         var line = lineOf(testCase.elements().get().toArray(StaffElement[]::new));
 
         assertThat(Trill.spanning(line, wholeRangeOf(line))).isEqualTo(new Spanning.Refused<Trill>(
-            testCase.reasonKey(), Spanning.Cause.RANGE, ChangeHeading.TRILLS_REMOVED));
+            testCase.reason(), Spanning.Cause.RANGE, ChangeHeading.TRILLS_REMOVED));
     }
 
     static Stream<RangeCase> acceptedRanges() {
@@ -123,21 +122,21 @@ class TrillTest extends UnitTest {
     static Stream<RefusedRangeCase> refusedRanges() {
         return Stream.of(
             new RefusedRangeCase("a single rest",
-                () -> List.of(crotchetRest()), Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                () -> List.of(crotchetRest()), ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RefusedRangeCase("starting on a rest",
-                () -> List.of(crotchetRest(), quaver()), Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                () -> List.of(crotchetRest(), quaver()), ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RefusedRangeCase("starting on a grace note",
-                () -> List.of(graceQuaver(), quaver()), Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                () -> List.of(graceQuaver(), quaver()), ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RefusedRangeCase("ending on a barline",
-                () -> List.of(quaver(), singleBarline()), Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                () -> List.of(quaver(), singleBarline()), ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RefusedRangeCase("ending on a key change",
-                () -> List.of(quaver(), keyChange(Key.ONE_SHARP)), Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                () -> List.of(quaver(), keyChange(Key.ONE_SHARP)), ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RefusedRangeCase("ending on a rest, with a rest inside, judged by its end first",
-                () -> List.of(quaver(), crotchetRest(), crotchetRest()), Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                () -> List.of(quaver(), crotchetRest(), crotchetRest()), ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RefusedRangeCase("a rest inside",
-                () -> List.of(quaver(), crotchetRest(), quaver()), Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK),
+                () -> List.of(quaver(), crotchetRest(), quaver()), ChangeReason.General.TRILL_REST_OR_BREATH_MARK),
             new RefusedRangeCase("a breath mark inside",
-                () -> List.of(quaver(), breathMark(), quaver()), Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK)
+                () -> List.of(quaver(), breathMark(), quaver()), ChangeReason.General.TRILL_REST_OR_BREATH_MARK)
         );
     }
 
@@ -149,9 +148,9 @@ class TrillTest extends UnitTest {
      *
      * @param description the edit, as the test's display name
      * @param edit        makes the edit, inside a modification bracket
-     * @param reasonKey   the {@code Strings} key of the reason reported
+     * @param reason      the reason reported
      */
-    private record RemovalCase(String description, Consumer<Line> edit, String reasonKey) {}
+    private record RemovalCase(String description, Consumer<Line> edit, ChangeReason reason) {}
 
     /**
      * One edit to a trilled line that leaves the trill alone.
@@ -192,7 +191,7 @@ class TrillTest extends UnitTest {
             assertThat(reports.reports()).singleElement().satisfies(entries ->
                 assertThat(entries).singleElement().satisfies(entry -> {
                     assertThat(entry.heading()).isEqualTo(ChangeHeading.TRILLS_REMOVED);
-                    assertThat(entry.description()).isEqualTo(Strings.get(testCase.reasonKey()));
+                    assertThat(entry.reason()).isEqualTo(testCase.reason());
                 }));
         });
     }
@@ -212,31 +211,31 @@ class TrillTest extends UnitTest {
         return Stream.of(
             new RemovalCase("deleting the anchor",
                 line -> line.removeRange(ElementRange.single(ANCHOR_INDEX)),
-                Strings.REPORT_REASON_ENDPOINT_DELETED),
+                ChangeReason.General.ENDPOINT_DELETED),
             new RemovalCase("deleting the end",
                 line -> line.removeRange(ElementRange.single(END_INDEX)),
-                Strings.REPORT_REASON_ENDPOINT_DELETED),
+                ChangeReason.General.ENDPOINT_DELETED),
             new RemovalCase("replacing the anchor with a rest",
                 line -> line.setElement(ANCHOR_INDEX, crotchetRest()),
-                Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RemovalCase("replacing the end with a grace note",
                 line -> line.setElement(END_INDEX, graceQuaver()),
-                Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RemovalCase("replacing the end with a barline",
                 line -> line.setElement(END_INDEX, singleBarline()),
-                Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new RemovalCase("replacing an interior note with a rest",
                 line -> line.setElement(INTERIOR_INDEX, crotchetRest()),
-                Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK),
+                ChangeReason.General.TRILL_REST_OR_BREATH_MARK),
             new RemovalCase("replacing an interior note with a breath mark",
                 line -> line.setElement(INTERIOR_INDEX, breathMark()),
-                Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK),
+                ChangeReason.General.TRILL_REST_OR_BREATH_MARK),
             new RemovalCase("inserting a rest inside it",
                 line -> line.addElement(INTERIOR_INDEX, crotchetRest()),
-                Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK),
+                ChangeReason.General.TRILL_REST_OR_BREATH_MARK),
             new RemovalCase("inserting a breath mark inside it",
                 line -> line.addElement(INTERIOR_INDEX, breathMark()),
-                Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK)
+                ChangeReason.General.TRILL_REST_OR_BREATH_MARK)
         );
     }
 

@@ -23,8 +23,6 @@ package songscribe.dom;
 import java.util.List;
 import java.util.function.Consumer;
 
-import songscribe.Strings;
-
 /**
  * The answer a span kind's factory gives for a range of a line: the span over it, or the reason
  * there is none.
@@ -54,13 +52,12 @@ public sealed interface Spanning<S extends Span<?>> permits Spanning.Spanned, Sp
     record Spanned<S extends Span<?>>(S span, List<S> absorbed) implements Spanning<S> {}
 
     /**
-     * @param reasonKey a {@code Strings} key whose value is plain text the user reads
-     * @param heading   the one the refused kind's {@link Span#reportHeading} returns
+     * @param heading the one the refused kind's {@link Span#reportHeading} returns
      */
-    record Refused<S extends Span<?>>(String reasonKey, Cause cause, ChangeHeading heading) implements Spanning<S> {
+    record Refused<S extends Span<?>>(ChangeReason reason, Cause cause, ChangeHeading heading) implements Spanning<S> {
 
-        public RecordedChange reportedAt(ChangeLines where) {
-            return new RecordedChange(heading, Strings.get(reasonKey), where);
+        RecordedChange reportedAt(ChangeLines where) {
+            return new RecordedChange(heading, reason, where);
         }
     }
 

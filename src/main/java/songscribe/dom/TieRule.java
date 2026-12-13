@@ -24,7 +24,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.message.mutation.FontChange;
 import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
@@ -48,7 +47,7 @@ final class TieRule implements ModificationRule {
      * @effects reports the {@link Tie.Judgment.Broken#entry() entry} of each
      *     tie removed, with its reason and its lines
      * @effects afterwards, no beam holds both notes of a tie that stays; each beam removed for
-     *     that is reported with {@link Strings#REPORT_REASON_BEAM_TIED_NOTES}
+     *     that is reported with {@link ChangeReason.General#BEAM_TIED_NOTES}
      */
     @Override
     public void apply(Song song, List<Mutation> batch) {
@@ -99,7 +98,7 @@ final class TieRule implements ModificationRule {
                     var beam = tie.beamHoldingBoth();
 
                     if (beam != null) {
-                        beam.removeReported(Strings.REPORT_REASON_BEAM_TIED_NOTES);
+                        beam.removeReported(ChangeReason.General.BEAM_TIED_NOTES);
                     }
                 }
                 case Tie.Judgment.Broken broken -> {

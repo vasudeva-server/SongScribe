@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
@@ -169,27 +168,27 @@ class SongLoadTest extends UnitTest {
         assertThat(loaded.report().changes()).containsExactly(
             new ReportedChange(
                 ChangeHeading.ACCIDENTALS_CONVERTED,
-                Strings.get(Strings.REPORT_ACCIDENTALS_DETAIL),
+                ChangeReason.General.ACCIDENTALS_CONVERTED,
                 null),
             new ReportedChange(
                 ChangeHeading.TUPLETS_UPDATED,
-                Strings.get(Strings.REPORT_UPDATED_DETAIL, grade.number(), TRIPLET_NORMAL_NOTES),
+                new ChangeReason.RatioDerived(grade, ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER)),
                 THE_LINE),
             new ReportedChange(
                 ChangeHeading.TUPLETS_REMOVED,
-                Strings.get(Strings.REPORT_REASON_NUMBER_EQUALS_NORMAL_NOTES),
+                TupletValidator.Reason.NUMBER_EQUALS_NORMAL_NOTES,
                 THE_LINE),
             new ReportedChange(
                 ChangeHeading.ENDINGS_REMOVED,
-                Strings.get(Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID,
                 THE_LINE),
             new ReportedChange(
                 ChangeHeading.HAIRPINS_REMOVED,
-                Strings.get(Strings.REPORT_REASON_HAIRPIN_ENDPOINT_UNUSABLE),
+                ChangeReason.General.HAIRPIN_ENDPOINT_UNUSABLE,
                 THE_LINE),
             new ReportedChange(
                 ChangeHeading.BREATH_MARKS_REMOVED,
-                Strings.get(Strings.REPORT_REASON_BREATH_MARK_HOST),
+                ChangeReason.General.BREATH_MARK_HOST,
                 THE_LINE));
     }
 
@@ -222,11 +221,11 @@ class SongLoadTest extends UnitTest {
         assertThat(loaded.report().changes()).containsExactly(
             new ReportedChange(
                 ChangeHeading.TEMPO_CHANGES_REMOVED,
-                Strings.get(Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT),
+                ChangeReason.General.TEMPO_CHANGE_REDUNDANT,
                 new LineRange(FIRST_LINE, FIRST_LINE)),
             new ReportedChange(
                 ChangeHeading.BEAT_CHANGES_REMOVED,
-                Strings.get(Strings.REPORT_REASON_BEAT_CHANGE_REDUNDANT),
+                ChangeReason.General.BEAT_CHANGE_REDUNDANT,
                 new LineRange(SECOND_LINE, SECOND_LINE)));
     }
 
@@ -274,7 +273,7 @@ class SongLoadTest extends UnitTest {
                     assertThat(line.spanRegistry().findSpans(Beam.class)).isEmpty();
                     assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
                         ChangeHeading.BEAMS_REMOVED,
-                        Strings.get(Strings.REPORT_REASON_BEAM_TIED_NOTES),
+                        ChangeReason.General.BEAM_TIED_NOTES,
                         new LineRange(FIRST_LINE, FIRST_LINE)));
                 }),
 
@@ -301,11 +300,11 @@ class SongLoadTest extends UnitTest {
                     assertThat(loaded.report().changes()).containsExactly(
                         new ReportedChange(
                             ChangeHeading.TEMPO_CHANGES_REMOVED,
-                            Strings.get(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT),
+                            MarkDamage.WRONG_ELEMENT,
                             new LineRange(FIRST_LINE, FIRST_LINE)),
                         new ReportedChange(
                             ChangeHeading.TEMPO_CHANGES_REMOVED,
-                            Strings.get(Strings.REPORT_REASON_TEMPO_CHANGE_REDUNDANT),
+                            ChangeReason.General.TEMPO_CHANGE_REDUNDANT,
                             new LineRange(FIRST_LINE, FIRST_LINE)));
                 }),
 
@@ -515,7 +514,7 @@ class SongLoadTest extends UnitTest {
         assertThat(loaded.song().getTempo()).isEqualTo(Tempo.DEFAULT);
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.TEMPO_CHANGES_REMOVED,
-            Strings.get(Strings.REPORT_REASON_MARK_FIRST_ELEMENT),
+            ChangeReason.General.MARK_FIRST_ELEMENT,
             new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 
@@ -566,14 +565,14 @@ class SongLoadTest extends UnitTest {
      * @param holder      builds the element that carries the attachment
      * @param attachment  builds the attachment
      * @param heading     the heading of the report entry, or {@code null} when the element keeps it
-     * @param reasonKey   the {@link Strings} key of the reason, when there is a heading
+     * @param reason      the reason, when there is a heading
      */
     private record NotHeldCase(
         String description,
         Supplier<StaffElement> holder,
         Supplier<Attachment> attachment,
         @Nullable ChangeHeading heading,
-        @Nullable String reasonKey
+        @Nullable ChangeReason reason
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -585,29 +584,29 @@ class SongLoadTest extends UnitTest {
         var loaded = loadSongOfLines(List.of(List.of(crotchet(), holder, crotchet())));
         var kind = testCase.attachment().get().kind();
         var heading = testCase.heading();
-        var reasonKey = testCase.reasonKey();
+        var reason = testCase.reason();
 
-        if (heading == null || reasonKey == null) {
+        if (heading == null || reason == null) {
             assertThat(holder.findAttachment(kind)).isNotNull();
             assertThat(loaded.report().isEmpty()).isTrue();
         } else {
             assertThat(holder.findAttachment(kind)).isNull();
             assertThat(loaded.report().changes()).containsExactly(
-                new ReportedChange(heading, Strings.get(reasonKey), new LineRange(FIRST_LINE, FIRST_LINE)));
+                new ReportedChange(heading, reason, new LineRange(FIRST_LINE, FIRST_LINE)));
         }
     }
 
     static Stream<NotHeldCase> notHeldCases() {
         return Stream.of(
             new NotHeldCase("a fermata on a barline", StaffElementFactory::singleBarline, FermataAttachment::new,
-                ChangeHeading.FERMATAS_REMOVED, Strings.REPORT_REASON_BAR_CANNOT_HOLD),
+                ChangeHeading.FERMATAS_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD),
             new NotHeldCase("a tempo change on a barline", StaffElementFactory::singleBarline,
                 () -> tempoChange(BeatUnit.CROTCHET, SLOWER_BPM),
-                ChangeHeading.TEMPO_CHANGES_REMOVED, Strings.REPORT_REASON_BAR_CANNOT_HOLD),
+                ChangeHeading.TEMPO_CHANGES_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD),
             new NotHeldCase("an annotation on a barline", StaffElementFactory::singleBarline,
                 () -> new AnnotationAttachment(Annotation.of("dolce")), null, null),
             new NotHeldCase("a fermata on a breath mark", StaffElementFactory::breathMark, FermataAttachment::new,
-                ChangeHeading.FERMATAS_REMOVED, Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT));
+                ChangeHeading.FERMATAS_REMOVED, MarkDamage.WRONG_ELEMENT));
     }
 
     private static PendingMarks marksOf(List<PendingBeam> beams, List<PendingTie> ties) {

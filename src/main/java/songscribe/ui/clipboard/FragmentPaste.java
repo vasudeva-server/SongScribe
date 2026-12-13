@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ChangeLines;
 import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
-import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 
@@ -114,7 +113,7 @@ public final class FragmentPaste {
         var reconciliation = PasteSpanReconciliation.reconcile(line, target, fragment.spans());
 
         for (var lost : reconciliation.targetSpansToRemove()) {
-            lost.span().removeReported(lost.reasonKey());
+            lost.span().removeReported(lost.reason());
         }
 
         if (deleteRange != null) {
@@ -150,7 +149,7 @@ public final class FragmentPaste {
         var song = line.getSong();
 
         for (var stranded : strandedSpans) {
-            song.report(stranded.span().reportedAt(stranded.reasonKey(), landedLines(line, stranded.covered())));
+            song.report(stranded.span().reportedAt(stranded.reason(), landedLines(line, stranded.covered())));
         }
     }
 

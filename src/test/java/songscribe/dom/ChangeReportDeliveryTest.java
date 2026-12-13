@@ -24,7 +24,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
@@ -125,17 +124,17 @@ class ChangeReportDeliveryTest extends UnitTest {
      */
     private static void assertHoldsEveryRemoval(List<ReportedChange> entries) {
         assertThat(entries)
-            .extracting(ReportedChange::heading, ReportedChange::description)
+            .extracting(ReportedChange::heading, ReportedChange::reason)
             .containsExactly(
                 tuple(
                     ChangeHeading.TRILLS_REMOVED,
-                    Strings.get(Strings.REPORT_REASON_REPLACED)),
+                    ChangeReason.General.REPLACED),
                 tuple(
                     ChangeHeading.TRILLS_REMOVED,
-                    Strings.get(Strings.REPORT_REASON_ENDPOINT_DELETED)),
+                    ChangeReason.General.ENDPOINT_DELETED),
                 tuple(
                     ChangeHeading.ENDINGS_REMOVED,
-                    Strings.get(Strings.REPORT_REASON_ENDING_NO_OPEN_SECTION)));
+                    ChangeReason.General.ENDING_NO_OPEN_SECTION));
     }
 
     @Test

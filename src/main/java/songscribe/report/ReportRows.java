@@ -84,7 +84,7 @@ public final class ReportRows {
         var where = change.where();
         var location = where == null ? null : lineLocation(where);
 
-        return new ChangeRow(change.heading().text(), location, change.description());
+        return new ChangeRow(change.heading().text(), location, change.reason().text());
     }
 
     /**

@@ -38,6 +38,7 @@ import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.Beam;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
@@ -144,11 +145,11 @@ class PasteSpanReconciliationTest extends UnitTest {
     }
 
     private static PasteSpanReconciliation.LostSpan straddledAway(Span<?> span) {
-        return new PasteSpanReconciliation.LostSpan(span, Strings.REPORT_REASON_PASTE_STRADDLED);
+        return new PasteSpanReconciliation.LostSpan(span, ChangeReason.General.PASTE_STRADDLED);
     }
 
     private static PasteSpanReconciliation.LostSpan droppedFromFragment(Span<?> span) {
-        return new PasteSpanReconciliation.LostSpan(span, Strings.REPORT_REASON_PASTE_FRAGMENT_DROPPED);
+        return new PasteSpanReconciliation.LostSpan(span, ChangeReason.General.PASTE_FRAGMENT_DROPPED);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -331,13 +332,13 @@ class PasteSpanReconciliationTest extends UnitTest {
      * @param description the case, as the test's display name
      * @param elements    the elements of the destination line
      * @param insertIndex where on the destination the fragment lands
-     * @param refusalKey  the reason the destination refuses the ending
+     * @param refusal     the reason the destination refuses the ending
      */
     private record RefusedEndingCase(
         String description,
         Supplier<List<StaffElement>> elements,
         ToIntFunction<Line> insertIndex,
-        String refusalKey
+        ChangeReason refusal
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -364,7 +365,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         assertThat(pasted.spansOnLine()).isEmpty();
         assertThat(pasted.reports()).singleElement().satisfies(report -> {
             assertThat(report.heading()).isEqualTo(ChangeHeading.ENDINGS_REMOVED);
-            assertThat(report.description()).isEqualTo(Strings.get(testCase.refusalKey()));
+            assertThat(report.reason()).isEqualTo(testCase.refusal());
         });
     }
 
@@ -372,10 +373,10 @@ class PasteSpanReconciliationTest extends UnitTest {
         return Stream.of(
             new RefusedEndingCase("after a double barline, its anchor is refused",
                 () -> List.of(crotchet(), doubleBarline()), Line::elementCount,
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
             new RefusedEndingCase("in front of a barline, its end bar is refused",
                 () -> List.of(crotchet(), singleBarline()), line -> line.elementCount() - 1,
-                Strings.REPORT_REASON_ENDING_BAR_AFTER_END)
+                ChangeReason.General.ENDING_BAR_AFTER_END)
         );
     }
 
@@ -399,11 +400,13 @@ class PasteSpanReconciliationTest extends UnitTest {
         addWithoutTracking(source.getSong(), () -> tripletOver(source, range, NoteValue.EIGHTH));
     }
 
-    private static ReportedChange metronomeMarkReport() {
-        return new ReportedChange(
-            ChangeHeading.TUPLETS_REMOVED,
-            Strings.get(Strings.REPORT_REASON_TUPLET_METRONOME_MARK),
-            new LineRange(FIRST_LINE, FIRST_LINE));
+    private static void assertOnlyTheMetronomeMarkIsReported(List<ReportedChange> reports) {
+        assertThat(reports)
+            .extracting(ReportedChange::heading, change -> change.reason().text(), ReportedChange::where)
+            .containsExactly(tuple(
+                ChangeHeading.TUPLETS_REMOVED,
+                Strings.get(Strings.REPORT_REASON_TUPLET_METRONOME_MARK),
+                new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 
     @Test
@@ -414,7 +417,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         var pasted = paste(Fragment.capture(source, FIRST_TRIPLET).instantiate(), lineOfNotation(EMPTY_LINE), 0);
 
         assertThat(pasted.spansOnLine()).isEmpty();
-        assertThat(pasted.reports()).containsExactly(metronomeMarkReport());
+        assertOnlyTheMetronomeMarkIsReported(pasted.reports());
     }
 
     @Test
@@ -428,7 +431,7 @@ class PasteSpanReconciliationTest extends UnitTest {
 
         assertThat(pasted.spansOnLine()).singleElement().isInstanceOfSatisfying(Tuplet.class, tuplet ->
             assertThat(tuplet.range()).isEqualTo(FIRST_TRIPLET));
-        assertThat(pasted.reports()).containsExactly(metronomeMarkReport());
+        assertOnlyTheMetronomeMarkIsReported(pasted.reports());
     }
 
     private static final Key RUNNING_KEY = Key.TWO_SHARPS;
@@ -460,10 +463,10 @@ class PasteSpanReconciliationTest extends UnitTest {
 
         assertThat(pasted.spansOnLine()).isEmpty();
         assertThat(pasted.reports())
-            .extracting(ReportedChange::heading, ReportedChange::description, ReportedChange::where)
+            .extracting(ReportedChange::heading, ReportedChange::reason, ReportedChange::where)
             .containsExactly(tuple(
                 testCase.heading(),
-                Strings.get(Strings.REPORT_REASON_ENDPOINT_DELETED),
+                ChangeReason.General.ENDPOINT_DELETED,
                 new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 

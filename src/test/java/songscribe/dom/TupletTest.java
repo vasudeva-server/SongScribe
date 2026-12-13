@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -112,9 +111,11 @@ class TupletTest extends UnitTest {
      * @param description the edit, as the test's display name
      * @param fixture     builds a fresh song holding one tuplet
      * @param edit        makes the edit, inside a modification bracket
-     * @param reasonKey   the {@code Strings} key of the reason reported
+     * @param reason      the reason reported
      */
-    private record RemovalCase(String description, Supplier<Fixture> fixture, Consumer<Line> edit, String reasonKey) {}
+    private record RemovalCase(
+        String description, Supplier<Fixture> fixture, Consumer<Line> edit, ChangeReason reason
+    ) {}
 
     /**
      * One edit to a fixture that leaves the tuplet alone.
@@ -148,7 +149,7 @@ class TupletTest extends UnitTest {
             assertThat(reports.reports()).singleElement().satisfies(entries ->
                 assertThat(entries).singleElement().satisfies(entry -> {
                     assertThat(entry.heading()).isEqualTo(ChangeHeading.TUPLETS_REMOVED);
-                    assertThat(entry.description()).isEqualTo(Strings.get(testCase.reasonKey()));
+                    assertThat(entry.reason()).isEqualTo(testCase.reason());
                 }));
         });
     }
@@ -225,7 +226,7 @@ class TupletTest extends UnitTest {
 
     /** The removal of a tuplet that an edit to the notes fixture unbalances. */
     private static RemovalCase interiorRemoval(String description, Supplier<Fixture> fixture, Consumer<Line> edit) {
-        return new RemovalCase(description, fixture, edit, Strings.REPORT_REASON_TUPLET_INTERIOR_CHANGED);
+        return new RemovalCase(description, fixture, edit, ChangeReason.General.TUPLET_INTERIOR_CHANGED);
     }
 
     /** The removal of the notes fixture's tuplet by a fermata written on the element at {@code index}. */
@@ -233,7 +234,7 @@ class TupletTest extends UnitTest {
         return new RemovalCase(description, TupletTest::notesFixture,
             line -> line.modifyElement(index, ElementField.FERMATA,
                 () -> line.getElement(index).putAttachment(new FermataAttachment())),
-            Strings.REPORT_REASON_FERMATA);
+            TupletValidator.Reason.FERMATA);
     }
 
     /**
@@ -242,13 +243,12 @@ class TupletTest extends UnitTest {
      * other field keeps it. The switch names every field, so a field added to
      * {@link ElementField} fails the build here until the contract says what it does.
      *
-     * @return the {@code Strings} key of the reason the tuplet is removed, or {@code null} when it
-     *     is kept
+     * @return the reason the tuplet is removed, or {@code null} when it is kept
      */
-    private static @Nullable String modificationReasonKey(ElementField field) {
+    private static @Nullable ChangeReason modificationReason(ElementField field) {
         return switch (field) {
-            case FERMATA -> Strings.REPORT_REASON_FERMATA;
-            case DOT_COUNT -> Strings.REPORT_REASON_TUPLET_INTERIOR_CHANGED;
+            case FERMATA -> TupletValidator.Reason.FERMATA;
+            case DOT_COUNT -> ChangeReason.General.TUPLET_INTERIOR_CHANGED;
             case SLIDE, PITCH, TRILL, STEM, ACCIDENTAL, ARTICULATION, DYNAMIC,
                  METRONOME, ANNOTATION, LYRIC, KEY -> null;
         };
@@ -257,21 +257,21 @@ class TupletTest extends UnitTest {
     /** One removal for every field whose modification removes the tuplet. */
     private static Stream<RemovalCase> fieldRemovals() {
         return Stream.of(ElementField.values()).flatMap(field -> {
-            var reasonKey = modificationReasonKey(field);
+            var reason = modificationReason(field);
 
-            if (reasonKey == null) {
+            if (reason == null) {
                 return Stream.empty();
             }
 
             return Stream.of(new RemovalCase("a modification of " + field + " on a member",
-                TupletTest::notesFixture, modifying(field), reasonKey));
+                TupletTest::notesFixture, modifying(field), reason));
         });
     }
 
     /** One kept case for every field whose modification leaves the tuplet alone. */
     private static Stream<KeptCase> fieldKeeps() {
         return Stream.of(ElementField.values()).flatMap(field -> {
-            if (modificationReasonKey(field) != null) {
+            if (modificationReason(field) != null) {
                 return Stream.empty();
             }
 

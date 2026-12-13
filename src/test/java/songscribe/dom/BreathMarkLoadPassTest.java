@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.SongFactory.LineBuilder;
 
@@ -117,7 +116,7 @@ class BreathMarkLoadPassTest extends UnitTest {
     private static ReportedChange removedOn(int lineIndex) {
         return new ReportedChange(
             ChangeHeading.BREATH_MARKS_REMOVED,
-            Strings.get(Strings.REPORT_REASON_BREATH_MARK_HOST),
+            ChangeReason.General.BREATH_MARK_HOST,
             new LineRange(lineIndex, lineIndex));
     }
 }

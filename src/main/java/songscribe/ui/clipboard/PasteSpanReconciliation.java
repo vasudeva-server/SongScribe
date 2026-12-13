@@ -24,8 +24,8 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
-import songscribe.Strings;
 import songscribe.dom.Beam;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
@@ -109,7 +109,7 @@ public record PasteSpanReconciliation(
      *
      * @param span a destination span still on its line, or a fragment span never added to any line
      */
-    public record LostSpan(Span<?> span, String reasonKey) {}
+    public record LostSpan(Span<?> span, ChangeReason reason) {}
 
     /**
      * What the target rule leaves of the fragment's spans.
@@ -140,8 +140,8 @@ public record PasteSpanReconciliation(
      * @invariant every one of {@code fragmentSpans} is in exactly one of
      *     {@link #fragmentSpansKept} and {@link #fragmentSpansDropped}
      * @invariant every destination span to remove has the reason
-     *     {@link Strings#REPORT_REASON_PASTE_STRADDLED}, and every dropped fragment span
-     *     the reason {@link Strings#REPORT_REASON_PASTE_FRAGMENT_DROPPED}
+     *     {@link ChangeReason.General#PASTE_STRADDLED}, and every dropped fragment span
+     *     the reason {@link ChangeReason.General#PASTE_FRAGMENT_DROPPED}
      * @effects none; {@code line} and its span registry are unchanged
      */
     public static PasteSpanReconciliation reconcile(
@@ -190,7 +190,7 @@ public record PasteSpanReconciliation(
                 || (span instanceof Hairpin hairpin && keptStraddledHairpinKinds.contains(hairpin.getKind()));
 
             if (dropped) {
-                droppedFragmentSpans.add(new LostSpan(span, Strings.REPORT_REASON_PASTE_FRAGMENT_DROPPED));
+                droppedFragmentSpans.add(new LostSpan(span, ChangeReason.General.PASTE_FRAGMENT_DROPPED));
             } else {
                 keptFragmentSpans.add(span);
             }
@@ -234,7 +234,7 @@ public record PasteSpanReconciliation(
         var sections = RepeatSections.of(line.getSong());
 
         for (var dropped : fragmentSpansDropped) {
-            reports.add(dropped.span().reportedAs(dropped.reasonKey()));
+            reports.add(dropped.span().reportedAs(dropped.reason()));
         }
 
         for (var span : fragmentSpansKept) {
@@ -265,12 +265,12 @@ public record PasteSpanReconciliation(
                 spanned.copyBaseStateFrom(fragmentSpan);
                 spansToAdd.add(spanned);
             }
-            case Spanning.Refused<S> refused -> reports.add(fragmentSpan.reportedAs(refused.reasonKey()));
+            case Spanning.Refused<S> refused -> reports.add(fragmentSpan.reportedAs(refused.reason()));
         }
     }
 
     private static LostSpan straddled(Span<?> span) {
-        return new LostSpan(span, Strings.REPORT_REASON_PASTE_STRADDLED);
+        return new LostSpan(span, ChangeReason.General.PASTE_STRADDLED);
     }
 
     /** The one thing that can beat a straddled destination hairpin. */

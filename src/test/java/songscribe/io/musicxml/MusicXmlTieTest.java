@@ -31,14 +31,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.Beam;
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
-import songscribe.dom.NoteElement;
 import songscribe.dom.LineRange;
-import songscribe.dom.ChangeHeading;
+import songscribe.dom.NoteElement;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.StaffElement;
 
@@ -48,13 +48,13 @@ import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.build;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.EIGHTH_DURATION;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.build;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.note;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
@@ -143,7 +143,7 @@ class MusicXmlTieTest extends UnitTest {
         assertThat(line.spanRegistry().findSpans(Beam.class)).as("the beam goes").isEmpty();
         assertThat(result.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.BEAMS_REMOVED,
-            Strings.get(Strings.REPORT_REASON_BEAM_TIED_NOTES),
+            ChangeReason.General.BEAM_TIED_NOTES,
             new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 

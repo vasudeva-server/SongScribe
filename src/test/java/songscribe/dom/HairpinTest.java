@@ -29,7 +29,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
@@ -57,13 +56,13 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 class HairpinTest extends UnitTest {
 
     private static final Spanning.Refused<Hairpin> ENDPOINT_UNUSABLE = refusal(
-        Strings.REPORT_REASON_HAIRPIN_ENDPOINT_UNUSABLE, Spanning.Cause.RANGE);
+        ChangeReason.General.HAIRPIN_ENDPOINT_UNUSABLE, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Hairpin> TOO_FEW_COLUMNS = refusal(
-        Strings.REPORT_REASON_HAIRPIN_TOO_FEW_NOTES, Spanning.Cause.RANGE);
+        ChangeReason.General.HAIRPIN_TOO_FEW_NOTES, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Hairpin> NON_SINGLE_BAR = refusal(
-        Strings.REPORT_REASON_HAIRPIN_NON_SINGLE_BAR, Spanning.Cause.RANGE);
+        ChangeReason.General.HAIRPIN_NON_SINGLE_BAR, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Hairpin> OPPOSITE_OVERLAP = refusal(
-        Strings.REPORT_REASON_HAIRPIN_OPPOSITE_OVERLAP, Spanning.Cause.OTHER_SPAN);
+        ChangeReason.General.HAIRPIN_OPPOSITE_OVERLAP, Spanning.Cause.OTHER_SPAN);
 
     /** A diminuendo that a crescendo over {@link #OVERLAPPING} shares two elements with. */
     private static final ElementRange OVERLAPPED = new ElementRange(1, 3);
@@ -325,8 +324,8 @@ class HairpinTest extends UnitTest {
                 assertThat(reports.reports()).singleElement().satisfies(entries ->
                     assertThat(entries).singleElement().satisfies(entry -> {
                         assertThat(entry.heading()).isEqualTo(ChangeHeading.HAIRPINS_REMOVED);
-                        assertThat(entry.description())
-                            .isEqualTo(Strings.get(Strings.REPORT_REASON_HAIRPIN_NON_SINGLE_BAR));
+                        assertThat(entry.reason())
+                            .isEqualTo(ChangeReason.General.HAIRPIN_NON_SINGLE_BAR);
                     }));
             });
 
@@ -383,8 +382,8 @@ class HairpinTest extends UnitTest {
         addWithoutTracking(line.getSong(), () -> hairpinOver(line, kind, range));
     }
 
-    private static Spanning.Refused<Hairpin> refusal(String reasonKey, Spanning.Cause cause) {
-        return new Spanning.Refused<>(reasonKey, cause, ChangeHeading.HAIRPINS_REMOVED);
+    private static Spanning.Refused<Hairpin> refusal(ChangeReason reason, Spanning.Cause cause) {
+        return new Spanning.Refused<>(reason, cause, ChangeHeading.HAIRPINS_REMOVED);
     }
 
     /** A case whose line holds {@code elements} and whose candidate is the whole line. */

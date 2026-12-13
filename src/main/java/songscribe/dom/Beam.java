@@ -26,7 +26,6 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.StaffPosition;
@@ -98,12 +97,12 @@ public final class Beam extends Span<NoteElement> {
      *     empty when it absorbs none; or {@link Spanning.Refused} with
      *     {@link Spanning.Cause#RANGE}, under {@link ChangeHeading#BEAMS_REMOVED}, and
      *     <ul>
-     *       <li>{@link Strings#REPORT_REASON_BEAM_TOO_FEW_NOTES} when {@code range} holds
+     *       <li>{@link ChangeReason.General#BEAM_TOO_FEW_NOTES} when {@code range} holds
      *           fewer than {@value #MIN_MEMBERS} elements that are not grace notes;</li>
-     *       <li>{@link Strings#REPORT_REASON_BEAM_UNBEAMABLE_ELEMENT} when an element
+     *       <li>{@link ChangeReason.General#BEAM_UNBEAMABLE_ELEMENT} when an element
      *           from its first non-grace element to its last is neither beamable nor a grace
      *           note;</li>
-     *       <li>{@link Strings#REPORT_REASON_BEAM_TIED_NOTES} when the widened range holds
+     *       <li>{@link ChangeReason.General#BEAM_TIED_NOTES} when the widened range holds
      *           both notes of a tie ({@link Tie#bothNotesIn(ElementRange)}).</li>
      *     </ul>
      *     The reasons are judged in that order.
@@ -112,14 +111,14 @@ public final class Beam extends Span<NoteElement> {
         var joined = line.nonGraceRange(range);
 
         if (joined == null || joined.size() < MIN_MEMBERS) {
-            return refused(Strings.REPORT_REASON_BEAM_TOO_FEW_NOTES);
+            return refused(ChangeReason.General.BEAM_TOO_FEW_NOTES);
         }
 
         for (var index = joined.begin(); index <= joined.end(); index++) {
             var type = line.getElement(index).getType();
 
             if (!type.isBeamable() && !type.isGraceNote()) {
-                return refused(Strings.REPORT_REASON_BEAM_UNBEAMABLE_ELEMENT);
+                return refused(ChangeReason.General.BEAM_UNBEAMABLE_ELEMENT);
             }
         }
 
@@ -129,7 +128,7 @@ public final class Beam extends Span<NoteElement> {
         var widened = absorption.range();
 
         if (holdsTiedPair(line, widened)) {
-            return refused(Strings.REPORT_REASON_BEAM_TIED_NOTES);
+            return refused(ChangeReason.General.BEAM_TIED_NOTES);
         }
 
         var absorbed = absorption.absorbedAs(Beam.class);
@@ -150,8 +149,8 @@ public final class Beam extends Span<NoteElement> {
         return false;
     }
 
-    private static Spanning<Beam> refused(String reasonKey) {
-        return new Spanning.Refused<>(reasonKey, Spanning.Cause.RANGE, REPORT_HEADING);
+    private static Spanning<Beam> refused(ChangeReason reason) {
+        return new Spanning.Refused<>(reason, Spanning.Cause.RANGE, REPORT_HEADING);
     }
 
     @Override
@@ -213,20 +212,20 @@ public final class Beam extends Span<NoteElement> {
      *
      * @param change the pending change, not yet applied to {@code change.line()}
      * @return a {@link SpanOutcome.Remove} whose reason is
-     *     {@link Strings#REPORT_REASON_ENDPOINT_DELETED} for a deletion,
-     *     {@link Strings#REPORT_REASON_BEAM_NOT_BEAMABLE} for a replacement, or
-     *     {@link Strings#REPORT_REASON_BEAM_INSERTION_NOT_BEAMABLE} for an insertion,
+     *     {@link ChangeReason.General#ENDPOINT_DELETED} for a deletion,
+     *     {@link ChangeReason.General#BEAM_NOT_BEAMABLE} for a replacement, or
+     *     {@link ChangeReason.General#BEAM_INSERTION_NOT_BEAMABLE} for an insertion,
      *     when {@code change} invalidates the beam; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
     public SpanOutcome outcomeFor(ElementChange change) {
         return switch (change) {
             case ElementChange.Deletion deletion -> outcomeWhen(
-                isEndpointDeletedBy(deletion), Strings.REPORT_REASON_ENDPOINT_DELETED);
+                isEndpointDeletedBy(deletion), ChangeReason.General.ENDPOINT_DELETED);
             case ElementChange.Replacement replacement -> outcomeWhen(
-                replacementBreaksInvariant(replacement), Strings.REPORT_REASON_BEAM_NOT_BEAMABLE);
+                replacementBreaksInvariant(replacement), ChangeReason.General.BEAM_NOT_BEAMABLE);
             case ElementChange.Insertion insertion -> outcomeWhen(
-                insertionBreaksInvariant(insertion), Strings.REPORT_REASON_BEAM_INSERTION_NOT_BEAMABLE);
+                insertionBreaksInvariant(insertion), ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE);
             case ElementChange.Modification _ -> SpanOutcome.Keep.INSTANCE;
         };
     }

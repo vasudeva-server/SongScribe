@@ -42,7 +42,7 @@ final class LoadSession extends ModificationSession {
 
     LoadSession(Function<LoadSession, Song> newSong) {
         song = newSong.apply(this);
-        report = new ChangeReport.Builder(song);
+        report = new ChangeReport.Builder();
     }
 
     Song song() {

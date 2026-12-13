@@ -22,8 +22,6 @@ package songscribe.dom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.Strings;
-
 /**
  * Drops every breath mark in a freshly parsed song that does not follow a duration element.
  *
@@ -72,10 +70,7 @@ final class BreathMarkLoadPass {
             while (i < line.elementCount()) {
                 if (line.getElement(i).getType().isBreathMark() && !line.isDurationAt(i - 1)) {
                     if (!lineReported) {
-                        song.report(new RecordedChange(
-                            ChangeHeading.BREATH_MARKS_REMOVED,
-                            Strings.get(Strings.REPORT_REASON_BREATH_MARK_HOST),
-                            ChangeLines.on(line)));
+                        song.report(RecordedChange.breathMarkRemoved(line));
                         lineReported = true;
                     }
 

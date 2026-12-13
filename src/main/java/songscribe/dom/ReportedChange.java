@@ -30,4 +30,4 @@ import org.jspecify.annotations.Nullable;
  * @param where as the song stood when the report was built, or {@code null} for a change with no
  *              place in the song
  */
-public record ReportedChange(ChangeHeading heading, String description, @Nullable LineRange where) { }
+public record ReportedChange(ChangeHeading heading, ChangeReason reason, @Nullable LineRange where) { }

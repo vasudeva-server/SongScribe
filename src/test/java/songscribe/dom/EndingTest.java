@@ -35,7 +35,6 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -66,18 +65,18 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 class EndingTest extends UnitTest {
 
     private static final Spanning.Refused<Ending> NOT_VALID = refusal(
-        Strings.REPORT_REASON_ENDING_NOT_VALID, Spanning.Cause.RANGE);
+        ChangeReason.General.ENDING_NOT_VALID, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Ending> OVERLAPS_ENDING = refusal(
-        Strings.REPORT_REASON_ENDING_NOT_VALID, Spanning.Cause.OTHER_SPAN);
+        ChangeReason.General.ENDING_NOT_VALID, Spanning.Cause.OTHER_SPAN);
     private static final Spanning.Refused<Ending> NO_OPEN_SECTION = refusal(
-        Strings.REPORT_REASON_ENDING_NO_OPEN_SECTION, Spanning.Cause.RANGE);
+        ChangeReason.General.ENDING_NO_OPEN_SECTION, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Ending> SPLIT_NOT_RIGHT_REPEAT = refusal(
-        Strings.REPORT_REASON_ENDING_SPLIT_NOT_RIGHT_REPEAT, Spanning.Cause.RANGE);
+        ChangeReason.General.ENDING_SPLIT_NOT_RIGHT_REPEAT, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Ending> BAR_AFTER_END = refusal(
-        Strings.REPORT_REASON_ENDING_BAR_AFTER_END, Spanning.Cause.RANGE);
+        ChangeReason.General.ENDING_BAR_AFTER_END, Spanning.Cause.RANGE);
 
-    private static Spanning.Refused<Ending> refusal(String reasonKey, Spanning.Cause cause) {
-        return new Spanning.Refused<>(reasonKey, cause, ChangeHeading.ENDINGS_REMOVED);
+    private static Spanning.Refused<Ending> refusal(ChangeReason reason, Spanning.Cause cause) {
+        return new Spanning.Refused<>(reason, cause, ChangeHeading.ENDINGS_REMOVED);
     }
 
     /** What an ending may end on, besides a note or a rest: the bars that end a section. */
@@ -452,10 +451,10 @@ class EndingTest extends UnitTest {
      * @param description  the case, as the test's display name
      * @param buildFixture builds a fresh line with one well-formed ending attached
      * @param edit         the edit to apply to the fixture's line, inside a modification bracket
-     * @param reasonKey    the {@code Strings} key of the reason the ending is removed for
+     * @param reason       the reason the ending is removed for
      */
     private record RemoveCase(
-        String description, Supplier<Fixture> buildFixture, Consumer<Line> edit, String reasonKey
+        String description, Supplier<Fixture> buildFixture, Consumer<Line> edit, ChangeReason reason
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -499,7 +498,7 @@ class EndingTest extends UnitTest {
             assertThat(reports.reports()).singleElement().satisfies(entries ->
                 assertThat(entries).singleElement().satisfies(entry -> {
                     assertThat(entry.heading()).isEqualTo(ChangeHeading.ENDINGS_REMOVED);
-                    assertThat(entry.description()).isEqualTo(Strings.get(testCase.reasonKey()));
+                    assertThat(entry.reason()).isEqualTo(testCase.reason());
                 }));
         });
     }
@@ -586,62 +585,62 @@ class EndingTest extends UnitTest {
             new RemoveCase("deleting the anchor removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.removeRange(ElementRange.single(NOTE_A_INDEX)),
-                Strings.REPORT_REASON_ENDPOINT_DELETED),
+                ChangeReason.General.ENDPOINT_DELETED),
 
             new RemoveCase("deleting the end removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.removeRange(ElementRange.single(END_INDEX)),
-                Strings.REPORT_REASON_ENDPOINT_DELETED),
+                ChangeReason.General.ENDPOINT_DELETED),
 
             new RemoveCase("deleting the split removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.removeRange(ElementRange.single(SPLIT_INDEX)),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("deleting the second bracket's only content removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.removeRange(ElementRange.single(NOTE_Y_INDEX)),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("inserting a bar at the end's index removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.addElement(END_INDEX, singleBarline()),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("replacing a bracket's content note with a bar removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.setElement(NOTE_X_INDEX, singleBarline()),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("replacing a SINGLE_BARLINE anchor with a DOUBLE_BARLINE removes the ending",
                 () -> barAnchoredEnding(singleBarline()),
                 line -> line.setElement(NOTE_A_INDEX, doubleBarline()),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("replacing the anchor that is the first bracket's only content with a bar removes the ending",
                 EndingTest::soleContentAnchorFixture,
                 line -> line.setElement(NOTE_A_INDEX, singleBarline()),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("inserting a REPEAT_RIGHT in front of a note anchor removes the ending",
                 EndingTest::noteAnchorFixture,
                 line -> line.addElement(NOTE_A_INDEX, repeatRight()),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("replacing the note in front of a note anchor with a DOUBLE_BARLINE removes the ending",
                 () -> frontedFixture(crotchet(), crotchet()),
                 line -> line.setElement(FRONTED_ANCHOR_INDEX - 1, doubleBarline()),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("deleting the only note between a REPEAT_LEFT and a note anchor removes the ending",
                 () -> frontedFixture(crotchet(), crotchet(), repeatLeft(), crotchet()),
                 line -> line.removeRange(ElementRange.single(THRICE_FRONTED_ANCHOR_INDEX - 1)),
-                Strings.REPORT_REASON_ENDING_NOT_VALID),
+                ChangeReason.General.ENDING_NOT_VALID),
 
             new RemoveCase("replacing a SINGLE_BARLINE anchor after a REPEAT_LEFT_RIGHT with a note removes the ending",
                 () -> frontedFixture(singleBarline(), repeatLeftRight()),
                 line -> line.setElement(FRONTED_ANCHOR_INDEX, crotchet()),
-                Strings.REPORT_REASON_ENDING_NOT_VALID)
+                ChangeReason.General.ENDING_NOT_VALID)
         );
     }
 }

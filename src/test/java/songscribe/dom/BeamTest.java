@@ -29,7 +29,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -87,9 +86,9 @@ class BeamTest extends UnitTest {
      *
      * @param description the edit, as the test's display name
      * @param edit        makes the edit, inside a modification bracket
-     * @param reasonKey   the {@code Strings} key of the reason reported
+     * @param reason      the reason reported
      */
-    private record RemovalCase(String description, Consumer<Line> edit, String reasonKey) {}
+    private record RemovalCase(String description, Consumer<Line> edit, ChangeReason reason) {}
 
     /**
      * One edit to a beamed line that leaves the beam alone.
@@ -130,7 +129,7 @@ class BeamTest extends UnitTest {
             assertThat(reports.reports()).singleElement().satisfies(entries ->
                 assertThat(entries).singleElement().satisfies(entry -> {
                     assertThat(entry.heading()).isEqualTo(ChangeHeading.BEAMS_REMOVED);
-                    assertThat(entry.description()).isEqualTo(Strings.get(testCase.reasonKey()));
+                    assertThat(entry.reason()).isEqualTo(testCase.reason());
                 }));
         });
     }
@@ -150,13 +149,13 @@ class BeamTest extends UnitTest {
         return Stream.of(
             new RemovalCase("deleting the anchor",
                 line -> line.removeRange(ElementRange.single(ANCHOR_INDEX)),
-                Strings.REPORT_REASON_ENDPOINT_DELETED),
+                ChangeReason.General.ENDPOINT_DELETED),
             new RemovalCase("deleting the end",
                 line -> line.removeRange(ElementRange.single(END_INDEX)),
-                Strings.REPORT_REASON_ENDPOINT_DELETED),
+                ChangeReason.General.ENDPOINT_DELETED),
             new RemovalCase("replacing an interior note with a crotchet",
                 line -> line.setElement(INTERIOR_INDEX, crotchet()),
-                Strings.REPORT_REASON_BEAM_NOT_BEAMABLE),
+                ChangeReason.General.BEAM_NOT_BEAMABLE),
             insertionRemoval("inserting a rest inside it", StaffElementFactory::crotchetRest),
             insertionRemoval("inserting a barline inside it", StaffElementFactory::singleBarline),
             insertionRemoval("inserting a breath mark inside it", StaffElementFactory::breathMark),
@@ -184,7 +183,7 @@ class BeamTest extends UnitTest {
     private static RemovalCase insertionRemoval(String description, Supplier<? extends StaffElement> inserted) {
         return new RemovalCase(description,
             line -> line.addElement(INTERIOR_INDEX, inserted.get()),
-            Strings.REPORT_REASON_BEAM_INSERTION_NOT_BEAMABLE);
+            ChangeReason.General.BEAM_INSERTION_NOT_BEAMABLE);
     }
 
     /**
@@ -202,7 +201,7 @@ class BeamTest extends UnitTest {
         var line = tiedLine(testCase.tiedFrom());
 
         assertThat(Beam.spanning(line, testCase.range())).isEqualTo(new Spanning.Refused<Beam>(
-            Strings.REPORT_REASON_BEAM_TIED_NOTES, Spanning.Cause.RANGE, ChangeHeading.BEAMS_REMOVED));
+            ChangeReason.General.BEAM_TIED_NOTES, Spanning.Cause.RANGE, ChangeHeading.BEAMS_REMOVED));
     }
 
     @ParameterizedTest(name = "{0}")

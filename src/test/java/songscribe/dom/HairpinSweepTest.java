@@ -30,7 +30,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -120,14 +119,14 @@ class HairpinSweepTest extends UnitTest {
      * @param elements    makes the elements of the line
      * @param hairpin     the range the crescendo covers
      * @param edit        makes the edit, inside a modification bracket
-     * @param reasonKey   the {@code Strings} key of the reason reported
+     * @param reason      the reason reported
      */
     private record RemoveCase(
         String description,
         Supplier<List<StaffElement>> elements,
         ElementRange hairpin,
         Consumer<Line> edit,
-        String reasonKey
+        ChangeReason reason
     ) implements HairpinEdit {}
 
     /**
@@ -164,7 +163,7 @@ class HairpinSweepTest extends UnitTest {
             assertThat(reports.reports()).singleElement().satisfies(entries ->
                 assertThat(entries).singleElement().satisfies(entry -> {
                     assertThat(entry.heading()).isEqualTo(ChangeHeading.HAIRPINS_REMOVED);
-                    assertThat(entry.description()).isEqualTo(Strings.get(testCase.reasonKey()));
+                    assertThat(entry.reason()).isEqualTo(testCase.reason());
                 }));
         });
     }
@@ -236,16 +235,16 @@ class HairpinSweepTest extends UnitTest {
         return Stream.of(
             new RemoveCase("replacing the anchor with a rest removes it",
                 () -> quavers(LINE_LENGTH), WIDE, line -> line.setElement(ANCHOR_INDEX, quaverRest()),
-                Strings.REPORT_REASON_HAIRPIN_ENDPOINT_INVALID),
+                ChangeReason.General.HAIRPIN_ENDPOINT_INVALID),
             new RemoveCase("replacing the end with a rest removes it",
                 () -> quavers(LINE_LENGTH), WIDE, line -> line.setElement(END_INDEX, quaverRest()),
-                Strings.REPORT_REASON_HAIRPIN_ENDPOINT_INVALID),
+                ChangeReason.General.HAIRPIN_ENDPOINT_INVALID),
             new RemoveCase("replacing the anchor with a grace note that leaves one column removes it",
                 () -> quavers(LINE_LENGTH), NARROW, line -> line.setElement(ANCHOR_INDEX, graceQuaver()),
-                Strings.REPORT_REASON_HAIRPIN_TOO_FEW_NOTES),
+                ChangeReason.General.HAIRPIN_TOO_FEW_NOTES),
             new RemoveCase("deleting all but one column removes it",
                 () -> quavers(LINE_LENGTH), NARROW, line -> line.removeRange(ElementRange.single(ANCHOR_INDEX)),
-                Strings.REPORT_REASON_ENDPOINT_DELETED)
+                ChangeReason.General.ENDPOINT_DELETED)
         );
     }
 

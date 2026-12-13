@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.Key;
 import songscribe.dom.Song;
 import songscribe.dom.Spanning;
@@ -142,13 +142,13 @@ class RangeQueriesTest extends UnitTest {
      * @param description the selection, as the test's display name
      * @param elements    makes the line's elements, in order; the whole line is selected
      * @param trilled     the range the trill covers, or {@code null} when it is refused
-     * @param reasonKey   the {@code Strings} key of the refusal, or {@code null} when it is not
+     * @param reason      the refusal, or {@code null} when it is not
      */
     private record TrillSelectionCase(
         String description,
         Supplier<List<StaffElement>> elements,
         @Nullable ElementRange trilled,
-        @Nullable String reasonKey
+        @Nullable ChangeReason reason
     ) {}
 
     @ParameterizedTest(name = "{0}")
@@ -161,7 +161,7 @@ class RangeQueriesTest extends UnitTest {
 
         if (trilled == null) {
             assertThat(answer).isInstanceOf(Spanning.Refused.class);
-            assertThat(((Spanning.Refused<Trill>) answer).reasonKey()).isEqualTo(testCase.reasonKey());
+            assertThat(((Spanning.Refused<Trill>) answer).reason()).isEqualTo(testCase.reason());
             return;
         }
 
@@ -182,10 +182,10 @@ class RangeQueriesTest extends UnitTest {
             new TrillSelectionCase("a breath mark before a single note",
                 () -> List.of(breathMark(), quaver()), new ElementRange(1, 1), null),
             new TrillSelectionCase("no pitched note",
-                () -> List.of(crotchetRest(), crotchetRest()), null, Strings.REPORT_REASON_TRILL_ENDPOINT_UNUSABLE),
+                () -> List.of(crotchetRest(), crotchetRest()), null, ChangeReason.General.TRILL_ENDPOINT_UNUSABLE),
             new TrillSelectionCase("a rest between the first note and the last",
                 () -> List.of(crotchetRest(), quaver(), crotchetRest(), quaver()),
-                null, Strings.REPORT_REASON_TRILL_REST_OR_BREATH_MARK)
+                null, ChangeReason.General.TRILL_REST_OR_BREATH_MARK)
         );
     }
 }
