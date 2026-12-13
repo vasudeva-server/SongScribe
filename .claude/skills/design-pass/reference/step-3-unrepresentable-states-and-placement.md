@@ -54,7 +54,7 @@ proposal that introduces types without retiring guards has added structure
 without moving anything. Both come from step 1's inventory of `@Nullable`s and
 guards, and both stand before the per-change detail.
 
-**Then the review gate: open, review, resolve.** Nothing is created and nothing
+**Then the review gate: advisor, open, review, resolve.** Nothing is created and nothing
 moves before it. Only what survives it is built, **types first, then moves** —
 and then the guards the types retired are deleted, with the tests that were
 pinned to them.

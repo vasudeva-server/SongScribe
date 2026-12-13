@@ -105,6 +105,24 @@ Then:
 
 - **Read `~/.claude/skills/roughdraft/SKILL.md`** before the first gate of a
   pass. It holds the roughdraft flavored markup (rfm) the review comes back in.
+- **Pass the findings through the advisor before you open them**, always, at
+  every gate. The main session calls it once the document is written. Ask it to
+  test every item of *What needs deciding*, not only the items that hold
+  options:
+  - whether each claim and each con holds in the code, with file and line;
+  - whether each con names a call site, a behavior or a case that breaks. Size,
+    follow-up work, and a change to a test or to a plan are not cons;
+  - whether an item with options is a real choice, and whether an item with one
+    structure leaves out a sound alternative.
+
+  Then correct the document. **An item where exactly one option has no real
+  downside is not a choice**: when the advisor agrees, rewrite it as that one
+  structure, with the con that ruled out each other option. It stays in the
+  document for review. Keep options only where each one has a real con, or where
+  two or more have none. Where you have primary evidence that contradicts the
+  advisor, call it once more with that evidence. Where it still disagrees, keep
+  the options. When the advisor is not available, say so to the user and stop;
+  do not open an unreviewed document.
 - **Open it.** `roughdraft open "<absolute path to the document>"`. The command
   **blocks until the user closes the review session**, so the waiting is the tool
   call itself, not a turn you end and hope to be woken from. Nothing changes

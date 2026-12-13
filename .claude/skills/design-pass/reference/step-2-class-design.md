@@ -25,10 +25,12 @@ The prompt gives:
 - an instruction to report and stop, not to widen the search, when something is
   not in the named places.
 
-**Exactly one agent, and its design is not reworked before the review.** Read
+**Exactly one agent, and its design is not reworked before the review**, except
+for what the advisor check of the review gate corrects. Read
 what it wrote against the inventory. A claim the code contradicts is corrected
-with file and line; a design you disagree with is added as its own item, with
-your structure beside the agent's, so the user decides between them.
+with file and line; a design you disagree with is added to its item, with your
+structure beside the agent's, so the advisor tests both and the user decides
+where both are sound.
 
 The agent answers three questions against step 1's inventory:
 
@@ -45,14 +47,17 @@ The agent answers three questions against step 1's inventory:
    the runtime check rather than retiring it.
 
 **Where the answer is "the types are wrong", this is the architecture gate** in
-`design.md`: a summary, a diagram sized to the work, and the two or three forks
-with what each buys and costs. A single coherent proposal leaves the user
-nothing to do but agree. The decision is theirs, and every step below is derived
+`design.md`: a summary, a diagram sized to the work, and the forks where more
+than one structure is sound, with what each buys and costs. A fork where only one
+structure has no real downside is not a fork: the item states that structure, and
+the con that rules out each other one. Never invent a fork to give the user
+something to choose. Each item is decided on its own, so the user can still refuse
+or change any of them. The decision is theirs, and every step below is derived
 from the answer — so a change here is made before step 3 begins, not alongside
 it.
 
 The three answers and the architecture gate are the agent's *What needs
-deciding*. **Then the review gate: open, review, resolve.**
+deciding*. **Then the review gate: advisor, open, review, resolve.**
 No type is created, split, dissolved or renamed until it is through.
 
 **You resolve the review and you build what it approved.** A mark that asks why
