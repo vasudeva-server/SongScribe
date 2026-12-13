@@ -15,7 +15,7 @@ Production:
 
 Tests:
 
-None.
+- `src/test/java/songscribe/dom/ChangeReasonTest.java` (added by step 5)
 
 Tests of other rows that also test members of the target:
 
@@ -28,7 +28,7 @@ Tests of other rows that also test members of the target:
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | `.idea/inspectionProfiles/Project_Default.xml` is changed and is not the pass's work: keep it out of every commit. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -66,7 +66,7 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `TupletLoadPassTest` and `SongLoadTest` compare a `ChangeReason.RatioDerived` and not its text, so no unit test reads the order of its two numbers in `report.updated.detail`. The text tests of the date reasons stay in `MusicXmlDateReadTest`, `LegacyMusicDateTest` and `PersonDateCase`.
+None.
 
 ## Domain promises decided
 

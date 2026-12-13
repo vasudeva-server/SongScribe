@@ -20,8 +20,12 @@
 
 package songscribe.dom;
 
-import org.jspecify.annotations.Nullable;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 
@@ -39,43 +43,62 @@ class ChangeReportResolutionTest extends UnitTest {
 
     private static final int SECOND_LINE = 1;
 
-    @Test
-    void testALineInsertedInFrontOfARecordedLineMovesTheReportedIndex() {
-        var song = songOfEmptyLines();
-        var recordedLine = song.getLine(FIRST_LINE);
-        var builder = new ChangeReport.Builder();
+    /**
+     * @param recordedFirst the index, in the fixture, of the first line the change names
+     * @param recordedLast the index, in the fixture, of the last line the change names
+     * @param edit what the song undergoes between the recording and the build
+     */
+    private record ResolutionCase(
+        String description, int recordedFirst, int recordedLast, Consumer<Song> edit, LineRange expected
+    ) {
 
-        builder.record(changeOn(ChangeLines.on(recordedLine)));
-        song.withoutMutationTracking(() -> song.addLine(FIRST_LINE, new Line(song)));
-
-        var reported = builder.build().changes();
-
-        assertThat(reported).singleElement()
-            .extracting(ReportedChange::where)
-            .isEqualTo(new LineRange(SECOND_LINE, SECOND_LINE));
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testALineRemovedInFrontOfARecordedLineMovesTheReportedIndexDown() {
-        var song = songOfEmptyLines();
-        var recordedLine = song.getLine(SECOND_LINE);
-        var builder = new ChangeReport.Builder();
+    private static Stream<ResolutionCase> resolutionCases() {
+        return Stream.of(
+            new ResolutionCase(
+                "a line inserted in front of the recorded line moves the index up",
+                FIRST_LINE, FIRST_LINE,
+                song -> song.addLine(FIRST_LINE, new Line(song)),
+                new LineRange(SECOND_LINE, SECOND_LINE)),
+            new ResolutionCase(
+                "a line removed in front of the recorded line moves the index down",
+                SECOND_LINE, SECOND_LINE,
+                song -> song.removeLine(FIRST_LINE),
+                new LineRange(FIRST_LINE, FIRST_LINE)),
+            new ResolutionCase(
+                "a tie across a line break reports both lines",
+                FIRST_LINE, SECOND_LINE,
+                song -> { },
+                new LineRange(FIRST_LINE, SECOND_LINE)));
+    }
 
-        builder.record(changeOn(ChangeLines.on(recordedLine)));
-        song.withoutMutationTracking(() -> song.removeLine(FIRST_LINE));
+    @ParameterizedTest
+    @MethodSource("resolutionCases")
+    void testAnEntryReportsTheIndicesOfItsLinesAtBuildTime(ResolutionCase testCase) {
+        var song = songOfEmptyLines();
+        var builder = new ChangeReport.Builder();
+        var where = new ChangeLines(song.getLine(testCase.recordedFirst()), song.getLine(testCase.recordedLast()));
+
+        builder.record(RecordedChange.tieRemoved(Tie.Judgment.Reason.NOT_HELD, where));
+        song.withoutMutationTracking(() -> testCase.edit().accept(song));
 
         var reported = builder.build().changes();
 
         assertThat(reported).singleElement()
             .extracting(ReportedChange::where)
-            .isEqualTo(new LineRange(FIRST_LINE, FIRST_LINE));
+            .isEqualTo(testCase.expected());
     }
 
     @Test
     void testAnEntryWithNoPlaceHasNoLineRange() {
         var builder = new ChangeReport.Builder();
 
-        builder.record(changeOn(null));
+        builder.record(RecordedChange.accidentalsConverted());
 
         var reported = builder.build().changes();
 
@@ -84,25 +107,7 @@ class ChangeReportResolutionTest extends UnitTest {
             .isNull();
     }
 
-    @Test
-    void testATieAcrossALineBreakReportsBothLines() {
-        var song = songOfEmptyLines();
-        var builder = new ChangeReport.Builder();
-
-        builder.record(changeOn(new ChangeLines(song.getLine(FIRST_LINE), song.getLine(SECOND_LINE))));
-
-        var reported = builder.build().changes();
-
-        assertThat(reported).singleElement()
-            .extracting(ReportedChange::where)
-            .isEqualTo(new LineRange(FIRST_LINE, SECOND_LINE));
-    }
-
     private static Song songOfEmptyLines() {
         return SongFactory.compactSong(Key.NO_ACCIDENTALS, NO_NOTES, NO_NOTES);
-    }
-
-    private static RecordedChange changeOn(@Nullable ChangeLines where) {
-        return new RecordedChange(ChangeHeading.TIES_REMOVED, Tie.Judgment.Reason.NOT_HELD, where);
     }
 }

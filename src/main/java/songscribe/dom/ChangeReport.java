@@ -73,10 +73,6 @@ public record ChangeReport(List<ReportedChange> changes) {
             changes.add(change);
         }
 
-        public boolean isEmpty() {
-            return changes.isEmpty();
-        }
-
         /**
          * Returns the report of the entries recorded so far, each entry's lines resolved to
          * their indices in the song as it stands when this method runs.
