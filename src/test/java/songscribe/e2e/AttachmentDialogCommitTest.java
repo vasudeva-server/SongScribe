@@ -26,8 +26,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
+import songscribe.e2e.AttachmentDialogDriver.DialogCase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.e2e.AttachmentDialogDriver.ANNOTATION;
+import static songscribe.e2e.AttachmentDialogDriver.BEAT_CHANGE;
+import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
+import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
 
 /**
  * The open, populate and commit path of the Annotation, Beat Change and Tempo Change dialogs, each
@@ -35,7 +40,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it adds exactly one undo step and marks the document modified. Which values count as a change is
  * unit-tested in {@code AttachmentDialogControllerTest}.
  */
-class AttachmentDialogCommitTest extends AttachmentDialogE2ETest {
+class AttachmentDialogCommitTest extends E2ETest {
+
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(app, score);
+    private final AttachmentDialogDriver attachments =
+        new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
 
     static Stream<DialogCase> dialogCases() {
         return Stream.of(ANNOTATION, BEAT_CHANGE, TEMPO_CHANGE);
@@ -43,40 +53,70 @@ class AttachmentDialogCommitTest extends AttachmentDialogE2ETest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("dialogCases")
-    void testOnlyACommitThatChangesTheValueAddsOneUndoStep(DialogCase dialogCase) {
-        loadFixture(dialogCase.fixture());
+    void testAnUnchangedOkWritesNothing(DialogCase dialogCase) {
+        score.loadFixture(dialogCase.fixture());
+        var cleanTitle = UndoDriver.title();
+        UndoDriver.assertUnmodified(cleanTitle, "the fixture loads clean");
 
-        var cleanTitle = title();
+        var dialog = attachments.openDialog(dialogCase, dialogCase.carrierIndex());
+        dialogs.button(dialog, modifyLabel()).requireEnabled();
+        dialogs.pressButton(dialog, modifyLabel());
+
+        UndoDriver.assertUnmodified(cleanTitle, "an unchanged OK writes nothing");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dialogCases")
+    void testAChangedAndRevertedOkWritesNothingAndKeepsTheValue(DialogCase dialogCase) {
+        score.loadFixture(dialogCase.fixture());
+        var cleanTitle = UndoDriver.title();
         var carrier = dialogCase.carrierIndex();
-        var carried = valueAt(dialogCase, carrier);
+        var carried = attachments.valueAt(dialogCase, carrier);
         assertThat(carried).as("the fixture's element carries one").isNotNull();
-        assertUnmodified(cleanTitle, "the fixture loads clean");
+        UndoDriver.assertUnmodified(cleanTitle, "the fixture loads clean");
 
-        var unchanged = openDialog(dialogCase, carrier);
-        button(unchanged, modifyLabel()).requireEnabled();
-        pressButton(unchanged, modifyLabel());
-        assertUnmodified(cleanTitle, "an unchanged OK writes nothing");
+        var dialog = attachments.openDialog(dialogCase, carrier);
+        dialogCase.change().apply(dialog).run();
+        dialogs.button(dialog, modifyLabel()).requireEnabled();
+        dialogs.pressButton(dialog, modifyLabel());
 
-        var reverted = openDialog(dialogCase, carrier);
-        dialogCase.change().apply(reverted).run();
-        button(reverted, modifyLabel()).requireEnabled();
-        pressButton(reverted, modifyLabel());
-        assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
-        assertThat(valueAt(dialogCase, carrier)).as("the element keeps its value").isEqualTo(carried);
+        UndoDriver.assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
+        assertThat(attachments.valueAt(dialogCase, carrier)).as("the element keeps its value").isEqualTo(carried);
+    }
 
-        var changed = openDialog(dialogCase, carrier);
-        dialogCase.change().apply(changed);
-        button(changed, modifyLabel()).requireEnabled();
-        pressButton(changed, modifyLabel());
-        assertThat(valueAt(dialogCase, carrier)).as("a changed OK commits").isNotEqualTo(carried);
-        assertOneUndoStep(dialogCase.changeOpKey(), cleanTitle);
-        assertThat(valueAt(dialogCase, carrier)).as("Undo restores the value").isEqualTo(carried);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dialogCases")
+    void testAChangedOkAddsOneUndoStepWhichUndoTakesBack(DialogCase dialogCase) {
+        score.loadFixture(dialogCase.fixture());
+        var cleanTitle = UndoDriver.title();
+        var carrier = dialogCase.carrierIndex();
+        var carried = attachments.valueAt(dialogCase, carrier);
+        assertThat(carried).as("the fixture's element carries one").isNotNull();
+        UndoDriver.assertUnmodified(cleanTitle, "the fixture loads clean");
 
+        var dialog = attachments.openDialog(dialogCase, carrier);
+        dialogCase.change().apply(dialog);
+        dialogs.button(dialog, modifyLabel()).requireEnabled();
+        dialogs.pressButton(dialog, modifyLabel());
+
+        assertThat(attachments.valueAt(dialogCase, carrier)).as("a changed OK commits").isNotEqualTo(carried);
+        undo.assertOneUndoStep(dialogCase.changeOpKey(), cleanTitle);
+        assertThat(attachments.valueAt(dialogCase, carrier)).as("Undo restores the value").isEqualTo(carried);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("dialogCases")
+    void testAnAddOnAnElementCarryingNoneAddsOneUndoStepWhichUndoTakesBack(DialogCase dialogCase) {
+        score.loadFixture(dialogCase.fixture());
+        var cleanTitle = UndoDriver.title();
         var bare = dialogCase.bareIndex();
-        var adding = openDialog(dialogCase, bare);
-        pressButton(adding, Strings.get(Strings.LABEL_BUTTON_ADD));
-        assertThat(valueAt(dialogCase, bare)).as("Add on an element carrying none writes").isNotNull();
-        assertOneUndoStep(dialogCase.addOpKey(), cleanTitle);
-        assertThat(valueAt(dialogCase, bare)).as("Undo takes the added one away").isNull();
+        UndoDriver.assertUnmodified(cleanTitle, "the fixture loads clean");
+
+        var dialog = attachments.openDialog(dialogCase, bare);
+        dialogs.pressButton(dialog, Strings.get(Strings.LABEL_BUTTON_ADD));
+
+        assertThat(attachments.valueAt(dialogCase, bare)).as("Add on an element carrying none writes").isNotNull();
+        undo.assertOneUndoStep(dialogCase.addOpKey(), cleanTitle);
+        assertThat(attachments.valueAt(dialogCase, bare)).as("Undo takes the added one away").isNull();
     }
 }

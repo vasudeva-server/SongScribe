@@ -20,6 +20,7 @@
 
 package songscribe.e2e;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.Objects;
 import javax.swing.UIManager;
@@ -30,8 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Strings;
-import songscribe.prefs.RecentDocumentsManager;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.RevertToSavedAction;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.component.MainFrame;
@@ -50,77 +49,92 @@ class SavedPositionTest extends E2ETest {
 
     private static final String UNSAVED_PLACE = "Chittagong";
 
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(app, score);
+
     @AfterEach
     void forgetTheSavedFile() {
-        GuiActionRunner.execute(() -> {
-            var frame = MainFrame.getInstance();
-            var file = frame.getCurrentFile();
-
-            if (file != null) {
-                RecentDocumentsManager.remove(file.toPath().toAbsolutePath());
-                frame.setCurrentFile(null);
-            }
-        });
+        app.forgetCurrentFile();
     }
 
     @Test
     void testTheTitleMarkAndRevertToSavedFollowTheSavedPositionThroughUndoAndRedo(@TempDir Path directory) {
-        resetSong();
+        score.newSong();
         var file = directory.resolve("saved.musicxml").toFile();
-        GuiActionRunner.execute(() -> MainFrame.getInstance().setCurrentFile(file));
-        var cleanTitle = title();
+        var cleanTitle = nameTheFile(file);
         requireClean(cleanTitle, "the new song");
 
         commitPlace(SAVED_PLACE);
         requireModified(cleanTitle, "an edit");
 
-        clickMenuItem("File > Save", item -> item.getAction() instanceof SaveAction);
-        assertThat(file).as("Save writes the file").isNotEmpty();
+        save(file);
         requireClean(cleanTitle, "Save");
 
-        clickAction(Actions.UNDO_ACTION);
+        undo.undo();
         requireModified(cleanTitle, "an Undo past the save");
 
-        clickAction(Actions.REDO_ACTION);
+        undo.redo();
         requireClean(cleanTitle, "a Redo back to the save");
+    }
+
+    @Test
+    void testRevertToSavedAfterASaveAndALaterEditBringsBackTheSavedSong(@TempDir Path directory) {
+        score.newSong();
+        var file = directory.resolve("saved.musicxml").toFile();
+        var cleanTitle = nameTheFile(file);
+
+        commitPlace(SAVED_PLACE);
+        save(file);
 
         commitPlace(UNSAVED_PLACE);
         requireModified(cleanTitle, "an edit after the save");
 
-        var revert = awaitAlert(() -> Objects.requireNonNull(
-            findMenuItem(null, item -> item.getAction() instanceof RevertToSavedAction)).doClick());
+        var revert = dialogs.awaitAlert(() -> Objects.requireNonNull(
+            AppDriver.findMenuItem(null, item -> item.getAction() instanceof RevertToSavedAction)).doClick());
         revert.requireTitle(Strings.get(Strings.CONFIRM_TITLE_REVERT_TO_SAVED));
-        pressButton(revert, Objects.requireNonNull(UIManager.getString("OptionPane.yesButtonText")));
+        dialogs.pressButton(revert, Objects.requireNonNull(UIManager.getString("OptionPane.yesButtonText")));
 
         assertThat(place()).as("Revert to Saved brings back what the file holds").isEqualTo(SAVED_PLACE);
         requireClean(cleanTitle, "Revert to Saved");
-        assertThat(canUndo()).as("Revert to Saved leaves no undo step").isFalse();
+        assertThat(UndoDriver.canUndo()).as("Revert to Saved leaves no undo step").isFalse();
+    }
+
+    /** Makes {@code file} the window's current file, and answers the title of the clean document. */
+    private static String nameTheFile(File file) {
+        GuiActionRunner.execute(() -> MainFrame.getInstance().setCurrentFile(file));
+
+        return UndoDriver.title();
+    }
+
+    private void save(File file) {
+        app.clickMenuItem("File > Save", item -> item.getAction() instanceof SaveAction);
+        assertThat(file).as("Save writes the file").isNotEmpty();
     }
 
     private void commitPlace(String place) {
-        var dialog = openSongSettings();
-        selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         dialog.textBox(SongSettingsDialog.PLACE_FIELD).setText(place);
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
         assertThat(place()).as("OK commits the place").isEqualTo(place);
     }
 
     private String place() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getMetadata().attribution().place()));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getMetadata().attribution().place()));
     }
 
     private static void requireClean(String cleanTitle, String after) {
-        assertThat(title()).as(after + ": no unsaved-changes mark").isEqualTo(cleanTitle);
+        assertThat(UndoDriver.title()).as(after + ": no unsaved-changes mark").isEqualTo(cleanTitle);
         assertThat(canRevert()).as(after + ": Revert to Saved is disabled").isFalse();
     }
 
     private static void requireModified(String cleanTitle, String after) {
-        assertThat(title()).as(after + ": the unsaved-changes mark shows").isNotEqualTo(cleanTitle);
+        assertThat(UndoDriver.title()).as(after + ": the unsaved-changes mark shows").isNotEqualTo(cleanTitle);
         assertThat(canRevert()).as(after + ": Revert to Saved is enabled").isTrue();
     }
 
     private static boolean canRevert() {
         return Boolean.TRUE.equals(GuiActionRunner.execute(() -> Objects.requireNonNull(
-            findMenuItem(null, item -> item.getAction() instanceof RevertToSavedAction)).isEnabled()));
+            AppDriver.findMenuItem(null, item -> item.getAction() instanceof RevertToSavedAction)).isEnabled()));
     }
 }

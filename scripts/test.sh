@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run tests via Gradle
-# Usage: ./scripts/test.sh [--debug] [--keep-going] [--generate-fixtures] [--<gradle-flag>...] [unit|e2e|ClassName|ClassName.method|...]
+# Usage: ./scripts/test.sh [--debug] [--seed=<number>] [--keep-going] [--generate-fixtures] [--<gradle-flag>...] [unit|e2e|ClassName|ClassName.method|...]
 # Examples:
 #   ./scripts/test.sh                                          # Unit tests only (same as `unit`)
 #   ./scripts/test.sh e2e                                      # e2e tests only
@@ -9,6 +9,7 @@
 #   ./scripts/test.sh unit                                     # Unit tests only
 #   ./scripts/test.sh --keep-going                             # Unit tests, continue past failures
 #   ./scripts/test.sh --debug e2e                              # e2e tests with debug pausing (e2e only)
+#   ./scripts/test.sh --seed=1234 e2e                          # e2e tests, method order of seed 1234 (e2e only)
 #   ./scripts/test.sh SMuFLMetadataTest                        # Specific unit class
 #   ./scripts/test.sh SMuFLMetadataTest.testNoteHeadWidthSsIsPositiveAndPlausible
 #   ./scripts/test.sh 'MessageCenterTest$MessageToString'      # Nested class (single quotes prevent $ expansion)
@@ -20,9 +21,16 @@
 # golden-file test that reads it writes its fixture from the current output instead of
 # comparing against it. Open the rewritten fixture and check it before you commit it.
 #
+# e2e methods run in random order, so that a test that depends on state another test
+# leaves behind fails. The run prints `e2e method order seed: <seed>`. --seed=<number>
+# repeats that order.
+#
 # Targets are checked against src/test/java before Gradle runs: an unknown class,
-# a pattern, an e2e class without the e2e prefix, a unit/e2e mix, or --debug
-# outside e2e all fail immediately with the command to use instead.
+# a pattern, an e2e class without the e2e prefix, a unit/e2e mix, or --debug or --seed
+# outside e2e all fail immediately with the command to use instead. So does a target
+# that runs no test although its class file exists: an abstract class (the refusal lists
+# its concrete subclasses), a class that holds no test, and a nested class or a method
+# that the class does not declare (a method must carry a test annotation).
 #
 # There is deliberately no pattern form. A wildcard names an unbounded set of
 # classes, which is the whole suite wearing a filter, and it defeats the check
@@ -54,6 +62,9 @@ UNIT_TARGETS=()
 UNKNOWN_TARGETS=()
 EXPLICIT_TASK=""
 DEBUG_REQUESTED=false
+SEED_REQUESTED=false
+REFUSALS=()
+TEST_ANNOTATION_PATTERN='@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)([^A-Za-z0-9_]|$)'
 
 # Print each argument on its own line, then abort.
 die() {
@@ -110,9 +121,155 @@ classify_target() {
   fi
 }
 
+# Echo the path of the source file of a test class, or nothing.
+class_file() {
+  find "$TEST_SRC_DIR" -name "$1.java" -print -quit
+}
+
+# Succeed when the class declaration at column 0 of the file has the `abstract` modifier.
+is_abstract_class() {
+  local file="$1"
+  local class="$2"
+
+  grep -Eq "^[a-z -]*abstract[a-z -]* class $class([^A-Za-z0-9_]|$)" "$file"
+}
+
+# Succeed when the file holds a JUnit test annotation, matched as a whole name so that
+# `@TestInstance` does not count.
+has_test_annotation() {
+  grep -Eq "$TEST_ANNOTATION_PATTERN" "$1"
+}
+
+# Echo the direct subclasses of a class, one on each line.
+direct_subclasses() {
+  grep -rhE "^[a-z -]*class [A-Za-z0-9_]+[^{]*extends $1([^A-Za-z0-9_]|\$)" "$TEST_SRC_DIR" \
+    | sed -E 's/^[a-z -]*class ([A-Za-z0-9_]+).*/\1/' || true
+}
+
+# Echo the concrete subclasses of an abstract class, direct and indirect, one on each
+# line in alphabetical order. An abstract subclass is followed, not listed.
+concrete_subclasses() {
+  local pending=("$1")
+  local seen=" "
+  local current
+  local sub
+  local sub_file
+
+  while [[ ${#pending[@]} -gt 0 ]]; do
+    current="${pending[0]}"
+    pending=("${pending[@]:1}")
+
+    for sub in $(direct_subclasses "$current"); do
+      if [[ "$seen" == *" $sub "* ]]; then
+        continue
+      fi
+
+      seen+="$sub "
+      sub_file="$(class_file "$sub")"
+
+      if [[ -n "$sub_file" ]] && is_abstract_class "$sub_file" "$sub"; then
+        pending+=("$sub")
+      else
+        echo "$sub"
+      fi
+    done
+  done | LC_ALL=C sort -u
+}
+
+# Succeed when the file declares a class of the given name.
+declares_class() {
+  grep -Eq "class $2([^A-Za-z0-9_]|$)" "$1"
+}
+
+# Succeed when the file declares a method of the given name that carries a test
+# annotation. The annotation may sit on earlier lines, among other annotations, and may
+# span lines. A declaration, `;` or `}` ends what the annotation could belong to.
+declares_test_method() {
+  local file="$1"
+  local method="$2"
+
+  awk -v method="$method" -v annotation="$TEST_ANNOTATION_PATTERN" '
+    $0 ~ annotation { annotated = 1 }
+    annotated && $0 ~ "[[:space:]]" method "[[:space:]]*\\(" { found = 1; exit }
+    /;[[:space:]]*$/ || /\}[[:space:]]*$/ || /\)[[:space:]]*(throws[^{]*)?\{[[:space:]]*$/ \
+      || /(class|interface|enum|record) .*\{[[:space:]]*$/ { annotated = 0 }
+    END { exit found ? 0 : 1 }
+  ' "$file"
+}
+
+# Echo the refusal of a target that runs no test although its class file exists, one
+# line each, or nothing when the target is runnable.
+target_refusal() {
+  local target="$1"
+  local class
+  local file
+  local rest
+  local nested
+  local method=""
+  local name
+
+  class="$(outer_class "$target")"
+  file="$(class_file "$class")"
+  rest="${target#*"$class"}"
+
+  if [[ "$rest" == *.* ]]; then
+    method="${rest#*.}"
+    rest="${rest%%.*}"
+  fi
+
+  if is_abstract_class "$file" "$class"; then
+    echo "$class is abstract and runs no test."
+    local subclasses
+    subclasses="$(concrete_subclasses "$class")"
+
+    if [[ -n "$subclasses" ]]; then
+      echo "Name the subclasses that you need:"
+
+      while IFS= read -r name; do
+        echo "  $name"
+      done <<<"$subclasses"
+    fi
+
+    return
+  fi
+
+  if ! has_test_annotation "$file"; then
+    echo "$class holds no test."
+    return
+  fi
+
+  IFS='$' read -ra nested <<<"$rest"
+
+  for name in "${nested[@]}"; do
+    if [[ -n "$name" ]] && ! declares_class "$file" "$name"; then
+      echo "$class does not hold a class named $name."
+      return
+    fi
+  done
+
+  if [[ -n "$method" ]] && ! declares_test_method "$file" "$method"; then
+    echo "$class does not hold a test method named $method."
+  fi
+}
+
+# Add the refusal of every target to REFUSALS.
+collect_refusals() {
+  local target
+  local refusal
+
+  for target in "$@"; do
+    refusal="$(target_refusal "$target")"
+
+    if [[ -n "$refusal" ]]; then
+      REFUSALS+=("$refusal")
+    fi
+  done
+}
+
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --debug)      GRADLE_PROPS+=("-Pe2eDebug"); DEBUG_REQUESTED=true ;;
+    --seed=*)     GRADLE_PROPS+=("-Pe2eSeed=${1#--seed=}"); SEED_REQUESTED=true ;;
     --keep-going) GRADLE_FLAGS+=("--continue"); GRADLE_PROPS+=("-PnoFailFast") ;;
     --generate-fixtures) GRADLE_PROPS+=("-PupdateFixtures") ;;
     *)            GRADLE_FLAGS+=("$1") ;;
@@ -154,6 +311,12 @@ if [[ ${#UNKNOWN_TARGETS[@]} -gt 0 ]]; then
   die "No test class found under src/test/java for: ${UNKNOWN_TARGETS[*]}"
 fi
 
+collect_refusals "$@"
+
+if [[ ${#REFUSALS[@]} -gt 0 ]]; then
+  die "${REFUSALS[@]}"
+fi
+
 # The unit task excludes e2e and the e2e task includes only e2e, so a target on
 # the wrong side would silently match nothing.
 if [[ "$EXPLICIT_TASK" == "unit" && ${#E2E_TARGETS[@]} -gt 0 ]]; then
@@ -185,6 +348,10 @@ fi
 
 if [[ "$DEBUG_REQUESTED" == true && "$EXPLICIT_TASK" != "e2e" ]]; then
   die "--debug applies to e2e tests only. Run: ./scripts/test.sh --debug e2e [targets]"
+fi
+
+if [[ "$SEED_REQUESTED" == true && "$EXPLICIT_TASK" != "e2e" ]]; then
+  die "--seed applies to e2e tests only. Run: ./scripts/test.sh --seed=<number> e2e [targets]"
 fi
 
 # Keep the Gradle daemon's display access in sync with this session. Test workers are

@@ -8,7 +8,7 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 - Use `getMainFrame()` for window parenting only.
 - Import `songscribe.dom` knowledge (enums, value types, constants, pure functions) into a dialog freely, and never the document's state.
 - Put unit tests on the controller, not on a dialog's populate, gather and ops wiring; that wiring
-  is proved by one e2e test per path (see [E2E Test Guide](./testing-e2e.md)).
+  is proved by e2e tests of its behaviors (see [E2E Test Guide](./testing-e2e.md)).
 - Give every control that a test drives a component name, because an e2e test finds a control by
   its name.
 - Name a control with a public `String` constant on its dialog class whose value is lower-case

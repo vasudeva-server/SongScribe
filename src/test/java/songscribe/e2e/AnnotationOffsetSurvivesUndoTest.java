@@ -32,6 +32,10 @@ import songscribe.ui.dialog.AnnotationDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
+import static songscribe.e2e.AttachmentDialogDriver.ANNOTATED_NOTE;
+import static songscribe.e2e.AttachmentDialogDriver.HAND_PLACED_ANNOTATION;
+import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
+import static songscribe.e2e.AttachmentDialogDriver.selectLongestText;
 
 /**
  * An annotation that a document placed by hand keeps its user y offset when the note it sits on is
@@ -39,52 +43,53 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * rather than taking the position the layout computes. That the offset survives a save and a load
  * is unit-tested in {@code MusicXmlAnnotationTest}.
  */
-class AnnotationOffsetSurvivesUndoTest extends AttachmentDialogE2ETest {
+class AnnotationOffsetSurvivesUndoTest extends E2ETest {
+
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
+    private final UndoDriver undo = new UndoDriver(app, score);
 
     @Test
     void testAHandPlacedOffsetSurvivesAnEditUndoRedoAndUndo() {
-        loadFixture(HAND_PLACED_ANNOTATION);
+        score.loadFixture(HAND_PLACED_ANNOTATION);
 
         var placed = offset();
         assertThat(placed).as("the fixture places the annotation by hand").isNotZero();
 
-        selectNote(LINE, ANNOTATED_NOTE);
-        clickAction(Actions.FLIP_STEM_DIRECTION_ACTION);
-        performLayout(LINE);
-        assertThat(canUndo()).as("the stem flip edits the annotated note").isTrue();
+        score.selectNote(ScoreDriver.FIRST_LINE, ANNOTATED_NOTE);
+        app.clickAction(Actions.FLIP_STEM_DIRECTION_ACTION);
+        score.performLayout(ScoreDriver.FIRST_LINE);
+        assertThat(UndoDriver.canUndo()).as("the stem flip edits the annotated note").isTrue();
         assertThat(offset()).as("after the edit").isEqualTo(placed);
 
-        clickAction(Actions.UNDO_ACTION);
-        performLayout(LINE);
-        assertThat(canUndo()).as("Undo takes the edit back").isFalse();
+        undo.undo();
+        assertThat(UndoDriver.canUndo()).as("Undo takes the edit back").isFalse();
         assertThat(offset()).as("after Undo").isEqualTo(placed);
 
-        clickAction(Actions.REDO_ACTION);
-        performLayout(LINE);
+        undo.redo();
         assertThat(offset()).as("after Redo").isEqualTo(placed);
 
-        clickAction(Actions.UNDO_ACTION);
-        performLayout(LINE);
+        undo.undo();
         assertThat(offset()).as("after the second Undo").isEqualTo(placed);
     }
 
     @Test
     void testAHandPlacedAnnotationEditedInTheDialogKeepsItsOffsetAndStaysSelected() {
-        loadFixture(HAND_PLACED_ANNOTATION);
+        score.loadFixture(HAND_PLACED_ANNOTATION);
         var placed = offset();
         var original = annotation().getAnnotation().text();
-        var target = selectDecoration(attachmentTarget(ANNOTATED_NOTE, AttachmentKind.ANNOTATION));
+        var target = hitRegions.selectDecoration(hitRegions.attachmentTarget(ANNOTATED_NOTE, AttachmentKind.ANNOTATION));
 
-        robot.click(screenPointOf(target), LEFT_BUTTON, DOUBLE_CLICK);
-        var dialog = awaitDialog(AnnotationDialog.class);
+        app.robot().click(hitRegions.screenPointOf(target), LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
+        var dialog = dialogs.awaitDialog(AnnotationDialog.class);
         var text = selectLongestText(dialog);
         assertThat(text).as("the dialog offers a text other than the fixture's").isNotEqualTo(original);
-        pressButton(dialog, modifyLabel());
-        performLayout(LINE);
+        dialogs.pressButton(dialog, modifyLabel());
+        score.performLayout(ScoreDriver.FIRST_LINE);
 
         assertThat(annotation().getAnnotation().text()).as("the annotation holds the new text").isEqualTo(text);
         assertThat(offset()).as("the annotation keeps its offset").isEqualTo(placed);
-        assertThat(selectedTarget()).as("the annotation stays selected").isEqualTo(target);
+        assertThat(hitRegions.selectedTarget()).as("the annotation stays selected").isEqualTo(target);
     }
 
     private double offset() {
@@ -93,6 +98,6 @@ class AnnotationOffsetSurvivesUndoTest extends AttachmentDialogE2ETest {
 
     private AnnotationAttachment annotation() {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> Objects.requireNonNull(
-            song().getLine(LINE).getElement(ANNOTATED_NOTE).findAttachment(AttachmentKind.ANNOTATION))));
+            score.song().getLine(ScoreDriver.FIRST_LINE).getElement(ANNOTATED_NOTE).findAttachment(AttachmentKind.ANNOTATION))));
     }
 }

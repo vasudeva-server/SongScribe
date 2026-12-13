@@ -296,6 +296,15 @@ val e2eTest = tasks.register<Test>("e2eTest") {
     include("**/e2e/**")
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
+
+    // Methods run in random order so that a test depending on another's leftover state fails.
+    // -Pe2eSeed=<n> repeats the order of an earlier run.
+    val methodOrderSeed = (project.findProperty("e2eSeed") as String?)?.toLong() ?: kotlin.random.Random.nextLong()
+    systemProperty("junit.jupiter.testmethod.order.default", "org.junit.jupiter.api.MethodOrderer\$Random")
+    systemProperty("junit.jupiter.execution.order.random.seed", methodOrderSeed.toString())
+    doFirst {
+        println("e2e method order seed: $methodOrderSeed")
+    }
 }
 
 // -- PIT mutation testing --

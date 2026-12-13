@@ -22,7 +22,6 @@ package songscribe.e2e;
 
 import java.util.List;
 
-import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
@@ -41,44 +40,37 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class GraceNoteSamePitchHostTest extends E2ETest {
 
-    private static final int MIDDLE_STAFF_LINE = 0;
+    private final DialogDriver dialogs = new DialogDriver(app);
 
     @Test
     void testABareHostOnTheGraceNotesPitchIsRefusedWithTheSamePitchErrorAndLeavesNoStep() {
-        resetSong();
+        score.newSong();
 
-        var before = lineElements();
+        var before = score.elementsOf(0);
 
-        selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
-        clickAt(insertionPoint(0, MIDDLE_STAFF_LINE));
-        performLayout(0);
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPoint(0, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.performLayout(0);
 
-        assertThat(lineElements())
+        assertThat(score.elementsOf(0))
             .as("the first click places the grace note")
             .anyMatch(element -> element.getType() == ElementType.GRACE_QUAVER)
             .hasSize(before.size() + 1);
 
-        clickAt(insertionPoint(0, MIDDLE_STAFF_LINE));
+        app.clickAt(score.insertionPoint(0, ScoreDriver.MIDDLE_STAFF_LINE));
 
-        var optionPane = awaitAlert();
+        var optionPane = dialogs.awaitAlert();
         optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_SAME_PITCH));
         optionPane.okButton().click();
 
-        robot.waitForIdle();
-        pause();
+        app.robot().waitForIdle();
+        app.pause();
 
-        assertThat(lineElements())
+        assertThat(score.elementsOf(0))
             .as("neither the grace note nor the host is on the line")
             .containsExactlyElementsOf(before);
-        assertThat(isModified())
+        assertThat(UndoDriver.isModified())
             .as("the refused pairing leaves no undo step")
             .isFalse();
-    }
-
-    private List<StaffElement> lineElements() {
-        var elements = GuiActionRunner.execute(() -> List.copyOf(song().getLine(0).getElements()));
-        assertThat(elements).isNotNull();
-
-        return elements;
     }
 }

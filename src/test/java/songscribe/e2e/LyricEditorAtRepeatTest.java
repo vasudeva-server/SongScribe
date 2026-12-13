@@ -20,19 +20,19 @@
 
 package songscribe.e2e;
 
-import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
-import songscribe.dom.ElementType;
 import songscribe.dom.LyricNotes;
-import songscribe.ui.action.Actions;
 import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,13 +43,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * stops is unit-tested in {@code LyricChainTest}; this proves the editor's refusal reaches the
  * user.
  */
-class LyricEditorAtRepeatTest extends LyricEditorE2ETest {
+class LyricEditorAtRepeatTest extends E2ETest {
 
-    private static final int LINE = 0;
+    /** Two notes, a left-right repeat and two notes; note 1 has a lyric. */
+    private static final String REPEAT_FIXTURE = "repeat-between-note-pairs";
+
+    private static final int LINE = ScoreDriver.FIRST_LINE;
 
     private static final int LAST_NOTE_BEFORE_REPEAT = 1;
-
-    private static final int REPEAT = 2;
 
     private static final int FIRST_NOTE_AFTER_REPEAT = 3;
 
@@ -59,30 +60,38 @@ class LyricEditorAtRepeatTest extends LyricEditorE2ETest {
     /** The key that, in an empty editor, extends a melisma back from the lyric before. */
     private static final String EXTEND_BACK_KEY = "_";
 
+    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
+
     private final AtomicInteger beeps = new AtomicInteger();
 
-    @Test
-    void testTheKeysThatContinueAChainBeepAndChangeNothingAtARepeat() {
-        buildTwoNotesEachSideOfARepeat();
-        openLyricEditorOn(LINE, LAST_NOTE_BEFORE_REPEAT);
-        type(SYLLABLE);
-        pressEditorKey(KeyEvent.VK_ENTER, 0);
-        var before = songNotation();
+    static Stream<String> chainKeys() {
+        return CHAIN_KEYS.stream();
+    }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("chainKeys")
+    void testAKeyThatContinuesAChainBeepsAndChangesNothingOnTheLastNoteBeforeARepeat(String key) {
+        score.loadFixture(REPEAT_FIXTURE);
+
+        openAndAssertRefused(key, LAST_NOTE_BEFORE_REPEAT, "on the last note before a repeat");
+    }
+
+    @Test
+    void testTheKeyThatExtendsAMelismaBackBeepsAndChangesNothingOnTheFirstNoteAfterARepeat() {
+        score.loadFixture(REPEAT_FIXTURE);
+
+        openAndAssertRefused(EXTEND_BACK_KEY, FIRST_NOTE_AFTER_REPEAT,
+            "in an empty editor on the first note after a repeat");
+    }
+
+    private void openAndAssertRefused(String key, int noteIndex, String where) {
+        var before = songNotation();
         var beepCounter = countBeepsOnTheEventThread();
 
         try {
-            openLyricEditorOn(LINE, LAST_NOTE_BEFORE_REPEAT);
-
-            for (var key : CHAIN_KEYS) {
-                assertRefused(key, LAST_NOTE_BEFORE_REPEAT, before, "on the last note before a repeat");
-            }
-
-            closeEditor();
-            openLyricEditorOn(LINE, FIRST_NOTE_AFTER_REPEAT);
-            assertRefused(EXTEND_BACK_KEY, FIRST_NOTE_AFTER_REPEAT, before,
-                "in an empty editor on the first note after a repeat");
-            closeEditor();
+            lyrics.openLyricEditorOn(LINE, noteIndex);
+            assertRefused(key, noteIndex, before, where);
+            lyrics.closeEditor();
         } finally {
             GuiActionRunner.execute(beepCounter::close);
         }
@@ -90,29 +99,15 @@ class LyricEditorAtRepeatTest extends LyricEditorE2ETest {
 
     private void assertRefused(String key, int noteIndex, List<List<String>> before, String where) {
         var beepsBefore = beeps.get();
-        type(key);
+        lyrics.type(key);
 
         assertThat(beeps.get()).as(key + " " + where + " beeps once").isEqualTo(beepsBefore + 1);
-        assertEditorOn(LINE, noteIndex, key + " " + where + " leaves the editor on the note");
+        lyrics.assertEditorOn(LINE, noteIndex, key + " " + where + " leaves the editor on the note");
         assertThat(songNotation()).as(key + " " + where + " changes no lyric").isEqualTo(before);
     }
 
-    /** Two notes, a left-right repeat and two notes, with no lyric. */
-    private void buildTwoNotesEachSideOfARepeat() {
-        resetSong();
-        buildNotes(LINE, Actions.QUARTER_NOTE_ACTION,
-            MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-        selectDuration(actionFor(Actions.REPEAT_ACTIONS, ElementType.REPEAT_LEFT_RIGHT));
-        clickAt(insertionPointBefore(LINE, REPEAT, MIDDLE_STAFF_LINE));
-        performLayout(LINE);
-
-        assertThat(GuiActionRunner.execute(() -> song().getLine(LINE).getElement(REPEAT).getType()))
-            .as("the repeat stands between the two pairs of notes")
-            .isEqualTo(ElementType.REPEAT_LEFT_RIGHT);
-    }
-
     private List<List<String>> songNotation() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> LyricNotes.notation(song())));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> LyricNotes.notation(score.song())));
     }
 
     /**

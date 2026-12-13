@@ -25,11 +25,9 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import org.assertj.swing.edt.GuiActionRunner;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import songscribe.layout.LyricConnectorLayout;
-import songscribe.ui.action.Actions;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.LineInvariants;
 
@@ -45,16 +43,28 @@ import static org.assertj.core.api.Assertions.fail;
  * {@code LyricChainTest} and {@code LyricPositionTest}; the geometry of each connector, from the
  * line edges it is given, in {@code LyricLayoutBuilderTest}.
  */
-class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
+class LyricEditorAcrossLineBreakTest extends E2ETest {
 
-    private static final int FIRST_LINE = 0;
+    private static final int FIRST_LINE = ScoreDriver.FIRST_LINE;
 
     private static final int SECOND_LINE = 1;
 
     private static final int LAST_OF_TWO = 1;
 
+    /** Two lines of two notes, with no lyric. */
+    private static final String TWO_LINES_FIXTURE = "two-lines-of-two-notes";
+
     /** Two notes on each of more lines than the score view shows at once, with no lyric. */
     private static final String MANY_LINES_FIXTURE = "many-lines";
+
+    /** As the two-line fixture, with a tie from the last note of line 0 to the first note of line 1. */
+    private static final String TIE_ACROSS_BREAK_FIXTURE = "tie-across-line-break";
+
+    /**
+     * As the tied fixture; the last note of line 0 has a lyric that starts a melisma, which stops
+     * on the first note of line 1.
+     */
+    private static final String MELISMA_ACROSS_BREAK_FIXTURE = "melisma-across-line-break";
 
     /** What {@link songscribe.dom.LyricNotes#notation} writes after a syllable that starts a melisma. */
     private static final String MELISMA_MARK = "_";
@@ -67,62 +77,69 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
 
     private static final long PLAYBACK_POLL_MILLIS = 10;
 
-    /** Playback returns without playing while MIDI is closed. */
-    @BeforeAll
-    void openMidiForPlayback() throws InterruptedException {
-        openMidi();
-    }
+    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
+    private final PlaybackDriver playback = new PlaybackDriver(app);
 
     @Test
     void testAMelismaExtendedBackAcrossALineBreakRedrawsTheLineBefore() {
-        buildTwoLines();
+        score.loadFixture(TWO_LINES_FIXTURE);
 
-        openLyricEditorOn(FIRST_LINE, LAST_OF_TWO);
-        type(SYLLABLE);
-        type("-");
-        performLayout(FIRST_LINE);
-        var firstLineLayout = layoutResultOf(FIRST_LINE);
+        lyrics.openLyricEditorOn(FIRST_LINE, LAST_OF_TWO);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+        score.performLayout(FIRST_LINE);
+        var firstLineLayout = score.layoutResultOf(FIRST_LINE);
         assertThat(firstLineLayout).as("the line before is laid out before the gesture").isNotNull();
 
-        type("_");
-        assertThat(notationOn(FIRST_LINE, LAST_OF_TWO))
+        lyrics.type("_");
+        assertThat(lyrics.notationOn(FIRST_LINE, LAST_OF_TWO))
             .as("an underscore in an empty editor on a line's first note extends a melisma from the line before")
-            .isEqualTo(SYLLABLE + MELISMA_MARK);
-        robot.waitForIdle();
-        assertThat(layoutResultOf(FIRST_LINE))
+            .isEqualTo(LyricEditorDriver.SYLLABLE + MELISMA_MARK);
+        app.robot().waitForIdle();
+        assertThat(score.layoutResultOf(FIRST_LINE))
             .as("the line the melisma now starts on is laid out again")
             .isNotSameAs(firstLineLayout);
     }
 
     @Test
-    void testAHyphenOnALinesLastNoteRunsToTheLineEndAndScrollsTheNextLineIntoView() {
-        loadFixture(MANY_LINES_FIXTURE);
+    void testAHyphenOnALinesLastNoteOpensTheNextLineAndScrollsItIntoView() {
+        score.loadFixture(MANY_LINES_FIXTURE);
         var lineIndex = lastFullyVisibleLineBeforeAHiddenOne();
         var nextLine = lineIndex + 1;
-        performLayout(lineIndex);
+        score.performLayout(lineIndex);
 
-        openLyricEditorOn(lineIndex, LAST_OF_TWO);
-        type(SYLLABLE);
-        type("-");
-        assertEditorOn(nextLine, 0, "a hyphen on a line's last note opens the next line's first note");
-        robot.waitForIdle();
+        lyrics.openLyricEditorOn(lineIndex, LAST_OF_TWO);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+
+        lyrics.assertEditorOn(nextLine, 0, "a hyphen on a line's last note opens the next line's first note");
+        app.robot().waitForIdle();
         assertThat(isFullyVisible(nextLine))
             .as("the score scrolls to show the whole next line")
             .isTrue();
+    }
 
-        type(SYLLABLE);
-        pressEditorKey(KeyEvent.VK_ENTER, 0);
+    @Test
+    void testAWordTypedAcrossTheBreakDrawsItsHyphenToTheLineEndAndInFrontOfTheNextSyllable() {
+        score.loadFixture(TWO_LINES_FIXTURE);
 
-        var lineWidthSs = Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLineWidthSs().value()));
-        assertThat(freshLayoutOf(lineIndex).getLyricConnectors())
+        lyrics.openLyricEditorOn(FIRST_LINE, LAST_OF_TWO);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("-");
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.pressEditorKey(KeyEvent.VK_ENTER, 0);
+
+        var lineWidthSs = Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getLineWidthSs().value()));
+        assertThat(score.freshLayoutOf(FIRST_LINE).getLyricConnectors())
             .as("the hyphen runs from the syllable to the end of a line that ends with a note")
             .anySatisfy(connector -> {
                 assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.HYPHEN);
                 assertThat(connector.sourceElementIndex()).isEqualTo(LAST_OF_TWO);
                 assertThat(connector.endXSs()).isEqualTo(lineWidthSs);
             });
-        var nextLineLayout = freshLayoutOf(nextLine);
-        var firstSyllable = GuiActionRunner.execute(() -> nextLineLayout.getLyricBoxes(song().getLine(nextLine).getElement(0)));
+        var nextLineLayout = score.freshLayoutOf(SECOND_LINE);
+        var firstSyllable = GuiActionRunner.execute(
+            () -> nextLineLayout.getLyricBoxes(score.song().getLine(SECOND_LINE).getElement(0)));
         assertThat(firstSyllable).as("the next line's first note shows its syllable").hasSize(1);
         var firstSyllableXSs = firstSyllable.getFirst().xSs();
         assertThat(nextLineLayout.getLyricConnectors())
@@ -135,18 +152,18 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
     }
 
     @Test
-    void testAMelismaAcrossALineBreakStartsWhereTheContinuedTieStartsAndPlaysHighlightedOnBothLines() {
-        buildTwoLinesTiedAcrossTheBreak();
+    void testAnUnderscoreOnTheLastNoteCrossesTheBreakAndIsDrawnFromWhereTheContinuedTieStarts() {
+        score.loadFixture(TIE_ACROSS_BREAK_FIXTURE);
 
-        openLyricEditorOn(FIRST_LINE, LAST_OF_TWO);
-        type(SYLLABLE);
-        type("_");
-        assertThat(notationOn(SECOND_LINE, 0))
+        lyrics.openLyricEditorOn(FIRST_LINE, LAST_OF_TWO);
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+        lyrics.type("_");
+        assertThat(lyrics.notationOn(SECOND_LINE, 0))
             .as("the melisma crosses the break and stops on the next line's first note")
             .isEqualTo(STOPS_MARK);
-        closeEditor();
+        lyrics.closeEditor();
 
-        var secondLineLayout = freshLayoutOf(SECOND_LINE);
+        var secondLineLayout = score.freshLayoutOf(SECOND_LINE);
         var secondLineTies = secondLineLayout.tieLayouts();
         assertThat(secondLineTies).as("the tie continues on the second line").hasSize(1);
         var tieStartXSs = secondLineTies.getFirst().startXSs();
@@ -158,37 +175,27 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
                 assertThat(connector.kind()).isEqualTo(LyricConnectorLayout.Kind.EXTENDER);
                 assertThat(connector.startXSs()).isEqualTo(tieStartXSs);
             });
+    }
 
-        deselectSelection();
-        clickAction(PlaybackController.PLAY_STOP_ACTION);
+    @Test
+    void testBothLinesHighlightEachNoteOfAMelismaAcrossTheBreakWhilePlaying() throws InterruptedException {
+        score.loadFixture(MELISMA_ACROSS_BREAK_FIXTURE);
+        playback.openMidi();
+
+        ScoreDriver.deselectSelection();
+        app.clickAction(PlaybackController.PLAY_STOP_ACTION);
 
         try {
             assertBothLinesHighlightWhilePlaying(FIRST_LINE, LAST_OF_TWO, "the syllable that starts the melisma");
             assertBothLinesHighlightWhilePlaying(SECOND_LINE, 0, "the note that stops the melisma");
         } finally {
-            stopPlayback();
+            playback.stopPlayback();
         }
-    }
-
-    /** Two notes on each of two lines, with no lyric. */
-    private void buildTwoLines() {
-        resetSong();
-        buildNotes(FIRST_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-        addLineAtEnd();
-        buildNotes(SECOND_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-    }
-
-    /** Two notes on each of two lines, the first line's last note tied to the second line's first. */
-    private void buildTwoLinesTiedAcrossTheBreak() {
-        buildTwoLines();
-        selectNote(FIRST_LINE, LAST_OF_TWO);
-        clickAction(Actions.TOGGLE_TIE_ACTION);
-        performLayout(FIRST_LINE);
     }
 
     /** The last line wholly in the score view whose next line is not. */
     private int lastFullyVisibleLineBeforeAHiddenOne() {
-        var lineCount = Objects.requireNonNull(GuiActionRunner.execute(() -> song().lineCount()));
+        var lineCount = Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().lineCount()));
 
         for (var index = 0; index < lineCount - 1; index++) {
             if (isFullyVisible(index) && !isFullyVisible(index + 1)) {
@@ -201,7 +208,7 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
 
     private boolean isFullyVisible(int lineIndex) {
         return Boolean.TRUE.equals(GuiActionRunner.execute(() -> {
-            var lineComponent = lineComponentOf(lineIndex);
+            var lineComponent = score.lineComponentOf(lineIndex);
 
             return lineComponent.getVisibleRect().getSize().equals(lineComponent.getSize());
         }));
@@ -216,8 +223,8 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
 
         while (System.nanoTime() < deadline) {
             var highlights = GuiActionRunner.execute(() -> new LineInvariants.Playing[]{
-                lineComponentOf(FIRST_LINE).getPlaying(),
-                lineComponentOf(SECOND_LINE).getPlaying()
+                score.lineComponentOf(FIRST_LINE).getPlaying(),
+                score.lineComponentOf(SECOND_LINE).getPlaying()
             });
             assertThat(highlights).isNotNull();
             var ownLine = highlights[lineIndex];
@@ -242,6 +249,6 @@ class LyricEditorAcrossLineBreakTest extends LyricEditorE2ETest {
     }
 
     private boolean isLine(LineInvariants.Playing playing, int lineIndex) {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> playing.line() == song().getLine(lineIndex)));
+        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> playing.line() == score.song().getLine(lineIndex)));
     }
 }

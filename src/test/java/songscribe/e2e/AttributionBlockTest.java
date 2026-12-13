@@ -32,19 +32,22 @@ import songscribe.ui.dialog.SongSettingsDialog;
  * A double-click on the attribution block above the first line opens Song Settings on the
  * Attribution tab.
  */
-class AttributionBlockTest extends AttachmentDialogE2ETest {
+class AttributionBlockTest extends E2ETest {
+
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final HitRegionDriver hitRegions = new HitRegionDriver(score);
 
     @Test
     void testADoubleClickOnTheBlockOpensTheAttributionTab() {
-        resetSong();
-        performLayout(LINE);
-        enterSelectMode();
+        score.newSong();
+        score.enterSelectMode();
 
-        robot.click(screenPointOf(new HitTarget.Attribution()), MouseButton.LEFT_BUTTON, DOUBLE_CLICK);
+        app.robot().click(
+            hitRegions.screenPointOf(new HitTarget.Attribution()), MouseButton.LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
 
-        var dialog = awaitDialog(SongSettingsDialog.class);
+        var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
         dialog.list(BaseDialog.TAB_LIST)
             .requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }
 }

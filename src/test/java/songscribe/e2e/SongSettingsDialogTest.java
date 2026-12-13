@@ -22,7 +22,6 @@ package songscribe.e2e;
 
 import java.awt.Component;
 import java.awt.Font;
-import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
@@ -52,7 +51,6 @@ import songscribe.dom.SongMetadata;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
-import songscribe.ui.action.Actions;
 import songscribe.ui.action.NewAction;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.FontDialog;
@@ -67,11 +65,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  * OK, Undo and File &gt; New; the guard on a blank title; what a reopening shows and where; and the
  * double-click on a title that opens the dialog on that title's field.
  * <p>
- * The fixture is numbered, carries lyrics and has no subtitle.
+ * The default fixture is numbered, carries lyrics and has no subtitle.
  */
 class SongSettingsDialogTest extends E2ETest {
 
+    /** Numbered, with lyrics, a title font of its own and no subtitle. */
     private static final String FIXTURE = "long-last-syllable";
+
+    /** Three notes; the title {@code Rock and roll} and the subtitle {@code A song of hope}. */
+    private static final String TITLE_AND_SUBTITLE_FIXTURE = "title-and-subtitle";
+
+    /**
+     * Three notes; the composer and the lyricist are {@value #ANOTHER_PERSON}; the music date is
+     * March 14, 2008, and the words have no separate date.
+     */
+    private static final String DATE_AFTER_2007_FIXTURE = "date-after-2007";
 
     /** Padded, with straight quotes that the title's normalization turns curly. */
     private static final String TYPED_TITLE = "  Rock \"n\" roll  ";
@@ -95,7 +103,9 @@ class SongSettingsDialogTest extends E2ETest {
     private static final String ANOTHER_PERSON = "Rabindranath Tagore";
 
     /** A year that any person but Sri Chinmoy may have. */
-    private static final String YEAR_OF_ANOTHER_PERSON = String.valueOf(PersonYears.SRI_CHINMOY.lastYear() + 1);
+    private static final int YEAR_OF_ANOTHER_PERSON = PersonYears.SRI_CHINMOY.lastYear() + 1;
+
+    private static final String YEAR_TEXT_OF_ANOTHER_PERSON = String.valueOf(YEAR_OF_ANOTHER_PERSON);
 
     /** The index of "no month" and of "no day" in their combos. */
     private static final int NO_CHOICE_INDEX = 0;
@@ -109,307 +119,76 @@ class SongSettingsDialogTest extends E2ETest {
 
     private static final int FOCUS_TIMEOUT_MS = 5_000;
 
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(app, score);
+
     @Test
-    void testTheTitleTabPreviewsAndNormalizesAndOkCommitsBothTabs() {
-        loadFixture(FIXTURE);
-        var scoreTitle = capture(titleComponent());
-        var dialog = openSongSettings();
+    void testTakeFillsTheTitleFromTheLyricsAndChangesThePreview() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
 
         dialog.button(SongSettingsDialog.TAKE_BUTTON).requireEnabled();
         var initialTitle = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
         var preview = capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW);
 
         dialog.button(SongSettingsDialog.TAKE_BUTTON).click();
-        pause();
+        app.pause();
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("Take fills the title from the lyrics")
             .isNotEqualTo(initialTitle);
-        preview = requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Take");
+        requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Take");
 
-        replaceText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
-        preview = requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "while the number is typed");
+        cancel(dialog);
+    }
+
+    @Test
+    void testTakeIsDisabledOnANewSong() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+
+        dialog.button(SongSettingsDialog.TAKE_BUTTON).requireDisabled();
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testTheNumberChangesTheTitlePreviewAsItIsTyped() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
+        var preview = capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW);
+
+        enterText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
+        requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "while the number is typed");
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testTheTitlePreviewShowsTheNormalizedTitleAsItIsTypedAndLeavingTheFieldNormalizesIt() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
+        var preview = capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW);
 
         var normalizedTitle = SongMetadata.normalizeTitle(TYPED_TITLE);
         assertThat(normalizedTitle).as("the typed title carries a typographic substitution").isNotEqualTo(TYPED_TITLE.strip());
-        replaceText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
         preview = requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "while the title is typed");
 
         clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("leaving the title field normalizes it and strips its padding")
             .isEqualTo(normalizedTitle);
-        assertThat(samePixels(preview, capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW)))
+        assertThat(PixelCapture.samePixels(preview, capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW)))
             .as("the preview showed the normalized title while the raw one was typed")
             .isTrue();
 
-        requireTitleFontChoosesAndResets(dialog);
-        requireSubtitleCollapsesAndExpands(dialog);
-
-        selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        requireDateCombosFollowTheYearAndMonth(dialog);
-        replaceText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
-        clickOn(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD);
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
-
-        var metadata = metadata();
-        assertThat(metadata.title()).as("OK commits the title").isEqualTo(normalizedTitle);
-        assertThat(metadata.number()).as("OK commits the number").isEqualTo(TYPED_NUMBER);
-        assertThat(metadata.subtitle()).as("OK commits the subtitle").isEqualTo(SongMetadata.normalizeSubtitle(TYPED_SUBTITLE));
-        assertThat(metadata.attribution().place()).as("OK commits the place").isEqualTo(Attribution.normalizePlace(TYPED_PLACE));
-        assertThat(metadata.attribution().date()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
-            LocalDate.of(Integer.parseInt(TYPED_YEAR), MONTH, DAY)));
-        assertThat(samePixels(scoreTitle, capture(titleComponent()))).as("the score shows the committed title").isFalse();
+        cancel(dialog);
     }
 
     @Test
-    void testABlankTitleDisablesOkAndLeavingItRestoresTheTitleWithAnAlert() {
-        loadFixture(FIXTURE);
-        var dialog = openSongSettings();
-        var title = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
-
-        replaceText(dialog, SongSettingsDialog.TITLE_FIELD, EMPTY);
-        button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
-
-        clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
-        awaitAlert().okButton().click();
-        robot.waitForIdle();
-        pause();
-
-        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
-            .as("leaving a blank title restores the title")
-            .isEqualTo(title);
-        button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireEnabled();
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-    }
-
-    @Test
-    void testCancelDiscardsBothTabsAndAReopeningShowsTheSongWhereTheDialogWasLeft() {
-        resetSong();
-        var before = metadata();
-        var dialog = openSongSettings();
-
-        dialog.button(SongSettingsDialog.TAKE_BUTTON).requireDisabled();
-        replaceText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
-        selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        replaceText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
-
-        var location = dialog.target().getLocation();
-        dialog.moveTo(new Point(location.x + MOVE_OFFSET_PX, location.y + MOVE_OFFSET_PX));
-        robot.waitForIdle();
-        var leftAt = dialog.target().getLocation();
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-        assertThat(metadata()).as("Cancel discards the edits on both tabs").isEqualTo(before);
-
-        dialog = openSongSettings();
-        assertThat(dialog.target().getLocation()).as("the dialog reopens where it was closed").isEqualTo(leftAt);
-        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
-            .as("the reopened dialog shows the song's title")
-            .isEqualTo(before.title());
-        selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        assertThat(dialog.textBox(SongSettingsDialog.PLACE_FIELD).text())
-            .as("the reopened dialog shows the song's place")
-            .isEqualTo(before.attribution().place());
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-    }
-
-    @Test
-    void testDoubleClickingATitleOpensTheTitleTabWithTheCaretInThatTitlesField() {
-        loadFixture(FIXTURE);
-        var dialog = openSongSettings();
-        replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
-        enterSelectMode();
-
-        requireDoubleClickOpensOn(titleComponent(), SongSettingsDialog.TITLE_FIELD);
-        requireDoubleClickOpensOn(subtitleComponent(), SongSettingsDialog.SUBTITLE_FIELD);
-    }
-
-    private enum OkGesture {
-        CLICK,
-        ENTER
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @EnumSource(OkGesture.class)
-    void testOkOnAComposerWhoseYearsExcludeTheDateClearsItWithAWarningAndTheNextOkCommits(OkGesture gesture) {
-        resetSong();
-        var dialog = openOnASongByAnotherPerson();
-        replaceText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
-
-        switch (gesture) {
-            case CLICK -> {
-                button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).click();
-                dismissDateClearedWarning();
-            }
-            case ENTER -> {
-                var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
-                awaitAlert(() -> dispatchKey(composer, KeyEvent.VK_ENTER));
-                dismissDateClearedWarning();
-            }
-        }
-
-        assertThat(dialog.target().isShowing()).as("the warning leaves the dialog open").isTrue();
-        requireNoMusicDate(dialog);
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
-
-        assertThat(dialog.target().isShowing()).as("the next OK closes the dialog").isFalse();
-        var attribution = metadata().attribution();
-        assertThat(attribution.composer()).as("it commits the composer").isEqualTo(Attribution.SRI_CHINMOY);
-        assertThat(attribution.date()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
-    }
-
-    @Test
-    void testLeavingANameWhoseYearsExcludeTheDateClearsThatDateWithAWarningAndMovesTheFocus() {
-        resetSong();
-        var dialog = openOnASongByAnotherPerson();
-        var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
-
-        replaceText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
-        awaitAlert(() -> dispatchKey(composer, KeyEvent.VK_TAB));
-        dismissDateClearedWarning();
-
-        requireNoMusicDate(dialog);
-        Pause.pause(new Condition("Tab moves the focus out of the composer field") {
-            @Override
-            public boolean test() {
-                var owner = focusOwner();
-                return owner != null && owner != composer;
-            }
-        }, Timeout.timeout(FOCUS_TIMEOUT_MS));
-
-        replaceText(dialog, SongSettingsDialog.LYRICIST_FIELD, ANOTHER_PERSON);
-        clickOn(dialog, SongSettingsDialog.DIFFERENT_DATE_CHECK);
-        commitYear(dialog, SongSettingsDialog.WORDS_YEAR_FIELD, YEAR_OF_ANOTHER_PERSON);
-        assertThat(showingAlerts()).as("the words take the years of the lyricist, not of the composer").isEmpty();
-
-        replaceText(dialog, SongSettingsDialog.LYRICIST_FIELD, EMPTY);
-        clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
-        dismissDateClearedWarning();
-
-        dialog.textBox(SongSettingsDialog.WORDS_YEAR_FIELD).requireEmpty();
-        assertThat(dialog.textBox(SongSettingsDialog.LYRICIST_FIELD).text())
-            .as("a blank lyricist takes the composer")
-            .isEqualTo(Attribution.SRI_CHINMOY);
-        awaitFocusOn(SongSettingsDialog.PLACE_FIELD);
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-    }
-
-    @Test
-    void testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing() {
-        resetSong();
-        var before = metadata();
-        var dialog = openOnASongByAnotherPerson();
-        replaceText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-
-        assertThat(showingAlerts()).as("Cancel warns of nothing").isEmpty();
-        assertThat(dialog.target().isShowing()).as("Cancel closes the dialog").isFalse();
-        assertThat(metadata()).as("Cancel changes nothing").isEqualTo(before);
-    }
-
-    @Test
-    void testATypedYearOutsideTheYearsOfTheComposerWarnsAndKeepsTheFocus() {
-        resetSong();
-        assertThat(metadata().attribution().composer()).as("a new song is by Sri Chinmoy")
-            .isEqualTo(Attribution.SRI_CHINMOY);
-        var dialog = openSongSettings();
-        selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-
-        commitYear(dialog, YEAR_OF_ANOTHER_PERSON);
-        awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE)).okButton().click();
-        robot.waitForIdle();
-        pause();
-
-        awaitFocusOn(SongSettingsDialog.MUSIC_YEAR_FIELD);
-        dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD).requireText(YEAR_OF_ANOTHER_PERSON);
-        dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).requireDisabled();
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-    }
-
-    @Test
-    void testATitleFontReachesTheScoreOnOkAndLeavesItOnOneUndoAndOnNew() {
-        loadFixture(FIXTURE);
-        var cleanTitle = title();
-        assertUnmodified(cleanTitle, "the loaded fixture");
-        var fixtureFont = titleComponentFont();
-        assertThat(fixtureFont).as("the fixture has a title font of its own")
-            .isNotEqualTo(DocumentFonts.defaultFonts().getTitleFont());
-        var fixtureTitle = capture(titleComponent());
-
-        var dialog = openSongSettings();
-        replaceText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
-        chooseSmallestTitleFont(dialog);
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
-
-        assertThat(titleComponentFont()).as("OK puts the chosen font in the score").isNotEqualTo(fixtureFont);
-
-        assertOneUndoStep(Strings.ACTION_EDIT_OP_SONG_SETTINGS, cleanTitle);
-        assertThat(titleComponentFont()).as("the same Undo restores the font in the score").isEqualTo(fixtureFont);
-        assertThat(samePixels(fixtureTitle, capture(titleComponent())))
-            .as("the score draws the title as it did before the edit")
-            .isTrue();
-
-        clickAction(Actions.REDO_ACTION);
-        assertThat(titleComponentFont()).as("Redo puts the chosen font in the score again").isNotEqualTo(fixtureFont);
-        clickAction(Actions.UNDO_ACTION);
-
-        clickMenuItem("File > New", item -> item.getAction() instanceof NewAction);
-        assertThat(titleComponentFont()).as("a new song has the default title font")
-            .isEqualTo(DocumentFonts.defaultFonts().getTitleFont());
-    }
-
-    /**
-     * Opens the dialog on its Attribution tab, and gives the music another composer and a full
-     * date that Sri Chinmoy cannot have.
-     */
-    private DialogFixture openOnASongByAnotherPerson() {
-        var dialog = openSongSettings();
-        selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
-        replaceText(dialog, SongSettingsDialog.COMPOSER_FIELD, ANOTHER_PERSON);
-        commitYear(dialog, YEAR_OF_ANOTHER_PERSON);
-        assertThat(showingAlerts()).as("another person may have the year").isEmpty();
-        dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).selectItem(MONTH);
-        dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO).selectItem(DAY);
-        pause();
-
-        return dialog;
-    }
-
-    private void dismissDateClearedWarning() {
-        awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_DATE_CLEARED)).okButton().click();
-        robot.waitForIdle();
-        pause();
-        assertThat(showingAlerts()).as("one warning shows").isEmpty();
-    }
-
-    private static void requireNoMusicDate(DialogFixture dialog) {
-        dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD).requireEmpty();
-        dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).requireDisabled().requireSelection(NO_CHOICE_INDEX);
-        dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO).requireDisabled().requireSelection(NO_CHOICE_INDEX);
-    }
-
-    private void chooseSmallestTitleFont(DialogFixture dialog) {
-        dialog.button(SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON).click();
-        var fontDialog = awaitDialog(FontDialog.class);
-        fontDialog.list(FontDialog.SIZE_LIST).selectItem(SMALLEST_SIZE_INDEX);
-        pressButton(fontDialog, Strings.get(Strings.DIALOG_BUTTON_OK));
-    }
-
-    private Font titleComponentFont() {
-        var titleComponent = titleComponent();
-
-        return Objects.requireNonNull(GuiActionRunner.execute(titleComponent::getFont));
-    }
-
-    private void requireTitleFontChoosesAndResets(DialogFixture dialog) {
+    void testChooseShowsTheChosenTitleFontAndResetShowsTheDefault() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
         var label = dialog.label(SongSettingsDialog.TITLE_FONT_LABEL);
         var fixtureDescription = label.text();
         var preview = capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW);
@@ -423,37 +202,59 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(label.text()).as("the chosen title font is not the default").isNotEqualTo(defaultDescription);
 
         dialog.button(SongSettingsDialog.TITLE_FONT_RESET_BUTTON).click();
-        pause();
+        app.pause();
 
         assertThat(label.text()).as("Reset shows the default title font").isEqualTo(defaultDescription);
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Reset");
+
+        cancel(dialog);
     }
 
-    private void requireSubtitleCollapsesAndExpands(DialogFixture dialog) {
+    @Test
+    void testTheSubtitlePreviewExpandsAndCollapsesAndTheWindowKeepsItsHeight() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
+
         assertThat(previewHeight(dialog)).as("the fixture has no subtitle, so its preview is collapsed").isZero();
         var windowHeight = dialog.target().getHeight();
 
-        replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
         assertThat(previewHeight(dialog)).as("typing a subtitle expands its preview").isPositive();
         assertThat(dialog.target().getHeight()).as("the tab has room for the subtitle, so the window keeps its height")
             .isEqualTo(windowHeight);
 
-        clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
-        assertThat(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD).text())
-            .as("leaving the subtitle field normalizes it")
-            .isEqualTo(SongMetadata.normalizeSubtitle(TYPED_SUBTITLE));
-
-        replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, EMPTY);
+        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, EMPTY);
         assertThat(previewHeight(dialog)).as("emptying the subtitle collapses its preview").isZero();
         assertThat(dialog.target().getHeight()).as("collapsing it leaves the window's height alone")
             .isEqualTo(windowHeight);
 
-        replaceText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
         assertThat(dialog.target().getHeight()).as("expanding it again leaves the window's height alone")
             .isEqualTo(windowHeight);
+
+        cancel(dialog);
     }
 
-    private void requireDateCombosFollowTheYearAndMonth(DialogFixture dialog) {
+    @Test
+    void testLeavingTheSubtitleFieldNormalizesIt() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
+
+        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+        clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
+
+        assertThat(dialog.textBox(SongSettingsDialog.SUBTITLE_FIELD).text())
+            .as("leaving the subtitle field normalizes it")
+            .isEqualTo(SongMetadata.normalizeSubtitle(TYPED_SUBTITLE));
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testTheMonthAndTheDayFollowTheYearAndTheMonthAndTheAttributionPreviewChangesAtEachStep() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         var month = dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO);
         var day = dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO);
 
@@ -468,24 +269,405 @@ class SongSettingsDialogTest extends E2ETest {
         preview = requirePreviewChanged(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW, preview, "after the year");
 
         month.selectItem(MONTH);
-        pause();
+        app.pause();
         day.requireEnabled();
         preview = requirePreviewChanged(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW, preview, "after the month");
 
         day.selectItem(DAY);
-        pause();
+        app.pause();
         requirePreviewChanged(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW, preview, "after the day");
-
-        requireDaysFollowTheMonth(dialog);
 
         commitYear(dialog, EMPTY);
         month.requireDisabled().requireSelection(NO_CHOICE_INDEX);
         day.requireDisabled().requireSelection(NO_CHOICE_INDEX);
 
+        cancel(dialog);
+    }
+
+    @Test
+    void testTheDaysFollowTheMonth() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         commitYear(dialog, TYPED_YEAR);
-        month.selectItem(MONTH);
-        day.selectItem(DAY);
-        pause();
+
+        requireDaysFollowTheMonth(dialog);
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testOkCommitsTheTitleTheNumberTheSubtitleThePlaceAndTheDateOfBothTabsAndTheScoreShowsTheTitle() {
+        score.loadFixture(FIXTURE);
+        var scoreTitle = PixelCapture.capture(titleComponent());
+        var dialog = dialogs.openSongSettings();
+
+        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        enterText(dialog, SongSettingsDialog.NUMBER_FIELD, TYPED_NUMBER);
+        enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
+
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        commitYear(dialog, TYPED_YEAR);
+        dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).selectItem(MONTH);
+        dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO).selectItem(DAY);
+        app.pause();
+        enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
+        clickOn(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD);
+
+        ok(dialog);
+
+        var metadata = metadata();
+        assertThat(metadata.title()).as("OK commits the title").isEqualTo(SongMetadata.normalizeTitle(TYPED_TITLE));
+        assertThat(metadata.number()).as("OK commits the number").isEqualTo(TYPED_NUMBER);
+        assertThat(metadata.subtitle()).as("OK commits the subtitle").isEqualTo(SongMetadata.normalizeSubtitle(TYPED_SUBTITLE));
+        assertThat(metadata.attribution().place()).as("OK commits the place").isEqualTo(Attribution.normalizePlace(TYPED_PLACE));
+        assertThat(metadata.attribution().date()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
+            LocalDate.of(Integer.parseInt(TYPED_YEAR), MONTH, DAY)));
+        assertThat(PixelCapture.samePixels(scoreTitle, PixelCapture.capture(titleComponent())))
+            .as("the score shows the committed title")
+            .isFalse();
+    }
+
+    @Test
+    void testABlankTitleDisablesOkAndLeavingItRestoresTheTitleWithAnAlert() {
+        score.loadFixture(FIXTURE);
+        var dialog = dialogs.openSongSettings();
+        var title = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
+
+        enterText(dialog, SongSettingsDialog.TITLE_FIELD, EMPTY);
+        dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireDisabled();
+
+        clickOn(dialog, SongSettingsDialog.NUMBER_FIELD);
+        dialogs.awaitAlert().okButton().click();
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
+            .as("leaving a blank title restores the title")
+            .isEqualTo(title);
+        dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).requireEnabled();
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testCancelDiscardsTheEditsOnBothTabsAndAReopeningShowsTheSongsValues() {
+        score.newSong();
+        var before = metadata();
+        var dialog = dialogs.openSongSettings();
+
+        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        enterText(dialog, SongSettingsDialog.PLACE_FIELD, TYPED_PLACE);
+
+        cancel(dialog);
+        assertThat(metadata()).as("Cancel discards the edits on both tabs").isEqualTo(before);
+
+        dialog = dialogs.openSongSettings();
+        assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
+            .as("the reopened dialog shows the song's title")
+            .isEqualTo(before.title());
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        assertThat(dialog.textBox(SongSettingsDialog.PLACE_FIELD).text())
+            .as("the reopened dialog shows the song's place")
+            .isEqualTo(before.attribution().place());
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testTheDialogReopensWhereItWasClosed() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+
+        var location = dialog.target().getLocation();
+        dialog.moveTo(new Point(location.x + MOVE_OFFSET_PX, location.y + MOVE_OFFSET_PX));
+        app.robot().waitForIdle();
+        var leftAt = dialog.target().getLocation();
+        cancel(dialog);
+
+        dialog = dialogs.openSongSettings();
+        assertThat(dialog.target().getLocation()).as("the dialog reopens where it was closed").isEqualTo(leftAt);
+
+        cancel(dialog);
+    }
+
+    private enum TitleBlockPart {
+        TITLE(SongSettingsDialog.TITLE_FIELD),
+        SUBTITLE(SongSettingsDialog.SUBTITLE_FIELD);
+
+        private final String fieldName;
+
+        TitleBlockPart(String fieldName) {
+            this.fieldName = fieldName;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(TitleBlockPart.class)
+    void testDoubleClickingATitleOpensTheTitleTabWithTheCaretInThatTitlesField(TitleBlockPart part) {
+        score.loadFixture(TITLE_AND_SUBTITLE_FIXTURE);
+        score.enterSelectMode();
+
+        var scoreComponent = switch (part) {
+            case TITLE -> titleComponent();
+            case SUBTITLE -> subtitleComponent();
+        };
+
+        app.robot().click(scoreComponent, MouseButton.LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
+        var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
+
+        dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
+        awaitFocusOn(part.fieldName);
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testATitleFontReachesTheScoreOnOkAndLeavesItOnOneUndoAndComesBackOnRedo() {
+        score.loadFixture(FIXTURE);
+        var cleanTitle = UndoDriver.title();
+        UndoDriver.assertUnmodified(cleanTitle, "the loaded fixture");
+        var fixtureFont = titleComponentFont();
+        assertThat(fixtureFont).as("the fixture has a title font of its own")
+            .isNotEqualTo(DocumentFonts.defaultFonts().getTitleFont());
+        var fixtureTitle = PixelCapture.capture(titleComponent());
+
+        var dialog = dialogs.openSongSettings();
+        enterText(dialog, SongSettingsDialog.TITLE_FIELD, TYPED_TITLE);
+        chooseSmallestTitleFont(dialog);
+        ok(dialog);
+
+        assertThat(titleComponentFont()).as("OK puts the chosen font in the score").isNotEqualTo(fixtureFont);
+        var chosenFont = titleComponentFont();
+
+        undo.assertOneUndoStep(Strings.ACTION_EDIT_OP_SONG_SETTINGS, cleanTitle);
+        assertThat(titleComponentFont()).as("the same Undo restores the font in the score").isEqualTo(fixtureFont);
+        assertThat(PixelCapture.samePixels(fixtureTitle, PixelCapture.capture(titleComponent())))
+            .as("the score draws the title as it did before the edit")
+            .isTrue();
+
+        undo.redo();
+        assertThat(titleComponentFont()).as("Redo puts the chosen font in the score again").isEqualTo(chosenFont);
+    }
+
+    @Test
+    void testFileNewShowsTheDefaultTitleFont() {
+        score.loadFixture(FIXTURE);
+        assertThat(titleComponentFont()).as("the fixture has a title font of its own")
+            .isNotEqualTo(DocumentFonts.defaultFonts().getTitleFont());
+
+        app.clickMenuItem("File > New", item -> item.getAction() instanceof NewAction);
+
+        assertThat(titleComponentFont()).as("a new song has the default title font")
+            .isEqualTo(DocumentFonts.defaultFonts().getTitleFont());
+    }
+
+    private enum OkGesture {
+        CLICK,
+        ENTER
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(OkGesture.class)
+    void testOkOnAComposerWhoseYearsExcludeTheDateClearsItWithAWarningAndTheNextOkCommits(OkGesture gesture) {
+        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        var dialog = openOnASongByAnotherPerson();
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
+
+        switch (gesture) {
+            case CLICK -> {
+                dialogs.button(dialog, Strings.get(Strings.DIALOG_BUTTON_OK)).click();
+                dismissDateClearedWarning();
+            }
+            case ENTER -> {
+                var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
+                dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyEvent.VK_ENTER));
+                dismissDateClearedWarning();
+            }
+        }
+
+        assertThat(dialog.target().isShowing()).as("the warning leaves the dialog open").isTrue();
+        requireNoMusicDate(dialog);
+
+        ok(dialog);
+
+        assertThat(dialog.target().isShowing()).as("the next OK closes the dialog").isFalse();
+        var attribution = metadata().attribution();
+        assertThat(attribution.composer()).as("it commits the composer").isEqualTo(Attribution.SRI_CHINMOY);
+        assertThat(attribution.date()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
+    }
+
+    @Test
+    void testLeavingAComposerWhoseYearsExcludeTheDateClearsThatDateWithAWarningAndMovesTheFocus() {
+        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        var dialog = openOnASongByAnotherPerson();
+
+        var composer = changeComposerToSriChinmoyAndTabAway(dialog);
+
+        requireNoMusicDate(dialog);
+        Pause.pause(new Condition("Tab moves the focus out of the composer field") {
+            @Override
+            public boolean test() {
+                var owner = dialogs.focusOwner();
+                return owner != null && owner != composer;
+            }
+        }, Timeout.timeout(FOCUS_TIMEOUT_MS));
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testTheWordsTakeTheYearsOfTheLyricistNotOfTheComposer() {
+        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        var dialog = openOnASongByAnotherPerson();
+        changeComposerToSriChinmoyAndTabAway(dialog);
+
+        clickOn(dialog, SongSettingsDialog.DIFFERENT_DATE_CHECK);
+        commitYear(dialog, SongSettingsDialog.WORDS_YEAR_FIELD, YEAR_TEXT_OF_ANOTHER_PERSON);
+
+        assertThat(dialogs.showingAlerts()).as("the words take the years of the lyricist, not of the composer").isEmpty();
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testABlankLyricistTakesTheComposerAndClearsAWordsDateThatTheComposersYearsExclude() {
+        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        var dialog = openOnASongByAnotherPerson();
+        changeComposerToSriChinmoyAndTabAway(dialog);
+        clickOn(dialog, SongSettingsDialog.DIFFERENT_DATE_CHECK);
+        commitYear(dialog, SongSettingsDialog.WORDS_YEAR_FIELD, YEAR_TEXT_OF_ANOTHER_PERSON);
+
+        enterText(dialog, SongSettingsDialog.LYRICIST_FIELD, EMPTY);
+        clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
+        dismissDateClearedWarning();
+
+        dialog.textBox(SongSettingsDialog.WORDS_YEAR_FIELD).requireEmpty();
+        assertThat(dialog.textBox(SongSettingsDialog.LYRICIST_FIELD).text())
+            .as("a blank lyricist takes the composer")
+            .isEqualTo(Attribution.SRI_CHINMOY);
+        awaitFocusOn(SongSettingsDialog.PLACE_FIELD);
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing() {
+        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        var before = metadata();
+        var dialog = openOnASongByAnotherPerson();
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
+
+        cancel(dialog);
+
+        assertThat(dialogs.showingAlerts()).as("Cancel warns of nothing").isEmpty();
+        assertThat(dialog.target().isShowing()).as("Cancel closes the dialog").isFalse();
+        assertThat(metadata()).as("Cancel changes nothing").isEqualTo(before);
+    }
+
+    @Test
+    void testAComposerOtherThanSriChinmoyAcceptsAYearAfter2007WithNoAlert() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, ANOTHER_PERSON);
+
+        commitYear(dialog, YEAR_TEXT_OF_ANOTHER_PERSON);
+
+        assertThat(dialogs.showingAlerts()).as("another person may have the year").isEmpty();
+
+        cancel(dialog);
+    }
+
+    @Test
+    void testATypedYearOutsideTheYearsOfTheComposerWarnsAndKeepsTheFocus() {
+        score.newSong();
+        assertThat(metadata().attribution().composer()).as("a new song is by Sri Chinmoy")
+            .isEqualTo(Attribution.SRI_CHINMOY);
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+
+        commitYear(dialog, YEAR_TEXT_OF_ANOTHER_PERSON);
+        dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE)).okButton().click();
+        app.robot().waitForIdle();
+        app.pause();
+
+        awaitFocusOn(SongSettingsDialog.MUSIC_YEAR_FIELD);
+        dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD).requireText(YEAR_TEXT_OF_ANOTHER_PERSON);
+        dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).requireDisabled();
+
+        cancel(dialog);
+    }
+
+    /**
+     * Opens the dialog on its Attribution tab, on the {@value #DATE_AFTER_2007_FIXTURE} fixture,
+     * whose music has another composer and a full date that Sri Chinmoy cannot have. Edits nothing.
+     */
+    private DialogFixture openOnASongByAnotherPerson() {
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+
+        assertThat(yearOfTheMusicDate()).as("the fixture's year is one that Sri Chinmoy cannot have")
+            .isEqualTo(YEAR_OF_ANOTHER_PERSON);
+
+        return dialog;
+    }
+
+    private int yearOfTheMusicDate() {
+        var date = (PartialDate.YearMonthDay) metadata().attribution().date();
+
+        return date.date().getYear();
+    }
+
+    /**
+     * Changes the composer to Sri Chinmoy and presses Tab, which clears the music date that his
+     * years exclude, with a warning that this dismisses.
+     *
+     * @return the composer field
+     */
+    private JTextComponent changeComposerToSriChinmoyAndTabAway(DialogFixture dialog) {
+        var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
+
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
+        dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyEvent.VK_TAB));
+        dismissDateClearedWarning();
+
+        return composer;
+    }
+
+    private void dismissDateClearedWarning() {
+        dialogs.awaitAlert().requireTitle(Strings.get(Strings.ALERT_TITLE_DATE_CLEARED)).okButton().click();
+        app.robot().waitForIdle();
+        app.pause();
+        assertThat(dialogs.showingAlerts()).as("one warning shows").isEmpty();
+    }
+
+    private static void requireNoMusicDate(DialogFixture dialog) {
+        dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD).requireEmpty();
+        dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO).requireDisabled().requireSelection(NO_CHOICE_INDEX);
+        dialog.comboBox(SongSettingsDialog.MUSIC_DAY_COMBO).requireDisabled().requireSelection(NO_CHOICE_INDEX);
+    }
+
+    private void ok(DialogFixture dialog) {
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
+    }
+
+    private void cancel(DialogFixture dialog) {
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+    }
+
+    private void chooseSmallestTitleFont(DialogFixture dialog) {
+        dialog.button(SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON).click();
+        var fontDialog = dialogs.awaitDialog(FontDialog.class);
+        fontDialog.list(FontDialog.SIZE_LIST).selectItem(SMALLEST_SIZE_INDEX);
+        dialogs.pressButton(fontDialog, Strings.get(Strings.DIALOG_BUTTON_OK));
+    }
+
+    private Font titleComponentFont() {
+        var titleComponent = titleComponent();
+
+        return Objects.requireNonNull(GuiActionRunner.execute(titleComponent::getFont));
     }
 
     private void requireDaysFollowTheMonth(DialogFixture dialog) {
@@ -496,14 +678,14 @@ class SongSettingsDialogTest extends E2ETest {
         month.selectItem(Month.JANUARY.getValue());
         day.selectItem(Month.JANUARY.maxLength());
         month.selectItem(Month.FEBRUARY.getValue());
-        pause();
+        app.pause();
 
         day.requireSelection(NO_CHOICE_INDEX);
         assertThat(day.contents()).as("February offers its own days after \"no day\"").hasSize(daysInFebruary + 1);
 
         day.selectItem(daysInFebruary);
         month.selectItem(Month.JANUARY.getValue());
-        pause();
+        app.pause();
         day.requireSelection(daysInFebruary);
     }
 
@@ -513,21 +695,11 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private void commitYear(DialogFixture dialog, String yearField, String year) {
-        replaceText(dialog, yearField, year);
+        enterText(dialog, yearField, year);
         clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
     }
 
-    private void requireDoubleClickOpensOn(Component scoreTitle, String fieldName) {
-        robot.click(scoreTitle, MouseButton.LEFT_BUTTON, DOUBLE_CLICK);
-        var dialog = awaitDialog(SongSettingsDialog.class);
-
-        dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
-        awaitFocusOn(fieldName);
-
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
-    }
-
-    private static void awaitFocusOn(String fieldName) {
+    private void awaitFocusOn(String fieldName) {
         Pause.pause(new Condition("the caret moves to " + fieldName) {
             @Override
             public boolean test() {
@@ -536,55 +708,29 @@ class SongSettingsDialogTest extends E2ETest {
         }, Timeout.timeout(FOCUS_TIMEOUT_MS));
     }
 
-    private static @Nullable String focusOwnerName() {
-        var owner = focusOwner();
+    private @Nullable String focusOwnerName() {
+        var owner = dialogs.focusOwner();
 
         return owner == null ? null : GuiActionRunner.execute(owner::getName);
     }
 
-    private static @Nullable Component focusOwner() {
-        return GuiActionRunner.execute(() -> KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
-    }
-
-    /**
-     * Focuses the field with a click and replaces its text with key events, which the focus
-     * manager delivers to the field as the focus owner.
-     */
-    private void replaceText(DialogFixture dialog, String fieldName, String text) {
-        var field = dialog.textBox(fieldName).target();
+    /** Focuses the field with a click and replaces its text. */
+    private void enterText(DialogFixture dialog, String fieldName, String text) {
         clickOn(dialog, fieldName);
-        GuiActionRunner.execute(field::selectAll);
-
-        if (text.isEmpty()) {
-            GuiActionRunner.execute(() -> dispatchKey(field, KeyEvent.VK_BACK_SPACE));
-        }
-
-        for (var character : text.toCharArray()) {
-            GuiActionRunner.execute(() -> field.dispatchEvent(new KeyEvent(
-                field, KeyEvent.KEY_TYPED, System.currentTimeMillis(), 0, KeyEvent.VK_UNDEFINED, character)));
-        }
-
-        pause();
-    }
-
-    /** Call it on the event thread. */
-    private static void dispatchKey(JTextComponent field, int keyCode) {
-        var now = System.currentTimeMillis();
-        field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
-        field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_RELEASED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
+        dialogs.replaceText(dialog.textBox(fieldName).target(), text);
     }
 
     private void clickOn(DialogFixture dialog, String name) {
-        robot.click(namedComponent(dialog, name));
-        pause();
+        app.robot().click(namedComponent(dialog, name));
+        app.pause();
     }
 
     private JComponent namedComponent(DialogFixture dialog, String name) {
-        return robot.finder().findByName(dialog.target(), name, JComponent.class, true);
+        return app.robot().finder().findByName(dialog.target(), name, JComponent.class, true);
     }
 
     private BufferedImage capturePreview(DialogFixture dialog, String previewName) {
-        return capture(namedComponent(dialog, previewName));
+        return PixelCapture.capture(namedComponent(dialog, previewName));
     }
 
     /** Asserts that the preview differs from {@code before}, and answers it as it is now. */
@@ -592,26 +738,27 @@ class SongSettingsDialogTest extends E2ETest {
         DialogFixture dialog, String previewName, BufferedImage before, String when
     ) {
         var after = capturePreview(dialog, previewName);
-        assertThat(samePixels(before, after)).as(previewName + " changes " + when).isFalse();
+        assertThat(PixelCapture.samePixels(before, after)).as(previewName + " changes " + when).isFalse();
 
         return after;
     }
 
     private int previewHeight(DialogFixture dialog) {
-        var preview = robot.finder().findByName(dialog.target(), SongSettingsDialog.SUBTITLE_PREVIEW, JComponent.class, false);
+        var preview = app.robot().finder()
+            .findByName(dialog.target(), SongSettingsDialog.SUBTITLE_PREVIEW, JComponent.class, false);
 
         return Objects.requireNonNull(GuiActionRunner.execute(preview::getHeight));
     }
 
     private SongMetadata metadata() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getMetadata()));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getMetadata()));
     }
 
     private Component titleComponent() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> scoreView().getMainPanel().getTitleComponent()));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getMainPanel().getTitleComponent()));
     }
 
     private Component subtitleComponent() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> scoreView().getMainPanel().getSubtitleComponent()));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getMainPanel().getSubtitleComponent()));
     }
 }

@@ -22,12 +22,12 @@ package songscribe.e2e;
 
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JSlider;
@@ -36,9 +36,10 @@ import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.checks.TestNames;
@@ -62,8 +63,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * tab, a reopening, a second invocation, a slider drag and the Instruments tab. No test clicks an
  * appearance radio, because a theme switch retints the whole application under the other tests.
  * <p>
- * Every key a test writes is reset after the class, because every later e2e class in the JVM
- * reads the same preferences store.
+ * Every key a test writes is reset after each method, because every later method in the JVM reads
+ * the same preferences store.
  */
 class PreferencesDialogTest extends E2ETest {
 
@@ -79,16 +80,28 @@ class PreferencesDialogTest extends E2ETest {
         PrefsKey.INSTRUMENT
     );
 
-    private static final List<String> PLAY_SLIDERS = List.of(
-        PreferencesDialog.DURATION_SLIDER,
-        PreferencesDialog.VOLUME_SLIDER,
-        PreferencesDialog.TEMPO_SLIDER
-    );
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final PlaybackDriver playback = new PlaybackDriver(app);
 
-    private static final List<String> PLAY_CHECKS = List.of(
-        PreferencesDialog.PLAY_INSERTED_NOTE_CHECK,
-        PreferencesDialog.PLAY_SELECTED_NOTE_CHECK
-    );
+    static Stream<String> playSliders() {
+        return Stream.of(
+            PreferencesDialog.DURATION_SLIDER,
+            PreferencesDialog.VOLUME_SLIDER,
+            PreferencesDialog.TEMPO_SLIDER);
+    }
+
+    static Stream<String> playChecks() {
+        return Stream.of(
+            PreferencesDialog.PLAY_INSERTED_NOTE_CHECK,
+            PreferencesDialog.PLAY_SELECTED_NOTE_CHECK);
+    }
+
+    static Stream<RadioGroup<?>> radioGroups() {
+        return Stream.of(
+            new RadioGroup<>("page size", pageSizeRadios(), PrefsKey.PAGE_SIZE, PageModel.Size.class),
+            new RadioGroup<>("length unit", unitRadios(), PrefsKey.UNITS, LengthUnit.class),
+            new RadioGroup<>("startup action", startupActionRadios(), PrefsKey.STARTUP_ACTION, StartupAction.class));
+    }
 
     /** A list must have more than one instrument for the stored one to need scrolling to. */
     private static final int MIN_INSTRUMENT_COUNT = 2;
@@ -96,32 +109,17 @@ class PreferencesDialogTest extends E2ETest {
     @AfterEach
     void closePreferences() {
         for (var dialog : showingPreferencesWindows()) {
-            robot.close(dialog);
+            app.robot().close(dialog);
         }
 
-        robot.waitForIdle();
-    }
-
-    @AfterAll
-    void resetWrittenPrefs() {
+        app.robot().waitForIdle();
         GuiActionRunner.execute(() -> WRITTEN_KEYS.forEach(Prefs::reset));
     }
 
-    @Test
-    void testEachGeneralRadioSelectsOnOneClickAndKeepsItsValueAfterReopening() {
-        var dialog = openPreferences();
-
-        var lastPageSize = clickEachRadio(dialog, pageSizeRadios(), PrefsKey.PAGE_SIZE, PageModel.Size.class);
-        var lastUnit = clickEachRadio(dialog, unitRadios(), PrefsKey.UNITS, LengthUnit.class);
-        var lastStartupAction = clickEachRadio(dialog, startupActionRadios(), PrefsKey.STARTUP_ACTION, StartupAction.class);
-
-        robot.close(dialog.target());
-        robot.waitForIdle();
-        var reopened = openPreferences();
-
-        assertOnlySelected(reopened, pageSizeRadios(), lastPageSize);
-        assertOnlySelected(reopened, unitRadios(), lastUnit);
-        assertOnlySelected(reopened, startupActionRadios(), lastStartupAction);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("radioGroups")
+    void testEachGeneralRadioSelectsOnOneClickAndKeepsItsValueAfterReopening(RadioGroup<?> group) {
+        requireRadiosKeepTheirValues(group);
     }
 
     @Test
@@ -129,11 +127,11 @@ class PreferencesDialogTest extends E2ETest {
         var dialog = openPreferences();
 
         dialog.radioButton(PreferencesDialog.LETTER_RADIO).click();
-        robot.waitForIdle();
+        app.robot().waitForIdle();
         var letterMarginPx = scoreLeftMarginPx();
 
         dialog.radioButton(PreferencesDialog.A4_RADIO).click();
-        robot.waitForIdle();
+        app.robot().waitForIdle();
 
         assertThat(scoreLeftMarginPx())
             .as("the narrower A4 page centers the line with a smaller margin, with the window still open")
@@ -145,54 +143,55 @@ class PreferencesDialogTest extends E2ETest {
         var dialog = openPreferences();
 
         GuiActionRunner.execute(this::invokeFromTheMenu);
-        robot.waitForIdle();
+        app.robot().waitForIdle();
 
         assertThat(showingPreferencesWindows()).singleElement().isSameAs(dialog.target());
     }
 
-    @Test
-    void testEveryPlayControlShowsItsStoredValueAfterReopening() {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("playChecks")
+    void testAPlayCheckShowsItsStoredValueAfterReopening(String name) {
         var dialog = openPreferences();
-        selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
 
-        var shownValues = new HashMap<String, Object>();
+        var check = dialog.checkBox(name);
+        check.click();
+        var shown = isSelected(() -> check.target().isSelected());
 
-        for (var name : PLAY_CHECKS) {
-            var check = dialog.checkBox(name);
-            check.click();
-            shownValues.put(name, isSelected(() -> check.target().isSelected()));
-        }
-
-        for (var name : PLAY_SLIDERS) {
-            var slider = dialog.slider(name);
-            var target = slider.target();
-            var stop = Objects.requireNonNull(GuiActionRunner.execute(
-                () -> target.getValue() == target.getMinimum() ? target.getMaximum() : target.getMinimum()));
-            slider.slideTo(stop);
-            robot.waitForIdle();
-            shownValues.put(name, stop);
-        }
-
-        robot.close(dialog.target());
-        robot.waitForIdle();
+        app.robot().close(dialog.target());
+        app.robot().waitForIdle();
         var reopened = openPreferences();
-        selectTab(reopened, Strings.LABEL_PREFS_TAB_PLAY);
+        dialogs.selectTab(reopened, Strings.LABEL_PREFS_TAB_PLAY);
 
-        for (var name : PLAY_CHECKS) {
-            var check = reopened.checkBox(name).target();
-            assertThat(isSelected(check::isSelected)).as(name).isEqualTo(shownValues.get(name));
-        }
+        assertThat(isSelected(reopened.checkBox(name).target()::isSelected)).as(name).isEqualTo(shown);
+    }
 
-        for (var name : PLAY_SLIDERS) {
-            var slider = reopened.slider(name).target();
-            assertThat(GuiActionRunner.execute(slider::getValue)).as(name).isEqualTo(shownValues.get(name));
-        }
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("playSliders")
+    void testAPlaySliderShowsItsStoredValueAfterReopening(String name) {
+        var dialog = openPreferences();
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
+
+        var slider = dialog.slider(name);
+        var target = slider.target();
+        var stop = Objects.requireNonNull(GuiActionRunner.execute(
+            () -> target.getValue() == target.getMinimum() ? target.getMaximum() : target.getMinimum()));
+        slider.slideTo(stop);
+        app.robot().waitForIdle();
+
+        app.robot().close(dialog.target());
+        app.robot().waitForIdle();
+        var reopened = openPreferences();
+        dialogs.selectTab(reopened, Strings.LABEL_PREFS_TAB_PLAY);
+
+        var shown = reopened.slider(name).target();
+        assertThat(GuiActionRunner.execute(shown::getValue)).as(name).isEqualTo(stop);
     }
 
     @Test
     void testTheDurationSliderHasOneStopForEachNoteDurationWithItsLabel() {
         var dialog = openPreferences();
-        selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.DURATION_SLIDER).target();
 
         assertThat(GuiActionRunner.execute(() -> tickLabels(slider)))
@@ -203,7 +202,7 @@ class PreferencesDialogTest extends E2ETest {
     @Test
     void testADragLandingOnAStopChangesTheSetting() {
         var dialog = openPreferences();
-        selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
 
         var stored = tempoPosition();
@@ -214,7 +213,7 @@ class PreferencesDialogTest extends E2ETest {
             slider.setValueIsAdjusting(true);
             slider.setValue(target);
         });
-        robot.waitForIdle();
+        app.robot().waitForIdle();
 
         assertThat(tempoPosition()).as("the drag landing on a stop changes the setting").isEqualTo(target);
 
@@ -224,7 +223,7 @@ class PreferencesDialogTest extends E2ETest {
     @Test
     void testTheTempoSliderHasOneLabeledStopForEachPlaybackTempoAndStoresIt() {
         var dialog = openPreferences();
-        selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
 
         assertThat(GuiActionRunner.execute(() -> tickLabels(slider)))
@@ -232,7 +231,7 @@ class PreferencesDialogTest extends E2ETest {
 
         for (var tempo : PlaybackTempo.values()) {
             GuiActionRunner.execute(() -> slider.setValue(tempo.ordinal()));
-            robot.waitForIdle();
+            app.robot().waitForIdle();
 
             assertThat(tempoPosition()).as("the stop for " + tempo).isEqualTo(tempo.ordinal());
         }
@@ -240,7 +239,7 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() throws InterruptedException {
-        openMidi();
+        playback.openMidi();
         var state = GuiActionRunner.execute(() -> MidiController.instruments().get());
         assertThat(state).as("the synthesizer loaded its instruments").isInstanceOf(InstrumentState.Loaded.class);
         var instruments = ((InstrumentState.Loaded) Objects.requireNonNull(state)).instruments();
@@ -250,7 +249,7 @@ class PreferencesDialogTest extends E2ETest {
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.INSTRUMENT, instruments.get(lastRow).program()));
 
         var dialog = openPreferences();
-        selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
+        dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_INSTRUMENTS);
         var list = dialog.list(PreferencesDialog.INSTRUMENT_LIST).target();
 
         assertThat(GuiActionRunner.execute(list::getSelectedIndex)).isEqualTo(lastRow);
@@ -265,7 +264,7 @@ class PreferencesDialogTest extends E2ETest {
      * it.
      */
     private void invokeFromTheMenu() {
-        var item = findMenuItemForAction(null, Actions.PREFERENCES_ACTION);
+        var item = app.findMenuItemForAction(null, Actions.PREFERENCES_ACTION);
 
         if (item != null) {
             item.doClick();
@@ -275,7 +274,19 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private DialogFixture openPreferences() {
-        return awaitDialog(() -> Actions.PREFERENCES_ACTION.open(), PreferencesDialog.class);
+        return dialogs.awaitDialog(() -> Actions.PREFERENCES_ACTION.open(), PreferencesDialog.class);
+    }
+
+    private <E extends Enum<E> & PrefsValue> void requireRadiosKeepTheirValues(RadioGroup<E> group) {
+        var dialog = openPreferences();
+
+        var last = clickEachRadio(dialog, group.radios(), group.key(), group.type());
+
+        app.robot().close(dialog.target());
+        app.robot().waitForIdle();
+        var reopened = openPreferences();
+
+        assertOnlySelected(reopened, group.radios(), last);
     }
 
     /**
@@ -294,7 +305,7 @@ class PreferencesDialogTest extends E2ETest {
 
         for (var entry : radios.entrySet()) {
             dialog.radioButton(entry.getValue()).click();
-            robot.waitForIdle();
+            app.robot().waitForIdle();
 
             assertOnlySelected(dialog, radios, entry.getKey());
             assertThat(GuiActionRunner.execute(() -> Prefs.getChoice(key, type))).isEqualTo(entry.getKey());
@@ -303,7 +314,7 @@ class PreferencesDialogTest extends E2ETest {
 
         var lastValue = Objects.requireNonNull(last);
         dialog.radioButton(radios.get(lastValue)).click();
-        robot.waitForIdle();
+        app.robot().waitForIdle();
         assertOnlySelected(dialog, radios, lastValue);
 
         return lastValue;
@@ -346,7 +357,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private int scoreLeftMarginPx() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> scoreView().getInsets().left));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getInsets().left));
     }
 
     /** The label of each stop, from the slider's minimum up, {@code null} for an unmarked one. Read it on the event thread. */
@@ -369,12 +380,23 @@ class PreferencesDialogTest extends E2ETest {
     private List<JDialog> showingPreferencesWindows() {
         var name = TestNames.of(PreferencesDialog.class);
 
-        return List.copyOf(robot.finder().findAll(new GenericTypeMatcher<>(JDialog.class, true) {
+        return List.copyOf(app.robot().finder().findAll(new GenericTypeMatcher<>(JDialog.class, true) {
             @Override
             protected boolean isMatching(JDialog candidate) {
                 return name.equals(candidate.getName());
             }
         }));
+    }
+
+    /** A group of radios of the General tab, each selecting one value of {@code type} for {@code key}. */
+    private record RadioGroup<E extends Enum<E> & PrefsValue>(
+        String name, Map<E, String> radios, PrefsKey key, Class<E> type
+    ) {
+
+        @Override
+        public String toString() {
+            return name;
+        }
     }
 
     /**

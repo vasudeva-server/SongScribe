@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.layout.LyricConnectorLayout;
-import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,15 +37,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * line can close up, a hyphen shows after the syllable inside the staff. When it cannot,
  * committing the syllable shows the alert, keeps the line as it was and leaves the editor open.
  */
-class LyricEditorLineFitTest extends LyricEditorE2ETest {
+class LyricEditorLineFitTest extends E2ETest {
 
-    private static final int LINE = 0;
+    private static final int LINE = ScoreDriver.FIRST_LINE;
 
     private static final int NEXT_LINE = 1;
 
     private static final int LAST_OF_TWO = 1;
 
     private static final String WIDEST_LETTER = "W";
+
+    /** Two lines of two notes with no lyric. */
+    private static final String TWO_LINES_FIXTURE = "two-lines-of-two-notes";
 
     /**
      * A full first line whose last note has no lyric, and a second line whose one note holds
@@ -57,26 +59,29 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
     /** Reaches almost to the end of the staff on the fixture's last note. */
     private static final String LONG_SYLLABLE = "swell";
 
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
+
     @Test
     void testALongSyllableOnALinesLastNoteClosesTheLineUpSoAHyphenShowsInsideTheStaff() {
-        loadFixture(LONG_LAST_SYLLABLE_FIXTURE);
-        var lastNote = Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(LINE).elementCount() - 1));
+        score.loadFixture(LONG_LAST_SYLLABLE_FIXTURE);
+        var lastNote = Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getLine(LINE).elementCount() - 1));
         var lastNoteXSsBefore = elementXSs(LINE, lastNote);
 
-        openLyricEditorOn(LINE, lastNote);
-        type(LONG_SYLLABLE);
+        lyrics.openLyricEditorOn(LINE, lastNote);
+        lyrics.type(LONG_SYLLABLE);
         typeExpectingNoAlert('-');
-        assertEditorOn(NEXT_LINE, 0, "the hyphen fits, so the editor moves on to the next line's first note");
-        closeEditor();
+        lyrics.assertEditorOn(NEXT_LINE, 0, "the hyphen fits, so the editor moves on to the next line's first note");
+        lyrics.closeEditor();
 
         assertThat(elementXSs(LINE, lastNote))
             .as("the line closes up: the last note moves left to make room for the syllable and its hyphen")
             .isLessThan(lastNoteXSsBefore);
 
-        var layout = freshLayoutOf(LINE);
-        var lineWidthSs = Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLineWidthSs().value()));
+        var layout = score.freshLayoutOf(LINE);
+        var lineWidthSs = Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getLineWidthSs().value()));
         var hyphenWidthSs = Objects.requireNonNull(
-            GuiActionRunner.execute(() -> scoreView().getLyricRenderMetrics().hyphenWidthSs()));
+            GuiActionRunner.execute(() -> score.scoreView().getLyricRenderMetrics().hyphenWidthSs()));
         assertThat(layout.overflowsStaffWidth()).as("the line closes up to fit inside the staff").isFalse();
         assertThat(layout.getLyricConnectors())
             .as("at least one hyphen shows after the syllable, inside the staff")
@@ -90,28 +95,25 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
 
     @Test
     void testASyllableTheLineCannotHoldShowsTheAlertAndLeavesTheEditorOpen() {
-        resetSong();
-        buildNotes(LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE, MIDDLE_STAFF_LINE);
-        addLineAtEnd();
-        buildNotes(NEXT_LINE, Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
+        score.loadFixture(TWO_LINES_FIXTURE);
 
         var syllable = syllableWiderThanHalfTheStaff();
-        openLyricEditorOn(LINE, 0);
+        lyrics.openLyricEditorOn(LINE, 0);
         paste(syllable);
-        type(" ");
-        assertEditorOn(LINE, LAST_OF_TWO, "one syllable wider than half the staff fits, and Space moves on");
-        var before = notationOf(LINE);
+        lyrics.type(" ");
+        lyrics.assertEditorOn(LINE, LAST_OF_TWO, "one syllable wider than half the staff fits, and Space moves on");
+        var before = lyrics.notationOf(LINE);
 
         paste(syllable);
-        var optionPane = awaitAlert(() -> typeNow('-'));
+        var optionPane = dialogs.awaitAlert(() -> lyrics.typeNow('-'));
         optionPane.requireMessage(Strings.get(Strings.ERROR_LINE_FULL_LYRIC));
         optionPane.okButton().click();
-        robot.waitForIdle();
-        pause();
+        app.robot().waitForIdle();
+        app.pause();
 
-        assertEditorOn(LINE, LAST_OF_TWO, "the editor stays open on the note");
-        assertThat(notationOf(LINE)).as("the refused syllable leaves the line's lyrics as they were").isEqualTo(before);
-        closeEditor();
+        lyrics.assertEditorOn(LINE, LAST_OF_TWO, "the editor stays open on the note");
+        assertThat(lyrics.notationOf(LINE)).as("the refused syllable leaves the line's lyrics as they were").isEqualTo(before);
+        lyrics.closeEditor();
     }
 
     /**
@@ -119,10 +121,10 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
      * because a lyric edit can replace it.
      */
     private double elementXSs(int lineIndex, int elementIndex) {
-        var layout = freshLayoutOf(lineIndex);
+        var layout = score.freshLayoutOf(lineIndex);
 
         return Objects.requireNonNull(GuiActionRunner.execute(() ->
-            layout.requireElementColumn(song().getLine(lineIndex).getElement(elementIndex)).getXSs()));
+            layout.requireElementColumn(score.song().getLine(lineIndex).getElement(elementIndex)).getXSs()));
     }
 
     /**
@@ -131,18 +133,18 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
      * dialog stays open for the next class.
      */
     private void typeExpectingNoAlert(char character) {
-        SwingUtilities.invokeLater(() -> typeNow(character));
-        robot.waitForIdle();
-        pause();
+        SwingUtilities.invokeLater(() -> lyrics.typeNow(character));
+        app.robot().waitForIdle();
+        app.pause();
 
-        var alerts = showingAlerts();
-        alerts.forEach(alert -> new JOptionPaneFixture(robot, alert).okButton().click());
+        var alerts = dialogs.showingAlerts();
+        alerts.forEach(alert -> new JOptionPaneFixture(app.robot(), alert).okButton().click());
         assertThat(alerts).as("'" + character + "' shows no alert that the line is too full").isEmpty();
     }
 
     private void paste(String syllable) {
-        GuiActionRunner.execute(() -> activeEditor().replaceSelection(syllable));
-        assertThat(GuiActionRunner.execute(() -> activeEditor().getText()))
+        GuiActionRunner.execute(() -> lyrics.activeEditor().replaceSelection(syllable));
+        assertThat(GuiActionRunner.execute(() -> lyrics.activeEditor().getText()))
             .as("the editor takes the whole pasted syllable")
             .isEqualTo(syllable);
     }
@@ -153,8 +155,8 @@ class LyricEditorLineFitTest extends LyricEditorE2ETest {
      */
     private String syllableWiderThanHalfTheStaff() {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> {
-            var metrics = scoreView().getLyricRenderMetrics();
-            var halfStaffWidthSs = song().getLineWidthSs().value() / 2;
+            var metrics = score.scoreView().getLyricRenderMetrics();
+            var halfStaffWidthSs = score.song().getLineWidthSs().value() / 2;
             var syllable = WIDEST_LETTER;
 
             while (metrics.lyricBoxWidthSs(syllable) <= halfStaffWidthSs) {

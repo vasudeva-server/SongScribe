@@ -20,7 +20,6 @@
 
 package songscribe.e2e;
 
-import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
 import java.util.Objects;
 import javax.swing.JButton;
@@ -40,6 +39,7 @@ import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.ui.dialog.TempoDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
 
 /**
  * The range of each integer spinner a dialog shows: the tempo dialog's, on the song's tempo
@@ -50,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * through a first digit below the minimum, commits; and one Enter on a value inside the range
  * commits it and accepts the dialog.
  */
-class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
+class NumericSpinnerRangeTest extends E2ETest {
 
     /** Inside every spinner's range, with a first digit below every spinner's minimum. */
     private static final String INSIDE_VALUE = "120";
@@ -65,107 +65,168 @@ class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
     /** The spinner that the full walk covers; every spinner shares the one filter and the one range check. */
     private static final Spinner WALKED_SPINNER = Spinner.SONG_TEMPO;
 
+    private final DialogDriver dialogs = new DialogDriver(app);
+    private final AttachmentDialogDriver attachments =
+        new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
+
     enum Spinner {
         SONG_TEMPO,
         TEMPO_CHANGE,
         FONT_SIZE
     }
 
+    /** A spinner of an open dialog, with its text field and its range. */
+    private record OpenSpinner(DialogFixture dialog, JSpinner spinner, JFormattedTextField field, int min, int max) {
+    }
+
     @Test
-    void testATypedValueOutsideTheRangeWarnsAndNeverReachesTheSpinner() {
-        var which = WALKED_SPINNER;
-        var dialog = open(which);
-        var spinner = robot.finder().findByName(dialog.target(), spinnerName(which), JSpinner.class, true);
-        var field = textFieldOf(spinner);
-        var model = Objects.requireNonNull(GuiActionRunner.execute(() -> (SpinnerNumberModel) spinner.getModel()));
-        var min = (Integer) Objects.requireNonNull(GuiActionRunner.execute(model::getMinimum));
-        var max = (Integer) Objects.requireNonNull(GuiActionRunner.execute(model::getMaximum));
+    void testTabOnAValueAboveTheMaximumWarnsKeepsTheFocusAndDoesNotCommit() {
+        var walked = openSpinner(WALKED_SPINNER);
+        var initial = valueOf(walked.spinner());
+        typeAboveTheMaximum(walked);
+
+        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyEvent.VK_TAB)).okButton().click();
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(dialogs.focusOwner()).as("Tab on a value above the maximum keeps focus in the field")
+            .isSameAs(walked.field());
+        assertThat(valueOf(walked.spinner())).as("the value above the maximum does not commit on Tab")
+            .isEqualTo(initial);
+
+        close(WALKED_SPINNER, walked.dialog());
+    }
+
+    @Test
+    void testEnterOnAValueAboveTheMaximumWarnsLeavesTheDialogOpenAndDoesNotCommit() {
+        var walked = openSpinner(WALKED_SPINNER);
+        var initial = valueOf(walked.spinner());
+        typeAboveTheMaximum(walked);
+
+        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyEvent.VK_ENTER)).okButton().click();
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(walked.dialog().target().isShowing()).as("Enter on a value above the maximum leaves the dialog open")
+            .isTrue();
+        assertThat(valueOf(walked.spinner())).as("the value above the maximum does not commit on Enter")
+            .isEqualTo(initial);
+
+        close(WALKED_SPINNER, walked.dialog());
+    }
+
+    @Test
+    void testTheUpArrowKeepsTheValueInTheRangeWhenTheFieldHoldsAValueAboveTheMaximum() {
+        var walked = openSpinner(WALKED_SPINNER);
+        typeAboveTheMaximum(walked);
+
+        app.robot().click(app.robot().finder().findByName(walked.spinner(), NEXT_BUTTON, JButton.class, true));
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(valueOf(walked.spinner())).as("the up arrow keeps the value inside the range")
+            .isBetween(walked.min(), walked.max());
+
+        close(WALKED_SPINNER, walked.dialog());
+    }
+
+    @Test
+    void testALetterDoesNotGoIn() {
+        var walked = openSpinner(WALKED_SPINNER);
+        dialogs.replaceText(walked.field(), EMPTY);
+        dialogs.typeKey(walked.field(), INSIDE_VALUE.charAt(0));
+        var beforeLetter = textOf(walked.field());
+
+        dialogs.typeKey(walked.field(), LETTER);
+
+        assertThat(textOf(walked.field())).as("a letter does not go in").isEqualTo(beforeLetter);
+
+        close(WALKED_SPINNER, walked.dialog());
+    }
+
+    @Test
+    void testAValueInTheRangeWhoseFirstDigitIsBelowTheMinimumGoesInAndCommitsOnTabWithNoWarning() {
+        var walked = openSpinner(WALKED_SPINNER);
         var insideValue = Integer.parseInt(INSIDE_VALUE);
-        assertThat(insideValue).as("the inside value is inside the range").isBetween(min, max);
+        assertThat(insideValue).as("the inside value is inside the range").isBetween(walked.min(), walked.max());
         assertThat(Character.getNumericValue(INSIDE_VALUE.charAt(0)))
             .as("the inside value's first digit is below the minimum")
-            .isLessThan(min);
+            .isLessThan(walked.min());
 
-        var initial = valueOf(spinner);
-        robot.click(field);
-        pause();
-        replaceText(field, String.valueOf(max + 1));
+        dialogs.replaceText(walked.field(), EMPTY);
 
-        awaitAlert(() -> dispatchKey(field, KeyEvent.VK_TAB)).okButton().click();
-        robot.waitForIdle();
-        pause();
-        assertThat(focusOwner()).as("Tab on a value above the maximum keeps focus in the field").isSameAs(field);
-        assertThat(valueOf(spinner)).as("the value above the maximum does not commit on Tab").isEqualTo(initial);
+        for (var character : INSIDE_VALUE.toCharArray()) {
+            dialogs.typeKey(walked.field(), character);
+        }
 
-        awaitAlert(() -> dispatchKey(field, KeyEvent.VK_ENTER)).okButton().click();
-        robot.waitForIdle();
-        pause();
-        assertThat(dialog.target().isShowing()).as("Enter on a value above the maximum leaves the dialog open").isTrue();
-        assertThat(valueOf(spinner)).as("the value above the maximum does not commit on Enter").isEqualTo(initial);
+        assertThat(textOf(walked.field())).as("each digit goes in, the first one below the minimum")
+            .isEqualTo(INSIDE_VALUE);
 
-        robot.click(robot.finder().findByName(spinner, NEXT_BUTTON, JButton.class, true));
-        robot.waitForIdle();
-        pause();
-        assertThat(valueOf(spinner)).as("the up arrow keeps the value inside the range").isBetween(min, max);
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(walked.field(), KeyEvent.VK_TAB));
+        app.robot().waitForIdle();
+        app.pause();
 
-        replaceText(field, EMPTY);
-        typeKey(field, INSIDE_VALUE.charAt(0));
-        typeKey(field, INSIDE_VALUE.charAt(1));
-        var beforeLetter = textOf(field);
-        typeKey(field, LETTER);
-        assertThat(textOf(field)).as("a letter does not go in").isEqualTo(beforeLetter);
-        typeKey(field, INSIDE_VALUE.charAt(2));
-        assertThat(textOf(field)).as("each digit goes in, the first one below the minimum").isEqualTo(INSIDE_VALUE);
+        assertThat(dialogs.showingAlerts()).as("Tab on a value inside the range warns of nothing").isEmpty();
+        assertThat(valueOf(walked.spinner())).as("Tab commits a value inside the range").isEqualTo(insideValue);
 
-        GuiActionRunner.execute(() -> dispatchKey(field, KeyEvent.VK_TAB));
-        robot.waitForIdle();
-        pause();
-        assertThat(showingAlerts()).as("Tab on a value inside the range warns of nothing").isEmpty();
-        assertThat(valueOf(spinner)).as("Tab commits a value inside the range").isEqualTo(insideValue);
-
-        close(which, dialog);
+        close(WALKED_SPINNER, walked.dialog());
     }
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Spinner.class)
     void testOneEnterOnATypedValueInsideTheRangeCommitsItAndAcceptsTheDialog(Spinner which) {
-        var dialog = open(which);
-        var spinner = robot.finder().findByName(dialog.target(), spinnerName(which), JSpinner.class, true);
-        var field = textFieldOf(spinner);
-        var max = (Integer) Objects.requireNonNull(
-            GuiActionRunner.execute(() -> ((SpinnerNumberModel) spinner.getModel()).getMaximum()));
-        assertThat(valueOf(spinner)).as("the typed value is a new one").isNotEqualTo(max);
+        var opened = openSpinner(which);
+        assertThat(valueOf(opened.spinner())).as("the typed value is a new one").isNotEqualTo(opened.max());
 
-        robot.click(field);
-        pause();
-        replaceText(field, String.valueOf(max));
-        GuiActionRunner.execute(() -> dispatchKey(field, KeyEvent.VK_ENTER));
-        robot.waitForIdle();
-        pause();
+        app.robot().click(opened.field());
+        app.pause();
+        dialogs.replaceText(opened.field(), String.valueOf(opened.max()));
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(opened.field(), KeyEvent.VK_ENTER));
+        app.robot().waitForIdle();
+        app.pause();
 
-        assertThat(valueOf(spinner)).as("Enter commits the value").isEqualTo(max);
-        assertThat(dialog.target().isShowing()).as("the same Enter accepts the dialog").isFalse();
+        assertThat(valueOf(opened.spinner())).as("Enter commits the value").isEqualTo(opened.max());
+        assertThat(opened.dialog().target().isShowing()).as("the same Enter accepts the dialog").isFalse();
 
         if (which == Spinner.FONT_SIZE) {
-            pressButton(awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+            dialogs.pressButton(dialogs.awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
         }
+    }
+
+    /** Starts a song for the spinner, opens its dialog and finds the spinner. */
+    private OpenSpinner openSpinner(Spinner which) {
+        var dialog = open(which);
+        var spinner = app.robot().finder().findByName(dialog.target(), spinnerName(which), JSpinner.class, true);
+        var field = textFieldOf(spinner);
+        var model = Objects.requireNonNull(GuiActionRunner.execute(() -> (SpinnerNumberModel) spinner.getModel()));
+        var min = (Integer) Objects.requireNonNull(GuiActionRunner.execute(model::getMinimum));
+        var max = (Integer) Objects.requireNonNull(GuiActionRunner.execute(model::getMaximum));
+
+        return new OpenSpinner(dialog, spinner, field, min, max);
+    }
+
+    /** Puts the first value above the maximum in the field, which has the focus afterwards. */
+    private void typeAboveTheMaximum(OpenSpinner opened) {
+        app.robot().click(opened.field());
+        app.pause();
+        dialogs.replaceText(opened.field(), String.valueOf(opened.max() + 1));
     }
 
     private DialogFixture open(Spinner which) {
         return switch (which) {
             case SONG_TEMPO -> {
-                resetSong();
-                yield openSongTempo();
+                score.newSong();
+                yield attachments.openSongTempo();
             }
             case TEMPO_CHANGE -> {
-                loadFixture(TEMPO_CHANGE.fixture());
-                yield openDialog(TEMPO_CHANGE, TEMPO_CHANGE.carrierIndex());
+                score.loadFixture(TEMPO_CHANGE.fixture());
+                yield attachments.openDialog(TEMPO_CHANGE, TEMPO_CHANGE.carrierIndex());
             }
             case FONT_SIZE -> {
-                resetSong();
-                var dialog = openSongSettings();
+                score.newSong();
+                var dialog = dialogs.openSongSettings();
                 dialog.button(SongSettingsDialog.TITLE_FONT_CHOOSE_BUTTON).click();
-                yield awaitDialog(FontDialog.class);
+                yield dialogs.awaitDialog(FontDialog.class);
             }
         };
     }
@@ -178,10 +239,10 @@ class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
     }
 
     private void close(Spinner which, DialogFixture dialog) {
-        pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+        dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
 
         if (which == Spinner.FONT_SIZE) {
-            pressButton(awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+            dialogs.pressButton(dialogs.awaitDialog(SongSettingsDialog.class), Strings.get(Strings.DIALOG_BUTTON_CANCEL));
         }
     }
 
@@ -196,37 +257,5 @@ class NumericSpinnerRangeTest extends AttachmentDialogE2ETest {
 
     private static String textOf(JFormattedTextField field) {
         return Objects.requireNonNull(GuiActionRunner.execute(() -> field.getText()));
-    }
-
-    private static Object focusOwner() {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()));
-    }
-
-    /** Replaces the field's text with key events, which a typist's keys would send. */
-    private void replaceText(JFormattedTextField field, String text) {
-        GuiActionRunner.execute(field::selectAll);
-        GuiActionRunner.execute(() -> dispatchKey(field, KeyEvent.VK_BACK_SPACE));
-
-        for (var character : text.toCharArray()) {
-            typeKey(field, character);
-        }
-
-        pause();
-    }
-
-    private static void typeKey(JFormattedTextField field, char character) {
-        GuiActionRunner.execute(() -> field.dispatchEvent(new KeyEvent(
-            field, KeyEvent.KEY_TYPED, System.currentTimeMillis(), 0, KeyEvent.VK_UNDEFINED, character)));
-    }
-
-    /**
-     * Sends a key press and release to the field on the calling thread. A press that opens an
-     * alert returns only when the alert closes.
-     */
-    private static void dispatchKey(JFormattedTextField field, int keyCode) {
-        var now = System.currentTimeMillis();
-        field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
-        field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_RELEASED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
     }
 }
