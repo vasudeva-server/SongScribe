@@ -31,7 +31,7 @@ public sealed interface ChangeReason
     ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
 
     /**
-     * @return plain text
+     * The text is plain, not markup.
      */
     String text();
 

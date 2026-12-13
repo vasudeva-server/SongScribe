@@ -25,12 +25,22 @@ import songscribe.Strings;
  * How a file states a mark that cannot be read.
  */
 public enum MarkDamage implements ChangeReason {
+    /** The file marks where the mark starts, and no end mark pairs with it. */
     NO_END(Strings.REPORT_REASON_DAMAGED_NO_END),
+    /** The file marks where the mark ends, and no start mark pairs with it. */
     NO_START(Strings.REPORT_REASON_DAMAGED_NO_START),
+    /** The file starts the mark on one line and ends it on another. */
     LINE_BREAK(Strings.REPORT_REASON_DAMAGED_LINE_BREAK),
+    /** The file places the mark where no note follows to hold it. */
     UNBOUND(Strings.REPORT_REASON_DAMAGED_UNBOUND),
+    /** The file places the mark on an element that cannot carry it. */
     WRONG_ELEMENT(Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT),
+    /** The file states a tuplet number that no tuplet can have. */
     TUPLET_NUMBER(Strings.REPORT_REASON_DAMAGED_TUPLET_NUMBER),
+    /**
+     * The file states the note value of the tuplet's ratio, and not how many of those notes the
+     * tuplet takes the time of.
+     */
     NORMAL_NOTES(Strings.REPORT_REASON_DAMAGED_NORMAL_NOTES);
 
     private final String key;

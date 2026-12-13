@@ -67,7 +67,7 @@ public record ChangeReport(List<ReportedChange> changes) {
          * @param change the change to record; its lines, when it has any, are lines of the
          *               song that the edit or the load changes
          * @effects {@code change} becomes the last entry of the report {@link #build()} returns;
-         *     an entry equal to one already recorded is appended again, not merged
+         *     an entry recorded twice appears twice, not merged
          */
         public void record(RecordedChange change) {
             changes.add(change);
@@ -79,12 +79,13 @@ public record ChangeReport(List<ReportedChange> changes) {
 
         /**
          * Returns the report of the entries recorded so far, each entry's lines resolved to
-         * their indices in the song as it stands when this method runs, which the builder's
-         * invariant guarantees exist.
+         * their indices in the song as it stands when this method runs.
          *
          * @return a report holding one {@link ReportedChange} per recorded entry, in the order
          *     recorded, which entries recorded into this builder afterwards do not reach
          * @invariant an entry recorded with no lines has no {@link LineRange}
+         * @throws IllegalStateException if a recorded entry names a line that is no longer a line
+         *     of the song, which breaks the builder's invariant
          */
         public ChangeReport build() {
             var reported = new ArrayList<ReportedChange>(changes.size());

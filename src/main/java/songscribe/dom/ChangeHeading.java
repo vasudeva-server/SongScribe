@@ -58,7 +58,7 @@ public enum ChangeHeading {
     }
 
     /**
-     * @return plain text
+     * The text is plain, not markup.
      */
     public String text() {
         return Strings.get(key);
