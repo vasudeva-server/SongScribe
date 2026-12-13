@@ -27,12 +27,10 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.undo.UndoController;
 
 /**
  * The recording policy of a song open for editing: bracket, suspension and replay modes, each
@@ -40,29 +38,19 @@ import songscribe.undo.UndoController;
  * an empty report.
  *
  * <p>Suspension and replay are not interchangeable: suspension records nothing, so it leaves no
- * undo entry, no modified flag and no report, while a replay still records, and only stops the
- * companion side-work its batch already carries. The outermost bracket alone decides what counts
- * as one edit.
+ * undo entry and no report, while a replay still records, and only stops the companion side-work
+ * its batch already carries. The outermost bracket alone decides what counts as one edit.
  *
  * <p>EDT-only; no synchronization.
  */
 final class EditSession extends ModificationSession {
 
-    private static final FontTarget NO_FONTS = fonts -> {
-        throw new IllegalStateException("a refused edit changed the document fonts, which the song does not hold");
-    };
-
     private final Song song;
 
-    // Modification bracket depth counter. Mutations and reported changes are accumulated
-    // while > 0 and flushed as a single SongDidChangeNotification when depth returns to 0.
-    private int modificationDepth = 0;
-
-    // Suspension depth counter. While > 0, mutations apply but nothing is recorded:
-    // applyChange runs the mutator without requiring an open bracket, and report records
-    // nothing. Test setup and grace mode hold it to populate lines without recording undo
-    // history.
-    private int suspensionDepth = 0;
+    // While on, mutations apply but nothing is recorded: applyChange runs the mutator without
+    // requiring an open bracket, and report records nothing. Test setup and grace mode hold it
+    // to populate lines without recording undo history.
+    private final NestingCounter suspension = new NestingCounter();
 
     // While on, undo/redo is mechanically re-applying a recorded mutation batch: mutations are
     // still recorded into the open bracket, but companion side-work (auto-maintenance, span
@@ -77,9 +65,7 @@ final class EditSession extends ModificationSession {
 
     private static final class OpenEdit {
 
-        // The explicit bracket label, or the Tier-A pending op-name held by UndoController,
-        // resolved when the outermost bracket opened; null selects the type-based label.
-        private final @Nullable String opName;
+        private final @Nullable String label;
 
         // Mutable: each removal a modification rule records is appended while the rules run.
         private final List<Mutation> batch = new ArrayList<>();
@@ -90,8 +76,10 @@ final class EditSession extends ModificationSession {
 
         private EditOutcome outcome = EditOutcome.ACCEPTED;
 
-        OpenEdit(Song song, @Nullable String opName) {
-            this.opName = opName;
+        private int depth = 0;
+
+        OpenEdit(Song song, @Nullable String label) {
+            this.label = label;
             this.report = new ChangeReport.Builder(song);
         }
     }
@@ -102,12 +90,12 @@ final class EditSession extends ModificationSession {
 
     @Override
     boolean isModifying() {
-        return modificationDepth > 0;
+        return openEdit != null;
     }
 
     @Override
     boolean isMutationTrackingSuspended() {
-        return suspensionDepth > 0;
+        return suspension.isOn();
     }
 
     @Override
@@ -121,39 +109,47 @@ final class EditSession extends ModificationSession {
     }
 
     @Override
-    void withoutMutationTracking(Runnable body) {
-        withoutMutationTrackingResult(asSupplier(body));
+    boolean repairsItself() {
+        return enforcesEditInvariants() && !isReplaying();
     }
 
     @Override
-    <T extends @Nullable Object> T withoutMutationTrackingResult(Supplier<T> body) {
-        suspensionDepth++;
-
-        try {
-            return body.get();
-        } finally {
-            suspensionDepth--;
-        }
+    void withoutMutationTracking(Runnable body) {
+        suspension.during(body);
     }
 
     /**
      * Companion side-work must not re-run, because the replayed batch already carries it, and
      * the {@link Line} terminal guards must accept the intermediate states a replay passes
      * through.
+     *
+     * <p>The bracket closes while replay mode is still in force, so no modification rule runs over
+     * the replayed batch, which already carries every removal the rules made when it was first
+     * recorded. Replay mode outside and the bracket inside is what keeps undo and redo from
+     * judging the song a second time.
      */
-    @Override
-    void replay(Runnable body) {
+    private void replay(Runnable body) {
         replayMode.during(() -> inBracket(null, body));
     }
 
-    private void beginModification(@Nullable String explicitLabel) {
-        if (modificationDepth == 0) {
-            // explicitLabel is the Tier-B name that the caller of the bracket gave;
-            // otherwise the Tier-A name that UIAction.actionPerformed left pending in UndoController.
-            openEdit = new OpenEdit(song, explicitLabel != null ? explicitLabel : UndoController.getPendingOpName());
+    void undo(DeliveredEdit edit) {
+        replay(() -> MutationReplayer.undoBatch(song, edit.mutations()));
+    }
+
+    void redo(DeliveredEdit edit) {
+        replay(() -> MutationReplayer.redoBatch(song, edit.mutations()));
+    }
+
+    private OpenEdit beginModification(@Nullable String label) {
+        var edit = openEdit;
+
+        if (edit == null) {
+            edit = new OpenEdit(song, label);
+            openEdit = edit;
         }
 
-        modificationDepth++;
+        edit.depth++;
+        return edit;
     }
 
     /**
@@ -164,20 +160,18 @@ final class EditSession extends ModificationSession {
      * threw, because that edit stopped part way. The marks come after the rules, because a rule can
      * delete an element that holds a mark, or one that stands before it.
      */
-    private EditOutcome endModification() {
-        var edit = requireOpenEdit("endModification");
-
+    private EditOutcome endModification(OpenEdit edit) {
         try {
-            if (modificationDepth == 1 && !edit.batch.isEmpty() && owesRules()) {
+            if (edit.depth == 1 && !edit.batch.isEmpty() && owesRules()) {
                 // A copy: each removal a rule records is appended to the live batch.
-                rules.apply(song, List.copyOf(edit.batch), edit.report);
+                rules.apply(song, List.copyOf(edit.batch));
 
                 if (MetronomeMarks.settle(song) != null) {
                     refuse(edit);
                 }
             }
         } finally {
-            closeBracket();
+            closeBracket(edit);
         }
 
         return edit.outcome;
@@ -188,15 +182,16 @@ final class EditSession extends ModificationSession {
      * edit discards.
      */
     private void refuse(OpenEdit edit) {
-        MutationReplayer.undoBatch(song, NO_FONTS, List.copyOf(edit.batch));
+        // A copy: the reversal is appended to the live batch.
+        var recorded = List.copyOf(edit.batch);
+        replay(() -> MutationReplayer.undoBatch(song, recorded));
         edit.outcome = EditOutcome.REFUSED;
     }
 
-    private void closeBracket() {
-        var edit = requireOpenEdit("closeBracket");
-        modificationDepth--;
+    private void closeBracket(OpenEdit edit) {
+        edit.depth--;
 
-        if (modificationDepth == 0) {
+        if (edit.depth == 0) {
             openEdit = null;
             deliver(edit);
         }
@@ -213,18 +208,24 @@ final class EditSession extends ModificationSession {
             return;
         }
 
+        var changedTheSong = !edit.batch.isEmpty();
+
+        // Before the follow-ups, so that one that compares revisions sees that the song changed.
+        if (changedTheSong) {
+            song.advanceRevision();
+        }
+
         edit.followUps.forEach(Runnable::run);
 
-        if (edit.batch.isEmpty()) {
+        if (!changedTheSong) {
             return;
         }
 
-        song.setModified(true);
-        // Wrap-and-transfer ownership: the notification constructor stores the list
-        // directly, and the edit holding the only other reference has been dropped, so
-        // wrapping once here spares the notification a defensive copy.
-        var mutations = Collections.unmodifiableList(edit.batch);
-        MessageCenter.post(new SongDidChangeNotification(mutations, song, edit.report.build(), edit.opName));
+        // Wrap-and-transfer ownership: the DeliveredEdit constructor stores the list
+        // directly, and the open edit holding the only other reference has been dropped, so
+        // wrapping once here spares the delivered edit a defensive copy.
+        var delivered = new DeliveredEdit(this, Collections.unmodifiableList(edit.batch));
+        MessageCenter.post(new SongDidChangeNotification(delivered, song, edit.report.build(), edit.label));
     }
 
     private boolean owesRules() {
@@ -287,33 +288,17 @@ final class EditSession extends ModificationSession {
      * A body that throws closes the bracket, and no rule can replace its exception with one of
      * its own.
      */
-    private EditOutcome inBracket(@Nullable String explicitLabel, Runnable body) {
-        beginModification(explicitLabel);
+    private EditOutcome inBracket(@Nullable String label, Runnable body) {
+        var edit = beginModification(label);
 
         try {
             body.run();
         } catch (Throwable thrown) {
-            closeBracket();
+            closeBracket(edit);
             throw thrown;
         }
 
-        return endModification();
-    }
-
-    private static Supplier<@Nullable Void> asSupplier(Runnable body) {
-        return () -> {
-            body.run();
-            return null;
-        };
-    }
-
-    /**
-     * The mutations that subscribers make in response coalesce into one
-     * {@link SongDidChangeNotification}.
-     */
-    @Override
-    void postWithModification(Message message) {
-        withModification(() -> MessageCenter.post(message));
+        return endModification(edit);
     }
 
     @Override

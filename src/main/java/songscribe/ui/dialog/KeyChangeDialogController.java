@@ -32,6 +32,7 @@ import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyChangeSite;
 import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.layout.KeyEditFitCalculator;
@@ -64,15 +65,18 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     private final Line line;
     private final int elementIndex;
     private final LyricRenderMetrics lyricRenderMetrics;
+    private final Script activeScript;
 
     /**
      * @param lyricRenderMetrics the metrics the song's lyrics are drawn with
+     * @param activeScript       the script whose syllables are measured
      */
-    public KeyChangeDialogController(KeyChangeSite site, LyricRenderMetrics lyricRenderMetrics) {
+    public KeyChangeDialogController(KeyChangeSite site, LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
         this.site = site;
         line = site.line();
         elementIndex = site.elementIndex();
         this.lyricRenderMetrics = lyricRenderMetrics;
+        this.activeScript = activeScript;
     }
 
     /**
@@ -105,7 +109,8 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     private static void open(MainFrame mainFrame, KeyChangeSite site) {
-        var controller = new KeyChangeDialogController(site, mainFrame.getScoreView().getLyricRenderMetrics());
+        var score = mainFrame.getScoreView();
+        var controller = new KeyChangeDialogController(site, score.getLyricRenderMetrics(), score.getActiveScript());
         new KeyChangeDialog(mainFrame, controller.ops()).setVisible(true);
     }
 
@@ -132,15 +137,15 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     protected ValidationResult validate(Key values) {
         return switch (site.binding()) {
             case LINE_KEY -> refusalUnless(
-                KeyEditFitCalculator.lineKeyChangeFits(line, values, lyricRenderMetrics),
+                KeyEditFitCalculator.lineKeyChangeFits(line, values, lyricRenderMetrics, activeScript),
                 lineKeyRefusal());
 
             case EXISTING_KEY_CHANGE -> refusalUnless(
-                KeyEditFitCalculator.midLineKeyChangeSwapFits(line, elementIndex, values, lyricRenderMetrics),
+                KeyEditFitCalculator.midLineKeyChangeSwapFits(line, elementIndex, values, lyricRenderMetrics, activeScript),
                 midLineKeyRefusal());
 
             case NEW_POSITION -> refusalUnless(
-                KeyEditFitCalculator.midLineKeyChangeInsertionFits(line, elementIndex, values, lyricRenderMetrics),
+                KeyEditFitCalculator.midLineKeyChangeInsertionFits(line, elementIndex, values, lyricRenderMetrics, activeScript),
                 midLineKeyRefusal());
         };
     }

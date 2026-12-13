@@ -59,32 +59,6 @@ public final class KeyInheritance {
     }
 
     /**
-     * A line insertion or deletion can promote a different line to index 0, and only the key the
-     * song started in can tell {@link #maintainInvariant} what that line should now establish, so
-     * this is asked before the mutation runs.
-     *
-     * @return null when {@code mutation} cannot promote a line to index 0, or while a document is
-     *     being built, where line 0 may not be in a key yet — the load settles that at the end, in
-     *     one pass
-     */
-    @Nullable
-    Key startingKeyBefore(Mutation mutation) {
-        if (!(mutation instanceof LineInsertion || mutation instanceof LineDeletion)) {
-            return null;
-        }
-
-        var lines = song.getLines();
-
-        if (lines.isEmpty()) {
-            return null;
-        }
-
-        var firstLine = lines.getFirst();
-        var ownKey = firstLine.getKey();
-        return ownKey != null ? ownKey : inheritedKeys.get(firstLine);
-    }
-
-    /**
      * Distinct from {@link Line#getRunningKey()}: {@link Line#setKey}'s no-op normalization needs
      * the inherited value, not the line's own.
      *
@@ -96,20 +70,16 @@ public final class KeyInheritance {
         return inheritedKeys.get(line);
     }
 
-    /**
-     * @param startingKeyBefore what {@link #startingKeyBefore} answered for {@code mutation}
-     *                          before it ran
-     */
-    void maintainInvariant(Mutation mutation, @Nullable Key startingKeyBefore) {
+    void maintainInvariant(Mutation mutation) {
         switch (mutation) {
-            case LineInsertion _ -> repairLineZeroKey(startingKeyBefore);
+            case LineInsertion _ -> repairLineZeroKey();
             case LineDeletion deletion -> {
                 // A line out of the song inherits from nothing, so it must not go on answering
                 // with what it inherited while it was in one. Dropping the entry also bounds the
                 // line's lifetime: LineDeletion holds the line for undo, and without this the map
                 // would keep it reachable for the song's whole life after that record is gone.
                 inheritedKeys.remove(deletion.deletedLine());
-                repairLineZeroKey(startingKeyBefore);
+                repairLineZeroKey();
             }
             default -> {
                 // Only a change to which lines exist can leave line 0 without a key of its own.
@@ -237,7 +207,7 @@ public final class KeyInheritance {
      * adds its lines one at a time, and a key guessed here would stand, because
      * {@link #rebuildAfterParsing()} leaves a line that already has one alone.
      */
-    private void repairLineZeroKey(@Nullable Key startingKeyBefore) {
+    private void repairLineZeroKey() {
         var lines = song.getLines();
 
         if (lines.isEmpty() || !song.enforcesEditInvariants()) {
@@ -256,8 +226,9 @@ public final class KeyInheritance {
 
         if (inherited != null) {
             materialized = inherited;
-        } else if (startingKeyBefore != null) {
-            materialized = startingKeyBefore;
+        } else if (lines.size() > 1) {
+            // A line with nothing to inherit was inserted in front of the line that was first.
+            materialized = lines.get(1).getRunningKey();
         } else {
             materialized = Key.DEFAULT;
         }

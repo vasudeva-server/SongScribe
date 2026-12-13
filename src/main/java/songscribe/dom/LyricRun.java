@@ -60,14 +60,14 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
 
     boolean contains(StaffElement element);
 
-    LyricChain<R> lyricChain(Song.Script script);
+    LyricChain<R> lyricChain(Script script);
 
     /**
      * Every script is settled, not only those that this run's elements hold: a chain that crosses
      * a gap at a line edge can belong to a script that no element of this run holds.
      */
-    private void settleChainsAcross(int gapIndex, Function<Song.Script, LyricChain.GapCrossing> crossingOf) {
-        for (var script : Song.Script.values()) {
+    private void settleChainsAcross(int gapIndex, Function<Script, LyricChain.GapCrossing> crossingOf) {
+        for (var script : Script.values()) {
             var crossing = crossingOf.apply(script);
             var chain = lyricChain(script);
 
@@ -100,8 +100,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         settleChainsAcross(insertedIndex, script -> LyricChain.GapCrossing.BREAKS);
     }
 
-    default Set<Song.Script> scriptsWithWordEndIn(ElementRange range) {
-        var scripts = EnumSet.noneOf(Song.Script.class);
+    default Set<Script> scriptsWithWordEndIn(ElementRange range) {
+        var scripts = EnumSet.noneOf(Script.class);
 
         for (var index = range.begin(); index <= range.end(); index++) {
             getElement(index).getLyrics().forEach((script, lyric) -> {
@@ -121,7 +121,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * @param scriptsWithWordEnd what {@link #scriptsWithWordEndIn} answered for the range before
      *     it was removed
      */
-    default void repairChainsAfterDeletion(int gapIndex, Set<Song.Script> scriptsWithWordEnd) {
+    default void repairChainsAfterDeletion(int gapIndex, Set<Script> scriptsWithWordEnd) {
         settleChainsAcross(gapIndex, script -> scriptsWithWordEnd.contains(script)
             ? LyricChain.GapCrossing.BREAKS
             : LyricChain.GapCrossing.CROSSES);
@@ -138,7 +138,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * @param scriptsWithWordEnd what {@link #scriptsWithWordEndIn} answered for the replaced
      *     element before the replacement
      */
-    default void repairChainsAfterReplacement(int index, Set<Song.Script> scriptsWithWordEnd) {
+    default void repairChainsAfterReplacement(int index, Set<Script> scriptsWithWordEnd) {
         if (getElement(index).getType().interruptsLyricChain()) {
             settleChainsAcross(index, script -> LyricChain.GapCrossing.BREAKS);
             settleChainsAcross(index + 1, script -> LyricChain.GapCrossing.BREAKS);
@@ -170,7 +170,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * <p>Must be called during a load. Idempotent.
      */
     default void fillWordGaps() {
-        for (var script : Song.Script.values()) {
+        for (var script : Script.values()) {
             var chain = lyricChain(script);
 
             for (var index = 0; index < elementCount(); index++) {
@@ -186,7 +186,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * <p>Must be called during a load, on the song's last line. Idempotent.
      */
     default void endWordsAtSongEnd() {
-        for (var script : Song.Script.values()) {
+        for (var script : Script.values()) {
             lyricChain(script).settleWordAcross(elementCount(), LyricChain.GapCrossing.BREAKS);
         }
     }
@@ -199,7 +199,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * <p>Must be called during a load, on the song's last line. Idempotent.
      */
     default void stopMelismasAtSongEnd() {
-        for (var script : Song.Script.values()) {
+        for (var script : Script.values()) {
             lyricChain(script).settleMelismaAcross(elementCount(), LyricChain.GapCrossing.BREAKS);
         }
     }
@@ -271,7 +271,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
                 continue;
             }
 
-            for (var script : Song.Script.values()) {
+            for (var script : Script.values()) {
                 lyricChain(script).endMelismaBeforeGrace(index);
             }
         }

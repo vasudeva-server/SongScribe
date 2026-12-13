@@ -36,6 +36,7 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyChangeSite;
 import songscribe.dom.Line;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.layout.KeyEditFitCalculator;
 import songscribe.layout.LyricRenderMetrics;
@@ -128,7 +129,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var before = LineContents.of(line);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo()) {
             commit(KeyChangeSite.lineKey(line), OTHER_KEY);
 
             assertThat(LineContents.of(line)).as("the line after the edit").isEqualTo(
@@ -147,7 +148,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         var song = compactSong(DOCUMENT_KEY, TWO_NOTES, TWO_NOTES);
         var line = song.getLine(testCase.lineIndex());
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo()) {
             commit(KeyChangeSite.lineKey(line), OTHER_KEY);
 
             assertThat(undo.changes()).as("the edit's song changes").hasSize(1);
@@ -182,7 +183,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var before = LineContents.of(line);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo()) {
             commit(KeyChangeSite.newPosition(line, testCase.insertionIndex()), OTHER_KEY);
 
             assertThat(LineContents.of(line)).as("the line after the insertion").isEqualTo(new LineContents(
@@ -210,7 +211,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         var song = compactSong(DOCUMENT_KEY, TWO_NOTES_THEN_A_KEY_CHANGE_TO_OTHER_KEY);
         var line = song.getLine(FIRST_LINE);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo()) {
             commit(KeyChangeSite.newPosition(line, BETWEEN_TWO_NOTES), OTHER_KEY);
 
             assertThat(LineContents.of(line)).isEqualTo(new LineContents(
@@ -232,24 +233,24 @@ class KeyChangeDialogControllerTest extends UnitTest {
         setLineWidth(song, lineWidthSs);
 
         assertThat(KeyEditFitCalculator.midLineKeyChangeInsertionFits(
-            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS))
+            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS, Script.LATIN))
             .as("measured as an insertion, the edit would not fit")
             .isFalse();
 
         var controller = new KeyChangeDialogController(
-            KeyChangeSite.existingKeyChange(line, KEY_CHANGE_INDEX), LYRIC_RENDER_METRICS);
+            KeyChangeSite.existingKeyChange(line, KEY_CHANGE_INDEX), LYRIC_RENDER_METRICS, Script.LATIN);
 
         assertThat(controller.ops().validate().apply(SWAPPED_IN_KEY).isValid()).isTrue();
     }
 
     private static void commit(KeyChangeSite site, Key key) {
-        new KeyChangeDialogController(site, LYRIC_RENDER_METRICS).ops().commit().apply(key);
+        new KeyChangeDialogController(site, LYRIC_RENDER_METRICS, Script.LATIN).ops().commit().apply(key);
     }
 
     private static boolean swapFitsAt(Song song, Line line, double lineWidthSs) {
         setLineWidth(song, lineWidthSs);
 
         return KeyEditFitCalculator.midLineKeyChangeSwapFits(
-            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS);
+            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS, Script.LATIN);
     }
 }

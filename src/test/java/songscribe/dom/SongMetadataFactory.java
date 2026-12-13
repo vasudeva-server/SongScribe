@@ -30,17 +30,11 @@ public final class SongMetadataFactory {
      */
     public static SongMetadata withTitle(SongMetadata metadata, String title) {
         return new SongMetadata(
-            title,
             metadata.number(),
-            metadata.place(),
-            metadata.date(),
-            metadata.composer(),
-            metadata.lyricist(),
-            metadata.lyricsSource(),
-            metadata.arrangement(),
-            metadata.unofficialTranslation(),
+            title,
             metadata.subtitle(),
-            metadata.wordsDate()
+            metadata.attribution(),
+            metadata.unofficialTranslation()
         );
     }
 }

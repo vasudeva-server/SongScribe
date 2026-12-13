@@ -31,6 +31,7 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -78,7 +79,7 @@ public final class LineInvariants {
     private final LyricRenderMetrics lyricRenderMetrics;
     @Nullable
     private final StaffElement activelyEditedElement;
-    private final Song.@Nullable Script activelyEditedScript;
+    private final @Nullable Script activelyEditedScript;
     private final LineComponent.@Nullable SelectionProvider selectionProvider;
     private final Color selectionColor;
     private final @Nullable Playing playing;
@@ -202,7 +203,7 @@ public final class LineInvariants {
     /**
      * {@code null} when no editor is open.
      */
-    public Song.@Nullable Script getActivelyEditedScript() {
+    public @Nullable Script getActivelyEditedScript() {
         return activelyEditedScript;
     }
 
@@ -307,7 +308,7 @@ public final class LineInvariants {
      * ({@link songscribe.dom.SyllableEnd#continuesWord}) while any carrier of its word plays. The selection test
      * also holds when the syllable itself is selected.
      */
-    public Color getLyricColor(int elementIndex, StaffElement element, Song.Script script) {
+    public Color getLyricColor(int elementIndex, StaffElement element, Script script) {
         var facts = positionFacts(elementIndex);
 
         if (isLyricSpanPlaying(elementIndex, element, script)) {
@@ -328,7 +329,7 @@ public final class LineInvariants {
      *                           gives it; null for a continued melisma, whose anchor syllable sits
      *                           on an earlier line
      */
-    public Color getLyricConnectorColor(@Nullable Integer sourceElementIndex, Song.Script script) {
+    public Color getLyricConnectorColor(@Nullable Integer sourceElementIndex, Script script) {
         if (sourceElementIndex == null) {
             return leadingContinuationColor(script);
         }
@@ -352,7 +353,7 @@ public final class LineInvariants {
         return colorOf(facts);
     }
 
-    private Color leadingContinuationColor(Song.Script script) {
+    private Color leadingContinuationColor(Script script) {
         var facts = EnumSet.noneOf(ColorPriority.class);
 
         if (currentLine != null && currentLine.elementCount() > 0) {
@@ -488,7 +489,7 @@ public final class LineInvariants {
         return playingTieRange != null && playingTieRange.contains(elementIndex);
     }
 
-    private boolean isLyricSpanPlaying(int anchorIndex, StaffElement element, Song.Script script) {
+    private boolean isLyricSpanPlaying(int anchorIndex, StaffElement element, Script script) {
         if (isElementOrTiePlaying(anchorIndex)) {
             return true;
         }
@@ -499,7 +500,7 @@ public final class LineInvariants {
     /**
      * @param opener on any line
      */
-    private boolean isSpanOfOpenerPlaying(LyricPosition<Line> opener, Song.Script script) {
+    private boolean isSpanOfOpenerPlaying(LyricPosition<Line> opener, Script script) {
         if (playing == null) {
             return false;
         }
@@ -536,7 +537,7 @@ public final class LineInvariants {
         private LyricRenderMetrics lyricRenderMetrics;
         @Nullable
         private StaffElement activelyEditedElement;
-        private Song.@Nullable Script activelyEditedScript;
+        private @Nullable Script activelyEditedScript;
         private LineComponent.@Nullable SelectionProvider selectionProvider;
         private Color selectionColor = ScoreView.getSelectionColor();
         private @Nullable Playing playing;
@@ -579,7 +580,7 @@ public final class LineInvariants {
             return this;
         }
 
-        public Builder setActivelyEditedScript(Song.@Nullable Script activelyEditedScript) {
+        public Builder setActivelyEditedScript(@Nullable Script activelyEditedScript) {
             this.activelyEditedScript = activelyEditedScript;
             return this;
         }

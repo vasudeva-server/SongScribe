@@ -32,6 +32,7 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementFactory;
@@ -80,7 +81,7 @@ class AccidentalFitGateTest extends UnitTest {
     void testARefusalLeavesEveryLiveAndDetachedNoteAsItWas() {
         var fixture = buildFixture();
 
-        var verdict = AccidentalFitGate.judge(fixture.line(), fixture.restamps(), List.of(fixture.detached()), null, () -> false);
+        var verdict = AccidentalFitGate.judge(fixture.line(), fixture.restamps(), List.of(fixture.detached()), null, Script.LATIN, () -> false);
 
         assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.EDITED_LINE_FULL);
         assertThat(fixture.live().accidentalState()).isEqualTo(fixture.liveStateBefore());
@@ -93,7 +94,7 @@ class AccidentalFitGateTest extends UnitTest {
     void testAnAcceptanceLeavesLiveNotesAsTheyWereAndStampsOnlyTheDetachedNote() {
         var fixture = buildFixture();
 
-        var verdict = AccidentalFitGate.judge(fixture.line(), fixture.restamps(), List.of(fixture.detached()), null, () -> true);
+        var verdict = AccidentalFitGate.judge(fixture.line(), fixture.restamps(), List.of(fixture.detached()), null, Script.LATIN, () -> true);
 
         assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.FITS);
         assertThat(fixture.live().accidentalState())
@@ -125,7 +126,7 @@ class AccidentalFitGateTest extends UnitTest {
             .as("the flat must reach the other line's note, which then has to draw a cancel")
             .anyMatch(restamp -> restamp.note() == other);
 
-        var verdict = AccidentalFitGate.judge(editedLine, restamps, List.of(detached), null, () -> true);
+        var verdict = AccidentalFitGate.judge(editedLine, restamps, List.of(detached), null, Script.LATIN, () -> true);
 
         assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.OTHER_LINE_FULL);
         assertThat(other.accidentalState()).isEqualTo(otherStateBefore);
@@ -143,7 +144,7 @@ class AccidentalFitGateTest extends UnitTest {
              lineWidthSs += LINE_WIDTH_STEP_SS) {
             setLineWidth(song, lineWidthSs);
 
-            if (InsertionSpacingCalculator.fitsInPlace(line, line.effectiveElements(), null)) {
+            if (InsertionSpacingCalculator.fitsInPlace(line, line.effectiveElements(), null, Script.LATIN)) {
                 return;
             }
         }

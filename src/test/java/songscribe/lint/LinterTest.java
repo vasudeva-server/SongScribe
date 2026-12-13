@@ -25,13 +25,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The order of {@link LintReport#findings()} after {@link Linter#lint()}: song order across
- * rules, and the declaration order of the rules for findings on one element.
+ * The order of {@link LintReport#findings()} in the answer of {@link Linter#getReport}: song order
+ * across rules, and the declaration order of the rules for findings on one element.
  */
 class LinterTest extends UnitTest {
 
@@ -64,10 +65,9 @@ class LinterTest extends UnitTest {
     }
 
     private static List<Placed> placedFindings(Song song) {
-        var linter = song.getLinter();
-        linter.lint();
+        var linter = new Linter(song, Script.LATIN);
 
-        return linter.getReport()
+        return linter.getReport(Script.LATIN)
                      .findings()
                      .stream()
                      .map(finding -> new Placed(finding.rule(), LintSongs.positionOf(song, finding.mark().element())))

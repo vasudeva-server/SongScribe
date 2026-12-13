@@ -21,13 +21,11 @@
 package songscribe.ui.dialog;
 
 import java.awt.Font;
-import java.util.ArrayList;
-import java.util.List;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadataFactory;
@@ -69,18 +67,6 @@ class SongSettingsControllerTest extends UnitTest {
 
     private static final Font WIDER_LYRICS_FONT = LYRICS_FONT.deriveFont((float) WIDER_LYRICS_FONT_SIZE);
 
-    /**
-     * The controller posts the metadata to every song on the bus, so a song an earlier test built
-     * would take it too.
-     */
-    private final List<Song> builtSongs = new ArrayList<>();
-
-    @AfterEach
-    void disposeBuiltSongs() {
-        builtSongs.forEach(Song::dispose);
-        builtSongs.clear();
-    }
-
     @Test
     void testAWiderLyricsFontThatPushesAFittingLinePastTheMarginIsRefused() {
         var song = songWithLongSyllable();
@@ -121,11 +107,11 @@ class SongSettingsControllerTest extends UnitTest {
         var fonts = fontsWithLyrics(LYRICS_FONT);
         var controller = controllerFor(song, fonts);
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo()) {
             controller.ops().commit().apply(new SongSettingsOutput(song.getMetadata(), fonts));
 
             assertThat(undo.changes()).as("the song changes").isEmpty();
-            assertThat(song.isModified()).as("the song is modified").isFalse();
+            assertThat(undo.isModified()).as("the song is modified").isFalse();
         }
     }
 
@@ -136,7 +122,7 @@ class SongSettingsControllerTest extends UnitTest {
         var controller = controllerFor(song, fonts);
         var metadataBefore = song.getMetadata();
 
-        try (var undo = new SongUndo(song)) {
+        try (var undo = new SongUndo()) {
             controller.ops().commit().apply(new SongSettingsOutput(
                 SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE), fonts));
 
@@ -150,22 +136,17 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     /**
-     * Built in the test, not in a static field: a Song subscribes to the class's message bus,
-     * which UnitTest installs in @BeforeAll, after the class initializer has run.
-     *
      * @return a song of one line whose only note sings a long syllable
      */
-    private Song songWithLongSyllable() {
-        var song = SongFactory.buildSong(line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)));
-        builtSongs.add(song);
-
-        return song;
+    private static Song songWithLongSyllable() {
+        return SongFactory.buildSong(line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END)));
     }
 
     private static SongSettingsController controllerFor(Song song, DocumentFonts fonts) {
+        song.withoutMutationTracking(() -> song.setFonts(fonts));
+
         var env = MockEnvHelper.setupMockEnv();
         when(env.score().getSong()).thenReturn(song);
-        when(env.score().getDocumentFonts()).thenReturn(fonts);
 
         return new SongSettingsController(env.frame());
     }
@@ -182,6 +163,6 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     private static boolean fitsAt(Song song, Font lyricsFont, double lineWidthSs) {
-        return LyricEditFitCalculator.lineFits(song.getLine(0), LyricRenderMetrics.forFont(lyricsFont), lineWidthSs);
+        return LyricEditFitCalculator.lineFits(song.getLine(0), LyricRenderMetrics.forFont(lyricsFont), Script.LATIN, lineWidthSs);
     }
 }

@@ -240,14 +240,6 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
         return type;
     }
 
-    /**
-     * The song-terminal type this entry stands for, or {@code null} if it stands for none, which
-     * leaves the entry disabled and unchecked while the terminal is selected.
-     */
-    private @Nullable ElementType terminalType() {
-        return type.isValidSongTerminal() ? type : null;
-    }
-
     @Override
     public @Nullable StaffElement admit(StaffElement element) {
         if (role == Role.DURATION) {
@@ -265,7 +257,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
         // The terminal accepts only the two valid terminal types, so only the two entries
         // standing for one of them apply to it.
         if (Song.isTerminalOfItsSong(element)) {
-            return type.isValidSongTerminal() ? element : null;
+            return type.terminalType() != null ? element : null;
         }
 
         return element;
@@ -319,7 +311,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
      * {@code Line.setElement} refuses for the terminal slot.
      */
     private boolean replaceTerminalIfSelected() {
-        var terminalType = terminalType();
+        var terminalType = type.terminalType();
 
         if (terminalType == null
                 || !getScoreView().getSelectionCoordinator().isTerminalSelected()) {

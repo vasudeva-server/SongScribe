@@ -27,7 +27,9 @@ Read `LintRule` first.
 
 - Keep the lint report out of layout, because whether an edit fits must never depend on a
   finding.
-- Make every song state a `LintCheck` reads announce its change with a `LintingNotification`,
-  because the song lints only when one is built.
+- Let a `LintCheck` read only state that an edit of the song changes, and the active script it is
+  given, because the `Linter` lints again only when one of the two changes.
+- Announce each such change with a `LintingNotification`, because what shows or obeys a finding
+  asks for the report again only then.
 - Keep the play-with-repeats setting unchangeable while playback runs, because
   `LintRule.Flag.BLOCKS_PLAYBACK` never stops a running playback.

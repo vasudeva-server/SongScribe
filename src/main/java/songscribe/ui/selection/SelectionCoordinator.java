@@ -33,6 +33,7 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.MetronomeAttachment;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -225,7 +226,7 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     /** Activates the lyric's line itself; the caller need not. */
-    public void selectLyric(StaffElement element, Song.Script script) {
+    public void selectLyric(StaffElement element, Script script) {
         var line = element.requireParentLine();
 
         clearSelection();

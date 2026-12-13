@@ -45,13 +45,13 @@ final class TieRule implements ModificationRule {
      *
      * @effects afterwards, every tie with a note in a line that {@code batch} touched is one that
      *     {@link Tie#judge} finds to hold; each other such tie is removed
-     * @effects records to {@code report} the {@link Tie.Judgment.Broken#entry() entry} of each
+     * @effects reports the {@link Tie.Judgment.Broken#entry() entry} of each
      *     tie removed, with its reason and its lines
      * @effects afterwards, no beam holds both notes of a tie that stays; each beam removed for
      *     that is reported with {@link Strings#REPORT_REASON_BEAM_TIED_NOTES}
      */
     @Override
-    public void apply(Song song, List<Mutation> batch, ChangeReport.Builder report) {
+    public void apply(Song song, List<Mutation> batch) {
         var judged = new LinkedHashSet<Line>();
 
         for (var mutation : batch) {
@@ -75,7 +75,7 @@ final class TieRule implements ModificationRule {
         }
 
         for (var line : judged) {
-            judge(line, report);
+            judge(song, line);
         }
     }
 
@@ -87,7 +87,7 @@ final class TieRule implements ModificationRule {
         };
     }
 
-    private static void judge(Line line, ChangeReport.Builder report) {
+    private static void judge(Song song, Line line) {
         // Removing a tie or a beam changes no element, so the walk over the live list is safe.
         for (var element : line.getElements()) {
             if (!(element instanceof NoteElement anchor) || !anchor.isTiedToNext()) {
@@ -103,7 +103,7 @@ final class TieRule implements ModificationRule {
                     }
                 }
                 case Tie.Judgment.Broken broken -> {
-                    report.record(broken.entry());
+                    song.report(broken.entry());
                     line.removeTie(anchor);
                 }
             }

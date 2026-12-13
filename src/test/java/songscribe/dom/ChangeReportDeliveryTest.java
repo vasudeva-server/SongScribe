@@ -32,7 +32,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.SongFactory.songOfQuavers;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.trillOver;
@@ -43,8 +42,7 @@ import static songscribe.dom.StaffElementFactory.repeatRight;
  * How an edit's {@link ChangeReport} reaches the bus: one edit delivers one
  * {@code SongDidChangeNotification} whose report holds the removal every kind of source made —
  * the span funnel, a displacement, and a rule that runs when the bracket closes — an edit that
- * changes nothing on its own delivers an empty report, and a replay delivers the report it is
- * given.
+ * changes nothing on its own delivers an empty report, and so do an undo and a redo.
  *
  * <p>The edit is {@link #makeEveryKindOfRemoval}, on a line of quavers that holds a trill whose end
  * the edit deletes, a trill another trill replaces, and an ending whose opening repeat the edit
@@ -151,10 +149,10 @@ class ChangeReportDeliveryTest extends UnitTest {
 
                 assertThat(reports.reports()).as("the edit delivers its own report").hasSize(1);
 
-                var batch = batches.batches().getFirst();
+                var edit = batches.edits().getFirst();
 
-                MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batch);
-                MutationReplayer.redoBatch(song, NO_FONT_CHANGES, batch);
+                edit.undo();
+                edit.redo();
 
                 assertThat(reports.reports()).as("only the edit's report, none from the replays").hasSize(1);
             });

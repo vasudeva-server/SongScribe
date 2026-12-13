@@ -33,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.AccidentalChain;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 
 /**
@@ -86,6 +87,7 @@ public final class AccidentalFitGate {
      *                           put on {@code editedLine} and the edit will place there
      * @param lyricRenderMetrics Lyric metrics for measuring the other lines' syllables; null spaces
      *                           them as if they had no lyrics
+     * @param activeScript       The script whose syllables are measured
      * @param editedLineFits     The edit's fit check over {@code editedLine} as the edit will leave
      *                           it, evaluated exactly once, with every restamp in place. It shows
      *                           nothing; the caller tells the user from the verdict
@@ -104,6 +106,7 @@ public final class AccidentalFitGate {
         List<AccidentalChain.Restamp> restamps,
         List<? extends StaffElement> detached,
         @Nullable LyricRenderMetrics lyricRenderMetrics,
+        Script activeScript,
         BooleanSupplier editedLineFits) {
 
         var stamped = stamp(restamps);
@@ -112,7 +115,7 @@ public final class AccidentalFitGate {
 
         if (!editedLineFits.getAsBoolean()) {
             verdict = Verdict.EDITED_LINE_FULL;
-        } else if (!otherLinesFit(editedLine, stamped, lyricRenderMetrics)) {
+        } else if (!otherLinesFit(editedLine, stamped, lyricRenderMetrics, activeScript)) {
             verdict = Verdict.OTHER_LINE_FULL;
         } else {
             verdict = Verdict.FITS;
@@ -139,7 +142,7 @@ public final class AccidentalFitGate {
     }
 
     private static boolean otherLinesFit(
-        Line editedLine, List<Stamped> stamped, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        Line editedLine, List<Stamped> stamped, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         Set<Line> measured = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -152,7 +155,7 @@ public final class AccidentalFitGate {
 
             var currentElements = line.effectiveElements();
 
-            if (!InsertionSpacingCalculator.fitsInPlace(line, currentElements, lyricRenderMetrics)) {
+            if (!InsertionSpacingCalculator.fitsInPlace(line, currentElements, lyricRenderMetrics, activeScript)) {
                 return false;
             }
         }

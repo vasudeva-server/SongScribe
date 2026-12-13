@@ -38,6 +38,7 @@ import songscribe.Strings;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -288,7 +289,8 @@ public class LineComponent extends ScoreComponent
     private void performLayout() {
         var staffRightMarginSs = getSong().getLineWidthSs().value();
         var lyricRenderMetrics = scoreView.getLyricRenderMetrics();
-        var layoutEngine = new LayoutEngine(lyricRenderMetrics, staffRightMarginSs, scoreView);
+        var layoutEngine = new LayoutEngine(
+            lyricRenderMetrics, scoreView.getActiveScript(), staffRightMarginSs, scoreView);
         var result = layoutEngine.layout(line, enteringLyricMark, TempoMark.STACKED);
 
         layoutResult = result;
@@ -834,7 +836,7 @@ public class LineComponent extends ScoreComponent
     private record PointerHit(@Nullable HitRegion region, LineSelectionHandler.@Nullable MissingLyricHit missingLyric) {}
 
     private PointerHit lookUpPointer(Point viewPoint) {
-        var report = getSong().getLinter().getReport();
+        var report = getScoreView().getLintReport();
         var layout = requireLayoutResult();
         var region = selectionHandler.hitRegionAtViewPoint(viewPoint);
         var missingLyric = selectionHandler.hitTestMissingLyricViewPoint(viewPoint);
@@ -860,7 +862,7 @@ public class LineComponent extends ScoreComponent
 
         if (stored != null
             && stored.viewPoint().equals(viewPoint)
-            && stored.report() == getSong().getLinter().getReport()
+            && stored.report() == getScoreView().getLintReport()
             && stored.layoutResult() == layout
             && stored.viewScale() == getViewScale()) {
             return stored.hit();
@@ -904,7 +906,7 @@ public class LineComponent extends ScoreComponent
     private String lintToolTipText(LintMark mark) {
         var sections = new ArrayList<ToolTipSection>();
 
-        for (var finding : getSong().getLinter().getReport().findingsAt(mark)) {
+        for (var finding : getScoreView().getLintReport().findingsAt(mark)) {
             sections.add(new ToolTipSection(finding.heading().text(), null, finding.description()));
         }
 
@@ -916,6 +918,10 @@ public class LineComponent extends ScoreComponent
      */
     public LyricRenderMetrics getLyricRenderMetrics() {
         return getScoreView().getLyricRenderMetrics();
+    }
+
+    public Script getActiveScript() {
+        return getScoreView().getActiveScript();
     }
 
     /**

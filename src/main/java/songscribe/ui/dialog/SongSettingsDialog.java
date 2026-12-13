@@ -48,6 +48,9 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public static final String SUBTITLE_PREVIEW = "subtitle-preview";
     public static final String TITLE_FONT_LABEL = "title-font-label";
     public static final String TAKE_BUTTON = "take-button";
+    public static final String COMPOSER_FIELD = "composer-field";
+    public static final String LYRICIST_FIELD = "lyricist-field";
+    public static final String DIFFERENT_DATE_CHECK = "different-date-check";
     public static final String PLACE_FIELD = "place-field";
     public static final String MUSIC_YEAR_FIELD = "music-year-field";
     public static final String MUSIC_MONTH_COMBO = "music-month-combo";
@@ -134,23 +137,14 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         return new SongSettingsOutput(gatherMetadata(), gatherFonts());
     }
 
-    /**
-     * Every field goes in raw: {@link SongMetadata}'s constructor normalizes each one, and the
-     * Attribution tab's preview builds through the same constructor.
-     */
+    /** Every field goes in raw: the constructor of {@link SongMetadata} normalizes each one. */
     private SongMetadata gatherMetadata() {
         return new SongMetadata(
-            textTab.getTitleText(),
             textTab.getNumberText(),
-            attributionTab.getPlaceText(),
-            attributionTab.getDate(),
-            attributionTab.getComposerText(),
-            attributionTab.getLyricistText(),
-            attributionTab.getLyricsSource(),
-            attributionTab.isArrangement(),
-            attributionTab.isUnofficialTranslation(),
+            textTab.getTitleText(),
             textTab.getSubtitleText(),
-            attributionTab.getWordsDate()
+            attributionTab.getAttribution(),
+            attributionTab.isUnofficialTranslation()
         );
     }
 

@@ -22,16 +22,17 @@ package songscribe.dom;
 
 import songscribe.message.mutation.Mutation;
 
+import static org.mockito.AdditionalAnswers.answerVoid;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.AdditionalAnswers.answerVoid;
+import static org.mockito.Mockito.when;
 
 /**
- * Stubs the change route of a mocked {@link Song}, which only code in this package can name.
+ * Stubs the members of a mocked {@link Song} that only code in this package can name.
  */
-public final class SongMockChanges {
+public final class SongMockStubs {
 
-    private SongMockChanges() {
+    private SongMockStubs() {
     }
 
     /**
@@ -43,5 +44,15 @@ public final class SongMockChanges {
     public static void runEveryChange(Song songMock) {
         doAnswer(answerVoid((Mutation mutation, Runnable mutator) -> mutator.run()))
             .when(songMock).applyChange(any(Mutation.class), any(Runnable.class));
+    }
+
+    /**
+     * Gives {@code songMock} the terminal that a line asks on every change of its elements. Its
+     * policy rejects nothing, because an unstubbed mock does not repair itself.
+     *
+     * @param songMock a Mockito mock of {@link Song}
+     */
+    public static void installTerminal(Song songMock) {
+        when(songMock.terminal()).thenReturn(new TerminalMaintainer(songMock));
     }
 }

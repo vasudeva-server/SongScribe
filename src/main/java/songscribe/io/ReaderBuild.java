@@ -23,15 +23,12 @@ package songscribe.io;
 import java.util.List;
 
 import songscribe.dom.SongLoad;
-import songscribe.font.DocumentFonts;
 
 /**
  * What a file reader hands back to the load, beyond the pending marks: what a
  * {@link SongLoadResult.Success} carries besides the song and its report.
  */
 public interface ReaderBuild extends SongLoad.SongBuild.Built {
-
-    DocumentFonts fonts();
 
     List<LoadWarning> warnings();
 }

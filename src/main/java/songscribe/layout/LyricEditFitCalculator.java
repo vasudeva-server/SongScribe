@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 
 /**
@@ -41,8 +41,9 @@ public final class LyricEditFitCalculator {
     /**
      * An empty line always fits.
      */
-    public static boolean lineFits(Line line, LyricRenderMetrics lyricRenderMetrics, double staffRightMarginSs) {
-        var columns = new ElementColumnBuilder(lyricRenderMetrics).buildColumns(line);
+    public static boolean lineFits(
+        Line line, LyricRenderMetrics lyricRenderMetrics, Script activeScript, double staffRightMarginSs) {
+        var columns = new ElementColumnBuilder(lyricRenderMetrics, activeScript).buildColumns(line);
 
         return columns.isEmpty()
             || !HorizontalSpacingCalculator.solveLine(columns, line, staffRightMarginSs).isInfeasible();
@@ -51,7 +52,7 @@ public final class LyricEditFitCalculator {
     /**
      * A lyric that an edit would write on the element at {@code index} for {@code script}.
      */
-    public record Candidate(int index, Song.Script script, Lyric lyric) {}
+    public record Candidate(int index, Script script, Lyric lyric) {}
 
     /**
      * The candidate is written onto the element only for the duration of the solve and restored
@@ -70,13 +71,13 @@ public final class LyricEditFitCalculator {
 
         try {
             applyLyric(element, script, candidate.lyric());
-            return lineFits(line, lyricRenderMetrics, staffRightMarginSs);
+            return lineFits(line, lyricRenderMetrics, script, staffRightMarginSs);
         } finally {
             applyLyric(element, script, before);
         }
     }
 
-    private static void applyLyric(StaffElement element, Song.Script script, @Nullable Lyric lyric) {
+    private static void applyLyric(StaffElement element, Script script, @Nullable Lyric lyric) {
         if (lyric == null) {
             element.removeLyricForScript(script);
         } else {

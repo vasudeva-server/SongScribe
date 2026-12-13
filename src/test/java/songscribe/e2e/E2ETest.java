@@ -98,9 +98,9 @@ import songscribe.checks.TestNames;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.ElementType;
 import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
 import songscribe.engraving.Staff;
-import songscribe.font.DocumentFonts;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ElementTypeAction;
@@ -211,9 +211,8 @@ public abstract class E2ETest {
         deselectRestMode();
 
         GuiActionRunner.execute(() -> {
-            var song = new Song();
+            var song = new Song(SongFactory.TEST_LINE_WIDTH);
             scoreView().setSong(song, ChangeReport.EMPTY);
-            scoreView().installDocumentFonts(DocumentFonts.defaultFonts());
         });
     }
 
@@ -958,7 +957,6 @@ public abstract class E2ETest {
         var song = GuiActionRunner.execute(() -> {
             var result = Fixtures.load(fixtureName);
             scoreView().setSong(result.song(), result.report());
-            scoreView().installDocumentFonts(result.fonts());
             return result.song();
         });
         assertThat(song).isNotNull();
@@ -1077,6 +1075,10 @@ public abstract class E2ETest {
 
     protected static boolean canUndo() {
         return Boolean.TRUE.equals(GuiActionRunner.execute(UndoController::canUndo));
+    }
+
+    protected static boolean isModified() {
+        return Boolean.TRUE.equals(GuiActionRunner.execute(UndoController::isModified));
     }
 
     protected static String undoLabel() {

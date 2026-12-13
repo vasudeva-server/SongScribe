@@ -22,6 +22,7 @@ package songscribe.lint;
 
 import java.util.List;
 
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 
 /**
@@ -31,8 +32,9 @@ import songscribe.dom.Song;
 interface LintCheck {
 
     /**
-     * @param song the song to examine; read only
+     * @param song         the song to examine; read only
+     * @param activeScript the script the score shows
      * @return every violation of the rule in {@code song}, in any order
      */
-    List<Violation> check(Song song);
+    List<Violation> check(Song song, Script activeScript);
 }

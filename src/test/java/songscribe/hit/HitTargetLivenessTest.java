@@ -34,8 +34,8 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.Slide;
-import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -151,9 +151,9 @@ class HitTargetLivenessTest extends UnitTest {
 
     private static final class LyricSubject extends Subject {
 
-        private final Song.Script script;
+        private final Script script;
 
-        LyricSubject(Song.Script script) {
+        LyricSubject(Script script) {
             this.script = script;
             put();
         }
@@ -190,7 +190,7 @@ class HitTargetLivenessTest extends UnitTest {
                 type.toString(), () -> new ArticulationSubject(type))),
             Stream.of(Slide.values()).map(slide -> new LivenessCase(
                 slide.toString(), () -> new SlideSubject(slide))),
-            Stream.of(Song.Script.values()).map(script -> new LivenessCase(
+            Stream.of(Script.values()).map(script -> new LivenessCase(
                 script + " lyric", () -> new LyricSubject(script)))
         ).flatMap(Function.identity());
     }

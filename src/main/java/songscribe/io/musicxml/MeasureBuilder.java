@@ -46,6 +46,7 @@ import songscribe.dom.Ending;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Syllabic;
@@ -374,7 +375,7 @@ final class MeasureBuilder {
         Line line,
         int elementIndex,
         ElementOutput output,
-        Map<Song.Script, Syllabic> syllabics
+        Map<Script, Syllabic> syllabics
     ) {
         var element = line.getElement(elementIndex);
         var pmNote = NoteBuilder.buildNote(context, line, elementIndex);

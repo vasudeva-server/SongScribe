@@ -32,6 +32,7 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
+import songscribe.dom.Ss;
 
 /**
  * Loads a {@link songscribe.dom.Song} from a file without requiring a {@code ScoreView}.
@@ -48,6 +49,7 @@ public final class SongLoader {
 
     /**
      * @param file a {@code .mssw} document
+     * @param lineWidth the line width of the song, which the document does not state
      * @return {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion} for a document
      *     whose version is newer than this program reads; {@link SongLoadResult.ParseError} for
      *     one that is not well formed, has no {@code <song>} or {@code <composition>} element,
@@ -55,9 +57,9 @@ public final class SongLoader {
      *     beyond reading, or has a speed out of range; {@link SongLoadResult.StrandedKeyChange};
      *     {@link SongLoadResult.IoError} when the file cannot be read
      */
-    public static SongLoadResult load(File file) {
+    public static SongLoadResult load(File file, Ss lineWidth) {
         try {
-            return read(new InputSource(file.toURI().toString()));
+            return read(new InputSource(file.toURI().toString()), lineWidth);
         } catch (SongIO.NewerVersionException e) {
             return new SongLoadResult.NewerVersion(file, e);
         } catch (SAXException e) {
@@ -69,7 +71,7 @@ public final class SongLoader {
         }
     }
 
-    private static SongLoadResult.Success read(InputSource source)
+    private static SongLoadResult.Success read(InputSource source, Ss lineWidth)
         throws SAXException, IOException, RefusedSongException {
         SAXParser parser;
 
@@ -79,7 +81,7 @@ public final class SongLoader {
             throw new SAXException("Failed to create SAX parser", e);
         }
 
-        var loaded = SongLoad.<LegacyBuild, SAXException, IOException>run(song -> {
+        var loaded = SongLoad.<LegacyBuild, SAXException, IOException>run(lineWidth, song -> {
             var reader = new SongIO.DocumentReader(song);
             parser.parse(source, reader);
 

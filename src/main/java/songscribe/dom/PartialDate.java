@@ -20,71 +20,96 @@
 
 package songscribe.dom;
 
-import songscribe.util.DateUtils;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.Year;
+import java.util.regex.Pattern;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * A date known to some precision: nothing, a year, a year and month, or a full day.
  *
- * <p>The year is stored as typed and is not validated beyond being non-blank. Raw parts enter
- * through {@link #of}, the one place the raw encoding is read.
+ * <p>The year always has four digits.
  */
 public sealed interface PartialDate {
 
-    /**
-     * {@code ""} for {@link EmptyDate}.
-     */
-    String year();
+    int MAX_YEAR = 9999;
+
+    Pattern ISO_DATE_PATTERN = Pattern.compile("^(\\d{4})(?:-(\\d{2})(?:-(\\d{2}))?)?$");
 
     /**
-     * {@link DateUtils#parseIsoDate} is the inverse.
+     * Four digits, or {@code ""} for {@link EmptyDate}.
+     */
+    String yearText();
+
+    /**
+     * {@link #parseIsoDate} is the inverse, except that it refuses the {@code ""} of
+     * {@link EmptyDate}.
      */
     String isoDate();
 
     /**
-     * A blank year is no date at all, whatever the month and day say. A day without a month
-     * collapses to the year alone.
+     * Returns {@code null} when the string is malformed or names a date that does not exist.
      */
-    static PartialDate of(String year, int month, int day) {
-        var trimmedYear = year.trim();
+    static @Nullable PartialDate parseIsoDate(String str) {
+        var matcher = ISO_DATE_PATTERN.matcher(str);
 
-        if (trimmedYear.isEmpty()) {
-            return EmptyDate.INSTANCE;
+        if (!matcher.matches()) {
+            return null;
         }
 
-        if (month == 0) {
-            return new YearOnly(trimmedYear);
+        var year = Year.of(Integer.parseInt(matcher.group(1)));
+        var monthGroup = matcher.group(2);
+        var dayGroup = matcher.group(3);
+
+        if (monthGroup == null) {
+            return new YearOnly(year);
         }
 
-        if (day == 0) {
-            return new YearMonth(trimmedYear, month);
-        }
+        try {
+            var yearMonth = year.atMonth(Integer.parseInt(monthGroup));
 
-        return new YearMonthDay(trimmedYear, month, day);
-    }
-
-    private static void requireYear(String year) {
-        if (year.isBlank()) {
-            throw new IllegalArgumentException("A dated member needs a year");
-        }
-    }
-
-    private static void requireMonth(int month) {
-        if (month < 1 || month > DateUtils.MAX_MONTH) {
-            throw new IllegalArgumentException("Month out of range: " + month);
+            return dayGroup == null
+                ? new YearMonth(yearMonth)
+                : new YearMonthDay(yearMonth.atDay(Integer.parseInt(dayGroup)));
+        } catch (DateTimeException e) {
+            return null;
         }
     }
 
-    private static void requireDay(int day) {
-        if (day < 1 || day > DateUtils.MAX_DAY) {
-            throw new IllegalArgumentException("Day out of range: " + day);
+    /**
+     * Surrounding whitespace is ignored. Returns {@code null} when the text is not a year of four
+     * digits.
+     */
+    static @Nullable Year parseYear(String text) {
+        return parseIsoDate(text.strip()) instanceof YearOnly(var year) ? year : null;
+    }
+
+    /**
+     * A day that the month does not have is dropped, which leaves the year and the month.
+     */
+    static PartialDate ofDayInMonth(java.time.YearMonth yearMonth, int day) {
+        return yearMonth.isValidDay(day)
+            ? new YearMonthDay(yearMonth.atDay(day))
+            : new YearMonth(yearMonth);
+    }
+
+    private static void requireFourDigitYear(int year) {
+        if (year < 0 || year > MAX_YEAR) {
+            throw new IllegalArgumentException("Year out of range: " + year);
         }
+    }
+
+    private static String yearText(int year) {
+        return String.format("%04d", year);
     }
 
     enum EmptyDate implements PartialDate {
         INSTANCE;
 
         @Override
-        public String year() {
+        public String yearText() {
             return "";
         }
 
@@ -94,42 +119,54 @@ public sealed interface PartialDate {
         }
     }
 
-    record YearOnly(String year) implements PartialDate {
+    record YearOnly(Year year) implements PartialDate {
 
         public YearOnly {
-            requireYear(year);
+            requireFourDigitYear(year.getValue());
+        }
+
+        @Override
+        public String yearText() {
+            return PartialDate.yearText(year.getValue());
         }
 
         @Override
         public String isoDate() {
-            return year;
+            return yearText();
         }
     }
 
-    record YearMonth(String year, int month) implements PartialDate {
+    record YearMonth(java.time.YearMonth yearMonth) implements PartialDate {
 
         public YearMonth {
-            requireYear(year);
-            requireMonth(month);
+            requireFourDigitYear(yearMonth.getYear());
+        }
+
+        @Override
+        public String yearText() {
+            return PartialDate.yearText(yearMonth.getYear());
         }
 
         @Override
         public String isoDate() {
-            return String.format("%s-%02d", year, month);
+            return String.format("%s-%02d", yearText(), yearMonth.getMonthValue());
         }
     }
 
-    record YearMonthDay(String year, int month, int day) implements PartialDate {
+    record YearMonthDay(LocalDate date) implements PartialDate {
 
         public YearMonthDay {
-            requireYear(year);
-            requireMonth(month);
-            requireDay(day);
+            requireFourDigitYear(date.getYear());
+        }
+
+        @Override
+        public String yearText() {
+            return PartialDate.yearText(date.getYear());
         }
 
         @Override
         public String isoDate() {
-            return String.format("%s-%02d-%02d", year, month, day);
+            return String.format("%s-%02d-%02d", yearText(), date.getMonthValue(), date.getDayOfMonth());
         }
     }
 }

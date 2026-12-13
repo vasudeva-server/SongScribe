@@ -49,7 +49,6 @@ import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.SwingConstants;
@@ -72,11 +71,11 @@ import songscribe.SongScribe;
 import songscribe.Strings;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.Song;
+import songscribe.dom.Ss;
 import songscribe.error.RuntimeError;
-import songscribe.font.DocumentFonts;
 import songscribe.io.SongFileWriter;
+import songscribe.layout.PageModel;
 import songscribe.lifecycle.Shutdown;
-import songscribe.lint.LintRule;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.command.NewFileCommand;
@@ -108,6 +107,7 @@ import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
+import songscribe.undo.UndoController;
 import songscribe.util.ExtensionFileFilter;
 import songscribe.util.FileUtils;
 import songscribe.util.ModifierState;
@@ -643,7 +643,7 @@ public class MainFrame extends JFrame {
 
         // Not in ScoreView's constructor: the load's subscribers include the actions and the
         // toolbar, which are built after the view.
-        scoreView.setSong(new Song(), ChangeReport.EMPTY);
+        scoreView.setSong(new Song(new Ss(PageModel.getDefaultLineWidthSs())), ChangeReport.EMPTY);
 
         initContentSplitPane();
         contentPane.add(contentSplitPane, BorderLayout.CENTER);
@@ -828,7 +828,7 @@ public class MainFrame extends JFrame {
     }
 
     boolean showSaveDialog() {
-        if (!scoreView.getSong().isModified()) {
+        if (!UndoController.isModified()) {
             return true;
         }
 
@@ -862,7 +862,7 @@ public class MainFrame extends JFrame {
         }
 
         var name = getDisplayName();
-        var isModified = scoreView.getSong().isModified();
+        var isModified = UndoController.isModified();
         var title = isModified ? '•' + name : name;
         setTitle(title);
 
@@ -899,8 +899,9 @@ public class MainFrame extends JFrame {
     }
 
     /**
-     * Undo/redo recomputes the modified flag after the replay bracket's notification has refreshed
-     * the title with the stale flag.
+     * An undo or a redo moves its step after the replay bracket's notification has refreshed the
+     * title, so the title is refreshed again once {@link UndoController#isModified()} has its new
+     * answer.
      */
     @Handler
     public void undoStateDidChange(UndoStateDidChangeNotification message) {
@@ -940,8 +941,7 @@ public class MainFrame extends JFrame {
         }
 
         setCurrentFile(null);
-        scoreView.setSong(new Song(), ChangeReport.EMPTY);
-        scoreView.installDocumentFonts(DocumentFonts.defaultFonts());
+        scoreView.setSong(new Song(new Ss(PageModel.getDefaultLineWidthSs())), ChangeReport.EMPTY);
         scoreView.requestFocusInWindow();
         LOG.info("New song");
     }
@@ -1059,7 +1059,7 @@ public class MainFrame extends JFrame {
 
     /** Asked before the file chooser opens, because a "No" after it discards the user's choice of file. */
     private boolean saveIsAllowed() {
-        return Output.SAVE.allowed(this, scoreView.getSong());
+        return Output.SAVE.allowed(this, scoreView.getLintReport());
     }
 
     private boolean saveCurrentFile() {
@@ -1075,10 +1075,9 @@ public class MainFrame extends JFrame {
         var song = scoreView.getSong();
 
         try {
-            // scoreView is both the document fonts holder and the line layout provider: saved
-            // coordinates come from the live layouts the score is painted from.
-            if (SongFileWriter.write(song, scoreView, scoreView, file)) {
-                song.setModified(false);
+            // Saved coordinates come from the live layouts the score is painted from.
+            if (SongFileWriter.write(song, scoreView, file)) {
+                UndoController.markSaved();
                 LOG.info("Saved: {}", file.getName());
                 MessageCenter.post(new DocumentWasSavedNotification());
                 return true;

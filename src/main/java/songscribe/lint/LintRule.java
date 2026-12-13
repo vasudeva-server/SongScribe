@@ -24,6 +24,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 
 /**
@@ -72,7 +73,7 @@ public enum LintRule {
         return flags.contains(flag);
     }
 
-    List<Violation> check(Song song) {
-        return check.check(song);
+    List<Violation> check(Song song, Script activeScript) {
+        return check.check(song, activeScript);
     }
 }

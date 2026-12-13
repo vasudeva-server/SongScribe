@@ -24,7 +24,7 @@ import java.awt.Component;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.Song;
+import songscribe.lint.LintReport;
 import songscribe.lint.LintRule;
 
 /** A way the song leaves the editor, which {@link LintRule.Flag#BLOCKS_OUTPUT} restricts. */
@@ -72,9 +72,11 @@ public enum Output {
      * When this returns {@code false}, the user was already told why, so the caller shows
      * nothing more. Where dialogs are suppressed, a save is allowed and every other output is
      * refused.
+     *
+     * @param lintReport the current lint report of the song to put out
      */
-    public boolean allowed(Component parent, Song song) {
-        if (!song.getLinter().getReport().hasFlag(LintRule.Flag.BLOCKS_OUTPUT)) {
+    public boolean allowed(Component parent, LintReport lintReport) {
+        if (!lintReport.hasFlag(LintRule.Flag.BLOCKS_OUTPUT)) {
             return true;
         }
 

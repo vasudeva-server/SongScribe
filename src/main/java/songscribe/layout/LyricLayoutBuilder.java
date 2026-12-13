@@ -31,7 +31,7 @@ import songscribe.dom.GracePairLyrics;
 import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
@@ -171,12 +171,12 @@ public final class LyricLayoutBuilder {
      * carriers on the line included.
      *
      * @param columns      per-element columns in line order (X positions already finalized)
-     * @param activeScript the script to lay out, from {@link songscribe.dom.Song#getActiveScript()}
+     * @param activeScript the script to lay out
      * @return the boxes and connectors for that script, and the mark that enters the next line
      */
     public static Result build(
         List<ElementColumn> columns,
-        Song.Script activeScript,
+        Script activeScript,
         Widths widths,
         LineEdges edges) {
 
@@ -489,7 +489,7 @@ public final class LyricLayoutBuilder {
      */
     private static LyricConnectorLayout danglingExtender(
         ActiveExtender extender,
-        Song.Script script,
+        Script script,
         double nextLineEndXSs
     ) {
         return new LyricConnectorLayout(
@@ -518,7 +518,7 @@ public final class LyricLayoutBuilder {
 
     private static LyricConnectorLayout hyphenConnector(
         PendingHyphen hyphen,
-        Song.Script script,
+        Script script,
         double endXSs,
         LyricConnectorLayout.Kind kind
     ) {
@@ -558,7 +558,7 @@ public final class LyricLayoutBuilder {
             hyphenEnters = edges.enteringMark() == EnteringMark.HYPHEN;
         }
 
-        void closeExtender(List<? super LyricConnectorLayout> connectors, Song.Script script, double endXSs) {
+        void closeExtender(List<? super LyricConnectorLayout> connectors, Script script, double endXSs) {
             if (activeExtender != null) {
                 connectors.add(new LyricConnectorLayout(
                     activeExtender.startXSs(),
@@ -574,7 +574,7 @@ public final class LyricLayoutBuilder {
          * The end is {@code max(startXSs + MIN_MELISMA_LENGTH_SS, headRightEdgeXSs)} — LilyPond's
          * LyricExtender minimum-length rule.
          */
-        void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, Song.Script script, double headRightEdgeXSs) {
+        void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, Script script, double headRightEdgeXSs) {
             if (activeExtender == null) {
                 return;
             }
@@ -591,7 +591,7 @@ public final class LyricLayoutBuilder {
          */
         void closeGraceHostExtender(
             List<? super LyricConnectorLayout> connectors,
-            Song.Script script,
+            Script script,
             double headRightEdgeXSs,
             int hostColumnIndex) {
 

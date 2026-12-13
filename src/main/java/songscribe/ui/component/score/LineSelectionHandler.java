@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
@@ -152,7 +152,7 @@ class LineSelectionHandler {
      */
     @Nullable MissingLyricHit hitTestMissingLyricViewPoint(Point viewPoint) {
         var line = lc.getLine();
-        var report = line.getSong().getLinter().getReport();
+        var report = lc.getScoreView().getLintReport();
 
         if (!report.hasMissingLyricMark()) {
             return null;
@@ -501,7 +501,7 @@ class LineSelectionHandler {
      * Always succeeds: a lyric names its own line, so there is no registration to find missing.
      */
     @SuppressWarnings("SameReturnValue")
-    private boolean selectLyric(StaffElement element, Song.Script script) {
+    private boolean selectLyric(StaffElement element, Script script) {
         var scoreView = lc.getScoreView();
         scoreView.getSelectionCoordinator().selectLyric(element, script);
         scoreView.selectionChanged();

@@ -28,7 +28,7 @@ import songscribe.message.Message;
  *
  * <p>Every subscriber reads the current report, whatever its priority.
  *
- * <p>EDT only, as the song and its linter are.
+ * <p>EDT only, as the song is.
  */
 public abstract class LintingNotification extends Message {
 
@@ -36,7 +36,6 @@ public abstract class LintingNotification extends Message {
 
     protected LintingNotification(Song song) {
         this.song = song;
-        song.getLinter().lint();
     }
 
     public Song getSong() {

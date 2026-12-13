@@ -33,7 +33,6 @@ import songscribe.dom.Song;
 import songscribe.dom.SongLoad;
 import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.StrandedKeyChangeException;
-import songscribe.font.DocumentFonts;
 
 public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadResult.Failure {
 
@@ -41,7 +40,7 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
      * A successfully loaded song, with what the loader reports about the load.
      */
     record Success(
-        Song song, DocumentFonts fonts, List<LoadWarning> warnings, ChangeReport report
+        Song song, List<LoadWarning> warnings, ChangeReport report
     ) implements SongLoadResult {
 
         // Defensive copy — the record's contract is immutability, and both readers
@@ -51,8 +50,7 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
         }
 
         public static Success loaded(SongLoad.LoadedSong<? extends ReaderBuild> loaded) {
-            var built = loaded.built();
-            return new Success(loaded.song(), built.fonts(), built.warnings(), loaded.report());
+            return new Success(loaded.song(), loaded.built().warnings(), loaded.report());
         }
     }
 

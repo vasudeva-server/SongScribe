@@ -31,7 +31,6 @@ import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.SongFactory.compactSong;
 
 /**
@@ -71,14 +70,14 @@ class SongStartRuleTest extends UnitTest {
                     new LineRange(FIRST_LINE, FIRST_LINE))));
             });
 
-            var batch = recorder.batches().getFirst();
+            var edit = recorder.edits().getFirst();
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batch);
+            edit.undo();
 
             assertThat(typesOf(line)).containsExactlyElementsOf(BEFORE_THE_DELETION);
             assertThat(line.getKey()).isEqualTo(Key.NO_ACCIDENTALS);
 
-            MutationReplayer.redoBatch(song, NO_FONT_CHANGES, batch);
+            edit.redo();
 
             assertThat(typesOf(line)).containsExactlyElementsOf(AFTER_THE_DELETION);
             assertThat(line.getKey()).isEqualTo(Key.TWO_SHARPS);

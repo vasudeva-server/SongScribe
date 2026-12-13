@@ -3,8 +3,9 @@
 ## Script
 
 A writing system in which a song's lyrics are written. A song holds the same lyrics in several
-scripts and shows exactly one, the active script, at a time; scripts are languages, not stanzas.
-It is not the note-attached script of [line layout](line-layout.md). Modeled by `Song.Script`.
+scripts, and the score view shows exactly one, the active script, at a time; scripts are
+languages, not stanzas.
+It is not the note-attached script of [line layout](line-layout.md). Modeled by `Script`.
 
 ## Syllabic chain
 

@@ -22,7 +22,7 @@ package songscribe.layout;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 
 /**
  * Line-level lyric span connector (a hyphen between syllables or a melisma extender line), in
@@ -37,7 +37,7 @@ import songscribe.dom.Song;
 public record LyricConnectorLayout(
     double startXSs,
     double endXSs,
-    Song.Script script,
+    Script script,
     Kind kind,
     @Nullable Integer sourceElementIndex
 ) {

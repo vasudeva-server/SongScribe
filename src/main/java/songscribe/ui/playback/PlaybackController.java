@@ -35,6 +35,7 @@ import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.LyricPosition;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
@@ -231,7 +232,7 @@ public final class PlaybackController {
         var first = playingLineIndex;
         var last = playingLineIndex;
 
-        for (var script : Song.Script.values()) {
+        for (var script : Script.values()) {
             var chain = playingNote.run().lyricChain(script);
             var opened = chain.lyricSpan(playingNote);
             var span = opened != null ? opened : chain.coveringLyricSpan(playingNote);

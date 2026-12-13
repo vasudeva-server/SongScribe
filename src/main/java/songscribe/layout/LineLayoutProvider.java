@@ -25,8 +25,8 @@ import java.util.ArrayList;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.LayoutEngine.TempoMark;
 
 /**
@@ -47,9 +47,11 @@ public interface LineLayoutProvider {
      * Laying a line out resolves its automatic stem directions as a side effect, exactly as
      * painting it does.
      */
-    static LineLayoutProvider headless(Song song, DocumentFontsHolder fonts) {
+    static LineLayoutProvider headless(Song song, Script activeScript) {
+        var fonts = song.getFonts();
         var engine = new LayoutEngine(
             LyricRenderMetrics.forFont(fonts.getLyricsFont()),
+            activeScript,
             song.getLineWidthSs().value(),
             fonts);
         var layouts = new ArrayList<LayoutResult>(song.lineCount());

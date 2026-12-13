@@ -21,7 +21,6 @@
 package songscribe.message.mutation;
 
 public enum LayoutField {
-    LINE_WIDTH_SS(Double.class),
     ROW_HEIGHT_ADJUSTMENT_SS(Double.class);
 
     private final Class<?> expectedType;

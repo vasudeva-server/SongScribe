@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
@@ -248,7 +248,7 @@ public final class LegacyLyricsImporter {
      */
     private static final class LyricWriter {
 
-        private static final Song.Script SCRIPT = Song.Script.LATIN;
+        private static final Script SCRIPT = Script.LATIN;
 
         private final ReaderChanges changes;
 

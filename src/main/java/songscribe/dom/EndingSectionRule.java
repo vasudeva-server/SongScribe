@@ -58,7 +58,7 @@ final class EndingSectionRule implements ModificationRule {
      *     removal with {@link Strings#REPORT_REASON_ENDING_NO_OPEN_SECTION}
      */
     @Override
-    public void apply(Song song, List<Mutation> batch, ChangeReport.Builder report) {
+    public void apply(Song song, List<Mutation> batch) {
         if (batch.stream().noneMatch(EndingSectionRule::canChangeSections)) {
             return;
         }

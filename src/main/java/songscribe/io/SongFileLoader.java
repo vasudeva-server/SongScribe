@@ -28,6 +28,7 @@ import org.xml.sax.SAXException;
 
 import songscribe.FileExtensions;
 import songscribe.dom.RefusedSongException;
+import songscribe.dom.Ss;
 import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.util.FileUtils;
 
@@ -44,6 +45,7 @@ public final class SongFileLoader {
     private SongFileLoader() {}
 
     /**
+     * @param lineWidth the line width of a song whose document states none
      * @return by the file's extension, matched case-insensitively:
      *     <ul>
      *     <li>{@code .mssw}: what {@link SongLoader#load} returns for it.
@@ -63,14 +65,14 @@ public final class SongFileLoader {
      *     A reader that fails on a defect in this program, not in the file, gives
      *     {@link SongLoadResult.ParseError}.
      */
-    public static SongLoadResult load(File file) {
+    public static SongLoadResult load(File file, Ss lineWidth) {
         try {
             if (FileUtils.hasExtension(file, FileExtensions.SONGWRITER)) {
-                return SongLoader.load(file);
+                return SongLoader.load(file, lineWidth);
             }
 
             if (FileUtils.hasExtension(file, FileExtensions.MUSICXML, FileExtensions.XML)) {
-                return loadMusicXml(file);
+                return loadMusicXml(file, lineWidth);
             }
         } catch (RuntimeException e) {
             // A RuntimeException out of a reader or its load is a bug — for MusicXML most
@@ -85,9 +87,9 @@ public final class SongFileLoader {
         return new SongLoadResult.UnsupportedFileFormat(file, FileUtils.getExtension(file.getName()));
     }
 
-    private static SongLoadResult loadMusicXml(File file) {
+    private static SongLoadResult loadMusicXml(File file, Ss lineWidth) {
         try {
-            return MusicXmlReader.read(file);
+            return MusicXmlReader.read(file, lineWidth);
         } catch (MusicXmlReader.ForeignSoftwareException e) {
             return new SongLoadResult.WrongSoftware(file, e.software());
         } catch (MusicXmlReader.UnsupportedVersionException e) {

@@ -270,7 +270,7 @@ class LineTest extends UnitTest {
 
     @Test
     void testAppendingToTheLastLineOfASongKeepsTheTerminalLast() {
-        var song = new Song();
+        var song = new Song(SongFactory.TEST_LINE_WIDTH);
         var line = lastLine(song);
         var terminal = line.getElement(terminalIndex(song));
 
@@ -480,7 +480,7 @@ class LineTest extends UnitTest {
 
     /** A song of two lines, the last carrying the song's terminal. */
     private static Song twoLineSong() {
-        var song = new Song();
+        var song = new Song(SongFactory.TEST_LINE_WIDTH);
         song.withModification(() -> song.addLine(0, new Line(song)));
 
         assertThat(song.isTerminalOfItsSong(lastLine(song).getElement(terminalIndex(song))))

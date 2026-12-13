@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.layout.AccidentalFitGate;
@@ -142,14 +143,15 @@ public final class SelectionActionApplier {
 
         var standIns = changes.stream().map(PendingChange::standIn).toList();
         var lyricRenderMetrics = score.findLyricRenderMetrics();
+        var activeScript = score.getActiveScript();
 
         return AccidentalFitGate.judge(
-            line, restamps, standIns, lyricRenderMetrics,
-            () -> fitsAfterModification(line, changes, lyricRenderMetrics));
+            line, restamps, standIns, lyricRenderMetrics, activeScript,
+            () -> fitsAfterModification(line, changes, lyricRenderMetrics, activeScript));
     }
 
     private static boolean fitsAfterModification(
-        Line line, List<PendingChange> changes, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        Line line, List<PendingChange> changes, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         var effectiveCount = line.effectiveElementCount();
 
@@ -173,7 +175,7 @@ public final class SelectionActionApplier {
             }
         }
 
-        return InsertionSpacingCalculator.fitsInPlace(line, projected, lyricRenderMetrics);
+        return InsertionSpacingCalculator.fitsInPlace(line, projected, lyricRenderMetrics, activeScript);
     }
 
 }

@@ -49,7 +49,7 @@ public final class PrintAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        if (!Output.PRINT.allowed(getMainFrame(), getSong())) {
+        if (!Output.PRINT.allowed(getMainFrame(), getScoreView().getLintReport())) {
             return;
         }
 

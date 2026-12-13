@@ -23,32 +23,23 @@ package songscribe.ui.edit;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
-import java.util.List;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.AccidentalChain;
-import songscribe.dom.AccidentalState;
-import songscribe.dom.ChainEdit;
-import songscribe.dom.Cursor;
+import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.NoteElement;
-import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
-import songscribe.engraving.StaffPosition;
 import songscribe.layout.ElementColumnBuilder;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.message.mutation.ElementField;
-import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.notification.GraceModeStateDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -224,7 +215,8 @@ public final class GraceModeManager {
 
         var result = InsertionSpacingCalculator.calculateInsertion(
             line, previewElement, getHostInsertionIndex(),
-            component.requireLayoutResult(), component.getLyricRenderMetrics()
+            component.requireLayoutResult(), component.getLyricRenderMetrics(),
+            component.getActiveScript()
         );
 
         if (!result.fitsWithinLine(line.getSong().getLineWidthSs().value())) {
@@ -269,7 +261,8 @@ public final class GraceModeManager {
         }
 
         if (!InsertionSpacingCalculator.hasRoomForGraceNote(
-                line, xIndex, lineComponent.requireLayoutResult(), lineComponent.getLyricRenderMetrics())) {
+                line, xIndex, lineComponent.requireLayoutResult(),
+                lineComponent.getLyricRenderMetrics(), lineComponent.getActiveScript())) {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(lineComponent),
                 Strings.ALERT_TITLE_GRACE_NOTE_ERROR,

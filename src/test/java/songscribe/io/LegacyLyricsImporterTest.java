@@ -40,6 +40,7 @@ import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.SongFactory.LoadBuild;
+import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -69,7 +70,7 @@ class LegacyLyricsImporterTest extends UnitTest {
      */
     @Test
     void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws URISyntaxException {
-        var result = SongLoader.load(Fixtures.legacyFile(JATRA_PATHE));
+        var result = SongLoader.load(Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH);
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
         var success = (SongLoadResult.Success) result;
@@ -149,7 +150,7 @@ class LegacyLyricsImporterTest extends UnitTest {
 
     @Test
     void testASyllableOnTheHostOfAPairedGraceNoteIsReportedAsDroppedOnItsLine() throws RefusedSongException {
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
             addLines(song, line -> {
                 line.append(pairedGrace(null));
                 line.append(crotchet());
@@ -224,7 +225,7 @@ class LegacyLyricsImporterTest extends UnitTest {
     @MethodSource("danglingWordCases")
     void testAWordWithNoKeptNextSyllableEndsOnItsLastKeptSyllable(DanglingWordCase testCase)
         throws RefusedSongException {
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
             addLines(song, testCase.lines().toArray(LineBuilder[]::new));
 
             var changes = new ReaderChanges();

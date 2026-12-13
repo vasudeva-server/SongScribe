@@ -147,11 +147,10 @@ class SongMetadataTest extends UnitTest {
     void testConstructorNormalizesTheTitleAndTheSubtitleDifferently() {
         var twoLines = "One" + LINE_FEED + "Two";
 
-        var metadata = new SongMetadata(
-            twoLines, "", "", PartialDate.EmptyDate.INSTANCE,
-            "", "", Song.LyricsSource.LYRICIST, false, false,
-            twoLines, PartialDate.EmptyDate.INSTANCE
+        var attribution = new Attribution(
+            "", PartialDate.EmptyDate.INSTANCE, "", "", LyricsSource.LYRICIST, false, PartialDate.EmptyDate.INSTANCE
         );
+        var metadata = new SongMetadata("", twoLines, twoLines, attribution, false);
 
         assertThat(metadata.title()).isEqualTo(twoLines);
         assertThat(metadata.subtitle()).isEqualTo("One Two");

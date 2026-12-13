@@ -29,6 +29,7 @@ import songscribe.dom.Accidental;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.font.DocumentFonts;
 
@@ -77,7 +78,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
         var widthBeforePasteSs = ElementColumnBuilder.buildLightweightColumn(existingKeyChange).getWidthSs();
         var projectedColumns = InsertionSpacingCalculator
-            .calculateFragmentInsertion(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment), null)
+            .calculateFragmentInsertion(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment), null, Script.LATIN)
             .projectedColumns();
         var projectedWidthSs = projectedColumns.get(EXISTING_KEY_CHANGE_INDEX + fragment.size()).getWidthSs();
 
@@ -97,11 +98,11 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         var line = song.getLine(0);
         var fonts = DocumentFonts.defaultFonts();
         var lyricRenderMetrics = LyricRenderMetrics.forFont(fonts.getLyricsFont());
-        var engine = new LayoutEngine(lyricRenderMetrics, STAFF_RIGHT_MARGIN_SS, fonts);
+        var engine = new LayoutEngine(lyricRenderMetrics, Script.LATIN, STAFF_RIGHT_MARGIN_SS, fonts);
         var inserted = note(STAFF_POSITION, Accidental.DOUBLE_FLAT);
 
         var insertion = InsertionSpacingCalculator.calculateInsertion(
-            line, inserted, 0, layOutOnlyLine(engine, line), lyricRenderMetrics);
+            line, inserted, 0, layOutOnlyLine(engine, line), lyricRenderMetrics, Script.LATIN);
 
         song.withModification(() -> line.insertRun(0, List.of(inserted)));
 

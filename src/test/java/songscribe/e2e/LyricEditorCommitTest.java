@@ -25,7 +25,7 @@ import java.awt.event.KeyEvent;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,7 +58,7 @@ class LyricEditorCommitTest extends LyricEditorE2ETest {
         pressEditorKey(KeyEvent.VK_ENTER, 0);
 
         assertThat(GuiActionRunner.execute(
-            () -> song().getLine(LINE).getElement(NOTE).getLyricForScript(Song.Script.LATIN)))
+            () -> song().getLine(LINE).getElement(NOTE).getLyricForScript(Script.LATIN)))
             .as("a pasted space committed with Enter erases the lyric")
             .isNull();
     }

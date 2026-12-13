@@ -17,14 +17,29 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+package songscribe.dom;
 
-package songscribe.undo;
+import songscribe.Strings;
 
-import songscribe.dom.FontTarget;
-import songscribe.dom.Song;
+public enum LyricsSource {
+    LYRICIST(" by ", Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
+    TEXT(" from ", Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),
+    OTHER(": ", Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
 
-/** The open document as the undo engine sees it: the song and its fonts. */
-public interface ReplayTarget extends FontTarget {
+    private final String connector;
+    private final String labelKey;
 
-    Song getSong();
+    LyricsSource(String connector, String labelKey) {
+        this.connector = connector;
+        this.labelKey = labelKey;
+    }
+
+    public String getConnector() {
+        return connector;
+    }
+
+    @Override
+    public String toString() {
+        return Strings.get(labelKey);
+    }
 }

@@ -48,7 +48,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 class SyllabicSequenceTest extends UnitTest {
 
     /** The syllabics of an element that holds no syllable. */
-    private static final Map<Song.Script, Syllabic> NO_SYLLABIC = Map.of();
+    private static final Map<Script, Syllabic> NO_SYLLABIC = Map.of();
 
     /**
      * Lines of elements, and the syllabic each element is given.
@@ -58,7 +58,7 @@ class SyllabicSequenceTest extends UnitTest {
      * @param expected    the syllabics {@code advance} returns for each element of every line, in order
      */
     private record SyllabicCase(
-        String description, List<List<StaffElement>> lines, List<Map<Song.Script, Syllabic>> expected
+        String description, List<List<StaffElement>> lines, List<Map<Script, Syllabic>> expected
     ) {
 
         @Override
@@ -67,8 +67,8 @@ class SyllabicSequenceTest extends UnitTest {
         }
     }
 
-    private static Map<Song.Script, Syllabic> latin(Syllabic syllabic) {
-        return Map.of(Song.Script.LATIN, syllabic);
+    private static Map<Script, Syllabic> latin(Syllabic syllabic) {
+        return Map.of(Script.LATIN, syllabic);
     }
 
     static Stream<SyllabicCase> syllabicCases() {
@@ -104,12 +104,12 @@ class SyllabicSequenceTest extends UnitTest {
                 List.of(latin(Syllabic.BEGIN), NO_SYLLABIC, NO_SYLLABIC, NO_SYLLABIC, latin(Syllabic.END))),
             new SyllabicCase("two scripts on the same notes are derived each on its own",
                 List.of(List.of(
-                    withLyric(syllable("a", SyllableEnd.CONTINUES), Song.Script.BENGALI,
+                    withLyric(syllable("a", SyllableEnd.CONTINUES), Script.BENGALI,
                         new Lyric.Syllable(text("x"), SyllableEnd.MELISMA)),
-                    withLyric(syllable("b", SyllableEnd.WORD_END), Song.Script.BENGALI,
+                    withLyric(syllable("b", SyllableEnd.WORD_END), Script.BENGALI,
                         new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)))),
                 List.of(
-                    Map.of(Song.Script.LATIN, Syllabic.BEGIN, Song.Script.BENGALI, Syllabic.SINGLE),
+                    Map.of(Script.LATIN, Syllabic.BEGIN, Script.BENGALI, Syllabic.SINGLE),
                     latin(Syllabic.END)))
         );
     }
@@ -118,7 +118,7 @@ class SyllabicSequenceTest extends UnitTest {
     @MethodSource("syllabicCases")
     void testTheStoredEndsInSongOrderGiveEachSyllableItsSyllabic(SyllabicCase testCase) {
         var sequence = new SyllabicSequence();
-        var derived = new ArrayList<Map<Song.Script, Syllabic>>();
+        var derived = new ArrayList<Map<Script, Syllabic>>();
 
         for (var line : testCase.lines()) {
             for (var element : line) {

@@ -42,8 +42,8 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         }
     }
 
-    private List<Song.Script> scripts() {
-        var scripts = new LinkedHashSet<Song.Script>();
+    private List<Script> scripts() {
+        var scripts = new LinkedHashSet<Script>();
 
         for (var element : elements) {
             scripts.addAll(element.getLyrics().keySet());
@@ -122,7 +122,7 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
     }
 
     @Override
-    public LyricChain<DetachedRun> lyricChain(Song.Script script) {
+    public LyricChain<DetachedRun> lyricChain(Script script) {
         return new LyricChain<>(this, script);
     }
 }

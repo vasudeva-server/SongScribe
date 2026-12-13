@@ -50,9 +50,9 @@ public final class LyricChain<R extends LyricRun<R>> {
 
     private final R run;
 
-    private final Song.Script script;
+    private final Script script;
 
-    LyricChain(R run, Song.Script script) {
+    LyricChain(R run, Script script) {
         this.run = run;
         this.script = script;
     }

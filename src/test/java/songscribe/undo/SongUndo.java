@@ -25,13 +25,11 @@ import java.util.List;
 
 import net.engio.mbassy.listener.Handler;
 
-import songscribe.dom.Song;
-import songscribe.font.DocumentFonts;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.SongDidChangeNotification;
 
 /**
- * An undo engine over one song, for a test with no main window, that also keeps every song
+ * An undo engine for a test with no main window, that also keeps every song
  * change it sees, in arrival order.
  *
  * <p>It is subscribed to the message bus until {@link #close()}, so a test closes it in a
@@ -39,26 +37,13 @@ import songscribe.message.notification.SongDidChangeNotification;
  */
 public final class SongUndo implements AutoCloseable {
 
-    /** A replay target over one song, which takes no font change. */
-    private record SongTarget(Song song) implements ReplayTarget {
-        @Override
-        public Song getSong() {
-            return song;
-        }
-
-        @Override
-        public void setFonts(DocumentFonts fonts) {
-            throw new AssertionError("a replayed test batch set the document fonts");
-        }
-    }
-
     private final UndoController controller;
     private final MessageSubscription controllerSubscription;
     private final MessageSubscription subscription;
     private final List<SongDidChangeNotification> changes = new ArrayList<>();
 
-    public SongUndo(Song song) {
-        controller = new UndoController(() -> new SongTarget(song));
+    public SongUndo() {
+        controller = new UndoController();
         controllerSubscription = new MessageSubscription(controller);
         subscription = new MessageSubscription(this);
     }
@@ -73,6 +58,16 @@ public final class SongUndo implements AutoCloseable {
      */
     public List<SongDidChangeNotification> changes() {
         return changes;
+    }
+
+    /** Whether the song has an edit that is not undone, as {@link UndoController#isModified()} answers. */
+    public boolean isModified() {
+        return !controller.isClean();
+    }
+
+    /** The song was written to its file, as {@link UndoController#markSaved()} is told. */
+    public void markSaved() {
+        controller.performMarkSaved();
     }
 
     public void undo() {

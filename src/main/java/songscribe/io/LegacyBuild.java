@@ -22,12 +22,9 @@ package songscribe.io;
 import java.util.List;
 
 import songscribe.dom.PendingMarks;
-import songscribe.font.DocumentFonts;
 
 /**
  * What the legacy {@code .mssw} reader hands back to the load.
  */
-record LegacyBuild(
-    PendingMarks marks, DocumentFonts fonts, List<LoadWarning> warnings
-) implements ReaderBuild {
+record LegacyBuild(PendingMarks marks, List<LoadWarning> warnings) implements ReaderBuild {
 }

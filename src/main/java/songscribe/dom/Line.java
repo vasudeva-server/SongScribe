@@ -52,10 +52,10 @@ import songscribe.message.mutation.TieRemoval;
  * {@link #deleteRange}, {@link #deleteRanges} and {@link #replace}, which repair what the change
  * breaks around it. Three other routes repair nothing, each for a caller that must not repair: a
  * {@link LineDraft} builds a line that is in no song yet, a {@link ProvisionalInsertion} owes its
- * repairs to its commit, and a {@link Replay} applies a batch that already holds its repairs. An
- * edit that took one of them would skip the repairs. Every placement or removal first asks the
- * song whether it may touch the terminal position, because the last element of the last line is
- * the song's to maintain: see {@link TerminalMaintainer}.
+ * repairs to its commit, and the {@link MutationReplayer} applies a batch that already holds its
+ * repairs. An edit that took one of them would skip the repairs. Every placement or removal first
+ * asks the song whether it may touch the terminal position, because the last element of the last
+ * line is the song's to maintain: see {@link TerminalMaintainer}.
  *
  * <p><b>Ties.</b> A tie is a note's own state; the line is where it is recorded
  * ({@link #addTie}, {@link #removeTie}).
@@ -306,7 +306,7 @@ public final class Line implements LyricRun<Line> {
      *
      * @param element the element to append
      * @throws IllegalStateException if the insertion breaks the song's terminal policy — see
-     *     {@link Song#checkTerminalPolicyForInsertion}
+     *     {@link TerminalMaintainer#checkTerminalPolicyForInsertion}
      */
     void addElement(StaffElement element) {
         addElement(effectiveElementCount(), element);
@@ -325,12 +325,12 @@ public final class Line implements LyricRun<Line> {
      * @param index   the position {@code element} will occupy, {@code 0..}{@link #elementCount()}
      * @param element the element to insert
      * @throws IllegalStateException if the insertion breaks the song's terminal policy — see
-     *     {@link Song#checkTerminalPolicyForInsertion}
+     *     {@link TerminalMaintainer#checkTerminalPolicyForInsertion}
      * @throws IndexOutOfBoundsException if {@code index} is outside
      *     {@code 0..}{@link #elementCount()}
      */
     void addElement(int index, StaffElement element) {
-        song.checkTerminalPolicyForInsertion(this, index, element.getType());
+        song.terminal().checkTerminalPolicyForInsertion(this, index, element.getType());
 
         // Companion span changes precede the primary insertion so reverse-order undo restores
         // the primary element before re-adding dependent spans.
@@ -362,7 +362,7 @@ public final class Line implements LyricRun<Line> {
      *     ({@link ElementType#bearsSyllableText()}), as {@link StaffElement#convertedFrom} builds it
      */
     public void replace(ElementChange.Replacement replacement) {
-        var scriptsWithWordEndByIndex = new TreeMap<Integer, Set<Song.Script>>();
+        var scriptsWithWordEndByIndex = new TreeMap<Integer, Set<Script>>();
 
         replacement.newElements().forEach((index, element) -> {
             if (changesLyricChains(elements.get(index), element)) {
@@ -400,7 +400,7 @@ public final class Line implements LyricRun<Line> {
         var newElements = replacement.newElements();
 
         newElements.forEach((index, element) ->
-            song.checkTerminalPolicyForReplacement(this, index, element.getType()));
+            song.terminal().checkTerminalPolicyForReplacement(this, index, element.getType()));
 
         // Decided before any mutator so every span judges the pre-replacement line.
         // Companion span changes precede the primary replacements so reverse-order undo
@@ -434,7 +434,7 @@ public final class Line implements LyricRun<Line> {
      * @param element the element taking its place
      * @throws IndexOutOfBoundsException if no element stands at {@code index}
      * @throws IllegalStateException if the replacement breaks the song's terminal policy — see
-     *     {@link Song#checkTerminalPolicyForReplacement}
+     *     {@link TerminalMaintainer#checkTerminalPolicyForReplacement}
      */
     public void setElement(int index, StaffElement element) {
         replace(ElementChange.Replacement.single(this, index, element));
@@ -474,7 +474,7 @@ public final class Line implements LyricRun<Line> {
     }
 
     @Override
-    public LyricChain<Line> lyricChain(Song.Script script) {
+    public LyricChain<Line> lyricChain(Script script) {
         return new LyricChain<>(this, script);
     }
 
@@ -539,11 +539,11 @@ public final class Line implements LyricRun<Line> {
      *
      * @param range the elements to remove
      * @throws IllegalStateException if the range covers the song's auto-maintained terminal —
-     *     see {@link Song#checkTerminalPolicyForRemoval}
+     *     see {@link TerminalMaintainer#checkTerminalPolicyForRemoval}
      * @throws IndexOutOfBoundsException if {@code range} reaches past {@link #elementCount()}
      */
     void removeRange(ElementRange range) {
-        song.checkTerminalPolicyForRemoval(this, range);
+        song.terminal().checkTerminalPolicyForRemoval(this, range);
 
         var deletedElements = List.copyOf(getElements(range));
 
@@ -931,7 +931,7 @@ public final class Line implements LyricRun<Line> {
      * @param index element index; out of range yields {@code false}
      */
     public boolean isTerminalAt(int index) {
-        return hasIndex(index) && song.isTerminal(getElement(index), this);
+        return hasIndex(index) && song.terminal().isTerminal(getElement(index), this);
     }
 
     /**

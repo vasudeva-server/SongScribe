@@ -56,7 +56,7 @@ final class SongStartRule implements ModificationRule {
      *     deletion
      */
     @Override
-    public void apply(Song song, List<Mutation> batch, ChangeReport.Builder report) {
+    public void apply(Song song, List<Mutation> batch) {
         if (batch.stream().anyMatch(SongStartRule::canExposeLeadingBar)) {
             SongStart.removeLeadingBars(song);
         }

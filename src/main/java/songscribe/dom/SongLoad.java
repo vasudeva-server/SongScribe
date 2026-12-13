@@ -69,37 +69,35 @@ public final class SongLoad {
     }
 
     /**
+     * @param lineWidth the line width of the song when the file states none
      * @invariant the report holds every change that {@code build} and the load stages reported
      *     through {@link Song#report}, in the order reported
      * @invariant the song is open for editing: an edit to it records an undo entry and posts a
      *     {@link songscribe.message.notification.SongDidChangeNotification}
-     * @invariant the load records nothing for undo, posts no notification and leaves the song's
-     *     modified flag unset; the caller marks the song modified when the report is not empty
+     * @invariant the load records nothing for undo and posts no notification
      * @throws X when {@code build} throws it
      * @throws Y when {@code build} throws it
      * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
      *     {@code build} built holds a key change that restates the key already in effect, and a
      *     {@link SpeedOutOfRangeException} when a speed in the song is out of range once the load
      *     stages have removed every mark that the song cannot keep
-     * @effects when {@code build} or a load stage throws, or the song is refused, the song is
-     *     disposed and the exception propagates
+     * @effects when {@code build} or a load stage throws, or the song is refused, the exception
+     *     propagates
      */
     public static <R extends SongBuild.Built, X extends Exception, Y extends Exception>
-        LoadedSong<R> run(SongBuild<R, X, Y> build) throws X, Y, RefusedSongException {
-        var song = Song.newInLoad();
+        LoadedSong<R> run(Ss lineWidth, SongBuild<R, X, Y> build)
+        throws X, Y, RefusedSongException {
+        var load = Song.newInLoad(lineWidth);
+        var song = load.song();
         R built;
-        ChangeReport report;
 
         try {
             built = build.build(song);
             new RawLoad(song, built.marks()).settle().stamp().place().repair();
-        } catch (Throwable thrown) {
-            song.dispose();
-            throw thrown;
         } finally {
-            report = song.endLoad();
+            song.openForEditing();
         }
 
-        return new LoadedSong<>(song, report, built);
+        return new LoadedSong<>(song, load.buildReport(), built);
     }
 }

@@ -23,7 +23,7 @@ package songscribe.message.notification;
 import songscribe.dom.Song;
 
 /**
- * The notification that the song's active script changed.
+ * The notification that the active script of the view that shows the song changed.
  */
 public class ActiveScriptDidChangeNotification extends LintingNotification {
 

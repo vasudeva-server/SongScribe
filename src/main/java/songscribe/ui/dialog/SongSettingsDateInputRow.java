@@ -19,8 +19,13 @@
  */
 package songscribe.ui.dialog;
 
+import java.time.Month;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -31,7 +36,10 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
+import songscribe.binding.WritableValue;
+import songscribe.dom.MonthNames;
 import songscribe.dom.PartialDate;
+import songscribe.dom.PersonYears;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
@@ -42,81 +50,41 @@ import songscribe.ui.component.NumericTextField;
  * A date-input row (year, month, day). It owns no {@code Bindings} of its own: it takes one from
  * the tab that builds it, so the dialog disposes every binding this row declares.
  *
- * <p>The month combo is <i>valued</i>: it holds {@link MonthChoice} constants, so no agreement
- * between list order and month number has to hold. The month number {@link PartialDate} carries
- * appears only in {@link #getDate} and {@link #setDate}.
+ * <p>The month combo is <i>valued</i>: it holds {@link MonthChoice} values, so no agreement
+ * between list order and month number has to hold.
  *
  * <p>The day combo is indexed, with index {@value #NONE_INDEX} the empty entry meaning "no day".
  */
 final class SongSettingsDateInputRow {
 
-    private static final int YEAR_MIN = 1942;
-    private static final int YEAR_MAX = 2007;
     private static final int MAX_YEAR_CHARS = 4;
     private static final int YEAR_FIELD_COLUMNS = 4;
-
-    // A song's date may be absent entirely, so an empty year field stands. Held as a
-    // constant rather than reached through yearField so that the derivations below ask
-    // the rule directly instead of through a Swing control.
-    private static final NumericRange YEAR_RANGE =
-        new NumericRange(new NumericRange.Bounds(YEAR_MIN, YEAR_MAX), NumericRange.Blank.ACCEPTED);
-    private static final int DAYS_IN_MONTH_MAX = 31;
+    private static final int DAYS_IN_LONGEST_MONTH = 31;
 
     static final int NONE_INDEX = 0;
 
     /**
-     * The number {@link PartialDate} carries is a property of the constant, so reordering or
-     * translating the combo cannot change what a selection means.
+     * @param month {@code null} for the entry that means "no month"
      */
-    private enum MonthChoice {
-        NONE(0, Strings.MONTH_NONE),
-        JANUARY(1, Strings.MONTH_JANUARY),
-        FEBRUARY(2, Strings.MONTH_FEBRUARY),
-        MARCH(3, Strings.MONTH_MARCH),
-        APRIL(4, Strings.MONTH_APRIL),
-        MAY(5, Strings.MONTH_MAY),
-        JUNE(6, Strings.MONTH_JUNE),
-        JULY(7, Strings.MONTH_JULY),
-        AUGUST(8, Strings.MONTH_AUGUST),
-        SEPTEMBER(9, Strings.MONTH_SEPTEMBER),
-        OCTOBER(10, Strings.MONTH_OCTOBER),
-        NOVEMBER(11, Strings.MONTH_NOVEMBER),
-        DECEMBER(12, Strings.MONTH_DECEMBER);
+    private record MonthChoice(@Nullable Month month) {
 
-        private final int stored;
-        private final String labelKey;
+        static final MonthChoice NONE = new MonthChoice(null);
 
-        MonthChoice(int stored, String labelKey) {
-            this.stored = stored;
-            this.labelKey = labelKey;
-        }
-
-        static MonthChoice ofStored(int stored) {
-            for (var choice : values()) {
-                if (choice.stored == stored) {
-                    return choice;
-                }
-            }
-
-            throw new IllegalArgumentException("No month is stored as " + stored);
-        }
-
-        int stored() {
-            return stored;
+        static List<MonthChoice> all() {
+            return Stream.concat(Stream.of(NONE), Arrays.stream(Month.values()).map(MonthChoice::new)).toList();
         }
 
         @Override
         public String toString() {
-            return Strings.get(labelKey);
+            return month == null ? Strings.get(Strings.MONTH_NONE) : MonthNames.nameOf(month);
         }
     }
 
-    private final List<String> dayNames = buildDayNames();
-
+    private final Supplier<PersonYears> years;
     private final NumericTextField yearField =
-        new NumericTextField(YEAR_FIELD_COLUMNS, YEAR_RANGE, MAX_YEAR_CHARS);
-    private final JComboBox<MonthChoice> monthCombo = uneditableCombo(List.of(MonthChoice.values()));
-    private final JComboBox<String> dayCombo = uneditableCombo(dayNames);
+        new NumericTextField(YEAR_FIELD_COLUMNS, this::yearRange, MAX_YEAR_CHARS);
+    private final JComboBox<MonthChoice> monthCombo = uneditableCombo(MonthChoice.all());
+    private final JComboBox<String> dayCombo = uneditableCombo(dayNames(DAYS_IN_LONGEST_MONTH));
 
     private final Property<String> year = Controls.text(yearField, Timing.ON_COMMIT);
     private final Property<MonthChoice> month = Controls.item(monthCombo);
@@ -132,8 +100,11 @@ final class SongSettingsDateInputRow {
      * {@code Bindings.computed} is re-derived when the user edits it. Clearing the year clears the
      * month and day with it, so one gesture notifies three times; a reader that cannot afford the
      * repeats derives through a {@link ValueProperty}.
+     *
+     * @param years reads the name of the person through a property only
      */
-    SongSettingsDateInputRow(Bindings bindings, Names names) {
+    SongSettingsDateInputRow(Bindings bindings, Names names, Supplier<PersonYears> years) {
+        this.years = years;
         yearField.setName(names.year());
         monthCombo.setName(names.month());
         dayCombo.setName(names.day());
@@ -143,36 +114,68 @@ final class SongSettingsDateInputRow {
         // off the field, so the derivation records the dependency.
         bindings.bind(
             Widgets.enabled(monthCombo),
-            bindings.computed(() -> YEAR_RANGE.containsValue(year.get()))
+            bindings.computed(this::isYearValid)
         );
         bindings.bind(
             Widgets.enabled(dayCombo),
-            bindings.computed(() -> dayEnabled(YEAR_RANGE.containsValue(year.get()), month.get()))
+            bindings.computed(() -> dayEnabled(isYearValid(), month.get()))
         );
 
         bindings.onNotify(year, () -> {
-            if (!YEAR_RANGE.containsValue(year.get())) {
+            if (!isYearValid()) {
                 month.set(MonthChoice.NONE);
                 day.set(NONE_INDEX);
             }
         });
 
         bindings.onNotify(month, () -> {
-            if (month.get() == MonthChoice.NONE) {
+            if (month.get().equals(MonthChoice.NONE)) {
                 day.set(NONE_INDEX);
             }
         });
+
+        WritableValue<Integer> offeredDays = this::offerDays;
+        bindings.bind(offeredDays, bindings.computed(this::daysInChosenMonth));
+    }
+
+    private NumericRange yearRange() {
+        var personYears = years.get();
+
+        // A song's date may be absent, so an empty year field stands.
+        return new NumericRange(
+            new NumericRange.Bounds(personYears.firstYear(), personYears.lastYear()),
+            NumericRange.Blank.ACCEPTED
+        );
+    }
+
+    private boolean isYearValid() {
+        return yearRange().containsValue(year.get());
+    }
+
+    private int daysInChosenMonth() {
+        var chosenYear = PartialDate.parseYear(year.get());
+        var chosenMonth = month.get().month();
+
+        return chosenYear == null || chosenMonth == null
+            ? DAYS_IN_LONGEST_MONTH
+            : chosenYear.atMonth(chosenMonth).lengthOfMonth();
+    }
+
+    private void offerDays(int dayCount) {
+        var chosenDay = dayCombo.getSelectedIndex();
+        dayCombo.setModel(new DefaultComboBoxModel<>(dayNames(dayCount).toArray(String[]::new)));
+        day.set(chosenDay <= dayCount ? chosenDay : NONE_INDEX);
     }
 
     private static boolean dayEnabled(boolean yearValid, MonthChoice month) {
-        return yearValid && month != MonthChoice.NONE;
+        return yearValid && !month.equals(MonthChoice.NONE);
     }
 
-    private static List<String> buildDayNames() {
-        var days = new ArrayList<String>(DAYS_IN_MONTH_MAX + 1);
+    private static List<String> dayNames(int dayCount) {
+        var days = new ArrayList<String>(dayCount + 1);
         days.add("");
 
-        for (var i = 1; i <= DAYS_IN_MONTH_MAX; i++) {
+        for (var i = 1; i <= dayCount; i++) {
             days.add(Integer.toString(i));
         }
 
@@ -216,26 +219,36 @@ final class SongSettingsDateInputRow {
      * method seeds them.
      */
     void setDate(PartialDate date) {
-        year.set(date.year());
+        year.set(date.yearText());
 
         switch (date) {
             case PartialDate.EmptyDate _, PartialDate.YearOnly _ -> {
                 month.set(MonthChoice.NONE);
                 day.set(NONE_INDEX);
             }
-            case PartialDate.YearMonth yearMonth -> {
-                month.set(MonthChoice.ofStored(yearMonth.month()));
+            case PartialDate.YearMonth(var yearMonth) -> {
+                month.set(new MonthChoice(yearMonth.getMonth()));
                 day.set(NONE_INDEX);
             }
-            case PartialDate.YearMonthDay full -> {
-                month.set(MonthChoice.ofStored(full.month()));
-                day.set(full.day());
+            case PartialDate.YearMonthDay(var fullDate) -> {
+                month.set(new MonthChoice(fullDate.getMonth()));
+                day.set(fullDate.getDayOfMonth());
             }
         }
     }
 
+    boolean isDateInRange() {
+        return years.get().contains(getDate());
+    }
+
+    void clear() {
+        setDate(PartialDate.EmptyDate.INSTANCE);
+    }
+
     /**
-     * The year goes in exactly as the field holds it, which may be out of range.
+     * A year that is not four digits gives no date, so a year that is only partly typed gives none.
+     * The year may be out of the range that the field accepts. A day that the month does not have
+     * is left out.
      */
     PartialDate getDate() {
         var dayIndex = day.get();
@@ -244,6 +257,18 @@ final class SongSettingsDateInputRow {
             throw new IllegalStateException("The day combo has no selection");
         }
 
-        return PartialDate.of(year.get(), month.get().stored(), dayIndex);
+        var parsedYear = PartialDate.parseYear(year.get());
+
+        if (parsedYear == null) {
+            return PartialDate.EmptyDate.INSTANCE;
+        }
+
+        var chosenMonth = month.get().month();
+
+        if (chosenMonth == null) {
+            return new PartialDate.YearOnly(parsedYear);
+        }
+
+        return PartialDate.ofDayInMonth(parsedYear.atMonth(chosenMonth), dayIndex);
     }
 }

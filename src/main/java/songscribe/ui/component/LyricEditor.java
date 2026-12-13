@@ -71,7 +71,7 @@ import songscribe.dom.LyricChain;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricWrite;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
@@ -200,7 +200,7 @@ public final class LyricEditor extends MyJTextField {
      * Captured at open: the active script changing under an open editor would split one edit
      * across two languages.
      */
-    private final Song.Script activeScript;
+    private final Script activeScript;
 
     private final LyricChain<Line> lyricChain;
 
@@ -267,7 +267,7 @@ public final class LyricEditor extends MyJTextField {
         this.score = score;
         this.line = line;
         this.element = element;
-        activeScript = line.getSong().getActiveScript();
+        activeScript = score.getActiveScript();
         lyricChain = line.lyricChain(activeScript);
 
         var openingLyric = element.getLyricForScript(activeScript);
@@ -326,7 +326,7 @@ public final class LyricEditor extends MyJTextField {
     }
 
     void refreshFont() {
-        var zoomedFont = score.getViewScale().zoomedFont(score.getDocumentFonts().getLyricsFont());
+        var zoomedFont = score.getViewScale().zoomedFont(score.getLyricsFont());
         setFont(zoomedFont);
         fontMetrics = getFontMetrics(zoomedFont);
     }
@@ -434,7 +434,7 @@ public final class LyricEditor extends MyJTextField {
         return line;
     }
 
-    public Song.Script getActiveScript() {
+    public Script getActiveScript() {
         return activeScript;
     }
 
@@ -813,7 +813,7 @@ public final class LyricEditor extends MyJTextField {
             return true;
         }
 
-        if (!LyricEditFitCalculator.lineFits(line, metrics, marginSs)) {
+        if (!LyricEditFitCalculator.lineFits(line, metrics, activeScript, marginSs)) {
             trace("fit check: line was already overflowing, allowing the edit anyway");
             return true;
         }

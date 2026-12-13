@@ -43,18 +43,18 @@ final class SamePitchRule implements ModificationRule {
      * @effects afterwards, no grace note in {@code song} sounds the same pitch as the element
      *     after it; each one that did is deleted as {@link Line#deleteRange} deletes it, into the
      *     same bracket
-     * @effects records to {@code report} one {@link RecordedChange#samePitchGraceNoteRemoved}
+     * @effects reports one {@link RecordedChange#samePitchGraceNoteRemoved}
      *     entry for each line that lost a grace note
      * @effects afterwards, no note in {@code song} holds a glissando into a note that sounds the
      *     same pitch; each such glissando is removed, unreported, because the score draws nothing
      *     for it and the MusicXML writer writes nothing for it
      */
     @Override
-    public void apply(Song song, List<Mutation> batch, ChangeReport.Builder report) {
+    public void apply(Song song, List<Mutation> batch) {
         // In song order, because a deletion changes what notes sound only after it.
         for (var line : song.getLines()) {
             if (deleteSamePitchGraceNotes(line)) {
-                report.record(RecordedChange.samePitchGraceNoteRemoved(line));
+                song.report(RecordedChange.samePitchGraceNoteRemoved(line));
             }
 
             removeSamePitchGlissandos(line);

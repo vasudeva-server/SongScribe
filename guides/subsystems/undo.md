@@ -12,14 +12,12 @@ Read `ModificationSession` first.
 - `ModificationRule`
 - `ModificationRules`
 - `MetronomeMarks`
+- `DeliveredEdit`
 - `SongDidChangeNotification`
 - `EditWasRefusedNotification`
 - `UndoStateDidChangeNotification`
 - `UndoController`
 - `MutationReplayer`
-- `Replay`
-- `ReplayTarget`
-- `FontTarget`
 - `OpNames`
 
 ## Rules
@@ -38,5 +36,3 @@ Read `ModificationSession` first.
   own line, because the set is closed and nothing registers a rule from outside the model.
 - Use `Song.whenAccepted` for a change to the selection, the preview element or the clipboard that
   belongs to an edit.
-- Never change both a document font and a speed in one edit, because the song does not hold the
-  document fonts and cannot reverse a `FontChange` in an edit that it refuses.

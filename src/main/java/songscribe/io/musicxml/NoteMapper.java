@@ -55,7 +55,7 @@ import songscribe.dom.FermataAttachment;
 import songscribe.dom.LineDraft;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.engraving.PitchOutOfRangeException;
@@ -484,7 +484,7 @@ final class NoteMapper {
         return droppedLyric;
     }
 
-    private static @Nullable Lyric mapLyric(org.audiveris.proxymusic.Lyric pmLyric, Song.Script script)
+    private static @Nullable Lyric mapLyric(org.audiveris.proxymusic.Lyric pmLyric, Script script)
         throws SAXException {
         var syllabicToken = "";
         var text = "";

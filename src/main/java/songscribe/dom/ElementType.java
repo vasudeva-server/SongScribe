@@ -370,7 +370,7 @@ public enum ElementType {
     }
 
     /**
-     * The right boundary of a first/second-ending bracket, not {@link #isValidSongTerminal()}.
+     * The right boundary of a first/second-ending bracket, not {@link #terminalType()}.
      * {@code REPEAT_RIGHT} is excluded because it plays the split role that closes the first
      * ending, so it cannot also be the bracket's right boundary.
      */
@@ -412,11 +412,18 @@ public enum ElementType {
     }
 
     /**
-     * A song ends either with a final barline or by repeating back. About the <b>song's</b> last
-     * slot, not {@link #isEndingTerminal()}.
+     * About the <b>song's</b> last slot, not {@link #isEndingTerminal()}.
+     *
+     * @return {@code null} when a song may not end with this type
      */
-    public boolean isValidSongTerminal() {
-        return this == FINAL_DOUBLE_BARLINE || this == REPEAT_RIGHT;
+    public @Nullable TerminalType terminalType() {
+        for (var terminalType : TerminalType.values()) {
+            if (terminalType.elementType() == this) {
+                return terminalType;
+            }
+        }
+
+        return null;
     }
 
     /**

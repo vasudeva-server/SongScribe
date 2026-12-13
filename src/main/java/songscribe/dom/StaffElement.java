@@ -60,7 +60,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     private @Nullable Line parentLine;
 
-    private final EnumMap<Song.Script, Lyric> lyrics = new EnumMap<>(Song.Script.class);
+    private final EnumMap<Script, Lyric> lyrics = new EnumMap<>(Script.class);
 
     private final KeyedMarks<AttachmentKind<?>, Attachment> attachments =
         new KeyedMarks<>(new LinkedHashMap<>(), Attachment::kind, Attachment::copy);
@@ -288,7 +288,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     /**
      * @return {@code null} when nothing is written on this element in that script
      */
-    public @Nullable Lyric getLyricForScript(Song.Script script) {
+    public @Nullable Lyric getLyricForScript(Script script) {
         return lyrics.get(script);
     }
 
@@ -298,7 +298,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * @return an unmodifiable copy in script order, which later writes to this element leave
      *     unchanged
      */
-    public Map<Song.Script, Lyric> getLyrics() {
+    public Map<Script, Lyric> getLyrics() {
         return Collections.unmodifiableMap(new EnumMap<>(lyrics));
     }
 
@@ -317,7 +317,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * @param script the script whose lyric is stored
      * @param lyric the lyric to hold for {@code script}
      */
-    public void putLyric(Song.Script script, Lyric lyric) {
+    public void putLyric(Script script, Lyric lyric) {
         lyrics.put(script, lyric);
     }
 
@@ -327,7 +327,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      *
      * @param script the script whose lyric is removed
      */
-    public void removeLyricForScript(Song.Script script) {
+    public void removeLyricForScript(Script script) {
         lyrics.remove(script);
     }
 

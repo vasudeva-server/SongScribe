@@ -23,7 +23,6 @@ import java.io.PrintWriter;
 import java.time.Clock;
 
 import songscribe.dom.Song;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.LineLayoutProvider;
 
 /**
@@ -36,9 +35,8 @@ public final class MusicXmlWriter {
 
     private MusicXmlWriter() {}
 
-    public static void writeSong(
-        Song song, DocumentFontsHolder fonts, LineLayoutProvider layoutProvider, PrintWriter pw) {
-        writeSong(song, fonts, layoutProvider, pw, Clock.systemDefaultZone());
+    public static void writeSong(Song song, LineLayoutProvider layoutProvider, PrintWriter pw) {
+        writeSong(song, layoutProvider, pw, Clock.systemDefaultZone());
     }
 
     /**
@@ -47,10 +45,9 @@ public final class MusicXmlWriter {
      */
     public static void writeSong(
         Song song,
-        DocumentFontsHolder fonts,
         LineLayoutProvider layoutProvider,
         PrintWriter pw,
         Clock clock) {
-        MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, fonts, layoutProvider, clock), pw);
+        MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, layoutProvider, clock), pw);
     }
 }

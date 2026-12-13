@@ -35,7 +35,6 @@ import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
@@ -111,7 +110,7 @@ class SamePitchRuleTest extends UnitTest {
                     .containsExactlyElementsOf(testCase.expectedHeadings());
             });
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batches.batches().getFirst());
+            batches.edits().getFirst().undo();
 
             assertThat(line.getElements()).hasSameSizeAs(original)
                 .zipSatisfy(original, (actual, expected) -> assertThat(actual).isSameAs(expected));
@@ -164,7 +163,7 @@ class SamePitchRuleTest extends UnitTest {
     }
 
     private static NoteElement syllableOn(String token, String syllable, SyllableEnd end) {
-        return withLyric((NoteElement) compactElement(token), Song.Script.LATIN, new Lyric.Syllable(text(syllable), end));
+        return withLyric((NoteElement) compactElement(token), Script.LATIN, new Lyric.Syllable(text(syllable), end));
     }
 
     /** Moves the note at {@code index} to the staff position of the note at {@code targetIndex}, as a pitch shift does. */

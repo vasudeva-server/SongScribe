@@ -24,8 +24,8 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 
+import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.io.musicxml.MusicXmlWriter;
 import songscribe.layout.LineLayoutProvider;
 
@@ -39,30 +39,26 @@ public final class SongFileWriter {
     /**
      * Does not close {@code pw} — the caller owns its lifecycle.
      */
-    public static boolean write(Song song, DocumentFontsHolder fonts, PrintWriter pw) {
-        return write(song, fonts, LineLayoutProvider.headless(song, fonts), pw);
+    public static boolean write(Song song, Script activeScript, PrintWriter pw) {
+        return write(song, LineLayoutProvider.headless(song, activeScript), pw);
     }
 
     /**
      * Does not close {@code pw} — the caller owns its lifecycle.
      */
-    public static boolean write(
-        Song song, DocumentFontsHolder fonts, LineLayoutProvider layoutProvider, PrintWriter pw) {
-        MusicXmlWriter.writeSong(song, fonts, layoutProvider, pw);
+    public static boolean write(Song song, LineLayoutProvider layoutProvider, PrintWriter pw) {
+        MusicXmlWriter.writeSong(song, layoutProvider, pw);
         pw.flush();
         return !pw.checkError();
     }
 
-    public static boolean write(Song song, DocumentFontsHolder fonts, File file) throws IOException {
-        return write(song, fonts, LineLayoutProvider.headless(song, fonts), file);
+    public static boolean write(Song song, Script activeScript, File file) throws IOException {
+        return write(song, LineLayoutProvider.headless(song, activeScript), file);
     }
 
-    public static boolean write(
-        Song song, DocumentFontsHolder fonts, LineLayoutProvider layoutProvider, File file)
-        throws IOException {
-
+    public static boolean write(Song song, LineLayoutProvider layoutProvider, File file) throws IOException {
         try (var pw = new PrintWriter(file, StandardCharsets.UTF_8)) {
-            return write(song, fonts, layoutProvider, pw);
+            return write(song, layoutProvider, pw);
         }
     }
 }

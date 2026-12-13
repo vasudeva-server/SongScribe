@@ -52,7 +52,6 @@ import songscribe.dom.TempoMap;
 import songscribe.dom.Tie;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineLayoutProvider;
 
@@ -81,13 +80,12 @@ final class ScorePartwiseBuilder {
      * {@code clock} supplies the date for the write-forward {@code <rights>} year and
      * {@code <encoding-date>}, so both are deterministic under test.
      */
-    static ScorePartwise build(
-            Song song, DocumentFontsHolder fonts, LineLayoutProvider layoutProvider, Clock clock) {
+    static ScorePartwise build(Song song, LineLayoutProvider layoutProvider, Clock clock) {
         var factory = new ObjectFactory();
 
         // Must be an IdentityHashMap; see BuildIndex.
         var index = new BuildIndex(new IdentityHashMap<>());
-        var context = new BuildContext(song, fonts, factory, layoutProvider, index, TempoMap.of(song));
+        var context = new BuildContext(song, factory, layoutProvider, index, TempoMap.of(song));
 
         var scorePartwise = factory.createScorePartwise();
         scorePartwise.setVersion(MusicXmlTags.VERSION_VALUE);

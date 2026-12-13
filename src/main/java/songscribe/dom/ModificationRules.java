@@ -35,9 +35,9 @@ final class ModificationRules {
         new TieRule(),
         new EndingSectionRule());
 
-    void apply(Song song, List<Mutation> batch, ChangeReport.Builder report) {
+    void apply(Song song, List<Mutation> batch) {
         for (var rule : rules) {
-            rule.apply(song, batch, report);
+            rule.apply(song, batch);
         }
     }
 }

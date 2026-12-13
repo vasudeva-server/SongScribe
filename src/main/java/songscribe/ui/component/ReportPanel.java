@@ -58,7 +58,6 @@ import songscribe.Strings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
 import songscribe.dom.ChangeReport;
-import songscribe.dom.Song;
 import songscribe.font.MusescoreIconFont;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
@@ -184,18 +183,18 @@ public final class ReportPanel extends JPanel {
     @Handler
     public void songDidChange(SongDidChangeNotification message) {
         changeReport = message.getReport();
-        showRows(message.getSong());
+        showRows();
     }
 
     @Handler
     public void activeScriptDidChange(ActiveScriptDidChangeNotification message) {
-        showRows(message.getSong());
+        showRows();
     }
 
     @Handler
     public void documentDidLoad(DocumentDidLoadNotification message) {
         changeReport = message.getReport();
-        showRows(message.getSong());
+        showRows();
 
         if (status.get() == ReportStatus.EMPTY) {
             mainFrame.hideMessagesPanel();
@@ -214,9 +213,10 @@ public final class ReportPanel extends JPanel {
         MessageCenter.post(new LintMarkSelectionDidChangeNotification(mark));
     }
 
-    private void showRows(Song song) {
+    private void showRows() {
+        var scoreView = mainFrame.getScoreView();
         var selected = list.getSelectedValue();
-        var rows = ReportRows.of(song, changeReport);
+        var rows = ReportRows.of(scoreView.getSong(), scoreView.getLintReport(), changeReport);
 
         model.clear();
         model.addAll(rows.rows());

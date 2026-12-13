@@ -26,6 +26,7 @@ import java.util.List;
 import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.RepeatSections;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 
 /**
@@ -54,7 +55,7 @@ final class BalancedRepeatsCheck implements LintCheck {
      *     {@code ElementType.closesRepeat()} or {@code ElementType.opensRepeatSection()} holds
      */
     @Override
-    public List<Violation> check(Song song) {
+    public List<Violation> check(Song song, Script activeScript) {
         var sections = RepeatSections.of(song);
         var violations = new ArrayList<Violation>();
         addViolations(violations, song, sections.unopenedClosers(), Strings.LINT_REASON_REPEAT_NOT_OPENED);

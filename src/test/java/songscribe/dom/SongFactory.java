@@ -52,6 +52,11 @@ public final class SongFactory {
     public static final Tempo DOTTED_BEAT_TEMPO =
         new Tempo(BeatUnit.CROTCHET_DOTTED, Tempo.DEFAULT.beatsPerMinute(), Tempo.DEFAULT.marking());
 
+    /** The line width of a song a test builds or loads without caring about it, in staff spaces. */
+    public static final double DEFAULT_TEST_LINE_WIDTH_SS = 90.0;
+
+    public static final Ss TEST_LINE_WIDTH = new Ss(DEFAULT_TEST_LINE_WIDTH_SS);
+
     private SongFactory() {}
 
     /**
@@ -79,7 +84,7 @@ public final class SongFactory {
      * A song of the lines {@code builders} populate, with the inherited-key chain settled across
      * all of them and every note's accidental state decided.
      *
-     * <p>The default initial line {@link Song#Song()} installs is replaced by the caller's lines.
+     * <p>The default initial line {@link Song#Song(Ss)} installs is replaced by the caller's lines.
      * Each builder's elements are added before its line is inserted into the song, so no builder
      * runs with its line as the song's last, and the terminal-slot auto-maintenance does not
      * reorder elements during construction.
@@ -98,7 +103,7 @@ public final class SongFactory {
      * @return the song, every note holding a {@link ChainedAccidental}
      */
     public static Song buildSong(LineBuilder... builders) {
-        var song = new Song();
+        var song = new Song(TEST_LINE_WIDTH);
 
         song.withoutMutationTracking(() -> {
             song.removeLine(0);
@@ -328,7 +333,7 @@ public final class SongFactory {
     private static SongLoad.LoadedSong<LoadBuild> loadSongWithMarks(
         Function<Song, PendingMarks> marksOf, LineBuilder... builders
     ) throws RefusedSongException {
-        return SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+        return SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(TEST_LINE_WIDTH, song -> {
             addLines(song, builders);
 
             return new LoadBuild(marksOf.apply(song));

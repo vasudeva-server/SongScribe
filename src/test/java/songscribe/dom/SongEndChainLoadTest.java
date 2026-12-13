@@ -125,7 +125,7 @@ class SongEndChainLoadTest extends UnitTest {
 
     @Test
     void testTheWordOfEachScriptEnds() throws RefusedSongException {
-        var note = withLyric(syllable("a", SyllableEnd.CONTINUES), Song.Script.BENGALI,
+        var note = withLyric(syllable("a", SyllableEnd.CONTINUES), Script.BENGALI,
             new Lyric.Syllable(text("b"), SyllableEnd.CONTINUES));
 
         var loaded = loadSong(line -> line.append(note));
@@ -134,7 +134,7 @@ class SongEndChainLoadTest extends UnitTest {
         assertThat(lyrics.values()).allSatisfy(lyric ->
             assertThat(lyric).isInstanceOfSatisfying(Lyric.Syllable.class, syllable ->
                 assertThat(syllable.end()).isEqualTo(SyllableEnd.WORD_END)));
-        assertThat(lyrics).hasSize(Song.Script.values().length);
+        assertThat(lyrics).hasSize(Script.values().length);
         assertThat(loaded.report().changes()).containsExactly(songEndEntry(FIRST_LINE));
     }
 

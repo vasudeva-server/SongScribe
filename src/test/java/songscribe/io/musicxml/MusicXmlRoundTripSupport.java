@@ -32,17 +32,13 @@ import org.xml.sax.InputSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.DocumentScale;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.Span;
-import songscribe.dom.Trill;
-import songscribe.dom.Tuplet;
-import songscribe.font.DocumentFonts;
-import songscribe.font.DocumentFontsHolder;
+import songscribe.dom.SongFactory;
 import songscribe.io.SongFileWriter;
 import songscribe.io.SongLoadResult;
 import songscribe.layout.LineLayoutProvider;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.UnitTest.FIXED_CLOCK;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
@@ -231,17 +227,13 @@ final class MusicXmlRoundTripSupport {
         return note(children.toArray(String[]::new));
     }
 
-    static String writeToString(Song song) throws Exception {
-        return writeToString(song, DocumentFonts.defaultFonts());
-    }
-
     // Goes through SongFileWriter rather than MusicXmlWriter directly: it is the save
     // path's entry point and the one place that decides to lay the song out headlessly
     // when the caller has no layout, which is exactly what a test wants.
-    static String writeToString(Song song, DocumentFontsHolder fonts) throws Exception {
+    static String writeToString(Song song) throws Exception {
         var sw = new StringWriter();
         var pw = new PrintWriter(sw);
-        SongFileWriter.write(song, fonts, pw);
+        SongFileWriter.write(song, Script.LATIN, pw);
         return sw.toString();
     }
 
@@ -250,15 +242,11 @@ final class MusicXmlRoundTripSupport {
     }
 
     static SongLoadResult.Success parseResult(String xml) throws Exception {
-        return MusicXmlReader.read(new InputSource(new StringReader(xml)));
+        return MusicXmlReader.read(new InputSource(new StringReader(xml)), SongFactory.TEST_LINE_WIDTH);
     }
 
     static Song roundTrip(Song song) throws Exception {
-        return roundTrip(song, DocumentFonts.defaultFonts()).song();
-    }
-
-    static SongLoadResult.Success roundTrip(Song song, DocumentFontsHolder fonts) throws Exception {
-        return parseResult(writeToString(song, fonts));
+        return parse(writeToString(song));
     }
 
     /**
@@ -269,9 +257,7 @@ final class MusicXmlRoundTripSupport {
      * serializer.
      */
     static ScorePartwise build(Song song) {
-        var fonts = DocumentFonts.defaultFonts();
-
-        return build(song, fonts, LineLayoutProvider.headless(song, fonts));
+        return build(song, LineLayoutProvider.headless(song, Script.LATIN));
     }
 
     /**
@@ -279,11 +265,7 @@ final class MusicXmlRoundTripSupport {
      * what layout the adjustment passes see (e.g. one reporting no geometry at all).
      */
     static ScorePartwise build(Song song, LineLayoutProvider layoutProvider) {
-        return build(song, DocumentFonts.defaultFonts(), layoutProvider);
-    }
-
-    private static ScorePartwise build(Song song, DocumentFontsHolder fonts, LineLayoutProvider layoutProvider) {
-        return ScorePartwiseBuilder.build(song, fonts, layoutProvider, FIXED_CLOCK);
+        return ScorePartwiseBuilder.build(song, layoutProvider, FIXED_CLOCK);
     }
 
     /** Serializes a built graph, for the cases whose subject is the emitted text. */

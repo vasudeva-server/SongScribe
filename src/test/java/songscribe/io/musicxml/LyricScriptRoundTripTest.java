@@ -28,10 +28,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
-import songscribe.dom.LineRange;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.LineRange;
 import songscribe.dom.Lyric;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -61,10 +61,10 @@ class LyricScriptRoundTripTest extends UnitTest {
     private static final int SECOND_LINE_INDEX = 1;
 
     /** A lyric number that names no script: scripts hold the numbers 1 through their count. */
-    private static final int UNKNOWN_LYRIC_NUMBER = Song.Script.values().length + 1;
+    private static final int UNKNOWN_LYRIC_NUMBER = Script.values().length + 1;
 
     /** One lyric number and the script it names. */
-    private record NumberedScript(int number, Song.Script script) {
+    private record NumberedScript(int number, Script script) {
 
         @Override
         public String toString() {
@@ -74,16 +74,16 @@ class LyricScriptRoundTripTest extends UnitTest {
 
     static Stream<NumberedScript> numberedScripts() {
         return Stream.of(
-            new NumberedScript(1, Song.Script.LATIN),
-            new NumberedScript(2, Song.Script.BENGALI)
+            new NumberedScript(1, Script.LATIN),
+            new NumberedScript(2, Script.BENGALI)
         );
     }
 
     @Test
     void testEveryScriptHasANumberedCase() {
-        var covered = numberedScripts().map(NumberedScript::script).toArray(Song.Script[]::new);
+        var covered = numberedScripts().map(NumberedScript::script).toArray(Script[]::new);
 
-        assertThat(covered).containsExactlyInAnyOrder(Song.Script.values());
+        assertThat(covered).containsExactlyInAnyOrder(Script.values());
     }
 
     @ParameterizedTest(name = "{0}")

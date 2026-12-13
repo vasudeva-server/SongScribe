@@ -182,7 +182,7 @@ public final class Actions {
         // class cannot register the handler before the constants it dereferences exist.
         new ResetHandler();
 
-        UndoController.initialize(mainFrame::getScoreView);
+        UndoController.initialize();
 
         SELECT_MODE_ACTION = register(ModeAction.createSelectModeAction(mainFrame));
         EDIT_MODE_ACTION = register(ModeAction.createEditModeAction(mainFrame));
