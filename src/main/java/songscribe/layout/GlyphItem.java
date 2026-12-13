@@ -27,4 +27,10 @@ import songscribe.smufl.SMuFLGlyph;
  * already holds.
  */
 public record GlyphItem(SMuFLGlyph glyph, double xSs, double baselineOffsetSs)
-    implements TypesetItem {}
+    implements TypesetItem {
+
+    @Override
+    public GlyphItem translateYSs(double dySs) {
+        return new GlyphItem(glyph, xSs, baselineOffsetSs + dySs);
+    }
+}

@@ -29,4 +29,10 @@ import java.awt.Font;
  *                   staff-space transform sets it verbatim rather than deriving it on every paint
  */
 public record TextItem(String text, Font scaledFont, double xSs, double baselineOffsetSs)
-    implements TypesetItem {}
+    implements TypesetItem {
+
+    @Override
+    public TextItem translateYSs(double dySs) {
+        return new TextItem(text, scaledFont, xSs, baselineOffsetSs + dySs);
+    }
+}
