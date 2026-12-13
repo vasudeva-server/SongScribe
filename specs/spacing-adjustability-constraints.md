@@ -43,7 +43,7 @@ Occupy a horizontal time-slice → live in an `ElementColumn` → **X is spring 
 | `StructuralElement` — `BREATH_MARK` | yes | spring | neighbor columns | adjacent struts | independent; Shift/Alt propagate |
 | `Clef` | no  | none | line start (header) | header layout | —   |
 | `KeySignature` | no  | none | after clef (header) | header layout | —   |
-| `Attribution` (block) | with-parent | none | staff right edge | —   | —   |
+| Attribution block | with-parent | none | staff right edge | —   | —   |
 
 * * *
 ## Single-anchor attachments

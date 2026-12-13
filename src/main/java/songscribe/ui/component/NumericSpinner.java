@@ -56,7 +56,7 @@ public class NumericSpinner extends JSpinner {
         var range = new NumericRange(bounds, NumericRange.Blank.REJECTED);
         var textField = ((DefaultEditor) getEditor()).getTextField();
         textField.setFormatterFactory(new DefaultFormatterFactory(new RangeFormatter(range)));
-        acceptOnEnter(textField, NumericRangeVerifier.install(textField, range));
+        acceptOnEnter(textField, NumericRangeVerifier.install(textField, () -> range));
     }
 
     // JFormattedTextField binds Enter to a commit that is enabled while the text is edited and

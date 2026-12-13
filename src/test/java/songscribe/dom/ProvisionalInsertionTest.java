@@ -33,7 +33,6 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.LyricNotes.withLyric;
@@ -66,7 +65,7 @@ class ProvisionalInsertionTest extends UnitTest {
             @Override
             void end(Song song, ProvisionalInsertion insertion, BatchRecorder recorder) {
                 song.withModification(insertion::commit);
-                MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+                recorder.edits().getFirst().undo();
             }
         };
 
@@ -141,12 +140,12 @@ class ProvisionalInsertionTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Exit.class)
     void testTheExitOfAProvisionalInsertionLeavesTheSongAsBeforeTheInsertion(Exit exit) {
-        var melismaStart = withLyric((NoteElement) compactElement("3f"), Song.Script.LATIN,
+        var melismaStart = withLyric((NoteElement) compactElement("3f"), Script.LATIN,
             new Lyric.Syllable(text("hal"), SyllableEnd.MELISMA));
         melismaStart.setSlide(Slide.GLISSANDO);
-        var melismaCarrier = withLyric((NoteElement) compactElement("4"), Song.Script.LATIN,
+        var melismaCarrier = withLyric((NoteElement) compactElement("4"), Script.LATIN,
             new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA));
-        var melismaStop = withLyric((NoteElement) compactElement("3"), Song.Script.LATIN,
+        var melismaStop = withLyric((NoteElement) compactElement("3"), Script.LATIN,
             new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
         var original = List.<StaffElement>of(melismaStart, melismaCarrier, melismaStop);
         var song = songOfLines(original);

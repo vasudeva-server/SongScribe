@@ -29,6 +29,7 @@ import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.lint.LintFinding;
+import songscribe.lint.LintReport;
 import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
 
@@ -48,27 +49,27 @@ public final class ReportRows {
     }
 
     /**
-     * @param song the song whose lint report, as it stands, gives the lint rows
+     * @param lintReport the current lint report of {@code song}
      * @param changes the report of the most recent edit, undo, redo or load of {@code song}
      * @return a {@link ChangeRow} for each change in {@code changes} and a {@link LintRow} for each
-     *         finding in the lint report of {@code song}
+     *         finding in {@code lintReport}
      * @invariant every change row comes before every lint row
      * @invariant the change rows of changes with no place come first, and the others follow in
      *            ascending order of their first line
      * @invariant change rows that this order does not separate keep the order of {@code changes}
-     * @invariant the lint rows keep the order of the lint report
+     * @invariant the lint rows keep the order of {@code lintReport}
      * @invariant the location of a change row is {@code null} for a change with no place, else it
      *            names the change's lines, counted from 1
      * @invariant the location of a lint row names the line and the element of its finding's mark,
      *            counted from 1, and the row holds that mark
      */
-    public static ReportRows of(Song song, ChangeReport changes) {
+    public static ReportRows of(Song song, LintReport lintReport, ChangeReport changes) {
         var rows = new ArrayList<ReportRow>();
 
         // Stream.sorted is stable on an ordered stream.
         changes.changes().stream().sorted(CHANGE_ORDER).map(ReportRows::changeRow).forEach(rows::add);
 
-        for (var finding : song.getLinter().getReport().findings()) {
+        for (var finding : lintReport.findings()) {
             rows.add(lintRow(song, finding));
         }
 

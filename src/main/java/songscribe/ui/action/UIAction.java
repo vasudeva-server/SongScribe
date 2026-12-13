@@ -665,7 +665,7 @@ public class UIAction extends AbstractAction implements Disposable {
     }
 
     private boolean hasPlaybackBlockingFinding() {
-        return getSong().getLinter().getReport().hasFlag(LintRule.Flag.BLOCKS_PLAYBACK);
+        return getScoreView().getLintReport().hasFlag(LintRule.Flag.BLOCKS_PLAYBACK);
     }
 
     protected boolean enableFromMidiState() {

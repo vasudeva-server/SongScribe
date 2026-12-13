@@ -42,8 +42,7 @@ public final class AttributionRenderer {
     }
 
     public void render(LineInvariants invariants, Graphics2D g2) {
-        var typeset = invariants.getLayoutResult().decorationLayouts()
-            .getTypeset(invariants.getSong().getAttributionElement());
+        var typeset = invariants.getLayoutResult().decorationLayouts().attribution();
 
         // No layout means the block was never stacked: any line but the first.
         if (typeset == null) {

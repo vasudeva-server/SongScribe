@@ -25,14 +25,15 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeReport;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReport;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementFactory;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.action.MockEnvHelper;
+import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,11 +47,14 @@ class ReportPanelStatusTest extends UnitTest {
 
     @Test
     void testAnUndoAfterChangesReturnsTheStatusToEmpty() {
-        var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
-        panel.songDidChange(edit(cleanSong(), ONE_CHANGE));
-
+        // Made before the panel, which would also hear the edits that they are made from.
+        var edit = edit(cleanSong(), ONE_CHANGE);
         // An undo carries an empty report.
-        panel.songDidChange(edit(cleanSong(), ChangeReport.EMPTY));
+        var undo = edit(cleanSong(), ChangeReport.EMPTY);
+
+        var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
+        panel.songDidChange(edit);
+        panel.songDidChange(undo);
 
         assertThat(panel.status().get()).isEqualTo(ReportStatus.EMPTY);
     }
@@ -64,9 +68,14 @@ class ReportPanelStatusTest extends UnitTest {
     }
 
     /**
-     * The notification lints the song, so the panel reads a current lint report.
+     * The notification carries a real edit, because only a song delivers one, and {@code report} in
+     * place of that edit's own.
      */
     private static SongDidChangeNotification edit(Song song, ChangeReport report) {
-        return new SongDidChangeNotification(List.of(), song, report, null);
+        try (var undo = new SongUndo()) {
+            song.withModification(() -> song.setRowHeightAdjustmentSs(1));
+
+            return new SongDidChangeNotification(undo.changes().getFirst().getEdit(), song, report, null);
+        }
     }
 }

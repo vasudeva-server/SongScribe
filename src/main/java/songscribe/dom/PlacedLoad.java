@@ -112,8 +112,8 @@ record PlacedLoad(Song song) {
         }
     }
 
-    private static List<Map<Song.Script, Lyric>> lyricsOf(Line line) {
-        var lyrics = new ArrayList<Map<Song.Script, Lyric>>();
+    private static List<Map<Script, Lyric>> lyricsOf(Line line) {
+        var lyrics = new ArrayList<Map<Script, Lyric>>();
 
         for (var index = 0; index < line.elementCount(); index++) {
             lyrics.add(line.getElement(index).getLyrics());

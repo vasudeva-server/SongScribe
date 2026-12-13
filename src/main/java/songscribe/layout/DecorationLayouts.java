@@ -52,12 +52,14 @@ public final class DecorationLayouts {
     private final Map<LineElement, Typeset<?>> typesets;
     private final Map<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>> layoutsByExactType;
     private final @Nullable Typeset<?> songTempoMark;
+    private final @Nullable Typeset<TextBlock> attribution;
 
     private DecorationLayouts(Builder builder) {
         tuplets = Map.copyOf(builder.tuplets);
         endings = Map.copyOf(builder.endings);
         typesets = Map.copyOf(builder.typesets);
         songTempoMark = builder.songTempoMark;
+        attribution = builder.attribution;
         layouts = Map.copyOf(builder.allLayouts());
 
         var byExactType = new HashMap<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>>();
@@ -115,12 +117,9 @@ public final class DecorationLayouts {
         return songTempoMark;
     }
 
-    /**
-     * @return {@code null} when {@code element} was not stacked on this line — the attribution on
-     *     any line but the first
-     */
-    public @Nullable Typeset<?> getTypeset(LineElement element) {
-        return typesets.get(element);
+    /** {@code null} on every line but the first. */
+    public @Nullable Typeset<TextBlock> attribution() {
+        return attribution;
     }
 
     /**
@@ -161,6 +160,7 @@ public final class DecorationLayouts {
         private final Map<Tuplet, Sloped> tuplets = new HashMap<>();
         private final Map<Ending, Volta> endings = new HashMap<>();
         private @Nullable Typeset<?> songTempoMark = null;
+        private @Nullable Typeset<TextBlock> attribution = null;
 
         public void putPlain(LineElement element, Plain layout) {
             plains.put(element, layout);
@@ -170,9 +170,18 @@ public final class DecorationLayouts {
             typesets.put(element, layout);
         }
 
-        /** The slot is outside the table {@link #applyUserOffsets} shifts. */
+        /** {@link #applyUserOffsets} does not shift the mark, which has no user offset. */
         public void putSongTempoMark(Typeset<?> layout) {
             songTempoMark = layout;
+        }
+
+        public void putAttribution(Typeset<TextBlock> layout) {
+            attribution = layout;
+        }
+
+        /** Null if not yet recorded. */
+        public @Nullable Typeset<TextBlock> attribution() {
+            return attribution;
         }
 
         public void putTuplet(Tuplet tuplet, Sloped layout) {
@@ -196,21 +205,19 @@ public final class DecorationLayouts {
             return null;
         }
 
-        public DecorationLayout requireDecorationLayout(LineElement element) {
-            var decorationLayout = getDecorationLayout(element);
-
-            if (decorationLayout == null) {
-                throw new IllegalStateException("no decoration layout recorded for " + element);
-            }
-
-            return decorationLayout;
-        }
-
-        public void applyUserOffsets() {
+        /**
+         * @param attributionYOffsetSs the song's offset of its attribution block, which no
+         *                             element carries
+         */
+        public void applyUserOffsets(double attributionYOffsetSs) {
             shiftByUserOffsets(plains, Plain::shiftedBy);
             shiftByUserOffsets(typesets, Typeset::shiftedBy);
             shiftByUserOffsets(tuplets, Sloped::shiftedBy);
             shiftByUserOffsets(endings, Volta::shiftedBy);
+
+            if (attribution != null) {
+                attribution = attribution.shiftedBy(0, attributionYOffsetSs);
+            }
         }
 
         @FunctionalInterface

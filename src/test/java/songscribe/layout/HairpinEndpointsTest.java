@@ -42,6 +42,7 @@ import songscribe.layout.HairpinEndpoints.Endpoints;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.songOfQuavers;
+import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.hairpinOver;
 
 /**
@@ -119,22 +120,18 @@ class HairpinEndpointsTest extends UnitTest {
         attachDynamic(present, Neighbor.DYNAMIC_ON_END, line.getElement(FixtureLine.END_INDEX));
         attachDynamic(present, Neighbor.DYNAMIC_AFTER_END, line.getElement(FixtureLine.AFTER_END_INDEX));
 
-        var wedge = song.withoutMutationTrackingResult(() -> {
-            if (present.contains(Neighbor.HAIRPIN_ENDING_ON_ANCHOR)) {
-                hairpinOver(line, Hairpin.Kind.DIMINUENDO, new ElementRange(FixtureLine.MEETING_BEFORE_INDEX, FixtureLine.ANCHOR_INDEX))
-                    .addTo();
-            }
+        if (present.contains(Neighbor.HAIRPIN_ENDING_ON_ANCHOR)) {
+            var endingOnAnchor = new ElementRange(FixtureLine.MEETING_BEFORE_INDEX, FixtureLine.ANCHOR_INDEX);
+            addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.DIMINUENDO, endingOnAnchor));
+        }
 
-            if (present.contains(Neighbor.HAIRPIN_ANCHORED_ON_END)) {
-                hairpinOver(line, Hairpin.Kind.DIMINUENDO, new ElementRange(FixtureLine.END_INDEX, FixtureLine.MEETING_AFTER_INDEX))
-                    .addTo();
-            }
+        if (present.contains(Neighbor.HAIRPIN_ANCHORED_ON_END)) {
+            var anchoredOnEnd = new ElementRange(FixtureLine.END_INDEX, FixtureLine.MEETING_AFTER_INDEX);
+            addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.DIMINUENDO, anchoredOnEnd));
+        }
 
-            var built = hairpinOver(line, Hairpin.Kind.CRESCENDO, new ElementRange(FixtureLine.ANCHOR_INDEX, FixtureLine.END_INDEX));
-            built.addTo();
-
-            return built;
-        });
+        var wedgeRange = new ElementRange(FixtureLine.ANCHOR_INDEX, FixtureLine.END_INDEX);
+        var wedge = addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, wedgeRange));
 
         var columns = new ArrayList<ElementColumn>();
 

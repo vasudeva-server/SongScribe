@@ -43,7 +43,7 @@ import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.Song;
-import songscribe.dom.SongMockChanges;
+import songscribe.dom.SongMockStubs;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -81,12 +81,18 @@ public abstract class UnitTest {
     private static volatile boolean bannerShown = false;
     private static volatile boolean flatLafInstalled = false;
 
-    // Not UI setup: a unit test that reaches an alert would otherwise block on a modal dialog
+    // A unit test that reaches an alert would otherwise block on a modal dialog
     // nobody can dismiss, which is a hung suite rather than a failing test. Do not move this into
     // @BeforeAll: a subclass's static initializer runs before @BeforeAll, but after this block.
     static {
         OptionDialogs.setSuppressDialogs(true);
         RuntimeErrorTestHelper.install();
+
+        // The graphics environment caches the face it resolves a name to, so once any song has
+        // resolved its document fonts the answer is fixed for the process. Registering the
+        // shipped faces after that point changes nothing, and every font written to a document is
+        // the platform's substitute. A field initializer of a subclass can build a song.
+        SourceSans3Font.install();
     }
 
     @BeforeAll
@@ -96,12 +102,6 @@ public abstract class UnitTest {
         // properties it reads have to be registered for every class, not only the classes
         // that build a control themselves.
         installFlatLafDefaults();
-
-        // Likewise global, and likewise unavoidable here: the graphics environment caches the
-        // face it resolves a name to, so once any test has asked for a document font the
-        // answer is fixed for the process. Registering the shipped faces after that point
-        // changes nothing, and every font written to a document is the platform's substitute.
-        SourceSans3Font.install();
 
         if (!bannerShown) {
             bannerShown = true;
@@ -168,8 +168,8 @@ public abstract class UnitTest {
     /**
      * Creates a minimal Song mock that does not enforce the edit invariants, with both
      * {@code withModification} overloads (plain and labeled), {@code edit}, {@code editForResult},
-     * both {@code withoutMutationTracking} forms and {@code applyChange} delegating directly to the
-     * caller's code. {@code edit} and {@code editForResult} accept every edit. Shared by
+     * {@code withoutMutationTracking} and {@code applyChange} delegating directly to the caller's
+     * code. {@code edit} and {@code editForResult} accept every edit. Shared by
      * {@link #detachedLine()} and
      * {@link songscribe.ui.selection.ReflectionTestHelper}.
      *
@@ -188,9 +188,6 @@ public abstract class UnitTest {
         var songMock = mock(Song.class);
         when(songMock.getDefaultRestLengthSs()).thenReturn(Song.DEFAULT_REST_LENGTH_SS);
         when(songMock.getLineWidthSs()).thenReturn(new Ss(UNCONSTRAINED_LINE_WIDTH_SS));
-        // An unstubbed mock reports script 0, which no lyric ever carries, so every lyric on
-        // every fixture element would read as absent to layout and to the editor.
-        when(songMock.getActiveScript()).thenReturn(Song.Script.LATIN);
         when(songMock.keyInheritance()).thenReturn(mock(KeyInheritance.class));
         // The edit invariants hold across a song's line list, which a mock does not have.
         when(songMock.enforcesEditInvariants()).thenReturn(false);
@@ -206,9 +203,8 @@ public abstract class UnitTest {
             .when(songMock).editForResult(any(), any());
         doAnswer(answerVoid(Runnable::run))
             .when(songMock).withoutMutationTracking(any(Runnable.class));
-        doAnswer(invocation -> invocation.<Supplier<?>>getArgument(0).get())
-            .when(songMock).withoutMutationTrackingResult(any());
-        SongMockChanges.runEveryChange(songMock);
+        SongMockStubs.runEveryChange(songMock);
+        SongMockStubs.installTerminal(songMock);
         return songMock;
     }
 

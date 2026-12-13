@@ -214,7 +214,7 @@ abstract class MessagesPanelE2ETest extends LyricEditorE2ETest {
     }
 
     protected List<LintFinding> findings() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLinter().getReport().findings()));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> scoreView().getLintReport().findings()));
     }
 
     /** The number of change rows, which come before the lint rows. */

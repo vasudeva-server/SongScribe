@@ -97,7 +97,7 @@ class LyricChainTest extends UnitTest {
     void testTheOpenerOfASpanOnAnEarlierLineCoversTheNotesItReaches(CoveringCase testCase) {
         var song = songOfLines(testCase.lines());
         var covered = testCase.covered();
-        var span = song.getLine(covered.lineIndex()).lyricChain(Song.Script.LATIN).coveringLyricSpan(covered.in(song));
+        var span = song.getLine(covered.lineIndex()).lyricChain(Script.LATIN).coveringLyricSpan(covered.in(song));
         var expected = testCase.expectedOpener();
 
         assertThat(span == null ? null : span.opener()).isEqualTo(expected == null ? null : expected.in(song));
@@ -301,7 +301,7 @@ class LyricChainTest extends UnitTest {
     @MethodSource("commitCases")
     void testACommittedEditRepairsTheWordsAndMelismasAroundIt(CommitCase testCase) {
         var song = songOfLines(testCase.lines());
-        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Song.Script.LATIN);
+        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Script.LATIN);
         var returned = new AtomicReference<@Nullable LyricPosition<Line>>();
 
         song.withModification(() -> returned.set(chain.commit(testCase.at().elementIndex(), testCase.edit())));
@@ -367,7 +367,7 @@ class LyricChainTest extends UnitTest {
     void testARefusedEditWritesNothing(RefusalCase testCase) {
         var song = songOfLines(testCase.lines());
         var before = notation(song);
-        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Song.Script.LATIN);
+        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Script.LATIN);
         var returned = new AtomicReference<@Nullable LyricPosition<Line>>(testCase.at().in(song));
 
         song.withModification(() -> returned.set(chain.commit(testCase.at().elementIndex(), testCase.edit())));
@@ -429,7 +429,7 @@ class LyricChainTest extends UnitTest {
     @MethodSource("noChangeCases")
     void testAnEditThatLeavesTheLyricAsItWasRecordsNoChange(NoChangeCase testCase) {
         var song = songOfLines(testCase.lines());
-        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Song.Script.LATIN);
+        var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Script.LATIN);
         var index = testCase.at().elementIndex();
         var recorder = new BatchReplay.BatchRecorder();
 

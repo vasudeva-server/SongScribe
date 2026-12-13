@@ -21,8 +21,7 @@ package songscribe.dom;
 
 /**
  * A {@link LineElement} that is part of one line's content: a staff element, something hung on
- * one, or a span between two. The other line elements are song-level marks, drawn on a line but
- * owned by the song.
+ * one, or a span between two.
  * <p>
  * Sealed so that a switch over it is exhaustive.
  */

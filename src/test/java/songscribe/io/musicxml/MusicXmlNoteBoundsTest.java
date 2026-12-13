@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.FileExtensions;
 import songscribe.UnitTest;
+import songscribe.dom.SongFactory;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
 
@@ -73,7 +74,7 @@ class MusicXmlNoteBoundsTest extends UnitTest {
         Files.writeString(
             file, scoreWithMeasureBody(testCase.noteBody()), StandardCharsets.UTF_8);
 
-        var result = SongFileLoader.load(file.toFile());
+        var result = SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
 
         assertThat(result).isInstanceOfSatisfying(SongLoadResult.InvalidFileFormat.class,
             invalidFileFormat -> assertThat(invalidFileFormat.detail())

@@ -29,7 +29,7 @@ import songscribe.dom.Beam;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.EngravingConstants;
 import songscribe.error.RuntimeError;
@@ -123,7 +123,7 @@ class LineRenderer {
         // The edited element and script are only meaningful as a pair, so derive both from one
         // check rather than letting two conditions drift apart.
         StaffElement editedElement = null;
-        Song.Script editedScript = null;
+        Script editedScript = null;
 
         if (activeEditor != null) {
             editedElement = activeEditor.getActiveElement();
@@ -140,7 +140,7 @@ class LineRenderer {
             .setActivelyEditedScript(editedScript)
             .setSelectionProvider(lc.getScoreView())
             .setPlaying(lc.getPlaying())
-            .setLintReport(song.getLinter().getReport())
+            .setLintReport(score.getLintReport())
             .build();
     }
 

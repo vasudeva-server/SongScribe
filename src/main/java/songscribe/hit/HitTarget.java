@@ -24,7 +24,7 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
@@ -65,7 +65,7 @@ public sealed interface HitTarget {
         }
     }
 
-    record Lyric(StaffElement element, Song.Script script) implements Selectable {
+    record Lyric(StaffElement element, Script script) implements Selectable {
 
         @Override
         public HitPriority priority() {

@@ -28,7 +28,7 @@ import org.audiveris.proxymusic.StartStopContinue;
 import org.audiveris.proxymusic.Syllabic;
 
 import songscribe.dom.Lyric;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllabicSequence;
 import songscribe.error.RuntimeError;
@@ -53,7 +53,7 @@ final class LyricBuilder {
         BuildContext context,
         StaffElement element,
         Note pmNote,
-        Map<Song.Script, songscribe.dom.Syllabic> syllabics
+        Map<Script, songscribe.dom.Syllabic> syllabics
     ) {
         var lyrics = element.getLyrics();
 

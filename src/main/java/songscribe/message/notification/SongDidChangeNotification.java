@@ -25,6 +25,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ChangeReport;
+import songscribe.dom.DeliveredEdit;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.message.mutation.LineScopedMutation;
@@ -34,14 +35,13 @@ import songscribe.message.mutation.Mutation;
  * Posted when one or more mutations have been applied to the song.
  *
  * <p>The mutation list is never empty, so a subscriber may read the first mutation without
- * guarding, and it holds every state change the bracket made, so {@code UndoController} can
- * replay it as a unit.
+ * guarding, and it holds every state change the bracket made.
  *
  * <p>EDT only: the cached {@link #getLine()} result is not synchronized.
  */
 public class SongDidChangeNotification extends LintingNotification {
 
-    private final List<Mutation> mutations;
+    private final DeliveredEdit edit;
     private final ChangeReport report;
 
     @Nullable
@@ -53,21 +53,22 @@ public class SongDidChangeNotification extends LintingNotification {
     private Line cachedLine;
 
     /**
-     * Takes ownership of an already-immutable mutation list; the caller must not retain or
-     * mutate it afterwards.
-     *
-     * @param opName {@code null} lets {@code UndoController} derive a type-based fallback label
+     * @param opName the label that the caller of the bracket gave, or {@code null} when it gave none
      */
-    public SongDidChangeNotification(List<Mutation> mutations, Song song, ChangeReport report,
+    public SongDidChangeNotification(DeliveredEdit edit, Song song, ChangeReport report,
                                      @Nullable String opName) {
         super(song);
-        this.mutations = mutations;
+        this.edit = edit;
         this.report = report;
         this.opName = opName;
     }
 
+    public DeliveredEdit getEdit() {
+        return edit;
+    }
+
     public List<Mutation> getMutations() {
-        return mutations;
+        return edit.mutations();
     }
 
     /**
@@ -77,7 +78,7 @@ public class SongDidChangeNotification extends LintingNotification {
         return report;
     }
 
-    /** @return the declared op-name, or {@code null} when the edit declared none (the type-based label applies) */
+    /** @return the label that the caller of the bracket gave, or {@code null} when it gave none */
     @Nullable
     public String getOpName() {
         return opName;
@@ -95,7 +96,7 @@ public class SongDidChangeNotification extends LintingNotification {
 
         Line result = null;
 
-        for (var mutation : mutations) {
+        for (var mutation : getMutations()) {
             if (mutation instanceof LineScopedMutation lineMutation) {
                 var line = lineMutation.getLine();
 
@@ -114,7 +115,7 @@ public class SongDidChangeNotification extends LintingNotification {
     }
 
     public boolean touchesLine(Line line) {
-        for (var mutation : mutations) {
+        for (var mutation : getMutations()) {
             if (mutation instanceof LineScopedMutation lineMutation && lineMutation.getLine() == line) {
                 return true;
             }
@@ -124,7 +125,7 @@ public class SongDidChangeNotification extends LintingNotification {
     }
 
     public boolean hasMutationOf(Class<? extends Mutation> type) {
-        for (var mutation : mutations) {
+        for (var mutation : getMutations()) {
             if (type.isInstance(mutation)) {
                 return true;
             }
@@ -135,6 +136,6 @@ public class SongDidChangeNotification extends LintingNotification {
 
     @Override
     public String toString() {
-        return super.toString() + "(mutations=" + mutations + ')';
+        return super.toString() + "(mutations=" + getMutations() + ')';
     }
 }

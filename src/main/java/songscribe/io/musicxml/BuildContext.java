@@ -23,7 +23,6 @@ import org.audiveris.proxymusic.ObjectFactory;
 
 import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.LineLayoutProvider;
 
 /**
@@ -31,7 +30,6 @@ import songscribe.layout.LineLayoutProvider;
  */
 record BuildContext(
     Song song,
-    DocumentFontsHolder fonts,
     ObjectFactory factory,
     LineLayoutProvider layoutProvider,
     BuildIndex index,

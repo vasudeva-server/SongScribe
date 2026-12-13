@@ -33,6 +33,8 @@ import org.junit.jupiter.api.Test;
 import songscribe.Fixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
+import songscribe.dom.Script;
+import songscribe.lint.Linter;
 import songscribe.report.ReportRows;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
@@ -87,9 +89,9 @@ class MessagesPanelMarksTest extends MessagesPanelE2ETest {
         var loadedStatus = GuiActionRunner.execute(() -> {
             var loaded = Fixtures.load(FIXTURE_WITH_FINDINGS);
             var song = loaded.song();
-            song.getLinter().lint();
+            var lintReport = new Linter(song, Script.LATIN).getReport(Script.LATIN);
 
-            return ReportStatus.of(ReportRows.of(song, loaded.report()));
+            return ReportStatus.of(ReportRows.of(song, lintReport, loaded.report()));
         });
         assertThat(loadedStatus).as("the fixture's load gives findings").isNotEqualTo(ReportStatus.EMPTY);
 

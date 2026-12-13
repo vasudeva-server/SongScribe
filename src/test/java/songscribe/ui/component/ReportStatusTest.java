@@ -31,7 +31,9 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.ReportedChange;
+import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
+import songscribe.lint.Linter;
 import songscribe.report.ReportRows;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,12 +67,10 @@ class ReportStatusTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("statusCases")
     void testStatusNamesTheMostUrgentKindOfRow(StatusCase testCase) {
-        // Built here, not in a static field: a Song subscribes to the class's message bus,
-        // which UnitTest installs in @BeforeAll, after the class initializer has run.
         var song = SongFactory.buildSong(testCase.line());
-        song.getLinter().lint();
+        var lintReport = new Linter(song, Script.LATIN).getReport(Script.LATIN);
 
-        assertThat(ReportStatus.of(ReportRows.of(song, testCase.changes()))).isEqualTo(testCase.expected());
+        assertThat(ReportStatus.of(ReportRows.of(song, lintReport, testCase.changes()))).isEqualTo(testCase.expected());
     }
 
     static Stream<StatusCase> statusCases() {

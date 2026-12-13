@@ -39,7 +39,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.SongFactory.compactElement;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
@@ -140,7 +139,7 @@ class MetronomeMarksTest extends UnitTest {
 
             assertThat(recorder.batches()).hasSize(1);
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+            recorder.edits().getFirst().undo();
 
             assertThat(shapeOf(song)).isEqualTo(before);
         } finally {

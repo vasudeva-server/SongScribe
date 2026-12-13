@@ -14,7 +14,7 @@ Move horizontal layout authority from line width to margins. Add a per-document 
 
 * * *
 ## Current State (after #184 lands)
-- `Song.lineWidthSs` is the canonical horizontal layout value, mutation-tracked via `LayoutField.LINE_WIDTH_SS`, applied through `ScoreView.updatePageLayout(int)`. **There is no UI that writes it.** `SongSettingsDialog`'s Music tab carries only a tempo section; the Line Width section this spec used to describe there is already gone (`ui-dialog-interface.md` Phase 4). This spec is now the *only* route to `Song.lineWidthSs`, not a replacement for an existing one.
+- `Song.lineWidthSs` is the canonical horizontal layout value. A song receives it as the constructor parameter `Song(Ss lineWidth)`, and a load receives it on the same route (`SongFileLoader.load`, the reader, `SongLoad.run`, `Song.newInLoad`), which a file that states a width replaces; `Song.setLineWidthSs` is a load-time write that records nothing, and `ScoreView.relayoutPage` lays the page out. **There is no UI that writes it.** `SongSettingsDialog`'s Music tab carries only a tempo section; the Line Width section this spec used to describe there is already gone (`ui-dialog-interface.md` Phase 4). This spec is now the *only* route to `Song.lineWidthSs`, not a replacement for an existing one.
 
 - `ScoreView.openFile` rejects files whose stored line width exceeds `PageModel.MAX_LINE_WIDTH_INCHES = 7.77` (`SongLoadResult.LineWidthTooLarge`), validated against `PageModel.MIN_LINE_WIDTH_INCHES = 5.0`.
 
@@ -55,7 +55,7 @@ lineWidthInches = paperWidthInches − leftMarginInches − rightMarginInches
 lineWidthSs     = pxToSs(inchesToPx(lineWidthInches))
 ```
 
-- `Song.getLineWidthSs()` / `getLineWidthPx()` remain (dozens of rendering and layout consumers) but compute from page setup. `Song.setLineWidthSs` and `Song.applyLineWidthSs` are removed; `ScoreView.updatePageLayout(int lineWidthDocPx)` loses its model-write role — page layout refresh is driven by mutations (§6).
+- `Song.getLineWidthSs()` / `getLineWidthPx()` remain (dozens of rendering and layout consumers) but compute from page setup. `Song.setLineWidthSs` is removed, and the constructor parameter `Song(Ss lineWidth)` and the width of the load route become the page setup of a new document: the song receives its page setup as a constructor parameter, and a load receives the default page setup on the same route. Page layout refresh is driven by mutations (§6).
 
 - **Validation** (enforced in the Page Setup dialog, §4):
 
@@ -63,13 +63,11 @@ lineWidthSs     = pxToSs(inchesToPx(lineWidthInches))
   - derived line width ≥ `MIN_LINE_WIDTH_INCHES = 5.0`
   - `MAX_LINE_WIDTH_INCHES` is deleted — the maximum is now implied by paper width minus the margin floors.
 
-**Removing `LayoutField.LINE_WIDTH_SS` has three call sites beyond `Song` itself.** All three must be handled or the build breaks:
+**`LayoutField.LINE_WIDTH_SS`, its `MutationReplayer` case and `ScoreView.updatePageLayout` are already removed.** Two sites remain:
 
 | Site | Action |
 |---|---|
-| `undo/MutationReplayer.java:201` — `case LINE_WIDTH_SS -> song.setLineWidthSs(...)` in `applyLayoutField` | remove the case; add cases for the seven new fields (§6) |
 | `message/notification/LayoutDidChangeNotification` — carries `lineWidthSs` | drop that payload field |
-| `dom/Song.java:1557-1568` — `@Handler layoutDidChange` calls `setLineWidthSs(update.getLineWidthSs())` at line 1565 | remove that branch |
 | `io/musicxml/HeaderMapper.java` (`mapDefaults`) | replaced by the new read path (§5) |
 
 ### 3. PageModel rework
@@ -140,7 +138,7 @@ Follow `StandardDialog`'s lifecycle contract: OK runs `verifyFocusedField()` →
 
 ### 6. Undo / mutations
 
-New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Double.class)`, `BOTTOM_MARGIN_INCHES(Double.class)`, `LEFT_MARGIN_INCHES(Double.class)`, `RIGHT_MARGIN_INCHES(Double.class)`, `MIRRORED_MARGINS(Boolean.class)`, `VERSO_FIRST(Boolean.class)`. `LINE_WIDTH_SS` is removed.
+New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Double.class)`, `BOTTOM_MARGIN_INCHES(Double.class)`, `LEFT_MARGIN_INCHES(Double.class)`, `RIGHT_MARGIN_INCHES(Double.class)`, `MIRRORED_MARGINS(Boolean.class)`, `VERSO_FIRST(Boolean.class)`.
 
 `FieldTypeValidator` rejects primitive expected types, so all seven must use boxed classes. Add the matching cases to `MutationReplayer.applyLayoutField` (`undo/MutationReplayer.java:199`).
 
@@ -162,9 +160,8 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
 
 * * *
 ## What Is Removed
-- `Song.setLineWidthSs` / `Song.applyLineWidthSs` / the stored `lineWidthSs` field (getter stays, derived)
-- `LayoutField.LINE_WIDTH_SS` and its `MutationReplayer` case
-- `LayoutDidChangeNotification`'s `lineWidthSs` payload and `Song.layoutDidChange`'s branch for it
+- `Song.setLineWidthSs` / the stored `lineWidthSs` field (getter stays, derived)
+- `LayoutDidChangeNotification`'s `lineWidthSs` payload
 - `PageModel.Size` (replaced by `PaperSize`), `MAX_LINE_WIDTH_INCHES`, `getHorizontalMarginPx`, pref-reading singleton behavior
 - Legacy `<page-width> = line width` **write** semantics (read path kept for legacy files)
 
@@ -173,16 +170,15 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
 | File | Change |
 |------|--------|
 | `dom/PaperSize.java` | **New** — curated paper-size enum (in `dom`, not `layout` — see §1) |
-| `dom/Song.java` | **Modified** — page-setup fields, derived line width, mutation plumbing, `layoutDidChange` branch removed |
+| `dom/Song.java` | **Modified** — page-setup fields, derived line width, mutation plumbing |
 | `layout/PageModel.java` | **Modified** — sourced from Song page setup; centered-equivalent margins |
 | `ui/dialog/PageSetupDialog.java` | **New** — macOS-style page setup (StandardDialog, EXCLUSIVE) |
 | `ui/dialog/SongSettingsDialog.java` | **Modified** — Line Width section removed |
 | `ui/action/Actions.java`, `ui/menu/MenuController.java` | **Modified** — `PAGE_SETUP_ACTION` in File menu |
-| `ui/component/ScoreView.java` | **Modified** — `updatePageLayout` loses its model-write role |
 | `ui/component/MainFrame.java` | **Modified** — mirrored parity branch in `print` |
-| `message/mutation/LayoutField.java` | **Modified** — seven new fields, `LINE_WIDTH_SS` removed |
+| `message/mutation/LayoutField.java` | **Modified** — seven new fields |
 | `message/notification/LayoutDidChangeNotification.java` | **Modified** — `lineWidthSs` payload removed |
-| `undo/MutationReplayer.java` | **Modified** — `applyLayoutField` cases updated |
+| `dom/MutationReplayer.java` | **Modified** — `applyLayoutField` cases for the seven new fields |
 | `io/musicxml/HeaderBuilder.java` / `HeaderMapper.java` / `MusicXmlTags.java` | **Modified** — real page-layout write/read, legacy fallback, verso-first misc-field |
 | `io/SongLoader.java` (`.mssw` path) | **Modified** — center-derive margins on legacy import |
 | `resources/songscribe/strings.properties` | **Modified** — dialog keys added; dead line-width keys removed |

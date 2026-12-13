@@ -306,7 +306,7 @@ public final class ScoreViewController {
             return;
         }
 
-        operations.toggleGlissando(score.getLyricRenderMetrics());
+        operations.toggleGlissando(score.getLyricRenderMetrics(), score.getActiveScript());
     }
 
     @Handler
@@ -315,7 +315,7 @@ public final class ScoreViewController {
             return;
         }
 
-        operations.toggleFall(score.getLyricRenderMetrics());
+        operations.toggleFall(score.getLyricRenderMetrics(), score.getActiveScript());
     }
 
     @Handler
@@ -323,7 +323,8 @@ public final class ScoreViewController {
         handleLastInsertionCommand(
             Actions.GLISSANDO_ACTION,
             insertion -> SlideOperations.toggleGlissandoWithPredecessor(
-                insertion.line(), insertion.elementIndex(), score.getLyricRenderMetrics()));
+                insertion.line(), insertion.elementIndex(),
+                score.getLyricRenderMetrics(), score.getActiveScript()));
     }
 
     @Handler
@@ -331,7 +332,8 @@ public final class ScoreViewController {
         handleLastInsertionCommand(
             Actions.FALL_ACTION,
             insertion -> SlideOperations.toggleFallOnLastInsertion(
-                insertion.line(), insertion.elementIndex(), score.getLyricRenderMetrics()));
+                insertion.line(), insertion.elementIndex(),
+                score.getLyricRenderMetrics(), score.getActiveScript()));
     }
 
     @Handler
@@ -435,7 +437,7 @@ public final class ScoreViewController {
         }
 
         if (all || key == PrefsKey.PAGE_SIZE) {
-            scoreActions.updatePageLayout(score.getSong().getLineWidthSs());
+            scoreActions.relayoutPage();
         }
     }
 
@@ -454,6 +456,11 @@ public final class ScoreViewController {
         selectionCoordinator.revalidate(message);
 
         warmTupletCache();
+
+        // Ahead of every layout invalidation below, so no line is laid out in the old fonts.
+        if (message.hasMutationOf(FontChange.class)) {
+            score.applyDocumentFonts();
+        }
 
         var mainPanel = score.getMainPanel();
 
@@ -1148,12 +1155,13 @@ public final class ScoreViewController {
         }
 
         var lyricRenderMetrics = score.getLyricRenderMetrics();
+        var activeScript = score.getActiveScript();
 
         // The check runs inside the fit gate, with the walk's accidentals stamped so the projection
         // measures the right widths.
         var verdict = AccidentalFitGate.judge(
-            line, edit.walk(), clones, lyricRenderMetrics,
-            () -> InsertionSpacingCalculator.calculateFragmentInsertion(edit, lyricRenderMetrics)
+            line, edit.walk(), clones, lyricRenderMetrics, activeScript,
+            () -> InsertionSpacingCalculator.calculateFragmentInsertion(edit, lyricRenderMetrics, activeScript)
                 .fitsWithinLine(line.getSong().getLineWidthSs().value()));
 
         var fits = FitRefusals.accepts(

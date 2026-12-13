@@ -22,7 +22,9 @@ package songscribe.ui.action;
 
 import javax.swing.JRootPane;
 
+import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.lint.LintReport;
 import songscribe.ui.Mode;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.MainFrame;
@@ -68,16 +70,15 @@ public final class MockEnvHelper {
         // ZoomController (reached via Actions.initialize → ZoomAction) reads the active
         // view's zoom, so give the mock a real ViewScale rather than a null.
         when(mockScore.getViewScale()).thenReturn(new ViewScale());
+        when(mockScore.getActiveScript()).thenReturn(Script.LATIN);
         when(mockScore.getMode()).thenReturn(Mode.EDIT);
         when(mockScore.getSelectionSize()).thenReturn(0);
         when(mockScore.getController()).thenReturn(mockCtrl);
 
-        // Actions constructed with this env (e.g. RevertToSavedAction) may compute their
-        // initial enabled state from the song, so give it an unmodified default like the
-        // real fresh-document state at launch.
+        // An action may read the song and its lint report when it computes its enabled state.
         var mockSong = mock(Song.class);
-        when(mockSong.isModified()).thenReturn(false);
         when(mockScore.getSong()).thenReturn(mockSong);
+        when(mockScore.getLintReport()).thenReturn(LintReport.EMPTY);
 
         return new MockEnv(mockFrame, mockScore, mockCoordinator, mockCtrl);
     }

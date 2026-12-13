@@ -34,7 +34,6 @@ import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
@@ -43,12 +42,13 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * What {@link Line#deleteRange} leaves of the lyrics around the range it removes, what
- * {@link Song#deleteLine} leaves of the words across the gap, and the order
- * {@link Line#deleteRanges} takes several ranges in.
+ * {@link Song#deleteLine} leaves of the words across the gap and in place of the sole line, and
+ * the order {@link Line#deleteRanges} takes several ranges in.
  *
  * <p>The deletion an edit performs, as against the {@link Line#removeRange} primitive beneath it.
  * The lyric cases are a corpus test of these rules, in each script:
@@ -275,9 +275,44 @@ class LineDeletionTest extends UnitTest {
 
             assertThat(LyricNotes.notation(song)).isEqualTo(testCase.expected());
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+            recorder.edits().getFirst().undo();
 
             assertThat(LyricNotes.notation(song)).as("undo restores the line and both words").isEqualTo(before);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    @Test
+    void testDeletingTheSoleLineLeavesAFreshLineInItsOwnKeyAndUndoRestoresTheLine() {
+        var ownKey = Key.TWO_SHARPS;
+        var song = SongFactory.buildSong(draft -> {
+            draft.line().setKey(ownKey);
+            SongFactory.notesAroundKeyChange(draft, Key.THREE_FLATS);
+            draft.append(repeatRight());
+        });
+        var soleLine = song.getLine(0);
+        var elements = List.copyOf(soleLine.getElements());
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> song.deleteLine(0));
+
+            assertThat(song.lineCount()).isEqualTo(1);
+
+            var freshLine = song.getLine(0);
+
+            assertThat(freshLine).isNotSameAs(soleLine);
+            assertThat(freshLine.getKey()).as("the key change later in the old line does not reach it").isEqualTo(ownKey);
+            assertThat(freshLine.getElements())
+                .extracting(StaffElement::getType)
+                .containsExactly(ElementType.FINAL_DOUBLE_BARLINE);
+
+            recorder.edits().getFirst().undo();
+
+            assertThat(song.getLines()).containsExactly(soleLine);
+            assertThat(soleLine.getKey()).isEqualTo(ownKey);
+            assertThat(soleLine.getElements()).containsExactlyElementsOf(elements);
         } finally {
             recorder.dispose();
         }

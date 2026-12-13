@@ -23,8 +23,9 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /**
- * Posted after a successful file write; must not be posted if the write fails, or the song
- * would be marked unmodified.
+ * Posted after a successful file write, once {@code UndoController} holds the saved position as
+ * the clean one, so a subscriber reads the document as unmodified. Must not be posted if the write
+ * fails.
  */
 public class DocumentWasSavedNotification extends Message {
 }

@@ -35,6 +35,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongFactory.LineBuilder;
@@ -182,7 +183,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     private static boolean lineKeyChangeFitsAt(Song song, double lineWidthSs) {
         setLineWidth(song, lineWidthSs);
 
-        return KeyEditFitCalculator.lineKeyChangeFits(song.getLine(0), EDITED_KEY, LYRIC_RENDER_METRICS);
+        return KeyEditFitCalculator.lineKeyChangeFits(song.getLine(0), EDITED_KEY, LYRIC_RENDER_METRICS, Script.LATIN);
     }
 
     /** Whether every line of {@code song} fits, as the committed layout solves it. */
@@ -190,7 +191,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
         var staffRightMarginSs = song.getLineWidthSs().value();
 
         for (var lineIndex = 0; lineIndex < song.lineCount(); lineIndex++) {
-            if (!LyricEditFitCalculator.lineFits(song.getLine(lineIndex), LYRIC_RENDER_METRICS, staffRightMarginSs)) {
+            if (!LyricEditFitCalculator.lineFits(song.getLine(lineIndex), LYRIC_RENDER_METRICS, Script.LATIN, staffRightMarginSs)) {
                 return false;
             }
         }
@@ -204,12 +205,12 @@ class KeyEditFitCalculatorTest extends UnitTest {
                 "a key change inserted between two notes, behind the barline it needs",
                 TWO_NOTES,
                 (line, lyricRenderMetrics) -> KeyEditFitCalculator.midLineKeyChangeInsertionFits(
-                    line, INSERTION_INDEX, EDITED_KEY, lyricRenderMetrics)),
+                    line, INSERTION_INDEX, EDITED_KEY, lyricRenderMetrics, Script.LATIN)),
             new MidLineEditCase(
                 "a key change behind a barline swapped for one establishing a wider key",
                 line -> notesAroundKeyChange(line, SWAPPED_OUT_KEY),
                 (line, lyricRenderMetrics) -> KeyEditFitCalculator.midLineKeyChangeSwapFits(
-                    line, KEY_CHANGE_INDEX, EDITED_KEY, lyricRenderMetrics)));
+                    line, KEY_CHANGE_INDEX, EDITED_KEY, lyricRenderMetrics, Script.LATIN)));
     }
 
     @Test

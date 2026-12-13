@@ -35,9 +35,12 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.lint.LintFinding;
+import songscribe.lint.LintReport;
+import songscribe.lint.Linter;
 import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
 
@@ -90,7 +93,8 @@ class ReportRowsTest extends UnitTest {
 
     @Test
     void testEveryChangeRowComesBeforeEveryLintRow() {
-        var rows = ReportRows.of(songWithFindings(), MIXED_CHANGES).rows();
+        var song = songWithFindings();
+        var rows = ReportRows.of(song, lintReportOf(song), MIXED_CHANGES).rows();
         var changeRowCount = MIXED_CHANGES.changes().size();
 
         assertThat(rows).as("the song has findings").hasSizeGreaterThan(changeRowCount);
@@ -100,7 +104,7 @@ class ReportRowsTest extends UnitTest {
 
     @Test
     void testChangesWithNoPlaceComeFirstAndTheOthersFollowByFirstLine() {
-        var rows = ReportRows.of(new Song(), MIXED_CHANGES).rows();
+        var rows = rowsWithNoFindings(MIXED_CHANGES);
         var firstLines = rows.stream()
                              .map(row -> placeOf(row.description()))
                              .map(where -> where == null ? null : where.firstIndex())
@@ -111,7 +115,7 @@ class ReportRowsTest extends UnitTest {
 
     @Test
     void testChangesTheOrderDoesNotSeparateKeepTheReportOrder() {
-        var rows = ReportRows.of(new Song(), MIXED_CHANGES).rows();
+        var rows = rowsWithNoFindings(MIXED_CHANGES);
 
         assertThat(rows).extracting(ReportRow::description).containsExactlyElementsOf(MIXED_CHANGES_IN_ROW_ORDER);
     }
@@ -119,8 +123,9 @@ class ReportRowsTest extends UnitTest {
     @Test
     void testLintRowsKeepTheOrderOfTheLintReport() {
         var song = songWithFindings();
-        var findingMarks = song.getLinter().getReport().findings().stream().map(LintFinding::mark).toList();
-        var rowMarks = ReportRows.of(song, ChangeReport.EMPTY).rows().stream()
+        var lintReport = lintReportOf(song);
+        var findingMarks = lintReport.findings().stream().map(LintFinding::mark).toList();
+        var rowMarks = ReportRows.of(song, lintReport, ChangeReport.EMPTY).rows().stream()
                                  .map(row -> ((LintRow) row).mark())
                                  .toList();
 
@@ -132,7 +137,7 @@ class ReportRowsTest extends UnitTest {
     @MethodSource("changeLocationCases")
     void testAChangeRowNamesTheLinesOfItsChangeCountedFromOne(LocationCase testCase) {
         var report = new ChangeReport(List.of(change(testCase.description(), testCase.where())));
-        var row = ReportRows.of(new Song(), report).rows().getFirst();
+        var row = rowsWithNoFindings(report).getFirst();
 
         assertThat(row.location()).isEqualTo(testCase.expected());
     }
@@ -151,7 +156,7 @@ class ReportRowsTest extends UnitTest {
     @Test
     void testALintRowNamesTheLineAndElementOfItsMarkCountedFromOne() {
         var song = songWithFindings();
-        var lintRows = ReportRows.of(song, ChangeReport.EMPTY).rows();
+        var lintRows = ReportRows.of(song, lintReportOf(song), ChangeReport.EMPTY).rows();
 
         assertThat(lintRows).as("the song has findings").isNotEmpty();
 
@@ -164,22 +169,24 @@ class ReportRowsTest extends UnitTest {
     }
 
     /**
-     * Built in the test, not in a static field: a Song subscribes to the class's message bus,
-     * which UnitTest installs in @BeforeAll, after the class initializer has run.
-     *
-     * @return a linted song of two lines, with a finding on each line
+     * @return a song of two lines, with a finding on each line
      */
     private static Song songWithFindings() {
-        var song = SongFactory.buildSong(
+        return SongFactory.buildSong(
             line -> {
                 line.append(crotchet());
                 line.append(crotchet());
             },
             line -> line.append(crotchet())
         );
-        song.getLinter().lint();
+    }
 
-        return song;
+    private static LintReport lintReportOf(Song song) {
+        return new Linter(song, Script.LATIN).getReport(Script.LATIN);
+    }
+
+    private static List<ReportRow> rowsWithNoFindings(ChangeReport changes) {
+        return ReportRows.of(new Song(SongFactory.TEST_LINE_WIDTH), LintReport.EMPTY, changes).rows();
     }
 
     /**

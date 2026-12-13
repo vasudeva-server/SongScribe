@@ -31,7 +31,6 @@ import songscribe.message.mutation.SpanRemoval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LineSpans.SPAN_ADJACENCY_REACH;
 import static songscribe.dom.SongFactory.songOfQuavers;
 import static songscribe.dom.SpanFactory.hairpinOver;
@@ -123,11 +122,11 @@ class SpanTest extends UnitTest {
         try {
             song.withModification(() -> line.setElement(LAST_CRESCENDO_LEFT.end(), quaverRest()));
 
-            var editBatch = recorder.batches().getFirst();
+            var edit = recorder.edits().getFirst();
 
             assertThat(crescendoRanges(line)).as("the edit removes the crescendo it ends").containsExactly(EXISTING);
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, editBatch);
+            edit.undo();
 
             var replayBatch = recorder.batches().getLast();
 
@@ -136,7 +135,7 @@ class SpanTest extends UnitTest {
                 .containsExactlyInAnyOrder(EXISTING, LAST_CRESCENDO_LEFT);
             assertThat(replayBatch).as("the replay records no removal").noneMatch(SpanRemoval.class::isInstance);
 
-            MutationReplayer.redoBatch(song, NO_FONT_CHANGES, editBatch);
+            edit.redo();
 
             assertThat(crescendoRanges(line)).containsExactly(EXISTING);
         } finally {
@@ -157,20 +156,20 @@ class SpanTest extends UnitTest {
         try {
             song.withModification(() -> line.deleteRange(line.effectiveRange(EXISTING)));
 
-            var batch = recorder.batches().getFirst();
+            var edit = recorder.edits().getFirst();
             var survivors = elements.subList(EXISTING.end() + 1, elements.size());
 
             assertThat(line.effectiveElements()).containsExactlyElementsOf(survivors);
             assertThat(line.spanRegistry().getSpans()).isEmpty();
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batch);
+            edit.undo();
 
             assertThat(line.effectiveElements())
                 .as("undo puts every deleted element back where it stood")
                 .containsExactlyElementsOf(elements);
             assertThat(line.spanRegistry().getSpans()).containsExactly(crescendo);
 
-            MutationReplayer.redoBatch(song, NO_FONT_CHANGES, batch);
+            edit.redo();
 
             assertThat(line.effectiveElements()).containsExactlyElementsOf(survivors);
             assertThat(line.spanRegistry().getSpans()).isEmpty();

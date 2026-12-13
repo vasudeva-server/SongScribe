@@ -24,7 +24,6 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.prefs.PrefsKey;
 
@@ -52,7 +51,7 @@ public interface ScoreActions {
     /** Reads exactly the keys in {@link #PLAYBACK_SYNC_PREFS_KEYS}, so the two change together. */
     void syncPlaybackPrefs();
 
-    void updatePageLayout(Ss lineWidthSs);
+    void relayoutPage();
 
     void setKeyBindingsEnabled(boolean enabled);
 }

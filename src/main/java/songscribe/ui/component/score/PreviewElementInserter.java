@@ -113,10 +113,10 @@ final class PreviewElementInserter {
         // Route a direct click on the terminal to replaceTerminal when the active preview
         // element can legally replace it. This bypasses the normal insertion path entirely.
         if (overElementX && isDirectClickOnTerminal(line, insertionIndex)) {
-            var previewType = previewElement.getType();
+            var terminalType = previewElement.getType().terminalType();
 
-            if (song.canReplaceTerminal(previewType)) {
-                song.replaceTerminal(previewType);
+            if (terminalType != null && song.canReplaceTerminal(terminalType)) {
+                song.replaceTerminal(terminalType);
                 return;
             }
         }
@@ -277,11 +277,12 @@ final class PreviewElementInserter {
         // its column is built from the live element.
         var effectiveProjection = edit.elements().subList(0, line.effectiveElementCount());
         var lyricRenderMetrics = lc.getLyricRenderMetrics();
+        var activeScript = lc.getActiveScript();
 
         var verdict = AccidentalFitGate.judge(
-            line, restamps, List.of(replacement), lyricRenderMetrics,
+            line, restamps, List.of(replacement), lyricRenderMetrics, activeScript,
             () -> effectiveProjection.isEmpty()
-                || InsertionSpacingCalculator.fitsInPlace(line, effectiveProjection, lyricRenderMetrics));
+                || InsertionSpacingCalculator.fitsInPlace(line, effectiveProjection, lyricRenderMetrics, activeScript));
 
         return FitRefusals.accepts(verdict, null, () -> showLineFull(replacement));
     }
@@ -297,7 +298,7 @@ final class PreviewElementInserter {
         LineComponent lc, Line line, StaffElement element, int index, LayoutResult layout
     ) {
         var insertion = InsertionSpacingCalculator.calculateInsertion(
-            line, element, index, layout, lc.getLyricRenderMetrics());
+            line, element, index, layout, lc.getLyricRenderMetrics(), lc.getActiveScript());
 
         return insertion.fitsWithinLine(line.getSong().getLineWidthSs().value());
     }
@@ -318,7 +319,7 @@ final class PreviewElementInserter {
         // The insertion's own check runs inside the fit gate, with the walk's accidentals stamped
         // so the projection measures the right widths.
         var verdict = AccidentalFitGate.judge(
-            line, restamps, List.of(previewElement), lc.getLyricRenderMetrics(),
+            line, restamps, List.of(previewElement), lc.getLyricRenderMetrics(), lc.getActiveScript(),
             () -> insertionFits(lc, line, previewElement, index, lc.requireLayoutResult()));
 
         return FitRefusals.accepts(verdict, null, () -> showLineFull(previewElement));
@@ -363,7 +364,7 @@ final class PreviewElementInserter {
             .forEach(line.getSong()::report);
 
         // line.replace removes, and reports, each span the replacement invalidates, by that
-        // span's own outcomeFor; it also marks the song modified.
+        // span's own outcomeFor.
         line.replace(ElementChange.Replacement.single(line, elementIndex, replacement));
 
         // A breath mark stands only after a duration element, so a replacement by anything else

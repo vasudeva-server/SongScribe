@@ -24,13 +24,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 
 import songscribe.dom.ElementLocation;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.message.notification.LintingNotification;
 
 /**
- * Runs every {@link LintRule} over one song and holds the result until the next run.
- *
- * <p>One linter belongs to one song.
+ * Gives the current {@link LintReport} of one song.
  *
  * <p>EDT only, by contract; reads the song only.
  */
@@ -38,17 +36,27 @@ public final class Linter {
 
     private final Song song;
 
-    private LintReport report = LintReport.EMPTY;
+    private LintReport report;
 
-    public Linter(Song song) {
+    private int lintedRevision;
+
+    private Script lintedScript;
+
+    /**
+     * @param activeScript the script the score shows
+     */
+    public Linter(Song song, Script activeScript) {
         this.song = song;
+        lintedRevision = song.getRevision();
+        lintedScript = activeScript;
+        report = lint(song, activeScript);
     }
 
-    public void lint() {
+    private static LintReport lint(Song song, Script activeScript) {
         var findings = new ArrayList<LintFinding>();
 
         for (var rule : LintRule.values()) {
-            for (var violation : rule.check(song)) {
+            for (var violation : rule.check(song, activeScript)) {
                 findings.add(new LintFinding(rule, violation));
             }
         }
@@ -56,10 +64,23 @@ public final class Linter {
         // List.sort is stable, so findings on one element keep the declaration order of their rules.
         findings.sort(Comparator.comparing(finding -> song.locationOf(finding.mark().element()),
                                            ElementLocation.SONG_ORDER));
-        report = new LintReport(findings);
+        return new LintReport(findings);
     }
 
-    public LintReport getReport() {
+    /**
+     * Answers the same instance until the song delivers an edit or {@code activeScript} changes.
+     *
+     * @param activeScript the script the score shows
+     */
+    public LintReport getReport(Script activeScript) {
+        var revision = song.getRevision();
+
+        if (revision != lintedRevision || activeScript != lintedScript) {
+            report = lint(song, activeScript);
+            lintedRevision = revision;
+            lintedScript = activeScript;
+        }
+
         return report;
     }
 }

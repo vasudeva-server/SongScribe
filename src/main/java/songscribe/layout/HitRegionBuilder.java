@@ -24,7 +24,6 @@ import java.awt.Shape;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
-import songscribe.dom.Attribution;
 import songscribe.dom.Beam;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Hairpin;
@@ -239,8 +238,10 @@ public final class HitRegionBuilder {
      * clicks aimed at the music.
      */
     private static void addAttribution(LayoutResult layoutResult, HitRegistry.Builder builder) {
-        for (var entry : layoutResult.decorationLayouts().<Attribution>getDecorationLayoutsByType(Attribution.class)) {
-            addRegion(builder, entry.getValue().inkRectSs(), new HitTarget.Attribution());
+        var attribution = layoutResult.decorationLayouts().attribution();
+
+        if (attribution != null) {
+            addRegion(builder, attribution.inkRectSs(), new HitTarget.Attribution());
         }
     }
 

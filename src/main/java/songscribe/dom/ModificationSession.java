@@ -23,7 +23,6 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.Message;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -43,11 +42,9 @@ import songscribe.message.mutation.Mutation;
  * load.
  * </ul>
  *
- * <p>Only one policy has {@link #replay}, {@link #postWithModification} and {@link #endLoad}. An
- * undo or a redo replays, and a post coalesces the edits its subscribers make, so both exist only
- * for a song open for editing; only a load ends a load. Each of the three throws
- * {@link IllegalStateException} in the policy that lacks it, because no caller of that policy has
- * a use for it.
+ * <p>What exists in one policy only is not declared here. {@link Song#newInLoad} answers the
+ * {@link LoadSession}, which holds the report of the load, and a {@link DeliveredEdit}, which
+ * undoes and redoes itself, comes only from an {@link EditSession}.
  */
 sealed abstract class ModificationSession permits EditSession, LoadSession {
 
@@ -64,21 +61,14 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
      */
     abstract boolean enforcesEditInvariants();
 
+    abstract boolean repairsItself();
+
     /**
      * The caller asserts that this run owes no undo entry of its own: it is not a user edit, or
      * its entry is recorded elsewhere or must not exist. An edit that owes its own entry goes
      * through {@link #withModification(Runnable)}.
      */
     abstract void withoutMutationTracking(Runnable body);
-
-    /**
-     * Carries the assertion stated on {@link #withoutMutationTracking(Runnable)}.
-     */
-    abstract <T extends @Nullable Object> T withoutMutationTrackingResult(Supplier<T> body);
-
-    void replay(Runnable body) {
-        throw unsupported("replay");
-    }
 
     abstract void withModification(Runnable body);
 
@@ -87,24 +77,18 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
     /**
      * No modification bracket is open.
      *
-     * @param label {@code null} keeps the name that is pending in
-     *     {@link songscribe.undo.UndoController}
+     * @param label the name of the undo step, or {@code null} when the caller gives none
      */
     abstract EditOutcome edit(@Nullable String label, Runnable body);
 
     /**
      * No modification bracket is open.
      *
-     * @param label {@code null} keeps the name that is pending in
-     *     {@link songscribe.undo.UndoController}
+     * @param label the name of the undo step, or {@code null} when the caller gives none
      */
     abstract <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body);
 
     abstract void whenAccepted(Runnable followUp);
-
-    void postWithModification(Message message) {
-        throw unsupported("postWithModification");
-    }
 
     abstract void applyChange(Mutation mutation, Runnable mutator);
 
@@ -113,15 +97,4 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
      *               remove
      */
     abstract void report(RecordedChange change);
-
-    /**
-     * Must be called once.
-     */
-    ChangeReport endLoad() {
-        throw unsupported("endLoad");
-    }
-
-    private IllegalStateException unsupported(String operation) {
-        return new IllegalStateException(operation + " called on " + getClass().getSimpleName());
-    }
 }

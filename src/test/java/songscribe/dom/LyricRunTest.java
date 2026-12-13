@@ -35,7 +35,6 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
@@ -430,7 +429,7 @@ class LyricRunTest extends UnitTest {
             assertThat(notation(song.getLine(SECOND_LINE)).get(gap.closingIndexAfterInsertion(leadingContextSize)))
                 .isEqualTo(LAST_SYLLABLE);
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+            recorder.edits().getFirst().undo();
 
             assertThat(notation(song.getLine(FIRST_LINE)).getFirst())
                 .as("undo reopens the word")

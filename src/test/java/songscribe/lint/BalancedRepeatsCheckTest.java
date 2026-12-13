@@ -28,6 +28,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
+import songscribe.dom.Script;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,7 +63,7 @@ class BalancedRepeatsCheckTest extends UnitTest {
     void testFlagsExactlyTheBarsOfEachKindOfFinding(RepeatCase testCase) {
         var song = LintSongs.song(testCase.notation());
 
-        var violations = new BalancedRepeatsCheck().check(song);
+        var violations = new BalancedRepeatsCheck().check(song, Script.LATIN);
 
         assertThat(LintSongs.found(song, violations))
             .containsExactlyInAnyOrderElementsOf(

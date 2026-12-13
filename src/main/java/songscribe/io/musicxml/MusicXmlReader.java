@@ -28,6 +28,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.RefusedSongException;
+import songscribe.dom.Ss;
 import songscribe.io.SongLoadResult;
 
 /**
@@ -44,13 +45,14 @@ public final class MusicXmlReader {
     private MusicXmlReader() {}
 
     /**
+     * The line width of the song is {@code lineWidth} when the document states none.
      * The warning list is empty on this path; what the load changed is in the result's report.
-     * When the document carries no {@code <defaults>} font block, the result's fonts default to
+     * When the document carries no {@code <defaults>} font block, the song's fonts are
      * {@link songscribe.font.DocumentFonts#defaultFonts()}.
      */
-    public static SongLoadResult.Success read(InputSource source)
+    public static SongLoadResult.Success read(InputSource source, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
-        return SongLoadResult.Success.loaded(SongMapper.map(MusicXmlSerializer.unmarshal(source)));
+        return SongLoadResult.Success.loaded(SongMapper.map(MusicXmlSerializer.unmarshal(source), lineWidth));
     }
 
     /**
@@ -58,14 +60,14 @@ public final class MusicXmlReader {
      * mid-parse as a parse error, and {@link songscribe.io.SongFileLoader} maps "not there" and
      * "damaged" to different results. Opening it here is also what closes it.
      */
-    public static SongLoadResult.Success read(File file)
+    public static SongLoadResult.Success read(File file, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
         try (var stream = new FileInputStream(file)) {
             var source = new InputSource(stream);
             // The location travels with the stream so the parser can still resolve
             // anything the document states relative to the file.
             source.setSystemId(file.toURI().toString());
-            return read(source);
+            return read(source, lineWidth);
         }
     }
 

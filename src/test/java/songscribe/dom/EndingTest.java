@@ -23,12 +23,15 @@ package songscribe.dom;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -173,7 +176,10 @@ class EndingTest extends UnitTest {
 
     /** Runs {@code arrange} as a fixture builder does, outside any modification bracket. */
     private static ElementRange arranged(Line line, Function<Line, ElementRange> arrange) {
-        return line.getSong().withoutMutationTrackingResult(() -> arrange.apply(line));
+        var range = new AtomicReference<@Nullable ElementRange>();
+        line.getSong().withoutMutationTracking(() -> range.set(arrange.apply(line)));
+
+        return Objects.requireNonNull(range.get());
     }
 
     /** A fixture anchored on a note or a rest: anchor, a right repeat, content, an end note. */

@@ -33,6 +33,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.font.DocumentFonts;
@@ -141,7 +142,7 @@ class AnnotationPlacementTest extends UnitTest {
         var song = songOfLines(List.of(elements));
         var fonts = DocumentFonts.defaultFonts();
         var engine = new LayoutEngine(
-            LyricRenderMetrics.forFont(fonts.getLyricsFont()), STAFF_RIGHT_MARGIN_SS, fonts);
+            LyricRenderMetrics.forFont(fonts.getLyricsFont()), Script.LATIN, STAFF_RIGHT_MARGIN_SS, fonts);
 
         return engine.layout(
             song.getLine(0), LyricLayoutBuilder.EnteringMark.NONE, LayoutEngine.TempoMark.OMITTED);

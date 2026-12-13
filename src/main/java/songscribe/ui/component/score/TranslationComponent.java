@@ -144,7 +144,7 @@ public class TranslationComponent extends ScoreComponent {
     }
 
     private static String headerText(Song song) {
-        return song.isUnofficialTranslation()
+        return song.getMetadata().unofficialTranslation()
             ? TRANSLATION_HEADER_UNOFFICIAL
             : TRANSLATION_HEADER_OFFICIAL;
     }

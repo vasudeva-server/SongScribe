@@ -20,30 +20,21 @@
 
 package songscribe.ui.component;
 
-import java.awt.Font;
-
 import org.jspecify.annotations.Nullable;
 
 import songscribe.error.RuntimeError;
-import songscribe.font.DocumentFonts;
-import songscribe.font.FontKey;
 import songscribe.layout.LyricRenderMetrics;
-import songscribe.message.mutation.FontChange;
 
 /**
- * Owns one {@link ScoreView}'s document typography: the authoritative {@link DocumentFonts}
- * and the {@link LyricRenderMetrics} derived from the lyrics font.
+ * Gives one {@link ScoreView}'s components the fonts of its song, and owns the
+ * {@link LyricRenderMetrics} derived from the lyrics font.
  * <p>
- * The metrics cache the lyrics font's hyphen and space widths, so every write to the fonts
- * invalidates them; {@link #applyFonts} is the single place that keeps them in step.
+ * The metrics cache the lyrics font's hyphen and space widths, so {@link #applyFonts} runs each
+ * time the view gets a song or its song changes its fonts.
  */
 final class DocumentFontManager {
 
     private final ScoreView scoreView;
-
-    // Authoritative document-level fonts. Null only before the view's first bootstrap.
-    // installFonts() and setFonts() are the only write entries.
-    @Nullable private DocumentFonts documentFonts = null;
 
     @Nullable private LyricRenderMetrics lyricRenderMetrics = null;
 
@@ -52,51 +43,10 @@ final class DocumentFontManager {
     }
 
     /**
-     * Do not retain: the reference is swapped on each font change.
+     * Must be called before the view lays out the score in the song's present fonts.
      */
-    DocumentFonts getFonts() {
-        if (documentFonts == null) {
-            throw new IllegalStateException("documentFonts not initialized");
-        }
-
-        return documentFonts;
-    }
-
-    Font getFont(FontKey key) {
-        return getFonts().getFont(key);
-    }
-
-    /**
-     * Not undoable: records no {@link FontChange} mutation, since it establishes the starting
-     * state, not a user edit.
-     */
-    void installFonts(DocumentFonts fonts) {
-        documentFonts = fonts;
-        applyFonts();
-    }
-
-    /**
-     * Records a single {@link FontChange} mutation, so a commit that changes several roles is
-     * one undoable group.
-     */
-    void setFonts(DocumentFonts newFonts) {
-        var oldFonts = getFonts();
-
-        if (newFonts.equals(oldFonts)) {
-            return;
-        }
-
-        var song = scoreView.getSong();
-        song.withModification(() ->
-            song.applyChange(new FontChange(oldFonts, newFonts), () -> {
-                documentFonts = newFonts;
-                applyFonts();
-            })
-        );
-    }
-
     void applyFonts() {
-        var fonts = getFonts();
+        var fonts = scoreView.getSong().getFonts();
         var mainPanel = scoreView.getMainPanel();
 
         rebuildLyricRenderMetrics();
@@ -132,11 +82,7 @@ final class DocumentFontManager {
      * widths.
      */
     void rebuildLyricRenderMetrics() {
-        if (documentFonts == null) {
-            return;
-        }
-
-        var lyricsFont = documentFonts.getLyricsFont();
+        var lyricsFont = scoreView.getSong().getFonts().getLyricsFont();
 
         if (lyricRenderMetrics != null && lyricRenderMetrics.lyricsFont().equals(lyricsFont)) {
             return;

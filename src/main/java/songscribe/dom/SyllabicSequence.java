@@ -27,15 +27,15 @@ import java.util.Map;
  * Walks a song's elements in song order and answers the MusicXML syllabic of each syllable.
  */
 public final class SyllabicSequence {
-    private final EnumMap<Song.Script, SyllableEnd> lastEnd = new EnumMap<>(Song.Script.class);
+    private final EnumMap<Script, SyllableEnd> lastEnd = new EnumMap<>(Script.class);
 
     /**
      * Called once for every element of every line, in order.
      *
      * @return the syllabic of each syllable on {@code element}, keyed by script
      */
-    public Map<Song.Script, Syllabic> advance(StaffElement element) {
-        var syllabics = new EnumMap<Song.Script, Syllabic>(Song.Script.class);
+    public Map<Script, Syllabic> advance(StaffElement element) {
+        var syllabics = new EnumMap<Script, Syllabic>(Script.class);
 
         // A carrier changes nothing: the syllable before it already says whether its word goes on.
         element.getLyrics().forEach((script, lyric) -> {

@@ -21,20 +21,17 @@
 package songscribe.layout;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementType;
-import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
-import songscribe.dom.Lyric;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.Script;
 import songscribe.dom.Slide;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 
 /**
@@ -133,7 +130,8 @@ public final class InsertionSpacingCalculator {
         StaffElement insertedElement,
         int insertIndex,
         LayoutResult layout,
-        @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        @Nullable LyricRenderMetrics lyricRenderMetrics,
+        Script activeScript) {
 
         var elementCount = line.elementCount();
 
@@ -152,7 +150,7 @@ public final class InsertionSpacingCalculator {
             insertedColumn.setMinCollisionGapToNextSyllableSs(lyricRenderMetrics.spaceWidthSs());
         }
 
-        var projected = projectLine(line, insertedColumn, insertIndex, lyricRenderMetrics);
+        var projected = projectLine(line, insertedColumn, insertIndex, lyricRenderMetrics, activeScript);
         var columns = projected.columns();
         var springs = projected.springs();
         var splicedIndex = projected.insertIndex();
@@ -190,7 +188,7 @@ public final class InsertionSpacingCalculator {
         // drift from solveLine the moment a step is added to it.
         var fitColumns = new ArrayList<ElementColumn>(columns);
         appendTerminalIfPresent(
-            fitColumns, line, lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics) : null);
+            fitColumns, line, lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null);
 
         return new InsertionResult(insertedElementXSs, shiftSs, newLineWidthSs, line, fitColumns);
     }
@@ -200,14 +198,15 @@ public final class InsertionSpacingCalculator {
         Line line,
         ElementColumn insertedColumn,
         int insertIndex,
-        @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        @Nullable LyricRenderMetrics lyricRenderMetrics,
+        Script activeScript) {
 
         var effectiveCount = line.effectiveElementCount();
         var splicedIndex = Math.min(insertIndex, effectiveCount);
         var columns = new ArrayList<ElementColumn>(effectiveCount + 1);
         // One builder for the whole projection, and each element's index passed down, so this pass
         // stays linear — it runs on every insertion, including per-keystroke note entry.
-        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics) : null;
+        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null;
 
         for (var i = 0; i < effectiveCount; i++) {
             if (i == splicedIndex) {
@@ -258,7 +257,7 @@ public final class InsertionSpacingCalculator {
      * to syllable-less columns.
      */
     public static FragmentInsertionResult calculateFragmentInsertion(
-        ProjectedEdit edit, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        ProjectedEdit edit, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         var fragment = edit.inserted();
 
@@ -281,8 +280,7 @@ public final class InsertionSpacingCalculator {
         }
 
         var columns = new ArrayList<ElementColumn>();
-        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics) : null;
-        var activeScript = line.getSong().getActiveScript();
+        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null;
         var elements = edit.elements();
         var insertedEnd = insertIndex + fragment.size();
         var liveIndexShift = edit.removed().size() - fragment.size();
@@ -297,11 +295,11 @@ public final class InsertionSpacingCalculator {
             // key in effect before it in the projection.
             if (element instanceof KeyChangeElement keyChange) {
                 var measured = KeyChangeElement.forMeasurement(keyChange.getKey(), edit.keyBefore(i));
-                columns.add(buildDetachedColumn(measured, activeScript, columnBuilder));
+                columns.add(buildDetachedColumn(measured, columnBuilder));
             } else if (i < insertIndex) {
                 columns.add(buildSurroundingColumn(element, line, i, columnBuilder));
             } else if (i < insertedEnd) {
-                columns.add(buildDetachedColumn(element, activeScript, columnBuilder));
+                columns.add(buildDetachedColumn(element, columnBuilder));
             } else {
                 columns.add(buildSurroundingColumn(element, line, i + liveIndexShift, columnBuilder));
             }
@@ -316,10 +314,10 @@ public final class InsertionSpacingCalculator {
     }
 
     private static ElementColumn buildDetachedColumn(
-        StaffElement element, Song.Script activeScript, @Nullable ElementColumnBuilder columnBuilder) {
+        StaffElement element, @Nullable ElementColumnBuilder columnBuilder) {
 
         return columnBuilder != null
-            ? columnBuilder.buildDetachedColumn(element, activeScript)
+            ? columnBuilder.buildDetachedColumn(element)
             : ElementColumnBuilder.buildLightweightColumn(element);
     }
 
@@ -331,7 +329,8 @@ public final class InsertionSpacingCalculator {
     public static ModificationResult calculateModification(
         Line line,
         List<? extends StaffElement> projectedElements,
-        @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        @Nullable LyricRenderMetrics lyricRenderMetrics,
+        Script activeScript) {
 
         var effectiveCount = line.effectiveElementCount();
 
@@ -345,7 +344,7 @@ public final class InsertionSpacingCalculator {
             throw new IllegalArgumentException("projectedElements must not be empty");
         }
 
-        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics) : null;
+        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null;
         var columns = new ArrayList<ElementColumn>(line.elementCount());
 
         for (var i = 0; i < effectiveCount; i++) {
@@ -361,11 +360,11 @@ public final class InsertionSpacingCalculator {
      * @param lyricRenderMetrics null spaces the line as if it had no lyrics
      */
     public static boolean hasRoomForGraceNote(
-        Line line, int atIndex, LayoutResult layout, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        Line line, int atIndex, LayoutResult layout, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         var staffRightMarginSs = line.getSong().getLineWidthSs().value();
         var graceNote = ElementType.GRACE_QUAVER.newInstance();
-        return calculateInsertion(line, graceNote, atIndex, layout, lyricRenderMetrics)
+        return calculateInsertion(line, graceNote, atIndex, layout, lyricRenderMetrics, activeScript)
             .fitsWithinLine(staffRightMarginSs);
     }
 
@@ -377,7 +376,7 @@ public final class InsertionSpacingCalculator {
      * @param lyricRenderMetrics null spaces the line as if it had no lyrics
      */
     public static boolean hasRoomForSlides(
-        Line line, int[] sourceIndices, Slide slide, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        Line line, int[] sourceIndices, Slide slide, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         var effectiveCount = line.effectiveElementCount();
 
@@ -411,7 +410,7 @@ public final class InsertionSpacingCalculator {
             projectedElements.add(sourcesWithSlide.getOrDefault(i, line.getElement(i)));
         }
 
-        return fitsInPlace(line, projectedElements, lyricRenderMetrics);
+        return fitsInPlace(line, projectedElements, lyricRenderMetrics, activeScript);
     }
 
     /**
@@ -429,9 +428,10 @@ public final class InsertionSpacingCalculator {
     public static boolean fitsInPlace(
         Line line,
         List<? extends StaffElement> projectedElements,
-        @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        @Nullable LyricRenderMetrics lyricRenderMetrics,
+        Script activeScript) {
 
-        return calculateModification(line, projectedElements, lyricRenderMetrics)
+        return calculateModification(line, projectedElements, lyricRenderMetrics, activeScript)
             .fitsWithinLine(line.getSong().getLineWidthSs().value());
     }
 

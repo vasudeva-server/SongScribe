@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
+import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LyricRenderMetrics;
@@ -47,7 +48,7 @@ public final class SlideOperations {
     }
 
     public static EditResult toggleGlissando(
-        ElementSelection range, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        ElementSelection range, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         var sourceIndex = RangeQueries.glissandoSourceIndex(range);
 
@@ -55,7 +56,7 @@ public final class SlideOperations {
             return EditResult.REFUSED;
         }
 
-        return applySlides(range.line(), new int[] { sourceIndex }, Slide.GLISSANDO, lyricRenderMetrics);
+        return applySlides(range.line(), new int[] { sourceIndex }, Slide.GLISSANDO, lyricRenderMetrics, activeScript);
     }
 
     /**
@@ -64,7 +65,7 @@ public final class SlideOperations {
      * toggles the same pair back off.
      */
     public static EditResult toggleGlissandoWithPredecessor(
-        Line line, int elementIndex, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        Line line, int elementIndex, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         if (!line.hasIndex(elementIndex)) {
             return EditResult.REFUSED;
@@ -76,15 +77,15 @@ public final class SlideOperations {
             return EditResult.REFUSED;
         }
 
-        return applySlides(line, new int[] { sourceIndex }, Slide.GLISSANDO, lyricRenderMetrics);
+        return applySlides(line, new int[] { sourceIndex }, Slide.GLISSANDO, lyricRenderMetrics, activeScript);
     }
 
-    public static EditResult toggleFall(ElementSelection range, @Nullable LyricRenderMetrics lyricRenderMetrics) {
-        return applySlides(range.line(), RangeQueries.fallIndices(range), Slide.FALL, lyricRenderMetrics);
+    public static EditResult toggleFall(ElementSelection range, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+        return applySlides(range.line(), RangeQueries.fallIndices(range), Slide.FALL, lyricRenderMetrics, activeScript);
     }
 
     public static EditResult toggleFallOnLastInsertion(
-        Line line, int elementIndex, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        Line line, int elementIndex, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         if (!line.hasIndex(elementIndex)) {
             return EditResult.REFUSED;
@@ -92,7 +93,7 @@ public final class SlideOperations {
 
         var range = ElementSelection.single(line, elementIndex);
 
-        return applySlides(line, RangeQueries.fallIndices(range), Slide.FALL, lyricRenderMetrics);
+        return applySlides(line, RangeQueries.fallIndices(range), Slide.FALL, lyricRenderMetrics, activeScript);
     }
 
     /**
@@ -101,7 +102,7 @@ public final class SlideOperations {
      * that jointly overruns the line.
      */
     private static EditResult applySlides(
-        Line line, int[] indices, Slide slide, @Nullable LyricRenderMetrics lyricRenderMetrics) {
+        Line line, int[] indices, Slide slide, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         if (indices.length == 0) {
             return EditResult.REFUSED;
@@ -118,7 +119,7 @@ public final class SlideOperations {
         if (removing) {
             label = OpNames.deleteSlideLabel(slide);
         } else {
-            if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricRenderMetrics)) {
+            if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricRenderMetrics, activeScript)) {
                 OptionDialogs.showErrorMessage(
                     null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(lineFullMessage(slide))
                 );

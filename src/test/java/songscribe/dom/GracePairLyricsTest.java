@@ -186,7 +186,7 @@ class GracePairLyricsTest extends UnitTest {
     }
 
     private static void writeGraceSyllable(Line line, SyllableEnd end) {
-        line.lyricChain(Song.Script.LATIN)
+        line.lyricChain(Script.LATIN)
             .commit(GRACE_NOTE, new LyricEdit.Write(LyricWrite.syllable(GRACE_SYLLABLE, end)));
     }
 

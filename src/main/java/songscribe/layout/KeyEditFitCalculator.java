@@ -30,7 +30,7 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 
 /**
  * Answers "will this key change still fit?" for the key-editing UI, so an edit that cannot be
@@ -70,11 +70,12 @@ public final class KeyEditFitCalculator {
      *                           lines
      * @param key                the key it would establish
      * @param lyricRenderMetrics metrics for measuring the affected lines' syllables
+     * @param activeScript       the script whose syllables are measured
      * @return {@code true} when every affected line still solves feasibly against its song's line
      *         width
      */
-    public static boolean lineKeyChangeFits(Line line, Key key, LyricRenderMetrics lyricRenderMetrics) {
-        var columnBuilder = new ElementColumnBuilder(lyricRenderMetrics);
+    public static boolean lineKeyChangeFits(Line line, Key key, LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+        var columnBuilder = new ElementColumnBuilder(lyricRenderMetrics, activeScript);
 
         return chainFits(line, columnBuilder.buildColumns(line), key, line.keyAtEndUnder(key), columnBuilder);
     }
@@ -103,13 +104,14 @@ public final class KeyEditFitCalculator {
      *                           never the first element on a line
      * @param key                the key the inserted key change would establish
      * @param lyricRenderMetrics metrics for measuring the affected lines' syllables
+     * @param activeScript       the script whose syllables are measured
      * @return {@code true} when every affected line still solves feasibly against its song's line
      *         width
      * @throws IndexOutOfBoundsException if {@code insertionIndex} is below 1 or above
      *                                   {@link Line#effectiveElementCount()}
      */
     public static boolean midLineKeyChangeInsertionFits(
-        Line line, int insertionIndex, Key key, LyricRenderMetrics lyricRenderMetrics) {
+        Line line, int insertionIndex, Key key, LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
         if (insertionIndex < 1 || insertionIndex > line.effectiveElementCount()) {
             throw new IndexOutOfBoundsException(
@@ -117,7 +119,7 @@ public final class KeyEditFitCalculator {
                     + line.effectiveElementCount() + ']');
         }
 
-        var columnBuilder = new ElementColumnBuilder(lyricRenderMetrics);
+        var columnBuilder = new ElementColumnBuilder(lyricRenderMetrics, activeScript);
 
         return chainFits(
             line,
@@ -147,13 +149,14 @@ public final class KeyEditFitCalculator {
      * @param keyChangeIndex     its index on {@code line}
      * @param key                the key it would establish instead
      * @param lyricRenderMetrics metrics for measuring the affected lines' syllables
+     * @param activeScript       the script whose syllables are measured
      * @return {@code true} when every affected line still solves feasibly against its song's line
      *         width
      */
     public static boolean midLineKeyChangeSwapFits(
-        Line line, int keyChangeIndex, Key key, LyricRenderMetrics lyricRenderMetrics) {
+        Line line, int keyChangeIndex, Key key, LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
 
-        var columnBuilder = new ElementColumnBuilder(lyricRenderMetrics);
+        var columnBuilder = new ElementColumnBuilder(lyricRenderMetrics, activeScript);
 
         return chainFits(
             line,
@@ -268,8 +271,7 @@ public final class KeyEditFitCalculator {
         ElementColumnBuilder columnBuilder) {
 
         if (line.needsBarlineBeforeKeyChangeAt(insertionIndex)) {
-            columns.add(columnBuilder.buildDetachedColumn(
-                ElementType.SINGLE_BARLINE.newInstance(), line.getSong().getActiveScript()));
+            columns.add(columnBuilder.buildDetachedColumn(ElementType.SINGLE_BARLINE.newInstance()));
         }
 
         columns.add(keySignatureColumn(line, insertionIndex, key, columnBuilder));
@@ -293,8 +295,6 @@ public final class KeyEditFitCalculator {
     private static ElementColumn keySignatureColumn(
         Line line, int index, Key key, ElementColumnBuilder columnBuilder) {
 
-        return columnBuilder.buildDetachedColumn(
-            KeyChangeElement.forMeasurement(key, line.keyBefore(index)),
-            line.getSong().getActiveScript());
+        return columnBuilder.buildDetachedColumn(KeyChangeElement.forMeasurement(key, line.keyBefore(index)));
     }
 }

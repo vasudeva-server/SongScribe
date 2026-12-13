@@ -23,11 +23,11 @@ package songscribe.layout.stacking;
 import java.util.List;
 
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.Attribution;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.CollisionRegion;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.engraving.AttributionMetrics;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementSeat;
@@ -117,26 +117,22 @@ public class SystemStacker {
             LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
-    /**
-     * Stacked after the column loop so that it clears every other system-tier decoration. The
-     * layout is keyed by the song's {@link Attribution} element, which carries the user Y offset.
-     */
+    /** Stacked after the column loop so that it clears every other system-tier decoration. */
     private void stackAttribution(LayoutResult.Builder builder) {
-        var song = context.getLine().getSong();
-        var content = TextBlock.forAttribution(song, fonts);
+        var content = TextBlock.forAttribution(context.getLine().getSong(), fonts);
         var widthSs = content.widthSs();
         var heightSs = content.heightSs();
 
-        var xSs = lineWidthSs - widthSs - Attribution.ATTRIBUTION_RIGHT_MARGIN_SS;
+        var xSs = lineWidthSs - widthSs - AttributionMetrics.RIGHT_MARGIN_SS;
 
         var placed = systemLayer.stackAboveWithRegions(
             List.of(new CollisionRegion(0, 0, widthSs, heightSs)),
             new Footprint(xSs, widthSs),
-            Attribution.ATTRIBUTION_MARGIN_BOTTOM_SS,
+            AttributionMetrics.BOTTOM_MARGIN_SS,
             StackingUtils.TOP_STAFF_LINE_POSITION);
 
-        builder.decorationLayouts().putTypeset(
-            song.getAttributionElement(), LayoutResult.DecorationLayout.Typeset.of(placed, content));
+        builder.decorationLayouts().putAttribution(
+            LayoutResult.DecorationLayout.Typeset.of(placed, content));
     }
 
     private void stackMetronome(

@@ -20,7 +20,7 @@
 
 package songscribe.lint;
 
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 
 /**
@@ -45,6 +45,6 @@ public sealed interface LintMark {
     }
 
     /** Drawn in the lyric row of {@code script}, where the element's syllable would stand. */
-    record MissingLyric(StaffElement element, Song.Script script) implements LintMark {
+    record MissingLyric(StaffElement element, Script script) implements LintMark {
     }
 }

@@ -75,7 +75,7 @@ class TerminalLoadPassTest extends UnitTest {
         var lastLine = song.getLines().getLast();
 
         assertThat(finalBarLineCount).isEqualTo(1);
-        assertThat(lastLine.getElement(lastLine.elementCount() - 1).getType().isValidSongTerminal()).isTrue();
+        assertThat(lastLine.getElement(lastLine.elementCount() - 1).getType().terminalType()).isNotNull();
     }
 
     static Stream<TerminalCase> terminalCases() {

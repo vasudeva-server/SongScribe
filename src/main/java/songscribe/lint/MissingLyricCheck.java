@@ -26,6 +26,7 @@ import java.util.List;
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 
 /**
@@ -53,15 +54,15 @@ final class MissingLyricCheck implements LintCheck {
     /**
      * Finds every slot that the active script leaves without a syllable.
      *
-     * @param song the song to examine; read only
+     * @param song         the song to examine; read only
+     * @param activeScript the script the score shows
      * @return the violations; empty only when every slot of the song is sung in the active script
-     * @invariant every violation's mark is a {@link LintMark.MissingLyric} whose script is the
-     *     song's active script
+     * @invariant every violation's mark is a {@link LintMark.MissingLyric} whose script is
+     *     {@code activeScript}
      * @invariant a slot gets at most one violation
      */
     @Override
-    public List<Violation> check(Song song) {
-        var script = song.getActiveScript();
+    public List<Violation> check(Song song, Script activeScript) {
         var description = Strings.get(Strings.LINT_REASON_LYRIC_MISSING);
         var found = new ArrayList<Violation>();
 
@@ -69,8 +70,8 @@ final class MissingLyricCheck implements LintCheck {
             for (var index = 0; index < line.elementCount(); index++) {
                 var element = line.getElement(index);
 
-                if (element.getLyricForScript(script) == null && isUnsungSlot(line, index)) {
-                    found.add(new Violation(LintHeading.LYRIC_MISSING, description, new LintMark.MissingLyric(element, script)));
+                if (element.getLyricForScript(activeScript) == null && isUnsungSlot(line, index)) {
+                    found.add(new Violation(LintHeading.LYRIC_MISSING, description, new LintMark.MissingLyric(element, activeScript)));
                 }
             }
         }

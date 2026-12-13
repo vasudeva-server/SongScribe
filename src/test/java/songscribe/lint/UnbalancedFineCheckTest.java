@@ -28,6 +28,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
+import songscribe.dom.Script;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -72,7 +73,7 @@ class UnbalancedFineCheckTest extends UnitTest {
     void testFlagsExactlyTheFinesAndReferencesTheClassDescriptionNames(FineCase testCase) {
         var song = LintSongs.song(testCase.notationArray());
 
-        var violations = new UnbalancedFineCheck().check(song);
+        var violations = new UnbalancedFineCheck().check(song, Script.LATIN);
 
         assertThat(LintSongs.found(song, violations))
             .containsExactlyInAnyOrderElementsOf(LintSongs.expected(

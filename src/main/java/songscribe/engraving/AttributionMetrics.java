@@ -18,34 +18,15 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-package songscribe.message.notification;
+package songscribe.engraving;
 
-import org.jspecify.annotations.Nullable;
+/** The clearances of the song's attribution block, in staff spaces. */
+public final class AttributionMetrics {
 
-import songscribe.message.Message;
+    public static final double BOTTOM_MARGIN_SS = 2.0;
 
-public class LayoutDidChangeNotification extends Message {
+    /** From the block's right edge to the right edge of the staff. */
+    public static final double RIGHT_MARGIN_SS = 0.5;
 
-    @Nullable
-    private final Double rowHeightAdjustmentSs;
-    @Nullable
-    private final Double lineWidthSs;
-
-    public LayoutDidChangeNotification(
-        @Nullable Double rowHeightAdjustment,
-        @Nullable Double lineWidth
-    ) {
-        rowHeightAdjustmentSs = rowHeightAdjustment;
-        lineWidthSs = lineWidth;
-    }
-
-    @Nullable
-    public Double getRowHeightAdjustmentSs() {
-        return rowHeightAdjustmentSs;
-    }
-
-    @Nullable
-    public Double getLineWidthSs() {
-        return lineWidthSs;
-    }
+    private AttributionMetrics() {}
 }

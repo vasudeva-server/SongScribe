@@ -50,81 +50,60 @@ import songscribe.message.mutation.TieRemoval;
 /**
  * Replays a recorded batch of {@link Mutation}s, undoing or redoing it.
  *
- * <p>That the batch is whole, was recorded against this document, and has no edit
- * interleaved is the caller's obligation; nothing here checks it.
+ * <p>It repairs nothing: the batch already holds every repair the edit made, as records of its
+ * own. Valid only in replay mode and inside a modification bracket.
+ *
+ * <p>That the batch is whole, was recorded against this song, and has no edit interleaved is the
+ * caller's obligation; nothing here checks it.
  */
-public final class MutationReplayer {
+final class MutationReplayer {
 
     private MutationReplayer() {
     }
 
     /**
-     * Undoes the edit that recorded {@code mutations}, restoring {@code song} and its fonts
-     * to the state they held immediately before it.
-     *
-     * <p>Exactly inverts {@link #redoBatch}: applying one and then the other to the same
-     * batch, in either order, leaves the document as it was.
+     * Restores {@code song} to the state it held immediately before the edit that recorded
+     * {@code mutations}.
      *
      * @param song      the song the batch was recorded against
-     * @param fonts     the holder of that song's document fonts
      * @param mutations the whole batch of one edit, whose effect is the song's most recent
      *                  unreplayed change
-     * @effects posts one {@link songscribe.message.notification.SongDidChangeNotification},
-     *     carrying the inverse changes; inside an open modification bracket, the inverse changes
-     *     join that bracket's batch instead
-     * @throws RuntimeException if a record cannot be applied — an index it names no longer
-     *                          exists, or an element it names is gone. This means the batch
-     *                          was replayed out of turn, incompletely, or against the wrong
-     *                          document; the song is then part way through the batch, and the
-     *                          caller is expected to treat it as an engine bug rather than a
-     *                          recoverable error.
      */
-    public static void undoBatch(Song song, FontTarget fonts, List<Mutation> mutations) {
-        song.replay(replay -> {
-            for (var i = mutations.size() - 1; i >= 0; i--) {
-                applyUndo(song, replay, fonts, mutations.get(i));
-            }
-        });
+    static void undoBatch(Song song, List<Mutation> mutations) {
+        for (var i = mutations.size() - 1; i >= 0; i--) {
+            applyUndo(song, mutations.get(i));
+        }
     }
 
     /**
-     * Redoes the edit that recorded {@code mutations}, restoring {@code song} and its fonts
-     * to the state they held immediately after it.
-     *
-     * <p>Exactly inverts {@link #undoBatch}, and takes the same preconditions, except that
-     * the song must be in the state that immediately <em>precedes</em> the edit.
+     * Restores {@code song} to the state it held immediately after the edit that recorded
+     * {@code mutations}.
      *
      * @param song      the song the batch was recorded against
-     * @param fonts     the holder of that song's document fonts
      * @param mutations the whole batch of one edit, whose effect is the song's next
      *                  unreplayed change
-     * @effects posts one {@link songscribe.message.notification.SongDidChangeNotification},
-     *     carrying the re-applied changes
-     * @throws RuntimeException under the conditions given for {@link #undoBatch}
      */
-    public static void redoBatch(Song song, FontTarget fonts, List<Mutation> mutations) {
-        song.replay(replay -> {
-            for (var mutation : mutations) {
-                applyRedo(song, replay, fonts, mutation);
-            }
-        });
+    static void redoBatch(Song song, List<Mutation> mutations) {
+        for (var mutation : mutations) {
+            applyRedo(song, mutation);
+        }
     }
 
-    private static void applyUndo(Song song, Replay replay, FontTarget fonts, Mutation mutation) {
+    private static void applyUndo(Song song, Mutation mutation) {
         switch (mutation) {
             case ElementInsertion(var line, var index, var _) ->
-                replay.removeElements(line, ElementRange.single(index));
+                line.removeRange(ElementRange.single(index));
             case ElementDeletion(var line, var range, var deletedElements) -> {
                 for (var i = 0; i < deletedElements.size(); i++) {
-                    replay.insertElement(line, range.begin() + i, deletedElements.get(i));
+                    line.addElement(range.begin() + i, deletedElements.get(i));
                 }
             }
             case ElementReplacement(var line, var index, var oldElement, var _) ->
-                replay.replaceElement(line, index, oldElement);
+                line.setElementStructurally(index, oldElement);
             case ElementModification modification ->
-                replay.restoreElementState(modification, modification.beforeElement());
-            case LineInsertion(var lineIndex, var _) -> replay.removeLine(lineIndex);
-            case LineDeletion(var lineIndex, var deletedLine) -> replay.insertLine(lineIndex, deletedLine);
+                restoreElementState(modification, modification.beforeElement());
+            case LineInsertion(var lineIndex, var _) -> song.removeLine(lineIndex);
+            case LineDeletion(var lineIndex, var deletedLine) -> song.addLine(lineIndex, deletedLine);
             case LineKeyChange(var line, var oldKey, var _) -> line.setKey(oldKey);
             case LineLayoutChange(var line, var field, var oldValue, var _) ->
                 applyLineLayoutField(line, field, oldValue);
@@ -135,20 +114,20 @@ public final class MutationReplayer {
             case MetadataChange(var field, var oldValue, var _) -> applyMetadataField(song, field, oldValue);
             case LayoutChange(var field, var oldValue, var _) -> applyLayoutField(song, field, oldValue);
             case LyricsChange(var field, var oldText, var _) -> applyLyricsField(song, field, oldText);
-            case FontChange(var oldFonts, var _) -> fonts.setFonts(oldFonts);
+            case FontChange(var oldFonts, var _) -> song.setFonts(oldFonts);
         }
     }
 
-    private static void applyRedo(Song song, Replay replay, FontTarget fonts, Mutation mutation) {
+    private static void applyRedo(Song song, Mutation mutation) {
         switch (mutation) {
-            case ElementInsertion(var line, var index, var element) -> replay.insertElement(line, index, element);
-            case ElementDeletion(var line, var range, var _) -> replay.removeElements(line, range);
+            case ElementInsertion(var line, var index, var element) -> line.addElement(index, element);
+            case ElementDeletion(var line, var range, var _) -> line.removeRange(range);
             case ElementReplacement(var line, var index, var _, var newElement) ->
-                replay.replaceElement(line, index, newElement);
+                line.setElementStructurally(index, newElement);
             case ElementModification modification ->
-                replay.restoreElementState(modification, modification.afterElement());
-            case LineInsertion(var lineIndex, var line) -> replay.insertLine(lineIndex, line);
-            case LineDeletion(var lineIndex, var _) -> replay.removeLine(lineIndex);
+                restoreElementState(modification, modification.afterElement());
+            case LineInsertion(var lineIndex, var line) -> song.addLine(lineIndex, line);
+            case LineDeletion(var lineIndex, var _) -> song.removeLine(lineIndex);
             case LineKeyChange(var line, var _, var newKey) -> line.setKey(newKey);
             case LineLayoutChange(var line, var field, var _, var newValue) ->
                 applyLineLayoutField(line, field, newValue);
@@ -159,8 +138,20 @@ public final class MutationReplayer {
             case MetadataChange(var field, var _, var newValue) -> applyMetadataField(song, field, newValue);
             case LayoutChange(var field, var _, var newValue) -> applyLayoutField(song, field, newValue);
             case LyricsChange(var field, var _, var newText) -> applyLyricsField(song, field, newText);
-            case FontChange(var _, var newFonts) -> fonts.setFonts(newFonts);
+            case FontChange(var _, var newFonts) -> song.setFonts(newFonts);
         }
+    }
+
+    /**
+     * The element keeps its identity, so the records of the batch that name it stay valid, and so
+     * does the selection.
+     *
+     * @param state the modification's {@link ElementModification#beforeElement()} on undo, or its
+     *     {@link ElementModification#afterElement()} on redo
+     */
+    private static void restoreElementState(ElementModification modification, StaffElement state) {
+        var line = modification.line();
+        line.applyChange(modification, () -> line.getElement(modification.index()).copyStateFrom(state));
     }
 
     private static void applyLineLayoutField(Line line, LineLayoutField field, @Nullable Object value) {
@@ -181,7 +172,6 @@ public final class MutationReplayer {
 
     private static void applyLayoutField(Song song, LayoutField field, @Nullable Object value) {
         switch (field) {
-            case LINE_WIDTH_SS -> song.setLineWidthSs(new Ss(cast(value, Double.class)));
             case ROW_HEIGHT_ADJUSTMENT_SS -> song.setRowHeightAdjustmentSs(cast(value, Double.class));
         }
     }

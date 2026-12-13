@@ -21,11 +21,8 @@
 package songscribe.e2e;
 
 import java.util.List;
-import javax.swing.JDialog;
 
-import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
-import org.assertj.swing.finder.WindowFinder;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
@@ -73,7 +70,7 @@ class GraceNoteSamePitchHostTest extends E2ETest {
         assertThat(lineElements())
             .as("neither the grace note nor the host is on the line")
             .containsExactlyElementsOf(before);
-        assertThat(GuiActionRunner.execute(() -> song().isModified()))
+        assertThat(isModified())
             .as("the refused pairing leaves no undo step")
             .isFalse();
     }

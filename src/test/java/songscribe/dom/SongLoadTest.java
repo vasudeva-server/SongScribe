@@ -137,7 +137,7 @@ class SongLoadTest extends UnitTest {
         var grade = TupletGrade.TRIPLET;
         var sameCount = ratioOf(grade.number(), NoteValue.QUARTER);
 
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
             addLines(song,
                 leadingLine -> leadingLine.append(crotchet()),
                 line -> {
@@ -486,7 +486,7 @@ class SongLoadTest extends UnitTest {
     }
 
     @Test
-    void testTheLoadPostsNothingAndLeavesTheSongUnmodifiedAndAnEditAfterwardsPostsANotification()
+    void testTheLoadPostsNothingAndAnEditAfterwardsPostsANotification()
         throws RefusedSongException {
         var recorder = new BatchRecorder();
 
@@ -495,7 +495,6 @@ class SongLoadTest extends UnitTest {
             var song = loaded.song();
 
             assertThat(recorder.batches()).as("the load itself posts nothing").isEmpty();
-            assertThat(song.isModified()).as("the load leaves the modified flag unset").isFalse();
 
             song.withModification(() -> song.getLine(FIRST_LINE).addElement(0, crotchet()));
 
@@ -535,7 +534,7 @@ class SongLoadTest extends UnitTest {
     void testALoadWhoseRepairTakesTheMarkThatKeptALaterBeatChangeInRangeIsRefused(RefusedLoadCase testCase) {
         var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
 
-        assertThatThrownBy(() -> SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+        assertThatThrownBy(() -> SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
             song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
             addLines(song, builder);
 

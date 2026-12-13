@@ -17,18 +17,22 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-
 package songscribe.dom;
 
-import songscribe.font.DocumentFonts;
-import songscribe.message.mutation.FontChange;
-
 /**
- * Where a replay applies a {@link FontChange}; the document fonts do not live on the song.
+ * A bar a song may end with: a final barline, or a repeat back.
  */
-@FunctionalInterface
-public interface FontTarget {
+public enum TerminalType {
+    FINAL_DOUBLE_BARLINE(ElementType.FINAL_DOUBLE_BARLINE),
+    REPEAT_RIGHT(ElementType.REPEAT_RIGHT);
 
-    /** Records a {@link FontChange} only when {@code fonts} differ from the fonts in force. */
-    void setFonts(DocumentFonts fonts);
+    private final ElementType elementType;
+
+    TerminalType(ElementType elementType) {
+        this.elementType = elementType;
+    }
+
+    public ElementType elementType() {
+        return elementType;
+    }
 }

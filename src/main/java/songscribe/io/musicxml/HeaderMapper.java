@@ -20,6 +20,7 @@
 package songscribe.io.musicxml;
 
 import java.util.List;
+import java.util.function.Function;
 
 import org.audiveris.proxymusic.Credit;
 import org.audiveris.proxymusic.FormattedText;
@@ -29,19 +30,21 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.Attribution;
+import songscribe.dom.LyricsSource;
 import songscribe.dom.PartialDate;
+import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.Ss;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.io.DocumentValidation;
-import songscribe.util.DateUtils;
 
 /**
  * Maps the score-header of an unmarshalled {@code <score-partwise>} — the
  * {@code <movement-*>} elements, {@code <identification>}, {@code <defaults>} and
- * the {@code <credit>} blocks — onto a {@link Song} and its {@link DocumentFonts}.
+ * the {@code <credit>} blocks — onto a {@link Song}.
  * The inverse of {@link HeaderBuilder}.
  *
  * <p><b>Credit routing.</b> The writer emits composer, dates and place in both the head
@@ -68,7 +71,7 @@ final class HeaderMapper {
     private String headNumber = "";
     private String headPlace = "";
 
-    // Composer/lyricist default to empty; SongMetadata turns an empty composer into
+    // Composer/lyricist default to empty; Attribution turns an empty composer into
     // SRI_CHINMOY and an empty lyricist into the composer, matching the value a document
     // with no <creator> would carry.
     private String headComposer = "";
@@ -78,7 +81,7 @@ final class HeaderMapper {
     private boolean headArrangement = false;
 
     private boolean headUnofficialTranslation = false;
-    private Song.LyricsSource headLyricsSource = Song.LyricsSource.LYRICIST;
+    private LyricsSource headLyricsSource = LyricsSource.LYRICIST;
 
     // Composition date (composition-date misc-field).
     private PartialDate headDate = PartialDate.EmptyDate.INSTANCE;
@@ -109,13 +112,10 @@ final class HeaderMapper {
     }
 
     /**
-     * @return the document's fonts; a role the document names no font for keeps its
-     *     {@link DocumentFonts#defaultFonts()} value
+     * A role the document names no font for keeps its {@link DocumentFonts#defaultFonts()} value.
      */
-    static DocumentFonts map(ScorePartwise score, Song song) throws SAXException {
-        var mapper = new HeaderMapper(song);
-        mapper.mapScore(score);
-        return mapper.documentFonts;
+    static void map(ScorePartwise score, Song song) throws SAXException {
+        new HeaderMapper(song).mapScore(score);
     }
 
     /**
@@ -137,6 +137,7 @@ final class HeaderMapper {
         }
 
         applyHeadMetadata();
+        song.setFonts(documentFonts);
     }
 
     private void mapMovement(ScorePartwise score) {
@@ -274,7 +275,7 @@ final class HeaderMapper {
             return;
         }
 
-        song.getAttributionElement().setUserYOffsetSs(MusicXmlUnits.tenthsToExactSs(offsetTenths));
+        song.setAttributionUserYOffsetSs(MusicXmlUnits.tenthsToExactSs(offsetTenths));
         attributionOffsetRead = true;
     }
 
@@ -303,8 +304,9 @@ final class HeaderMapper {
         }
 
         switch (field) {
-            case COMPOSITION_DATE -> headDate = parsedDateOr(text, headDate);
-            case LYRICS_DATE -> headWordsDate = parsedDateOr(text, headWordsDate);
+            case COMPOSITION_DATE -> headDate = parsedDateOr(text, headDate, RecordedChange::musicDateDropped);
+            case LYRICS_DATE -> headWordsDate =
+                parsedDateOr(text, headWordsDate, RecordedChange::wordsDateDropped);
             case COMPOSITION_PLACE -> headPlace = text;
             case LYRICS_SOURCE -> headLyricsSource = lyricsSourceOrThrow(text);
             case UNOFFICIAL_TRANSLATION -> headUnofficialTranslation = Boolean.parseBoolean(text);
@@ -357,11 +359,22 @@ final class HeaderMapper {
 
     /**
      * A malformed date is treated as absent, not rejected, so the rest of the document stays
-     * readable.
+     * readable. The load reports it, unless the text is blank, which states no date.
      */
-    private static PartialDate parsedDateOr(String text, PartialDate fallback) {
-        var date = DateUtils.parseIsoDate(text);
-        return date == null ? fallback : date;
+    private PartialDate parsedDateOr(
+        String text, PartialDate fallback, Function<String, RecordedChange> dropped
+    ) {
+        var date = PartialDate.parseIsoDate(text);
+
+        if (date != null) {
+            return date;
+        }
+
+        if (!text.isBlank()) {
+            song.report(dropped.apply(text));
+        }
+
+        return fallback;
     }
 
     /**
@@ -369,10 +382,20 @@ final class HeaderMapper {
      */
     private void applyHeadMetadata() {
         song.setMetadata(new SongMetadata(
-            headTitle, headNumber, headPlace, headDate,
-            headComposer, headLyricist, headLyricsSource,
-            headArrangement, headUnofficialTranslation,
-            subtitle, headWordsDate
+            headNumber,
+            headTitle,
+            subtitle,
+            Attribution.ofFile(
+                headPlace,
+                headDate,
+                headComposer,
+                headLyricist,
+                headLyricsSource,
+                headArrangement,
+                headWordsDate,
+                song::report
+            ),
+            headUnofficialTranslation
         ));
     }
 
@@ -380,9 +403,9 @@ final class HeaderMapper {
      * Fails rather than defaulting: the writer only emits an enum constant name, so an unknown
      * token means a corrupt document.
      */
-    private static Song.LyricsSource lyricsSourceOrThrow(String token) throws SAXException {
+    private static LyricsSource lyricsSourceOrThrow(String token) throws SAXException {
         try {
-            return Song.LyricsSource.valueOf(token);
+            return LyricsSource.valueOf(token);
         } catch (IllegalArgumentException e) {
             // The IllegalArgumentException is not chained, as in DocumentValidation's own
             // parseXxxOrThrow methods: it says only that the constant does not exist, which the

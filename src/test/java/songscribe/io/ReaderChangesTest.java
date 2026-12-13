@@ -35,6 +35,7 @@ import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory.LoadBuild;
+import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -132,7 +133,7 @@ class ReaderChangesTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("reportCases")
     void testReportedEntriesFollowTheFixedOrder(ReportCase testCase) throws RefusedSongException {
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(song -> {
+        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
             addLines(song,
                 line -> line.append(crotchet()),
                 line -> line.append(crotchet()),

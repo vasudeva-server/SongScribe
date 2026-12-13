@@ -28,22 +28,16 @@ import songscribe.util.StringUtils.ShortA;
 /**
  * Immutable record holding the song's editable descriptive metadata.
  * <p>
- * The compact constructor normalizes every field, idempotently, so all construction paths yield
- * identical canonical values. A {@code wordsDate} equal to {@code date} is reset to
- * {@link PartialDate.EmptyDate}, the sole representation of "lyrics date same as music date".
+ * The compact constructor normalizes the number, the title and the subtitle, idempotently, and
+ * {@link Attribution} normalizes the credits, so all construction paths yield identical
+ * canonical values.
  */
 public record SongMetadata(
-    String title,
     String number,
-    String place,
-    PartialDate date,
-    String composer,
-    String lyricist,
-    Song.LyricsSource lyricsSource,
-    boolean arrangement,
-    boolean unofficialTranslation,
+    String title,
     String subtitle,
-    PartialDate wordsDate
+    Attribution attribution,
+    boolean unofficialTranslation
 ) {
 
     public static final int MAX_TITLE_LINES = 2;
@@ -51,27 +45,28 @@ public record SongMetadata(
     public static final int MAX_SUBTITLE_LINES = 1;
 
     public SongMetadata {
-        title = normalizeTitle(title);
         number = number.trim();
+        title = normalizeTitle(title);
         subtitle = normalizeSubtitle(subtitle);
-
-        // The credit fields normalize themselves, including the collapse of a words-date
-        // that merely repeats the composition date. Built here rather than repeated, so
-        // the rules have one home and a metadata record and a bare attribution cannot
-        // disagree about what the same entry means.
-        var credits = new SongAttribution(
-            place, date, composer, lyricist, lyricsSource, arrangement, wordsDate
-        );
-        place = credits.place();
-        composer = credits.composer();
-        lyricist = credits.lyricist();
-        wordsDate = credits.wordsDate();
     }
 
-    public SongAttribution attribution() {
-        return new SongAttribution(
-            place, date, composer, lyricist, lyricsSource, arrangement, wordsDate
-        );
+    public String numberedTitle() {
+        return numberedTitle(number, title);
+    }
+
+    public static String numberedTitle(String number, String title) {
+        if (number.isEmpty()) {
+            return title;
+        }
+
+        return number + ". " + title;
+    }
+
+    /**
+     * Static because the song settings dialog asks it of values that are in no record yet.
+     */
+    public static boolean creditsTranslation(boolean unofficialTranslation, boolean hasTranslation) {
+        return !unofficialTranslation && hasTranslation;
     }
 
     private static String normalizeLine(String text) {

@@ -99,8 +99,8 @@ public final class LintCalloutController {
     }
 
     /**
-     * Both tooltips hide on a lint, because the tooltip manager asks for a new hover tooltip only
-     * when the pointer moves.
+     * Both tooltips hide when the findings can change, because the tooltip manager asks for a new
+     * hover tooltip only when the pointer moves.
      */
     @Handler
     public void linting(LintingNotification message) {

@@ -19,6 +19,7 @@
  */
 package songscribe.ui.component;
 
+import java.util.function.Supplier;
 import javax.swing.InputVerifier;
 import javax.swing.JComponent;
 import javax.swing.text.JTextComponent;
@@ -38,14 +39,14 @@ import songscribe.ui.OptionDialogs;
 final class NumericRangeVerifier extends InputVerifier {
 
     private final JTextComponent field;
-    private final NumericRange range;
+    private final Supplier<NumericRange> range;
 
-    private NumericRangeVerifier(JTextComponent field, NumericRange range) {
+    private NumericRangeVerifier(JTextComponent field, Supplier<NumericRange> range) {
         this.field = field;
         this.range = range;
     }
 
-    static NumericRangeVerifier install(JTextComponent field, NumericRange range) {
+    static NumericRangeVerifier install(JTextComponent field, Supplier<NumericRange> range) {
         var verifier = new NumericRangeVerifier(field, range);
         field.setInputVerifier(verifier);
 
@@ -54,7 +55,7 @@ final class NumericRangeVerifier extends InputVerifier {
 
     @Override
     public boolean verify(JComponent input) {
-        return range.acceptsInput(field.getText());
+        return range.get().acceptsInput(field.getText());
     }
 
     @Override
@@ -68,10 +69,11 @@ final class NumericRangeVerifier extends InputVerifier {
             return true;
         }
 
+        var bounds = range.get().bounds();
         OptionDialogs.showWarningMessage(
             field,
             Strings.ALERT_TITLE_NUMBER_OUT_OF_RANGE,
-            LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, range.bounds().min(), range.bounds().max())
+            LocalizedMessage.of(Strings.ALERT_NUMBER_OUT_OF_RANGE, bounds.min(), bounds.max())
         );
         return false;
     }

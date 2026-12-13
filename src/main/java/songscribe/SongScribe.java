@@ -30,10 +30,8 @@ import net.engio.mbassy.bus.MBassador;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
-import songscribe.dom.Song;
 import songscribe.error.RuntimeError;
 import songscribe.io.musicxml.MusicXmlSerializer;
-import songscribe.layout.PageModel;
 import songscribe.message.DebugMBassador;
 import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
@@ -205,7 +203,6 @@ public final class SongScribe {
 
         // The bus holds the listener strongly, so nothing here needs to keep it.
         new PreviewElementManager();
-        Song.setDefaultLineWidthProvider(PageModel::getDefaultLineWidthSs);
 
         return MainFrame.getInstance();
     }

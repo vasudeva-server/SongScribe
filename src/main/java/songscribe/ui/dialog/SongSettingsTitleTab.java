@@ -40,7 +40,6 @@ import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
 import songscribe.dom.DocumentScale;
-import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.Ss;
 import songscribe.font.FontDescription;
@@ -164,7 +163,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // ones.
         var dialogBindings = bindings();
         dialogBindings.bind(Widgets.preview(titlePreview), dialogBindings.computed(() -> new TitlePreview.Content(
-            Song.numberedTitle(number.get(), SongMetadata.normalizeTitle(title.get())),
+            SongMetadata.numberedTitle(number.get(), SongMetadata.normalizeTitle(title.get())),
             wrapWidthSs.get()
         )));
         dialogBindings.bind(Widgets.preview(subtitlePreview), dialogBindings.computed(() -> new TitlePreview.Content(

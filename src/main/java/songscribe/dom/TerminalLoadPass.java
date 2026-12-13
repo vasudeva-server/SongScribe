@@ -35,7 +35,7 @@ final class TerminalLoadPass {
      * @param song the song being loaded
      * @invariant afterwards {@code song} holds no {@link ElementType#FINAL_DOUBLE_BARLINE} other
      *     than its last element, and when it has a line, its last element is a valid terminal
-     *     ({@link ElementType#isValidSongTerminal()})
+     *     ({@link TerminalType})
      * @effects records to the load's report, in document order, one entry under
      *     {@link ChangeHeading#FINAL_BARLINES_REMOVED} with
      *     {@link Strings#REPORT_REASON_FINAL_BARLINE_NOT_LAST} on the line of each final double bar

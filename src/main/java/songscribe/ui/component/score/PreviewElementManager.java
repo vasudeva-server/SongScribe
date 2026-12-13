@@ -34,7 +34,6 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementRun;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.ElementSeat;
@@ -596,8 +595,13 @@ public final class PreviewElementManager {
             // Mouse is directly on the terminal. Lift the block when the active preview
             // element can legally replace it; otherwise keep it blocked.
             var previewElement = EditModeManager.getPreviewElement();
-            return previewElement == null
-                || !song.canReplaceTerminal(previewElement.getType());
+
+            if (previewElement == null) {
+                return true;
+            }
+
+            var terminalType = previewElement.getType().terminalType();
+            return terminalType == null || !song.canReplaceTerminal(terminalType);
         }
 
         // Mouse is at the append slot immediately after the terminal — always blocked.

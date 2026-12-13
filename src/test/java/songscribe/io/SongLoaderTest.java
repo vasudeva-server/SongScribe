@@ -30,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,7 +55,7 @@ class SongLoaderTest extends UnitTest {
         var file = directory.resolve("not-a-song.mssw");
         Files.writeString(file, testCase.document());
 
-        assertThat(SongLoader.load(file.toFile())).isInstanceOf(SongLoadResult.ParseError.class);
+        assertThat(SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(SongLoadResult.ParseError.class);
     }
 
     static Stream<NotASongCase> notASongCases() {

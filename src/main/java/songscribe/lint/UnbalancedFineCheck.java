@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 
@@ -85,7 +86,7 @@ final class UnbalancedFineCheck implements LintCheck {
      *     no violation, and neither does that reference
      */
     @Override
-    public List<Violation> check(Song song) {
+    public List<Violation> check(Song song, Script activeScript) {
         return new Pass(lastElementOf(song)).run(song);
     }
 

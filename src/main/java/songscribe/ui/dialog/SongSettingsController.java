@@ -22,11 +22,11 @@ package songscribe.ui.dialog;
 import java.awt.Font;
 
 import songscribe.Strings;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricRenderMetrics;
-import songscribe.message.notification.SongMetadataDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
@@ -61,9 +61,9 @@ public final class SongSettingsController extends DocumentDialogController<SongS
 
         return new SongSettingsInput(
             song.getMetadata(),
-            getScoreView().getDocumentFonts(),
+            song.getFonts(),
             song.getLineWidthSs(),
-            new LyricsContext(song.getLyricsText(), !song.getTranslatedLyrics().isEmpty())
+            new LyricsContext(song.getLyricsText(getScoreView().getActiveScript()), !song.getTranslatedLyrics().isEmpty())
         );
     }
 
@@ -74,11 +74,11 @@ public final class SongSettingsController extends DocumentDialogController<SongS
     @Override
     protected ValidationResult validate(SongSettingsOutput values) {
         var lyricsFontChange = new LyricsFontChange(
-            getScoreView().getDocumentFonts().getFont(FontKey.LYRICS),
+            getSong().getFonts().getFont(FontKey.LYRICS),
             values.fonts().getFont(FontKey.LYRICS)
         );
 
-        if (lyricsFit(getSong(), lyricsFontChange)) {
+        if (lyricsFit(getSong(), getScoreView().getActiveScript(), lyricsFontChange)) {
             return ValidationResult.valid();
         }
 
@@ -95,13 +95,12 @@ public final class SongSettingsController extends DocumentDialogController<SongS
     @Override
     protected AfterCommit commit(SongSettingsOutput values) {
         var song = getSong();
-        var scoreView = getScoreView();
 
         return edit(Strings.get(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
             // Song.setMetadata short-circuits on an equal record, so an unchanged commit adds
             // nothing to the bracket rather than needing change detection here.
-            song.postWithModification(new SongMetadataDidChangeNotification(values.metadata()));
-            scoreView.setFonts(values.fonts());
+            song.setMetadata(values.metadata());
+            song.setFonts(values.fonts());
         });
     }
 
@@ -114,7 +113,7 @@ public final class SongSettingsController extends DocumentDialogController<SongS
      *
      * <p>An unchanged font is accepted without measuring anything.
      */
-    private static boolean lyricsFit(Song song, LyricsFontChange lyricsFont) {
+    private static boolean lyricsFit(Song song, Script activeScript, LyricsFontChange lyricsFont) {
         var currentFont = lyricsFont.current();
         var newFont = lyricsFont.candidate();
 
@@ -131,11 +130,11 @@ public final class SongSettingsController extends DocumentDialogController<SongS
 
             // Probe the candidate first: it accepts almost every real change, and continuing
             // here spares the baseline its own rebuild-and-solve of the line.
-            if (LyricEditFitCalculator.lineFits(line, newMetrics, lineWidthSs)) {
+            if (LyricEditFitCalculator.lineFits(line, newMetrics, activeScript, lineWidthSs)) {
                 continue;
             }
 
-            if (LyricEditFitCalculator.lineFits(line, currentMetrics, lineWidthSs)) {
+            if (LyricEditFitCalculator.lineFits(line, currentMetrics, activeScript, lineWidthSs)) {
                 return false;
             }
         }

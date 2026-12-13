@@ -71,7 +71,7 @@ class SaveBlockedByLintTest extends MessagesPanelE2ETest {
         assertThat(Files.readString(file)).as("the file is not written").isEqualTo(UNTOUCHED_CONTENT);
         assertThat(MainFrame.getInstance().getCurrentFile()).as("the current file is unchanged")
             .isEqualTo(file.toFile());
-        assertThat(song().isModified()).as("the song is still unsaved").isTrue();
+        assertThat(isModified()).as("the song is still unsaved").isTrue();
     }
 
     @Test
@@ -81,7 +81,7 @@ class SaveBlockedByLintTest extends MessagesPanelE2ETest {
         saveThroughTheMenuAnswering(UIManager.getString("OptionPane.yesButtonText"));
 
         assertThat(Files.readString(file)).as("the file is written").contains(WRITTEN_FILE_MARKER);
-        assertThat(song().isModified()).as("the song is saved").isFalse();
+        assertThat(isModified()).as("the song is saved").isFalse();
     }
 
     @Test
@@ -129,7 +129,7 @@ class SaveBlockedByLintTest extends MessagesPanelE2ETest {
 
         buildNotes(Actions.QUARTER_NOTE_ACTION, MIDDLE_STAFF_LINE);
 
-        assertThat(GuiActionRunner.execute(() -> song().getLinter().getReport().hasFlag(LintRule.Flag.BLOCKS_OUTPUT)))
+        assertThat(GuiActionRunner.execute(() -> scoreView().getLintReport().hasFlag(LintRule.Flag.BLOCKS_OUTPUT)))
             .as("the note the click inserted has no lyric")
             .isTrue();
 

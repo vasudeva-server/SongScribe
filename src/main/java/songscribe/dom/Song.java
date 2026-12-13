@@ -22,22 +22,14 @@ package songscribe.dom;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
-import java.util.function.DoubleSupplier;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.lifecycle.Disposable;
-import songscribe.lint.Linter;
-import songscribe.message.Message;
-import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
-import songscribe.message.mutation.DocumentMutation;
+import songscribe.font.DocumentFonts;
 import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.FontChange;
 import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LayoutField;
 import songscribe.message.mutation.LineDeletion;
@@ -47,107 +39,43 @@ import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
-import songscribe.message.notification.ActiveScriptDidChangeNotification;
-import songscribe.message.notification.DocumentWasSavedNotification;
-import songscribe.message.notification.LayoutDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
-import songscribe.message.notification.SongMetadataDidChangeNotification;
 import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
 
 /**
  * The model for data that is read from and written to SongScribe files.
- *
- * <h2>Lifecycle</h2>
- * A {@code Song} subscribes itself to the message bus in every constructor. MBassador holds
- * listeners weakly, so a discarded {@code Song} keeps responding to broadcasts, and posting
- * spurious undo steps, until it is garbage-collected: call {@link #dispose()} to detach it
- * deterministically ({@code ScoreView.setSong} does when replacing the active song).
  */
-public final class Song implements Disposable {
-
-    public enum LANGUAGE {
-        // Not used, the ordinals of the actual languages start at 1
-        NONE,
-        BENGALI,
-        ENGLISH,
-        BENGALI_ENGLISH,
-        ENGLISH_BENGALI,
-        SANSKRIT,
-        FRENCH,
-        SPANISH,
-        OTHER,
-    }
-
-    public static final String SRI_CHINMOY = "Sri Chinmoy";
-
-    public enum LyricsSource {
-        LYRICIST(" by ", Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
-        TEXT(" from ", Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),
-        OTHER(": ", Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
-
-        private final String connector;
-        private final String labelKey;
-
-        LyricsSource(String connector, String labelKey) {
-            this.connector = connector;
-            this.labelKey = labelKey;
-        }
-
-        public String getConnector() {
-            return connector;
-        }
-
-        @Override
-        public String toString() {
-            return Strings.get(labelKey);
-        }
-    }
-
-    /**
-     * A script a song's lyrics are written in. The application holds a {@code Script}, never a
-     * lyric number, which exists only in a file.
-     */
-    public enum Script {
-        LATIN,
-        BENGALI
-    }
+public final class Song {
 
     public static final double DEFAULT_REST_LENGTH_SS = 2.0;
     private static final double MIN_DEFAULT_REST_LENGTH_SS = 1.0;
 
     /**
-     * Stands in for {@code PageModel.getDefaultLineWidthSs()}, which is unreachable from the model
-     * layer, wherever a Song is built without the app running, so a Song is never born with a
-     * zero-width staff.
+     * The width a MusicXML document gets when it states none that is positive, so a Song is never
+     * born with a zero-width staff.
      */
     public static final double FALLBACK_LINE_WIDTH_SS = 90.0;
-
-    private static DoubleSupplier defaultLineWidthProvider = () -> FALLBACK_LINE_WIDTH_SS;
-
-    public static void setDefaultLineWidthProvider(DoubleSupplier provider) {
-        defaultLineWidthProvider = provider;
-    }
 
     // Never null: whether the header mark is drawn is decided by the mark's computed content
     // width, never by nullness.
     private Tempo tempo = Tempo.DEFAULT;
 
     private SongMetadata metadata = new SongMetadata(
-        Strings.get(Strings.DOCUMENT_UNTITLED),  // title
         Strings.get(Strings.SONG_DEFAULT_NUMBER), // number
-        "",    // place
-        PartialDate.EmptyDate.INSTANCE, // date
-        SRI_CHINMOY,           // composer
-        SRI_CHINMOY,           // lyricist
-        LyricsSource.LYRICIST, // lyricsSource
-        false,  // arrangement
-        false,  // unofficialTranslation
-        "",     // subtitle
-        PartialDate.EmptyDate.INSTANCE // wordsDate
+        Strings.get(Strings.DOCUMENT_UNTITLED),   // title
+        "",                                       // subtitle
+        new Attribution(
+            "",                              // place
+            PartialDate.EmptyDate.INSTANCE,  // date
+            Attribution.SRI_CHINMOY,     // composer
+            Attribution.SRI_CHINMOY,     // lyricist
+            LyricsSource.LYRICIST,           // lyricsSource
+            false,                           // arrangement
+            PartialDate.EmptyDate.INSTANCE   // wordsDate
+        ),
+        false                                     // unofficialTranslation
     );
-
-    private final LANGUAGE language = LANGUAGE.NONE;
 
     private String underLyrics = "";
 
@@ -157,14 +85,16 @@ public final class Song implements Disposable {
 
     private String footnotes = "";
 
-    private final Attribution attributionElement = new Attribution();
+    private DocumentFonts fonts = DocumentFonts.defaultFonts();
+
+    private double attributionUserYOffsetSs = 0;
 
     private double rowHeightAdjustmentSs = 0;
 
     // Clamped to at least MIN_DEFAULT_REST_LENGTH_SS on every set.
     private double defaultRestLengthSs = DEFAULT_REST_LENGTH_SS;
 
-    private double lineWidthSs = defaultLineWidthProvider.getAsDouble();
+    private double lineWidthSs;
 
     private final IndexedList<Line> lineList = new IndexedList<>();
 
@@ -172,94 +102,49 @@ public final class Song implements Disposable {
 
     private final KeyInheritance keyInheritance = new KeyInheritance(this);
 
-    // Deliberately not persisted: which script a reader last looked at is a property of the
-    // session, not of the document, so every file opens on Script.LATIN.
-    private Script activeScript = Script.LATIN;
-
-    /**
-     * False for a legacy document, whose xPos values are absolute positions and are ignored.
-     * Always true when saving.
-     */
-    private boolean hasBeenDynamicallyLaidOut = false;
-
-    /**
-     * Version of the in-memory representation (1 legacy, 2 LineElement), distinct from the IO
-     * file format version.
-     */
-    private int formatVersion = 1;
-
-    private boolean modified;
-
     // Held rather than inlined so the depth counters and the accumulated batch cannot be
-    // reached except through the API that keeps them balanced. Not final: endLoad replaces the
-    // load's session with an edit session.
+    // reached except through the API that keeps them balanced. Not final: openForEditing
+    // replaces the load's session with an edit session.
     private ModificationSession modifications;
-
-    // While on, Line mutation guards are bypassed so the song can auto-maintain the terminal
-    // invariant without triggering the guards that protect against user-driven invariant
-    // violations. Nested because the maintenance paths nest: removeLine calls addLine to
-    // repopulate an emptied song, and the inner call must not disarm the guards the outer one is
-    // still relying on.
-    private final NestingCounter autoMaintenance = new NestingCounter();
 
     private final TerminalMaintainer terminal = new TerminalMaintainer(this);
 
-    // This song's own linter. Initialized here so every constructor, the load's included,
-    // creates it before anything can build a LintingNotification for this song.
-    private final Linter linter = new Linter(this);
+    private int revision = 0;
 
-    private final MessageSubscription subscription;
-
-    public Song() {
-        this(EditSession::new);
+    public Song(Ss lineWidth) {
+        lineWidthSs = lineWidth.value();
+        modifications = new EditSession(this);
 
         // Tracking is suspended so that setup changes post no SongDidChangeNotification to global
         // subscribers before this Song is installed in any ScoreView.
         withoutMutationTracking(() -> {
             var initialLine = new Line(this);
             initialLine.setKey(Key.DEFAULT);
-            initialLine.addElement(newTerminalElement(ElementType.FINAL_DOUBLE_BARLINE));
+            initialLine.addElement(newTerminalElement(TerminalType.FINAL_DOUBLE_BARLINE));
             lineList.insert(0, initialLine);
         });
     }
 
     /**
-     * A song with no lines, in a load until {@link #endLoad}: a change records nothing for undo
-     * and posts nothing, and a reported change goes into the load's report.
+     * A song with no lines, in a load until {@link #openForEditing}: a change records nothing
+     * for undo and posts nothing, and a reported change goes into the load's report.
      */
-    static Song newInLoad() {
-        return new Song(LoadSession::new);
+    static LoadSession newInLoad(Ss lineWidth) {
+        return new LoadSession(load -> new Song(load, lineWidth));
     }
 
-    private Song(Function<Song, ModificationSession> session) {
-        modifications = session.apply(this);
-        subscription = new MessageSubscription(this);
+    private Song(LoadSession load, Ss lineWidth) {
+        lineWidthSs = lineWidth.value();
+        modifications = load;
     }
 
     /**
      * Must be called once, on a song from {@link #newInLoad}. Afterwards the song is open for
      * editing.
      */
-    ChangeReport endLoad() {
-        var report = modifications.endLoad();
+    void openForEditing() {
         modifications = new EditSession(this);
-        return report;
     }
-
-    /**
-     * Idempotent. See the class's {@code Lifecycle} section.
-     */
-    @Override
-    public void dispose() {
-        subscription.dispose();
-    }
-
-    @Handler
-    public void documentWasSaved(DocumentWasSavedNotification message) {
-        modified = false;
-    }
-
-
 
     public Tempo getTempo() {
         return tempo;
@@ -269,53 +154,14 @@ public final class Song implements Disposable {
         return metadata;
     }
 
-    public String getTitle() {
-        return metadata.title();
-    }
-
-    public String getSubtitle() {
-        return metadata.subtitle();
-    }
-
-    public String getNumberedTitle() {
-        return numberedTitle(metadata.number(), metadata.title());
-    }
-
-    public static String numberedTitle(String number, String title) {
-        if (number.isEmpty()) {
-            return title;
-        }
-
-        return number + ". " + title;
-    }
-
-    public String getPlace() {
-        return metadata.place();
-    }
-
-    public PartialDate getDate() {
-        return metadata.date();
-    }
-
-    /**
-     * @return {@link PartialDate.EmptyDate} when the words are dated with the music
-     */
-    public PartialDate getWordsDate() {
-        return metadata.wordsDate();
-    }
-
-    public LANGUAGE getLanguage() {
-        return language;
-    }
-
-    public String getLyricsText() {
+    public String getLyricsText(Script script) {
         var sb = new StringBuilder(1000);
 
         for (var i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
 
             for (var j = 0; j < line.effectiveElementCount(); j++) {
-                var lyric = line.getElement(j).getLyricForScript(activeScript);
+                var lyric = line.getElement(j).getLyricForScript(script);
 
                 // A word carrier writes no text: the hyphen after the word's syllable already joins it.
                 if (lyric == null || (lyric instanceof Lyric.Carrier carrier && carrier.kind().joinsWord())) {
@@ -363,40 +209,27 @@ public final class Song implements Disposable {
         return footnotes;
     }
 
-    public boolean isUnofficialTranslation() {
-        return metadata.unofficialTranslation();
+    /**
+     * Do not retain: the reference is swapped on each font change.
+     */
+    public DocumentFonts getFonts() {
+        return fonts;
     }
 
-    public String getComposer() {
-        return metadata.composer();
+    public boolean showTranslation() {
+        return SongMetadata.creditsTranslation(metadata.unofficialTranslation(), !translatedLyrics.isEmpty());
     }
 
-    public String getLyricist() {
-        return metadata.lyricist();
-    }
-
-    public LyricsSource getLyricsSource() {
-        return metadata.lyricsSource();
-    }
-
-    public boolean isArrangement() {
-        return metadata.arrangement();
+    /** Positive downward, from the position that layout gives the attribution block. */
+    public double getAttributionUserYOffsetSs() {
+        return attributionUserYOffsetSs;
     }
 
     /**
-     * The single authoritative derivation of the translation flag; rendering and IO pass this to
-     * {@link AttributionFormatter}.
+     * Records no mutation: written only by document load.
      */
-    public boolean showTranslation() {
-        return !metadata.unofficialTranslation() && !translatedLyrics.isEmpty();
-    }
-
-    public Attribution getAttributionElement() {
-        return attributionElement;
-    }
-
-    public String getNumber() {
-        return metadata.number();
+    public void setAttributionUserYOffsetSs(double userYOffsetSs) {
+        attributionUserYOffsetSs = userYOffsetSs;
     }
 
     /**
@@ -407,33 +240,21 @@ public final class Song implements Disposable {
         return lines.isEmpty() ? Key.DEFAULT : lines.getFirst().getRunningKey();
     }
 
-    public boolean isModified() {
-        return modified;
+    /**
+     * The count of the edits that this song delivered, an undo and a redo included. It differs from
+     * an earlier answer when an edit was delivered since. A refused edit and a change under a
+     * suspension of mutation tracking do not count.
+     */
+    public int getRevision() {
+        return revision;
     }
 
-    public Linter getLinter() {
-        return linter;
+    void advanceRevision() {
+        revision++;
     }
 
     public KeyInheritance keyInheritance() {
         return keyInheritance;
-    }
-
-    public Script getActiveScript() {
-        return activeScript;
-    }
-
-    /**
-     * Which script is shown is a property of the session, not of the document: selecting one does
-     * not mark the song modified, and it adds no undo step.
-     */
-    public void setActiveScript(Script activeScript) {
-        if (activeScript == this.activeScript) {
-            return;
-        }
-
-        this.activeScript = activeScript;
-        MessageCenter.post(new ActiveScriptDidChangeNotification(this));
     }
 
     public Line getLine(int index) {
@@ -504,18 +325,6 @@ public final class Song implements Disposable {
         return new Ss(lineWidthSs);
     }
 
-    public int getLineWidthPx() {
-        return DocumentScale.ssToPx(lineWidthSs).sizePx();
-    }
-
-    public boolean hasBeenDynamicallyLaidOut() {
-        return hasBeenDynamicallyLaidOut;
-    }
-
-    public int getFormatVersion() {
-        return formatVersion;
-    }
-
     public void setTempo(Tempo tempo) {
         mutateMetadata(MetadataField.TEMPO, this.tempo, tempo, () -> this.tempo = tempo);
     }
@@ -579,6 +388,15 @@ public final class Song implements Disposable {
         mutateMetadata(MetadataField.FOOTNOTES, footnotes, newFootnotes, () -> footnotes = newFootnotes);
     }
 
+    public void setFonts(DocumentFonts newFonts) {
+        if (fonts.equals(newFonts)) {
+            return;
+        }
+
+        var oldFonts = fonts;
+        withModification(() -> applyChange(new FontChange(oldFonts, newFonts), () -> fonts = newFonts));
+    }
+
     public void setRowHeightAdjustmentSs(double rowHeightAdjustment) {
         mutateLayout(
             LayoutField.ROW_HEIGHT_ADJUSTMENT_SS, rowHeightAdjustmentSs, rowHeightAdjustment,
@@ -594,13 +412,10 @@ public final class Song implements Disposable {
     }
 
     /**
-     * Use {@link songscribe.ui.component.ScoreView#updatePageLayout}, which also re-lays out the
-     * page; writing the width here alone leaves the page laid out for a different width.
+     * Records no mutation: written only by document load.
      */
     public void setLineWidthSs(Ss lineWidth) {
-        var lineWidthValueSs = lineWidth.value();
-        mutateLayout(
-            LayoutField.LINE_WIDTH_SS, lineWidthSs, lineWidthValueSs, () -> lineWidthSs = lineWidthValueSs);
+        lineWidthSs = lineWidth.value();
     }
 
     /**
@@ -666,7 +481,7 @@ public final class Song implements Disposable {
      * When the insertion makes {@code line} the new last line, the terminal invariant transfers to
      * it, so the last element of the last line is always a valid terminal. The transfer is skipped
      * during a load or while mutation tracking is suspended, so test setup can install lines with
-     * arbitrary terminals.
+     * arbitrary terminals, and while replaying, because the replayed batch already holds it.
      *
      * <p>A tie on the last note of a line ends at the start of the next line, so the insertion can
      * move the end of a tie crossing out of the line before {@code line} or out of {@code line};
@@ -680,20 +495,26 @@ public final class Song implements Disposable {
         var willBecomeNewLast = index == lines.size();
         var previousLastLine = lines.isEmpty() ? null : lines.getLast();
 
-        withModification(() -> autoMaintenance.during(() -> {
-            applyChange(new LineInsertion(index, line), () -> lineList.insert(index, line));
+        withModification(() -> {
+            insertLine(index, line);
 
-            if (willBecomeNewLast && enforcesEditInvariants() && !isReplaying()) {
+            if (willBecomeNewLast && repairsItself()) {
                 terminal.maintainOnLastLineChange(previousLastLine, line);
             }
-        }));
+        });
+    }
+
+    private void insertLine(int index, Line line) {
+        applyChange(new LineInsertion(index, line), () -> lineList.insert(index, line));
     }
 
     /**
      * A normally-tracked removal always leaves the song with at least one line: removing the sole
-     * line inserts a fresh empty one, and removing the last line installs the terminal on the new
-     * last line. Both are skipped during a load, when mutation tracking is suspended, or while
-     * replaying, which legitimately pass through a transient zero-line state.
+     * line first inserts a fresh one after it, which takes the sole line's own key, and removing
+     * the last line installs the terminal on the new last line. A fresh line always ends in a
+     * final double barline. Both are skipped during a load, when mutation tracking is suspended,
+     * or while replaying. A load and a suspension may leave the song with no line; a replay
+     * applies the changes its batch already holds.
      *
      * <p>The removed line keeps its elements, and they keep pointing at it, so undo can put it
      * back unchanged. The last note of the line before is untied, and the change report has no
@@ -706,24 +527,29 @@ public final class Song implements Disposable {
         var deletedLine = lines.get(index);
         var wasLast = index == lines.size() - 1;
 
-        withModification(() -> autoMaintenance.during(() -> {
+        withModification(() -> {
             // Recorded before the deletion, so reverse-order undo puts the line back before it
             // re-ties the anchor.
             deletedLine.untieEntering();
+
+            if (lines.size() == 1 && repairsItself()) {
+                // Inserted before the removal, so the song is never empty and the key invariant
+                // always has a line to read the key from. The key is set by name, because the
+                // fresh line inherits the key the sole line ends in.
+                var freshLine = new Line(this);
+                insertLine(index + 1, freshLine);
+                freshLine.setKey(deletedLine.getKey());
+            }
 
             applyChange(
                 new LineDeletion(index, deletedLine),
                 () -> lineList.remove(index)
             );
 
-            if (wasLast && enforcesEditInvariants() && !isReplaying()) {
-                if (!lines.isEmpty()) {
-                    terminal.maintainOnLastLineChange(null, lines.getLast());
-                } else {
-                    addLine(0, new Line(this));
-                }
+            if (wasLast && repairsItself()) {
+                terminal.maintainOnLastLineChange(null, lines.getLast());
             }
-        }));
+        });
     }
 
     /**
@@ -761,7 +587,7 @@ public final class Song implements Disposable {
         terminal.installAfterParsing();
     }
 
-    static StaffElement newTerminalElement(ElementType type) {
+    static StaffElement newTerminalElement(TerminalType type) {
         return TerminalMaintainer.newTerminalElement(type);
     }
 
@@ -779,27 +605,15 @@ public final class Song implements Disposable {
         return line != null && line.getSong().isTerminal(element, line);
     }
 
-    public void checkTerminalPolicyForInsertion(Line line, int index, ElementType incoming) {
-        terminal.checkTerminalPolicyForInsertion(line, index, incoming);
+    TerminalMaintainer terminal() {
+        return terminal;
     }
 
-    public void checkTerminalPolicyForReplacement(Line line, int index, ElementType incoming) {
-        terminal.checkTerminalPolicyForReplacement(line, index, incoming);
-    }
-
-    public void checkTerminalPolicyForRemoval(Line line, StaffElementRun.ElementRange range) {
-        terminal.checkTerminalPolicyForRemoval(line, range);
-    }
-
-    public ElementType currentTerminalType() {
-        return terminal.currentTerminalType();
-    }
-
-    public boolean canReplaceTerminal(ElementType incomingType) {
+    public boolean canReplaceTerminal(TerminalType incomingType) {
         return terminal.canReplaceTerminal(incomingType);
     }
 
-    public void replaceTerminal(ElementType incomingType) {
+    public void replaceTerminal(TerminalType incomingType) {
         terminal.replaceTerminal(incomingType);
     }
 
@@ -818,8 +632,8 @@ public final class Song implements Disposable {
         return modifications.enforcesEditInvariants();
     }
 
-    boolean isInAutoMaintenance() {
-        return autoMaintenance.isOn();
+    boolean repairsItself() {
+        return modifications.repairsItself();
     }
 
     public boolean isReplaying() {
@@ -833,23 +647,6 @@ public final class Song implements Disposable {
      */
     public void withoutMutationTracking(Runnable body) {
         modifications.withoutMutationTracking(body);
-    }
-
-    public <T> T withoutMutationTrackingResult(Supplier<T> body) {
-        return modifications.withoutMutationTrackingResult(body);
-    }
-
-    /**
-     * The edit closes while replay mode is still in force, so no modification rule runs over the
-     * replayed batch, which already carries every removal the rules made when it was first
-     * recorded. Replay mode outside and the edit inside is what keeps undo and redo from judging
-     * the song a second time.
-     *
-     * @param body receives the structural changes a replay applies; it must not keep them past
-     *     its own return
-     */
-    void replay(Consumer<Replay> body) {
-        modifications.replay(() -> body.accept(new Replay(this)));
     }
 
     /**
@@ -874,10 +671,6 @@ public final class Song implements Disposable {
      * closes, so nothing here tells the caller of a refusal: a caller that acts on it opens the
      * outermost bracket with {@link #edit} or {@link #editForResult}. A change that {@code body}
      * makes to state outside the song goes through {@link #whenAccepted}.
-     *
-     * <p>One edit must not change both a document font and a speed. The song does not hold the
-     * document fonts, so it cannot reverse a font change, and a refusal of such an edit throws
-     * {@link IllegalStateException}.
      *
      * @invariant during an edit, every state change made inside the bracket is recorded as a
      *     mutation in its batch
@@ -905,13 +698,12 @@ public final class Song implements Disposable {
      * Makes one whole edit, for a caller that acts on whether the song kept it. No modification
      * bracket is open, because only the outermost bracket can refuse.
      *
-     * <p>{@code body} carries the obligations stated on {@link #withModification(Runnable)}: it
-     * records every change to the song, and it does not change both a document font and a speed.
-     * A refusal has the effects stated there: the song is as it was before the edit, with the same
-     * element objects, so a selected mark is still found by its element.
+     * <p>{@code body} carries the obligation stated on {@link #withModification(Runnable)}: it
+     * records every change to the song. A refusal has the effects stated there: the song is as it
+     * was before the edit, with the same element objects, so a selected mark is still found by its
+     * element.
      *
-     * @param label the name of the undo step, or {@code null} to keep the name that is pending in
-     *     {@link songscribe.undo.UndoController}
+     * @param label the name of the undo step, or {@code null} when the caller gives none
      * @return whether the song kept the edit; during a load, always {@link EditOutcome#ACCEPTED}
      * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
      */
@@ -923,8 +715,7 @@ public final class Song implements Disposable {
      * Makes one whole edit, as {@link #edit} does and under the same obligations, for a caller
      * that also needs a value from {@code body}. No modification bracket is open.
      *
-     * @param label the name of the undo step, or {@code null} to keep the name that is pending in
-     *     {@link songscribe.undo.UndoController}
+     * @param label the name of the undo step, or {@code null} when the caller gives none
      * @return the value of {@code body}, or that the song refused the edit; during a load, always
      *     the value
      * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
@@ -946,14 +737,6 @@ public final class Song implements Disposable {
      */
     public void whenAccepted(Runnable followUp) {
         modifications.whenAccepted(followUp);
-    }
-
-    /**
-     * The mutations that subscribers make in response coalesce into one
-     * {@link SongDidChangeNotification}.
-     */
-    public void postWithModification(Message message) {
-        modifications.postWithModification(message);
     }
 
     /**
@@ -984,13 +767,11 @@ public final class Song implements Disposable {
      * @see ModificationSession#applyChange
      */
     void applyChange(Mutation mutation, Runnable mutator) {
-        var startingKeyBefore = keyInheritance.startingKeyBefore(mutation);
-
         modifications.applyChange(mutation, mutator);
 
-        keyInheritance.maintainInvariant(mutation, startingKeyBefore);
+        keyInheritance.maintainInvariant(mutation);
 
-        if (isReplaying() || !enforcesEditInvariants()) {
+        if (!repairsItself()) {
             return;
         }
 
@@ -1004,15 +785,6 @@ public final class Song implements Disposable {
             var line = restamp.line();
             line.modifyElement(line.getElementIndex(restamp.note()), ElementField.ACCIDENTAL, restamp::stamp);
         }
-    }
-
-    /**
-     * Takes only a change to the document as a whole, because a change to a line or an element
-     * is recorded only by the model's own operations, which make the repairs the change needs.
-     * The rules of {@link #applyChange(Mutation, Runnable)} apply.
-     */
-    public void applyChange(DocumentMutation mutation, Runnable mutator) {
-        applyChange((Mutation) mutation, mutator);
     }
 
     /**
@@ -1034,36 +806,6 @@ public final class Song implements Disposable {
      */
     public void report(RecordedChange change) {
         modifications.report(change);
-    }
-
-    public void setModified(boolean modified) {
-        this.modified = modified;
-    }
-
-    public void setHasBeenDynamicallyLaidOut(boolean hasBeenDynamicallyLaidOut) {
-        this.hasBeenDynamicallyLaidOut = hasBeenDynamicallyLaidOut;
-    }
-
-    public void setFormatVersion(int formatVersion) {
-        this.formatVersion = formatVersion;
-    }
-
-    @Handler
-    public void metadataDidChange(SongMetadataDidChangeNotification update) {
-        setMetadata(update.getMetadata());
-    }
-
-    @Handler
-    public void layoutDidChange(LayoutDidChangeNotification update) {
-        withModification(() -> {
-            if (update.getRowHeightAdjustmentSs() != null) {
-                setRowHeightAdjustmentSs(update.getRowHeightAdjustmentSs());
-            }
-
-            if (update.getLineWidthSs() != null) {
-                setLineWidthSs(new Ss(update.getLineWidthSs()));
-            }
-        });
     }
 
     private static String normalizeUnderLyrics(String text) {

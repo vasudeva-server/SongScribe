@@ -34,6 +34,7 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.EngravingConstants;
@@ -119,6 +120,7 @@ public class LayoutEngine {
             / (2 * TIE_APEX_CONTROL_REACH);
 
     private final LyricRenderMetrics lyricRenderMetrics;
+    private final Script activeScript;
     private final double staffRightMarginSs;
     private final DocumentFontsHolder fonts;
 
@@ -127,13 +129,15 @@ public class LayoutEngine {
 
     public LayoutEngine(
         LyricRenderMetrics lyricRenderMetrics,
+        Script activeScript,
         double staffRightMarginSs,
         DocumentFontsHolder fonts) {
         this.lyricRenderMetrics = lyricRenderMetrics;
+        this.activeScript = activeScript;
         this.staffRightMarginSs = staffRightMarginSs;
         this.fonts = fonts;
 
-        columnBuilder = new ElementColumnBuilder(lyricRenderMetrics);
+        columnBuilder = new ElementColumnBuilder(lyricRenderMetrics, activeScript);
         // The song's staff width, not a line's content width, which varies with column count:
         // every line's extents then clamp alike.
         verticalCalculator = new VerticalStackingCalculator(staffRightMarginSs, fonts);
@@ -206,14 +210,13 @@ public class LayoutEngine {
         LayoutResult.Builder builder,
         LyricLayoutBuilder.EnteringMark enteringLyricMark) {
 
-        var script = line.getSong().getActiveScript();
         var edges = new LyricLayoutBuilder.LineEdges(
             enteringLyricMark,
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
             lineExitLimitXSs(line, builder.columnsByElement()));
         var lyricResult = LyricLayoutBuilder.build(
             columns,
-            script,
+            activeScript,
             lyricRenderMetrics.layoutWidths(),
             edges);
 
@@ -300,7 +303,7 @@ public class LayoutEngine {
         var lastColumn = columns.getLast();
         var lastType = lastColumn.getElement().getType();
 
-        if (!lastType.isValidSongTerminal()) {
+        if (lastType.terminalType() == null) {
             return;
         }
 

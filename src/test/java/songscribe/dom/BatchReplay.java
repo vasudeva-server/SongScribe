@@ -31,38 +31,35 @@ import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.SongDidChangeNotification;
 
 /**
- * Records what a test's edits deliver on the class's bus, for replaying them through
- * {@link MutationReplayer}.
+ * Records what a test's edits deliver on the class's bus, for a test that undoes or
+ * redoes an edit, or reads its batch or its report.
  */
 final class BatchReplay {
-
-    /**
-     * The font target of a replay whose batch holds no font change. A test batch that does hold
-     * one fails here, rather than being replayed into nothing.
-     */
-    static final FontTarget NO_FONT_CHANGES = fonts -> {
-        throw new AssertionError("a replayed test batch set the document fonts");
-    };
 
     private BatchReplay() {
     }
 
     /**
-     * Takes the batch of each modification bracket that closes on the class's bus. The caller
+     * Takes the edit of each modification bracket that closes on the class's bus. The caller
      * disposes it.
      */
     static final class BatchRecorder {
-        private final List<List<Mutation>> batches = new ArrayList<>();
+        private final List<DeliveredEdit> edits = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
 
         @Handler
         void songDidChange(SongDidChangeNotification notification) {
-            batches.add(List.copyOf(notification.getMutations()));
+            edits.add(notification.getEdit());
+        }
+
+        /** The edits delivered since this recorder was made, in delivery order. */
+        List<DeliveredEdit> edits() {
+            return edits;
         }
 
         /** The batches delivered since this recorder was made, in delivery order. */
         List<List<Mutation>> batches() {
-            return batches;
+            return edits.stream().map(DeliveredEdit::mutations).toList();
         }
 
         void dispose() {

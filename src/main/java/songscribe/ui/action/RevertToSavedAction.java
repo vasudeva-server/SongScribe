@@ -30,6 +30,7 @@ import songscribe.message.command.RevertToSavedCommand;
 import songscribe.message.notification.DocumentWasSavedNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 import songscribe.ui.component.MainFrame;
+import songscribe.undo.UndoController;
 
 public final class RevertToSavedAction extends UIAction {
 
@@ -56,22 +57,21 @@ public final class RevertToSavedAction extends UIAction {
     public boolean updateEnabledState() {
         var enabledState = super.updateEnabledState() &&
             getMainFrame().getCurrentFile() != null &&
-            getScoreView().getSong().isModified();
+            UndoController.isModified();
         setEnabled(enabledState);
         return enabledState;
     }
 
-    // Saving clears the modified flag but posts no SongDidChangeNotification, so the
+    // A save leaves the document unmodified but posts no SongDidChangeNotification, so the
     // inherited handlers never re-run; listen for the save directly to disable the action.
     @Handler(priority = Message.MEDIUM_PRIORITY)
     public void documentWasSaved(DocumentWasSavedNotification message) {
         updateEnabledState();
     }
 
-    // Undo/redo posts SongDidChangeNotification with a stale modified flag before
-    // UndoController recomputes and corrects it via UndoStateDidChangeNotification;
-    // refresh again on that notification so this action doesn't stay enabled after
-    // undoing back to a clean state (see UndoRedoAction.undoStateDidChange).
+    // Undo/redo posts SongDidChangeNotification before UndoController moves the step, so
+    // isModified() still gives the answer from before the replay. Refresh again once the step
+    // has moved, so this action doesn't stay enabled after undoing back to a clean state.
     @Handler
     public void undoStateDidChange(UndoStateDidChangeNotification message) {
         updateEnabledState();

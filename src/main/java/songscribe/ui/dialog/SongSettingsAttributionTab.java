@@ -29,12 +29,14 @@ import java.awt.Graphics2D;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.InputVerifier;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
+import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import org.jspecify.annotations.Nullable;
@@ -43,18 +45,22 @@ import songscribe.Strings;
 import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
+import songscribe.dom.Attribution;
 import songscribe.dom.AttributionFormatter;
 import songscribe.dom.AttributionLine;
 import songscribe.dom.DocumentScale;
+import songscribe.dom.LyricsSource;
 import songscribe.dom.PartialDate;
-import songscribe.dom.Song;
-import songscribe.dom.SongAttribution;
+import songscribe.dom.PersonYears;
+import songscribe.dom.SongMetadata;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
 import songscribe.layout.TextBlock;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
+import songscribe.ui.LocalizedMessage;
+import songscribe.ui.OptionDialogs;
 import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
@@ -74,31 +80,12 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private static final int COMPOSER_FIELD_COLUMNS = 27;
 
     private final MyJTextField placeField = new MyJTextField(PLACE_FIELD_COLUMNS);
-    // dialog.super(...) completes before any field initializer here runs, so the
-    // inherited bindings() already answers.
-    private final SongSettingsDateInputRow musicDate = new SongSettingsDateInputRow(
-        bindings(),
-        new SongSettingsDateInputRow.Names(
-            SongSettingsDialog.MUSIC_YEAR_FIELD,
-            SongSettingsDialog.MUSIC_MONTH_COMBO,
-            SongSettingsDialog.MUSIC_DAY_COMBO
-        )
-    );
-
     private final MyJTextField composerField = new MyJTextField(COMPOSER_FIELD_COLUMNS);
     private final MyJTextArea lyricistField = new MyJTextArea(LYRICIST_ROWS, LYRICIST_COLUMNS);
-    private final JComboBox<Song.LyricsSource> sourceCombo =
-        new JComboBox<>(Song.LyricsSource.values());
+    private final JComboBox<LyricsSource> sourceCombo =
+        new JComboBox<>(LyricsSource.values());
     private final JCheckBox differentDateCheckbox = new JCheckBox(
         Strings.get(Strings.DIALOG_SONG_SETTINGS_DIFFERENT_DATE)
-    );
-    private final SongSettingsDateInputRow wordsDate = new SongSettingsDateInputRow(
-        bindings(),
-        new SongSettingsDateInputRow.Names(
-            SongSettingsDialog.WORDS_YEAR_FIELD,
-            SongSettingsDialog.WORDS_MONTH_COMBO,
-            SongSettingsDialog.WORDS_DAY_COMBO
-        )
     );
     private final JPanel wordsDatePanel = new JPanel();
     private final JCheckBox unofficialTranslationCheck = new JCheckBox(
@@ -122,15 +109,37 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     // re-packs the dialog when its height changes, and a preview following each keystroke
     // would resize the window under the user mid-word.
     private final Property<String> place =
-        Controls.text(placeField, Timing.ON_COMMIT, SongAttribution::normalizePlace);
+        Controls.text(placeField, Timing.ON_COMMIT, Attribution::normalizePlace);
     private final Property<String> composer =
-        Controls.text(composerField, Timing.ON_COMMIT, SongAttribution::normalizePerson);
+        Controls.text(composerField, Timing.ON_COMMIT, Attribution::normalizePerson);
     private final Property<String> lyricist =
         Controls.text(lyricistField, Timing.ON_COMMIT, this::normalizeLyricist);
-    private final Property<Song.LyricsSource> lyricsSource = Controls.item(sourceCombo);
+    private final Property<LyricsSource> lyricsSource = Controls.item(sourceCombo);
     private final Property<Boolean> differentDate = Controls.selected(differentDateCheckbox);
     private final Property<Boolean> unofficialTranslation = Controls.selected(unofficialTranslationCheck);
     private final Property<Boolean> arrangement = Controls.selected(arrangementCheck);
+
+    // Declared after the name properties, because each row asks for the years of its person while it
+    // is built. dialog.super(...) completes before any field initializer here runs, so the inherited
+    // bindings() already answers.
+    private final SongSettingsDateInputRow musicDate = new SongSettingsDateInputRow(
+        bindings(),
+        new SongSettingsDateInputRow.Names(
+            SongSettingsDialog.MUSIC_YEAR_FIELD,
+            SongSettingsDialog.MUSIC_MONTH_COMBO,
+            SongSettingsDialog.MUSIC_DAY_COMBO
+        ),
+        this::composerYears
+    );
+    private final SongSettingsDateInputRow wordsDate = new SongSettingsDateInputRow(
+        bindings(),
+        new SongSettingsDateInputRow.Names(
+            SongSettingsDialog.WORDS_YEAR_FIELD,
+            SongSettingsDialog.WORDS_MONTH_COMBO,
+            SongSettingsDialog.WORDS_DAY_COMBO
+        ),
+        this::lyricistYears
+    );
 
     // The attribution and sub-attribution fonts are this tab's own context: no Swing
     // component holds either, so these are where they live, and the chooser rows'
@@ -158,11 +167,19 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     SongSettingsAttributionTab(SongSettingsDialog dialog) {
         dialog.super(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
         placeField.setName(SongSettingsDialog.PLACE_FIELD);
+        composerField.setName(SongSettingsDialog.COMPOSER_FIELD);
+        lyricistField.setName(SongSettingsDialog.LYRICIST_FIELD);
+        differentDateCheckbox.setName(SongSettingsDialog.DIFFERENT_DATE_CHECK);
+
+        var personVerifier = new PersonVerifier();
+        composerField.setInputVerifier(personVerifier);
+        lyricistField.setInputVerifier(personVerifier);
+
         attributionPreview.setName(SongSettingsDialog.ATTRIBUTION_PREVIEW);
 
         sourceCombo.setEditable(false);
-        composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Song.SRI_CHINMOY);
-        lyricistField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Song.SRI_CHINMOY);
+        composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Attribution.SRI_CHINMOY);
+        lyricistField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Attribution.SRI_CHINMOY);
         lyricistField.setLineWrap(true);
         lyricistField.setWrapStyleWord(true);
         attributionPreview.setOpaque(true);
@@ -189,10 +206,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             Widgets.labelText(attributionFontLabel), attributionFont, FontDescription::full);
         dialogBindings.bind(
             Widgets.labelText(subAttributionFontLabel), subAttributionFont, FontDescription::full);
-
-        // An empty lyricist inherits the composer, so a committed composer is mirrored
-        // into a lyricist field the user has left blank.
-        dialogBindings.onNotify(composer, this::inheritComposerIntoEmptyLyricist);
 
         // The preview is one derivation over every value above, folded through a
         // ValueProperty so the re-pack below runs on a change to what is drawn rather
@@ -413,15 +426,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     }
 
     private String normalizeLyricist(String text) {
-        return SongAttribution.resolveLyricist(text, composer.get());
-    }
-
-    /**
-     * A lyricist that is not blank already holds what {@link SongAttribution#resolveLyricist}
-     * answers for it, so the write is equal and silent.
-     */
-    private void inheritComposerIntoEmptyLyricist() {
-        lyricist.set(normalizeLyricist(lyricist.get()));
+        return Attribution.resolveLyricist(text, composer.get());
     }
 
     /**
@@ -430,49 +435,29 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      * to the framework and the preview would answer stale.
      */
     private AttributionPreviewWidget.PreviewState buildPreviewState() {
-        // The SongAttribution constructor normalizes each field and resolves a blank lyricist,
-        // so the raw property text is passed through directly.
-        var translation = unofficialTranslation.get();
-        var credits = new SongAttribution(
+        var showTranslation = SongMetadata.creditsTranslation(unofficialTranslation.get(), hasTranslation.get());
+
+        return new AttributionPreviewWidget.PreviewState(
+            attributionFont.get(),
+            subAttributionFont.get(),
+            AttributionFormatter.lines(getAttribution(), showTranslation)
+        );
+    }
+
+    /**
+     * Both the commit and the preview ask here. Every field goes in raw: the constructor of
+     * {@link Attribution} normalizes each one and resolves a blank lyricist.
+     */
+    Attribution getAttribution() {
+        return new Attribution(
             place.get(),
-            getDate(),
+            musicDate.getDate(),
             composer.get(),
             lyricist.get(),
             lyricsSource.get(),
             arrangement.get(),
             getWordsDate()
         );
-        var showTranslation = !translation && hasTranslation.get();
-
-        return new AttributionPreviewWidget.PreviewState(
-            attributionFont.get(),
-            subAttributionFont.get(),
-            AttributionFormatter.lines(credits, showTranslation)
-        );
-    }
-
-    String getPlaceText() {
-        return place.get();
-    }
-
-    PartialDate getDate() {
-        return musicDate.getDate();
-    }
-
-    String getComposerText() {
-        return composer.get();
-    }
-
-    String getLyricistText() {
-        return lyricist.get();
-    }
-
-    Song.LyricsSource getLyricsSource() {
-        return lyricsSource.get();
-    }
-
-    boolean isArrangement() {
-        return arrangement.get();
     }
 
     boolean isUnofficialTranslation() {
@@ -481,9 +466,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     /**
      * An unchecked "different date" box contributes no date at all, whatever its fields still
-     * hold. Both the commit and the preview ask here.
+     * hold.
      */
-    PartialDate getWordsDate() {
+    private PartialDate getWordsDate() {
         if (!differentDate.get()) {
             return PartialDate.EmptyDate.INSTANCE;
         }
@@ -493,30 +478,92 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
     /**
      * Whatever is put in comes back out, except that a words date equal to the music date
-     * arrives already collapsed to {@link PartialDate.EmptyDate}, because {@code SongMetadata}
+     * arrives already collapsed to {@link PartialDate.EmptyDate}, because {@link Attribution}
      * stores it that way.
      *
-     * <p>The composer is written before the lyricist, so the inheritance effect the composer
-     * fires writes a lyricist the stored one then replaces.
+     * <p>The composer and the lyricist are written before the dates, because a date row reads its
+     * year with the range of its person.
      */
     void populate(SongSettingsInput input) {
         var metadata = input.metadata();
+        var attribution = metadata.attribution();
         var fonts = input.fonts();
 
         hasTranslation.set(input.lyrics().hasTranslation());
         attributionFont.set(fonts.getFont(FontKey.ATTRIBUTION));
         subAttributionFont.set(fonts.getFont(FontKey.SUB_ATTRIBUTION));
-        place.set(metadata.place());
-        musicDate.setDate(metadata.date());
-        composer.set(metadata.composer());
-        lyricist.set(metadata.lyricist());
-        lyricsSource.set(metadata.lyricsSource());
-        arrangement.set(metadata.arrangement());
+        place.set(attribution.place());
+        composer.set(attribution.composer());
+        lyricist.set(attribution.lyricist());
+        musicDate.setDate(attribution.date());
+        lyricsSource.set(attribution.lyricsSource());
+        arrangement.set(attribution.arrangement());
         unofficialTranslation.set(metadata.unofficialTranslation());
 
-        var storedWordsDate = metadata.wordsDate();
+        var storedWordsDate = attribution.wordsDate();
         wordsDate.setDate(storedWordsDate);
         differentDate.set(storedWordsDate != PartialDate.EmptyDate.INSTANCE);
+    }
+
+    private PersonYears composerYears() {
+        return PersonYears.of(composer.get());
+    }
+
+    private PersonYears lyricistYears() {
+        return PersonYears.of(normalizeLyricist(lyricist.get()));
+    }
+
+    /**
+     * Lets no date stand whose year is out of the range of its person.
+     */
+    private final class PersonVerifier extends InputVerifier {
+
+        @Override
+        public boolean verify(JComponent input) {
+            return musicDate.isDateInRange() && wordsDate.isDateInRange();
+        }
+
+        @Override
+        public boolean shouldYieldFocus(JComponent source, JComponent target) {
+            var years = clearDateOutOfRange();
+
+            if (years == null) {
+                return true;
+            }
+
+            OptionDialogs.showWarningMessage(
+                source,
+                Strings.ALERT_TITLE_DATE_CLEARED,
+                LocalizedMessage.of(Strings.ALERT_DATE_CLEARED, years.firstYear(), years.lastYear())
+            );
+
+            // Refusing OK lets the user see the empty date before the dialog commits it.
+            return target != SwingUtilities.getRootPane(source).getDefaultButton();
+        }
+
+        /**
+         * At most one date is out of range, because one name changes at a time and a lyricist that
+         * the user leaves is never blank.
+         *
+         * @return the years of the person whose date was cleared, or {@code null} when the user has
+         *     nothing to be told
+         */
+        private @Nullable PersonYears clearDateOutOfRange() {
+            if (!musicDate.isDateInRange()) {
+                musicDate.clear();
+                return composerYears();
+            }
+
+            if (!wordsDate.isDateInRange()) {
+                wordsDate.clear();
+
+                // An unchecked "different date" box hides this row, and the song does not take its
+                // date, so a warning about it would name a date that the user cannot see.
+                return differentDate.get() ? lyricistYears() : null;
+            }
+
+            return null;
+        }
     }
 
     /**

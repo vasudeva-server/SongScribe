@@ -25,6 +25,7 @@ import java.util.List;
 import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Song;
 import songscribe.engraving.Staff;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.AccidentalGeometry;
@@ -118,7 +119,7 @@ public class VerticalStackingCalculator {
             systemExtents.yGet(Direction.DOWN, lineFootprint) - lyricBandBottomYSs;
 
         // Apply manual offsets post-layout (no collision re-run)
-        applyManualOffsets(builder);
+        applyManualOffsets(line.getSong(), builder);
 
         var contentAboveStaffSs = calculateContentAboveStaffSs(
             systemExtents, lineWidthSs, line, builder);
@@ -144,18 +145,13 @@ public class VerticalStackingCalculator {
         var topExtentSs = systemExtents.yGet(Direction.UP, new Footprint(0, lineWidthSs));
         var contentAboveStaffSs = Math.max(0.0, -topExtentSs - Staff.STAFF_HALF_SS);
 
-        if (!line.isFirst()) {
+        var attribution = builder.decorationLayouts().attribution();
+
+        if (attribution == null || line.getSong().getAttributionUserYOffsetSs() >= 0) {
             return contentAboveStaffSs;
         }
 
-        var attribution = line.getSong().getAttributionElement();
-
-        if (attribution.getUserYOffsetSs() >= 0) {
-            return contentAboveStaffSs;
-        }
-
-        var finalLayout = builder.decorationLayouts().requireDecorationLayout(attribution);
-        var aboveFromAttribution = -finalLayout.ySs() - Staff.STAFF_HALF_SS;
+        var aboveFromAttribution = -attribution.ySs() - Staff.STAFF_HALF_SS;
 
         return Math.max(contentAboveStaffSs, aboveFromAttribution);
     }
@@ -190,8 +186,8 @@ public class VerticalStackingCalculator {
      * Offsets are applied after all collision detection; no collision re-run occurs, so the user
      * owns any resulting overlap.
      */
-    private void applyManualOffsets(LayoutResult.Builder builder) {
-        builder.decorationLayouts().applyUserOffsets();
+    private void applyManualOffsets(Song song, LayoutResult.Builder builder) {
+        builder.decorationLayouts().applyUserOffsets(song.getAttributionUserYOffsetSs());
     }
 
 }

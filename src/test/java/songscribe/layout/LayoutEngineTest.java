@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
 import songscribe.dom.Lyric;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
@@ -89,7 +90,7 @@ class LayoutEngineTest extends UnitTest {
         var carried = carrier(Lyric.Carrier.Kind.HYPHEN);
         var landing = syllable("na", SyllableEnd.WORD_END);
         var accidentalCarried = withLyric(
-            note(STAFF_POSITION, Accidental.DOUBLE_FLAT), Song.Script.LATIN, new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN));
+            note(STAFF_POSITION, Accidental.DOUBLE_FLAT), Script.LATIN, new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN));
         var accidentalLanding = syllable("na", SyllableEnd.WORD_END);
 
         return Stream.of(
@@ -114,7 +115,7 @@ class LayoutEngineTest extends UnitTest {
         var song = songOfLines(testCase.firstLine(), testCase.secondLine());
         var fonts = DocumentFonts.defaultFonts();
         var engine = new LayoutEngine(
-            LyricRenderMetrics.forFont(fonts.getLyricsFont()), STAFF_RIGHT_MARGIN_SS, fonts);
+            LyricRenderMetrics.forFont(fonts.getLyricsFont()), Script.LATIN, STAFF_RIGHT_MARGIN_SS, fonts);
 
         var result = layOutSecondLine(engine, song);
         var hyphens = result.getLyricConnectors().stream()
@@ -156,7 +157,7 @@ class LayoutEngineTest extends UnitTest {
         var song = songOfLines(List.of(syllable("je", SyllableEnd.CONTINUES)), List.of(continuation, crotchet()));
         var fonts = DocumentFonts.defaultFonts();
         var metrics = LyricRenderMetrics.forFont(fonts.getLyricsFont());
-        var engine = new LayoutEngine(metrics, STAFF_RIGHT_MARGIN_SS, fonts);
+        var engine = new LayoutEngine(metrics, Script.LATIN, STAFF_RIGHT_MARGIN_SS, fonts);
 
         var result = layOutSecondLine(engine, song);
         var hyphens = result.getLyricConnectors().stream()

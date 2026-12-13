@@ -43,6 +43,51 @@ public record RecordedChange(ChangeHeading heading, String description, @Nullabl
     }
 
     /**
+     * @param stated the date of the music, as the file states it
+     */
+    public static RecordedChange musicDateDropped(String stated) {
+        return dateDropped(Strings.REPORT_REASON_DATE_MUSIC, stated);
+    }
+
+    /**
+     * The entry for a date of the music that kept its year, or its year and month.
+     *
+     * @param stated the whole date, as the file states it
+     */
+    public static RecordedChange musicDatePartDropped(String stated) {
+        return dateDropped(Strings.REPORT_REASON_DATE_MUSIC_PART, stated);
+    }
+
+    /**
+     * @param stated the date of the words, as the file states it
+     */
+    public static RecordedChange wordsDateDropped(String stated) {
+        return dateDropped(Strings.REPORT_REASON_DATE_WORDS, stated);
+    }
+
+    /**
+     * @param date a date of the music that {@code years} does not contain
+     */
+    public static RecordedChange musicDateOutOfRange(PartialDate date, PersonYears years) {
+        return dateOutOfRange(Strings.REPORT_REASON_DATE_MUSIC_RANGE, date, years);
+    }
+
+    /**
+     * @param date a date of the words that {@code years} does not contain
+     */
+    public static RecordedChange wordsDateOutOfRange(PartialDate date, PersonYears years) {
+        return dateOutOfRange(Strings.REPORT_REASON_DATE_WORDS_RANGE, date, years);
+    }
+
+    private static RecordedChange dateOutOfRange(String reasonKey, PartialDate date, PersonYears years) {
+        return dateDropped(reasonKey, date.isoDate(), years.firstYear(), years.lastYear());
+    }
+
+    private static RecordedChange dateDropped(String reasonKey, Object... args) {
+        return new RecordedChange(ChangeHeading.DATES_REMOVED, Strings.get(reasonKey, args), null);
+    }
+
+    /**
      * One entry for {@code line}, however many hidden tempos it held and showed.
      *
      * @param line {@code null} when the song has no line to name

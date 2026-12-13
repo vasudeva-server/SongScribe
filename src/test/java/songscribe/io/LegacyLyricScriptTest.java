@@ -28,7 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.UnitTest;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
+import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -43,7 +44,7 @@ class LegacyLyricScriptTest extends UnitTest {
     private static final int FIRST_LINE_INDEX = 0;
 
     /** A lyric number that names no script: scripts hold the numbers 1 through their count. */
-    private static final int UNKNOWN_LYRIC_NUMBER = Song.Script.values().length + 1;
+    private static final int UNKNOWN_LYRIC_NUMBER = Script.values().length + 1;
 
     private static final String LEGACY_DOCUMENT = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -83,7 +84,7 @@ class LegacyLyricScriptTest extends UnitTest {
         var file = directory.resolve("unknown-lyric-number.mssw");
         Files.writeString(file, LEGACY_DOCUMENT.formatted(UNKNOWN_LYRIC_NUMBER));
 
-        var result = SongLoader.load(file.toFile());
+        var result = SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
         var success = (SongLoadResult.Success) result;

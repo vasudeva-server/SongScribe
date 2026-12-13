@@ -33,7 +33,6 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.syllable;
@@ -114,7 +113,7 @@ class LineReplacementTest extends UnitTest {
         abstract List<String> notationAfterReplacement(ElementType newType);
 
         private static NoteElement afterBarline(Lyric lyric) {
-            return withLyric(StaffElementFactory.note(AFTER_BARLINE_STAFF_POSITION), Song.Script.LATIN, lyric);
+            return withLyric(StaffElementFactory.note(AFTER_BARLINE_STAFF_POSITION), Script.LATIN, lyric);
         }
     }
 
@@ -156,7 +155,7 @@ class LineReplacementTest extends UnitTest {
 
             assertThat(notation(line)).containsExactlyElementsOf(testCase.expectedNotation());
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+            recorder.edits().getFirst().undo();
 
             assertThat(notation(line)).as("undo restores the lyrics").containsExactlyElementsOf(before);
         } finally {

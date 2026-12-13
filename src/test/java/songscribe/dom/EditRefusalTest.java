@@ -37,6 +37,7 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.syllable;
@@ -221,20 +222,21 @@ class EditRefusalTest extends UnitTest {
         assertThat(TempoMap.of(song).firstOutOfRange()).as("the fixture starts in range").isNull();
 
         var before = SongState.of(song);
-        var wasModified = song.isModified();
 
-        EventRecorder.whileRecording(events -> {
-            var outcome = song.edit(null, () -> {
-                song.whenAccepted(() -> events.add(FOLLOW_UP));
-                testCase.edit().accept(song);
+        try (var undo = new SongUndo()) {
+            EventRecorder.whileRecording(events -> {
+                var outcome = song.edit(null, () -> {
+                    song.whenAccepted(() -> events.add(FOLLOW_UP));
+                    testCase.edit().accept(song);
+                });
+
+                assertThat(outcome).isEqualTo(EditOutcome.REFUSED);
+                assertThat(events).containsExactly(EDIT_WAS_REFUSED);
             });
 
-            assertThat(outcome).isEqualTo(EditOutcome.REFUSED);
-            assertThat(events).containsExactly(EDIT_WAS_REFUSED);
-        });
-
-        assertThat(SongState.of(song)).isEqualTo(before);
-        assertThat(song.isModified()).isEqualTo(wasModified);
+            assertThat(SongState.of(song)).isEqualTo(before);
+            assertThat(undo.isModified()).as("the song is modified").isFalse();
+        }
     }
 
     @Test

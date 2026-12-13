@@ -76,7 +76,7 @@ public final class DocumentFonts implements DocumentFontsHolder {
     }
 
     /**
-     * Ignores any user preference overrides.
+     * The defaults are built in, and no preference overrides them.
      */
     public static DocumentFonts defaultFonts() {
         return buildFrom(Prefs::getDefaultString, Prefs::getDefaultInt);

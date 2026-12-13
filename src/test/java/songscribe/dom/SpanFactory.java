@@ -96,13 +96,10 @@ public final class SpanFactory {
      * @return the span, now added
      */
     public static <S extends Span<?>> S addWithoutTracking(Song song, Supplier<S> build) {
-        return song.withoutMutationTrackingResult(() -> {
-            var span = build.get();
+        var span = build.get();
+        song.withoutMutationTracking(span::addTo);
 
-            span.addTo();
-
-            return span;
-        });
+        return span;
     }
 
     /**

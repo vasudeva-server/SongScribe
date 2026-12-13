@@ -59,12 +59,12 @@ import songscribe.dom.ChangeReport;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.error.RuntimeError;
-import songscribe.font.DocumentFonts;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
@@ -75,6 +75,8 @@ import songscribe.layout.LayoutResult;
 import songscribe.layout.LineLayoutProvider;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.layout.PageModel;
+import songscribe.lint.LintReport;
+import songscribe.lint.Linter;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
@@ -109,7 +111,6 @@ import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.RenderContext;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionCoordinator;
-import songscribe.undo.ReplayTarget;
 import songscribe.util.FileUtils;
 import songscribe.util.GraphicsState;
 import songscribe.util.StringUtils;
@@ -130,7 +131,6 @@ public final class ScoreView
     LineLayoutProvider,
     OverlayHost,
     RenderContext,
-    ReplayTarget,
     ScoreActions {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScoreView.class);
@@ -141,6 +141,8 @@ public final class ScoreView
     public static final int LYRIC_EDITOR_Z_ORDER = 0;
 
     private static final String DISABLED_KEY_BINDING = "none";
+
+    private static final Script OPENING_SCRIPT = Script.LATIN;
 
     // Callers should not cache the colors; they are read from UIManager at render time.
     public static Color getPlayingNoteColor() {
@@ -187,7 +189,13 @@ public final class ScoreView
     private boolean dragDisabled = false;
 
     // Shown to no subscriber: the first setSong replaces it.
-    private Song song = new Song();
+    private Song song = new Song(new Ss(PageModel.getDefaultLineWidthSs()));
+
+    // Deliberately not persisted: which script a reader last looked at is a property of the
+    // session, not of the document, so every song opens on OPENING_SCRIPT.
+    private Script activeScript = OPENING_SCRIPT;
+
+    private Linter linter = new Linter(song, activeScript);
 
     private final JScrollPane scrollPane;
 
@@ -241,7 +249,7 @@ public final class ScoreView
         mainPanel.setVisible(true);
         add(mainPanel, BorderLayout.CENTER);
 
-        documentFontManager.installFonts(DocumentFonts.defaultFonts());
+        documentFontManager.applyFonts();
 
         // Not stored: the bus holds the controller strongly, and nothing else calls it.
         new LintCalloutController(this);
@@ -335,27 +343,18 @@ public final class ScoreView
     }
 
     public boolean openFile(File file) {
-        var result = SongFileLoader.load(file);
+        var result = SongFileLoader.load(file, new Ss(PageModel.getDefaultLineWidthSs()));
 
         if (result instanceof SongLoadResult.Success success) {
             var lineWidthInches = DocumentScale.ssToInches(success.song().getLineWidthSs().value());
 
             if (lineWidthInches > PageModel.MAX_LINE_WIDTH_INCHES) {
-                // Disposed here because no view will ever own it: a song left subscribed keeps
-                // handling broadcast commands until the garbage collector clears it.
-                success.song().dispose();
                 result = new SongLoadResult.LineWidthTooLarge(file, lineWidthInches, PageModel.MAX_LINE_WIDTH_INCHES);
             }
         }
 
         return switch (result) {
             case SongLoadResult.Success success -> {
-                // Install the document's fonts before setSong so the initial layout
-                // pass uses them; otherwise the line is laid out with the previous
-                // defaults-from-prefs attribution font, and the first edit shifts
-                // attachments (tempo, etc.) once layout reruns with the doc font.
-                installDocumentFonts(success.fonts());
-
                 setSong(success.song(), success.report());
 
                 onFileOpened.accept(FileUtils.hasExtension(file, FileExtensions.SONGWRITER) ? null : file);
@@ -724,12 +723,37 @@ public final class ScoreView
         return song;
     }
 
+    public Script getActiveScript() {
+        return activeScript;
+    }
+
+    /**
+     * Do not retain: the report is replaced on each edit, each change of the active script and each
+     * new song.
+     */
+    public LintReport getLintReport() {
+        return linter.getReport(activeScript);
+    }
+
+    /**
+     * Which script is shown is a property of the session, not of the document: selecting one does
+     * not mark the song modified, and it adds no undo step.
+     */
+    public void setActiveScript(Script activeScript) {
+        if (activeScript == this.activeScript) {
+            return;
+        }
+
+        this.activeScript = activeScript;
+        MessageCenter.post(new ActiveScriptDidChangeNotification(song));
+    }
+
     public String getSuggestedFileName() {
         var theSong = getSong();
         // A title may hold one line break, and a filename may not, so the break
         // becomes a space here.
-        var title = StringUtils.stripLinefeeds(theSong.getTitle());
-        var numberStr = theSong.getNumber();
+        var title = StringUtils.stripLinefeeds(theSong.getMetadata().title());
+        var numberStr = theSong.getMetadata().number();
         var stringBuilder = new StringBuilder(title.length() + 10);
 
         try {
@@ -751,14 +775,13 @@ public final class ScoreView
      * @param report {@link ChangeReport#EMPTY} for a song no file holds
      */
     public void setSong(Song song, ChangeReport report) {
-        // MBassador holds Song subscribers by weak reference, so the outgoing Song
-        // keeps handling broadcast commands — spawning spurious undo steps against
-        // the dead document — until GC clears it. Detach it deterministically here.
-        if (this.song != song) {
-            this.song.dispose();
-        }
-
         this.song = song;
+        activeScript = OPENING_SCRIPT;
+        linter = new Linter(song, activeScript);
+
+        // Before anything below lays the score out; a layout in the previous song's fonts would
+        // misplace the attribution and the tempo mark until the next edit.
+        documentFontManager.applyFonts();
 
         // A new document gets its own chance to warn that a line does not fit; the alert is shown
         // once per document.
@@ -766,11 +789,7 @@ public final class ScoreView
 
         ZoomController.resetZoom(this);
 
-        // Passing the song's own width leaves the model untouched — setLineWidthSs early-returns
-        // on an equal value.
-        updatePageLayout(song.getLineWidthSs());
-
-        song.setModified(false);
+        relayoutPage();
 
         PlaybackController.stop();
         selectionCoordinator.clearSelection();
@@ -784,8 +803,7 @@ public final class ScoreView
         // reflecting the previous song's selection.
         selectionChanged();
 
-        // Posted last, once all ScoreView state is consistent. Building the notification lints
-        // the song, so every subscriber to the load reads the new song's lint report.
+        // Posted last, once all ScoreView state is consistent.
         MessageCenter.post(new DocumentDidLoadNotification(song, report));
 
         scrollPane.getViewport().setViewPosition(new Point(0, 0));
@@ -844,17 +862,8 @@ public final class ScoreView
     }
 
     /**
-     * Takes staff spaces, not pixels: a quantized pixel count would snap the model's width to a
-     * {@code 1/DEFAULT_PIXELS_PER_STAFF_SPACE} grid, including on file open.
-     */
-    public void updatePageLayout(Ss lineWidthSs) {
-        getSong().setLineWidthSs(lineWidthSs);
-        relayoutPage();
-    }
-
-    /**
-     * Writes nothing to the model. Only a change of line width or zoom needs this; content
-     * changes re-fit the page through {@link #getPreferredSize}.
+     * Only a new song, a change of page size or a change of zoom needs this; content changes
+     * re-fit the page through {@link #getPreferredSize}.
      */
     public void relayoutPage() {
         // layoutPage expects view px, so the width is folded with the current zoom; otherwise the
@@ -1016,9 +1025,7 @@ public final class ScoreView
         // mainPanel's preferred size, and that read must already reflect the new zoom.
         invalidateTree(this);
 
-        // Recompute the canvas's preferred size at the new zoom before re-layout. Go through
-        // relayoutPage (not updatePageLayout) because zooming is a view-only change with no
-        // business writing to the model at all — the width it lays out for is the model's own.
+        // Recompute the canvas's preferred size at the new zoom before re-layout.
         relayoutPage();
 
         // Force synchronous re-layout so the new (post-zoom) sizes are realized before
@@ -1162,22 +1169,13 @@ public final class ScoreView
         activeLyricEditor = editor;
     }
 
-    public DocumentFonts getDocumentFonts() {
-        return documentFontManager.getFonts();
-    }
-
     @Override
     public Font getFont(FontKey key) {
-        return documentFontManager.getFont(key);
+        return song.getFonts().getFont(key);
     }
 
-    public void installDocumentFonts(DocumentFonts fonts) {
-        documentFontManager.installFonts(fonts);
-    }
-
-    @Override
-    public void setFonts(DocumentFonts newFonts) {
-        documentFontManager.setFonts(newFonts);
+    void applyDocumentFonts() {
+        documentFontManager.applyFonts();
     }
 
     /**

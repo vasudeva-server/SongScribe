@@ -28,7 +28,7 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class SongAttributionTest extends UnitTest {
+class AttributionTest extends UnitTest {
 
     private record RawTextCase(String description, String raw) {}
 
@@ -49,17 +49,17 @@ class SongAttributionTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("rawTextCases")
     void testNormalizePersonIsIdempotent(RawTextCase testCase) {
-        var once = SongAttribution.normalizePerson(testCase.raw());
+        var once = Attribution.normalizePerson(testCase.raw());
 
-        assertThat(SongAttribution.normalizePerson(once)).isEqualTo(once);
+        assertThat(Attribution.normalizePerson(once)).isEqualTo(once);
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rawTextCases")
     void testNormalizePlaceIsIdempotent(RawTextCase testCase) {
-        var once = SongAttribution.normalizePlace(testCase.raw());
+        var once = Attribution.normalizePlace(testCase.raw());
 
-        assertThat(SongAttribution.normalizePlace(once)).isEqualTo(once);
+        assertThat(Attribution.normalizePlace(once)).isEqualTo(once);
     }
 
     private record NormalizePersonCase(String description, String raw, String expected) {}
@@ -69,14 +69,14 @@ class SongAttributionTest extends UnitTest {
             new NormalizePersonCase("a blank line collapses to one line break", "a\n\nb", "a\nb"),
             new NormalizePersonCase("a line of spaces collapses to one line break", "a\n \nb", "a\nb"),
             new NormalizePersonCase("line breaks around the name are trimmed", "\na\n", "a"),
-            new NormalizePersonCase("text of only whitespace credits Sri Chinmoy", "  ", Song.SRI_CHINMOY)
+            new NormalizePersonCase("text of only whitespace credits Sri Chinmoy", "  ", Attribution.SRI_CHINMOY)
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("normalizePersonCases")
     void testNormalizePersonCollapsesBlankLinesAndCreditsSriChinmoyWhenEmpty(NormalizePersonCase testCase) {
-        assertThat(SongAttribution.normalizePerson(testCase.raw())).isEqualTo(testCase.expected());
+        assertThat(Attribution.normalizePerson(testCase.raw())).isEqualTo(testCase.expected());
     }
 
     private record ResolveLyricistCase(String description, String lyricist, String composer, String expected) {}
@@ -88,7 +88,7 @@ class SongAttributionTest extends UnitTest {
             new ResolveLyricistCase(
                 "a lyricist of only whitespace takes the normalized composer", " \n\t ", "Composer", "Composer"),
             new ResolveLyricistCase(
-                "an empty lyricist and an empty composer credit Sri Chinmoy", "", "", Song.SRI_CHINMOY),
+                "an empty lyricist and an empty composer credit Sri Chinmoy", "", "", Attribution.SRI_CHINMOY),
             new ResolveLyricistCase(
                 "a lyricist with content keeps its own normalized name",
                 "  Lyric   Writer ",
@@ -100,7 +100,7 @@ class SongAttributionTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("resolveLyricistCases")
     void testResolveLyricistCreditsTheComposerOnlyWhenTheLyricistIsBlank(ResolveLyricistCase testCase) {
-        assertThat(SongAttribution.resolveLyricist(testCase.lyricist(), testCase.composer()))
+        assertThat(Attribution.resolveLyricist(testCase.lyricist(), testCase.composer()))
             .isEqualTo(testCase.expected());
     }
 
@@ -108,8 +108,8 @@ class SongAttributionTest extends UnitTest {
     @MethodSource("resolveLyricistCases")
     void testResolveLyricistIsIdempotentInTheLyricist(ResolveLyricistCase testCase) {
         var composer = testCase.composer();
-        var once = SongAttribution.resolveLyricist(testCase.lyricist(), composer);
+        var once = Attribution.resolveLyricist(testCase.lyricist(), composer);
 
-        assertThat(SongAttribution.resolveLyricist(once, composer)).isEqualTo(once);
+        assertThat(Attribution.resolveLyricist(once, composer)).isEqualTo(once);
     }
 }

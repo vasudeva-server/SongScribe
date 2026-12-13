@@ -37,13 +37,17 @@ import songscribe.ui.dialog.SongSettingsDialog;
 public enum TitleKind {
 
     /** Wraps to at most {@value SongMetadata#MAX_TITLE_LINES} lines. */
-    TITLE(SongMetadata.MAX_TITLE_LINES, Song::getNumberedTitle, SongSettingsDialog.Section.TITLE),
+    TITLE(
+        SongMetadata.MAX_TITLE_LINES,
+        song -> song.getMetadata().numberedTitle(),
+        SongSettingsDialog.Section.TITLE
+    ),
 
     /**
      * Draws {@value SongMetadata#MAX_SUBTITLE_LINES} line. A subtitle too wide for it is not
      * wrapped onto a second: the first line draws and the rest does not.
      */
-    SUBTITLE(SongMetadata.MAX_SUBTITLE_LINES, Song::getSubtitle, SongSettingsDialog.Section.SUBTITLE);
+    SUBTITLE(SongMetadata.MAX_SUBTITLE_LINES, song -> song.getMetadata().subtitle(), SongSettingsDialog.Section.SUBTITLE);
 
     private final int maxRenderedLines;
 

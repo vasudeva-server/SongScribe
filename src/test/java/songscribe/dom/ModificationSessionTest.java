@@ -25,18 +25,16 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
-import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.TieRemoval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.LineEdits.move;
 import static songscribe.dom.SongFactory.compactSong;
 
 /**
  * The gate {@link ModificationSession} puts on every modification rule: what a rule changes joins
- * the edit's batch, so one undo restores both; no rule runs while a batch is replayed; and none
+ * the edit's batch, so one undo restores both; no rule runs while an edit is undone or redone; and none
  * judges an edit that throws, whose batch is still delivered.
  *
  * <p>The tie rule is the probe: moving one note of a tied pair to another pitch is an edit it
@@ -70,7 +68,7 @@ class ModificationSessionTest extends UnitTest {
 
             assertThat(anchor.isTiedToNext()).as("the fixture reaches the case only if the edit removes the tie").isFalse();
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, recorder.batches().getFirst());
+            recorder.edits().getFirst().undo();
 
             assertThat(end.getStaffPosition().value()).isEqualTo(TIED);
             assertThat(anchor.isTiedTo(end)).isTrue();
@@ -79,56 +77,77 @@ class ModificationSessionTest extends UnitTest {
         }
     }
 
+    /**
+     * The edit brings the tied notes back to one pitch, so its undo leaves a tie that the rule
+     * would remove.
+     */
     @Test
-    void testNoRuleRunsWhileABatchIsReplayed() {
+    void testAnUndoRunsNoRuleAndDeliversNoReport() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
+        var end = (NoteElement) line.getElement(END);
+        song.withoutMutationTracking(() -> move(line, END, OTHER));
+
         var recorder = new BatchRecorder();
 
         try {
-            song.withModification(() -> move(line, END, OTHER));
-            var batch = recorder.batches().getFirst();
+            song.withModification(() -> move(line, END, TIED));
 
-            assertThat(batch)
-                .as("the fixture reaches the case only if the edit removes the tie")
-                .anyMatch(TieRemoval.class::isInstance);
+            assertThat(anchor.isTiedToNext()).as("the fixture reaches the case only if the edit keeps the tie").isTrue();
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batch);
-            MutationReplayer.redoBatch(song, NO_FONT_CHANGES,
-                batch.stream().filter(ElementModification.class::isInstance).toList());
+            ReportRecorder.whileRecording(reports -> {
+                recorder.edits().getFirst().undo();
 
-            assertThat(anchor.isTiedToNext())
-                .as("the replay moves the note without the removal, and nothing removes the tie for it")
-                .isTrue();
+                assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
+                assertThat(anchor.isTiedToNext())
+                    .as("the undo leaves a tie across two pitches, and nothing removes it")
+                    .isTrue();
+
+                assertThat(reports.allReports()).singleElement().matches(ChangeReport::isEmpty);
+            });
         } finally {
             recorder.dispose();
         }
     }
 
+    /**
+     * The edit throws after it moves the end of the tie, so no rule judges it, and its redo leaves
+     * a tie that the rule would remove.
+     */
     @Test
-    void testUndoAndRedoDeliverNoReportEvenWhenARuleWouldRemoveSomething() {
+    void testARedoRunsNoRuleAndDeliversNoReport() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
+        var anchor = (NoteElement) line.getElement(ANCHOR);
+        var end = (NoteElement) line.getElement(END);
         var recorder = new BatchRecorder();
 
         try {
-            song.withModification(() -> move(line, END, OTHER));
+            assertThatThrownBy(() -> moveTheEndAndThrow(song)).isInstanceOf(IllegalStateException.class);
 
-            var batch = recorder.batches().getFirst();
-            var moveOnly = batch.stream().filter(ElementModification.class::isInstance).toList();
+            var edit = recorder.edits().getFirst();
+            edit.undo();
 
             ReportRecorder.whileRecording(reports -> {
-                MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batch);
-                MutationReplayer.redoBatch(song, NO_FONT_CHANGES, moveOnly);
+                edit.redo();
 
-                assertThat(reports.reports())
-                    .as("the redo leaves a tie a rule would remove, and no rule runs to report it")
-                    .isEmpty();
+                assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
+                assertThat(anchor.isTiedToNext())
+                    .as("the redo leaves a tie across two pitches, and nothing removes it")
+                    .isTrue();
+                assertThat(reports.allReports()).singleElement().matches(ChangeReport::isEmpty);
             });
         } finally {
             recorder.dispose();
         }
+    }
+
+    private static void moveTheEndAndThrow(Song song) {
+        song.withModification(() -> {
+            move(song.getLine(FIRST_LINE), END, OTHER);
+            throw new IllegalStateException("the edit stops part way");
+        });
     }
 
     @Test
@@ -139,10 +158,7 @@ class ModificationSessionTest extends UnitTest {
         var recorder = new BatchRecorder();
 
         try {
-            assertThatThrownBy(() -> song.withModification(() -> {
-                move(line, END, OTHER);
-                throw new IllegalStateException("the edit stops part way");
-            })).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> moveTheEndAndThrow(song)).isInstanceOf(IllegalStateException.class);
 
             assertThat(anchor.isTiedToNext()).isTrue();
             assertThat(recorder.batches()).singleElement()

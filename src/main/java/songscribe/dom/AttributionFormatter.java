@@ -23,7 +23,6 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -32,32 +31,16 @@ import songscribe.font.FontKey;
 import songscribe.util.StringUtils;
 
 /**
- * Pure, UI-free formatter that turns a {@link SongMetadata} record (plus the
+ * Pure, UI-free formatter that turns a {@link Attribution} record (plus the
  * translation flag) into attribution display lines and plain text strings.
  */
 public final class AttributionFormatter {
-
-    private static final String[] MONTH_KEYS = {
-        "",
-        Strings.MONTH_JANUARY,
-        Strings.MONTH_FEBRUARY,
-        Strings.MONTH_MARCH,
-        Strings.MONTH_APRIL,
-        Strings.MONTH_MAY,
-        Strings.MONTH_JUNE,
-        Strings.MONTH_JULY,
-        Strings.MONTH_AUGUST,
-        Strings.MONTH_SEPTEMBER,
-        Strings.MONTH_OCTOBER,
-        Strings.MONTH_NOVEMBER,
-        Strings.MONTH_DECEMBER
-    };
 
     private static final int OXFORD_TAIL_COUNT = 2;
 
     private AttributionFormatter() {}
 
-    public static List<AttributionLine> lines(SongAttribution data, boolean showTranslation) {
+    public static List<AttributionLine> lines(Attribution data, boolean showTranslation) {
         var credits = buildCredits(data, showTranslation);
         var lines = groupCreditsToLines(credits, sharedAuthor(data));
         lines.addAll(buildSubAttributionLines(data));
@@ -68,7 +51,7 @@ public final class AttributionFormatter {
      * Null unless the lyricist and composer are the same non-empty person.
      */
     @Nullable
-    private static String sharedAuthor(SongAttribution data) {
+    private static String sharedAuthor(Attribution data) {
         var lyricist = data.lyricist();
         var composer = data.composer();
 
@@ -118,7 +101,7 @@ public final class AttributionFormatter {
 
 
 
-    private static List<Credit> buildCredits(SongAttribution data, boolean showTranslation) {
+    private static List<Credit> buildCredits(Attribution data, boolean showTranslation) {
         var credits = new ArrayList<Credit>();
         var lyricist = data.lyricist();
         var composer = data.composer();
@@ -129,11 +112,19 @@ public final class AttributionFormatter {
         // Arrangement and Translation are always credited to Sri Chinmoy; route
         // them through connectorFor so the " by " connector has a single owner.
         if (data.arrangement()) {
-            credits.add(new Credit(Strings.get(Strings.ATTRIBUTION_ROLE_ARRANGEMENT), Song.SRI_CHINMOY, data.connectorFor(Song.SRI_CHINMOY)));
+            credits.add(new Credit(
+                Strings.get(Strings.ATTRIBUTION_ROLE_ARRANGEMENT),
+                Attribution.SRI_CHINMOY,
+                data.connectorFor(Attribution.SRI_CHINMOY)
+            ));
         }
 
         if (showTranslation) {
-            credits.add(new Credit(Strings.get(Strings.ATTRIBUTION_ROLE_TRANSLATION), Song.SRI_CHINMOY, data.connectorFor(Song.SRI_CHINMOY)));
+            credits.add(new Credit(
+                Strings.get(Strings.ATTRIBUTION_ROLE_TRANSLATION),
+                Attribution.SRI_CHINMOY,
+                data.connectorFor(Attribution.SRI_CHINMOY)
+            ));
         }
 
         return credits;
@@ -174,7 +165,7 @@ public final class AttributionFormatter {
         return lines;
     }
 
-    private static List<AttributionLine> buildSubAttributionLines(SongAttribution data) {
+    private static List<AttributionLine> buildSubAttributionLines(Attribution data) {
         var lines = new ArrayList<AttributionLine>();
         var musicDate = formatDate(data.date());
         var wordsDate = formatDate(data.wordsDate());
@@ -205,11 +196,11 @@ public final class AttributionFormatter {
     private static String formatDate(PartialDate date) {
         return switch (date) {
             case PartialDate.EmptyDate _ -> "";
-            case PartialDate.YearOnly yearOnly -> yearOnly.year();
-            case PartialDate.YearMonth yearMonth ->
-                Strings.get(MONTH_KEYS[yearMonth.month()]) + ", " + yearMonth.year();
-            case PartialDate.YearMonthDay full ->
-                Strings.get(MONTH_KEYS[full.month()]) + ' ' + full.day() + ", " + full.year();
+            case PartialDate.YearOnly _ -> date.yearText();
+            case PartialDate.YearMonth(var yearMonth) ->
+                MonthNames.nameOf(yearMonth.getMonth()) + ", " + date.yearText();
+            case PartialDate.YearMonthDay(var day) ->
+                MonthNames.nameOf(day.getMonth()) + ' ' + day.getDayOfMonth() + ", " + date.yearText();
         };
     }
 

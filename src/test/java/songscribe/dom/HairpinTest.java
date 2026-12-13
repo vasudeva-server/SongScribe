@@ -36,7 +36,6 @@ import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
@@ -331,7 +330,7 @@ class HairpinTest extends UnitTest {
                     }));
             });
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batches.batches().getFirst());
+            batches.edits().getFirst().undo();
 
             assertThat(line.spanRegistry().findSpans(Hairpin.class)).extracting(Hairpin::range)
                 .containsExactly(EDITED);

@@ -22,10 +22,10 @@ package songscribe.dom;
 
 /**
  * The root of everything drawn on or around a staff line: a {@link StaffElement} occupying a
- * column, what hangs on one — an {@link Articulation}, an {@link Attachment} — a {@link Span}
- * joining two columns, and the song-level {@link Attribution}. What
- * all of them share is the notator's manual offset from wherever layout puts them. An element's
- * position itself lives in the layout result, not on the element.
+ * column, what hangs on one — an {@link Articulation}, an {@link Attachment} — and a
+ * {@link Span} joining two columns. What all of them share is the notator's manual offset from
+ * wherever layout puts them. An element's position itself lives in the layout result, not on the
+ * element.
  *
  * <p><b>The offsets.</b> Where the notator placed the element relative to the position layout
  * gave it, in staff spaces: X positive to the right, Y positive downward, both 0 until adjusted.

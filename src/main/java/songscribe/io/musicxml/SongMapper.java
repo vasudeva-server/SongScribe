@@ -27,7 +27,7 @@ import org.xml.sax.SAXException;
 import songscribe.dom.PendingMarks;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
-import songscribe.font.DocumentFonts;
+import songscribe.dom.Ss;
 import songscribe.io.LoadWarning;
 import songscribe.io.ReaderBuild;
 import songscribe.util.Utils;
@@ -40,7 +40,7 @@ import songscribe.util.Utils;
  */
 final class SongMapper {
 
-    private record Build(PendingMarks marks, DocumentFonts fonts, List<LoadWarning> warnings)
+    private record Build(PendingMarks marks, List<LoadWarning> warnings)
         implements ReaderBuild {
     }
 
@@ -48,7 +48,7 @@ final class SongMapper {
     }
 
     static SongLoad.LoadedSong<? extends ReaderBuild> map(
-        MusicXmlSerializer.ParsedDocument document
+        MusicXmlSerializer.ParsedDocument document, Ss lineWidth
     ) throws SAXException, RefusedSongException {
         checkFormat(document);
 
@@ -60,11 +60,11 @@ final class SongMapper {
         // passes here and reports the corruption a mapper finds.
         HeaderMapper.checkProvenance(score);
 
-        return SongLoad.run(song -> {
-            var fonts = HeaderMapper.map(score, song);
+        return SongLoad.run(lineWidth, song -> {
+            HeaderMapper.map(score, song);
             var marks = MeasureMapper.map(score, song, SupportedFeature.declaredIn(score));
 
-            return new Build(marks, fonts, List.of());
+            return new Build(marks, List.of());
         });
     }
 

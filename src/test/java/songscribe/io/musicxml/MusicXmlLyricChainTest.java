@@ -32,7 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.Lyric;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 
@@ -140,7 +140,7 @@ class MusicXmlLyricChainTest extends UnitTest {
 
         chainCases().flatMap(chain -> chain.lines().stream())
                     .flatMap(List::stream)
-                    .map(element -> element.getLyricForScript(Song.Script.LATIN))
+                    .map(element -> element.getLyricForScript(Script.LATIN))
                     .forEach(lyric -> {
                         switch (lyric) {
                             case Lyric.Syllable syllable -> syllableEnds.add(syllable.end());

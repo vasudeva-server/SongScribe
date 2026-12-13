@@ -34,6 +34,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.LineRange;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ReportedChange;
+import songscribe.dom.SongFactory;
 import songscribe.io.SongLoadResult;
 import songscribe.io.SongLoader;
 
@@ -172,7 +173,7 @@ class GraceGlissandoReadTest extends UnitTest {
         var file = directory.resolve("grace-glissando-at-line-end.mssw");
         Files.writeString(file, LEGACY_DOCUMENT);
 
-        var result = SongLoader.load(file.toFile());
+        var result = SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
 

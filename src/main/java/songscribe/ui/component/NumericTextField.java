@@ -19,6 +19,8 @@
  */
 package songscribe.ui.component;
 
+import java.util.function.Supplier;
+
 /**
  * A text field that accepts digits and refuses to yield focus while what it holds is
  * outside a {@link NumericRange}.
@@ -28,17 +30,17 @@ package songscribe.ui.component;
  */
 public class NumericTextField extends MyJTextField {
 
-    private final NumericRange range;
+    private final Supplier<NumericRange> range;
 
     /**
      * While the value is unacceptable the field refuses to yield focus, as
      * {@link NumericRangeVerifier} states.
      */
     public NumericTextField(int columns, NumericRange range) {
-        this(columns, range, InputUtils.NO_MAX_CHARS);
+        this(columns, () -> range, InputUtils.NO_MAX_CHARS);
     }
 
-    public NumericTextField(int columns, NumericRange range, int maxChars) {
+    public NumericTextField(int columns, Supplier<NumericRange> range, int maxChars) {
         super(columns);
         InputUtils.addIntegerFilter(this, maxChars);
         this.range = range;
@@ -58,6 +60,6 @@ public class NumericTextField extends MyJTextField {
      * property asks here, so a derivation records the property as its dependency.
      */
     public boolean isValidValue(String text) {
-        return range.containsValue(text);
+        return range.get().containsValue(text);
     }
 }

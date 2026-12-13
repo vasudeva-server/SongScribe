@@ -4,6 +4,7 @@ Read `LyricChain` first.
 
 ## Membership
 
+- `Script`
 - `Lyric`
 - `SyllableEnd`
 - `SyllableText`

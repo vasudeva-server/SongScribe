@@ -22,10 +22,10 @@ package songscribe.io;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 
 /**
- * Converts between a {@link Song.Script} and the lyric number a file stores it as. A lyric number
+ * Converts between a {@link Script} and the lyric number a file stores it as. A lyric number
  * never reaches code outside {@code songscribe.io}.
  */
 public final class LyricNumbers {
@@ -40,15 +40,15 @@ public final class LyricNumbers {
     /**
      * @return {@code null} when no script has that lyric number
      */
-    public static Song.@Nullable Script toScript(int number) {
+    public static @Nullable Script toScript(int number) {
         return switch (number) {
-            case LATIN_LYRIC_NUMBER -> Song.Script.LATIN;
-            case BENGALI_LYRIC_NUMBER -> Song.Script.BENGALI;
+            case LATIN_LYRIC_NUMBER -> Script.LATIN;
+            case BENGALI_LYRIC_NUMBER -> Script.BENGALI;
             default -> null;
         };
     }
 
-    public static int number(Song.Script script) {
+    public static int number(Script script) {
         return switch (script) {
             case LATIN -> LATIN_LYRIC_NUMBER;
             case BENGALI -> BENGALI_LYRIC_NUMBER;

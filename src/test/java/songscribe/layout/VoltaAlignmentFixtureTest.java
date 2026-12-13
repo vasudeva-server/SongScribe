@@ -34,13 +34,12 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadataFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
-import songscribe.font.DocumentFonts;
 import songscribe.io.musicxml.MusicXmlWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -174,13 +173,12 @@ class VoltaAlignmentFixtureTest extends UnitTest {
 
         song.withoutMutationTracking(() -> song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), SONG_TITLE)));
 
-        var fonts = DocumentFonts.defaultFonts();
         var out = new StringWriter();
 
         // The save path's own writer with the save path's own headless layout, so the song is
         // written the way the application saves one rather than by an imitation of it.
         try (var pw = new PrintWriter(out)) {
-            MusicXmlWriter.writeSong(song, fonts, LineLayoutProvider.headless(song, fonts), pw, FIXED_CLOCK);
+            MusicXmlWriter.writeSong(song, LineLayoutProvider.headless(song, Script.LATIN), pw, FIXED_CLOCK);
         }
 
         return out.toString();
@@ -370,7 +368,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
             var type = element.getType();
 
             if (type.isDuration() && !type.isRest()) {
-                element.putLyric(Song.Script.LATIN, new Lyric.Syllable(text(label), SyllableEnd.WORD_END));
+                element.putLyric(Script.LATIN, new Lyric.Syllable(text(label), SyllableEnd.WORD_END));
 
                 return;
             }

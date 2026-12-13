@@ -19,6 +19,7 @@
  */
 package songscribe.dom;
 
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -35,14 +36,20 @@ import songscribe.message.mutation.Mutation;
  */
 final class LoadSession extends ModificationSession {
 
+    private final Song song;
+
     private final ChangeReport.Builder report;
 
-    LoadSession(Song song) {
-        this.report = new ChangeReport.Builder(song);
+    LoadSession(Function<LoadSession, Song> newSong) {
+        song = newSong.apply(this);
+        report = new ChangeReport.Builder(song);
     }
 
-    @Override
-    ChangeReport endLoad() {
+    Song song() {
+        return song;
+    }
+
+    ChangeReport buildReport() {
         return report.build();
     }
 
@@ -67,13 +74,13 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    void withoutMutationTracking(Runnable body) {
-        body.run();
+    boolean repairsItself() {
+        return false;
     }
 
     @Override
-    <T extends @Nullable Object> T withoutMutationTrackingResult(Supplier<T> body) {
-        return body.get();
+    void withoutMutationTracking(Runnable body) {
+        body.run();
     }
 
     @Override

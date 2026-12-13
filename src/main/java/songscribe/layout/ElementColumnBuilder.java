@@ -31,7 +31,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
+import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -55,9 +55,11 @@ public class ElementColumnBuilder {
     static final double NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER = 1.5;
 
     private final LyricRenderMetrics lyricRenderMetrics;
+    private final Script activeScript;
 
-    public ElementColumnBuilder(LyricRenderMetrics lyricRenderMetrics) {
+    public ElementColumnBuilder(LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
         this.lyricRenderMetrics = lyricRenderMetrics;
+        this.activeScript = activeScript;
     }
 
     public List<ElementColumn> buildColumns(Line line) {
@@ -81,19 +83,18 @@ public class ElementColumnBuilder {
         // note sitting inside a beam span is not a member: the beam passes over it and it
         // keeps its own short stem and flag.
         var beam = line.spanRegistry().findBeamJoining(elementIndex);
-        return buildColumnForBeam(element, beam, line.getSong().getActiveScript());
+        return buildColumnForBeam(element, beam);
     }
 
     /**
      * Carries the element's real syllable data but no beam membership, since beam grouping is
-     * determined by position on a line the element does not yet occupy. The script is passed in
-     * because an element off a line cannot find the active script.
+     * determined by position on a line the element does not yet occupy.
      */
-    public ElementColumn buildDetachedColumn(StaffElement element, Song.Script activeScript) {
-        return buildColumnForBeam(element, null, activeScript);
+    public ElementColumn buildDetachedColumn(StaffElement element) {
+        return buildColumnForBeam(element, null);
     }
 
-    private ElementColumn buildColumnForBeam(StaffElement element, @Nullable Beam beam, Song.Script activeScript) {
+    private ElementColumn buildColumnForBeam(StaffElement element, @Nullable Beam beam) {
         var beaming = Beaming.of(beam);
         var extents = new ElementColumn.Extents(
             calculateLeftExtentSs(element),

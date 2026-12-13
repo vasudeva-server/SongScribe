@@ -41,7 +41,7 @@ public final class ElementColumn {
 
     private final StaffElement element;
     private final Extents extents;
-    // The element's lyric for the script this column was built for — the song's active script, and
+    // The element's lyric for the script this column was built for — the active script, and
     // the one its width measures. Null when the element carries no lyric in that script. The
     // syllable text is read off the lyric rather than stored alongside it, so the text and the
     // script it came from cannot drift apart.

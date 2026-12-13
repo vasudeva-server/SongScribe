@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * Notes that carry a lyric, and the {@link Song.Script#LATIN} lyric read back off a line, for
+ * Notes that carry a lyric, and the {@link Script#LATIN} lyric read back off a line, for
  * tests that arrange words and melismas. Every helper that takes no script writes and reads the
  * Latin script.
  */
@@ -54,7 +54,7 @@ public final class LyricNotes {
         var grace = StaffElementFactory.graceQuaver();
         grace.setSlide(Slide.GLISSANDO);
 
-        return lyric == null ? grace : withLyric(grace, Song.Script.LATIN, lyric);
+        return lyric == null ? grace : withLyric(grace, Script.LATIN, lyric);
     }
 
     /**
@@ -94,7 +94,7 @@ public final class LyricNotes {
     /** The notation of {@link #notation(Line)} for each of {@code elements}, in order. */
     public static List<String> notation(List<? extends StaffElement> elements) {
         return elements.stream()
-                       .map(element -> notation(element.getLyricForScript(Song.Script.LATIN)))
+                       .map(element -> notation(element.getLyricForScript(Script.LATIN)))
                        .toList();
     }
 
@@ -125,22 +125,22 @@ public final class LyricNotes {
     }
 
     public static NoteElement syllable(String text, SyllableEnd end) {
-        return syllable(Song.Script.LATIN, text, end);
+        return syllable(Script.LATIN, text, end);
     }
 
-    public static NoteElement syllable(Song.Script script, String text, SyllableEnd end) {
+    public static NoteElement syllable(Script script, String text, SyllableEnd end) {
         return withLyric(crotchet(), script, new Lyric.Syllable(text(text), end));
     }
 
     public static NoteElement carrier(Lyric.Carrier.Kind kind) {
-        return carrier(Song.Script.LATIN, kind);
+        return carrier(Script.LATIN, kind);
     }
 
-    public static NoteElement carrier(Song.Script script, Lyric.Carrier.Kind kind) {
+    public static NoteElement carrier(Script script, Lyric.Carrier.Kind kind) {
         return withLyric(crotchet(), script, new Lyric.Carrier(kind));
     }
 
-    public static NoteElement withLyric(NoteElement note, Song.Script script, Lyric lyric) {
+    public static NoteElement withLyric(NoteElement note, Script script, Lyric lyric) {
         note.putLyric(script, lyric);
 
         return note;
@@ -148,7 +148,7 @@ public final class LyricNotes {
 
     /** {@code null} when the element holds no lyric. */
     private static @Nullable Lyric lyricAt(Line line, int index) {
-        return line.getElement(index).getLyricForScript(Song.Script.LATIN);
+        return line.getElement(index).getLyricForScript(Script.LATIN);
     }
 
 }

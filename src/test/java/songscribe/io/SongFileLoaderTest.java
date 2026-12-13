@@ -33,7 +33,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Key;
-import songscribe.font.DocumentFonts;
+import songscribe.dom.Script;
+import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -67,7 +68,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve(testCase.fileName());
         Files.writeString(file, testCase.content());
 
-        assertThat(SongFileLoader.load(file.toFile()))
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.StrandedKeyChange.class, refused ->
                 assertThat(refused.cause().lineNumber()).isEqualTo(STRANDED_LINE_NUMBER));
     }
@@ -125,7 +126,7 @@ class SongFileLoaderTest extends UnitTest {
         var text = new StringWriter();
         var writer = new PrintWriter(text);
 
-        SongFileWriter.write(song, DocumentFonts.defaultFonts(), writer);
+        SongFileWriter.write(song, Script.LATIN, writer);
         writer.flush();
 
         return text.toString();

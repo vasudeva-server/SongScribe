@@ -36,7 +36,6 @@ import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.BatchReplay.NO_FONT_CHANGES;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.endingOver;
@@ -197,19 +196,19 @@ class EndingSectionRuleTest extends UnitTest {
 
         try {
             song.withModification(() -> replaceOpener().accept(song));
-            var batch = recorder.batches().getFirst();
+            var edit = recorder.edits().getFirst();
 
             assertThat(line.spanRegistry().findEndings())
                 .as("the fixture reaches the case only if the edit removes the ending")
                 .isEmpty();
 
-            MutationReplayer.undoBatch(song, NO_FONT_CHANGES, batch);
+            edit.undo();
 
             assertThat(line.getElement(OPENER_INDEX).getType()).isEqualTo(ElementType.REPEAT_LEFT);
             assertThat(line.spanRegistry().findEndings()).singleElement()
                 .satisfies(restored -> assertThat(restored.range()).isEqualTo(range));
 
-            MutationReplayer.redoBatch(song, NO_FONT_CHANGES, batch);
+            edit.redo();
 
             assertThat(line.spanRegistry().findEndings()).isEmpty();
         } finally {
