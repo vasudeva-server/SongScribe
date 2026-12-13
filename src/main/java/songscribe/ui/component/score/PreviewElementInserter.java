@@ -360,7 +360,7 @@ final class PreviewElementInserter {
 
         var previewType = replacement.getType();
 
-        RecordedChange.attachmentsNotHeld(line, line.getElement(elementIndex), previewType)
+        RecordedChange.attachmentsLostTo(previewType, line, line.getElement(elementIndex))
             .forEach(line.getSong()::report);
 
         // line.replace removes, and reports, each span the replacement invalidates, by that

@@ -34,7 +34,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.Beam;
 import songscribe.dom.ChangeHeading;
@@ -53,6 +52,7 @@ import songscribe.dom.StaffElementRun.InsertionTarget;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
+import songscribe.dom.TupletValidator;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.SongDidChangeNotification;
 
@@ -401,12 +401,10 @@ class PasteSpanReconciliationTest extends UnitTest {
     }
 
     private static void assertOnlyTheMetronomeMarkIsReported(List<ReportedChange> reports) {
-        assertThat(reports)
-            .extracting(ReportedChange::heading, change -> change.reason().text(), ReportedChange::where)
-            .containsExactly(tuple(
-                ChangeHeading.TUPLETS_REMOVED,
-                Strings.get(Strings.REPORT_REASON_TUPLET_METRONOME_MARK),
-                new LineRange(FIRST_LINE, FIRST_LINE)));
+        assertThat(reports).containsExactly(new ReportedChange(
+            ChangeHeading.TUPLETS_REMOVED,
+            TupletValidator.Reason.METRONOME_MARK,
+            new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 
     @Test
@@ -501,18 +499,38 @@ class PasteSpanReconciliationTest extends UnitTest {
      */
     private static Pasted paste(Fragment fragment, Line destination, int insertIndex) {
         var fragmentSpan = fragment.spans().getFirst();
+        var reports = land(
+            fragment.withoutRedundantKeyChanges(destination.keyBefore(insertIndex)), destination, insertIndex);
+
+        return new Pasted(fragmentSpan, List.copyOf(destination.spanRegistry().getSpans()), reports);
+    }
+
+    /** Pastes {@code reduction} inside a modification bracket, and returns what the paste reported. */
+    private static List<ReportedChange> land(Fragment.Reduction reduction, Line destination, int insertIndex) {
         var recorder = new ReportRecorder();
 
         try {
             destination.getSong().withModification(() -> FragmentPaste.paste(
-                destination,
-                new InsertionTarget.AtIndex(insertIndex),
-                fragment.withoutRedundantKeyChanges(destination.keyBefore(insertIndex))));
+                destination, new InsertionTarget.AtIndex(insertIndex), reduction));
         } finally {
             recorder.dispose();
         }
 
-        return new Pasted(fragmentSpan, List.copyOf(destination.spanRegistry().getSpans()), recorder.entries());
+        return recorder.entries();
+    }
+
+    @Test
+    void testASpanLeftOutWithAllItsNotesIsReportedOnTheDestinationLine() {
+        var source = lineOfNotation(THREE_QUAVERS);
+        var trill = addWithoutTracking(source.getSong(), () -> trillOver(source, wholeRangeOf(source)));
+        var reduction = new Fragment.Reduction(new Fragment(List.of(crotchet()), List.of()), List.of(trill));
+
+        var reports = land(reduction, lineOfNotation(EMPTY_LINE), 0);
+
+        assertThat(reports).containsExactly(new ReportedChange(
+            ChangeHeading.TRILLS_REMOVED,
+            ChangeReason.General.ENDPOINT_DELETED,
+            new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 
     /** Takes the entries of every change report the edit delivers on the class's bus. */

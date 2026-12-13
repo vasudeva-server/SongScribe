@@ -67,7 +67,7 @@ class EndingTest extends UnitTest {
     private static final Spanning.Refused<Ending> NOT_VALID = refusal(
         ChangeReason.General.ENDING_NOT_VALID, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Ending> OVERLAPS_ENDING = refusal(
-        ChangeReason.General.ENDING_NOT_VALID, Spanning.Cause.OTHER_SPAN);
+        ChangeReason.General.ENDING_OVERLAP, Spanning.Cause.OTHER_SPAN);
     private static final Spanning.Refused<Ending> NO_OPEN_SECTION = refusal(
         ChangeReason.General.ENDING_NO_OPEN_SECTION, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Ending> SPLIT_NOT_RIGHT_REPEAT = refusal(

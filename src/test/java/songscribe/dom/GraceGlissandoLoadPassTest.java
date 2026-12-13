@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,10 +96,10 @@ class GraceGlissandoLoadPassTest extends UnitTest {
         var loaded = loadSong(line -> testCase.elements().forEach(line::append));
         var grace = (NoteElement) loaded.song().getLine(FIRST_LINE).getElement(testCase.graceIndex());
         var report = loaded.report();
-        var reason = Strings.get(Strings.REPORT_REASON_GRACE_GLISSANDO_HOST);
 
         assertThat(grace.getSlide()).isEqualTo(testCase.expectedSlide());
-        assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED)).allMatch(reason::equals);
+        assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+            .allMatch(ChangeReason.General.GRACE_GLISSANDO_HOST::equals);
         assertThat(linesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactlyElementsOf(testCase.expectedLines());
     }

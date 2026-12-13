@@ -145,17 +145,8 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
     }
 
     /**
-     * Removes this span from its line's span registry if it is there, recording its
-     * removal, and is a no-op otherwise. Requires that the span's anchor is in a line.
-     * <p>
-     * The no-op is a promise, not an accident: a second call finds nothing left to remove and
-     * records nothing. A caller that cannot cheaply tell whether an earlier step already removed
-     * the span may therefore call this unconditionally. A raw list removal would drop the span
-     * with no record and make undo of the enclosing operation lossy, which is why this is the
-     * only route out.
-     * <p>
-     * This is for a removal the user asked for. A removal the user did not directly request
-     * goes through {@link #removeReported}, which also reports it.
+     * This span's anchor is in a line. When this span is not on that line, the call does nothing
+     * and records nothing.
      *
      * @effects when this span is on its line, records a {@link SpanRemoval} and removes the span
      *     from the line; otherwise nothing. What is recorded, and what is thrown outside a
@@ -191,29 +182,22 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
         return ChangeLines.on(line());
     }
 
-    public RecordedChange reportedAs(ChangeReason reason) {
-        return reportedAt(reason, changeLines());
+    public RecordedChange entry(ChangeReason reason) {
+        return entryAt(reason, changeLines());
     }
 
     /**
-     * For a span whose anchor is not in a line, where {@link #reportedAs} cannot name its line.
-     *
-     * @param where {@code null} for an entry with no place
+     * For a span whose anchor is not in a line, where {@link #entry} cannot name its line.
      */
-    public RecordedChange reportedAt(ChangeReason reason, @Nullable ChangeLines where) {
+    public RecordedChange entryAt(ChangeReason reason, ChangeLines where) {
         return new RecordedChange(reportHeading(), reason, where);
     }
 
     /**
-     * Every removal the user did not directly request goes through this method, so none is
-     * silent. {@link #removeFrom} is for a removal the user asked for, and for a span a merge
-     * absorbs.
-     * <p>
-     * Unlike {@link #removeFrom}, a second call is not a no-op: it reports again. The caller
-     * holds a span that is in its line's registry.
+     * This span is on its line.
      */
     public final void removeReported(ChangeReason reason) {
-        line().getSong().report(reportedAs(reason));
+        line().getSong().report(entry(reason));
         removeFrom();
     }
 

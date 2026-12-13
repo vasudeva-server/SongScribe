@@ -98,7 +98,7 @@ class AttachmentNotHeldReportTest extends E2ETest {
 
         assertThat(MessagesPanelDriver.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
         assertThat(messages.changeRows()).containsExactlyInAnyOrder(
-            firstLineRow(Strings.REPORT_TEMPO_CHANGES_REMOVED, Strings.REPORT_REASON_BAR_CANNOT_HOLD),
+            firstLineRow(Strings.REPORT_TEMPO_CHANGES_REMOVED, Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT),
             firstLineRow(Strings.REPORT_FERMATAS_REMOVED, Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT));
     }
 

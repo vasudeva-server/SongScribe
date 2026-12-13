@@ -56,7 +56,7 @@ public sealed interface Spanning<S extends Span<?>> permits Spanning.Spanned, Sp
      */
     record Refused<S extends Span<?>>(ChangeReason reason, Cause cause, ChangeHeading heading) implements Spanning<S> {
 
-        RecordedChange reportedAt(ChangeLines where) {
+        RecordedChange entryAt(ChangeLines where) {
             return new RecordedChange(heading, reason, where);
         }
     }

@@ -28,7 +28,6 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.ChangeReason;
 import songscribe.dom.DetachedRun;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
@@ -278,7 +277,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
         }
 
         var keptSpans = new ArrayList<Span<?>>();
-        var strandedSpans = new ArrayList<StrandedSpan>();
+        var strandedSpans = new ArrayList<Span<?>>();
 
         for (var span : spans) {
             // StaffElement overrides neither equals nor hashCode, so this compares by identity.
@@ -286,7 +285,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
             var endIndex = elements.indexOf(span.getEndElement());
 
             if (removedIndices.contains(anchorIndex) || removedIndices.contains(endIndex)) {
-                strandedSpans.add(new StrandedSpan(span, elements.subList(anchorIndex, endIndex + 1)));
+                strandedSpans.add(span);
             } else {
                 keptSpans.add(span);
             }
@@ -299,10 +298,11 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      * What {@link #withoutRedundantKeyChanges}, and then {@link #withoutLeadingBars}, leave of a
      * fragment.
      *
-     * @param strandedSpans in the order the reductions ran, and within one reduction in the
-     *     original fragment's order; empty when nothing was removed
+     * @param strandedSpans the spans left out because an endpoint was removed, never added to any
+     *     line; in the order the reductions ran, and within one reduction in the original
+     *     fragment's order; empty when nothing was removed
      */
-    public record Reduction(Fragment fragment, List<StrandedSpan> strandedSpans) {
+    public record Reduction(Fragment fragment, List<Span<?>> strandedSpans) {
 
         public Reduction {
             strandedSpans = List.copyOf(strandedSpans);
@@ -337,23 +337,5 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      *     fragment before the drop
      */
     public record LeadingBarDrop(Reduction reduction, StaffElementRun.LeadingBars dropped) {
-    }
-
-    /**
-     * A span a {@link Reduction} left out because an endpoint of it was removed.
-     *
-     * @param span never added to any line
-     * @param covered the elements it covered in the original fragment, anchor to end inclusive
-     */
-    public record StrandedSpan(Span<?> span, List<StaffElement> covered) {
-
-        public StrandedSpan {
-            covered = List.copyOf(covered);
-        }
-
-        /** The same reason a deletion that takes a span's endpoint gives. */
-        public ChangeReason reason() {
-            return ChangeReason.General.ENDPOINT_DELETED;
-        }
     }
 }

@@ -235,10 +235,10 @@ class HairpinSweepTest extends UnitTest {
         return Stream.of(
             new RemoveCase("replacing the anchor with a rest removes it",
                 () -> quavers(LINE_LENGTH), WIDE, line -> line.setElement(ANCHOR_INDEX, quaverRest()),
-                ChangeReason.General.HAIRPIN_ENDPOINT_INVALID),
+                ChangeReason.HairpinEndpoint.NO_LONGER_USABLE),
             new RemoveCase("replacing the end with a rest removes it",
                 () -> quavers(LINE_LENGTH), WIDE, line -> line.setElement(END_INDEX, quaverRest()),
-                ChangeReason.General.HAIRPIN_ENDPOINT_INVALID),
+                ChangeReason.HairpinEndpoint.NO_LONGER_USABLE),
             new RemoveCase("replacing the anchor with a grace note that leaves one column removes it",
                 () -> quavers(LINE_LENGTH), NARROW, line -> line.setElement(ANCHOR_INDEX, graceQuaver()),
                 ChangeReason.General.HAIRPIN_TOO_FEW_NOTES),

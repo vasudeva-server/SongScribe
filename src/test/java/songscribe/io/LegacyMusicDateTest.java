@@ -33,9 +33,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.PartialDate;
 import songscribe.dom.SongFactory;
 
@@ -93,7 +93,7 @@ class LegacyMusicDateTest extends UnitTest {
     /**
      * @param reasons the reason of each entry that the load reports of a date
      */
-    private record DateCase(String description, String document, PartialDate expected, List<String> reasons) {
+    private record DateCase(String description, String document, PartialDate expected, List<ChangeReason> reasons) {
 
         @Override
         public String toString() {
@@ -107,16 +107,16 @@ class LegacyMusicDateTest extends UnitTest {
             dateLine("January 2006", new PartialDate.YearMonth(YearMonth.parse("2006-01"))),
             dateLine("1995", new PartialDate.YearOnly(Year.parse("1995"))),
             dateLine("February 31, 1983", new PartialDate.YearMonth(YearMonth.parse("1983-02")),
-                partDropped("February 31, 1983")),
+                partKept("February 31, 1983")),
             dateLine("February 4th, 1983", new PartialDate.YearMonth(YearMonth.parse("1983-02")),
-                partDropped("February 4th, 1983")),
+                partKept("February 4th, 1983")),
             dateLine("Spring, 1971", PartialDate.EmptyDate.INSTANCE, dropped("Spring, 1971")),
             tags("no date tag", "", PartialDate.EmptyDate.INSTANCE),
             tags("a full date", dateTags("2006", "1", "4"), new PartialDate.YearMonthDay(LocalDate.parse("2006-01-04"))),
             tags("a day the month does not have", dateTags("1983", "2", "31"),
-                new PartialDate.YearMonth(YearMonth.parse("1983-02")), partDropped("1983-2-31")),
+                new PartialDate.YearMonth(YearMonth.parse("1983-02")), partKept("1983-2-31")),
             tags("a month that does not exist", dateTags("1983", "13", "4"),
-                new PartialDate.YearOnly(Year.parse("1983")), partDropped("1983-13-4")),
+                new PartialDate.YearOnly(Year.parse("1983")), partKept("1983-13-4")),
             tags("a year that is not four digits", element("year", "1970s"),
                 PartialDate.EmptyDate.INSTANCE, dropped("1970s")),
             tags("a month and a day with no year", dateTags("", "2", "14"),
@@ -161,11 +161,11 @@ class LegacyMusicDateTest extends UnitTest {
             });
     }
 
-    private static DateCase dateLine(String line, PartialDate expected, String... reasons) {
+    private static DateCase dateLine(String line, PartialDate expected, ChangeReason... reasons) {
         return new DateCase("the line \"" + line + '"', V1_0_DOCUMENT.formatted(line), expected, List.of(reasons));
     }
 
-    private static DateCase tags(String description, String tags, PartialDate expected, String... reasons) {
+    private static DateCase tags(String description, String tags, PartialDate expected, ChangeReason... reasons) {
         return new DateCase("tags: " + description, TAGGED_DOCUMENT.formatted(tags), expected, List.of(reasons));
     }
 
@@ -173,11 +173,11 @@ class LegacyMusicDateTest extends UnitTest {
         return element("year", year) + element("month", month) + element("day", day);
     }
 
-    private static String dropped(String stated) {
-        return Strings.get(Strings.REPORT_REASON_DATE_MUSIC, stated);
+    private static ChangeReason dropped(String stated) {
+        return new ChangeReason.NoDate(ChangeReason.DatedPart.MUSIC, stated);
     }
 
-    private static String partDropped(String stated) {
-        return Strings.get(Strings.REPORT_REASON_DATE_MUSIC_PART, stated);
+    private static ChangeReason partKept(String stated) {
+        return new ChangeReason.DatePartKept(stated);
     }
 }

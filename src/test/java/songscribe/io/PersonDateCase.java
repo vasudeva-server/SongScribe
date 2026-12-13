@@ -23,8 +23,8 @@ import java.time.Year;
 import java.util.List;
 import java.util.stream.Stream;
 
-import songscribe.Strings;
 import songscribe.dom.Attribution;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 
@@ -44,7 +44,7 @@ public record PersonDateCase(
     String words,
     PartialDate expectedMusic,
     PartialDate expectedWords,
-    List<String> reasons
+    List<ChangeReason> reasons
 ) {
 
     private static final String VIVEKANANDA = "Swami Vivekananda";
@@ -56,7 +56,7 @@ public record PersonDateCase(
 
     public static Stream<PersonDateCase> all() {
         var none = PartialDate.EmptyDate.INSTANCE;
-        var musicFrom2015 = outOfSriChinmoysYears(Strings.REPORT_REASON_DATE_MUSIC_RANGE, "2015");
+        var musicFrom2015 = outOfSriChinmoysYears(ChangeReason.DatedPart.MUSIC, "2015");
 
         return Stream.of(
             new PersonDateCase(
@@ -65,7 +65,7 @@ public record PersonDateCase(
             new PersonDateCase(
                 "words with no lyricist from 1895, music by Sri Chinmoy from 1997",
                 Attribution.SRI_CHINMOY, "1997", "", "1895", year("1997"), none,
-                outOfSriChinmoysYears(Strings.REPORT_REASON_DATE_WORDS_RANGE, "1895")),
+                outOfSriChinmoysYears(ChangeReason.DatedPart.WORDS, "1895")),
             new PersonDateCase(
                 "words by Swami Vivekananda and music by Sri Chinmoy, both from 2015",
                 Attribution.SRI_CHINMOY, "2015", VIVEKANANDA, "2015", none, year("2015"), musicFrom2015),
@@ -79,9 +79,7 @@ public record PersonDateCase(
         return new PartialDate.YearOnly(Year.parse(year));
     }
 
-    private static List<String> outOfSriChinmoysYears(String reasonKey, String stated) {
-        var years = PersonYears.SRI_CHINMOY;
-
-        return List.of(Strings.get(reasonKey, stated, years.firstYear(), years.lastYear()));
+    private static List<ChangeReason> outOfSriChinmoysYears(ChangeReason.DatedPart part, String stated) {
+        return List.of(new ChangeReason.DateOutOfRange(part, year(stated), PersonYears.SRI_CHINMOY));
     }
 }

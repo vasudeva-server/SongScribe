@@ -46,10 +46,9 @@ final class AttachmentLoadPass {
         var element = line.getElement(index);
         var type = element.getType();
 
-        RecordedChange.attachmentsNotHeld(line, element, type).forEach(song::report);
-
         for (var attachment : element.attachmentsNotHeldBy(type)) {
             var kind = attachment.kind();
+            song.report(RecordedChange.attachmentRemoved(line, attachment, MarkDamage.WRONG_ELEMENT));
             line.modifyElement(index, kind.field(), () -> element.removeAttachment(kind));
         }
     }

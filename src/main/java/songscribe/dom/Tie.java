@@ -160,7 +160,7 @@ public final class Tie {
             /** No note a tie can end on follows the anchor. */
             NO_FOLLOWING_NOTE(Strings.REPORT_REASON_TIE_NO_FOLLOWING_NOTE),
 
-            /** The two notes no longer sit at one staff position sounding one alteration. */
+            /** The two notes do not sit at one staff position sounding one alteration. */
             NOT_HELD(Strings.REPORT_REASON_TIE_NOT_HELD);
 
             private final String key;

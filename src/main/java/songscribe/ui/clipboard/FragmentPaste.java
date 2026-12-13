@@ -22,12 +22,11 @@ package songscribe.ui.clipboard;
 
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.ChangeLines;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
-import songscribe.dom.StaffElement;
+import songscribe.dom.Span;
 import songscribe.dom.StaffElementRun;
 
 /**
@@ -145,18 +144,11 @@ public final class FragmentPaste {
         stranding.sweepDeferred(line, insertIndex + clones.size() - successorIndex);
     }
 
-    private static void reportStranded(Line line, List<Fragment.StrandedSpan> strandedSpans) {
+    private static void reportStranded(Line line, List<Span<?>> strandedSpans) {
         var song = line.getSong();
 
         for (var stranded : strandedSpans) {
-            song.report(stranded.span().reportedAt(stranded.reason(), landedLines(line, stranded.covered())));
+            song.report(stranded.entryAt(ChangeReason.General.ENDPOINT_DELETED, ChangeLines.on(line)));
         }
-    }
-
-    /**
-     * {@code line}, when some element of {@code covered} is on it; {@code null} when none is.
-     */
-    private static @Nullable ChangeLines landedLines(Line line, List<StaffElement> covered) {
-        return covered.stream().anyMatch(line::contains) ? ChangeLines.on(line) : null;
     }
 }

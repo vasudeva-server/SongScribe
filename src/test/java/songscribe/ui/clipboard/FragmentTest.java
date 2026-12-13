@@ -29,8 +29,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Ending;
 import songscribe.dom.ElementType;
+import songscribe.dom.Ending;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
@@ -39,9 +39,9 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.Trill;
-import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -314,12 +314,10 @@ class FragmentTest extends UnitTest {
         assertThat(reduction.fragment().spans())
             .as("a span clear of the pair stays")
             .containsExactly(trill);
-        assertThat(reduction.strandedSpans()).singleElement().satisfies(stranded -> {
-            assertThat(stranded.span())
-                .as("the ending ends on the barline, so it goes with the pair")
-                .isSameAs(ending);
-            assertThat(stranded.covered()).containsExactlyElementsOf(elements.subList(0, ENDING_END_INDEX + 1));
-        });
+        assertThat(reduction.strandedSpans())
+            .as("the ending ends on the barline, so it goes with the pair")
+            .singleElement()
+            .isSameAs(ending);
         assertThat(elements.get(ENDING_END_INDEX).getType()).isEqualTo(ElementType.SINGLE_BARLINE);
         assertThat(elements.get(KEY_CHANGE_INDEX).getType()).isEqualTo(ElementType.KEY_CHANGE);
     }
@@ -369,16 +367,8 @@ class FragmentTest extends UnitTest {
         assertThat(drop.reduction().strandedSpans())
             .as("the span stranded before the drop, then the span the drop strands")
             .satisfiesExactly(
-                stranded -> {
-                    assertThat(stranded.span()).isSameAs(onPair);
-                    assertThat(stranded.covered())
-                        .containsExactlyElementsOf(elements.subList(SECOND_ENDING_ANCHOR_INDEX, PAIR_BARLINE_INDEX + 1));
-                },
-                stranded -> {
-                    assertThat(stranded.span()).isSameAs(onLeadingBar);
-                    assertThat(stranded.covered())
-                        .containsExactlyElementsOf(elements.subList(LEADING_BAR_INDEX, FIRST_ENDING_END_INDEX + 1));
-                });
+                stranded -> assertThat(stranded).isSameAs(onPair),
+                stranded -> assertThat(stranded).isSameAs(onLeadingBar));
     }
 
     /**

@@ -56,7 +56,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 class HairpinTest extends UnitTest {
 
     private static final Spanning.Refused<Hairpin> ENDPOINT_UNUSABLE = refusal(
-        ChangeReason.General.HAIRPIN_ENDPOINT_UNUSABLE, Spanning.Cause.RANGE);
+        ChangeReason.HairpinEndpoint.UNUSABLE, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Hairpin> TOO_FEW_COLUMNS = refusal(
         ChangeReason.General.HAIRPIN_TOO_FEW_NOTES, Spanning.Cause.RANGE);
     private static final Spanning.Refused<Hairpin> NON_SINGLE_BAR = refusal(

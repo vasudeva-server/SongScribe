@@ -261,6 +261,10 @@ public final class StaffElementIO {
         // line that lost one is reported once.
         private boolean droppedLyric = false;
 
+        // True when the current element lost a <dynamic> whose type this reader does not know.
+        // LineIO.LineReader reads this after each note and reports it on the element's line.
+        private boolean droppedDynamic = false;
+
         // True when the current element holds a tempo change that was hidden with no description
         // and was shown. LineIO.LineReader reads this after each note and records the element's line.
         private boolean shownHiddenTempo = false;
@@ -294,6 +298,14 @@ public final class StaffElementIO {
         }
 
         /**
+         * A dynamic of an unknown type is dropped, not refused. Valid only after
+         * {@code endElement11} returns a non-null element.
+         */
+        public boolean droppedDynamic() {
+            return droppedDynamic;
+        }
+
+        /**
          * A hidden tempo change with no description is shown, not refused. Valid only after
          * {@code endElement11} returns a non-null element.
          */
@@ -307,6 +319,7 @@ public final class StaffElementIO {
                 where = Where.ELEMENT;
                 trillFlagged = false;
                 droppedLyric = false;
+                droppedDynamic = false;
                 shownHiddenTempo = false;
                 stemForced = false;
                 stemUp = false;
@@ -344,6 +357,7 @@ public final class StaffElementIO {
                 where = Where.ELEMENT;
                 trillFlagged = false;
                 droppedLyric = false;
+                droppedDynamic = false;
                 shownHiddenTempo = false;
                 stemForced = false;
                 stemUp = false;
@@ -383,6 +397,7 @@ public final class StaffElementIO {
                                     DocumentValidation.attachUnique(LOG, element, new DynamicAttachment(dynamicType));
                                 } catch (IllegalArgumentException e) {
                                     LOG.warn("Unknown dynamic type: {}, skipping", typeStr);
+                                    droppedDynamic = true;
                                 }
                             }
                         }
