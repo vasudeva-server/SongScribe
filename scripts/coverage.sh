@@ -2,10 +2,10 @@
 # Run tests with JaCoCo coverage instrumentation, then generate the HTML report.
 # Usage: ./scripts/coverage.sh [--open] [test.sh arguments]
 # Examples:
-#   ./scripts/coverage.sh          # all tests
+#   ./scripts/coverage.sh          # unit tests only
 #   ./scripts/coverage.sh unit     # unit tests only
 #   ./scripts/coverage.sh e2e      # e2e tests only
-#   ./scripts/coverage.sh --open   # all tests, open report when done
+#   ./scripts/coverage.sh --open   # unit tests only, open report when done
 
 set -euo pipefail
 
@@ -26,7 +26,7 @@ done
 AGENT_JAR="$("$PROJECT_DIR/gradlew" -q printJacocoAgentPath --project-dir "$PROJECT_DIR")"
 EXEC_FILE="${PROJECT_DIR}/build/jacoco/test.exec"
 
-# Delete stale exec file so unit + e2e JVMs both append to a fresh file.
+# The agent appends to this file, so a file from an earlier run would add its coverage to this one.
 rm -f "$EXEC_FILE"
 
 JACOCO_ARG="-javaagent:${AGENT_JAR}=destfile=${EXEC_FILE},append=true"

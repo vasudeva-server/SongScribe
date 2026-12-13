@@ -17,7 +17,7 @@ See `.claude/skills/run/SKILL.md` for how to launch the app.
 
 - `./scripts/compile.sh --test` returns `SUCCESS`.
 - `./scripts/test.sh` passes for any changed/added tests (unit before e2e;
-  e2e requires user approval — see `.claude/rules/development.md`).
+  for when e2e requires user approval, see `.claude/rules/development.md`).
 - For UI-visible changes, either the user exercises the change themselves in
   a running instance (`./scripts/run.sh`), or you check
   `~/Library/Logs/SongScribe/songscribe.log` after describing the exact
