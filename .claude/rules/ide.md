@@ -1,5 +1,7 @@
 Use the `serena` `jet_brains_*` tools and the `intellij-index` `ide_*` tools for all Java exploration and refactoring. `rg`, `grep`, `Read` and `Glob` are the fallbacks — reach for them only when no tool below can answer, the file is not Java, or the IDE connection is unavailable.
 
+Never put a text search over Java in a Bash command with other work. The search hook blocks the whole command, and the other work is lost with it. When a text search over Java is necessary, send it as its own Bash call.
+
 ## Which tool
 
 | Task | Tool |
@@ -36,9 +38,11 @@ Use the `serena` `jet_brains_*` tools and the `intellij-index` `ide_*` tools for
 
 ## Changing code
 
-To get exact text for an edit, read it with `jet_brains_find_symbol` and `include_body=true`. A Bash command such as `sed` or a script is also permitted where it fits the change.
+**Never change a Java file with Bash**: no `sed -i`, no `perl -i`, no heredoc, and no Python script. The table above names the tool for each change. For many changes, send many tool calls in one message.
 
-Before a bulk find-and-replace across many files, preview the matches. With `replace_in_files`, run `dry_run: true` first.
+To get exact text for an edit, read it with `jet_brains_find_symbol` and `include_body=true`. If `Edit` then reports that the file is not read, `Read` only the lines of that member.
+
+Before a bulk find-and-replace across many files, preview the matches. With `replace_in_files`, run `dry_run: true` first. Use `ide_structural_search_replace` when the pattern is a Java expression, such as a call that gets a new form at each call site.
 
 Rename with `relatedRenamingStrategy: "none"`, because the default also renames variables and other related names. Run the rename with `dryRun: true` first to see which files it changes.
 
