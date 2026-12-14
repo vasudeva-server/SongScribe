@@ -228,11 +228,8 @@ Delete every sentence in the second category.
 ## Approval
 
 **A design-level finding always requires explicit approval before any code
-changes — in both paths, including `--fix`.** `--fix` suppresses questions about
-ordinary findings; it does not authorize restructuring the user's architecture
-unattended. Present the flaw, the corrected design, and what the change touches
-via AskUserQuestion and wait for an answer. Ordinary findings are handled per the
-active path in the meantime.
+changes.** Present the flaw, the corrected design, and what the change touches
+via AskUserQuestion and wait for an answer.
 
 *Hedging is not neutrality* governs the question too, and option labels are
 where the thumb hides most easily. Do not label the choice by size — "Larger
