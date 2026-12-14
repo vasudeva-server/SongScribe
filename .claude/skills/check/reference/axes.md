@@ -3,7 +3,8 @@
 An axis is a set of rules. The table in `.claude/skills/check/SKILL.md` assigns
 the rules to agents: three **collectors**, which look for defects and symptoms,
 and one **diagnosis agent**, which looks for their cause. Rule numbers are unique
-within an axis, and an agent applies only the rules it owns.
+within an axis, and an agent applies only the rules it owns. The confirming agent
+owns no rules; `confirm.md` states its work.
 
 | Axis | Covers |
 |---|---|
@@ -12,51 +13,51 @@ within an axis, and an agent applies only the rules it owns.
 | 3. Correctness & Efficiency | real defects, null contracts, repeated or redundant work |
 | 4. Test Conformance | should each test exist at all, and does it exercise what the contract promises |
 
-## The prompt preamble
+## What every agent reads first
 
-Every agent this skill spawns gets this text at the top of its prompt. Reproduce
-it as written; do not paraphrase it away.
+Read `.claude/rules/ide.md` and follow it for all Java exploration.
 
-> Read `.claude/rules/ide.md` and follow it for all Java exploration.
->
-> Read these two files in full before reporting anything; they govern how every
-> finding is written and what may be proposed:
->
-> - `.claude/skills/check/reference/check-findings.md`
-> - `.claude/skills/check/reference/design-flaws.md`
->
-> Read `~/.claude/guides/design.md` before reporting. Each of its
-> rules carries the observable that flags its violation in existing code, and
-> those observables are what this review looks for.
->
-> **The yardstick of this review is the design, then the contract, never the
-> implementation.** Ask first what a type could carry that the code checks at
-> runtime, since an invariant the type carries needs no contract clause and no
-> test. Then judge the code against what it promises, and the promise against
-> what the domain requires — never either against the number of lines or branches
-> that run.
->
-> Your findings will be shown to a reader who has not read the code, the tests,
-> or anything else in this repository. An agent that returns dense,
-> jargon-filled findings has not done its job.
->
-> `design-flaws.md` binds what you may propose, not just what you may report.
-> When a finding is a symptom of something structural, your job is to say so and
-> hand it up — never to design a neater version of the workaround. Proposing an
-> extra parameter, flag, or cache to route around a structural problem in
-> production code, or an extra mock, test-only accessor, or setup helper to route
-> around one in tests, makes the codebase worse and fails the review.
->
-> You are free to report defects you notice outside the files under review — a
-> caller, a neighboring method, a bug in production code a test exercises, a
-> misleading shared helper, a stale comment or guide. Do not filter those out
-> for being out of scope.
+Read these two files in full before reporting anything; they govern how every
+finding is written and what may be proposed:
 
-Agents read the doctrine files and their own rules in this file rather than
-receiving pasted copies: that keeps a single copy authoritative, so an edit
-reaches every agent on the next run with nothing to re-synchronize.
+- `.claude/skills/check/reference/check-findings.md`
+- `.claude/skills/check/reference/design-flaws.md`
 
-## What a collector returns
+Read `~/.claude/guides/design.md` before reporting. Each of its
+rules carries the observable that flags its violation in existing code, and
+those observables are what this review looks for.
+
+**The yardstick of this review is the design, then the contract, never the
+implementation.** Ask first what a type could carry that the code checks at
+runtime, since an invariant the type carries needs no contract clause and no
+test. Then judge the code against what it promises, and the promise against
+what the domain requires — never either against the number of lines or branches
+that run.
+
+Your findings will be shown to a reader who has not read the code, the tests,
+or anything else in this repository. An agent that writes dense,
+jargon-filled findings has not done its job.
+
+`design-flaws.md` binds what you may propose, not just what you may report.
+When a finding is a symptom of something structural, your job is to say so and
+hand it up — never to design a neater version of the workaround. Proposing an
+extra parameter, flag, or cache to route around a structural problem in
+production code, or an extra mock, test-only accessor, or setup helper to route
+around one in tests, makes the codebase worse and fails the review.
+
+You are free to report defects you notice outside the files under review — a
+caller, a neighboring method, a bug in production code a test exercises, a
+misleading shared helper, a stale comment or guide. Do not filter those out
+for being out of scope.
+
+**Your report goes into the file that your prompt names, and your reply is one
+line.** The main session does not read the report, so do not repeat or summarize
+it in the reply. Change no other file.
+
+The scope file that your prompt names holds the diff command, where there is one.
+Run it for the files of your own material.
+
+## What a collector writes
 
 1. **Findings** under the rules it owns, written per `check-findings.md`.
 2. **Symptoms** — anything in the material that matches a tell in
@@ -64,28 +65,37 @@ reaches every agent on the next run with nothing to re-synchronize.
    line each: the file and line, and what is there. Give no cause and no fix,
    because the diagnosis agent needs the observation and not a theory about it.
 
-A collector changes no file. It says so plainly when it found nothing.
+Number every finding and symptom in one sequence, with the prefix that the prompt
+gives: C1, C2, C3. The other agents name an item by that number.
 
-## What the diagnosis agent returns
+Reply with `DONE`, the number of findings, and the number of symptoms. When you
+found nothing, write that in the file, and reply `DONE 0 0`.
 
-It changes no file at any point, and it reports twice.
+## What the diagnosis agent writes
+
+It writes its report file twice.
 
 **First diagnosis**, from the code alone: the findings under the rules it owns.
 Start from structure with `jet_brains_get_symbols_overview`, and open the bodies
-the diagnosis depends on.
+the diagnosis depends on. Write it, then reply with `READY` and the number of
+findings.
 
-**Final diagnosis**, after a message gives the path of the evidence file:
+**Final diagnosis**, after a message gives the paths of the collector reports.
+Read them in full, then replace the first diagnosis in the file:
 
-1. Test the first diagnosis against the evidence. Keep, correct or withdraw each
-   finding, and add any that the evidence exposes. A diagnosis that explains few
+1. Test the first diagnosis against the reports. Keep, correct or withdraw each
+   finding, and add any that the reports expose. A diagnosis that explains few
    of the symptoms in its area is probably not the cause.
-2. Mark every numbered item in the evidence file as exactly one of:
+2. Mark every numbered item in the reports as exactly one of:
    - **independent** — no design finding accounts for it;
    - **explained by** a named design finding — and say whether its own fix would
      stand or would be a workaround;
    - **refuted** — with the file and line that show it is wrong. Doubt is not a
      refutation; mark a doubtful item independent and state the doubt.
-3. Return the complete set of findings, not the changes since the first report.
+3. Write the complete set of findings, not the changes since the first diagnosis.
+
+Reply with `DONE` and the number of findings. A later message can ask why a
+finding is what it is. Answer that one in the reply, in under 200 words.
 
 ---
 
@@ -356,7 +366,7 @@ This check is mechanical and has no judgment call in it.
 ## Axis 3: Correctness & Efficiency
 
 Real defects in the production scope. This axis surfaces candidates that the
-orchestrator re-validates before fixing, so state confidence plainly.
+confirming agent checks against the code, so state confidence plainly.
 
 **A concrete production bug outranks every other finding in this review.** Report
 it first and say what a user would see.

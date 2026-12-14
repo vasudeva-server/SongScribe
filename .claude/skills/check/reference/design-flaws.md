@@ -126,9 +126,9 @@ the design finding and let the user choose between fixing it and living with it.
 This applies to framing you inherit from the agents. A collector that closes with
 "this needs a decision about X" has often already narrowed X to the wrong axis;
 a collector sees its own batch and rules, not the design. *How to Write Findings*
-makes you rewrite an agent's prose — this makes you re-derive its question. If the
-honest answer to "which side should own this" is "neither, in this form," that
-is the finding.
+makes the confirming agent rewrite a collector's prose — this makes it re-derive
+the question. If the honest answer to "which side should own this" is "neither,
+in this form," that is the finding.
 
 ## Check the design notes before reporting
 
