@@ -21,6 +21,7 @@
 package songscribe.io;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,16 +31,12 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
-import songscribe.dom.PendingMarks;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
-import songscribe.dom.SongFactory;
-import songscribe.dom.SongFactory.LoadBuild;
-import songscribe.dom.SongLoad;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.addLines;
+import static songscribe.dom.SongFactory.loadSongWithRecordedChanges;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -54,13 +51,8 @@ class ReaderChangesTest extends UnitTest {
     private static final ReportedChange ACCIDENTALS_ENTRY = new ReportedChange(
         ChangeHeading.ACCIDENTALS_CONVERTED, ChangeReason.General.ACCIDENTALS_CONVERTED, null);
 
-    /** What a case records, on a song of three lines. */
-    @FunctionalInterface
-    private interface Recording {
-        void record(ReaderChanges changes, Song song);
-    }
-
-    private record ReportCase(String description, Recording recording, List<ReportedChange> expected) {
+    /** @param recording what the case records, on a song of three lines */
+    private record ReportCase(String description, BiConsumer<Song, ReaderChanges> recording, List<ReportedChange> expected) {
 
         @Override
         public String toString() {
@@ -72,7 +64,7 @@ class ReaderChangesTest extends UnitTest {
         return Stream.of(
             new ReportCase(
                 "the accidental entry comes first, then each line in the order of its first lost lyric",
-                (changes, song) -> {
+                (song, changes) -> {
                     changes.lyricDropped(song.getLine(THIRD_LINE));
                     changes.accidentalConverted();
                     changes.lyricDropped(song.getLine(FIRST_LINE));
@@ -80,14 +72,14 @@ class ReaderChangesTest extends UnitTest {
                 List.of(ACCIDENTALS_ENTRY, lyricEntry(THIRD_LINE), lyricEntry(FIRST_LINE))),
             new ReportCase(
                 "two lost lyrics on one line give one entry",
-                (changes, song) -> {
+                (song, changes) -> {
                     changes.lyricDropped(song.getLine(SECOND_LINE));
                     changes.lyricDropped(song.getLine(SECOND_LINE));
                 },
                 List.of(lyricEntry(SECOND_LINE))),
             new ReportCase(
                 "lost lyrics come before lost syllables, and lost syllables before ended words",
-                (changes, song) -> {
+                (song, changes) -> {
                     changes.wordEnded(song.getLine(FIRST_LINE));
                     changes.syllableDropped(song.getLine(SECOND_LINE));
                     changes.lyricDropped(song.getLine(THIRD_LINE));
@@ -95,7 +87,7 @@ class ReaderChangesTest extends UnitTest {
                 List.of(lyricEntry(THIRD_LINE), syllableEntry(SECOND_LINE), wordEntry(FIRST_LINE))),
             new ReportCase(
                 "each line that lost syllables or ended words gives one entry of each, in the order of its first",
-                (changes, song) -> {
+                (song, changes) -> {
                     changes.syllableDropped(song.getLine(THIRD_LINE));
                     changes.wordEnded(song.getLine(SECOND_LINE));
                     changes.syllableDropped(song.getLine(FIRST_LINE));
@@ -108,7 +100,7 @@ class ReaderChangesTest extends UnitTest {
                     wordEntry(SECOND_LINE), wordEntry(FIRST_LINE))),
             new ReportCase(
                 "shown hidden tempos come after every other entry, one for each line in the order recorded",
-                (changes, song) -> {
+                (song, changes) -> {
                     changes.hiddenTempoShown(song.getLine(SECOND_LINE));
                     changes.wordEnded(song.getLine(FIRST_LINE));
                     changes.hiddenTempoShown(song.getLine(THIRD_LINE));
@@ -117,7 +109,7 @@ class ReaderChangesTest extends UnitTest {
                 List.of(wordEntry(FIRST_LINE), hiddenTempoEntry(SECOND_LINE), hiddenTempoEntry(THIRD_LINE))),
             new ReportCase(
                 "the song's own shown tempo counts for the first line and joins a tempo change shown there",
-                (changes, song) -> {
+                (song, changes) -> {
                     changes.hiddenTempoShown(song.getLine(SECOND_LINE));
                     changes.songTempoShown();
                     changes.hiddenTempoShown(song.getLine(FIRST_LINE));
@@ -133,18 +125,11 @@ class ReaderChangesTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("reportCases")
     void testReportedEntriesFollowTheFixedOrder(ReportCase testCase) throws RefusedSongException {
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
-            addLines(song,
-                line -> line.append(crotchet()),
-                line -> line.append(crotchet()),
-                line -> line.append(crotchet()));
-
-            var changes = new ReaderChanges();
-            testCase.recording().record(changes, song);
-            changes.reportTo(song);
-
-            return new LoadBuild(new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
-        });
+        var loaded = loadSongWithRecordedChanges(
+            testCase.recording(),
+            line -> line.append(crotchet()),
+            line -> line.append(crotchet()),
+            line -> line.append(crotchet()));
 
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.expected());
     }

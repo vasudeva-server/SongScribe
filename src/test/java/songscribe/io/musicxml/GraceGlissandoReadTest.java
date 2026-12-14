@@ -20,7 +20,6 @@
 
 package songscribe.io.musicxml;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 
@@ -33,19 +32,18 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
 import songscribe.dom.NoteElement;
-import songscribe.dom.SongFactory;
-import songscribe.io.SongLoadResult;
-import songscribe.io.SongLoader;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ReportedChanges.linesReportedUnder;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
+import static songscribe.io.XmlFixtures.legacyDocument;
+import static songscribe.io.XmlFixtures.legacyLine;
+import static songscribe.io.XmlFixtures.legacyNote;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.note;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
 /**
@@ -83,68 +81,13 @@ class GraceGlissandoReadTest extends UnitTest {
                 MusicXmlRoundTripSupport.YES)
             + middleCEighth(GLISSANDO_STOP));
 
-    private static final String LEGACY_DOCUMENT = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <composition version="2.10">
-          <keys>0</keys>
-          <keytype>FLATS</keytype>
-          <songtitle>Untitled</songtitle>
-          <linewidth>94.5</linewidth>
-          <dynamicLayout>true</dynamicLayout>
-          <lines>
-            <line>
-              <lyricsypos>5.0</lyricsypos>
-              <notes>
-                <note type="CROTCHET">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="GRACE_QUAVER">
-                  <staffposition>0</staffposition>
-                  <glissando/>
-                </note>
-              </notes>
-            </line>
-            <line>
-              <lyricsypos>5.0</lyricsypos>
-              <notes>
-                <note type="CROTCHET">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="FINAL_DOUBLE_BARLINE">
-                  <staffposition>0</staffposition>
-                </note>
-              </notes>
-            </line>
-          </lines>
-          <view/>
-        </composition>
-        """;
-
-    /** Reads one document, writing it under {@code directory} where the reader needs a file. */
-    @FunctionalInterface
-    private interface Read {
-        SongLoadResult.Success from(Path directory) throws Exception;
-    }
-
-    /**
-     * A reader and the document it reads.
-     *
-     * @param description the case, as the test's display name
-     * @param read        reads the document
-     */
-    private record ReaderCase(String description, Read read) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
+    private static final String LEGACY_DOCUMENT = legacyDocument(
+        "",
+        legacyLine("", legacyNote("CROTCHET"), legacyNote("GRACE_QUAVER", element("glissando", ""))),
+        legacyLine("", legacyNote("CROTCHET"), legacyNote("FINAL_DOUBLE_BARLINE")));
 
     static Stream<ReaderCase> readerCases() {
-        return Stream.of(
-            new ReaderCase("the MusicXML reader", directory -> parseResult(MUSICXML_DOCUMENT)),
-            new ReaderCase("the legacy reader", GraceGlissandoReadTest::readLegacy)
-        );
+        return ReaderCase.ofEachReader(MUSICXML_DOCUMENT, LEGACY_DOCUMENT);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -160,19 +103,8 @@ class GraceGlissandoReadTest extends UnitTest {
             assertThat(note.getSlide()).as("the grace note's slide").isNull();
         });
         assertThat(reasonsReportedUnder(result.report(), ChangeHeading.GLISSANDOS_REMOVED))
-            .allMatch(ChangeReason.General.GRACE_GLISSANDO_HOST::equals);
+            .containsOnly(ChangeReason.General.GRACE_GLISSANDO_HOST);
         assertThat(linesReportedUnder(result.report(), ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactly(new LineRange(FIRST_LINE_INDEX, FIRST_LINE_INDEX));
-    }
-
-    private static SongLoadResult.Success readLegacy(Path directory) throws Exception {
-        var file = directory.resolve("grace-glissando-at-line-end.mssw");
-        Files.writeString(file, LEGACY_DOCUMENT);
-
-        var result = SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
-
-        assertThat(result).isInstanceOf(SongLoadResult.Success.class);
-
-        return (SongLoadResult.Success) result;
     }
 }

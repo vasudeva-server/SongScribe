@@ -26,7 +26,6 @@ import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.Staff;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.AccidentalGeometry;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.Footprint;
@@ -42,14 +41,6 @@ import songscribe.layout.StaffExtents;
  */
 public class VerticalStackingCalculator {
 
-    private final double lineWidthSs;
-    private final DocumentFontsHolder fonts;
-
-    public VerticalStackingCalculator(double lineWidthSs, DocumentFontsHolder fonts) {
-        this.lineWidthSs = lineWidthSs;
-        this.fonts = fonts;
-    }
-
     /**
      * @param columns list of element columns with X positions already set
      * @param line    must be in its song
@@ -59,6 +50,9 @@ public class VerticalStackingCalculator {
         Line line,
         LayoutResult.Builder builder) {
 
+        // The song's line width, not the line's content width, which varies with column count: every
+        // line's extents then clamp alike.
+        var lineWidthSs = line.getSong().getLineWidthSs().value();
         var noteAttachedExtents = new StaffExtents(lineWidthSs);
         var structuralExtents = new StaffExtents(lineWidthSs);
         var systemExtents = new StaffExtents(lineWidthSs);
@@ -113,7 +107,7 @@ public class VerticalStackingCalculator {
         // the lyric band is the floor every below-staff annotation stacks under.
         systemExtents.copyTopFrom(structuralExtents);
         systemExtents.ySet(Direction.DOWN, lineFootprint, lyricBandBottomYSs);
-        new SystemStacker(context, systemExtents, fonts, lineWidthSs).stack();
+        new SystemStacker(context, systemExtents).stack();
 
         var decorationLayouts = builder.decorationLayouts();
         decorationLayouts.applyUserOffsets();

@@ -31,6 +31,7 @@ import java.util.Objects;
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.text.JTextComponent;
 
 import org.assertj.swing.core.GenericTypeMatcher;
@@ -152,6 +153,16 @@ final class DialogDriver {
 
         app.robot().waitForIdle();
         app.pause();
+    }
+
+    /** Answers a confirmation with "Yes", as {@link #pressButton}. */
+    void pressYes(JOptionPaneFixture confirmation) {
+        pressButton(confirmation, Objects.requireNonNull(UIManager.getString("OptionPane.yesButtonText")));
+    }
+
+    /** Answers a confirmation with "No", as {@link #pressButton}. */
+    void pressNo(JOptionPaneFixture confirmation) {
+        pressButton(confirmation, Objects.requireNonNull(UIManager.getString("OptionPane.noButtonText")));
     }
 
     /** Clicks the row of a tabbed dialog's sidebar that shows the title of a tab. */

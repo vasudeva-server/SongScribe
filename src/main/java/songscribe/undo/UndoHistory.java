@@ -80,8 +80,8 @@ import songscribe.message.notification.UndoStateDidChangeNotification;
  *
  * <p>EDT only, by contract; no synchronization.
  *
- * <p>A history takes a step from every edit that any song delivers until it is disposed, so its
- * owner disposes it before it makes the history of the next song.
+ * <p>A history takes a step from every edit that any song delivers until it is disposed, so
+ * whoever replaces a history disposes it before the next edit.
  */
 public final class UndoHistory implements Disposable {
 

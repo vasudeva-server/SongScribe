@@ -155,10 +155,15 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         var columnsLeft = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(lineLeft);
 
         var verdicts = fineLineWidths()
-            .mapToObj(lineWidthSs -> new VerdictAt(
-                lineWidthSs,
-                measuredLine.fitsWithinLine(lineWidthSs),
-                !HorizontalSpacingCalculator.solveLine(columnsLeft, lineLeft, lineWidthSs).isInfeasible()))
+            .mapToObj(lineWidthSs -> {
+                setLineWidth(songBefore, lineWidthSs);
+                setLineWidth(songLeft, lineWidthSs);
+
+                return new VerdictAt(
+                    lineWidthSs,
+                    measuredLine.fits(),
+                    !HorizontalSpacingCalculator.solveLine(columnsLeft, lineLeft).isInfeasible());
+            })
             .toList();
 
         assertThat(verdicts).allSatisfy(verdict ->

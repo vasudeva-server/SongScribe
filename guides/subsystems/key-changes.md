@@ -39,7 +39,4 @@ Read `KeyChangeElement` first.
   marker that disappears.
 - Ask the one answer that states what a cautionary draws, how much room it takes and where each
   part lands, and derive none of the three separately.
-- Refuse a key edit that would leave any line it touches overflowing, including a line that
-  already overflows, and leave every other path to render overflowing and flagged, because
-  refusing on load would make an existing document unopenable.
 - Add no mode to a key, and convert the legacy format's key pair only in its reader.

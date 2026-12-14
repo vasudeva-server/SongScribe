@@ -105,7 +105,7 @@ public final class InsertionSpacingCalculator {
 
         return calculateInsertion(edit, layout, lyricMeasurement)
             .measuredLine()
-            .fitsWithinLine(line.getSong().getLineWidthSs().value());
+            .fits();
     }
 
     /**
@@ -169,6 +169,6 @@ public final class InsertionSpacingCalculator {
 
         return MeasuredLine
             .of(projectedLine, line.nextLineRunningKey(), lyricMeasurement)
-            .fitsWithinLine(line.getSong().getLineWidthSs().value());
+            .fits();
     }
 }

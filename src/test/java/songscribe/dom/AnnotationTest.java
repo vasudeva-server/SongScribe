@@ -75,6 +75,7 @@ class AnnotationTest extends UnitTest {
         return Stream.of(
             new TextCase("the empty text has no text", "", false, ""),
             new TextCase("white space and breaks alone have no text", " \t\n\r\n  ", false, ""),
+            new TextCase("characters that a file cannot hold alone have no text", "\u0001\n￾", false, ""),
             new TextCase("one line", "a", true, "a"),
             new TextCase("the first line skips blank lines and loses its trailing white space",
                 "\n  b  \nc", true, "  b"),

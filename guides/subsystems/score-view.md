@@ -5,6 +5,7 @@ Read `ScoreView` first.
 ## Membership
 
 - `ScoreView`
+- `SongDocument`
 - `ScorePanel`
 - `MainPanel`
 - `StaffPanel`

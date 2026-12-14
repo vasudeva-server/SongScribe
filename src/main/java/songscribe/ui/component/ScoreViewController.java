@@ -77,6 +77,7 @@ import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineScopedMutation;
+import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.DocumentDidLoadNotification;
@@ -106,6 +107,7 @@ import songscribe.ui.clipboard.FragmentPaste;
 import songscribe.ui.component.score.MainPanel;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.StaffPanel;
+import songscribe.ui.component.score.TextPanel;
 import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.edit.ScoreActions;
@@ -456,12 +458,12 @@ public final class ScoreViewController {
 
         warmTupletCache();
 
+        var mainPanel = score.getMainPanel();
+
         // Ahead of every layout invalidation below, so no line is laid out in the old fonts.
         if (message.hasMutationOf(FontChange.class)) {
-            score.applyDocumentFonts();
+            mainPanel.applySongFonts();
         }
-
-        var mainPanel = score.getMainPanel();
 
         // Three mutually exclusive cases for the staff, checked widest first: a line insert or
         // delete rebuilds the LinePanel list; a change that reaches every line invalidates every
@@ -515,12 +517,11 @@ public final class ScoreViewController {
         // elsewhere in the song, where the chain above would invalidate that line and leave
         // line 0 — which lays out the attribution and the tempo mark — holding its stale layout.
         invalidateMetadataViews(message, mainPanel);
+        invalidateLyricTextViews(message, mainPanel.getTextPanel());
 
         // Nothing re-fits the page here. Every branch above ends in a revalidate on the component
         // whose size changed, and ScoreView.getPreferredSize derives the page height from its
-        // content, so the page follows on its own. A test of which mutations "move the page"
-        // would have to name every mutation that can change a line's height — which is all of
-        // them, as a key change that lifts an ending above a new accidental showed.
+        // content, so the page follows on its own.
 
         repaintDebounce.trigger();
     }
@@ -564,8 +565,8 @@ public final class ScoreViewController {
     }
 
     /**
-     * Song-wide {@code LyricsChange} mutations target legacy text fields and do not affect
-     * rendered layout.
+     * A {@link LyricsChange} is not one: the texts that it changes stand below the staff lines, so
+     * it does not affect the layout of a line.
      */
     private static boolean hasLineLayoutMutation(SongDidChangeNotification message) {
         for (var mutation : message.getMutations()) {
@@ -615,17 +616,24 @@ public final class ScoreViewController {
         }
 
         if (firstLineAffected) {
-            var linePanels = mainPanel.getStaffPanel().getLinePanels();
+            mainPanel.getStaffPanel().getLinePanels().getFirst().getLineComponent().invalidateLayout();
+        }
+    }
 
-            // Empty while a document is being torn down or before its lines exist.
-            if (!linePanels.isEmpty()) {
-                linePanels.getFirst().getLineComponent().invalidateLayout();
+    private static void invalidateLyricTextViews(SongDidChangeNotification message, TextPanel textPanel) {
+        for (var mutation : message.getMutations()) {
+            if (mutation instanceof LyricsChange lyricsChange) {
+                invalidate(switch (lyricsChange.field()) {
+                    case UNDER -> textPanel.getUnderLyricsComponent();
+                    case BANGLA -> textPanel.getBanglaLyricsComponent();
+                    case TRANSLATED -> textPanel.getTranslationComponent();
+                });
             }
         }
     }
 
     private static void invalidate(JComponent component) {
-        component.invalidate();
+        component.revalidate();
         component.repaint();
     }
 
@@ -1160,7 +1168,7 @@ public final class ScoreViewController {
         var verdict = AccidentalFitGate.judge(
             new AccidentalFitGate.Edit(List.of(line), edit.walk(), clones), lyricMeasurement,
             () -> InsertionSpacingCalculator.calculateFragmentInsertion(edit, lyricMeasurement)
-                .fitsWithinLine(line.getSong().getLineWidthSs().value()));
+                .fits());
 
         var fits = FitRefusals.accepts(
             verdict, null,

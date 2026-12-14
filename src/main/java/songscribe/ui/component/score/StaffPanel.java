@@ -27,7 +27,6 @@ import javax.swing.JPanel;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
@@ -112,31 +111,12 @@ public class StaffPanel extends JPanel {
     }
 
     void ensureAllLineLayouts() {
-        // Line layouts read hyphenWidthSs and spaceWidthSs from the metrics to reserve column
-        // spacing for syllable gaps, so they are rebuilt before any layout runs.
-        scoreView.rebuildLyricRenderMetrics();
-
-        layOutLines();
-    }
-
-    @SuppressWarnings("UnusedReturnValue")
-    private ArrayList<LayoutResult> layOutLines() {
-        var layouts = new ArrayList<LayoutResult>();
         var enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
         for (var linePanel : linePanels) {
             var lineComponent = linePanel.getLineComponent();
             lineComponent.setEnteringLyricMark(enteringLyricMark);
-            lineComponent.ensureLayout();
-            var result = lineComponent.getLayoutResult();
-
-            if (result != null) {
-                layouts.add(result);
-                enteringLyricMark = result.getLyricMarkIntoNextLine();
-            } else {
-                enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
-            }
+            enteringLyricMark = lineComponent.requireLayoutResult().getLyricMarkIntoNextLine();
         }
-        return layouts;
     }
 }

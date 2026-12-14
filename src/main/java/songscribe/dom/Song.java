@@ -231,12 +231,8 @@ public final class Song {
         attributionUserYOffsetSs = userYOffsetSs;
     }
 
-    /**
-     * @return {@link Key#DEFAULT} while the song holds no lines, which only a reader part-way
-     *         through a load ever sees
-     */
     public Key getStartingKey() {
-        return lines.isEmpty() ? Key.DEFAULT : lines.getFirst().getRunningKey();
+        return lines.getFirst().getRunningKey();
     }
 
     /**
@@ -309,7 +305,7 @@ public final class Song {
     }
 
     public boolean isEmpty() {
-        return lines.isEmpty() || lines.stream().allMatch(Line::isEmpty);
+        return lines.stream().allMatch(Line::isEmpty);
     }
 
     public double getRowHeightAdjustmentSs() {
@@ -329,7 +325,7 @@ public final class Song {
     }
 
     /**
-     * @return {@code null} when the song has no lines or every line is empty
+     * @return {@code null} when every line is empty
      */
     public @Nullable Integer firstNonEmptyLineIndex() {
         for (var lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
@@ -342,7 +338,7 @@ public final class Song {
     }
 
     /**
-     * @return {@code null} when every line is empty or the song has no lines
+     * @return {@code null} when every line is empty
      */
     public @Nullable StaffElement firstElement() {
         var lineIndex = firstNonEmptyLineIndex();
@@ -789,7 +785,7 @@ public final class Song {
     }
 
     private static String normalizeBanglaLyrics(String text) {
-        return text.trim();
+        return StringUtils.removeUnstorableCharacters(text).trim();
     }
 
     private static String normalizeTranslatedLyrics(String text) {

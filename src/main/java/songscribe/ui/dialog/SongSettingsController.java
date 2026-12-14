@@ -126,7 +126,6 @@ public final class SongSettingsController extends DocumentDialogController<SongS
             return true;
         }
 
-        var lineWidthSs = song.getLineWidthSs().value();
         var currentMeasurement = new LyricMeasurement(LyricRenderMetrics.forFont(currentFont), activeScript);
         var newMeasurement = new LyricMeasurement(LyricRenderMetrics.forFont(newFont), activeScript);
 
@@ -135,11 +134,11 @@ public final class SongSettingsController extends DocumentDialogController<SongS
 
             // Probe the candidate first: it accepts almost every real change, and continuing
             // here spares the baseline its own rebuild-and-solve of the line.
-            if (LyricEditFitCalculator.lineFits(line, newMeasurement, lineWidthSs)) {
+            if (LyricEditFitCalculator.lineFits(line, newMeasurement)) {
                 continue;
             }
 
-            if (LyricEditFitCalculator.lineFits(line, currentMeasurement, lineWidthSs)) {
+            if (LyricEditFitCalculator.lineFits(line, currentMeasurement)) {
                 return false;
             }
         }

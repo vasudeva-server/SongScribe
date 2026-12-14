@@ -22,6 +22,7 @@ package songscribe.dom;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.DoubleStream;
@@ -30,6 +31,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.engraving.StaffPosition;
+import songscribe.io.ReaderChanges;
 
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -341,6 +343,30 @@ public final class SongFactory {
         Function<Song, PendingMarks> marksOf, Key startingKey, String... notations
     ) throws RefusedSongException {
         return loadSongWithMarks(marksOf, compactBuilders(startingKey, notations));
+    }
+
+    /**
+     * Loads a song of the lines {@code builders} populate through {@link SongLoad#run}, with no
+     * pending marks, and reports what {@code recording} records as a reader does.
+     *
+     * @param recording records changes on the lines, which exist once it is called
+     * @param builders  one per line, in song order
+     * @return the loaded song, its report, and the build
+     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
+     *     leaves a speed out of range
+     */
+    public static SongLoad.LoadedSong<LoadBuild> loadSongWithRecordedChanges(
+        BiConsumer<Song, ReaderChanges> recording, LineBuilder... builders
+    ) throws RefusedSongException {
+        return loadSongWithMarks(
+            song -> {
+                var changes = new ReaderChanges();
+                recording.accept(song, changes);
+                changes.reportTo(song);
+
+                return noMarks();
+            },
+            builders);
     }
 
     /**

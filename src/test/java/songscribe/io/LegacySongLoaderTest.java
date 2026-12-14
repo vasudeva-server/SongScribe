@@ -35,10 +35,10 @@ import songscribe.dom.SongFactory;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@link SongLoader#load}: a {@code .mssw} document that is not a song is a parse error, not a
+ * {@link LegacySongLoader#load}: a {@code .mssw} document that is not a song is a parse error, not a
  * crash and not an empty song.
  */
-class SongLoaderTest extends UnitTest {
+class LegacySongLoaderTest extends UnitTest {
 
     /**
      * A document that is well-formed XML and is not a song.
@@ -55,7 +55,7 @@ class SongLoaderTest extends UnitTest {
         var file = directory.resolve("not-a-song.mssw");
         Files.writeString(file, testCase.document());
 
-        assertThat(SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(SongLoadResult.ParseError.class);
+        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(SongLoadResult.ParseError.class);
     }
 
     static Stream<NotASongCase> notASongCases() {

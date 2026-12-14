@@ -34,7 +34,6 @@ import org.audiveris.proxymusic.ObjectFactory;
 import org.audiveris.proxymusic.Ornaments;
 import org.audiveris.proxymusic.OverUnder;
 import org.audiveris.proxymusic.ScorePartwise;
-import org.audiveris.proxymusic.ScorePartwise.Part.Measure;
 import org.audiveris.proxymusic.StartStop;
 import org.audiveris.proxymusic.StartStopContinue;
 import org.audiveris.proxymusic.TiedType;
@@ -74,8 +73,7 @@ final class ScorePartwiseBuilder {
     private ScorePartwiseBuilder() {}
 
     /**
-     * {@code clock} supplies the date for the write-forward {@code <rights>} year and
-     * {@code <encoding-date>}, so both are deterministic under test.
+     * The copyright year and the encoding date of the document come from {@code clock}.
      */
     static ScorePartwise build(Song song, Clock clock) {
         var factory = new ObjectFactory();
@@ -94,13 +92,7 @@ final class ScorePartwiseBuilder {
         HeaderBuilder.buildDefaults(context, scorePartwise);
         HeaderBuilder.buildCredits(context, scorePartwise, headerText);
 
-        var part = buildPart(context, scorePartwise);
-
-        if (song.lineCount() == 0) {
-            part.getMeasure().add(buildEmptySongMeasure(context));
-        } else {
-            buildLines(context, part);
-        }
+        buildLines(context, buildPart(context, scorePartwise));
 
         return scorePartwise;
     }
@@ -128,20 +120,6 @@ final class ScorePartwiseBuilder {
         scorePartwise.getPart().add(part);
 
         return part;
-    }
-
-    private static Measure buildEmptySongMeasure(BuildContext context) {
-        var measure = MeasureBuilder.buildMeasure(context, MusicXmlUnits.FIRST_MEASURE_NUMBER);
-        var items = measure.getNoteOrBackupOrForward();
-        var tempo = DirectionBuilder.buildTempoDirection(context, context.song().getTempo());
-
-        if (tempo != null) {
-            items.add(tempo);
-        }
-
-        items.add(MeasureBuilder.buildAttributes(context));
-
-        return measure;
     }
 
     private static void buildLines(BuildContext context, ScorePartwise.Part part) {

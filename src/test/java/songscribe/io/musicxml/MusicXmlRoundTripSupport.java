@@ -32,9 +32,9 @@ import org.xml.sax.InputSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.DocumentScale;
+import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.io.SongFileWriter;
 import songscribe.io.SongLoadResult;
 
 import static songscribe.UnitTest.FIXED_CLOCK;
@@ -225,10 +225,24 @@ final class MusicXmlRoundTripSupport {
         return note(children.toArray(String[]::new));
     }
 
+    /** The text of the syllable that {@link #lyricNumbered} gives. */
+    static final String SYLLABLE = "la";
+
+    /** A lyric number that names no script: scripts hold the numbers 1 through their count. */
+    static final int UNKNOWN_LYRIC_NUMBER = Script.values().length + 1;
+
+    /** A {@code <lyric>} of one whole word. Both file formats write it so. */
+    static String lyricNumbered(int number) {
+        return openTag(LYRIC, ATTR_NUMBER, Integer.toString(number))
+            + element(SYLLABIC, "single")
+            + element(LYRIC_TEXT, SYLLABLE)
+            + closeTag(LYRIC);
+    }
+
     static String writeToString(Song song) throws Exception {
         var sw = new StringWriter();
         var pw = new PrintWriter(sw);
-        SongFileWriter.write(song, pw);
+        MusicXmlWriter.writeSong(song, pw);
         return sw.toString();
     }
 

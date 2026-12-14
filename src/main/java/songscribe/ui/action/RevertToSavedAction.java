@@ -54,9 +54,10 @@ public final class RevertToSavedAction extends UIAction {
 
     @Override
     public boolean updateEnabledState() {
+        var document = getScoreView().getDocument();
         var enabledState = super.updateEnabledState() &&
-            getMainFrame().getCurrentFile() != null &&
-            getScoreView().getUndoHistory().isModified();
+            document.getFile() != null &&
+            document.getUndoHistory().isModified();
         setEnabled(enabledState);
         return enabledState;
     }
@@ -68,9 +69,6 @@ public final class RevertToSavedAction extends UIAction {
         updateEnabledState();
     }
 
-    // Undo/redo posts SongDidChangeNotification before UndoHistory moves the step, so
-    // isModified() still gives the answer from before the replay. Refresh again once the step
-    // has moved, so this action doesn't stay enabled after undoing back to a clean state.
     @Handler
     public void undoStateDidChange(UndoStateDidChangeNotification message) {
         updateEnabledState();

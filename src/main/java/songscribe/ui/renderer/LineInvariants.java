@@ -21,7 +21,6 @@
 package songscribe.ui.renderer;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.util.EnumSet;
 
 import org.jspecify.annotations.Nullable;
@@ -36,8 +35,6 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.error.RuntimeError;
-import songscribe.font.DocumentFontsHolder;
-import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricBoxLayout;
@@ -70,7 +67,6 @@ public final class LineInvariants {
     }
 
     private final Song song;
-    private final DocumentFontsHolder fonts;
     @Nullable
     private final Line currentLine;
     private final double middleLineYSs;
@@ -98,7 +94,6 @@ public final class LineInvariants {
         LyricRenderMetrics lyricRenderMetrics
     ) {
         song = b.song;
-        fonts = b.fonts;
         currentLine = b.currentLine;
         middleLineYSs = b.middleLineYSs;
         lineIndex = b.lineIndex;
@@ -138,20 +133,12 @@ public final class LineInvariants {
         return placement == null ? null : placement.range();
     }
 
-    public static Builder builder(Song song, DocumentFontsHolder fonts, ViewScale viewScale) {
-        return new Builder(song, fonts, viewScale);
+    public static Builder builder(Song song, ViewScale viewScale) {
+        return new Builder(song, viewScale);
     }
 
     public Song getSong() {
         return song;
-    }
-
-    public DocumentFontsHolder getFonts() {
-        return fonts;
-    }
-
-    public Font getAttributionFont() {
-        return fonts.getFont(FontKey.ATTRIBUTION);
     }
 
     public @Nullable Line getCurrentLine() {
@@ -520,7 +507,6 @@ public final class LineInvariants {
     public static final class Builder {
 
         private final Song song;
-        private final DocumentFontsHolder fonts;
         @Nullable
         private Line currentLine;
         private double middleLineYSs;
@@ -538,9 +524,8 @@ public final class LineInvariants {
         private final ViewScale viewScale;
         private LintReport lintReport = LintReport.EMPTY;
 
-        private Builder(Song song, DocumentFontsHolder fonts, ViewScale viewScale) {
+        private Builder(Song song, ViewScale viewScale) {
             this.song = song;
-            this.fonts = fonts;
             this.viewScale = viewScale;
         }
 

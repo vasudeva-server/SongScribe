@@ -20,14 +20,11 @@
 
 package songscribe.e2e;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.ProvisionalInsertion;
-import songscribe.dom.StaffElement;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,7 +61,6 @@ class GraceNoteSamePitchHostTest extends E2ETest {
         optionPane.okButton().click();
 
         app.robot().waitForIdle();
-        app.pause();
 
         assertThat(score.elementsOf(0))
             .as("neither the grace note nor the host is on the line")

@@ -43,6 +43,11 @@ import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.io.XmlFixtures.element;
+import static songscribe.io.XmlFixtures.emptyTag;
+import static songscribe.io.XmlFixtures.legacyDocument;
+import static songscribe.io.XmlFixtures.legacyLine;
+import static songscribe.io.XmlFixtures.legacyNote;
 
 /**
  * What the legacy {@code .mssw} reader makes of a tuplet number or a dynamic that the file states
@@ -50,35 +55,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class LegacyDamagedMarkTest extends UnitTest {
 
-    private static final String DOCUMENT = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <composition version="2.10">
-          <keys>0</keys>
-          <keytype>FLATS</keytype>
-          <songtitle>Untitled</songtitle>
-          <lines>
-            <line>
-              <tuplets>%s</tuplets>
-              <notes>
-                <note type="QUAVER">
-                  <staffposition>0</staffposition>
-                  %s
-                </note>
-                <note type="QUAVER">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="QUAVER">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="FINAL_DOUBLE_BARLINE">
-                  <staffposition>0</staffposition>
-                </note>
-              </notes>
-            </line>
-          </lines>
-          <view/>
-        </composition>
-        """;
+    /** One line of three quavers, with the tuplets that {@code tuplets} states and {@code mark} on the first. */
+    private static String document(String tuplets, String mark) {
+        return legacyDocument("", legacyLine(
+            element("tuplets", tuplets),
+            legacyNote("QUAVER", mark),
+            legacyNote("QUAVER"),
+            legacyNote("QUAVER"),
+            legacyNote("FINAL_DOUBLE_BARLINE")));
+    }
 
     private static final LineRange FIRST_LINE = new LineRange(0, 0);
 
@@ -118,9 +103,9 @@ class LegacyDamagedMarkTest extends UnitTest {
     void testATupletNumberThatTheFileStatesWronglyIsReported(NumberCase testCase, @TempDir Path directory)
         throws IOException {
         var file = directory.resolve("tuplet-number.mssw");
-        Files.writeString(file, DOCUMENT.formatted("0,2" + testCase.number() + ';', ""));
+        Files.writeString(file, document("0,2" + testCase.number() + ';', ""));
 
-        assertThat(SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
                 assertThat(success.song().getLine(0).spanRegistry().findSpans(Tuplet.class))
                     .extracting(Tuplet::getGrade)
@@ -134,9 +119,9 @@ class LegacyDamagedMarkTest extends UnitTest {
     @Test
     void testADynamicOfAnUnknownTypeIsDroppedAndReported(@TempDir Path directory) throws IOException {
         var file = directory.resolve("unknown-dynamic.mssw");
-        Files.writeString(file, DOCUMENT.formatted("", "<dynamic type=\"UNKNOWN\"/>"));
+        Files.writeString(file, document("", emptyTag("dynamic", "type", "UNKNOWN")));
 
-        assertThat(SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
                 assertThat(success.song().getLine(0).getElement(0).findAttachment(AttachmentKind.DYNAMIC)).isNull();
                 assertThat(success.report().changes()).containsExactly(new ReportedChange(

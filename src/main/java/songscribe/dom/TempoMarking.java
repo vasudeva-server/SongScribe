@@ -19,11 +19,14 @@
  */
 package songscribe.dom;
 
+import songscribe.util.StringUtils;
+
 /**
  * What a tempo draws: either a metronome marking, or a description on its own.
  *
  * <p>A {@link Metronome} always draws a glyph and a {@link TextOnly} always draws text, so every
- * tempo draws something. A marking's description never has leading or trailing whitespace.
+ * tempo draws something. A marking's description never has leading or trailing whitespace, or a
+ * character that {@link StringUtils#removeUnstorableCharacters} removes.
  */
 public sealed interface TempoMarking {
 
@@ -32,13 +35,17 @@ public sealed interface TempoMarking {
      */
     String description();
 
+    private static String normalizeDescription(String text) {
+        return StringUtils.removeUnstorableCharacters(text).strip();
+    }
+
     /**
      * @param description {@code ""} for none
      */
     record Metronome(String description) implements TempoMarking {
 
         public Metronome {
-            description = description.strip();
+            description = normalizeDescription(description);
         }
     }
 
@@ -46,13 +53,13 @@ public sealed interface TempoMarking {
      * A description that draws in place of the metronome. The {@link Tempo} still states a beat and
      * a speed, which apply as they do for a metronome.
      *
-     * @param description has text once stripped, because a marking that draws no glyph and no text
+     * @param description has text once normalized, because a marking that draws no glyph and no text
      *                    would be invisible on the page and unreachable by a click
      */
     record TextOnly(String description) implements TempoMarking {
 
         public TextOnly {
-            description = description.strip();
+            description = normalizeDescription(description);
 
             if (description.isEmpty()) {
                 throw new IllegalArgumentException("A text-only tempo marking needs text");

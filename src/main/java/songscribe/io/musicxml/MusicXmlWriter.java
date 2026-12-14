@@ -36,8 +36,7 @@ public final class MusicXmlWriter {
     }
 
     /**
-     * The {@code clock} is injectable so the write-forward {@code <rights>} year and
-     * {@code <encoding-date>} are deterministic under test.
+     * The copyright year and the encoding date of the document come from {@code clock}.
      */
     public static void writeSong(Song song, PrintWriter pw, Clock clock) {
         MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, clock), pw);

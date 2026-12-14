@@ -37,19 +37,18 @@ import songscribe.dom.Ss;
 /**
  * Loads a {@link songscribe.dom.Song} from a file without requiring a {@code ScoreView}.
  */
-public final class SongLoader {
+public final class LegacySongLoader {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SongLoader.class);
+    private static final Logger LOG = LoggerFactory.getLogger(LegacySongLoader.class);
 
     // A .mssw file is user-supplied like any other, so it gets the same hardening
     // as the MusicXML path — see SafeXmlParser.
     private static final SAXParserFactory PARSER_FACTORY = SafeXmlParser.newHardenedFactory();
 
-    private SongLoader() {}
+    private LegacySongLoader() {}
 
     /**
      * @param file a {@code .mssw} document
-     * @param lineWidth the line width of the song, which the document does not state
      * @return {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion} for a document
      *     whose version is newer than this program reads; {@link SongLoadResult.ParseError} for
      *     one that is not well formed, has no {@code <song>} or {@code <composition>} element,

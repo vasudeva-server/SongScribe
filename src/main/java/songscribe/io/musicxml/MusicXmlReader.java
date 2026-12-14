@@ -45,7 +45,6 @@ public final class MusicXmlReader {
     private MusicXmlReader() {}
 
     /**
-     * The line width of the song is {@code lineWidth} when the document states none.
      * When the document carries no {@code <defaults>} font block, the song's fonts are
      * {@link songscribe.font.DocumentFonts#defaultFonts()}.
      */
@@ -54,13 +53,10 @@ public final class MusicXmlReader {
         return SongLoadResult.Success.loaded(SongMapper.map(MusicXmlSerializer.unmarshal(source), lineWidth));
     }
 
-    /**
-     * The file is opened here, not left to the parser: a missing path would otherwise surface
-     * mid-parse as a parse error, and {@link songscribe.io.SongFileLoader} maps "not there" and
-     * "damaged" to different results. Opening it here is also what closes it.
-     */
     public static SongLoadResult.Success read(File file, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
+        // Opened here, not left to the parser, which reports a path that is not there as a parse
+        // error. The caller gives a missing file and a damaged file different results.
         try (var stream = new FileInputStream(file)) {
             var source = new InputSource(stream);
             // The location travels with the stream so the parser can still resolve
@@ -80,7 +76,7 @@ public final class MusicXmlReader {
         private final String software;
 
         ForeignSoftwareException(@Nullable String software) {
-            super(SongLoadResult.WrongSoftware.message(software));
+            super("File was not created by SongScribe (software: " + software + ')');
             this.software = software;
         }
 

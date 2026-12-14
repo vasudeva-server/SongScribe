@@ -48,6 +48,7 @@ import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.BasePopupButton;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.SongDocument;
 import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -340,17 +341,17 @@ final class AppDriver {
     }
 
     /**
-     * Takes the window's current file out of the recent documents and clears it, so that no later
-     * test starts on it. Does nothing when the window has no current file.
+     * Takes the file of the document out of the recent documents and shows a new document with no
+     * file, so that no later test starts on it. Does nothing when the document has no file.
      */
     void forgetCurrentFile() {
         GuiActionRunner.execute(() -> {
-            var frame = MainFrame.getInstance();
-            var file = frame.getCurrentFile();
+            var scoreView = MainFrame.getInstance().getScoreView();
+            var file = scoreView.getDocument().getFile();
 
             if (file != null) {
                 RecentDocumentsManager.remove(file.toPath().toAbsolutePath());
-                frame.setCurrentFile(null);
+                scoreView.setDocument(SongDocument.blank());
             }
         });
     }

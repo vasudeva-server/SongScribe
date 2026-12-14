@@ -34,13 +34,13 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.engraving.StemMetrics;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.ElementColumn.TieColumns;
 import songscribe.layout.stacking.VerticalStackingCalculator;
 import songscribe.shape.BezierBow;
@@ -119,24 +119,13 @@ public class LayoutEngine {
             / (2 * TIE_APEX_CONTROL_REACH);
 
     private final LyricMeasurement lyricMeasurement;
-    private final double staffRightMarginSs;
-    private final DocumentFontsHolder fonts;
 
     private final ElementColumnBuilder columnBuilder;
-    private final VerticalStackingCalculator verticalCalculator;
+    private final VerticalStackingCalculator verticalCalculator = new VerticalStackingCalculator();
 
-    public LayoutEngine(
-        LyricMeasurement lyricMeasurement,
-        double staffRightMarginSs,
-        DocumentFontsHolder fonts) {
+    public LayoutEngine(LyricMeasurement lyricMeasurement) {
         this.lyricMeasurement = lyricMeasurement;
-        this.staffRightMarginSs = staffRightMarginSs;
-        this.fonts = fonts;
-
         columnBuilder = new ElementColumnBuilder(lyricMeasurement);
-        // The song's staff width, not a line's content width, which varies with column count:
-        // every line's extents then clamp alike.
-        verticalCalculator = new VerticalStackingCalculator(staffRightMarginSs, fonts);
     }
 
     /**
@@ -235,8 +224,7 @@ public class LayoutEngine {
             return true;
         }
 
-        var lineRestSs = line.getSong().getDefaultRestLengthSs();
-        var solution = HorizontalSpacingCalculator.solveLine(columns, line, staffRightMarginSs);
+        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
         var fitsStaffWidth = !solution.isInfeasible();
 
         columns.getFirst().setXSs(solution.firstXSs());
@@ -263,7 +251,7 @@ public class LayoutEngine {
         // recomputes the floor without the pair's outer neighbours, which understates it when the
         // column before the terminal hosts a grace note carrying a syllable.
         if (isLastLine && fitsStaffWidth) {
-            positionTerminalFlushRight(columns, lineRestSs);
+            positionTerminalFlushRight(columns, line.getSong());
         }
 
         return fitsStaffWidth;
@@ -283,7 +271,7 @@ public class LayoutEngine {
      * @param columns those of the last line, where the terminal is the last element; only that
      *                column is snapped flush-right, so interior {@code REPEAT_RIGHT}s stay in place
      */
-    private void positionTerminalFlushRight(List<ElementColumn> columns, double lineRestSs) {
+    private static void positionTerminalFlushRight(List<ElementColumn> columns, Song song) {
         var lastColumn = columns.getLast();
         var lastType = lastColumn.getElement().getType();
 
@@ -291,7 +279,7 @@ public class LayoutEngine {
             return;
         }
 
-        var flushRightXSs = lastType.flushRightXSs(staffRightMarginSs);
+        var flushRightXSs = lastType.flushRightXSs(song.getLineWidthSs().value());
 
         // Snapping to the margin moves the terminal independently of the solved chain, so on a
         // line whose content already reaches the margin it could land on top of — or left of —
@@ -299,7 +287,9 @@ public class LayoutEngine {
         if (columns.size() > 1) {
             var prevColumn = columns.get(columns.size() - 2);
             var strutXSs = prevColumn.getXSs()
-                + HorizontalSpacingCalculator.buildSpring(prevColumn, lastColumn, lineRestSs).strutSs();
+                + HorizontalSpacingCalculator
+                    .buildSpring(prevColumn, lastColumn, song.getDefaultRestLengthSs())
+                    .strutSs();
             flushRightXSs = Math.max(flushRightXSs, strutXSs);
         }
 
@@ -574,24 +564,25 @@ public class LayoutEngine {
      * (LilyPond's rule), and the staff's right margin otherwise. A breath mark is deliberately not
      * included.
      */
-    private double lineExitLimitXSs(Line line, ColumnsByElement columnsByElement) {
+    private static double lineExitLimitXSs(Line line, ColumnsByElement columnsByElement) {
         var elementCount = line.elementCount();
+        var lineWidthSs = line.getSong().getLineWidthSs().value();
 
         if (elementCount == 0) {
-            return staffRightMarginSs;
+            return lineWidthSs;
         }
 
         var lastElement = line.getElement(elementCount - 1);
         var lastType = lastElement.getType();
 
         if (!lastType.isBar()) {
-            return staffRightMarginSs;
+            return lineWidthSs;
         }
 
         var lastColumn = columnsByElement.require(lastElement);
 
-        if (lastColumn.getRightEdgeXSs() < staffRightMarginSs - FLUSH_RIGHT_CLOSER_TOLERANCE_SS) {
-            return staffRightMarginSs;
+        if (lastColumn.getRightEdgeXSs() < lineWidthSs - FLUSH_RIGHT_CLOSER_TOLERANCE_SS) {
+            return lineWidthSs;
         }
 
         return lastColumn.getXSs();
@@ -975,10 +966,6 @@ public class LayoutEngine {
             CLEF_X_POSITION_SS,
             HorizontalSpacingCalculator.calculateKeySignatureXSs(),
             line.getRunningKey());
-    }
-
-    public double getStaffRightMarginSs() {
-        return staffRightMarginSs;
     }
 
     private record BeamElementGeometry(

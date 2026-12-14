@@ -116,14 +116,6 @@ public class LineComponent extends ScoreComponent
 
     private boolean layoutDirty = true;
 
-    /**
-     * EDT-only. One flag for every line in the process, correct only because the app holds one
-     * document at a time and every document install goes through {@link ScoreView#setSong},
-     * which calls {@link #resetOverflowWarning}. A second window, or an install that bypasses
-     * {@code setSong}, would have to scope it per document.
-     */
-    private static boolean overflowWarningShown = false;
-
     private LyricLayoutBuilder.EnteringMark enteringLyricMark = LyricLayoutBuilder.EnteringMark.NONE;
 
     /**
@@ -184,10 +176,6 @@ public class LineComponent extends ScoreComponent
         return line;
     }
 
-    /**
-     * The song of this component's line. During a song change it can differ from the score
-     * view's song until the staff is rebuilt, and a line must draw with its own song.
-     */
     @Override
     public Song getSong() {
         return line.getSong();
@@ -285,8 +273,7 @@ public class LineComponent extends ScoreComponent
     }
 
     private void performLayout() {
-        var staffRightMarginSs = getSong().getLineWidthSs().value();
-        var layoutEngine = new LayoutEngine(scoreView.getLyricMeasurement(), staffRightMarginSs, scoreView);
+        var layoutEngine = new LayoutEngine(scoreView.getLyricMeasurement());
         var result = layoutEngine.layout(line, enteringLyricMark);
 
         layoutResult = result;
@@ -297,20 +284,18 @@ public class LineComponent extends ScoreComponent
         }
     }
 
-    public static void resetOverflowWarning() {
-        overflowWarningShown = false;
-    }
-
     /**
      * Deferred to a later EDT cycle: layout runs during paint, and a modal dialog shown
      * synchronously would re-enter painting.
      */
-    private static void warnLineOverflows() {
-        if (overflowWarningShown) {
+    private void warnLineOverflows() {
+        var document = scoreView.getDocument();
+
+        if (document.isOverflowWarningShown()) {
             return;
         }
 
-        overflowWarningShown = true;
+        document.setOverflowWarningShown(true);
 
         SwingUtilities.invokeLater(() -> OptionDialogs.showWarningMessage(
             null, Strings.ALERT_TITLE_LINES_DO_NOT_FIT, new LocalizedMessage(Strings.ALERT_LINES_DO_NOT_FIT)));

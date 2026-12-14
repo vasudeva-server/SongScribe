@@ -24,11 +24,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import songscribe.util.Copyable;
+import songscribe.util.StringUtils;
 
 /**
  * A piece of text placed above or below a note — {@code dolce}, {@code cresc.}, {@code Fine}.
  *
- * <p>{@link #lines()} is never empty. No line is blank, and no line has trailing white space.
+ * <p>{@link #lines()} is never empty. No line is blank, and no line has trailing white space or a
+ * character that {@link StringUtils#removeUnstorableCharacters} removes.
  * An annotation placed {@link Direction#UP} has exactly one line; one placed
  * {@link Direction#DOWN} may have several.
  */
@@ -109,8 +111,8 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
     }
 
     /**
-     * Returns the first non-blank line of {@code text} without its trailing white space, or the
-     * empty string when {@code text} has none.
+     * Returns the first non-blank line of {@code text}, as an annotation holds it, or the empty
+     * string when {@code text} has none.
      */
     public static String firstLine(String text) {
         return nonBlankLines(text).findFirst().orElse("");
@@ -125,7 +127,7 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
 
     private static Stream<String> nonBlankLines(String text) {
         return LINE_BREAK.splitAsStream(text)
-            .map(String::stripTrailing)
+            .map(line -> StringUtils.removeUnstorableCharacters(line).stripTrailing())
             .filter(line -> !line.isEmpty());
     }
 
