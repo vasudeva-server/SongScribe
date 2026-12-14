@@ -343,7 +343,7 @@ this session or a new one. Continue in this session only when the user says so.
   attack, class design, types over tests, boundaries, guards, `@Nullable`,
   scoped globals, extraction, what Javadoc states, and the testing floor.
   Everything here serves it.
-- **`guides/conventions/contracts.md`** — what a Javadoc may state, and the form of
+- **`.claude/rules/contracts.md`** — what a Javadoc may state, and the form of
   a full contract.
 - **`guides/conventions/testing-common.md`** — where cases come from, triage,
   diagnostics.

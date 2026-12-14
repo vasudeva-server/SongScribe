@@ -103,7 +103,7 @@ test should exist at all.
 ## Constants in test code
 
 - Never redeclare a production constant's literal in a test (see
-  [Contracts](./contracts.md#constants-and-the-contract)).
+  [Contracts](../../.claude/rules/contracts.md#constants-and-the-contract)).
 
 ## Frameworks
 

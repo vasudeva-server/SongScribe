@@ -8,12 +8,12 @@ exception.
 
 **No review gate and no findings document.** The step decides and writes, and
 the adversarial review of step 8 reads the result. That puts the whole weight on
-the rules: **read `guides/conventions/contracts.md` in full, carefully, before
+the rules: **read `.claude/rules/contracts.md` in full, carefully, before
 the first Javadoc line, and hold every clause to it scrupulously.** No reviewer
 stands between a clause that breaks a rule there and the tests step 5 derives
 from it.
 
-**A Javadoc states only what the code cannot say.** `guides/conventions/contracts.md`
+**A Javadoc states only what the code cannot say.** `.claude/rules/contracts.md`
 lists the five clause types. A method with none of them has no Javadoc. A full
 contract exists only on a method whose callers rely on a promise of one of the
 three kinds in *The testing floor*.

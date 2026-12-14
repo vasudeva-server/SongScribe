@@ -38,7 +38,7 @@ When spawning a fresh subagent (with `subagent_type`) for Java work, include in 
 Before a task that touches an area below, read the linked guide; these subsystems have project-specific conventions that override language and framework defaults.
 
 - **Accidentals** — the chain walk, the five note states, or the accidental actions: [Accidentals](guides/subsystems/accidentals.md).
-- **Writing or changing a method, class, or package contract** — any new or changed nontrivial API: [Contracts](guides/conventions/contracts.md).
+- **Writing or changing a method, class, or package contract** — any new or changed nontrivial API: [Contracts](.claude/rules/contracts.md).
 - **Writing or changing a code comment** (`//` or `/* */`): [Comments](guides/conventions/comments.md).
 - **User-facing strings** (new, changed, moved, or referenced): [Strings](guides/conventions/strings.md).
 - **MusicXML** — reading, writing, the `ScorePartwise` object graph, a builder or mapper, or any question about what a MusicXML file may contain: [MusicXML](guides/subsystems/musicxml.md). Note especially that **only SongScribe-authored files are read** — foreign input is rejected at the provenance gate, so no design effort goes into supporting it.
