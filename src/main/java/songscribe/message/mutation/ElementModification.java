@@ -38,4 +38,8 @@ public record ElementModification(Line line, int index, EnumSet<ElementField> fi
     public Line getLine() {
         return line;
     }
+
+    public ElementModification inverse() {
+        return new ElementModification(line, index, fields, afterElement, beforeElement);
+    }
 }

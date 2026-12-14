@@ -134,9 +134,9 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
             assertThat(LineContents.of(line)).as("the line after the edit").isEqualTo(
                 new LineContents(OTHER_KEY, List.of(ElementType.CROTCHET, ElementType.CROTCHET)));
-            assertThat(undo.changes()).as("the edit's song changes").hasSize(1);
+            assertThat(undo.edits()).as("the edits").hasSize(1);
 
-            undo.undo();
+            undo.history().undo();
 
             assertThat(LineContents.of(line)).as("the line after one undo").isEqualTo(before);
         }
@@ -151,8 +151,9 @@ class KeyChangeDialogControllerTest extends UnitTest {
         try (var undo = new SongUndo()) {
             commit(KeyChangeSite.lineKey(line), OTHER_KEY);
 
-            assertThat(undo.changes()).as("the edit's song changes").hasSize(1);
-            assertThat(undo.changes().getFirst().getOpName()).isEqualTo(Strings.get(testCase.expectedKey()));
+            assertThat(undo.edits()).as("the edits").hasSize(1);
+            assertThat(undo.history().undoLabel())
+                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, Strings.get(testCase.expectedKey())));
         }
     }
 
@@ -189,9 +190,9 @@ class KeyChangeDialogControllerTest extends UnitTest {
             assertThat(LineContents.of(line)).as("the line after the insertion").isEqualTo(new LineContents(
                 DOCUMENT_KEY,
                 List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY, ElementType.CROTCHET)));
-            assertThat(undo.changes()).as("the insertion's song changes").hasSize(1);
+            assertThat(undo.edits()).as("the edits").hasSize(1);
 
-            undo.undo();
+            undo.history().undo();
 
             assertThat(LineContents.of(line)).as("the line after one undo").isEqualTo(before);
         }
@@ -218,7 +219,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
                 DOCUMENT_KEY,
                 List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY,
                         ElementType.CROTCHET, ElementType.CROTCHET)));
-            assertThat(undo.changes()).as("the insertion's song changes").hasSize(1);
+            assertThat(undo.edits()).as("the edits").hasSize(1);
         }
     }
 

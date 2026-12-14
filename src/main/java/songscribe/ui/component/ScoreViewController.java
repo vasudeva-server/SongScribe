@@ -116,7 +116,6 @@ import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletToggleInfo;
 import songscribe.undo.OpNames;
-import songscribe.undo.UndoController;
 import songscribe.util.Debounce;
 import songscribe.util.UIUtils;
 
@@ -274,7 +273,7 @@ public final class ScoreViewController {
             return;
         }
 
-        var result = UndoController.withPendingOpNameResult(
+        var result = score.getUndoHistory().withPendingOpNameResult(
             targetAction.getUndoOpName(), () -> operation.apply(insertion));
 
         switch (result) {
@@ -603,7 +602,7 @@ public final class ScoreViewController {
             }
 
             switch (metadataChange.field()) {
-                case ATTRIBUTION -> {
+                case SONG_METADATA -> {
                     firstLineAffected = true;
                     invalidate(mainPanel.getTitleComponent());
                     invalidate(mainPanel.getSubtitleComponent());

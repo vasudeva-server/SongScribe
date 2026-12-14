@@ -18,6 +18,7 @@ Read `KeyChangeElement` first.
 - `KeyEditFitCalculator`
 - `LeadingBarLoadPass`
 - `SongStartRule`
+- `RedundantKeyRule`
 - `StrandedKeyChangeException`
 - `KeyChangeAction`
 - `KeyChangeDialogController`

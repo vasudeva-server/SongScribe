@@ -235,7 +235,7 @@ class EditRefusalTest extends UnitTest {
             });
 
             assertThat(SongState.of(song)).isEqualTo(before);
-            assertThat(undo.isModified()).as("the song is modified").isFalse();
+            assertThat(undo.history().isModified()).as("the song is modified").isFalse();
         }
     }
 

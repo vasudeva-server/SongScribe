@@ -33,12 +33,14 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.dom.Beam;
+import songscribe.dom.ChangeReport;
 import songscribe.dom.DeliveredEdit;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Span;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
+import songscribe.lifecycle.Disposable;
 import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
@@ -60,37 +62,34 @@ import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
 import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
-import songscribe.message.notification.DocumentDidLoadNotification;
-import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.DocumentWasSavedNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 
 /**
- * Application-level undo/redo engine. SongScribe is single-document, so one stack pair is correct.
+ * The undo and redo steps of one song, and whether the song differs from its file.
  *
  * <ul>
  *   <li>One bracket, one step: whoever opens the outermost bracket decides what counts as one
  *       edit.
- *   <li>Clean is a position, not a content comparison: the document is clean exactly while the
- *       undo stack's top is the step that was on top at the last save (or the load, when the
- *       load left the song as its file holds it). Reaching an identical document by another
- *       route does not make it clean.
- *   <li>Replay posts a {@link SongDidChangeNotification} like any edit but is never recorded as
- *       a step.
+ *   <li>Clean is a position, not a content comparison: the song is clean exactly while the last
+ *       step not undone is the one that was last at the latest save (or at the load, when the load
+ *       left the song as its file holds it). Reaching an identical song by another route does not
+ *       make it clean.
  * </ul>
  *
  * <p>EDT only, by contract; no synchronization.
  *
- * <p>Subscription is not a constructor side effect, since the first static call constructs the
- * singleton, whichever call that is. Until {@link #initialize()} runs, undo and redo do
- * nothing; afterwards the controller stays attached for the process, across document loads.
+ * <p>A history takes a step from every edit that any song delivers until it is disposed, so its
+ * owner disposes it before it makes the history of the next song.
  */
-public final class UndoController {
+public final class UndoHistory implements Disposable {
 
-    private static final Logger LOG = LoggerFactory.getLogger(UndoController.class);
+    private static final Logger LOG = LoggerFactory.getLogger(UndoHistory.class);
 
     /**
-     * The most undo steps retained. A push past it evicts the oldest step; if the document was
-     * clean only before that step, it can no longer return to clean.
+     * The most undo steps retained. A push past it evicts the oldest step; if the song was clean
+     * only before that step, it can no longer return to clean.
      */
     private static final int UNDO_STACK_MAX_DEPTH = 50;
 
@@ -98,37 +97,43 @@ public final class UndoController {
     private record UndoStep(DeliveredEdit edit, String opName) {
     }
 
-    private static final UndoController INSTANCE = new UndoController();
+    private sealed interface CleanPosition {
+
+        record BeforeEveryStep() implements CleanPosition {
+        }
+
+        record After(UndoStep step) implements CleanPosition {
+        }
+
+        /** The song stays modified until it is saved. */
+        record Unreachable() implements CleanPosition {
+        }
+    }
+
+    private final MessageSubscription subscription;
 
     private final Deque<UndoStep> undoStack = new ArrayDeque<>();
     private final Deque<UndoStep> redoStack = new ArrayDeque<>();
 
-    // True while replaying, so the SongDidChangeNotification that the replay bracket
-    // posts is not itself pushed as a new step.
-    private boolean applyingReplay;
+    private CleanPosition cleanPosition;
 
-    // Compared with == everywhere, and null when the clean position is the empty undo stack.
-    // cleanValid is false while no position in the history is clean: the step after the clean
-    // position was evicted, a replay failed, or the load changed the song and it has not been
-    // saved since.
-    private @Nullable UndoStep cleanStep = null;
-    private boolean cleanValid = true;
-
-    // Held here rather than on Song so the domain model carries no UI-label state.
-    // EDT-only, no synchronization.
-    @Nullable
-    private String pendingOpName;
-
-    /** Package-private for a test that drives the engine without the main window and subscribes it. */
-    UndoController() {
-    }
+    private @Nullable String pendingOpName = null;
 
     /**
-     * Registers on every call, unguarded: a call made after the bus in force has changed must
-     * reach the new bus.
+     * @param loadReport what the load of the song changed, or {@link ChangeReport#EMPTY} for a song
+     *                   that no file holds. A song that its load changed differs from its file,
+     *                   so it is modified until it is saved
      */
-    public static void initialize() {
-        MessageSubscription.addProcessListener(INSTANCE);
+    public UndoHistory(ChangeReport loadReport) {
+        cleanPosition = loadReport.isEmpty()
+            ? new CleanPosition.BeforeEveryStep()
+            : new CleanPosition.Unreachable();
+        subscription = new MessageSubscription(this);
+    }
+
+    @Override
+    public void dispose() {
+        subscription.dispose();
     }
 
     /**
@@ -136,11 +141,7 @@ public final class UndoController {
      * {@link #canUndo()} or {@link #undoLabel()} see the step already pushed.
      */
     @Handler(priority = Message.HIGH_PRIORITY)
-    public void songDidChange(SongDidChangeNotification message) {
-        if (applyingReplay) {
-            return;
-        }
-
+    public void songWasEdited(SongWasEditedNotification message) {
         undoStack.push(new UndoStep(message.getEdit(), resolveOpName(message)));
         redoStack.clear();
 
@@ -148,21 +149,21 @@ public final class UndoController {
             var evicted = undoStack.removeLast();
 
             // The empty stack now stands for the position after the evicted step.
-            if (cleanStep == null) {
-                cleanValid = false;
-            } else if (cleanStep == evicted) {
-                cleanStep = null;
-            }
+            cleanPosition = switch (cleanPosition) {
+                case CleanPosition.BeforeEveryStep _, CleanPosition.Unreachable _ -> new CleanPosition.Unreachable();
+                case CleanPosition.After(var step) when step == evicted -> new CleanPosition.BeforeEveryStep();
+                case CleanPosition.After after -> after;
+            };
         }
 
         MessageCenter.post(new UndoStateDidChangeNotification());
     }
 
     /**
-     * The pending name is still the one that was set when the outermost bracket opened, because a
-     * bracket closes in the stack frame that opened it and the bus delivers before a post returns.
+     * The notification must arrive before the edit returns to its caller. Otherwise the pending name
+     * belongs to a different edit.
      */
-    private String resolveOpName(SongDidChangeNotification message) {
+    private String resolveOpName(SongWasEditedNotification message) {
         var label = message.getOpName();
 
         if (label != null) {
@@ -173,22 +174,14 @@ public final class UndoController {
     }
 
     /**
-     * Never throws: a failed replay clears both stacks and forces the document modified.
+     * Never throws: a failed replay clears both stacks and forces the song modified.
      */
-    public static void undo() {
-        INSTANCE.performUndo();
-    }
-
-    void performUndo() {
+    public void undo() {
         replayTop(undoStack, DeliveredEdit::undo, redoStack::push);
     }
 
     /** Never throws, as {@link #undo()}. */
-    public static void redo() {
-        INSTANCE.performRedo();
-    }
-
-    void performRedo() {
+    public void redo() {
         replayTop(redoStack, DeliveredEdit::redo, undoStack::push);
     }
 
@@ -199,8 +192,6 @@ public final class UndoController {
             return;
         }
 
-        applyingReplay = true;
-
         try {
             replay.accept(step.edit());
 
@@ -208,8 +199,6 @@ public final class UndoController {
             destination.accept(step);
         } catch (RuntimeException e) {
             handleReplayFailure(step, e);
-        } finally {
-            applyingReplay = false;
         }
 
         MessageCenter.post(new UndoStateDidChangeNotification());
@@ -220,88 +209,77 @@ public final class UndoController {
         LOG.error("Undo/redo replay failed; clearing history. Step mutations: {}", step.edit().mutations(), e);
         undoStack.clear();
         redoStack.clear();
-        cleanValid = false;
+        cleanPosition = new CleanPosition.Unreachable();
     }
 
     /**
-     * Replaying a step recorded against the previous document would corrupt the new one.
-     * When the load changed the song, the document stays modified however far back the user
-     * undoes, until it is saved.
+     * @param opName the name of the step of each edit in {@code body} that has no label of its own,
+     *               or {@code null} to name the step from its changes
      */
-    @Handler
-    public void documentDidLoad(DocumentDidLoadNotification message) {
-        undoStack.clear();
-        redoStack.clear();
-        cleanStep = null;
-        cleanValid = message.getLoadChange() == DocumentDidLoadNotification.LoadChange.UNCHANGED;
-        pendingOpName = null;
-        MessageCenter.post(new UndoStateDidChangeNotification());
-    }
-
-    /**
-     * Restores the outer name on return rather than clearing, so nested dispatches do not leak
-     * a name to the next unrelated edit. Every bracket opened outside the {@code UIAction}
-     * dispatch template must use this.
-     */
-    public static void withPendingOpName(@Nullable String opName, Runnable body) {
+    public void withPendingOpName(@Nullable String opName, Runnable body) {
         withPendingOpNameResult(opName, () -> {
             body.run();
             return null;
         });
     }
 
-    public static <T> T withPendingOpNameResult(@Nullable String opName, Supplier<T> body) {
-        var priorOpName = INSTANCE.pendingOpName;
-        INSTANCE.pendingOpName = opName;
+    /**
+     * @param opName as for {@link #withPendingOpName}
+     */
+    public <T> T withPendingOpNameResult(@Nullable String opName, Supplier<T> body) {
+        var priorOpName = pendingOpName;
+        pendingOpName = opName;
 
         try {
             return body.get();
         } finally {
-            INSTANCE.pendingOpName = priorOpName;
+            pendingOpName = priorOpName;
         }
     }
 
+    public boolean isModified() {
+        return switch (cleanPosition) {
+            case CleanPosition.BeforeEveryStep _ -> !undoStack.isEmpty();
+            case CleanPosition.After(var step) -> step != undoStack.peek();
+            case CleanPosition.Unreachable _ -> true;
+        };
+    }
+
     /**
-     * @return whether the document differs from its file by position in the undo history, as the
-     *     class states it
+     * The song was written to its file.
+     *
+     * @effects {@link #isModified()} is {@code false}
+     * @effects posts one {@link DocumentWasSavedNotification}
      */
-    public static boolean isModified() {
-        return !INSTANCE.isClean();
+    public void markSaved() {
+        var lastStep = undoStack.peek();
+        cleanPosition = lastStep == null
+            ? new CleanPosition.BeforeEveryStep()
+            : new CleanPosition.After(lastStep);
+        MessageCenter.post(new DocumentWasSavedNotification());
     }
 
-    boolean isClean() {
-        return cleanValid && cleanStep == topStep();
+    public boolean canUndo() {
+        return !undoStack.isEmpty();
     }
 
-    /** The document was written to its file: the present position is the clean one. */
-    public static void markSaved() {
-        INSTANCE.performMarkSaved();
+    public boolean canRedo() {
+        return !redoStack.isEmpty();
     }
 
-    void performMarkSaved() {
-        cleanStep = topStep();
-        cleanValid = true;
+    /**
+     * Names the step that {@link #undo()} takes back: the label that its edit gave; else the name
+     * given to {@link #withPendingOpName} around the edit; else a name for what the edit changed.
+     *
+     * @return the text of the Undo command, which names no step when there is none
+     */
+    public String undoLabel() {
+        return composeLabel(undoStack, Strings.ACTION_EDIT_UNDO, Strings.ACTION_EDIT_UNDO_LABELED);
     }
 
-    /** @return {@code null} when the undo stack is empty */
-    private @Nullable UndoStep topStep() {
-        return undoStack.peek();
-    }
-
-    public static boolean canUndo() {
-        return !INSTANCE.undoStack.isEmpty();
-    }
-
-    public static boolean canRedo() {
-        return !INSTANCE.redoStack.isEmpty();
-    }
-
-    public static String undoLabel() {
-        return INSTANCE.composeLabel(INSTANCE.undoStack, Strings.ACTION_EDIT_UNDO, Strings.ACTION_EDIT_UNDO_LABELED);
-    }
-
-    public static String redoLabel() {
-        return INSTANCE.composeLabel(INSTANCE.redoStack, Strings.ACTION_EDIT_REDO, Strings.ACTION_EDIT_REDO_LABELED);
+    /** As {@link #undoLabel()}, for the step that {@link #redo()} makes again. */
+    public String redoLabel() {
+        return composeLabel(redoStack, Strings.ACTION_EDIT_REDO, Strings.ACTION_EDIT_REDO_LABELED);
     }
 
     private String composeLabel(Deque<UndoStep> stack, String plainKey, String labeledKey) {
@@ -384,7 +362,7 @@ public final class UndoController {
 
     private static String metadataOpNameKey(MetadataField field) {
         return switch (field) {
-            case ATTRIBUTION -> Strings.ACTION_EDIT_OP_CHANGE_ATTRIBUTION;
+            case SONG_METADATA -> Strings.ACTION_EDIT_OP_CHANGE_ATTRIBUTION;
             case TEMPO -> Strings.ACTION_EDIT_OP_CHANGE_TEMPO;
             case FOOTNOTES -> Strings.ACTION_EDIT_OP_CHANGE_FOOTNOTES;
         };

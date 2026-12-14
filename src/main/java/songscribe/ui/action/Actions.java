@@ -39,7 +39,6 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.action.UIAction.AppMenuAction;
 import songscribe.ui.component.MainFrame;
-import songscribe.undo.UndoController;
 import songscribe.util.UIUtils;
 
 import static songscribe.util.UIUtils.MENU_SHORTCUT_MASK;
@@ -181,8 +180,6 @@ public final class Actions {
         // Constructed here rather than in a static initializer so that merely loading this
         // class cannot register the handler before the constants it dereferences exist.
         new ResetHandler();
-
-        UndoController.initialize();
 
         SELECT_MODE_ACTION = register(ModeAction.createSelectModeAction(mainFrame));
         EDIT_MODE_ACTION = register(ModeAction.createEditModeAction(mainFrame));

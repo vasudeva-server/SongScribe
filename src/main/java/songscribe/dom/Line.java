@@ -160,10 +160,20 @@ public final class Line implements LyricRun<Line> {
             return;
         }
 
-        var old = this.key;
+        writeKey(normalized);
+    }
+
+    /**
+     * A replay restores a recorded key with this and not with {@link #setKey}, because the key this
+     * line inherits part-way through a replay is not the one the recorded key was compared with.
+     *
+     * @param newKey the own key this line holds afterwards, or null to inherit
+     */
+    void writeKey(@Nullable Key newKey) {
+        var old = key;
         applyChange(
-            new LineKeyChange(this, old, normalized),
-            () -> this.key = normalized
+            new LineKeyChange(this, old, newKey),
+            () -> key = newKey
         );
     }
 

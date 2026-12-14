@@ -27,10 +27,12 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.message.mutation.ElementField;
 
@@ -240,6 +242,98 @@ class InheritedKeyPropagationTest extends UnitTest {
                     song.withModification(() -> line.setElement(KEY_CHANGE_INDEX, keyChange(OWN_KEY)));
                 },
                 List.of(DOCUMENT_KEY, DOCUMENT_KEY, OWN_KEY, OWN_KEY)));
+    }
+
+    /** A line that establishes {@code key} and holds a single note. */
+    private static LineBuilder lineIn(Key key) {
+        return line -> {
+            line.line().setKey(key);
+            line.append(crotchet());
+        };
+    }
+
+    /** Edits that bring a line's own key and the key it would inherit together. */
+    static Stream<RedundancyCase> redundancyCases() {
+        return Stream.of(
+            new RedundancyCase(
+                "an empty line inserted before the first line",
+                () -> buildSong(lineIn(DOCUMENT_KEY)),
+                song -> song.insertEmptyLine(FIRST_LINE)),
+            new RedundancyCase(
+                "the line between two lines in one key deleted",
+                () -> buildSong(lineIn(DOCUMENT_KEY), lineIn(OWN_KEY), lineIn(DOCUMENT_KEY)),
+                song -> song.removeLine(SECOND_LINE)),
+            new RedundancyCase(
+                "a line set to the key the next line has",
+                () -> buildSong(lineIn(DOCUMENT_KEY), lineIn(OWN_KEY), lineIn(DOCUMENT_KEY)),
+                song -> song.withModification(() -> song.getLine(SECOND_LINE).setKey(DOCUMENT_KEY))),
+            new RedundancyCase(
+                "a mid-line key change edited to the key the next line has",
+                () -> songWithKeyMoveOnTheSecondLine(null, lineIn(OWN_KEY)),
+                song -> {
+                    var line = song.getLine(SECOND_LINE);
+                    var keyChange = (KeyChangeElement) line.getElement(KEY_CHANGE_INDEX);
+                    song.withModification(() -> line.modifyElement(
+                        KEY_CHANGE_INDEX, ElementField.KEY, () -> keyChange.setKey(OWN_KEY)));
+                }));
+    }
+
+    /**
+     * @param description the case, which doubles as the parameterized display name
+     * @param song        the song to edit, built fresh for the case
+     * @param edit        the edit to make, as one undo step
+     */
+    private record RedundancyCase(String description, Supplier<Song> song, Consumer<Song> edit) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private static List<@Nullable Key> ownKeysOf(Song song) {
+        var keys = new ArrayList<@Nullable Key>();
+        song.getLines().forEach(line -> keys.add(line.getKey()));
+        return keys;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("redundancyCases")
+    void testALineGivesUpAKeyThatAnEditMakesRedundantAndUndoAndRedoRestoreEachKey(RedundancyCase testCase) {
+        var song = testCase.song().get();
+        var before = ownKeysOf(song);
+        var recorder = new BatchRecorder();
+
+        try {
+            testCase.edit().accept(song);
+
+            assertKeyPropagationInvariant(song);
+            var after = ownKeysOf(song);
+            var edit = recorder.edits().getFirst();
+
+            edit.undo();
+            assertThat(ownKeysOf(song)).as("the own keys after the undo").isEqualTo(before);
+
+            edit.redo();
+            assertThat(ownKeysOf(song)).as("the own keys after the redo").isEqualTo(after);
+            assertKeyPropagationInvariant(song);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    @Test
+    void testAKeyRedundantOnlyPartWayThroughAnEditStays() {
+        var song = songWithKeyMoveOnTheSecondLine(null, lineIn(DOCUMENT_KEY));
+        var line = song.getLine(SECOND_LINE);
+
+        song.withModification(() -> {
+            line.removeElement(KEY_CHANGE_INDEX);
+            line.addElement(KEY_CHANGE_INDEX, keyChange(OWN_KEY));
+        });
+
+        assertThat(runningKeysOf(song)).containsExactly(DOCUMENT_KEY, DOCUMENT_KEY, DOCUMENT_KEY);
+        assertThat(song.getLine(THIRD_LINE).getKey()).isEqualTo(DOCUMENT_KEY);
     }
 
     @ParameterizedTest(name = "{0}")

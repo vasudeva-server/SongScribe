@@ -31,8 +31,8 @@ import songscribe.ui.action.Actions;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Deleting the sole line of a song shows a fresh line in the key of the deleted one, which takes
- * notes, and one Undo shows the deleted line again. Which key and which terminal the fresh line
+ * Deleting the sole line of a song shows a fresh line, which takes notes, and one Undo shows the
+ * deleted line again. Which key and which terminal the fresh line
  * takes in each case is unit-tested in {@code LineDeletionTest}.
  */
 class SoleLineDeletionTest extends E2ETest {
@@ -43,27 +43,21 @@ class SoleLineDeletionTest extends E2ETest {
     private static final int SOLE_LINE = 0;
 
     private final UndoDriver undo = new UndoDriver(app, score);
-    private final KeyChangeDriver keys = new KeyChangeDriver(score, new DialogDriver(app));
 
     @Test
-    void testDeletingTheSoleLineShowsAFreshLineInItsKeyAndOneUndoShowsTheLineAgain() {
+    void testDeletingTheSoleLineShowsAFreshLineAndOneUndoShowsTheLineAgain() {
         score.loadFixture(SOLE_LINE_FIXTURE);
-        var chosenKey = Key.NO_ACCIDENTALS;
-        assertThat(chosenKey).as("the line has a key other than the default").isNotEqualTo(Key.DEFAULT);
-        assertThat(keys.ownKeyOf(SOLE_LINE)).as("the fixture's line has that key").isEqualTo(chosenKey);
         var elements = score.elementsOf(SOLE_LINE);
 
         deleteTheSoleLine();
 
         requireTheViewShowsOnlyTheSongsLine();
         assertThat(score.elementCount(SOLE_LINE)).as("the fresh line is empty").isZero();
-        assertThat(keys.ownKeyOf(SOLE_LINE)).as("the fresh line takes the key of the deleted one").isEqualTo(chosenKey);
 
         undo.undo();
 
         requireTheViewShowsOnlyTheSongsLine();
         assertThat(score.elementsOf(SOLE_LINE)).as("one Undo restores the line").isEqualTo(elements);
-        assertThat(keys.ownKeyOf(SOLE_LINE)).as("the line has its key again").isEqualTo(chosenKey);
     }
 
     @Test

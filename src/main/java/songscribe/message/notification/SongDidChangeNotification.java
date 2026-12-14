@@ -24,8 +24,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.ChangeReport;
-import songscribe.dom.DeliveredEdit;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.message.mutation.LineScopedMutation;
@@ -39,13 +37,9 @@ import songscribe.message.mutation.Mutation;
  *
  * <p>EDT only: the cached {@link #getLine()} result is not synchronized.
  */
-public class SongDidChangeNotification extends LintingNotification {
+public abstract class SongDidChangeNotification extends LintInputsDidChangeNotification {
 
-    private final DeliveredEdit edit;
-    private final ChangeReport report;
-
-    @Nullable
-    private final String opName;
+    private final List<Mutation> mutations;
 
     // null is a valid cached result, so the flag is separate.
     private boolean lineIsCached;
@@ -53,35 +47,15 @@ public class SongDidChangeNotification extends LintingNotification {
     private Line cachedLine;
 
     /**
-     * @param opName the label that the caller of the bracket gave, or {@code null} when it gave none
+     * @param mutations not empty, and not changed afterwards
      */
-    public SongDidChangeNotification(DeliveredEdit edit, Song song, ChangeReport report,
-                                     @Nullable String opName) {
+    protected SongDidChangeNotification(Song song, List<Mutation> mutations) {
         super(song);
-        this.edit = edit;
-        this.report = report;
-        this.opName = opName;
-    }
-
-    public DeliveredEdit getEdit() {
-        return edit;
+        this.mutations = mutations;
     }
 
     public List<Mutation> getMutations() {
-        return edit.mutations();
-    }
-
-    /**
-     * @return the edit's report: empty for an undo and for a redo
-     */
-    public ChangeReport getReport() {
-        return report;
-    }
-
-    /** @return the label that the caller of the bracket gave, or {@code null} when it gave none */
-    @Nullable
-    public String getOpName() {
-        return opName;
+        return mutations;
     }
 
     /**

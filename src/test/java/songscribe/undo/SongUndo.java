@@ -25,62 +25,51 @@ import java.util.List;
 
 import net.engio.mbassy.listener.Handler;
 
+import songscribe.dom.ChangeReport;
 import songscribe.message.MessageSubscription;
-import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 
 /**
- * An undo engine for a test with no main window, that also keeps every song
- * change it sees, in arrival order.
+ * The undo history of a song that no window shows, with every edit that the song delivers, in
+ * arrival order.
  *
  * <p>It is subscribed to the message bus until {@link #close()}, so a test closes it in a
  * {@code finally} block or a try-with-resources statement.
  */
 public final class SongUndo implements AutoCloseable {
 
-    private final UndoController controller;
-    private final MessageSubscription controllerSubscription;
+    private final UndoHistory history;
     private final MessageSubscription subscription;
-    private final List<SongDidChangeNotification> changes = new ArrayList<>();
+    private final List<SongWasEditedNotification> edits = new ArrayList<>();
 
     public SongUndo() {
-        controller = new UndoController();
-        controllerSubscription = new MessageSubscription(controller);
+        this(ChangeReport.EMPTY);
+    }
+
+    /**
+     * @param loadReport what the load of the song changed
+     */
+    public SongUndo(ChangeReport loadReport) {
+        history = new UndoHistory(loadReport);
         subscription = new MessageSubscription(this);
     }
 
     @Handler
-    void songDidChange(SongDidChangeNotification notification) {
-        changes.add(notification);
+    void songWasEdited(SongWasEditedNotification notification) {
+        edits.add(notification);
     }
 
-    /**
-     * Every song change since this was made, edits and replays alike, in arrival order.
-     */
-    public List<SongDidChangeNotification> changes() {
-        return changes;
+    public List<SongWasEditedNotification> edits() {
+        return edits;
     }
 
-    /** Whether the song has an edit that is not undone, as {@link UndoController#isModified()} answers. */
-    public boolean isModified() {
-        return !controller.isClean();
-    }
-
-    /** The song was written to its file, as {@link UndoController#markSaved()} is told. */
-    public void markSaved() {
-        controller.performMarkSaved();
-    }
-
-    public void undo() {
-        controller.performUndo();
-    }
-
-    public void redo() {
-        controller.performRedo();
+    public UndoHistory history() {
+        return history;
     }
 
     @Override
     public void close() {
         subscription.dispose();
-        controllerSubscription.dispose();
+        history.dispose();
     }
 }

@@ -118,14 +118,11 @@ public final class SongFactory {
     }
 
     /**
-     * Sets {@code song}'s line width without recording it, so a fit measurement sees the new width
-     * and the song's undo history does not.
-     *
      * @param song        the song to resize
      * @param lineWidthSs the line width, in staff spaces
      */
     public static void setLineWidth(Song song, double lineWidthSs) {
-        song.withoutMutationTracking(() -> song.setLineWidthSs(new Ss(lineWidthSs)));
+        song.setLineWidthSs(new Ss(lineWidthSs));
     }
 
     /**

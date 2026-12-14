@@ -155,7 +155,7 @@ alone.
 
 ### Postconditions go through the public API
 
-A full contract on `UndoController.songDidChange` would promise that afterwards
+A full contract on `UndoHistory.songWasEdited` would promise that afterwards
 `canUndo()` is true and `canRedo()` is false, not that `undoStack` gained an
 element. The stack is implementation; the guard methods are the promise.
 

@@ -25,7 +25,7 @@ import songscribe.dom.Tempo;
 
 public enum MetadataField {
     /** Old and new values are {@link SongMetadata} instances. */
-    ATTRIBUTION(SongMetadata.class),
+    SONG_METADATA(SongMetadata.class),
     TEMPO(Tempo.class),
     FOOTNOTES(String.class);
 

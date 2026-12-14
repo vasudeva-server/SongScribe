@@ -38,11 +38,10 @@ final class LoadSession extends ModificationSession {
 
     private final Song song;
 
-    private final ChangeReport.Builder report;
+    private final ChangeReport.Builder report = new ChangeReport.Builder();
 
     LoadSession(Function<LoadSession, Song> newSong) {
         song = newSong.apply(this);
-        report = new ChangeReport.Builder();
     }
 
     Song song() {
@@ -59,17 +58,12 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    boolean isMutationTrackingSuspended() {
-        return false;
-    }
-
-    @Override
     boolean isReplaying() {
         return false;
     }
 
     @Override
-    boolean enforcesEditInvariants() {
+    boolean recordsChanges() {
         return false;
     }
 

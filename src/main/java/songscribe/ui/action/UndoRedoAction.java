@@ -24,6 +24,7 @@ import java.awt.event.KeyEvent;
 
 import net.engio.mbassy.listener.Handler;
 
+import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
@@ -56,6 +57,11 @@ abstract class UndoRedoAction extends UIAction {
 
     @Handler
     public final void undoStateDidChange(UndoStateDidChangeNotification message) {
+        refreshLabelAndState();
+    }
+
+    @Handler
+    public final void documentDidLoad(DocumentDidLoadNotification message) {
         refreshLabelAndState();
     }
 

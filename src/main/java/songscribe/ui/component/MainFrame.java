@@ -107,7 +107,7 @@ import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.undo.UndoController;
+import songscribe.undo.UndoHistory;
 import songscribe.util.ExtensionFileFilter;
 import songscribe.util.FileUtils;
 import songscribe.util.ModifierState;
@@ -828,7 +828,7 @@ public class MainFrame extends JFrame {
     }
 
     boolean showSaveDialog() {
-        if (!UndoController.isModified()) {
+        if (!scoreView.getUndoHistory().isModified()) {
             return true;
         }
 
@@ -862,7 +862,7 @@ public class MainFrame extends JFrame {
         }
 
         var name = getDisplayName();
-        var isModified = UndoController.isModified();
+        var isModified = scoreView.getUndoHistory().isModified();
         var title = isModified ? '•' + name : name;
         setTitle(title);
 
@@ -900,7 +900,7 @@ public class MainFrame extends JFrame {
 
     /**
      * An undo or a redo moves its step after the replay bracket's notification has refreshed the
-     * title, so the title is refreshed again once {@link UndoController#isModified()} has its new
+     * title, so the title is refreshed again once {@link UndoHistory#isModified()} has its new
      * answer.
      */
     @Handler
@@ -1077,9 +1077,8 @@ public class MainFrame extends JFrame {
         try {
             // Saved coordinates come from the live layouts the score is painted from.
             if (SongFileWriter.write(song, scoreView, file)) {
-                UndoController.markSaved();
                 LOG.info("Saved: {}", file.getName());
-                MessageCenter.post(new DocumentWasSavedNotification());
+                scoreView.getUndoHistory().markSaved();
                 return true;
             }
         } catch (IOException e) {

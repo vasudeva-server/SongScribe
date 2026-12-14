@@ -27,17 +27,7 @@ import songscribe.dom.Song;
  * Posted when a document is installed as the one being edited: File &gt; Open, File &gt; New and
  * Revert to Saved. The report ({@link #getReport()}) is empty for File &gt; New.
  */
-public class DocumentDidLoadNotification extends LintingNotification {
-
-    public enum LoadChange {
-        UNCHANGED,
-
-        CHANGED;
-
-        public static LoadChange of(ChangeReport report) {
-            return report.isEmpty() ? UNCHANGED : CHANGED;
-        }
-    }
+public class DocumentDidLoadNotification extends LintInputsDidChangeNotification {
 
     private final ChangeReport report;
 
@@ -48,9 +38,5 @@ public class DocumentDidLoadNotification extends LintingNotification {
 
     public ChangeReport getReport() {
         return report;
-    }
-
-    public LoadChange getLoadChange() {
-        return LoadChange.of(report);
     }
 }

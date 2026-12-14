@@ -12,7 +12,7 @@ Read `LintRule` first.
 - `LintMark`
 - `LintReport`
 - `Linter`
-- `LintingNotification`
+- `LintInputsDidChangeNotification`
 - `ReportRows`
 - `ReportRow`
 - `ReportPanel`
@@ -29,7 +29,7 @@ Read `LintRule` first.
   finding.
 - Let a `LintCheck` read only state that an edit of the song changes, and the active script it is
   given, because the `Linter` lints again only when one of the two changes.
-- Announce each such change with a `LintingNotification`, because what shows or obeys a finding
-  asks for the report again only then.
+- Announce each such change with a `LintInputsDidChangeNotification`, because what shows or obeys a
+  finding asks for the report again only then.
 - Keep the play-with-repeats setting unchangeable while playback runs, because
   `LintRule.Flag.BLOCKS_PLAYBACK` never stops a running playback.

@@ -30,7 +30,7 @@ import songscribe.dom.TupletGrade;
 import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.command.ToggleTupletCommand;
-import songscribe.message.notification.LintingNotification;
+import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
@@ -105,7 +105,7 @@ public final class TupletAction extends UIAction {
 
     @Override
     @Handler
-    public void linting(LintingNotification message) {
+    public void lintInputsDidChange(LintInputsDidChangeNotification message) {
         handleChange();
     }
 

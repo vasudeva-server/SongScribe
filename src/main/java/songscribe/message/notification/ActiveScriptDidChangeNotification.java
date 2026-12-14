@@ -25,7 +25,7 @@ import songscribe.dom.Song;
 /**
  * The notification that the active script of the view that shows the song changed.
  */
-public class ActiveScriptDidChangeNotification extends LintingNotification {
+public class ActiveScriptDidChangeNotification extends LintInputsDidChangeNotification {
 
     public ActiveScriptDidChangeNotification(Song song) {
         super(song);
