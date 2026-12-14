@@ -27,50 +27,58 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.crotchet;
 
-/**
- * The order of {@link LintReport#findings()} in the answer of {@link Linter#getReport}: song order
- * across rules, and the declaration order of the rules for findings on one element.
- */
+/** When {@link Linter#getReport} answers a new report, and when the same one. */
 class LinterTest extends UnitTest {
 
-    /** A finding as a test reads it: its rule, and where its element sits in song order. */
-    private record Placed(LintRule rule, int position) {
+    private static Song song() {
+        return LintSongs.song("N N");
+    }
+
+    private static void appendNote(Song song) {
+        song.withModification(() -> {
+            var line = song.getLine(0);
+            line.insertRun(line.elementCount(), List.of(crotchet()));
+        });
     }
 
     @Test
-    void testFindingsOfDifferentRulesComeInSongOrder() {
-        // Both notes lack a lyric, and the second :| closes no section; BALANCED_REPEATS is declared
-        // before MISSING_LYRIC, so declaration order would list it first.
-        var song = LintSongs.song("N", "N :| :|");
+    void testTheReportIsTheSameWhileNothingChanges() {
+        var linter = new Linter(song(), Script.LATIN);
 
-        assertThat(placedFindings(song)).containsExactly(
-            new Placed(LintRule.MISSING_LYRIC, 0),
-            new Placed(LintRule.MISSING_LYRIC, 1),
-            new Placed(LintRule.BALANCED_REPEATS, 3));
+        assertThat(linter.getReport(Script.LATIN)).isSameAs(linter.getReport(Script.LATIN));
     }
 
     @Test
-    void testFindingsOnOneElementComeInRuleDeclarationOrder() {
-        // The second :| closes no section and carries a Fine that nothing refers to.
-        var song = LintSongs.song("N :| :|@Fine N");
-
-        assertThat(placedFindings(song)).containsExactly(
-            new Placed(LintRule.MISSING_LYRIC, 0),
-            new Placed(LintRule.BALANCED_REPEATS, 2),
-            new Placed(LintRule.UNBALANCED_FINE, 2),
-            new Placed(LintRule.MISSING_LYRIC, 3));
-    }
-
-    private static List<Placed> placedFindings(Song song) {
+    void testAnEditAndItsUndoEachGiveANewReportOfTheSongAsItThenIs() {
+        var song = song();
         var linter = new Linter(song, Script.LATIN);
 
-        return linter.getReport(Script.LATIN)
-                     .findings()
-                     .stream()
-                     .map(finding -> new Placed(finding.rule(), LintSongs.positionOf(song, finding.mark().element())))
-                     .toList();
+        try (var undo = new SongUndo()) {
+            var before = linter.getReport(Script.LATIN);
+
+            appendNote(song);
+            var afterEdit = linter.getReport(Script.LATIN);
+
+            undo.history().undo();
+            var afterUndo = linter.getReport(Script.LATIN);
+
+            assertThat(afterEdit).isNotSameAs(before);
+            assertThat(afterEdit.findings()).as("the new note has no lyric either").hasSize(before.findings().size() + 1);
+            assertThat(afterUndo).isNotSameAs(afterEdit);
+            assertThat(afterUndo.findings()).hasSameSizeAs(before.findings());
+        }
+    }
+
+    @Test
+    void testAChangeOfScriptGivesANewReport() {
+        var linter = new Linter(song(), Script.LATIN);
+        var latin = linter.getReport(Script.LATIN);
+
+        assertThat(linter.getReport(Script.BENGALI)).isNotSameAs(latin);
     }
 }

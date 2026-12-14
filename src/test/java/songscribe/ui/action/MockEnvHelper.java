@@ -24,6 +24,7 @@ import javax.swing.JRootPane;
 
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.layout.LineLayouts;
 import songscribe.lint.LintReport;
 import songscribe.ui.Mode;
 import songscribe.ui.ViewScale;
@@ -71,6 +72,7 @@ public final class MockEnvHelper {
         // view's zoom, so give the mock a real ViewScale rather than a null.
         when(mockScore.getViewScale()).thenReturn(new ViewScale());
         when(mockScore.getActiveScript()).thenReturn(Script.LATIN);
+        when(mockScore.getLyricMeasurement()).thenReturn(LineLayouts.LYRIC_MEASUREMENT);
         when(mockScore.getMode()).thenReturn(Mode.EDIT);
         when(mockScore.getSelectionSize()).thenReturn(0);
         when(mockScore.getController()).thenReturn(mockCtrl);

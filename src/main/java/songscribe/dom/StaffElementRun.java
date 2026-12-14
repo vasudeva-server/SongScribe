@@ -193,9 +193,6 @@ public interface StaffElementRun {
     }
 
     /**
-     * The fit pre-check and the commit must agree on this: a disagreement accepts an edit that
-     * does not fit, or reserves room for a barline that never arrives.
-     *
      * @param insertionIndex the index the key change would land at, at least
      *     {@link #FIRST_LEGAL_KEY_CHANGE_INDEX}
      * @return {@code true} when the element already at {@code insertionIndex - 1} is neither a

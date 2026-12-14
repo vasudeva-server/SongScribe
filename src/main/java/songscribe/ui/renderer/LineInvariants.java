@@ -267,13 +267,7 @@ public final class LineInvariants {
      * @return the placeholder, or {@code null} when no "?" is drawn for the mark
      */
     public static @Nullable LyricBoxLayout drawnLyricPlaceholder(LintMark.MissingLyric mark, LayoutResult layoutResult) {
-        var placeholder = layoutResult.getLyricPlaceholder(mark.element());
-
-        if (placeholder == null || placeholder.script() != mark.script()) {
-            return null;
-        }
-
-        return placeholder;
+        return mark.script() == layoutResult.script() ? layoutResult.getLyricPlaceholder(mark.element()) : null;
     }
 
     /**

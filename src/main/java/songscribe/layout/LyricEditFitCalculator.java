@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.ProjectedLine;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 
@@ -41,18 +42,17 @@ public final class LyricEditFitCalculator {
     /**
      * An empty line always fits.
      */
-    public static boolean lineFits(
-        Line line, LyricRenderMetrics lyricRenderMetrics, Script activeScript, double staffRightMarginSs) {
-        var columns = new ElementColumnBuilder(lyricRenderMetrics, activeScript).buildColumns(line);
-
-        return columns.isEmpty()
-            || !HorizontalSpacingCalculator.solveLine(columns, line, staffRightMarginSs).isInfeasible();
+    public static boolean lineFits(Line line, LyricMeasurement lyricMeasurement, double staffRightMarginSs) {
+        return MeasuredLine
+            .of(ProjectedLine.asItStands(line), line.nextLineRunningKey(), lyricMeasurement)
+            .fitsWithinLine(staffRightMarginSs);
     }
 
     /**
-     * A lyric that an edit would write on the element at {@code index} for {@code script}.
+     * A lyric that an edit would write on the element at {@code index}, for the script that is
+     * measured.
      */
-    public record Candidate(int index, Script script, Lyric lyric) {}
+    public record Candidate(int index, Lyric lyric) {}
 
     /**
      * The candidate is written onto the element only for the duration of the solve and restored
@@ -62,16 +62,16 @@ public final class LyricEditFitCalculator {
     public static boolean lyricEditFits(
         Line line,
         Candidate candidate,
-        LyricRenderMetrics lyricRenderMetrics,
+        LyricMeasurement lyricMeasurement,
         double staffRightMarginSs) {
 
         var element = line.getElement(candidate.index());
-        var script = candidate.script();
+        var script = lyricMeasurement.script();
         var before = element.getLyricForScript(script);
 
         try {
             applyLyric(element, script, candidate.lyric());
-            return lineFits(line, lyricRenderMetrics, script, staffRightMarginSs);
+            return lineFits(line, lyricMeasurement, staffRightMarginSs);
         } finally {
             applyLyric(element, script, before);
         }

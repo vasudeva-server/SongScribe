@@ -1075,8 +1075,7 @@ public class MainFrame extends JFrame {
         var song = scoreView.getSong();
 
         try {
-            // Saved coordinates come from the live layouts the score is painted from.
-            if (SongFileWriter.write(song, scoreView, file)) {
+            if (SongFileWriter.write(song, file)) {
                 LOG.info("Saved: {}", file.getName());
                 scoreView.getUndoHistory().markSaved();
                 return true;

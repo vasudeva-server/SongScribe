@@ -20,11 +20,8 @@
 
 package songscribe.dom;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,7 +31,9 @@ import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.ProjectedWalks.assertWalkAgreesWithLanding;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 
 /**
  * {@link ProjectedEdit}'s promise, stated on its class Javadoc: an edit's preview and its result
@@ -61,27 +60,9 @@ class ProjectedEditTest extends UnitTest {
     @MethodSource("projectionCases")
     void testAProjectedWalkAgreesWithWhatActuallyLandsWhenTheEditCommits(ProjectionCase testCase) {
         var fixture = testCase.arrange().get();
-        var song = fixture.song();
-        var expected = new HashMap<NoteElement, AccidentalState>();
+        var edit = fixture.edit();
 
-        notesOf(Stream.concat(elementsOf(song), fixture.edit().elements().stream()))
-            .forEach(note -> expected.put(note, note.accidentalState()));
-
-        for (var restamp : fixture.edit().walk()) {
-            expected.put(restamp.note(), restamp.state());
-        }
-
-        song.withModification(fixture.land());
-
-        var landed = notesOf(elementsOf(song))
-            .collect(Collectors.toMap(Function.identity(), NoteElement::accidentalState));
-
-        // A note the edit removes is in the song before it and not after.
-        expected.keySet().retainAll(landed.keySet());
-
-        assertThat(landed)
-            .as("every note holds the state the projection predicted for it, or kept its own where it predicted nothing")
-            .isEqualTo(expected);
+        assertWalkAgreesWithLanding(fixture.song(), edit.inserted(), edit.walk(), fixture.land());
     }
 
     /**
@@ -130,7 +111,9 @@ class ProjectedEditTest extends UnitTest {
             new ProjectionCase("a fragment inserted at the start of the song under a new starting key",
                 ProjectedEditTest::newStartingKeyCase),
             new ProjectionCase("a line emptied under a new starting key",
-                ProjectedEditTest::emptiedUnderNewStartingKeyCase));
+                ProjectedEditTest::emptiedUnderNewStartingKeyCase),
+            new ProjectionCase("a key change that makes the own key of the next line redundant",
+                ProjectedEditTest::redundantFollowingKeyCase));
     }
 
     private static Fixture replacementCase() {
@@ -198,11 +181,16 @@ class ProjectedEditTest extends UnitTest {
             });
     }
 
-    private static Stream<StaffElement> elementsOf(Song song) {
-        return song.getLines().stream().flatMap(line -> line.getElements().stream());
-    }
+    /**
+     * A key change in the fragment gives the next line the key that it holds as its own, so the edit
+     * clears that key and what is in force on the edited line reaches the next line.
+     */
+    private static Fixture redundantFollowingKeyCase() {
+        var song = songWithKeyedSecondLine(Key.ONE_SHARP, OTHER + " " + F + "n", OTHER + " " + F);
+        var line = song.getLine(0);
+        var fragment = List.<StaffElement>of(
+            StaffElementFactory.singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP));
 
-    private static Stream<NoteElement> notesOf(Stream<? extends StaffElement> elements) {
-        return elements.filter(NoteElement.class::isInstance).map(NoteElement.class::cast);
+        return new Fixture(song, ProjectedEdit.inserting(line, 1, fragment), () -> line.insertRun(1, fragment));
     }
 }

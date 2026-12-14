@@ -29,7 +29,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import songscribe.font.TextMeasurement;
-import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricConnectorLayout;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.util.GraphicsState;
@@ -75,6 +74,7 @@ public final class LyricConnectorRenderer {
         var lyricRenderMetrics = invariants.getLyricRenderMetrics();
         var hyphenGv = getHyphenGlyphVector(lyricRenderMetrics.scaledLyricsFont());
         var chainPreviewEndXSs = hyphenChainPreviewEndXSs(invariants);
+        var script = layoutResult.script();
         var editedScript = invariants.getActivelyEditedScript();
         var ySs = layoutResult.lyricBaselineYSsInLine();
 
@@ -84,7 +84,7 @@ public final class LyricConnectorRenderer {
 
             for (var connector : connectors) {
                 g2.setColor(invariants.getLyricConnectorColor(
-                    connector.sourceElementIndex(), connector.script()));
+                    connector.sourceElementIndex(), script));
 
                 switch (connector.kind()) {
                     case HYPHEN -> drawHyphens(
@@ -94,8 +94,7 @@ public final class LyricConnectorRenderer {
                         // While the lyric editor is open past the syllable that opened this chain, engrave
                         // the chain up to the edited element instead of parking a single hyphen in the first
                         // gap, so the chain visibly grows as the user hyphenates their way along the line.
-                        var previewsChain = editedScript != null
-                            && connector.script() == editedScript
+                        var previewsChain = script == editedScript
                             && !Double.isNaN(chainPreviewEndXSs)
                             && chainPreviewEndXSs > connector.startXSs();
 

@@ -175,10 +175,8 @@ class VoltaAlignmentFixtureTest extends UnitTest {
 
         var out = new StringWriter();
 
-        // The save path's own writer with the save path's own headless layout, so the song is
-        // written the way the application saves one rather than by an imitation of it.
         try (var pw = new PrintWriter(out)) {
-            MusicXmlWriter.writeSong(song, LineLayoutProvider.headless(song, Script.LATIN), pw, FIXED_CLOCK);
+            MusicXmlWriter.writeSong(song, pw, FIXED_CLOCK);
         }
 
         return out.toString();

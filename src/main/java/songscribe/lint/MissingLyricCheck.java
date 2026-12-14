@@ -52,8 +52,6 @@ import songscribe.dom.Song;
 final class MissingLyricCheck implements LintCheck {
 
     /**
-     * Finds every slot that the active script leaves without a syllable.
-     *
      * @param song         the song to examine; read only
      * @param activeScript the script the score shows
      * @return the violations; empty only when every slot of the song is sung in the active script

@@ -78,6 +78,7 @@ import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
 import songscribe.layout.InsetsSs;
 import songscribe.layout.LyricEditFitCalculator;
+import songscribe.layout.LyricMeasurement;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.ui.FlatLafKey;
@@ -801,19 +802,19 @@ public final class LyricEditor extends MyJTextField {
             return true;
         }
 
-        var metrics = score.getLyricRenderMetrics();
+        var lyricMeasurement = new LyricMeasurement(score.getLyricRenderMetrics(), activeScript);
         var marginSs = line.getSong().getLineWidthSs().value();
 
         var index = line.getElementIndex(element);
-        var candidate = new LyricEditFitCalculator.Candidate(index, activeScript, lyric);
+        var candidate = new LyricEditFitCalculator.Candidate(index, lyric);
 
         // Probe the candidate first: it accepts almost every real edit, and returning here spares the
         // already-overflowing check below its own full rebuild-and-solve of the line.
-        if (LyricEditFitCalculator.lyricEditFits(line, candidate, metrics, marginSs)) {
+        if (LyricEditFitCalculator.lyricEditFits(line, candidate, lyricMeasurement, marginSs)) {
             return true;
         }
 
-        if (!LyricEditFitCalculator.lineFits(line, metrics, activeScript, marginSs)) {
+        if (!LyricEditFitCalculator.lineFits(line, lyricMeasurement, marginSs)) {
             trace("fit check: line was already overflowing, allowing the edit anyway");
             return true;
         }

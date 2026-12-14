@@ -23,31 +23,23 @@ import java.io.PrintWriter;
 import java.time.Clock;
 
 import songscribe.dom.Song;
-import songscribe.layout.LineLayoutProvider;
 
 /**
  * Serializes a {@link Song} as MusicXML.
- *
- * <p>Both entry points require a {@link LineLayoutProvider}; the fallback for a caller with
- * none belongs to {@link songscribe.io.SongFileWriter}.
  */
 public final class MusicXmlWriter {
 
     private MusicXmlWriter() {}
 
-    public static void writeSong(Song song, LineLayoutProvider layoutProvider, PrintWriter pw) {
-        writeSong(song, layoutProvider, pw, Clock.systemDefaultZone());
+    public static void writeSong(Song song, PrintWriter pw) {
+        writeSong(song, pw, Clock.systemDefaultZone());
     }
 
     /**
      * The {@code clock} is injectable so the write-forward {@code <rights>} year and
      * {@code <encoding-date>} are deterministic under test.
      */
-    public static void writeSong(
-        Song song,
-        LineLayoutProvider layoutProvider,
-        PrintWriter pw,
-        Clock clock) {
-        MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, layoutProvider, clock), pw);
+    public static void writeSong(Song song, PrintWriter pw, Clock clock) {
+        MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, clock), pw);
     }
 }

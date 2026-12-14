@@ -21,19 +21,16 @@
 package songscribe.ui.selection;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-
-import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
-import songscribe.layout.LyricRenderMetrics;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -141,41 +138,16 @@ public final class SelectionActionApplier {
 
         var restamps = ProjectedEdit.replacing(line, changed, inserted).walk();
 
-        var standIns = changes.stream().map(PendingChange::standIn).toList();
-        var lyricRenderMetrics = score.findLyricRenderMetrics();
-        var activeScript = score.getActiveScript();
-
-        return AccidentalFitGate.judge(
-            line, restamps, standIns, lyricRenderMetrics, activeScript,
-            () -> fitsAfterModification(line, changes, lyricRenderMetrics, activeScript));
-    }
-
-    private static boolean fitsAfterModification(
-        Line line, List<PendingChange> changes, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
-
-        var effectiveCount = line.effectiveElementCount();
-
-        // Nothing but the auto-maintained terminal barline, which layout pins flush-right: there
-        // is no chain to solve and nothing the change can push past the margin.
-        if (effectiveCount == 0) {
-            return true;
-        }
-
-        var projected = new ArrayList<StaffElement>(effectiveCount);
-
-        for (var i = 0; i < effectiveCount; i++) {
-            projected.add(line.getElement(i));
-        }
+        var standIns = new HashMap<Integer, StaffElement>();
 
         for (var change : changes) {
-            // The auto-maintained terminal barline is not in the projection: layout pins it
-            // flush-right, and its column is built from the live element.
-            if (change.index() < effectiveCount) {
-                projected.set(change.index(), change.standIn());
-            }
+            standIns.put(change.index(), change.standIn());
         }
 
-        return InsertionSpacingCalculator.fitsInPlace(line, projected, lyricRenderMetrics, activeScript);
-    }
+        var lyricMeasurement = score.getLyricMeasurement();
 
+        return AccidentalFitGate.judge(
+            new AccidentalFitGate.Edit(List.of(line), restamps, List.copyOf(standIns.values())), lyricMeasurement,
+            () -> InsertionSpacingCalculator.fitsInPlace(line, standIns, lyricMeasurement));
+    }
 }

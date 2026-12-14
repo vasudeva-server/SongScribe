@@ -35,14 +35,13 @@ import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Script;
 import songscribe.dom.Spanning;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
-import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.LyricMeasurement;
 import songscribe.message.mutation.ElementField;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.RangeQueries;
@@ -219,14 +218,14 @@ public final class MusicEditOperations {
         return (range != null) && RangeQueries.canToggleGlissando(range);
     }
 
-    public void toggleGlissando(@Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+    public void toggleGlissando(LyricMeasurement lyricMeasurement) {
         var range = selectedRange();
 
         if (range == null) {
             return;
         }
 
-        SlideOperations.toggleGlissando(range, lyricRenderMetrics, activeScript);
+        SlideOperations.toggleGlissando(range, lyricMeasurement);
     }
 
     /** Consults no horizontal room: a line too full for the falls is refused at commit, in {@link SlideOperations#toggleFall}. */
@@ -235,14 +234,14 @@ public final class MusicEditOperations {
         return (range != null) && RangeQueries.canToggleFall(range);
     }
 
-    public void toggleFall(@Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+    public void toggleFall(LyricMeasurement lyricMeasurement) {
         var range = selectedRange();
 
         if (range == null) {
             return;
         }
 
-        SlideOperations.toggleFall(range, lyricRenderMetrics, activeScript);
+        SlideOperations.toggleFall(range, lyricMeasurement);
     }
 
     public TupletToggleInfo canToggleTuplet() {

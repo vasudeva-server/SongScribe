@@ -19,7 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -34,118 +33,24 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * ({@link #movingLineKeyTo}).
  *
  * <p>Built before the edit and read before it commits: the removed elements and the projected
- * list are taken from the line when this is built.
+ * line are taken from the line when this is built.
  */
 public final class ProjectedEdit {
-
-    private final class Projected implements AccidentalScanView {
-
-        private final Song song = line.getSong();
-        private final int lineIndex = line.index();
-
-        @Override
-        public int lineCount() {
-            return song.lineCount();
-        }
-
-        @Override
-        public Line line(int index) {
-            return song.getLine(index);
-        }
-
-        @Override
-        public StaffElementRun run(int index) {
-            return (index == lineIndex) ? run : song.getLine(index);
-        }
-
-        @Override
-        public @Nullable Key ownKey(int index) {
-            return (index == lineIndex) ? projectedOwnKey() : song.getLine(index).getKey();
-        }
-
-        @Override
-        public Key startKey(int index) {
-            if (index < lineIndex) {
-                return song.getLine(index).getRunningKey();
-            }
-
-            if (index == lineIndex) {
-                return ProjectedEdit.this.startKey;
-            }
-
-            var ownKey = ownKey(index);
-
-            if (ownKey != null) {
-                return ownKey;
-            }
-
-            var previousIndex = index - 1;
-            return keyBefore(new Cursor(previousIndex, run(previousIndex).elementCount()));
-        }
-
-        private @Nullable Key projectedOwnKey() {
-            return movesKey() ? line.normalizedOwnKey(startKey) : line.getKey();
-        }
-    }
-
-    private final class ProjectedRun implements StaffElementRun {
-
-        @Override
-        public StaffElement getElement(int elementIndex) {
-            return elements.get(elementIndex);
-        }
-
-        @Override
-        public int elementCount() {
-            return elements.size();
-        }
-
-        @Override
-        public int effectiveElementCount() {
-            return elements.size() - (line.elementCount() - line.effectiveElementCount());
-        }
-
-        /**
-         * The song-start slot depends only on the lines before this one, and the edit changes
-         * none of them.
-         */
-        @Override
-        public boolean isSongStartAt(int elementIndex) {
-            return line.isSongStartAt(elementIndex);
-        }
-    }
 
     private final Line line;
     private final int index;
     private final List<StaffElement> removed;
     private final List<StaffElement> inserted;
-    private final List<StaffElement> elements;
-    private final Key startKey;
-    private final StaffElementRun run = new ProjectedRun();
+    private final ProjectedLine projectedLine;
 
     private ProjectedEdit(
-        Line line, int index, List<StaffElement> removed, List<? extends StaffElement> inserted) {
+        int index, List<StaffElement> removed, List<? extends StaffElement> inserted, ProjectedLine projectedLine) {
 
-        this.line = line;
+        line = projectedLine.line();
         this.index = index;
         this.removed = List.copyOf(removed);
         this.inserted = List.copyOf(inserted);
-        startKey = line.getRunningKey();
-
-        var projected = new ArrayList<StaffElement>(line.getElements());
-        projected.subList(index, index + removed.size()).clear();
-        projected.addAll(index, inserted);
-
-        elements = List.copyOf(projected);
-    }
-
-    private ProjectedEdit(ProjectedEdit edit, Key startKey) {
-        line = edit.line;
-        index = edit.index;
-        removed = edit.removed;
-        inserted = edit.inserted;
-        elements = edit.elements;
-        this.startKey = startKey;
+        this.projectedLine = projectedLine;
     }
 
     /**
@@ -153,14 +58,19 @@ public final class ProjectedEdit {
      * @param index in {@code 0..line.elementCount()}
      */
     public static ProjectedEdit inserting(Line line, int index, List<? extends StaffElement> inserted) {
-        return new ProjectedEdit(line, index, List.of(), inserted);
+        return new ProjectedEdit(
+            index, List.of(), inserted, ProjectedLine.asItStands(line).inserting(index, inserted));
     }
 
     /**
      * @param line one of its song's lines
      */
     public static ProjectedEdit replacing(Line line, ElementRange replaced, List<? extends StaffElement> inserted) {
-        return new ProjectedEdit(line, replaced.begin(), line.getElements(replaced), inserted);
+        var begin = replaced.begin();
+
+        return new ProjectedEdit(
+            begin, line.getElements(replaced), inserted,
+            ProjectedLine.asItStands(line).withoutRanges(List.of(replaced)).inserting(begin, inserted));
     }
 
     /**
@@ -168,7 +78,7 @@ public final class ProjectedEdit {
      * @return this edit, with its line starting in {@code key}
      */
     public ProjectedEdit movingLineKeyTo(Key key) {
-        return new ProjectedEdit(this, key);
+        return new ProjectedEdit(index, removed, inserted, projectedLine.startingIn(key));
     }
 
     public Line line() {
@@ -187,40 +97,15 @@ public final class ProjectedEdit {
         return inserted;
     }
 
-    public List<StaffElement> elements() {
-        return elements;
-    }
-
-    public Key startKey() {
-        return startKey;
-    }
-
-    /**
-     * {@link #elements()} as a run that stands where the line stands in its song.
-     */
-    StaffElementRun run() {
-        return run;
-    }
-
-    /**
-     * As {@link StaffElementRun#keyBefore(int, Key)} over {@link #elements()}, with the line
-     * starting in {@link #startKey()}.
-     *
-     * @param elementIndex an insertion index, {@code 0..elements().size()}
-     */
-    public Key keyBefore(int elementIndex) {
-        return run.keyBefore(elementIndex, startKey);
-    }
-
-    public Key keyAtEndOfLine() {
-        return keyBefore(elements.size());
+    public ProjectedLine projectedLine() {
+        return projectedLine;
     }
 
     /**
      * @return null when the line is its song's last line
      */
     public @Nullable Key nextLineStartKey() {
-        return line.isLast() ? null : new Projected().startKey(line.index() + 1);
+        return line.isLast() ? null : projectedSong().startKey(line.index() + 1);
     }
 
     /**
@@ -232,7 +117,7 @@ public final class ProjectedEdit {
             ? ChainEdit.lineRekeyedAndReplaced(start, removed, inserted)
             : ChainEdit.replaced(start, removed, inserted);
 
-        return AccidentalChain.walk(new Projected(), edit);
+        return AccidentalChain.walk(projectedSong(), edit);
     }
 
     /**
@@ -249,7 +134,11 @@ public final class ProjectedEdit {
             .orElse(note.accidentalState());
     }
 
+    private ProjectedSong projectedSong() {
+        return new ProjectedSong(List.of(projectedLine), movesKey() ? line : null);
+    }
+
     private boolean movesKey() {
-        return !startKey.equals(line.getRunningKey());
+        return !projectedLine.startKey().equals(line.getRunningKey());
     }
 }

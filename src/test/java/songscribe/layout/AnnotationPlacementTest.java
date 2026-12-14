@@ -33,10 +33,8 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
-import songscribe.font.DocumentFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.syllable;
@@ -49,7 +47,6 @@ import static songscribe.dom.SongFactory.songOfLines;
  */
 class AnnotationPlacementTest extends UnitTest {
 
-    private static final double STAFF_RIGHT_MARGIN_SS = 60.0;
     private static final double TOLERANCE_SS = 0.0001;
     private static final String LONG_TEXT = "con molto espressione e sentimento";
     private static final String THREE_LINE_TEXT = "con molto\nespressione\ne sentimento";
@@ -139,13 +136,7 @@ class AnnotationPlacementTest extends UnitTest {
     }
 
     private static LayoutResult layOut(StaffElement... elements) {
-        var song = songOfLines(List.of(elements));
-        var fonts = DocumentFonts.defaultFonts();
-        var engine = new LayoutEngine(
-            LyricRenderMetrics.forFont(fonts.getLyricsFont()), Script.LATIN, STAFF_RIGHT_MARGIN_SS, fonts);
-
-        return engine.layout(
-            song.getLine(0), LyricLayoutBuilder.EnteringMark.NONE, LayoutEngine.TempoMark.OMITTED);
+        return LineLayouts.layOut(songOfLines(List.of(elements)).getLine(0));
     }
 
     private static Rectangle2D inkRectOf(LayoutResult result, AnnotationAttachment annotation) {

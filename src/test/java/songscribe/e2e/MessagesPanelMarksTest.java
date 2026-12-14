@@ -35,7 +35,7 @@ import songscribe.Fixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.Script;
-import songscribe.lint.Linter;
+import songscribe.lint.LintReport;
 import songscribe.report.ReportRows;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
@@ -108,7 +108,7 @@ class MessagesPanelMarksTest extends E2ETest {
         var loadedStatus = GuiActionRunner.execute(() -> {
             var loaded = Fixtures.load(FIXTURE_WITH_FINDINGS);
             var song = loaded.song();
-            var lintReport = new Linter(song, Script.LATIN).getReport(Script.LATIN);
+            var lintReport = LintReport.of(song, Script.LATIN);
 
             return ReportStatus.of(ReportRows.of(song, lintReport, loaded.report()));
         });

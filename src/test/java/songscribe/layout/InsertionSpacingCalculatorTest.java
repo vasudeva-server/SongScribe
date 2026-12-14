@@ -21,31 +21,40 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.stream.DoubleStream;
 
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.Script;
+import songscribe.dom.Slide;
+import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
-import songscribe.font.DocumentFonts;
+import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
+import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.STAFF_RIGHT_MARGIN_SS;
+import static songscribe.layout.LineLayouts.layOut;
 
 /**
  * {@link InsertionSpacingCalculator} measures the line as the committed layout will: a key change
  * already on the line is measured against the key a pasted key change in front of it establishes,
- * and a note inserted first lands where the committed layout puts it.
+ * and a note inserted first lands where the committed layout puts it. An edit is accepted exactly
+ * where the line that it leaves fits.
  */
 class InsertionSpacingCalculatorTest extends UnitTest {
 
@@ -59,12 +68,14 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     /** Where {@link songscribe.dom.SongFactory#notesAroundKeyChange} puts its key change. */
     private static final int EXISTING_KEY_CHANGE_INDEX = 2;
 
-    /** Wide enough that a line of two notes fits at natural spacing. */
-    private static final double STAFF_RIGHT_MARGIN_SS = 60.0;
-
     private static final int STAFF_POSITION = 3;
 
     private static final double TOLERANCE_SS = 0.0001;
+
+    private static final double FINE_STEP_SS = 0.02;
+
+    /** Wide enough to reach past the note that is inserted beside it. */
+    private static final String LONG_SYLLABLE = "supercalifragilistic";
 
     @Test
     void testAnExistingKeyChangeIsMeasuredAgainstThePastedKeyInFrontOfIt() {
@@ -78,8 +89,8 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
         var widthBeforePasteSs = ElementColumnBuilder.buildLightweightColumn(existingKeyChange).getWidthSs();
         var projectedColumns = InsertionSpacingCalculator
-            .calculateFragmentInsertion(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment), null, Script.LATIN)
-            .projectedColumns();
+            .calculateFragmentInsertion(ProjectedEdit.inserting(line, INSERTION_INDEX, fragment), LYRIC_MEASUREMENT)
+            .columns();
         var projectedWidthSs = projectedColumns.get(EXISTING_KEY_CHANGE_INDEX + fragment.size()).getWidthSs();
 
         song.withModification(() -> line.insertRun(INSERTION_INDEX, fragment));
@@ -96,17 +107,14 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     void testANoteWithAnAccidentalInsertedFirstLandsWhereTheCommittedLayoutPutsIt() {
         var song = buildSong(line -> line.append(crotchet()));
         var line = song.getLine(0);
-        var fonts = DocumentFonts.defaultFonts();
-        var lyricRenderMetrics = LyricRenderMetrics.forFont(fonts.getLyricsFont());
-        var engine = new LayoutEngine(lyricRenderMetrics, Script.LATIN, STAFF_RIGHT_MARGIN_SS, fonts);
         var inserted = note(STAFF_POSITION, Accidental.DOUBLE_FLAT);
 
         var insertion = InsertionSpacingCalculator.calculateInsertion(
-            line, inserted, 0, layOutOnlyLine(engine, line), lyricRenderMetrics, Script.LATIN);
+            ProjectedEdit.inserting(line, 0, List.of(inserted)), layOut(line), LYRIC_MEASUREMENT);
 
         song.withModification(() -> line.insertRun(0, List.of(inserted)));
 
-        var committedXSs = layOutOnlyLine(engine, line).getElementXSs(inserted);
+        var committedXSs = layOut(line).getElementXSs(inserted);
 
         assertThat(committedXSs)
             .as("the fixture reaches the case only if the accidental moves the note past the gap end")
@@ -114,7 +122,97 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         assertThat(insertion.insertedElementXSs()).isCloseTo(committedXSs, within(TOLERANCE_SS));
     }
 
-    private static LayoutResult layOutOnlyLine(LayoutEngine engine, Line line) {
-        return engine.layout(line, LyricLayoutBuilder.EnteringMark.NONE, LayoutEngine.TempoMark.OMITTED);
+    @Test
+    void testAKeyChangeThatThePasteRemovesIsNotMeasured() {
+        var song = buildSong(line -> {
+            line.line().setKey(LINE_KEY);
+            notesAroundKeyChange(line, EXISTING_CHANGE_KEY);
+        });
+        var line = song.getLine(0);
+        var fragment = List.<StaffElement>of(singleBarline(), keyChange(EXISTING_CHANGE_KEY), crotchet());
+
+        var measuredLine = InsertionSpacingCalculator.calculateFragmentInsertion(
+            ProjectedEdit.inserting(line, INSERTION_INDEX, fragment), LYRIC_MEASUREMENT);
+
+        assertThat(measuredLine.columns())
+            .extracting(column -> column.getElement().getType())
+            .containsExactly(
+                ElementType.CROTCHET, ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE,
+                ElementType.CROTCHET, ElementType.CROTCHET);
+    }
+
+    @Test
+    void testANoteIsAcceptedOnALineWithLyricsExactlyWhereTheLineItLeavesFits() {
+        var songBefore = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
+        var songLeft = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
+        var lineBefore = songBefore.getLine(0);
+        var lineLeft = songLeft.getLine(0);
+        songLeft.withModification(() -> lineLeft.insertRun(INSERTION_INDEX, List.of(crotchet())));
+
+        var measuredLine = InsertionSpacingCalculator.calculateInsertion(
+            ProjectedEdit.inserting(lineBefore, INSERTION_INDEX, List.of(crotchet())),
+            layOut(lineBefore), LYRIC_MEASUREMENT).measuredLine();
+        var columnsLeft = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(lineLeft);
+
+        var verdicts = fineLineWidths()
+            .mapToObj(lineWidthSs -> new VerdictAt(
+                lineWidthSs,
+                measuredLine.fitsWithinLine(lineWidthSs),
+                !HorizontalSpacingCalculator.solveLine(columnsLeft, lineLeft, lineWidthSs).isInfeasible()))
+            .toList();
+
+        assertThat(verdicts).allSatisfy(verdict ->
+            assertThat(verdict.accepted())
+                .as("at a line width of %s ss", verdict.lineWidthSs())
+                .isEqualTo(verdict.leftLineFits()));
+        assertThat(verdicts)
+            .as("the widths measured include one where the line overflows and one where it fits")
+            .anySatisfy(verdict -> assertThat(verdict.leftLineFits()).isFalse())
+            .anySatisfy(verdict -> assertThat(verdict.leftLineFits()).isTrue());
+    }
+
+    @Test
+    void testSlidesThatFitOneAtATimeButNotTogetherAreRefused() {
+        var song = buildSong(line -> {
+            line.append(crotchet());
+            line.append(crotchet());
+            line.append(crotchet());
+        });
+        var line = song.getLine(0);
+        var narrowestForEachAloneSs = fineLineWidths()
+            .filter(lineWidthSs -> {
+                setLineWidth(song, lineWidthSs);
+                return hasRoomForFalls(line, 0) && hasRoomForFalls(line, 1);
+            })
+            .findFirst()
+            .orElseThrow();
+        setLineWidth(song, narrowestForEachAloneSs);
+
+        assertThat(hasRoomForFalls(line, 0, 1)).isFalse();
+    }
+
+    /**
+     * @param accepted     whether the check accepts the insertion
+     * @param leftLineFits whether the line fits once the note is on it
+     */
+    private record VerdictAt(double lineWidthSs, boolean accepted, boolean leftLineFits) {}
+
+    private static boolean hasRoomForFalls(Line line, int... indices) {
+        return InsertionSpacingCalculator.hasRoomForSlides(line, indices, Slide.FALL, LYRIC_MEASUREMENT);
+    }
+
+    /** Steps far narrower than half a word space, which a check with a wrong syllable gap is off by. */
+    private static DoubleStream fineLineWidths() {
+        return DoubleStream.iterate(
+            0, lineWidthSs -> lineWidthSs <= STAFF_RIGHT_MARGIN_SS, lineWidthSs -> lineWidthSs + FINE_STEP_SS);
+    }
+
+    /** One line of notes, each with one word of {@code words}. */
+    private static Song songWithLyrics(List<String> words) {
+        return buildSong(line -> {
+            for (var word : words) {
+                line.append(syllable(word, SyllableEnd.WORD_END));
+            }
+        });
     }
 }

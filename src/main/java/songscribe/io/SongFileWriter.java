@@ -24,10 +24,8 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 
-import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.io.musicxml.MusicXmlWriter;
-import songscribe.layout.LineLayoutProvider;
 
 /**
  * Writes a {@link Song} to disk without requiring a {@code ScoreView}.
@@ -39,26 +37,15 @@ public final class SongFileWriter {
     /**
      * Does not close {@code pw} — the caller owns its lifecycle.
      */
-    public static boolean write(Song song, Script activeScript, PrintWriter pw) {
-        return write(song, LineLayoutProvider.headless(song, activeScript), pw);
-    }
-
-    /**
-     * Does not close {@code pw} — the caller owns its lifecycle.
-     */
-    public static boolean write(Song song, LineLayoutProvider layoutProvider, PrintWriter pw) {
-        MusicXmlWriter.writeSong(song, layoutProvider, pw);
+    public static boolean write(Song song, PrintWriter pw) {
+        MusicXmlWriter.writeSong(song, pw);
         pw.flush();
         return !pw.checkError();
     }
 
-    public static boolean write(Song song, Script activeScript, File file) throws IOException {
-        return write(song, LineLayoutProvider.headless(song, activeScript), file);
-    }
-
-    public static boolean write(Song song, LineLayoutProvider layoutProvider, File file) throws IOException {
+    public static boolean write(Song song, File file) throws IOException {
         try (var pw = new PrintWriter(file, StandardCharsets.UTF_8)) {
-            return write(song, layoutProvider, pw);
+            return write(song, pw);
         }
     }
 }

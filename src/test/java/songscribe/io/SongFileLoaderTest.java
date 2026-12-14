@@ -33,7 +33,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Key;
-import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,7 +122,7 @@ class SongFileLoaderTest extends UnitTest {
         var text = new StringWriter();
         var writer = new PrintWriter(text);
 
-        SongFileWriter.write(song, Script.LATIN, writer);
+        SongFileWriter.write(song, writer);
         writer.flush();
 
         return text.toString();

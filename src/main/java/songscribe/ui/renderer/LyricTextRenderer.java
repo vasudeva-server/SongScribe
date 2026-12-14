@@ -22,16 +22,10 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
-import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricBoxLayout;
-import songscribe.layout.LyricRenderMetrics;
 import songscribe.lint.LintMark;
-import songscribe.lint.LintReport;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.GraphicsState;
 
@@ -107,7 +101,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
             g2.setFont(viewScale.zoomedFont(lyricRenderMetrics.lyricsFont()));
 
             for (var box : boxes) {
-                g2.setColor(invariants.getLyricColor(elementIndex, element, box.script()));
+                g2.setColor(invariants.getLyricColor(elementIndex, element, layoutResult.script()));
                 drawBox(g2, box, viewPxPerSs, yPx);
             }
 

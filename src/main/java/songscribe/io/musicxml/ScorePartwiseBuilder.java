@@ -44,7 +44,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.Beam;
 import songscribe.dom.BeamLevel;
 import songscribe.dom.Hairpin;
-import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
@@ -52,8 +51,6 @@ import songscribe.dom.TempoMap;
 import songscribe.dom.Tie;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
-import songscribe.layout.LayoutResult;
-import songscribe.layout.LineLayoutProvider;
 
 // The Song-model span types, not their ProxyMusic namesakes. org.audiveris.proxymusic
 // declares Beam, Tie and Tuplet too; none of those is named here, so the simple names belong
@@ -80,12 +77,12 @@ final class ScorePartwiseBuilder {
      * {@code clock} supplies the date for the write-forward {@code <rights>} year and
      * {@code <encoding-date>}, so both are deterministic under test.
      */
-    static ScorePartwise build(Song song, LineLayoutProvider layoutProvider, Clock clock) {
+    static ScorePartwise build(Song song, Clock clock) {
         var factory = new ObjectFactory();
 
         // Must be an IdentityHashMap; see BuildIndex.
         var index = new BuildIndex(new IdentityHashMap<>());
-        var context = new BuildContext(song, factory, layoutProvider, index, TempoMap.of(song));
+        var context = new BuildContext(song, factory, index, TempoMap.of(song));
 
         var scorePartwise = factory.createScorePartwise();
         scorePartwise.setVersion(MusicXmlTags.VERSION_VALUE);
@@ -410,23 +407,10 @@ final class ScorePartwiseBuilder {
     }
 
     /**
-     * <b>Iterates glissandos, never lines:</b> a line with no glissando must not be laid out,
-     * because layout resolves the line's automatic stem directions as a side effect and would
-     * change that line's output.
-     *
-     * <p>Glissandos are intra-line: a dangling one on the last note of a line emits no stop.
+     * Glissandos are intra-line: a dangling one on the last note of a line emits no stop.
      */
     private static void applyGlissandos(BuildContext context, List<GlissandoSite> glissandos) {
-        var layouts = new IdentityHashMap<Line, LayoutResult>();
-
         for (var site : glissandos) {
-            var line = site.owner().line();
-
-            if (!layouts.containsKey(line)) {
-                layouts.put(line, context.layoutProvider().layoutFor(line));
-            }
-
-            var layout = layouts.get(line);
             var emitted = site.owner().emitted();
             var source = emitted.get(site.emittedIndex());
             var targetIndex = site.emittedIndex() + 1;
@@ -437,24 +421,15 @@ final class ScorePartwiseBuilder {
                 var target = emitted.get(targetIndex);
 
                 if (!target.getType().isGraceNote()) {
-                    addSlide(context, target, StartStop.STOP, source, layout);
+                    addSlide(context, target, StartStop.STOP);
                 }
             }
 
-            addSlide(context, source, StartStop.START, source, layout);
+            addSlide(context, source, StartStop.START);
         }
     }
 
-    /**
-     * The coordinates are write-forward only. A glissando too short to draw is emitted without
-     * coordinates rather than dropped, since it is still musically present.
-     */
-    private static void addSlide(
-            BuildContext context,
-            StaffElement element,
-            StartStop type,
-            StaffElement glissandoOwner,
-            @Nullable LayoutResult layout) {
+    private static void addSlide(BuildContext context, StaffElement element, StartStop type) {
         var pmNote = context.index().notes().get(element);
 
         if (pmNote == null) {
@@ -464,15 +439,6 @@ final class ScorePartwiseBuilder {
         var slide = context.factory().createSlide();
         slide.setType(type);
         slide.setLineType(LineType.SOLID);
-
-        var slideLayout = layout == null ? null : layout.getSlideLayout(glissandoOwner);
-        var endpoints = slideLayout == null ? null : slideLayout.glissando();
-
-        if (endpoints != null) {
-            var isStop = type == StartStop.STOP;
-            slide.setDefaultX(MusicXmlUnits.ssAsTenths(isStop ? endpoints.endXSs() : endpoints.startXSs()));
-            slide.setDefaultY(MusicXmlUnits.ssAsTenths(isStop ? endpoints.endYSs() : endpoints.startYSs()));
-        }
 
         NoteBuilder.addNotation(context, pmNote, slide);
     }

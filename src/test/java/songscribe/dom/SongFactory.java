@@ -188,6 +188,25 @@ public final class SongFactory {
     }
 
     /**
+     * A song of two lines, the first starting in {@link Key#NO_ACCIDENTALS}.
+     *
+     * @param secondLineKey the own key of the second line
+     * @param firstLine     a compact notation; see {@link #addCompactElements} for the grammar
+     * @param secondLine    as {@code firstLine}
+     */
+    public static Song songWithKeyedSecondLine(Key secondLineKey, String firstLine, String secondLine) {
+        return buildSong(
+            line -> {
+                line.line().setKey(Key.NO_ACCIDENTALS);
+                addCompactElements(line, firstLine);
+            },
+            line -> {
+                line.line().setKey(secondLineKey);
+                addCompactElements(line, secondLine);
+            });
+    }
+
+    /**
      * @param cursor the position of a note in {@code song}
      */
     public static NoteElement noteAt(Song song, Cursor cursor) {

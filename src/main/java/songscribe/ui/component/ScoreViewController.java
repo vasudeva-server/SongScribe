@@ -305,7 +305,7 @@ public final class ScoreViewController {
             return;
         }
 
-        operations.toggleGlissando(score.getLyricRenderMetrics(), score.getActiveScript());
+        operations.toggleGlissando(score.getLyricMeasurement());
     }
 
     @Handler
@@ -314,7 +314,7 @@ public final class ScoreViewController {
             return;
         }
 
-        operations.toggleFall(score.getLyricRenderMetrics(), score.getActiveScript());
+        operations.toggleFall(score.getLyricMeasurement());
     }
 
     @Handler
@@ -323,7 +323,7 @@ public final class ScoreViewController {
             Actions.GLISSANDO_ACTION,
             insertion -> SlideOperations.toggleGlissandoWithPredecessor(
                 insertion.line(), insertion.elementIndex(),
-                score.getLyricRenderMetrics(), score.getActiveScript()));
+                score.getLyricMeasurement()));
     }
 
     @Handler
@@ -332,7 +332,7 @@ public final class ScoreViewController {
             Actions.FALL_ACTION,
             insertion -> SlideOperations.toggleFallOnLastInsertion(
                 insertion.line(), insertion.elementIndex(),
-                score.getLyricRenderMetrics(), score.getActiveScript()));
+                score.getLyricMeasurement()));
     }
 
     @Handler
@@ -1153,14 +1153,13 @@ public final class ScoreViewController {
             return FragmentInsertOutcome.DECLINED_BY_ALERT;
         }
 
-        var lyricRenderMetrics = score.getLyricRenderMetrics();
-        var activeScript = score.getActiveScript();
+        var lyricMeasurement = score.getLyricMeasurement();
 
         // The check runs inside the fit gate, with the walk's accidentals stamped so the projection
         // measures the right widths.
         var verdict = AccidentalFitGate.judge(
-            line, edit.walk(), clones, lyricRenderMetrics, activeScript,
-            () -> InsertionSpacingCalculator.calculateFragmentInsertion(edit, lyricRenderMetrics, activeScript)
+            new AccidentalFitGate.Edit(List.of(line), edit.walk(), clones), lyricMeasurement,
+            () -> InsertionSpacingCalculator.calculateFragmentInsertion(edit, lyricMeasurement)
                 .fitsWithinLine(line.getSong().getLineWidthSs().value()));
 
         var fits = FitRefusals.accepts(

@@ -22,7 +22,7 @@ and delete that file.
 /check 14e0f289 -- '*Attribution*' '*SongMetadata*.java' '*PartialDate*' '*Person*' '*MonthNames*' '*LyricsSource*' '*SongSettings*' '*Numeric*' '*DateTest.java' '*DateReadTest.java' '*/Header*' '*SongIO.java' '*TitleKind*' '*ReportRows*'
 ```
 
-## 4. Layout, lint and hit targets
+## 4. Layout, lint and hit targets • DONE
 
 ```text
 /check 14e0f289 -- 'src/*/layout/*' 'src/*/lint/*' 'src/*/hit/*'

@@ -21,6 +21,8 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,13 +34,14 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.SongFactory.setLineWidth;
+import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 
 /**
  * {@link AccidentalFitGate#judge}'s promise: a refusal leaves every note — live and detached —
@@ -63,16 +66,24 @@ class AccidentalFitGateTest extends UnitTest {
      */
     private record Fixture(Line line, NoteElement live, NoteElement detached,
                             AccidentalState liveStateBefore, AccidentalState detachedStateBefore,
-                            List<AccidentalChain.Restamp> restamps) {}
+                            List<AccidentalChain.Restamp> restamps) {
+
+        AccidentalFitGate.Edit edit() {
+            return new AccidentalFitGate.Edit(List.of(line), restamps, List.of(detached));
+        }
+    }
 
     private static Fixture buildFixture() {
         var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, F + "f " + F);
         var line = song.getLine(0);
-        var leading = (NoteElement) line.getElement(0);
         var live = (NoteElement) line.getElement(1);
         var detached = StaffElementFactory.note(F, Accidental.SHARP);
 
         var restamps = ProjectedEdit.inserting(line, 1, List.of(detached)).walk();
+
+        assertThat(restamps)
+            .as("the edit must change the live note, or a check that stamps nothing would pass")
+            .anyMatch(restamp -> restamp.note() == live && !restamp.state().equals(live.accidentalState()));
 
         return new Fixture(line, live, detached, live.accidentalState(), detached.accidentalState(), restamps);
     }
@@ -81,7 +92,7 @@ class AccidentalFitGateTest extends UnitTest {
     void testARefusalLeavesEveryLiveAndDetachedNoteAsItWas() {
         var fixture = buildFixture();
 
-        var verdict = AccidentalFitGate.judge(fixture.line(), fixture.restamps(), List.of(fixture.detached()), null, Script.LATIN, () -> false);
+        var verdict = AccidentalFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT, () -> false);
 
         assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.EDITED_LINE_FULL);
         assertThat(fixture.live().accidentalState()).isEqualTo(fixture.liveStateBefore());
@@ -94,7 +105,7 @@ class AccidentalFitGateTest extends UnitTest {
     void testAnAcceptanceLeavesLiveNotesAsTheyWereAndStampsOnlyTheDetachedNote() {
         var fixture = buildFixture();
 
-        var verdict = AccidentalFitGate.judge(fixture.line(), fixture.restamps(), List.of(fixture.detached()), null, Script.LATIN, () -> true);
+        var verdict = AccidentalFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT, () -> true);
 
         assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.FITS);
         assertThat(fixture.live().accidentalState())
@@ -126,13 +137,51 @@ class AccidentalFitGateTest extends UnitTest {
             .as("the flat must reach the other line's note, which then has to draw a cancel")
             .anyMatch(restamp -> restamp.note() == other);
 
-        var verdict = AccidentalFitGate.judge(editedLine, restamps, List.of(detached), null, Script.LATIN, () -> true);
+        var verdict = AccidentalFitGate.judge(
+            new AccidentalFitGate.Edit(List.of(editedLine), restamps, List.of(detached)), LYRIC_MEASUREMENT, () -> true);
 
         assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.OTHER_LINE_FULL);
         assertThat(other.accidentalState()).isEqualTo(otherStateBefore);
         assertThat(detached.accidentalState())
             .as("a refusal never stamps a note the caller will not insert")
             .isEqualTo(detachedStateBefore);
+    }
+
+    @Test
+    void testACheckThatThrowsLeavesEveryLiveAndDetachedNoteAsItWas() {
+        var fixture = buildFixture();
+
+        assertThatThrownBy(() -> AccidentalFitGate.judge(fixture.edit(), LYRIC_MEASUREMENT, () -> {
+            throw new IllegalStateException("the measurement failed");
+        })).isInstanceOf(IllegalStateException.class);
+
+        assertThat(fixture.live().accidentalState()).isEqualTo(fixture.liveStateBefore());
+        assertThat(fixture.detached().accidentalState()).isEqualTo(fixture.detachedStateBefore());
+    }
+
+    @Test
+    void testAnotherFullLineWhoseDrawnAccidentalsStayTheSameDoesNotRefuseTheEdit() {
+        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), D + " " + F + "s");
+        var editedLine = song.getLine(0);
+        var otherLine = song.getLine(1);
+        var other = (NoteElement) otherLine.getElement(1);
+        var drawnBefore = other.accidentalState().drawn();
+        var detached = StaffElementFactory.note(F, Accidental.SHARP);
+        setLineWidth(song, NARROWEST_LINE_WIDTH_SS);
+
+        var restamps = ProjectedEdit.inserting(editedLine, editedLine.elementCount(), List.of(detached)).walk();
+
+        assertThat(InsertionSpacingCalculator.fitsInPlace(otherLine, Map.of(), LYRIC_MEASUREMENT))
+            .as("the other line must be too full as it stands")
+            .isFalse();
+        assertThat(restamps)
+            .as("the edit must reach the other line's note and leave what it draws")
+            .anyMatch(restamp -> restamp.note() == other && Objects.equals(restamp.state().drawn(), drawnBefore));
+
+        var verdict = AccidentalFitGate.judge(
+            new AccidentalFitGate.Edit(List.of(editedLine), restamps, List.of(detached)), LYRIC_MEASUREMENT, () -> true);
+
+        assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.FITS);
     }
 
     /**
@@ -144,7 +193,7 @@ class AccidentalFitGateTest extends UnitTest {
              lineWidthSs += LINE_WIDTH_STEP_SS) {
             setLineWidth(song, lineWidthSs);
 
-            if (InsertionSpacingCalculator.fitsInPlace(line, line.effectiveElements(), null, Script.LATIN)) {
+            if (InsertionSpacingCalculator.fitsInPlace(line, Map.of(), LYRIC_MEASUREMENT)) {
                 return;
             }
         }

@@ -24,16 +24,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.AccidentalChain;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 
 /**
@@ -41,18 +39,29 @@ import songscribe.dom.StaffElement;
  * with every accidental the walk decided drawn, and guarantees that a refusal leaves every note
  * exactly as it was.
  *
- * <p>The gate stamps plainly ({@link AccidentalChain.Restamp#stamp} records nothing) and is called
- * before the edit's modification bracket opens; the live notes it stamped are put back before it
- * returns, so the song's own chain walk finds them as they stood.
+ * <p>The gate is called before the edit's modification bracket opens; the live notes it stamped are
+ * put back before it returns, so the song's own chain walk finds them as they stood.
  *
- * <p>A chain crosses line breaks, so a restamp may land on a line other than the one the edit
- * touches. Such a line is measured as it stands, and only when the restamp changes what its note
- * draws.
+ * <p>A chain crosses line breaks, so a restamp may land on a line outside {@link Edit#lines}. Such a
+ * line is measured as it stands, and only when the restamp changes what its note draws.
  */
 public final class AccidentalFitGate {
 
     private record Stamped(Line line, NoteElement.SavedAccidental prior, boolean drawnChanged) {
     }
+
+    /**
+     * The lines an edit touches, and what the edit's chain walk decided.
+     *
+     * @param lines    every line that the edit's own fit check measures
+     * @param restamps the walk's decisions for the edit, naming each note at most once;
+     *                 {@link AccidentalChain.Restamp#line} is the live line each note is on or is
+     *                 about to land on
+     * @param detached elements not on any line — a preview note, a selection action's stand-in, a
+     *                 replacement, a pasted clone — that the edit will place on one of {@code lines}
+     */
+    public record Edit(
+        List<Line> lines, List<AccidentalChain.Restamp> restamps, List<? extends StaffElement> detached) {}
 
     public enum Verdict {
         FITS,
@@ -63,67 +72,44 @@ public final class AccidentalFitGate {
     private AccidentalFitGate() {}
 
     /**
-     * Judges whether the edit whose chain walk produced {@code restamps} fits: {@code editedLine}
-     * as the edit will leave it, and every other line a restamp widens as it stands, each with the
-     * walk's decisions drawn.
-     *
-     * <p>Every note named by a restamp is stamped plainly, through
-     * {@link AccidentalChain.Restamp#stamp}, before anything is measured, so both measurements
-     * see the accidentals the edit will draw. {@code editedLineFits} is the edit's
-     * own fit check over its projection of {@code editedLine}, evaluated with the stamps in place;
-     * every other line holding a restamp that changes what its note draws is measured with
-     * {@link InsertionSpacingCalculator#fitsInPlace} over its current effective elements, and
-     * only when {@code editedLineFits} answers true.
+     * Judges whether {@code edit} fits: its lines as the edit will leave them, and every other line a
+     * restamp widens as it stands, each with the walk's decisions drawn.
      *
      * <p>Call before the edit's modification bracket opens. The edit's own walk, run by the song
      * once the bracket records the edit, is what stamps the live notes for good and records the
      * stamps into the same undo step.
      *
-     * @param restamps           The walk's decisions for the edit, naming each note at most once;
-     *                           {@link AccidentalChain.Restamp#line} is the live line each note is
-     *                           on or is about to land on
-     * @param detached           Elements not on any line — a preview note, a selection action's
-     *                           stand-in, a replacement, a pasted clone — that the edit's projection
-     *                           put on {@code editedLine} and the edit will place there
-     * @param lyricRenderMetrics Lyric metrics for measuring the other lines' syllables; null spaces
-     *                           them as if they had no lyrics
-     * @param activeScript       The script whose syllables are measured
-     * @param editedLineFits     The edit's fit check over {@code editedLine} as the edit will leave
-     *                           it, evaluated exactly once, with every restamp in place. It shows
-     *                           nothing; the caller tells the user from the verdict
-     * @return {@link Verdict#EDITED_LINE_FULL} when {@code editedLineFits} answers false;
+     * @param editedLinesFit the edit's fit check over its lines as the edit will leave them,
+     *                       evaluated exactly once, with every restamp in place. It shows nothing;
+     *                       the caller tells the user from the verdict
+     * @return {@link Verdict#EDITED_LINE_FULL} when {@code editedLinesFit} answers false;
      *         otherwise {@link Verdict#OTHER_LINE_FULL} when another line a restamp widens no
      *         longer fits its song's line width; otherwise {@link Verdict#FITS}
      * @effects nothing is recorded. A refusal leaves every note, live and detached, in the state
      *          it held on entry. {@link Verdict#FITS} leaves every live note as it was and leaves
-     *          each note in {@code detached} stamped as the projection decided, so a replacement
+     *          each note in {@link Edit#detached} stamped as the projection decided, so a replacement
      *          or a pasted clone lands with a sounding alteration
-     * @invariant a live note — one not in {@code detached} — holds on return the state it held on
+     * @invariant a live note — one not in {@link Edit#detached} — holds on return the state it held on
      *            entry, whatever the verdict
      */
-    public static Verdict judge(
-        Line editedLine,
-        List<AccidentalChain.Restamp> restamps,
-        List<? extends StaffElement> detached,
-        @Nullable LyricRenderMetrics lyricRenderMetrics,
-        Script activeScript,
-        BooleanSupplier editedLineFits) {
+    public static Verdict judge(Edit edit, LyricMeasurement lyricMeasurement, BooleanSupplier editedLinesFit) {
+        var stamped = stamp(edit.restamps());
+        Set<StaffElement> keepStamped = Collections.emptySet();
 
-        var stamped = stamp(restamps);
+        try {
+            if (!editedLinesFit.getAsBoolean()) {
+                return Verdict.EDITED_LINE_FULL;
+            }
 
-        Verdict verdict;
+            if (!otherLinesFit(edit.lines(), stamped, lyricMeasurement)) {
+                return Verdict.OTHER_LINE_FULL;
+            }
 
-        if (!editedLineFits.getAsBoolean()) {
-            verdict = Verdict.EDITED_LINE_FULL;
-        } else if (!otherLinesFit(editedLine, stamped, lyricRenderMetrics, activeScript)) {
-            verdict = Verdict.OTHER_LINE_FULL;
-        } else {
-            verdict = Verdict.FITS;
+            keepStamped = identities(edit.detached());
+            return Verdict.FITS;
+        } finally {
+            restore(stamped, keepStamped);
         }
-
-        restore(stamped, verdict == Verdict.FITS ? identities(detached) : Collections.emptySet());
-
-        return verdict;
     }
 
     private static List<Stamped> stamp(List<AccidentalChain.Restamp> restamps) {
@@ -142,20 +128,19 @@ public final class AccidentalFitGate {
     }
 
     private static boolean otherLinesFit(
-        Line editedLine, List<Stamped> stamped, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+        List<Line> editedLines, List<Stamped> stamped, LyricMeasurement lyricMeasurement) {
 
         Set<Line> measured = Collections.newSetFromMap(new IdentityHashMap<>());
+        measured.addAll(editedLines);
 
         for (var stamp : stamped) {
             var line = stamp.line();
 
-            if (line == editedLine || !stamp.drawnChanged() || !measured.add(line)) {
+            if (!stamp.drawnChanged() || !measured.add(line)) {
                 continue;
             }
 
-            var currentElements = line.effectiveElements();
-
-            if (!InsertionSpacingCalculator.fitsInPlace(line, currentElements, lyricRenderMetrics, activeScript)) {
+            if (!InsertionSpacingCalculator.fitsInPlace(line, Map.of(), lyricMeasurement)) {
                 return false;
             }
         }

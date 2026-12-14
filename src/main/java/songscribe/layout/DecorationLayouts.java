@@ -37,9 +37,9 @@ import songscribe.layout.LayoutResult.DecorationLayout.Typeset;
 import songscribe.layout.LayoutResult.DecorationLayout.Volta;
 
 /**
- * The decoration layouts of one line: for every decorated element, the {@link DecorationLayout}
- * the stacking pass placed it at. A tuplet's is always a {@link Sloped}, an ending's a
- * {@link Volta}, a typeset decoration's a {@link Typeset}, and every other's a {@link Plain}.
+ * The decoration layouts of one line, as the stacking pass placed them. A tuplet's is always a
+ * {@link Sloped}, an ending's a {@link Volta}, a typeset decoration's a {@link Typeset}, and every
+ * other's a {@link Plain}.
  * <p>
  * The table is query-only; {@link Builder} is the only way to fill one, and nothing downstream
  * of a built result can write into it.
@@ -161,6 +161,7 @@ public final class DecorationLayouts {
         private final Map<Ending, Volta> endings = new HashMap<>();
         private @Nullable Typeset<?> songTempoMark = null;
         private @Nullable Typeset<TextBlock> attribution = null;
+        private double attributionYOffsetSs = 0;
 
         public void putPlain(LineElement element, Plain layout) {
             plains.put(element, layout);
@@ -170,18 +171,16 @@ public final class DecorationLayouts {
             typesets.put(element, layout);
         }
 
-        /** {@link #applyUserOffsets} does not shift the mark, which has no user offset. */
         public void putSongTempoMark(Typeset<?> layout) {
             songTempoMark = layout;
         }
 
-        public void putAttribution(Typeset<TextBlock> layout) {
+        /**
+         * @param userYOffsetSs the block's own offset, which {@link #applyUserOffsets} applies
+         */
+        public void putAttribution(Typeset<TextBlock> layout, double userYOffsetSs) {
             attribution = layout;
-        }
-
-        /** Null if not yet recorded. */
-        public @Nullable Typeset<TextBlock> attribution() {
-            return attribution;
+            attributionYOffsetSs = userYOffsetSs;
         }
 
         public void putTuplet(Tuplet tuplet, Sloped layout) {
@@ -206,10 +205,10 @@ public final class DecorationLayouts {
         }
 
         /**
-         * @param attributionYOffsetSs the song's offset of its attribution block, which no
-         *                             element carries
+         * Must be called once, after the last layout is recorded. The user owns any overlap that
+         * results.
          */
-        public void applyUserOffsets(double attributionYOffsetSs) {
+        public void applyUserOffsets() {
             shiftByUserOffsets(plains, Plain::shiftedBy);
             shiftByUserOffsets(typesets, Typeset::shiftedBy);
             shiftByUserOffsets(tuplets, Sloped::shiftedBy);
@@ -218,6 +217,21 @@ public final class DecorationLayouts {
             if (attribution != null) {
                 attribution = attribution.shiftedBy(0, attributionYOffsetSs);
             }
+        }
+
+        /** Every layout recorded, the song's tempo mark and the attribution block included. */
+        public List<DecorationLayout> placedLayouts() {
+            var placed = new ArrayList<>(allLayouts().values());
+
+            if (songTempoMark != null) {
+                placed.add(songTempoMark);
+            }
+
+            if (attribution != null) {
+                placed.add(attribution);
+            }
+
+            return placed;
         }
 
         @FunctionalInterface

@@ -21,17 +21,20 @@
 package songscribe.lint;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
+import songscribe.dom.ElementLocation;
+import songscribe.dom.Script;
+import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 
 /**
  * Every lint finding for one song as it was when it was linted. A state, not an event.
  *
- * <p>Immutable: a reader can tell whether its report is current by comparing it with
- * {@link Linter#getReport} by identity.
+ * <p>Immutable.
  *
  * <p>A finding may name an element that an edit has since removed; a reader that resolves a
  * position checks that the element is still in the song.
@@ -49,7 +52,7 @@ public final class LintReport {
     /**
      * @param findings in the order {@link #findings()} states
      */
-    LintReport(List<LintFinding> findings) {
+    private LintReport(List<LintFinding> findings) {
         this.findings = List.copyOf(findings);
 
         var missingLyricFound = false;
@@ -69,6 +72,25 @@ public final class LintReport {
 
         marksByElement.replaceAll((_, marks) -> List.copyOf(marks));
         hasMissingLyricMark = missingLyricFound;
+    }
+
+    /**
+     * @param activeScript the script the score shows
+     */
+    public static LintReport of(Song song, Script activeScript) {
+        var findings = new ArrayList<LintFinding>();
+
+        for (var rule : LintRule.values()) {
+            for (var violation : rule.check(song, activeScript)) {
+                findings.add(new LintFinding(rule, violation));
+            }
+        }
+
+        // List.sort is stable, so findings on one element keep the declaration order of their rules.
+        findings.sort(Comparator.comparing(
+            finding -> song.locationOf(finding.mark().element()), ElementLocation.SONG_ORDER));
+
+        return new LintReport(findings);
     }
 
     /**

@@ -23,6 +23,7 @@ package songscribe.ui.edit;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.util.List;
 import javax.swing.SwingUtilities;
 
 import org.jspecify.annotations.Nullable;
@@ -32,6 +33,7 @@ import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
@@ -214,12 +216,11 @@ public final class GraceModeManager {
         var component = grace.component();
 
         var result = InsertionSpacingCalculator.calculateInsertion(
-            line, previewElement, getHostInsertionIndex(),
-            component.requireLayoutResult(), component.getLyricRenderMetrics(),
-            component.getActiveScript()
+            ProjectedEdit.inserting(line, getHostInsertionIndex(), List.of(previewElement)),
+            component.requireLayoutResult(), component.getLyricMeasurement()
         );
 
-        if (!result.fitsWithinLine(line.getSong().getLineWidthSs().value())) {
+        if (!result.measuredLine().fitsWithinLine(line.getSong().getLineWidthSs().value())) {
             return null;
         }
 
@@ -262,7 +263,7 @@ public final class GraceModeManager {
 
         if (!InsertionSpacingCalculator.hasRoomForGraceNote(
                 line, xIndex, lineComponent.requireLayoutResult(),
-                lineComponent.getLyricRenderMetrics(), lineComponent.getActiveScript())) {
+                lineComponent.getLyricMeasurement())) {
             OptionDialogs.showErrorMessage(
                 SwingUtilities.getWindowAncestor(lineComponent),
                 Strings.ALERT_TITLE_GRACE_NOTE_ERROR,

@@ -25,13 +25,11 @@ import java.util.List;
 import songscribe.dom.Direction;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
 import songscribe.engraving.Staff;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.AccidentalGeometry;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.Footprint;
-import songscribe.layout.LayoutEngine.TempoMark;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.StaffExtents;
 
@@ -59,8 +57,7 @@ public class VerticalStackingCalculator {
     public void calculate(
         List<ElementColumn> columns,
         Line line,
-        LayoutResult.Builder builder,
-        TempoMark tempoMark) {
+        LayoutResult.Builder builder) {
 
         var noteAttachedExtents = new StaffExtents(lineWidthSs);
         var structuralExtents = new StaffExtents(lineWidthSs);
@@ -88,7 +85,12 @@ public class VerticalStackingCalculator {
 
         // Must run after every script has been stacked so they all ignore accidentals, and before
         // the remaining structural elements, which do clear them.
-        seedAccidentalsIntoStructural(columns, structuralExtents);
+        seedAccidentals(columns, structuralExtents);
+
+        // Kept on their own too, for the height of the line: structuralExtents also holds each mark
+        // where it stands before the user's offset moves it.
+        var accidentalExtents = new StaffExtents(lineWidthSs);
+        seedAccidentals(columns, accidentalExtents);
 
         // Tiers 3b-d: the rest of the structural decorations (hairpins, dynamics, endings)
         structuralStacker.stackRemaining();
@@ -111,54 +113,31 @@ public class VerticalStackingCalculator {
         // the lyric band is the floor every below-staff annotation stacks under.
         systemExtents.copyTopFrom(structuralExtents);
         systemExtents.ySet(Direction.DOWN, lineFootprint, lyricBandBottomYSs);
-        new SystemStacker(context, systemExtents, fonts, lineWidthSs).stack(tempoMark);
+        new SystemStacker(context, systemExtents, fonts, lineWidthSs).stack();
 
-        // Read before the manual offsets, so a hand-placed annotation does not change the line's
-        // height.
-        var annotationDepthBelowLyricsSs =
-            systemExtents.yGet(Direction.DOWN, lineFootprint) - lyricBandBottomYSs;
+        var decorationLayouts = builder.decorationLayouts();
+        decorationLayouts.applyUserOffsets();
 
-        // Apply manual offsets post-layout (no collision re-run)
-        applyManualOffsets(line.getSong(), builder);
+        var highestYSs = Math.min(
+            noteAttachedExtents.yGet(Direction.UP, lineFootprint), accidentalExtents.yGet(Direction.UP, lineFootprint));
+        var lowestYSs = lyricBandBottomYSs;
 
-        var contentAboveStaffSs = calculateContentAboveStaffSs(
-            systemExtents, lineWidthSs, line, builder);
+        for (var placed : decorationLayouts.placedLayouts()) {
+            highestYSs = Math.min(highestYSs, placed.highestYSs());
+            lowestYSs = Math.max(lowestYSs, placed.lowestYSs());
+        }
+
+        var contentAboveStaffSs = Math.max(0.0, -highestYSs - Staff.STAFF_HALF_SS);
+        var markDepthBelowLyricsSs = lowestYSs - lyricBandBottomYSs;
 
         builder.setContentAboveStaffSs(contentAboveStaffSs);
         builder.setContentBelowStaffSs(contentBelowStaffSs);
-        builder.setAnnotationDepthBelowLyricsSs(annotationDepthBelowLyricsSs);
+        builder.setMarkDepthBelowLyricsSs(markDepthBelowLyricsSs);
     }
 
-    /**
-     * The result is the line's true content reach, unfloored: a floor here would only inflate the
-     * inter-line gap, which the layout manager owns.
-     * <p>
-     * Callers must have applied manual offsets already: the attribution layout read here
-     * <em>already includes</em> the user Y offset, so adding it again would reserve it twice.
-     */
-    private static double calculateContentAboveStaffSs(
-        StaffExtents systemExtents,
-        double lineWidthSs,
-        Line line,
-        LayoutResult.Builder builder) {
-
-        var topExtentSs = systemExtents.yGet(Direction.UP, new Footprint(0, lineWidthSs));
-        var contentAboveStaffSs = Math.max(0.0, -topExtentSs - Staff.STAFF_HALF_SS);
-
-        var attribution = builder.decorationLayouts().attribution();
-
-        if (attribution == null || line.getSong().getAttributionUserYOffsetSs() >= 0) {
-            return contentAboveStaffSs;
-        }
-
-        var aboveFromAttribution = -attribution.ySs() - Staff.STAFF_HALF_SS;
-
-        return Math.max(contentAboveStaffSs, aboveFromAttribution);
-    }
-
-    static void seedAccidentalsIntoStructural(
+    private static void seedAccidentals(
         List<ElementColumn> columns,
-        StaffExtents structuralExtents) {
+        StaffExtents extents) {
 
         for (var column : columns) {
             if (!(column.getElement() instanceof NoteElement note)) {
@@ -176,18 +155,9 @@ public class VerticalStackingCalculator {
             var centerYSs = note.getStaffPosition().toSs();
 
             var accidentalFootprint = new Footprint(accXSs, bounds.widthSs());
-            structuralExtents.ySet(Direction.UP, accidentalFootprint, bounds.topSs() + centerYSs);
-            structuralExtents.ySet(
+            extents.ySet(Direction.UP, accidentalFootprint, bounds.topSs() + centerYSs);
+            extents.ySet(
                 Direction.DOWN, accidentalFootprint, bounds.bottomSs() + centerYSs);
         }
     }
-
-    /**
-     * Offsets are applied after all collision detection; no collision re-run occurs, so the user
-     * owns any resulting overlap.
-     */
-    private void applyManualOffsets(Song song, LayoutResult.Builder builder) {
-        builder.decorationLayouts().applyUserOffsets(song.getAttributionUserYOffsetSs());
-    }
-
 }

@@ -38,7 +38,6 @@ import songscribe.Strings;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -47,10 +46,9 @@ import songscribe.error.RuntimeError;
 import songscribe.hit.HitRegion;
 import songscribe.hit.HitTarget;
 import songscribe.layout.LayoutEngine;
-import songscribe.layout.LayoutEngine.TempoMark;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LyricLayoutBuilder;
-import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.LyricMeasurement;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.message.MessageCenter;
@@ -288,10 +286,8 @@ public class LineComponent extends ScoreComponent
 
     private void performLayout() {
         var staffRightMarginSs = getSong().getLineWidthSs().value();
-        var lyricRenderMetrics = scoreView.getLyricRenderMetrics();
-        var layoutEngine = new LayoutEngine(
-            lyricRenderMetrics, scoreView.getActiveScript(), staffRightMarginSs, scoreView);
-        var result = layoutEngine.layout(line, enteringLyricMark, TempoMark.STACKED);
+        var layoutEngine = new LayoutEngine(scoreView.getLyricMeasurement(), staffRightMarginSs, scoreView);
+        var result = layoutEngine.layout(line, enteringLyricMark);
 
         layoutResult = result;
         layoutDirty = false;
@@ -916,19 +912,8 @@ public class LineComponent extends ScoreComponent
     /**
      * Populated before any line is laid out, so a live line component always has them.
      */
-    public LyricRenderMetrics getLyricRenderMetrics() {
-        return getScoreView().getLyricRenderMetrics();
-    }
-
-    public Script getActiveScript() {
-        return getScoreView().getActiveScript();
-    }
-
-    /**
-     * Null when the view has not been populated with them yet.
-     */
-    @Nullable LyricRenderMetrics findLyricRenderMetrics() {
-        return getScoreView().findLyricRenderMetrics();
+    public LyricMeasurement getLyricMeasurement() {
+        return getScoreView().getLyricMeasurement();
     }
 
     private GraceModeManager getGraceModeManager() {

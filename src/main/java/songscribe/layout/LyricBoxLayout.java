@@ -20,10 +20,8 @@
 
 package songscribe.layout;
 
-import songscribe.dom.Script;
-
 /**
  * Per-element lyric text placement, in staff spaces relative to the line's left edge. X is the
  * left edge of the rendered syllable after centering against its note column.
  */
-public record LyricBoxLayout(double xSs, double widthSs, Script script, String text) {}
+public record LyricBoxLayout(double xSs, double widthSs, String text) {}

@@ -7,6 +7,8 @@ Read `KeyChangeElement` first.
 - `Key`
 - `KeyChangeElement`
 - `KeyChangeSite`
+- `KeyEdit`
+- `ProjectedLine`
 - `KeyChangeStranding`
 - `KeyInheritance`
 - `KeySignatureExtent`

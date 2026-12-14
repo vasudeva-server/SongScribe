@@ -523,10 +523,6 @@ public final class Line implements LyricRun<Line> {
         return elements;
     }
 
-    public List<StaffElement> effectiveElements() {
-        return getElements().subList(0, effectiveElementCount());
-    }
-
     /**
      * A live view over this line's own list, meaningful only until the line's elements next
      * change; holding it across a structural change throws

@@ -21,6 +21,8 @@ Read `LayoutEngine` first.
 - `LyricEditFitCalculator`
 - `KeyEditFitCalculator`
 - `LineKeys`
+- `LyricMeasurement`
+- `MeasuredLine`
 - `CautionaryKeySignature`
 - `StaffExtents`
 - `ShapeProfile`
@@ -37,7 +39,6 @@ Read `LayoutEngine` first.
 - `LineStack`
 - `AnnotationSquiggle`
 - `HitRegionBuilder`
-- `LineLayoutProvider`
 
 ## Rules
 
