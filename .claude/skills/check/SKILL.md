@@ -26,13 +26,29 @@ is judged by how many lines or branches ran.
 Every review also applies the Java style rules in `.claude/rules/java.md`. Once
 the review is done and fixes are applied, stop: the user decides what runs next.
 
-### Refuse to run over unfinished findings
+### Continue an earlier review, or refuse to start over it
 
-Before anything else, check whether `plans/check-findings.md` exists. If it does,
+Before anything else, check whether `$ARGUMENTS` is `continue`, and whether
+`plans/check-findings.md` exists.
+
+**`/check continue`** picks up the review that the file holds. If the file does
+not exist, say so and stop. Otherwise skip Phases 1 and 2: read the file, and
+read `reference/check-findings.md` and `reference/design-flaws.md`. Then go to
+*The steps* in Phase 3, by the file's **Status** line:
+
+- **Open questions** — start at step 3. Take the questions from the file.
+- **Approved** — start at step 7. Every fix in the file is approved, so do not
+  ask for approval again. Look at the working tree and the commits first, because
+  an earlier session may have made some of the fixes.
+
+If the file has no Status line, ask the user which of the two applies.
+
+**Any other arguments, or none**, start a new review. If the file exists,
 **stop**: read no doctrine, resolve no scope, and launch no agent. Tell the user
-that the file holds the findings of an earlier review, and that `/check` runs
-again once they delete or move it. No flag overrides this, `--fix` included.
-Never delete, move or overwrite the file yourself to get past the check.
+that the file holds the findings of an earlier review, that `/check continue`
+picks it up, and that a new review starts once they delete or move the file. No
+flag overrides this. Never delete, move or overwrite the file yourself to get
+past the check.
 
 ### Doctrine (read all three before Phase 2)
 
@@ -59,9 +75,6 @@ token as the scope.
 
 ### Flags
 
-- **`--fix`** — suppress interactive questions and fix every finding, including
-  minor and low-confidence ones. Design findings, changes to an existing
-  contract, and findings the diagnosis refutes are the exceptions; see Phase 3.
 - **`--tests-only`** — review the tests rather than the production code. Run
   Test Conformance and Design over the `*Test.java` files in scope and their
   production counterparts; skip Contract & API and Correctness & Efficiency.
@@ -293,8 +306,7 @@ runs here automatically.
 
 ## Phase 3: Report, Approve, Fix
 
-Start when the final diagnosis is in. Choose the path based on whether `--fix`
-was in `$ARGUMENTS`.
+Start when the final diagnosis is in. Change no code before the approval of step 5.
 
 ### What the marks in the final diagnosis decide
 
@@ -318,7 +330,9 @@ workaround, and say in the summary that the flaw remains.
 
 When the user asks why a design finding is what it is, send the question to the
 diagnosis agent with `SendMessage`, so the answer comes from the reasoning that
-produced the finding. Give the answer to the user yourself.
+produced the finding. Take the agent's ID from the findings file when another session launched
+it. If the agent does not answer, answer from the finding and the code, and say
+so. Give the answer to the user yourself.
 
 **Before checking any Javadocs**, read `guides/conventions/contracts.md`
 and the **Contracts in Javadoc** section of `.claude/rules/java.md` in full —
@@ -342,7 +356,7 @@ clarifying questions, questionable findings, and the approval list alike.
 
 Where a question covers more than one finding, name them all. Where it covers
 none — a genuine ambiguity the review raised no finding about — say that instead
-of inventing a number.
+of inventing a number. The question at each of *The two stops* names no finding.
 
 ### Do not ask when one option has no real downside
 
@@ -354,14 +368,13 @@ for what counts as a con.
 - **It covers how to fix a finding**: the shape of a fix, where extracted code
   goes, which of two corrections to apply.
 - **It never covers whether to act.** The approval cases below, a musical or
-  domain judgment, a questionable finding, and the final approval in Path B are
-  always the user's decision.
+  domain judgment, a questionable finding, the approval of step 5, and the
+  question at each of *The two stops* are always the user's decision.
 
 For each option taken this way, tell the user which one, and the con that ruled
-out each other option. In Path B, put this with the finding in the approval list;
-in Path A, put it in the summary.
+out each other option. Put this with the finding in the approval list.
 
-### Two kinds of finding require explicit approval, in both paths
+### Two approval cases: each is its own decision
 
 1. **Design findings** — per *Approval* in `design-flaws.md`. Present the flaw,
    the corrected design, what the change touches, what it costs to leave alone,
@@ -378,37 +391,30 @@ approval case — unless the promise is a musical or domain judgment (tuplets,
 beaming, ties, melisma placement, key signatures), in which case propose it and
 get it confirmed before writing it.
 
-### Path A: `--fix` mode
+### The two stops
 
-1. **Present the approval cases above** via AskUserQuestion before changing any
-   code. `--fix` means "don't pester me about ordinary fixes"; it does not
-   authorize restructuring the user's architecture or altering what the code
-   promises its callers unattended. If there are none, skip to step 2.
-2. **Fix every remaining finding immediately** — every finding from every axis
-   except those whose refutation you confirmed, which go in the summary with the
-   reason. This includes minor and low-confidence findings, **and findings in
-   code outside the review target** (see *Findings Outside the Review Target* in
-   `check-findings.md`). Do not ask any questions about these. Apply approved design
-   and contract changes here too, along with the test changes they enable.
-3. **Do not paper over a declined finding.** If the user declined the structural
-   fix, apply only the fixes that stand on their own. Where the only available
-   fix would have been a workaround around the declined flaw — another parameter
-   or cache in production code, another mock or test-only accessor in a test —
-   leave it and say so in the summary rather than adding debt. A production bug
-   is the exception: fix it, as *What the marks in the final diagnosis decide*
-   states.
-4. **Compile and test.** After any change under `src/main/` or `src/test/`, run
-   the relevant `./scripts/test.sh <target>` (unit only), which builds both trees
-   itself. Where no test class covers the change, run `./scripts/compile.sh --test`.
-5. **Summarize** what was fixed, leading with the design and contract changes if
-   any were approved, then grouped by axis. Write the summary in plain language
-   per `check-findings.md` — for each fix, say what the code or test did before, what
-   it does now, and what that means in practice.
+This phase stops twice: after it writes the findings, and after the user approves the
+fixes. At each stop, end the work of that step, tell the user what
+`plans/check-findings.md` now holds, and ask with AskUserQuestion where to
+continue. Offer two options: **in this session**, and **in a new session**. Do
+nothing from the next step until the user answers.
 
-### Path B: Interactive mode (default)
+- **In this session** — go to the next step.
+- **In a new session** — tell the user to type `/check continue` in a new session
+  in this working directory, give that command in a fenced `text` block, and end
+  the turn. Never start the session yourself.
+
+A new session has only the findings file and the code, because the evidence file
+is in this session's scratchpad. So before each stop, make sure that the file
+holds everything the next step needs, and that its Status line is correct.
+
+### The steps
 
 1. **Write findings** to `plans/check-findings.md`,
-   in a single organized document, in this order:
+   in a single organized document. Open it with three lines:
+   **Status**, which is `Open questions`; **Scope**, which is the `/check`
+   arguments and the resolved commit or range where there is one; and **Diagnosis
+   agent**, which is the agent's ID. Then write the findings in this order:
 
    - any concrete **production bug**, first;
    - **design findings**, each followed by the symptoms and tests it explains,
@@ -420,7 +426,12 @@ get it confirmed before writing it.
    - the remaining findings, grouped by axis — Correctness & Efficiency, then
      Test Conformance. Within Test Conformance, put first the tests that pass
      while the code could be broken, then the tests asserting nothing the
-     contract promises, then the contract cases with no test.
+     contract promises, then the contract cases with no test;
+   - **questionable findings** — each finding you believe is wrong or not worth
+     addressing, including every refutation you confirmed, with the reason;
+   - **open questions** — each clarifying question of step 3, with the number of
+     its finding, the background, the possible answers, and what each answer
+     would cause you to do. Omit this part when there are none.
 
    Where a symptom's only standalone fix would be a workaround around a design
    flaw you reported, say so where you list it. The reader needs to know which
@@ -435,11 +446,15 @@ get it confirmed before writing it.
    plainly, you do not understand it well enough to report it — either dig in
    until you can, or drop it.
 
-   Once the file is written, tell the user it's ready at `plans/check-findings.md`
-   and move straight into clarifying questions below — do not also paste the
-   findings into chat.
+   Do not also paste the findings into chat.
 
-2. **Clarifying questions.** If any finding needs clarification — ambiguous code
+2. **First stop.** Tell the user that the findings are ready at
+   `plans/check-findings.md`, and how many questions are open. Then ask whether to
+   settle the open questions and the approval in this session or in a new one, per
+   *The two stops*. Stop here even when no question is open, because the approval
+   of step 5 still is.
+
+3. **Clarifying questions.** If any finding needs clarification — ambiguous code
    intent, unclear whether something is intentional, a promise that turns on a
    musical judgment you should not make alone — ask via AskUserQuestion. Give the
    background in the question text itself: what the code or test does, what
@@ -453,7 +468,7 @@ get it confirmed before writing it.
    these two places should own X" is the shape this fails in most often: answer
    "does X belong in either, in this form?" first.
 
-3. **Questionable findings.** For any finding you believe is a false positive or
+4. **Questionable findings.** For any finding you believe is a false positive or
    not worth addressing, including every refutation you confirmed, present it
    via AskUserQuestion and ask whether the user wants it fixed anyway, saying plainly why you think it is not worth acting
    on. Do not silently skip findings. **"It's outside the review target" is not
@@ -462,7 +477,7 @@ get it confirmed before writing it.
    changing production code"**; see `design-flaws.md`. This step is for findings
    you believe are **wrong**, not for real defects you'd rather not touch.
 
-4. **Approval.** Once all questions are resolved, use AskUserQuestion to present
+5. **Approval.** Once all questions are resolved, use AskUserQuestion to present
    the final list of issues to fix and ask for approval to proceed (or for
    further discussion). Describe each item in one plain sentence naming the
    actual change, not a category label. Findings in code outside the review
@@ -475,12 +490,32 @@ get it confirmed before writing it.
    change touches, and which tests it removes in the question, so the choice can
    be made without reopening the files.
 
-5. **Fix.** After approval, fix the approved issues, following the guides read at
+6. **Record the approval, then the second stop.** If the user approved nothing,
+   say so and end here. Otherwise rewrite `plans/check-findings.md` so that it
+   holds the approved fixes as instructions, per `~/.claude/guides/documents.md`:
+
+   - Set the Status line to `Approved`. Keep the other two opening lines and the
+     finding numbers. State each fix so that a reader
+     who did not see the discussion can make it: the place, what is wrong, the
+     change the user agreed to, and the tests to add, change or delete. Fold each
+     answer the user gave into the fix it affects.
+   - Remove the open questions and every finding the user declined. Where a
+     declined design finding leaves a fix undone, or leaves a production bug with
+     only a workaround, state that as a constraint on the fix.
+
+   Then ask whether to make the fixes in this session or in a new one, per *The
+   two stops*.
+
+7. **Fix.** Fix the approved issues, following the guides named at
    the start of this phase for any contract or test work. If a design fix was
    declined, apply only the fixes that stand on their own and say which ones you
-   left undone because their only fix would have been a workaround. A production
-   bug is the exception, as in Path A step 3. After any change under `src/main/`
+   left undone because their only fix would have been a workaround — another
+   parameter or cache in production code, another mock or test-only accessor in a
+   test. A production bug is the exception: fix it, as *What the marks in the
+   final diagnosis decide* states. After any change under `src/main/`
    or `src/test/`, run the relevant `./scripts/test.sh <target>` (unit only),
    which builds both trees itself.
    Where no test class covers the change, run `./scripts/compile.sh --test`.
-   Briefly summarize what changed, in the same plain language.
+   Then summarize what changed, design and contract changes first. For each fix,
+   say what the code or test did before, what it does now, and what that means in
+   practice, in the plain language that `check-findings.md` asks for.

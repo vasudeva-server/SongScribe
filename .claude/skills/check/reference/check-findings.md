@@ -131,9 +131,8 @@ plainly whether any test in scope would have caught it, since that is itself a
 coverage finding.
 
 Every such finding must reach the user as an explicit, actionable proposal: what
-is wrong, and what the concrete change would be. In Path B, offer it for
-approval alongside the in-target findings. In Path A (`--fix`), fix it with
-everything else.
+is wrong, and what the concrete change would be. Offer it for
+approval alongside the in-target findings.
 
 Two things this does **not** license:
 
@@ -143,4 +142,4 @@ Two things this does **not** license:
   to the production design that makes it struggle — is *not* widening. That is
   the review working as intended; see
   `.claude/skills/check/reference/design-flaws.md`.
-- **Editing unasked in Path B.** Report and offer; change nothing until approved.
+- **Editing unasked.** Report and offer; change nothing until approved.
