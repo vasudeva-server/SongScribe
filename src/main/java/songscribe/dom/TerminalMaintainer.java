@@ -29,10 +29,9 @@ import songscribe.error.RuntimeError;
  *
  * <p>The terminal policy: a {@code FINAL_DOUBLE_BARLINE} exists only in the terminal position,
  * and the auto-maintained terminal may not be removed, only replaced by another valid terminal
- * type (the exemption {@link #replaceTerminal} relies on). The policy is not enforced while the
- * song does not enforce edit invariants, while this class is maintaining the invariant, or during
- * a replay, because a load, a suspension and a replay pass through states that violate the
- * invariant on the way to one that holds.
+ * type (the exemption {@link #replaceTerminal} relies on). The policy is not enforced while this
+ * class is maintaining the invariant, nor in a load, a suspension or a replay, because those pass
+ * through states that violate the invariant on the way to one that holds.
  */
 final class TerminalMaintainer {
 
@@ -99,9 +98,8 @@ final class TerminalMaintainer {
     }
 
     /**
-     * Must be called during a load. A no-op
-     * when the last line already ends with a valid terminal, so a span ending on that barline
-     * keeps its exact element reference.
+     * Must be called during a load. A last line that already ends with a valid terminal keeps that
+     * element, so a span that ends on it stays whole.
      */
     void installAfterParsing() {
         var lines = song.getLines();

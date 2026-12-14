@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The unsaved-changes mark in the window title and the state of Revert to Saved through a save, an
  * Undo past it, a Redo back to it and a revert. Which positions in the undo history are clean is
- * unit-tested in {@code UndoControllerTest}.
+ * unit-tested in {@code UndoHistoryTest}.
  */
 class SavedPositionTest extends E2ETest {
 

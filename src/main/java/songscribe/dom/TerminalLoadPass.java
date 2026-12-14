@@ -56,7 +56,7 @@ final class TerminalLoadPass {
             }
         }
 
-        song.installTerminalAfterParsing();
+        song.terminal().installAfterParsing();
     }
 
     private static boolean isSongLastElement(Line line, int index) {

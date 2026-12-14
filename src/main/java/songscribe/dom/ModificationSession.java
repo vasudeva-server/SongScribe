@@ -41,60 +41,30 @@ import songscribe.message.mutation.Mutation;
  * nothing for undo and posts nothing, and every reported change goes into the one report of the
  * load.
  * </ul>
- *
- * <p>What exists in one policy only is not declared here. {@link Song#newInLoad} answers the
- * {@link LoadSession}, which holds the report of the load, and a {@link DeliveredEdit}, which
- * undoes and redoes itself, comes only from an {@link EditSession}.
  */
 sealed abstract class ModificationSession permits EditSession, LoadSession {
 
     abstract boolean isModifying();
 
-    abstract boolean isMutationTrackingSuspended();
-
     abstract boolean isReplaying();
 
-    /**
-     * While {@code true}, every change leaves the song in a state an edited song may hold. While
-     * {@code false}, during a load or a suspension, the song may pass through states that an
-     * edited song may not hold, and nothing repairs them as they arise.
-     */
-    abstract boolean enforcesEditInvariants();
+    abstract boolean recordsChanges();
 
     abstract boolean repairsItself();
 
-    /**
-     * The caller asserts that this run owes no undo entry of its own: it is not a user edit, or
-     * its entry is recorded elsewhere or must not exist. An edit that owes its own entry goes
-     * through {@link #withModification(Runnable)}.
-     */
     abstract void withoutMutationTracking(Runnable body);
 
     abstract void withModification(Runnable body);
 
     abstract void withModification(String label, Runnable body);
 
-    /**
-     * No modification bracket is open.
-     *
-     * @param label the name of the undo step, or {@code null} when the caller gives none
-     */
     abstract EditOutcome edit(@Nullable String label, Runnable body);
 
-    /**
-     * No modification bracket is open.
-     *
-     * @param label the name of the undo step, or {@code null} when the caller gives none
-     */
     abstract <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body);
 
     abstract void whenAccepted(Runnable followUp);
 
     abstract void applyChange(Mutation mutation, Runnable mutator);
 
-    /**
-     * @param change names lines of this session's song that the same edit or load does not
-     *               remove
-     */
     abstract void report(RecordedChange change);
 }

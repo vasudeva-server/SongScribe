@@ -180,9 +180,9 @@ already exists.
 
 NOTE (corrected 2026-07-21): This entry previously claimed the replay engine did
 not exist and was blocked on issue #14. That is no longer true —
-`songscribe.undo.UndoController` and `songscribe.dom.MutationReplayer` both
+`songscribe.undo.UndoHistory` and `songscribe.dom.MutationReplayer` both
 ship, and `MutationReplayer.applyMetadataField` handles the coarse
-`MetadataChange(ATTRIBUTION, …)` record swap correctly. Only the line
+`MetadataChange(SONG_METADATA, …)` record swap correctly. Only the line
 insert/delete question above remains open.
 
 ## MusicXML attribution export via `AttributionFormatter`

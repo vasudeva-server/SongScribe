@@ -39,7 +39,7 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.LintCalloutWasDismissedNotification;
 import songscribe.message.notification.LintMarkSelectionDidChangeNotification;
 import songscribe.message.notification.LintMarkWasHoveredNotification;
-import songscribe.message.notification.LintingNotification;
+import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.ZoomDidChangeNotification;
 import songscribe.ui.component.ScoreView;
 
@@ -103,7 +103,7 @@ public final class LintCalloutController {
      * hover tooltip only when the pointer moves.
      */
     @Handler
-    public void linting(LintingNotification message) {
+    public void lintInputsDidChange(LintInputsDidChangeNotification message) {
         hideAll();
     }
 

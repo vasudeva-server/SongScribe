@@ -135,8 +135,6 @@ test should exist at all.
 - Put a process singleton into the state a class needs through the operation the application uses
   for it, never through a method that exists for tests; do not add `deinitialize` or `resetForTest`
   to a singleton.
-- Post `DocumentDidLoadNotification` for a song a class builds, so the undo history returns to its
-  baseline.
 
 ## Base classes
 

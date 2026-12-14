@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
-import songscribe.dom.BatchReplay.ReportRecorder;
+import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.TieRemoval;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -82,7 +82,7 @@ class ModificationSessionTest extends UnitTest {
      * would remove.
      */
     @Test
-    void testAnUndoRunsNoRuleAndDeliversNoReport() {
+    void testAnUndoRunsNoRule() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
@@ -96,19 +96,40 @@ class ModificationSessionTest extends UnitTest {
 
             assertThat(anchor.isTiedToNext()).as("the fixture reaches the case only if the edit keeps the tie").isTrue();
 
-            ReportRecorder.whileRecording(reports -> {
-                recorder.edits().getFirst().undo();
+            recorder.edits().getFirst().undo();
 
-                assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
-                assertThat(anchor.isTiedToNext())
-                    .as("the undo leaves a tie across two pitches, and nothing removes it")
-                    .isTrue();
-
-                assertThat(reports.allReports()).singleElement().matches(ChangeReport::isEmpty);
-            });
+            assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
+            assertThat(anchor.isTiedToNext())
+                .as("the undo leaves a tie across two pitches, and nothing removes it")
+                .isTrue();
         } finally {
             recorder.dispose();
         }
+    }
+
+    @Test
+    void testAnUndoDeliversTheInverseOfAChangeToANote() {
+        var song = compactSong(Key.NO_ACCIDENTALS, TIED + " " + OTHER);
+        var line = song.getLine(FIRST_LINE);
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> move(line, ANCHOR, OTHER));
+            recorder.edits().getFirst().undo();
+
+            assertThat(recorder.batches().getLast()).singleElement().isInstanceOfSatisfying(
+                ElementModification.class,
+                change -> {
+                    assertThat(staffPositionOf(change.beforeElement())).as("before the undo").isEqualTo(OTHER);
+                    assertThat(staffPositionOf(change.afterElement())).as("after the undo").isEqualTo(TIED);
+                });
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    private static int staffPositionOf(StaffElement note) {
+        return ((NoteElement) note).getStaffPosition().value();
     }
 
     /**
@@ -116,7 +137,7 @@ class ModificationSessionTest extends UnitTest {
      * a tie that the rule would remove.
      */
     @Test
-    void testARedoRunsNoRuleAndDeliversNoReport() {
+    void testARedoRunsNoRule() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
@@ -129,15 +150,12 @@ class ModificationSessionTest extends UnitTest {
             var edit = recorder.edits().getFirst();
             edit.undo();
 
-            ReportRecorder.whileRecording(reports -> {
-                edit.redo();
+            edit.redo();
 
-                assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
-                assertThat(anchor.isTiedToNext())
-                    .as("the redo leaves a tie across two pitches, and nothing removes it")
-                    .isTrue();
-                assertThat(reports.allReports()).singleElement().matches(ChangeReport::isEmpty);
-            });
+            assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
+            assertThat(anchor.isTiedToNext())
+                .as("the redo leaves a tie across two pitches, and nothing removes it")
+                .isTrue();
         } finally {
             recorder.dispose();
         }

@@ -32,7 +32,8 @@ import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementFactory;
-import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.EditWasReplayedNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.ui.action.MockEnvHelper;
 import songscribe.undo.SongUndo;
 
@@ -49,13 +50,13 @@ class ReportPanelStatusTest extends UnitTest {
     @Test
     void testAnUndoAfterChangesReturnsTheStatusToEmpty() {
         // Made before the panel, which would also hear the edits that they are made from.
-        var edit = edit(cleanSong(), ONE_CHANGE);
-        // An undo carries an empty report.
-        var undo = edit(cleanSong(), ChangeReport.EMPTY);
+        var edit = editWithOneChange(cleanSong());
 
         var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
-        panel.songDidChange(edit);
-        panel.songDidChange(undo);
+        panel.songWasEdited(edit);
+        assertThat(panel.status().get()).as("the status after the edit").isNotEqualTo(ReportStatus.EMPTY);
+
+        panel.editWasReplayed(new EditWasReplayedNotification(edit.getSong(), edit.getMutations()));
 
         assertThat(panel.status().get()).isEqualTo(ReportStatus.EMPTY);
     }
@@ -69,14 +70,14 @@ class ReportPanelStatusTest extends UnitTest {
     }
 
     /**
-     * The notification carries a real edit, because only a song delivers one, and {@code report} in
-     * place of that edit's own.
+     * The notification carries a real edit, because only a song delivers one, and {@link #ONE_CHANGE}
+     * in place of that edit's own report.
      */
-    private static SongDidChangeNotification edit(Song song, ChangeReport report) {
+    private static SongWasEditedNotification editWithOneChange(Song song) {
         try (var undo = new SongUndo()) {
             song.withModification(() -> song.setRowHeightAdjustmentSs(1));
 
-            return new SongDidChangeNotification(undo.changes().getFirst().getEdit(), song, report, null);
+            return new SongWasEditedNotification(song, undo.edits().getFirst().getEdit(), ONE_CHANGE, null);
         }
     }
 }

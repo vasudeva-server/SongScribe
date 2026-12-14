@@ -72,14 +72,14 @@ public final class KeyInheritance {
 
     void maintainInvariant(Mutation mutation) {
         switch (mutation) {
-            case LineInsertion _ -> repairLineZeroKey();
+            case LineInsertion _ -> settleFirstLine();
             case LineDeletion deletion -> {
                 // A line out of the song inherits from nothing, so it must not go on answering
                 // with what it inherited while it was in one. Dropping the entry also bounds the
                 // line's lifetime: LineDeletion holds the line for undo, and without this the map
                 // would keep it reachable for the song's whole life after that record is gone.
                 inheritedKeys.remove(deletion.deletedLine());
-                repairLineZeroKey();
+                settleFirstLine();
             }
             default -> {
                 // Only a change to which lines exist can leave line 0 without a key of its own.
@@ -202,26 +202,25 @@ public final class KeyInheritance {
     }
 
     /**
-     * Recorded as a {@link LineKeyChange} in the same batch, so undo puts the line back to
-     * inheriting. Skipped during a load, which does not enforce edit invariants: a file reader
-     * adds its lines one at a time, and a key guessed here would stand, because
-     * {@link #rebuildAfterParsing()} leaves a line that already has one alone.
+     * A file reader adds its lines one at a time, so a key guessed for the first line during a load
+     * would stand: {@link #rebuildAfterParsing()} leaves a line that has a key alone.
      */
-    private void repairLineZeroKey() {
+    private void settleFirstLine() {
         var lines = song.getLines();
 
-        if (lines.isEmpty() || !song.enforcesEditInvariants()) {
+        if (lines.isEmpty()) {
             return;
         }
 
         var firstLine = lines.getFirst();
 
-        if (firstLine.getKey() != null) {
-            inheritedKeys.remove(firstLine);
+        // No mutation records this entry, so a replay drops it too.
+        var inherited = inheritedKeys.remove(firstLine);
+
+        if (firstLine.getKey() != null || !song.repairsItself()) {
             return;
         }
 
-        var inherited = inheritedKeys.get(firstLine);
         Key materialized;
 
         if (inherited != null) {
@@ -233,8 +232,6 @@ public final class KeyInheritance {
             materialized = Key.DEFAULT;
         }
 
-        // Cleared first so setKey's no-op normalization cannot collapse the repair back to null.
-        inheritedKeys.remove(firstLine);
         firstLine.setKey(materialized);
     }
 
@@ -400,11 +397,15 @@ public final class KeyInheritance {
      */
     void settleAfterParsing() throws StrandedKeyChangeException {
         rebuildAfterParsing();
-        collapseLineKeysMatchingInheritance();
+        clearRedundantKeys();
         rejectStrandedKeyChanges();
     }
 
-    private void collapseLineKeysMatchingInheritance() {
+    /**
+     * Afterwards no line holds a key of its own equal to the key it inherits, and every line runs in
+     * the key it ran in before.
+     */
+    void clearRedundantKeys() {
         song.getLines().forEach(Line::normalizeKey);
     }
 }

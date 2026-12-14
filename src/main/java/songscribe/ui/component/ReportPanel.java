@@ -63,9 +63,10 @@ import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
+import songscribe.message.notification.EditWasReplayedNotification;
 import songscribe.message.notification.LintCalloutWasDismissedNotification;
 import songscribe.message.notification.LintMarkSelectionDidChangeNotification;
-import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.report.ReportRow;
 import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
@@ -181,8 +182,14 @@ public final class ReportPanel extends JPanel {
     }
 
     @Handler
-    public void songDidChange(SongDidChangeNotification message) {
+    public void songWasEdited(SongWasEditedNotification message) {
         changeReport = message.getReport();
+        showRows();
+    }
+
+    @Handler
+    public void editWasReplayed(EditWasReplayedNotification message) {
+        changeReport = ChangeReport.EMPTY;
         showRows();
     }
 

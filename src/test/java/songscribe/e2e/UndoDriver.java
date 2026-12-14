@@ -27,7 +27,7 @@ import org.assertj.swing.edt.GuiActionRunner;
 import songscribe.Strings;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
-import songscribe.undo.UndoController;
+import songscribe.undo.UndoHistory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,16 +56,20 @@ final class UndoDriver {
         score.layOutEveryLine();
     }
 
+    private static UndoHistory history() {
+        return MainFrame.getInstance().getScoreView().getUndoHistory();
+    }
+
     static boolean canUndo() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(UndoController::canUndo));
+        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> history().canUndo()));
     }
 
     static boolean isModified() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(UndoController::isModified));
+        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> history().isModified()));
     }
 
     static String undoLabel() {
-        return Objects.requireNonNull(GuiActionRunner.execute(UndoController::undoLabel));
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> history().undoLabel()));
     }
 
     /** The undo label of a step that records the operation {@code opKey} names. */

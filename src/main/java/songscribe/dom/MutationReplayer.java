@@ -101,10 +101,10 @@ final class MutationReplayer {
             case ElementReplacement(var line, var index, var oldElement, var _) ->
                 line.setElementStructurally(index, oldElement);
             case ElementModification modification ->
-                restoreElementState(modification, modification.beforeElement());
+                restoreElementState(modification.inverse());
             case LineInsertion(var lineIndex, var _) -> song.removeLine(lineIndex);
             case LineDeletion(var lineIndex, var deletedLine) -> song.addLine(lineIndex, deletedLine);
-            case LineKeyChange(var line, var oldKey, var _) -> line.setKey(oldKey);
+            case LineKeyChange(var line, var oldKey, var _) -> line.writeKey(oldKey);
             case LineLayoutChange(var line, var field, var oldValue, var _) ->
                 applyLineLayoutField(line, field, oldValue);
             case SpanAddition(var line, var span) -> span.removeFrom();
@@ -125,10 +125,10 @@ final class MutationReplayer {
             case ElementReplacement(var line, var index, var _, var newElement) ->
                 line.setElementStructurally(index, newElement);
             case ElementModification modification ->
-                restoreElementState(modification, modification.afterElement());
+                restoreElementState(modification);
             case LineInsertion(var lineIndex, var line) -> song.addLine(lineIndex, line);
             case LineDeletion(var lineIndex, var _) -> song.removeLine(lineIndex);
-            case LineKeyChange(var line, var _, var newKey) -> line.setKey(newKey);
+            case LineKeyChange(var line, var _, var newKey) -> line.writeKey(newKey);
             case LineLayoutChange(var line, var field, var _, var newValue) ->
                 applyLineLayoutField(line, field, newValue);
             case SpanAddition(var line, var span) -> span.addTo();
@@ -145,13 +145,10 @@ final class MutationReplayer {
     /**
      * The element keeps its identity, so the records of the batch that name it stay valid, and so
      * does the selection.
-     *
-     * @param state the modification's {@link ElementModification#beforeElement()} on undo, or its
-     *     {@link ElementModification#afterElement()} on redo
      */
-    private static void restoreElementState(ElementModification modification, StaffElement state) {
+    private static void restoreElementState(ElementModification modification) {
         var line = modification.line();
-        line.applyChange(modification, () -> line.getElement(modification.index()).copyStateFrom(state));
+        line.applyChange(modification, () -> line.getElement(modification.index()).copyStateFrom(modification.afterElement()));
     }
 
     private static void applyLineLayoutField(Line line, LineLayoutField field, @Nullable Object value) {
@@ -164,7 +161,7 @@ final class MutationReplayer {
 
     private static void applyMetadataField(Song song, MetadataField field, @Nullable Object value) {
         switch (field) {
-            case ATTRIBUTION -> song.setMetadata(cast(value, SongMetadata.class));
+            case SONG_METADATA -> song.setMetadata(cast(value, SongMetadata.class));
             case TEMPO -> song.setTempo(cast(value, Tempo.class));
             case FOOTNOTES -> song.setFootnotes(cast(value, String.class));
         }

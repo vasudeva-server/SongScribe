@@ -52,7 +52,7 @@ import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DurationWasSelectedNotification;
 import songscribe.message.notification.GraceModeStateDidChangeNotification;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
-import songscribe.message.notification.LintingNotification;
+import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
@@ -71,7 +71,6 @@ import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionActionApplier;
-import songscribe.undo.UndoController;
 import songscribe.util.GraphicUtils;
 import songscribe.util.UIUtils;
 
@@ -526,7 +525,7 @@ public class UIAction extends AbstractAction implements Disposable {
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        UndoController.withPendingOpName(getUndoOpName(), () -> performAction(e));
+        getScoreView().getUndoHistory().withPendingOpName(getUndoOpName(), () -> performAction(e));
     }
 
     /**
@@ -792,7 +791,7 @@ public class UIAction extends AbstractAction implements Disposable {
     }
 
     @Handler(priority = Message.MEDIUM_PRIORITY)
-    public void linting(LintingNotification message) {
+    public void lintInputsDidChange(LintInputsDidChangeNotification message) {
         updateEnabledState();
     }
 

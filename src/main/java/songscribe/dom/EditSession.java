@@ -30,12 +30,12 @@ import org.jspecify.annotations.Nullable;
 import songscribe.message.MessageCenter;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.EditWasRefusedNotification;
-import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.EditWasReplayedNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 
 /**
  * The recording policy of a song open for editing: bracket, suspension and replay modes, each
- * depth-counted so nesting is safe. A replay judges nothing, so an undo or a redo always delivers
- * an empty report.
+ * depth-counted so nesting is safe.
  *
  * <p>Suspension and replay are not interchangeable: suspension records nothing, so it leaves no
  * undo entry and no report, while a replay still records, and only stops the companion side-work
@@ -94,23 +94,18 @@ final class EditSession extends ModificationSession {
     }
 
     @Override
-    boolean isMutationTrackingSuspended() {
-        return suspension.isOn();
-    }
-
-    @Override
     boolean isReplaying() {
         return replayMode.isOn();
     }
 
     @Override
-    boolean enforcesEditInvariants() {
-        return !isMutationTrackingSuspended();
+    boolean recordsChanges() {
+        return !suspension.isOn();
     }
 
     @Override
     boolean repairsItself() {
-        return enforcesEditInvariants() && !isReplaying();
+        return recordsChanges() && !isReplaying();
     }
 
     @Override
@@ -221,11 +216,16 @@ final class EditSession extends ModificationSession {
             return;
         }
 
-        // Wrap-and-transfer ownership: the DeliveredEdit constructor stores the list
-        // directly, and the open edit holding the only other reference has been dropped, so
-        // wrapping once here spares the delivered edit a defensive copy.
-        var delivered = new DeliveredEdit(this, Collections.unmodifiableList(edit.batch));
-        MessageCenter.post(new SongDidChangeNotification(delivered, song, edit.report.build(), edit.label));
+        // No copy: the open edit, which holds the only other reference to the batch, is dropped.
+        var mutations = Collections.unmodifiableList(edit.batch);
+
+        if (isReplaying()) {
+            MessageCenter.post(new EditWasReplayedNotification(song, mutations));
+            return;
+        }
+
+        var delivered = new DeliveredEdit(this, mutations);
+        MessageCenter.post(new SongWasEditedNotification(song, delivered, edit.report.build(), edit.label));
     }
 
     private boolean owesRules() {
@@ -304,8 +304,8 @@ final class EditSession extends ModificationSession {
     @Override
     void applyChange(Mutation mutation, Runnable mutator) {
         // Suspended tracking: the state change applies but nothing is recorded, so no
-        // SongDidChangeNotification fires. Suspension also lifts the bracket requirement below.
-        if (isMutationTrackingSuspended()) {
+        // notification is posted. Suspension also lifts the bracket requirement below.
+        if (!recordsChanges()) {
             mutator.run();
             return;
         }
@@ -317,7 +317,7 @@ final class EditSession extends ModificationSession {
 
     @Override
     void report(RecordedChange change) {
-        if (isMutationTrackingSuspended()) {
+        if (!recordsChanges()) {
             return;
         }
 

@@ -29,6 +29,7 @@ import net.engio.mbassy.listener.Handler;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 
 /**
  * Records what a test's edits deliver on the class's bus, for a test that undoes or
@@ -40,16 +41,22 @@ final class BatchReplay {
     }
 
     /**
-     * Takes the edit of each modification bracket that closes on the class's bus. The caller
-     * disposes it.
+     * Takes each edit, and the batch of each edit, undo and redo, that the class's bus delivers. The
+     * caller disposes it.
      */
     static final class BatchRecorder {
         private final List<DeliveredEdit> edits = new ArrayList<>();
+        private final List<List<Mutation>> batches = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
 
         @Handler
-        void songDidChange(SongDidChangeNotification notification) {
+        void songWasEdited(SongWasEditedNotification notification) {
             edits.add(notification.getEdit());
+        }
+
+        @Handler
+        void songDidChange(SongDidChangeNotification notification) {
+            batches.add(notification.getMutations());
         }
 
         /** The edits delivered since this recorder was made, in delivery order. */
@@ -57,9 +64,9 @@ final class BatchReplay {
             return edits;
         }
 
-        /** The batches delivered since this recorder was made, in delivery order. */
+        /** The batches delivered since this recorder was made, replays included, in delivery order. */
         List<List<Mutation>> batches() {
-            return edits.stream().map(DeliveredEdit::mutations).toList();
+            return batches;
         }
 
         void dispose() {
@@ -68,15 +75,15 @@ final class BatchReplay {
     }
 
     /**
-     * Takes the change report of each notification that an edit delivers on the class's bus, in
-     * delivery order, empty reports included. The caller disposes it.
+     * Takes the change report of each edit that the class's bus delivers, in delivery order. The
+     * caller disposes it.
      */
     static final class ReportRecorder {
         private final List<ChangeReport> allReports = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
 
         @Handler
-        void songDidChange(SongDidChangeNotification notification) {
+        void songWasEdited(SongWasEditedNotification notification) {
             allReports.add(notification.getReport());
         }
 

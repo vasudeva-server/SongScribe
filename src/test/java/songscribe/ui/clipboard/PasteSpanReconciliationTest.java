@@ -54,7 +54,7 @@ import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletValidator;
 import songscribe.message.MessageSubscription;
-import songscribe.message.notification.SongDidChangeNotification;
+import songscribe.message.notification.SongWasEditedNotification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -539,7 +539,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         private final MessageSubscription subscription = new MessageSubscription(this);
 
         @Handler
-        void songDidChange(SongDidChangeNotification notification) {
+        void songWasEdited(SongWasEditedNotification notification) {
             entries.addAll(notification.getReport().changes());
         }
 

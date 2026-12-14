@@ -81,7 +81,7 @@ import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
 import songscribe.message.notification.DocumentDidLoadNotification;
-import songscribe.message.notification.LintingNotification;
+import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.ZoomDidChangeNotification;
 import songscribe.midi.PlaybackNoteDuration;
@@ -111,6 +111,7 @@ import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.renderer.RenderContext;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionCoordinator;
+import songscribe.undo.UndoHistory;
 import songscribe.util.FileUtils;
 import songscribe.util.GraphicsState;
 import songscribe.util.StringUtils;
@@ -196,6 +197,8 @@ public final class ScoreView
     private Script activeScript = OPENING_SCRIPT;
 
     private Linter linter = new Linter(song, activeScript);
+
+    private UndoHistory undoHistory = new UndoHistory(ChangeReport.EMPTY);
 
     private final JScrollPane scrollPane;
 
@@ -735,6 +738,10 @@ public final class ScoreView
         return linter.getReport(activeScript);
     }
 
+    public UndoHistory getUndoHistory() {
+        return undoHistory;
+    }
+
     /**
      * Which script is shown is a property of the session, not of the document: selecting one does
      * not mark the song modified, and it adds no undo step.
@@ -778,6 +785,8 @@ public final class ScoreView
         this.song = song;
         activeScript = OPENING_SCRIPT;
         linter = new Linter(song, activeScript);
+        undoHistory.dispose();
+        undoHistory = new UndoHistory(report);
 
         // Before anything below lays the score out; a layout in the previous song's fonts would
         // misplace the attribution and the tempo mark until the next edit.
@@ -983,7 +992,7 @@ public final class ScoreView
     }
 
     @Handler
-    public void linting(LintingNotification message) {
+    public void lintInputsDidChange(LintInputsDidChangeNotification message) {
         repaint();
     }
 

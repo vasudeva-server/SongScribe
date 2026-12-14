@@ -26,15 +26,13 @@ import songscribe.message.Message;
 /**
  * The notification that a song's lint inputs changed.
  *
- * <p>Every subscriber reads the current report, whatever its priority.
- *
  * <p>EDT only, as the song is.
  */
-public abstract class LintingNotification extends Message {
+public abstract class LintInputsDidChangeNotification extends Message {
 
     private final Song song;
 
-    protected LintingNotification(Song song) {
+    protected LintInputsDidChangeNotification(Song song) {
         this.song = song;
     }
 

@@ -23,7 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.ui.component.MainFrame;
-import songscribe.undo.UndoController;
 import songscribe.util.UIUtils;
 
 public final class UndoAction extends UndoRedoAction {
@@ -33,21 +32,21 @@ public final class UndoAction extends UndoRedoAction {
     }
 
     private UndoAction(MainFrame mainFrame) {
-        super(mainFrame, UndoController.undoLabel(), "edit-undo", UIUtils.MENU_SHORTCUT_MASK);
+        super(mainFrame, mainFrame.getScoreView().getUndoHistory().undoLabel(), "edit-undo", UIUtils.MENU_SHORTCUT_MASK);
     }
 
     @Override
     protected void performAction(ActionEvent e) {
-        UndoController.undo();
+        getScoreView().getUndoHistory().undo();
     }
 
     @Override
     String currentLabel() {
-        return UndoController.undoLabel();
+        return getScoreView().getUndoHistory().undoLabel();
     }
 
     @Override
     boolean stackHasStep() {
-        return UndoController.canUndo();
+        return getScoreView().getUndoHistory().canUndo();
     }
 }

@@ -23,7 +23,7 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /**
- * Posted by {@code UndoController} whenever the undo/redo stacks change.
+ * Posted whenever the steps that undo and redo can reach change.
  */
 public class UndoStateDidChangeNotification extends Message {
 }

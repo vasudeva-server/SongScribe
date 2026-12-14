@@ -52,8 +52,7 @@ public final class Song {
     private static final double MIN_DEFAULT_REST_LENGTH_SS = 1.0;
 
     /**
-     * The width a MusicXML document gets when it states none that is positive, so a Song is never
-     * born with a zero-width staff.
+     * In staff spaces, the stand-in for a line width that is not positive.
      */
     public static final double FALLBACK_LINE_WIDTH_SS = 90.0;
 
@@ -351,9 +350,6 @@ public final class Song {
         return lineIndex == null ? null : lines.get(lineIndex).getElement(0);
     }
 
-    /**
-     * The record must already be normalized; this method does not re-normalize.
-     */
     public void setMetadata(SongMetadata newMetadata) {
         if (metadata.equals(newMetadata)) {
             return;
@@ -361,7 +357,7 @@ public final class Song {
 
         var oldMetadata = metadata;
         withModification(() -> applyChange(
-            new MetadataChange(MetadataField.ATTRIBUTION, oldMetadata, newMetadata),
+            new MetadataChange(MetadataField.SONG_METADATA, oldMetadata, newMetadata),
             () -> metadata = newMetadata
         ));
     }
@@ -462,7 +458,7 @@ public final class Song {
     }
 
     /**
-     * The song is not open for editing ({@link #enforcesEditInvariants()} is false): during a load
+     * The song is not open for editing ({@link #recordsChanges()} is false): during a load
      * or a suspension of mutation tracking. The placement repairs nothing at the line break in
      * front of the line, so in an edit it would leave a word or a melisma that crosses that break
      * unrepaired.
@@ -470,7 +466,7 @@ public final class Song {
      * @param draft built for this song, and not placed before
      */
     public void addLine(LineDraft draft) {
-        if (enforcesEditInvariants()) {
+        if (recordsChanges()) {
             throw new IllegalStateException("A drafted line is placed only during a load or a suspension");
         }
 
@@ -578,15 +574,6 @@ public final class Song {
         }
     }
 
-    /**
-     * Must be called during a load. A no-op
-     * when the last line already ends with a valid terminal, so a span ending on that barline
-     * keeps its exact element reference.
-     */
-    void installTerminalAfterParsing() {
-        terminal.installAfterParsing();
-    }
-
     static StaffElement newTerminalElement(TerminalType type) {
         return TerminalMaintainer.newTerminalElement(type);
     }
@@ -621,22 +608,19 @@ public final class Song {
         return modifications.isModifying();
     }
 
-    public boolean isMutationTrackingSuspended() {
-        return modifications.isMutationTrackingSuspended();
+    public boolean recordsChanges() {
+        return modifications.recordsChanges();
     }
 
     /**
-     * @see ModificationSession#enforcesEditInvariants
+     * {@code false} in an undo and in a redo, which record their changes, because the edit that they
+     * replay already holds each repair.
      */
-    public boolean enforcesEditInvariants() {
-        return modifications.enforcesEditInvariants();
-    }
-
     boolean repairsItself() {
         return modifications.repairsItself();
     }
 
-    public boolean isReplaying() {
+    boolean isReplaying() {
         return modifications.isReplaying();
     }
 
@@ -662,9 +646,7 @@ public final class Song {
      * replays the recorded batch mechanically, so a change made outside that route — a raw
      * {@code spans.removeIf}, a field written directly — is invisible to it and makes the round
      * trip lossy. The failure is silent: the batch still replays cleanly, with the unrecorded
-     * change simply missing. A helper that drops dependent state therefore routes each removal
-     * through the typed tracked helper {@code Line.removeInvalidatedSpan} dispatches to, so the
-     * proper removal mutation lands in the batch.
+     * change simply missing.
      *
      * <p>The song refuses an edit that leaves the speed outside the range of
      * {@link QuarterNotesPerMinute} at any element. It judges only when the outermost bracket
@@ -744,13 +726,9 @@ public final class Song {
      * then records {@code mutation} in the accumulated batch. During a load or under a
      * suspension the mutator runs and nothing is recorded.
      *
-     * <p>Every mutation that can move a key — a line's own key, a mid-line key change, or a
-     * line insertion or deletion that shifts what a line inherits — brings the
-     * {@link KeyInheritance key invariant} back up to date here, after the mutator has run. This
-     * is the only place that does it, and that is deliberate: the ten mutators that can carry a key each route through this one
-     * method, undo and redo replay through it too, and an omission at any individual mutator
-     * would be wrong pitches on every line downstream with no error and nothing visible to
-     * notice. An ordinary note edit costs one type test and no walk.
+     * <p>Every change that can move a key goes through this method, because it alone brings the
+     * {@link KeyInheritance key invariant} up to date. A change made elsewhere leaves wrong pitches
+     * on every line after it, with no error and nothing visible to notice.
      *
      * <p>Every recorded change is then followed by the chain walk ({@link AccidentalChain#walk}
      * over {@link ChainEdit#of the edit the mutation made}), so no edit decides accidental
@@ -764,7 +742,6 @@ public final class Song {
      *
      * @throws IllegalStateException if mutation tracking is on and no modification bracket is
      *     open; during a load or under a suspension no bracket is required
-     * @see ModificationSession#applyChange
      */
     void applyChange(Mutation mutation, Runnable mutator) {
         modifications.applyChange(mutation, mutator);
@@ -802,7 +779,6 @@ public final class Song {
 
     /**
      * @param change names lines of this song that the same edit or load does not remove
-     * @see ModificationSession#report
      */
     public void report(RecordedChange change) {
         modifications.report(change);

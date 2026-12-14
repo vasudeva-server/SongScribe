@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.Spanning;
 import songscribe.dom.Trill;
-import songscribe.message.notification.LintingNotification;
+import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -86,11 +86,11 @@ public final class TrillAction extends SelectableUIAction {
 
     @Override
     @Handler
-    public void linting(LintingNotification message) {
+    public void lintInputsDidChange(LintInputsDidChangeNotification message) {
         // A trill added/removed by undo/redo leaves the selection range intact,
         // so no MusicSelectionDidChangeNotification fires; recompute the checked
         // state here as well, or the menu item stays stale after undo.
-        super.linting(message);
+        super.lintInputsDidChange(message);
         refreshSelectedState();
     }
 

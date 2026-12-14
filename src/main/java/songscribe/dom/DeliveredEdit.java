@@ -36,9 +36,7 @@ public final class DeliveredEdit {
     private final List<Mutation> mutations;
 
     /**
-     * @param session   the session that recorded {@code mutations}
-     * @param mutations the whole batch of the edit, already immutable; the caller must not retain
-     *                  or mutate it afterwards
+     * @param mutations not changed afterwards
      */
     DeliveredEdit(EditSession session, List<Mutation> mutations) {
         this.session = session;
@@ -51,14 +49,13 @@ public final class DeliveredEdit {
 
     /**
      * Restores the song to the state it held immediately before this edit. The effect of this edit
-     * is the song's most recent change that is not undone.
+     * is the song's most recent change that is not undone, and no modification bracket is open.
      *
      * <p>Exactly inverts {@link #redo}: applying one and then the other, in either order, leaves
      * the song as it was.
      *
-     * @effects posts one {@link songscribe.message.notification.SongDidChangeNotification},
-     *     carrying the inverse changes; inside an open modification bracket, the inverse changes
-     *     join that bracket's batch instead
+     * @effects posts one {@link songscribe.message.notification.EditWasReplayedNotification},
+     *     carrying the inverse changes
      * @throws RuntimeException if a change cannot be applied — an index it names no longer
      *                          exists, or an element it names is gone. This means the edit was
      *                          undone out of turn; the song is then part way through the edit, and
@@ -71,13 +68,12 @@ public final class DeliveredEdit {
 
     /**
      * Restores the song to the state it held immediately after this edit. The song is in the state
-     * that immediately precedes the edit.
+     * that immediately precedes the edit, and no modification bracket is open.
      *
      * <p>Exactly inverts {@link #undo}.
      *
-     * @effects posts one {@link songscribe.message.notification.SongDidChangeNotification},
-     *     carrying the re-applied changes; inside an open modification bracket, they join that
-     *     bracket's batch instead
+     * @effects posts one {@link songscribe.message.notification.EditWasReplayedNotification},
+     *     carrying the re-applied changes
      * @throws RuntimeException under the conditions given for {@link #undo}
      */
     public void redo() {

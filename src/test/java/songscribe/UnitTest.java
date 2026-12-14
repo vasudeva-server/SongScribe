@@ -166,7 +166,7 @@ public abstract class UnitTest {
     public static final double UNCONSTRAINED_LINE_WIDTH_SS = 10_000.0;
 
     /**
-     * Creates a minimal Song mock that does not enforce the edit invariants, with both
+     * Creates a minimal Song mock that records no change, with both
      * {@code withModification} overloads (plain and labeled), {@code edit}, {@code editForResult},
      * {@code withoutMutationTracking} and {@code applyChange} delegating directly to the caller's
      * code. {@code edit} and {@code editForResult} accept every edit. Shared by
@@ -189,8 +189,7 @@ public abstract class UnitTest {
         when(songMock.getDefaultRestLengthSs()).thenReturn(Song.DEFAULT_REST_LENGTH_SS);
         when(songMock.getLineWidthSs()).thenReturn(new Ss(UNCONSTRAINED_LINE_WIDTH_SS));
         when(songMock.keyInheritance()).thenReturn(mock(KeyInheritance.class));
-        // The edit invariants hold across a song's line list, which a mock does not have.
-        when(songMock.enforcesEditInvariants()).thenReturn(false);
+        when(songMock.recordsChanges()).thenReturn(false);
         doAnswer(answerVoid(Runnable::run))
             .when(songMock).withModification(any(Runnable.class));
         doAnswer(answerVoid((String label, Runnable body) -> body.run()))
@@ -210,8 +209,8 @@ public abstract class UnitTest {
 
     /**
      * Asserts the {@link KeyInheritance key invariant} over every line of {@code song}: line 0
-     * establishes a key of its own, and every line that establishes none is in the key in effect
-     * at the end of the line before it.
+     * establishes a key of its own, every line that establishes none is in the key in effect at the
+     * end of the line before it, and no later line establishes the key it would be in without one.
      *
      * <p>Shared rather than local to one test class on purpose. The failure a missed propagation
      * produces is wrong pitches on every line downstream, with no error and nothing visible to
@@ -224,6 +223,12 @@ public abstract class UnitTest {
             .isNotNull();
 
         assertInheritedKeyChainInvariant(song);
+
+        for (var lineIndex = 1; lineIndex < song.lineCount(); lineIndex++) {
+            assertThat(song.getLine(lineIndex).getKey())
+                .as("line %d holds no key equal to the one line %d ends in", lineIndex, lineIndex - 1)
+                .isNotEqualTo(song.getLine(lineIndex - 1).keyAtEndOfLine());
+        }
     }
 
     /**

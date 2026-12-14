@@ -24,7 +24,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 
 import songscribe.ui.component.MainFrame;
-import songscribe.undo.UndoController;
 import songscribe.util.UIUtils;
 
 public final class RedoAction extends UndoRedoAction {
@@ -36,7 +35,7 @@ public final class RedoAction extends UndoRedoAction {
     private RedoAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            UndoController.redoLabel(),
+            mainFrame.getScoreView().getUndoHistory().redoLabel(),
             "edit-redo",
             UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK
         );
@@ -44,16 +43,16 @@ public final class RedoAction extends UndoRedoAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        UndoController.redo();
+        getScoreView().getUndoHistory().redo();
     }
 
     @Override
     String currentLabel() {
-        return UndoController.redoLabel();
+        return getScoreView().getUndoHistory().redoLabel();
     }
 
     @Override
     boolean stackHasStep() {
-        return UndoController.canRedo();
+        return getScoreView().getUndoHistory().canRedo();
     }
 }

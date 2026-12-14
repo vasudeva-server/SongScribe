@@ -25,7 +25,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -39,9 +38,9 @@ import static songscribe.dom.StaffElementFactory.repeatRight;
 
 /**
  * How an edit's {@link ChangeReport} reaches the bus: one edit delivers one
- * {@code SongDidChangeNotification} whose report holds the removal every kind of source made —
- * the span funnel, a displacement, and a rule that runs when the bracket closes — an edit that
- * changes nothing on its own delivers an empty report, and so do an undo and a redo.
+ * {@code SongWasEditedNotification} whose report holds the removal every kind of source made —
+ * the span funnel, a displacement, and a rule that runs when the bracket closes — and an
+ * edit that changes nothing on its own delivers an empty report.
  *
  * <p>The edit is {@link #makeEveryKindOfRemoval}, on a line of quavers that holds a trill whose end
  * the edit deletes, a trill another trill replaces, and an ending whose opening repeat the edit
@@ -135,29 +134,6 @@ class ChangeReportDeliveryTest extends UnitTest {
                 tuple(
                     ChangeHeading.ENDINGS_REMOVED,
                     ChangeReason.General.ENDING_NO_OPEN_SECTION));
-    }
-
-    @Test
-    void testUndoAndRedoDeliverNoReport() {
-        var song = fixtureSong();
-        var batches = new BatchRecorder();
-
-        try {
-            ReportRecorder.whileRecording(reports -> {
-                song.withModification(() -> makeEveryKindOfRemoval(song));
-
-                assertThat(reports.reports()).as("the edit delivers its own report").hasSize(1);
-
-                var edit = batches.edits().getFirst();
-
-                edit.undo();
-                edit.redo();
-
-                assertThat(reports.reports()).as("only the edit's report, none from the replays").hasSize(1);
-            });
-        } finally {
-            batches.dispose();
-        }
     }
 
     @Test

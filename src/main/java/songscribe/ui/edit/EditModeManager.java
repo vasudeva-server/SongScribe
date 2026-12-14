@@ -303,7 +303,7 @@ public final class EditModeManager {
         // since a lone grace note is not undoable — so an arm made here would sit unclaimed
         // until some later, unrelated edit adopted it, long after the grace note it names
         // may have been cancelled away.
-        if (!line.getSong().isMutationTrackingSuspended()) {
+        if (line.getSong().recordsChanges()) {
             armInsertion(line, elementIndex);
         }
 
