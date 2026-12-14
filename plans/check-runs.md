@@ -28,7 +28,7 @@ and delete that file.
 /check 14e0f289 -- 'src/*/layout/*' 'src/*/lint/*' 'src/*/hit/*'
 ```
 
-## 5. Remaining file readers and writers, and UI
+## 5. Remaining file readers and writers, and UI • DONE
 
 ```text
 /check 14e0f289 -- '*.java' ':!src/*/dom/*' ':!src/*/undo/*' ':!src/*/message/*' ':!src/*/layout/*' ':!src/*/lint/*' ':!src/*/hit/*' ':!src/test/java/songscribe/*Fixtures.java' ':!*UnitTest.java' ':!*/E2ETest.java' ':!*SavedPosition*' ':!*SoleLine*' ':!*Attribution*' ':!*SongMetadata*.java' ':!*PartialDate*' ':!*Person*' ':!*MonthNames*' ':!*LyricsSource*' ':!*SongSettings*' ':!*Numeric*' ':!*DateTest.java' ':!*DateReadTest.java' ':!*/Header*' ':!*SongIO.java' ':!*TitleKind*' ':!*ReportRows*'

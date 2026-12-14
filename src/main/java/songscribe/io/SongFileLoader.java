@@ -48,14 +48,19 @@ public final class SongFileLoader {
      * @param lineWidth the line width of a song whose document states none
      * @return by the file's extension, matched case-insensitively:
      *     <ul>
-     *     <li>{@code .mssw}: what {@link SongLoader#load} returns for it.
+     *     <li>{@code .mssw}: what {@link LegacySongLoader#load} returns for it.
      *     <li>{@code .musicxml} or {@code .xml}: {@link SongLoadResult.Success};
      *         {@link SongLoadResult.InvalidFileFormat} for a root element other than
      *         {@code <score-partwise>}, or a MusicXML version that is missing, unparseable or
      *         older than the one this program writes; otherwise, whatever the content,
      *         {@link SongLoadResult.WrongSoftware} for a document another program wrote and
      *         {@link SongLoadResult.UnsupportedVersion} for one written by a SongScribe version
-     *         this program does not read; {@link SongLoadResult.StrandedKeyChange};
+     *         this program does not read; {@link SongLoadResult.InvalidFileFormat} for a
+     *         note or a syllable in a form that a SongScribe song cannot hold, whose detail names
+     *         the value for more dots than {@link songscribe.dom.Dots} has, a pitch off the staff
+     *         grid or an unknown note type, and names the element for an absent note type or an
+     *         unknown kind of syllable;
+     *         {@link SongLoadResult.StrandedKeyChange};
      *         {@link SongLoadResult.ParseError} for a document that is not well formed, holds a
      *         value damaged beyond reading, or has a speed out of range;
      *         {@link SongLoadResult.IoError} when the file cannot be read.
@@ -68,7 +73,7 @@ public final class SongFileLoader {
     public static SongLoadResult load(File file, Ss lineWidth) {
         try {
             if (FileUtils.hasExtension(file, FileExtensions.SONGWRITER)) {
-                return SongLoader.load(file, lineWidth);
+                return LegacySongLoader.load(file, lineWidth);
             }
 
             if (FileUtils.hasExtension(file, FileExtensions.MUSICXML, FileExtensions.XML)) {

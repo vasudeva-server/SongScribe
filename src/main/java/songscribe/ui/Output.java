@@ -72,10 +72,8 @@ public enum Output {
      * When this returns {@code false}, the user was already told why, so the caller shows
      * nothing more. Where dialogs are suppressed, a save is allowed and every other output is
      * refused.
-     *
-     * @param lintReport the current lint report of the song to put out
      */
-    public boolean allowed(Component parent, LintReport lintReport) {
+    public boolean confirm(Component parent, LintReport lintReport) {
         if (!lintReport.hasFlag(LintRule.Flag.BLOCKS_OUTPUT)) {
             return true;
         }

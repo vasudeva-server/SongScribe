@@ -184,17 +184,8 @@ public class LineTrackBuilder {
         int elementIndex,
         int ticks
     ) throws InvalidMidiDataException {
-        var playNoteMessage = new MetaMessage();
-        playNoteMessage.setMessage(
-            MidiMetaMessageTypes.SEQUENCE_NUMBER,
-            new byte[]{
-                (byte) (lineIndex >> 8),
-                (byte) lineIndex,
-                (byte) (elementIndex >> 8),
-                (byte) elementIndex,
-            },
-            4
-        );
+        var data = new PlayingNoteMarker(lineIndex, elementIndex).toBytes();
+        var playNoteMessage = new MetaMessage(MidiMetaMessageTypes.SEQUENCE_NUMBER, data, data.length);
         track.add(new MidiEvent(playNoteMessage, ticks));
     }
 

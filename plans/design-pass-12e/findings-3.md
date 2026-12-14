@@ -2,13 +2,13 @@
 
 Paths are relative to `src/main/java/songscribe/`. Line numbers are those of the tree that step 2 left.
 
-Item numbers are those of the step 3 findings of row 12 before the row was split. An item that this document names and does not hold is in `plans/design-pass-<row>/findings-3.md`: item 9 in `12a`; items 10, 13, 14, 15 and 18 in `12b`; items 5 and 8 in `12c`; items 11, 12b and 12c in `12d`; items 1 to 4, 6, 7, 12a, 16 and 17 in `12e`. When that row is closed, the register's *Carry-forward findings* holds its decision. "Step 2" names `plans/design-pass-12/findings-1-2.md`.
+Item numbers are those of the step 3 findings of row 12 before the row was split. An item that this document names and does not hold is in `plans/design-pass-<row>/findings-3.md`: item 9 in `12a`; items 10, 13, 14, 15 and 18 in `12b`; items 5 and 8 in `12c`; items 11, 12b and 12c in `12d`; items 1, 2, 4, 6, 7, 12a, 16 and 17 in `12e`. When that row is closed, the register's *Carry-forward findings* holds its decision. "Step 2" names `plans/design-pass-12/findings-1-2.md`.
 
 ## The yield
 
 | | Count | What |
 |---|---|---|
-| Guards retired | 17 | Items 2, 3, 6 and 7, listed below |
+| Guards retired | 7 | Items 2, 6 and 7, listed below |
 | Mode checks retired | 3 | Item 4: `repairsItself()` in `Song.addLine` and `Song.removeLine` |
 | `@Nullable`s retired | 7 | Items 4 (5) and 12a (2): the two value parameters of `Song.mutateMetadata` |
 | Types introduced | 2 | `LineRest` (item 2), `SongBuild.Result` (item 17) |
@@ -16,7 +16,6 @@ Item numbers are those of the step 3 findings of row 12 before the row was split
 The guards, by item:
 
 - **Item 2:** `Song.setDefaultRestLengthSs` (`dom/Song.java:411`) and `HeaderBuilder.lineWidthSs` (`io/musicxml/HeaderBuilder.java:262`).
-- **Item 3:** `dom/Song.java:240` and `:313`, `dom/KeyInheritance.java:213`, `:233`, `:247` and `:363`, `dom/TerminalMaintainer.java:109`, `PlacedLoad.repair`, `io/SongIO.java:190`, and the line count of 0 in `ScorePartwiseBuilder.build`.
 - **Item 6:** `dom/Song.java:473` and `:491`, `dom/LineDraft.java:51` and `:62`.
 - **Item 7:** `dom/Song.java:305`.
 
@@ -104,23 +103,6 @@ A minimum that `HeaderMapper` checks against a public constant of `Song` is rule
 
 A load that keeps the default value and reports it, as a damaged date does, is ruled out. A rest length of "x" refuses the file today, and a rest length of "0.5" would then open it, so one field would have two results for damage.
 
-### 3. A song open for editing has at least one line
-
-The class invariants of `Song`, `KeyInheritance` and `TerminalMaintainer` each speak of line 0 or of the last line. `new Song` and `Song.removeLine` keep one line, and a load does not.
-
-The correct structure:
-
-- `SongIO.DocumentReader` starts with one `LineDraft` when the file has no line, before it applies the document key. Its v1.0 route already makes that draft at the first note (`io/SongIO.java:364`).
-- `RawLoad.settle` adds an empty line to a song that has none, before the keys are settled. This covers a MusicXML file that starts no new system. This program wrote such a file for each song with no line, so the file is not damaged. A file that has a note or a barline before its first system is damaged, and `MeasureMapper.requireCurrentDraft` refuses it already.
-- The load stages then give the line its key and its terminal, as they do for each first line and each last line. Nothing is reported, because the file loses nothing.
-- These checks go, because no caller can reach them: `Song.getStartingKey` (`dom/Song.java:240`), `Song.isEmpty` (`:313`), `KeyInheritance.settleFirstLine` with its `Key.DEFAULT` arm, `propagateInheritedKeys` (`:247`, the first half), `rebuildAfterParsing` (`:363`), `TerminalMaintainer.installAfterParsing` (`dom/TerminalMaintainer.java:109`), `PlacedLoad.repair` (`if (!lines.isEmpty())`) and `SongIO.DocumentReader.applyDocumentKeyToFirstLine` (`io/SongIO.java:190`). The `Key.DEFAULT` arm needs a song whose only line has no key and inherits none. `Song.removeLine` inserts the new line before it removes the sole line, and a replay applies the same records in order, so no edit or replay reaches that state.
-- `ScorePartwiseBuilder.buildEmptySongMeasure` goes, with the test for a line count of 0.
-- The check in `TerminalMaintainer.isTerminal` stays: `Line.addElement` asks whether the line ends in the terminal, and a reader appends to its first draft while the song has no line. The null of `RecordedChange.hiddenTempoShown` stays too: `MeasureMapper` reports the hidden tempo of a song before the load adds the line.
-
-A load that refuses such a file is ruled out: a v1.0 file that holds a title, a key and no notes is not damaged, and neither is the MusicXML file that this program saved from it.
-
-This item does not need item 4. `Song.removeLine` can leave no line under a suspension of mutation tracking, but the two suspensions in production, the constructor of `Song` and `ProvisionalInsertion`, remove no line.
-
 ### 4. The repairs of a line edit are separate from the recorded change
 
 `Song.addLine(int, Line)` and `Song.removeLine` (`dom/Song.java:490`, `:526`) each serve an edit and a replay, and ask `repairsItself()` to find out which one called. `Line` already keeps the two apart: its edits repair, and its primitives do not.
@@ -166,7 +148,6 @@ If you refuse item 4, `place()` calls `Song.addLine(int, Line)`.
 ### What stays, and the defects
 
 - **A defect.** **A title taken from the lyrics joins or splits words.** `Song.getLyricsText` (`dom/Song.java:157`) writes `_` for a melisma and for each of its carriers, and no space after them. `SongMetadata.titleFromLyrics` (`dom/SongMetadata.java:145`) ignores `_`. So the words "me" (with a melisma) and "you" become "meyou". A word that crosses a line break gets `-` and then a line feed, so "be-loved" becomes "be Loved". Item 16.
-- **A defect.** **A file with no line opens as a song with no line.** Neither reader adds a line, and no load stage does. The score has no staff, and the MusicXML writer saves the song as one measure with no new system (`ScorePartwiseBuilder.buildEmptySongMeasure`), which opens with no line again. The key that a legacy file states is lost, because `SongIO.DocumentReader.applyDocumentKeyToFirstLine` (`io/SongIO.java:190`) has no line to give it to. Item 3.
 - **A defect.** **A number that is not finite passes the MusicXML reader.** `DocumentValidation.parseDoubleOrThrow` (`io/DocumentValidation.java:81`) accepts `NaN` and `Infinity`. `HeaderMapper` then gives the song a rest length or a row height adjustment that is no number (`io/musicxml/HeaderMapper.java:316`, `:322`), and turns a font size of `NaN` into 0 (`:349`). Item 2.
 - **Guards that no production caller can reach.** Each one is deleted by the item that names it.
 
@@ -176,5 +157,4 @@ If you refuse item 4, `place()` calls `Song.addLine(int, Line)`.
   | `Song.addLine(LineDraft)`, open for editing (`dom/Song.java:473`) | Both readers place in a load. |
   | `Song.addLine(int, Line)`, a line of another song (`:491`) | Each caller passes a line that this song built. |
   | `Song.locationOf`, an element of another song (`:305`) | `Linter.lint` and `ReportRows.lintRow` pass elements of the song they read. |
-  | `Song.isEmpty`, no lines (`:313`) | `allMatch` is true on an empty stream. |
 - **`@Nullable`s that stay.** `Song.indexOfLine`, `firstNonEmptyLineIndex`, `firstElement` and `IndexedList.positionOf`. Each is honestly partial.

@@ -21,6 +21,7 @@ package songscribe.layout;
 
 import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
+import songscribe.dom.Ss;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.PrefsValue;
@@ -96,9 +97,9 @@ public final class PageModel {
         return new DocPx(Math.max(0, (getPageWidthPx().value() - lineWidth.value()) / 2));
     }
 
-    public static double getDefaultLineWidthSs() {
-        return DocumentScale.inchesToSs(
-            getSize().widthInches() - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES);
+    public static Ss getDefaultLineWidthSs() {
+        return new Ss(DocumentScale.inchesToSs(
+            getSize().widthInches() - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES));
     }
 
     private static DocPx inchesToPx(double inches) {

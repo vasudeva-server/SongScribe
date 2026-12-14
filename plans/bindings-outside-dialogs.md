@@ -37,7 +37,7 @@ they need:
 
 | Owner | Disposal point | Carries |
 |---|---|---|
-| `Song` | `Song.dispose()`, called by `ScoreView.setSong` on the outgoing document | `modified`, `metadata`, `activeVerse`, `lineWidthSs` |
+| `Song` | `Song.dispose()`, called by `ScoreView.setDocument` on the outgoing document | `modified`, `metadata`, `activeVerse`, `lineWidthSs` |
 | `Actions` | `deinitialize()`, called by `initialize()` on re-init | per-action enabled state, mode, rest mode |
 | `ScoreView` | none — every instance is process-lifetime | mode, zoom, selection, `documentFonts` and everything derived from it |
 
@@ -75,8 +75,8 @@ only on a real transition, so a repeated write of the same value notifies once.
 5. `tempo` stays a plain field. `Tempo` is a mutable class, so a property over it would
    notify nobody when it is edited in place. State that in `Song.tempo`'s contract.
 6. `MainFrame.updateTitle` becomes one binding on `MainFrame`'s own state plus
-   `song.modified()`. Delete `songDidChange`, `documentDidLoad`, `documentWasSaved`
-   and `undoStateDidChange` from `MainFrame`. The `updateUI` override still repaints
+   `song.modified()`. Delete `documentDidLoad`, `documentWasSaved` and
+   `undoStateDidChange` from `MainFrame`. The `updateUI` override still repaints
    the title from `UIManager` colours, which no property carries; keep that call.
 
 ## Phase 3 — Delete the mode mirror
@@ -97,20 +97,9 @@ Mode has two stores today: the `SELECT`/`EDIT` `ModeAction` pair's selected stat
 
 ## Phase 4 — Derived values
 
-Five hand-rolled caches become `computed`s. Each currently pairs a stored result with a
-manual invalidation and an equality guard against the input it was built from.
-
-1. `DocumentFontManager.lyricRenderMetrics` →
-   `bindings.computed(() -> LyricRenderMetrics.forFont(fonts.get().getLyricsFont()))`.
-   Delete `rebuildLyricRenderMetrics`, the equality guard at line 180, the
-   `@Nullable findLyricRenderMetrics()` accessor and the `RuntimeError.exit` in
-   `getLyricRenderMetrics`. A `computed` evaluates on first read, so there is no state
-   in which the metrics are unbuilt and no second accessor for it.
-2. Delete the `rebuildLyricRenderMetrics` call from `StaffPanel.ensureAllLineLayouts`,
-   and the ordering obligation the field comment places on it.
-3. `documentFonts` → `ValueProperty<DocumentFonts>`. It is immutable with a real
+1. `documentFonts` → `ValueProperty<DocumentFonts>`. It is immutable with a real
    `equals`, so it satisfies replace-never-mutate.
-4. `SelectionCoordinator`'s content cache (`contentCacheSelection`, `hasDurations`,
+2. `SelectionCoordinator`'s content cache (`contentCacheSelection`, `hasDurations`,
    `hasRests`) and applicability cache (`applicabilityCacheSelection`,
    `applicabilityCache`) → `computed`s over a `ValueProperty<@Nullable Selection>`.
    `Selection` is a sealed interface of two records.
@@ -141,11 +130,10 @@ which no notification handler can express.
 
 ## Phase 6 — Tests
 
-Three tests, pending the user's veto; nothing here is written until that is given.
+Two tests, pending the user's veto; nothing here is written until that is given.
 
 | Test | Kind | What would make it unnecessary |
 |---|---|---|
-| A `computed` over `documentFonts` yields metrics for the current lyrics font after a font replacement | invariant spanning several calls | nothing — this is the promise Phase 4 replaces a manual guard with |
 | An action whose flags exclude playback acquires no dependency on playback state | invariant spanning several calls | nothing — per-action dependency sets are the point of Phase 5 and no type carries them |
 | `setModified(false)` twice notifies once | invariant spanning several calls | nothing, though `BindingsTest` may already assert this of `ValueProperty`; check before adding |
 

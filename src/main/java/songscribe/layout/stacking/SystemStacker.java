@@ -20,15 +20,16 @@
 
 package songscribe.layout.stacking;
 
+import java.awt.Font;
 import java.util.List;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.CollisionRegion;
 import songscribe.dom.MetronomeAttachment;
+import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.engraving.AttributionMetrics;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementSeat;
 import songscribe.layout.Footprint;
@@ -44,7 +45,7 @@ import songscribe.smufl.SMuFLMetadata;
 /**
  * Stacks system-tier decorations (tier 4): tempo markings, beat changes,
  * and annotations, and on the song's first line the two first-line decorations — the song's
- * tempo mark and its attribution block — which it typesets from the song and the document fonts.
+ * tempo mark and its attribution block — which it typesets from the song.
  * Everything stacks above the staff except an annotation placed below it, which stacks below the
  * line's lyric band.
  */
@@ -56,22 +57,16 @@ public class SystemStacker {
 
     private final StackingContext context;
     private final StackingLayer systemLayer;
-    private final DocumentFontsHolder fonts;
-    private final double lineWidthSs;
+    private final Song song;
 
     /**
      * @param systemExtents holds the line's lyric band as a reservation below the staff, or a
      *                      below-staff annotation lands on the lyrics
      */
-    public SystemStacker(
-        StackingContext context,
-        StaffExtents systemExtents,
-        DocumentFontsHolder fonts,
-        double lineWidthSs) {
+    public SystemStacker(StackingContext context, StaffExtents systemExtents) {
         this.context = context;
         systemLayer = new StackingLayer(systemExtents, context.getBuilder().decorationLayouts());
-        this.fonts = fonts;
-        this.lineWidthSs = lineWidthSs;
+        song = context.getLine().getSong();
     }
 
     public void stack() {
@@ -94,14 +89,17 @@ public class SystemStacker {
         }
     }
 
+    private Font annotationFont() {
+        return song.getFonts().getAnnotationFont();
+    }
+
     /**
      * Deliberately stacked before the column loop, so a beat change or annotation on the first
      * column stacks above it. The mark reserves no horizontal space.
      */
     private void stackTempoMark(LayoutResult.Builder builder) {
         var line = context.getLine();
-        var song = line.getSong();
-        var content = MetronomeContent.forTempo(song.getTempo(), fonts.getAnnotationFont());
+        var content = MetronomeContent.forTempo(song.getTempo(), annotationFont());
 
         var xSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line)
             + SMuFLMetadata.bboxSs(SMuFLGlyph.NOTEHEAD_BLACK).widthSs();
@@ -118,12 +116,11 @@ public class SystemStacker {
 
     /** Stacked after the column loop so that it clears every other system-tier decoration. */
     private void stackAttribution(LayoutResult.Builder builder) {
-        var song = context.getLine().getSong();
-        var content = TextBlock.forAttribution(song, fonts);
+        var content = TextBlock.forAttribution(song);
         var widthSs = content.widthSs();
         var heightSs = content.heightSs();
 
-        var xSs = lineWidthSs - widthSs - AttributionMetrics.RIGHT_MARGIN_SS;
+        var xSs = song.getLineWidthSs().value() - widthSs - AttributionMetrics.RIGHT_MARGIN_SS;
 
         var placed = systemLayer.stackAboveWithRegions(
             List.of(new CollisionRegion(0, 0, widthSs, heightSs)),
@@ -162,7 +159,7 @@ public class SystemStacker {
         var columnXSs = column.getXSs();
         var staffPosition = ElementSeat.seatSp(note).value();
         var annotationValue = annotation.getAnnotation();
-        var content = TextBlock.forAnnotation(annotationValue, fonts.getAnnotationFont());
+        var content = TextBlock.forAnnotation(annotationValue, annotationFont());
         var widthSs = content.widthSs();
 
         var elementType = note.getType();
@@ -198,7 +195,7 @@ public class SystemStacker {
 
         var xSs = column.getXSs();
         var staffPosition = ElementSeat.seatSp(column.getElement()).value();
-        var font = fonts.getAnnotationFont();
+        var font = annotationFont();
         var content = switch (attachment) {
             case BeatChangeAttachment beatChangeAttachment ->
                 MetronomeContent.forBeatChange(beatChangeAttachment.getBeatChange(), font);

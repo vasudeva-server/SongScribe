@@ -43,6 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
 
@@ -290,14 +291,18 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     /**
+     * Gives the song of {@code line} a line width of {@code marginSs}.
+     *
      * @return the length of the {@code kind} connector into the next line when the line fits
      *         {@code marginSs}, and empty when it does not
      */
     private static OptionalDouble connectorLengthIfFits(
         Line line, LyricMeasurement lyricMeasurement, LyricConnectorLayout.Kind kind, double marginSs) {
 
+        setLineWidth(line.getSong(), marginSs);
+
         var columns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line);
-        var solution = HorizontalSpacingCalculator.solveLine(columns, line, marginSs);
+        var solution = HorizontalSpacingCalculator.solveLine(columns, line);
 
         if (solution.isInfeasible()) {
             return OptionalDouble.empty();

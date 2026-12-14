@@ -102,13 +102,7 @@ final class TerminalMaintainer {
      * element, so a span that ends on it stays whole.
      */
     void installAfterParsing() {
-        var lines = song.getLines();
-
-        if (lines.isEmpty()) {
-            return;
-        }
-
-        var lastLine = lines.getLast();
+        var lastLine = song.getLines().getLast();
 
         if (terminalTypeAtEndOf(lastLine) != null) {
             return;

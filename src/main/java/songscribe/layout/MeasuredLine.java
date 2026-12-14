@@ -58,11 +58,10 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
     }
 
     /**
-     * Only a line that overflows with every gap at its narrowest does not fit. A line with no
-     * elements always fits.
+     * Judged against the line width of the line's song. Only a line that overflows with every gap at
+     * its narrowest does not fit. A line with no elements always fits.
      */
-    public boolean fitsWithinLine(double staffRightMarginSs) {
-        return columns.isEmpty()
-            || !HorizontalSpacingCalculator.solveLine(columns, line, staffRightMarginSs, keys).isInfeasible();
+    public boolean fits() {
+        return columns.isEmpty() || !HorizontalSpacingCalculator.solveLine(columns, line, keys).isInfeasible();
     }
 }

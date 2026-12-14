@@ -19,22 +19,21 @@
  */
 package songscribe.ui.dialog;
 
+import songscribe.binding.Property;
 import songscribe.checks.TestName;
 import songscribe.ui.binding.Controls;
-import songscribe.binding.Property;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.NonBlankTextField;
-
+import songscribe.util.StringUtils;
 
 /**
  * Asks for a value an {@link OtherValueComboBox} does not offer, with OK and Cancel and no
  * Remove. Its title and prompt come from the combo, as an {@link OtherValuePrompt}.
  *
- * <p><strong>OK is unavailable while the field is blank</strong>, rather than blankness being
- * refused when OK is pressed. The condition reads the field's property, so it answers to a cut
- * and a paste as readily as to typing. The field is a {@link NonBlankTextField}, so the same
- * rule also holds once focus leaves it.
+ * <p><strong>OK is unavailable while the field has no text that a song can store</strong>, rather
+ * than such a value being refused when OK is pressed. The condition reads the field's property, so it
+ * answers to a cut and a paste as readily as to typing.
  *
  * <p><strong>It opens while another modal dialog is already up</strong>: the combo it serves
  * lives inside a dialog.
@@ -51,7 +50,15 @@ final class OtherValueDialog extends StandardDialog<OtherValue, String> {
         super(mainFrame, prompt.title(), ops);
 
         addLabeledField(contentPanel, prompt.label(), field, LabelPosition.TOP);
-        requireValid(bindings().computed(() -> !text.get().isBlank()));
+        requireValid(bindings().computed(() -> !enteredValue().isEmpty()));
+    }
+
+    /**
+     * Pasted text can hold a character that no song can store. It goes here, so that OK is
+     * unavailable for a value that a tempo marking would hold as no text at all.
+     */
+    private String enteredValue() {
+        return StringUtils.removeUnstorableCharacters(text.get()).strip();
     }
 
     /**
@@ -63,12 +70,8 @@ final class OtherValueDialog extends StandardDialog<OtherValue, String> {
         field.rememberCurrentText();
     }
 
-    /**
-     * <strong>The text is returned as it stands, unstripped.</strong> Stripping belongs to the
-     * field's guard, which {@code StandardDialog.verifyFocusedField} runs before OK reads it.
-     */
     @Override
     protected String gather() {
-        return text.get();
+        return enteredValue();
     }
 }

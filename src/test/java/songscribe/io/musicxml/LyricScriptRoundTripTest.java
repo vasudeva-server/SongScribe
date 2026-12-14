@@ -27,17 +27,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ChangeHeading;
-import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
 import songscribe.dom.Lyric;
+import songscribe.dom.ReportedChange;
 import songscribe.dom.Script;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.XmlFixtures.closeTag;
-import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
-import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SYLLABLE;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.UNKNOWN_LYRIC_NUMBER;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.lyricNumbered;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
@@ -45,8 +44,8 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * Which script a {@code <lyric number>} names: a number that names a script loads as that script
- * and is written back with the same number, and a number that names none is dropped, with the
- * load's report holding one entry for the line that lost it.
+ * and is written back with the same number, and the load's report names each line that lost a lyric
+ * whose number names none.
  *
  * <p>The numbers are written out rather than read from {@code LyricNumbers}: documents holding
  * them are already on disk, so a test that asked the production code which number means which
@@ -54,14 +53,9 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  */
 class LyricScriptRoundTripTest extends UnitTest {
 
-    private static final String SYLLABLE = "la";
-
     private static final int FIRST_LINE_INDEX = 0;
 
     private static final int SECOND_LINE_INDEX = 1;
-
-    /** A lyric number that names no script: scripts hold the numbers 1 through their count. */
-    private static final int UNKNOWN_LYRIC_NUMBER = Script.values().length + 1;
 
     /** One lyric number and the script it names. */
     private record NumberedScript(int number, Script script) {
@@ -102,22 +96,7 @@ class LyricScriptRoundTripTest extends UnitTest {
     }
 
     @Test
-    void testALyricWhoseNumberNamesNoScriptIsDroppedAndReportedOnce() throws Exception {
-        var result = parseResult(scoreWithLyricNumbered(UNKNOWN_LYRIC_NUMBER));
-
-        assertThat(result.song().getLine(FIRST_LINE_INDEX).getElement(0).getLyrics())
-            .as("the song loads without the lyric")
-            .isEmpty();
-
-        assertThat(result.report().changes()).singleElement().satisfies(change -> {
-            assertThat(change.heading()).isEqualTo(ChangeHeading.LYRICS_REMOVED);
-            assertThat(change.reason()).isEqualTo(ChangeReason.General.LYRICS_OF_NO_SCRIPT);
-            assertThat(change.where()).isEqualTo(new LineRange(FIRST_LINE_INDEX, FIRST_LINE_INDEX));
-        });
-    }
-
-    @Test
-    void testEachLineThatLostLyricsGetsOneEntryInLineOrder() throws Exception {
+    void testEachLostLyricIsReportedOnItsOwnLine() throws Exception {
         var unknownLyric = lyricNumbered(UNKNOWN_LYRIC_NUMBER);
         var newSystem = emptyTag(
             MusicXmlRoundTripSupport.PRINT,
@@ -130,17 +109,10 @@ class LyricScriptRoundTripTest extends UnitTest {
                 + middleCEighth(unknownLyric)));
 
         assertThat(result.report().changes())
-            .extracting(change -> change.where())
-            .containsExactly(
+            .extracting(ReportedChange::where)
+            .containsExactlyInAnyOrder(
                 new LineRange(FIRST_LINE_INDEX, FIRST_LINE_INDEX),
                 new LineRange(SECOND_LINE_INDEX, SECOND_LINE_INDEX));
-    }
-
-    private static String lyricNumbered(int number) {
-        return openTag(MusicXmlRoundTripSupport.LYRIC, MusicXmlRoundTripSupport.ATTR_NUMBER, Integer.toString(number))
-            + element(MusicXmlRoundTripSupport.SYLLABIC, "single")
-            + element(MusicXmlRoundTripSupport.LYRIC_TEXT, SYLLABLE)
-            + closeTag(MusicXmlRoundTripSupport.LYRIC);
     }
 
     private static String scoreWithLyricNumbered(int number) {

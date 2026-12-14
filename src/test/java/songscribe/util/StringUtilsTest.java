@@ -25,6 +25,7 @@ import java.awt.FontMetrics;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -257,6 +258,25 @@ class StringUtilsTest extends UnitTest {
                 case STRIP -> stripped;
             };
         }
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** One character at each end of each range of the Char production, and one outside each end. */
+    @Test
+    void testOnlyTheCharactersThatAnXmlDocumentCannotHoldAreRemoved() {
+        var storable = List.of(
+            "\t", "\n", "\r", " ", "퟿", "", "�", "𐀀", "􏿿");
+        var unstorable = List.of(
+            "\0", "\b", "\u000B", "\f", "\u000E", "\u001F", "\uD800", "\uDFFF", "￾", "￿");
+
+        assertThat(storable).allSatisfy(character ->
+            assertThat(StringUtils.removeUnstorableCharacters("a" + character + "b")).isEqualTo("a" + character + "b"));
+        assertThat(unstorable).allSatisfy(character ->
+            assertThat(StringUtils.removeUnstorableCharacters("a" + character + "b")).isEqualTo("ab"));
     }
 
     static Stream<ProcessTextCase> processTextCases() {
@@ -284,6 +304,12 @@ class StringUtilsTest extends UnitTest {
                 "\"Hă\" -- it's ă...",
                 "“Hă” — it’s ă…",
                 "“Ha” — it’s a…"
+            ),
+            new ProcessTextCase(
+                "the spaces around a character that a file cannot hold are trimmed and collapsed",
+                "￾ Hă \u0001 one",
+                "Hă one",
+                "Ha one"
             ),
             new ProcessTextCase(
                 "text of only whitespace becomes empty",

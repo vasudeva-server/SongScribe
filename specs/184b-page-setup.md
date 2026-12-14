@@ -16,7 +16,7 @@ Move horizontal layout authority from line width to margins. Add a per-document 
 ## Current State (after #184 lands)
 - `Song.lineWidthSs` is the canonical horizontal layout value. A song receives it as the constructor parameter `Song(Ss lineWidth)`, and a load receives it on the same route (`SongFileLoader.load`, the reader, `SongLoad.run`, `Song.newInLoad`), which a file that states a width replaces; `Song.setLineWidthSs` is a load-time write that records nothing, and `ScoreView.relayoutPage` lays the page out. **There is no UI that writes it.** `SongSettingsDialog`'s Music tab carries only a tempo section; the Line Width section this spec used to describe there is already gone (`ui-dialog-interface.md` Phase 4). This spec is now the *only* route to `Song.lineWidthSs`, not a replacement for an existing one.
 
-- `ScoreView.openFile` rejects files whose stored line width exceeds `PageModel.MAX_LINE_WIDTH_INCHES = 7.77` (`SongLoadResult.LineWidthTooLarge`), validated against `PageModel.MIN_LINE_WIDTH_INCHES = 5.0`.
+- `ScoreView.openFile` rejects files whose stored line width exceeds `PageModel.MAX_LINE_WIDTH_INCHES = 7.77`, validated against `PageModel.MIN_LINE_WIDTH_INCHES = 5.0`.
 
 - `PageModel` is all-static, reads `PrefsKey.PAGE_SIZE` in `getSize()`, has fixed `VERTICAL_MARGIN_INCHES = 0.5`, and derives horizontal margins by centering the line width in `getHorizontalMarginPx(lineWidthPx)`.
 
@@ -134,7 +134,7 @@ Follow `StandardDialog`'s lifecycle contract: OK runs `verifyFocusedField()` →
   - left = right = `(paperWidthInches − lineWidthInches) / 2`
   - top = bottom = 0.5″, mirrored/versoFirst off
 - Rendering is pixel-identical to today (the same centering math). The file upgrades to the new format on next save.
-- The `SongLoadResult.LineWidthTooLarge` guard is kept, now checking the legacy line width against `paperWidthInches − 2 × MIN_MARGIN_INCHES`.
+- The line-width limit of `ScoreView.openFile` is kept, now checking the legacy line width against `paperWidthInches − 2 × MIN_MARGIN_INCHES`.
 
 ### 6. Undo / mutations
 
@@ -180,7 +180,7 @@ New `LayoutField` entries: `PAPER_SIZE(PaperSize.class)`, `TOP_MARGIN_INCHES(Dou
 | `message/notification/LayoutDidChangeNotification.java` | **Modified** — `lineWidthSs` payload removed |
 | `dom/MutationReplayer.java` | **Modified** — `applyLayoutField` cases for the seven new fields |
 | `io/musicxml/HeaderBuilder.java` / `HeaderMapper.java` / `MusicXmlTags.java` | **Modified** — real page-layout write/read, legacy fallback, verso-first misc-field |
-| `io/SongLoader.java` (`.mssw` path) | **Modified** — center-derive margins on legacy import |
+| `io/LegacySongLoader.java` (`.mssw` path) | **Modified** — center-derive margins on legacy import |
 | `resources/songscribe/strings.properties` | **Modified** — dialog keys added; dead line-width keys removed |
 
 * * *
@@ -207,7 +207,7 @@ Unit tests only. Extend `MusicXmlDefaultsRoundTripTest`, which already covers th
 
 ### Legacy load
 - old `.musicxml` (no `<page-margins>`) and `.mssw`: center-derived margins reproduce the stored line width **exactly**
-- `LineWidthTooLarge` guard against the new bound (`paperWidthInches − 2 × MIN_MARGIN_INCHES`)
+- the line-width limit of `ScoreView.openFile` against the new bound (`paperWidthInches − 2 × MIN_MARGIN_INCHES`)
 - a legacy file re-saved emits the new format
 
 ### Mutations

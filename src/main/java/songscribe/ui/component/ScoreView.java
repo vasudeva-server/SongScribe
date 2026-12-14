@@ -25,7 +25,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -55,18 +54,14 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
-import songscribe.dom.ChangeReport;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.error.RuntimeError;
-import songscribe.font.DocumentFontsHolder;
-import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
@@ -74,7 +69,6 @@ import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
-import songscribe.lint.Linter;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ActiveScriptDidChangeNotification;
@@ -124,7 +118,6 @@ import songscribe.util.StringUtils;
 public final class ScoreView
     extends JComponent
     implements
-    DocumentFontsHolder,
     InputHandlerCallback,
     LineComponent.SelectionProvider,
     OverlayHost,
@@ -139,8 +132,6 @@ public final class ScoreView
     public static final int LYRIC_EDITOR_Z_ORDER = 0;
 
     private static final String DISABLED_KEY_BINDING = "none";
-
-    private static final Script OPENING_SCRIPT = Script.LATIN;
 
     // Callers should not cache the colors; they are read from UIManager at render time.
     public static Color getPlayingNoteColor() {
@@ -179,23 +170,14 @@ public final class ScoreView
     // for the process, so there is no retirement to release them at.
     private final Bindings bindings = new Bindings();
 
-    private final Consumer<? super File> onFileOpened;
-
     private final ScoreViewState viewState;
 
     // In some contexts (such as playback), we don't want to allow dragging
     private boolean dragDisabled = false;
 
-    // Shown to no subscriber: the first setSong replaces it.
-    private Song song = new Song(new Ss(PageModel.getDefaultLineWidthSs()));
+    private SongDocument document;
 
-    // Deliberately not persisted: which script a reader last looked at is a property of the
-    // session, not of the document, so every song opens on OPENING_SCRIPT.
-    private Script activeScript = OPENING_SCRIPT;
-
-    private Linter linter = new Linter(song, activeScript);
-
-    private UndoHistory undoHistory = new UndoHistory(ChangeReport.EMPTY);
+    private LyricRenderMetrics lyricRenderMetrics;
 
     private final JScrollPane scrollPane;
 
@@ -213,8 +195,6 @@ public final class ScoreView
 
     private final ScoreInputHandler inputHandler;
 
-    private final DocumentFontManager documentFontManager;
-
     // The currently-open lyric editor overlay, if any. Set by LyricEditor.openOn /
     // dismiss so getActiveLyricEditor() doesn't have to scan getComponents() per paint.
     @Nullable private LyricEditor activeLyricEditor;
@@ -222,13 +202,17 @@ public final class ScoreView
     // Maps each registered KeyStroke to its action key so bindings can be toggled.
     private final Map<KeyStroke, Object> scoreKeyBindings = new LinkedHashMap<>();
 
-    public ScoreView(Consumer<? super File> onFileOpened) {
-        this.onFileOpened = onFileOpened;
+    /**
+     * The view shows {@code document}, but tells no subscriber: call {@link #announceDocument}
+     * when the subscribers exist.
+     */
+    public ScoreView(SongDocument document) {
+        this.document = document;
+        lyricRenderMetrics = LyricRenderMetrics.forFont(document.getSong().getFonts().getLyricsFont());
         viewState = new ScoreViewState();
 
         selectionCoordinator = new SelectionCoordinator(this);
         clipboardManager = new ClipboardManager();
-        documentFontManager = new DocumentFontManager(this);
         EditModeManager.init(selectionCoordinator, this, this);
 
         inputHandler = new ScoreInputHandler(this);
@@ -248,8 +232,6 @@ public final class ScoreView
         mainPanel = new MainPanel(this);
         mainPanel.setVisible(true);
         add(mainPanel, BorderLayout.CENTER);
-
-        documentFontManager.applyFonts();
 
         // Not stored: the bus holds the controller strongly, and nothing else calls it.
         new LintCalloutController(this);
@@ -275,6 +257,8 @@ public final class ScoreView
         );
 
         MessageSubscription.addProcessListener(this);
+
+        showDocument();
     }
 
     @Override
@@ -326,21 +310,28 @@ public final class ScoreView
     }
 
     public boolean openFile(File file) {
-        var result = SongFileLoader.load(file, new Ss(PageModel.getDefaultLineWidthSs()));
+        return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidthSs())) {
+            case SongLoadResult.Success(var song, var report) -> {
+                var lineWidthInches = DocumentScale.ssToInches(song.getLineWidthSs().value());
 
-        if (result instanceof SongLoadResult.Success success) {
-            var lineWidthInches = DocumentScale.ssToInches(success.song().getLineWidthSs().value());
+                if (lineWidthInches > PageModel.MAX_LINE_WIDTH_INCHES) {
+                    OptionDialogs.showErrorMessage(
+                        null,
+                        Strings.ALERT_TITLE_FILE_ERROR,
+                        new LocalizedMessage(Strings.ERROR_LINE_WIDTH_TOO_LARGE)
+                    );
+                    LOG.error(
+                        "Refused to open {}: line width {} inches exceeds maximum {}",
+                        file.getName(),
+                        lineWidthInches,
+                        PageModel.MAX_LINE_WIDTH_INCHES
+                    );
+                    yield false;
+                }
 
-            if (lineWidthInches > PageModel.MAX_LINE_WIDTH_INCHES) {
-                result = new SongLoadResult.LineWidthTooLarge(file, lineWidthInches, PageModel.MAX_LINE_WIDTH_INCHES);
-            }
-        }
-
-        return switch (result) {
-            case SongLoadResult.Success success -> {
-                setSong(success.song(), success.report());
-
-                onFileOpened.accept(FileUtils.hasExtension(file, FileExtensions.SONGWRITER) ? null : file);
+                // A save never writes the legacy format, so a legacy file is not the document's file.
+                var isLegacyFile = FileUtils.hasExtension(file, FileExtensions.SONGWRITER);
+                setDocument(new SongDocument(song, report, isLegacyFile ? null : file));
 
                 LOG.info("Song loaded: {}", file.getName());
                 yield true;
@@ -364,20 +355,6 @@ public final class ScoreView
                     null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ERROR_FILE_OPEN_NO_PERMISSION, file.getName())
                 );
                 LOG.error("Could not open file '{}': permission error", file.getName(), e.cause());
-                yield false;
-            }
-            case SongLoadResult.LineWidthTooLarge e -> {
-                OptionDialogs.showErrorMessage(
-                    null,
-                    Strings.ALERT_TITLE_FILE_ERROR,
-                    new LocalizedMessage(Strings.ERROR_LINE_WIDTH_TOO_LARGE)
-                );
-                LOG.error(
-                    "Refused to open {}: line width {} inches exceeds maximum {}",
-                    file.getName(),
-                    e.actualInches(),
-                    e.maxInches()
-                );
                 yield false;
             }
             case SongLoadResult.WrongSoftware e -> {
@@ -691,37 +668,43 @@ public final class ScoreView
         return controller;
     }
 
+    /** Never store the result: {@link #setDocument} replaces the instance. */
+    public SongDocument getDocument() {
+        return document;
+    }
+
     @Override
     public Song getSong() {
-        return song;
+        return document.getSong();
     }
 
     public Script getActiveScript() {
-        return activeScript;
+        return document.getActiveScript();
     }
 
     /**
-     * As {@link Linter#getReport}; a new song also gives a new report.
+     * The same instance until the song or the shown script changes, and a new one for a new
+     * document.
      */
     public LintReport getLintReport() {
-        return linter.getReport(activeScript);
+        return document.getLintReport();
     }
 
     public UndoHistory getUndoHistory() {
-        return undoHistory;
+        return document.getUndoHistory();
     }
 
     /**
-     * Which script is shown is a property of the session, not of the document: selecting one does
+     * Which script is shown is a property of the session, not of the song: selecting one does
      * not mark the song modified, and it adds no undo step.
      */
     public void setActiveScript(Script activeScript) {
-        if (activeScript == this.activeScript) {
+        if (activeScript == document.getActiveScript()) {
             return;
         }
 
-        this.activeScript = activeScript;
-        MessageCenter.post(new ActiveScriptDidChangeNotification(song));
+        document.setActiveScript(activeScript);
+        MessageCenter.post(new ActiveScriptDidChangeNotification(getSong()));
     }
 
     public String getSuggestedFileName() {
@@ -748,41 +731,40 @@ public final class ScoreView
     }
 
     /**
-     * @param report {@link ChangeReport#EMPTY} for a song no file holds
+     * The view owns {@code newDocument} from here on, and disposes the document that it replaces.
+     * The score shows {@link Script#LATIN} afterwards, whatever script it showed before.
      */
-    public void setSong(Song song, ChangeReport report) {
-        this.song = song;
-        activeScript = OPENING_SCRIPT;
-        linter = new Linter(song, activeScript);
-        undoHistory.dispose();
-        undoHistory = new UndoHistory(report);
-
-        // Before anything below lays the score out; a layout in the previous song's fonts would
-        // misplace the attribution and the tempo mark until the next edit.
-        documentFontManager.applyFonts();
-
-        // A new document gets its own chance to warn that a line does not fit; the alert is shown
-        // once per document.
-        LineComponent.resetOverflowWarning();
-
-        ZoomController.resetZoom(this);
-
-        relayoutPage();
-
+    public void setDocument(SongDocument newDocument) {
+        // While the document that plays is still in place, because each action that hears the stop
+        // reads the document.
         PlaybackController.stop();
+
+        var previousDocument = document;
+        document = newDocument;
+        previousDocument.dispose();
+
+        showDocument();
+        announceDocument();
+    }
+
+    /** Tells every subscriber that the document is in place. */
+    void announceDocument() {
+        selectionChanged();
+        MessageCenter.post(new DocumentDidLoadNotification(getSong(), document.getLoadReport()));
+    }
+
+    private void showDocument() {
         selectionCoordinator.clearSelection();
 
+        // Before anything below lays the score out, so that no line of the previous song is
+        // measured and no text is measured in the previous song's fonts.
+        mainPanel.applySongFonts();
         mainPanel.songDidChange();
         retargetOverlays();
 
+        ZoomController.resetZoom(this);
+        relayoutPage();
         syncPlaybackPrefs();
-
-        // The selection was cleared above without a post, which would leave the actions
-        // reflecting the previous song's selection.
-        selectionChanged();
-
-        // Posted last, once all ScoreView state is consistent.
-        MessageCenter.post(new DocumentDidLoadNotification(song, report));
 
         scrollPane.getViewport().setViewPosition(new Point(0, 0));
 
@@ -839,10 +821,7 @@ public final class ScoreView
         this.dragDisabled = dragDisabled;
     }
 
-    /**
-     * Only a new song, a change of page size or a change of zoom needs this; content changes
-     * re-fit the page through {@link #getPreferredSize}.
-     */
+    /** Call after a new song, a change of page size or a change of zoom. */
     public void relayoutPage() {
         // layoutPage expects view px, so the width is folded with the current zoom; otherwise the
         // page is centered for the wrong width at any zoom other than 100%.
@@ -1127,16 +1106,18 @@ public final class ScoreView
     }
 
     public LyricRenderMetrics getLyricRenderMetrics() {
-        return documentFontManager.getLyricRenderMetrics();
+        var lyricsFont = getSong().getFonts().getLyricsFont();
+
+        if (!lyricRenderMetrics.lyricsFont().equals(lyricsFont)) {
+            lyricRenderMetrics = LyricRenderMetrics.forFont(lyricsFont);
+        }
+
+        return lyricRenderMetrics;
     }
 
     /** How the lyrics that the score shows are measured. */
     public LyricMeasurement getLyricMeasurement() {
-        return new LyricMeasurement(getLyricRenderMetrics(), activeScript);
-    }
-
-    public void rebuildLyricRenderMetrics() {
-        documentFontManager.rebuildLyricRenderMetrics();
+        return new LyricMeasurement(getLyricRenderMetrics(), getActiveScript());
     }
 
     @Nullable
@@ -1146,15 +1127,6 @@ public final class ScoreView
 
     public void setActiveLyricEditor(@Nullable LyricEditor editor) {
         activeLyricEditor = editor;
-    }
-
-    @Override
-    public Font getFont(FontKey key) {
-        return song.getFonts().getFont(key);
-    }
-
-    void applyDocumentFonts() {
-        documentFontManager.applyFonts();
     }
 
     /**

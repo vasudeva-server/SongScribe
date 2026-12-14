@@ -266,10 +266,7 @@ final class MeasureBuilder {
         return new LineOutput(line, lineIndex, measures, outputs, emitted);
     }
 
-    /**
-     * Exposed for the empty-song case, which contributes one measure belonging to no line.
-     */
-    static Measure buildMeasure(BuildContext context, int measureNumber) {
+    private static Measure buildMeasure(BuildContext context, int measureNumber) {
         var measure = context.factory().createScorePartwisePartMeasure();
         measure.setNumber(Integer.toString(measureNumber));
         return measure;
@@ -279,7 +276,7 @@ final class MeasureBuilder {
      * Measure 1's {@code <key>} never carries a {@code <cancel>}: nothing precedes it, so there
      * is no signature for it to cancel.
      */
-    static Attributes buildAttributes(BuildContext context) {
+    private static Attributes buildAttributes(BuildContext context) {
         var factory = context.factory();
         var attributes = factory.createAttributes();
         attributes.setDivisions(BigDecimal.valueOf(MusicXmlUnits.DIVISIONS));

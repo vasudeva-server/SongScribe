@@ -141,8 +141,8 @@ public final class KeyInheritance {
     }
 
     /**
-     * @return null when no line stands where the chain is re-derived from: the song is now empty,
-     *     or a later mutation in the same batch has since shortened it
+     * @return null when no line stands where the chain is re-derived from, because a later mutation
+     *     in the same batch has since shortened the song
      */
     private @Nullable KeyMove departingLineKeyMove(int lineIndex) {
         var originIndex = Math.max(lineIndex - 1, 0);
@@ -221,18 +221,8 @@ public final class KeyInheritance {
             return;
         }
 
-        Key materialized;
-
-        if (inherited != null) {
-            materialized = inherited;
-        } else if (lines.size() > 1) {
-            // A line with nothing to inherit was inserted in front of the line that was first.
-            materialized = lines.get(1).getRunningKey();
-        } else {
-            materialized = Key.DEFAULT;
-        }
-
-        firstLine.setKey(materialized);
+        // A first line with nothing to inherit was inserted in front of the line that was first.
+        firstLine.setKey(inherited != null ? inherited : lines.get(1).getRunningKey());
     }
 
     private void propagateInheritedKeys(KeyMove keyMove) {
@@ -241,7 +231,7 @@ public final class KeyInheritance {
         // A document under construction may not have put line 0 in a key yet, and until it does
         // there is no key for any later line to be in either. The load settles the whole list in
         // one pass at the end.
-        if (lines.isEmpty() || lines.getFirst().getKey() == null) {
+        if (lines.getFirst().getKey() == null) {
             return;
         }
 
@@ -356,11 +346,6 @@ public final class KeyInheritance {
         inheritedKeys.clear();
 
         var lines = song.getLines();
-
-        if (lines.isEmpty()) {
-            return;
-        }
-
         var firstLine = lines.getFirst();
 
         if (firstLine.getKey() == null) {

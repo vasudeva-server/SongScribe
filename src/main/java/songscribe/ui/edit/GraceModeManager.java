@@ -220,7 +220,7 @@ public final class GraceModeManager {
             component.requireLayoutResult(), component.getLyricMeasurement()
         );
 
-        if (!result.measuredLine().fitsWithinLine(line.getSong().getLineWidthSs().value())) {
+        if (!result.measuredLine().fits()) {
             return null;
         }
 

@@ -58,4 +58,48 @@ public final class XmlFixtures {
     public static String emptyTag(String name, String attrName, String attrValue) {
         return '<' + name + ' ' + attr(attrName, attrValue) + "/>";
     }
+
+    /**
+     * A {@code .mssw} document of {@code lines}, with no accidentals in its key.
+     *
+     * @param headerTags tags of the song, in front of its lines; a tag that the frame states too
+     *                   replaces the value of the frame
+     * @param lines      each from {@link #legacyLine}
+     */
+    public static String legacyDocument(String headerTags, String... lines) {
+        return """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <composition version="2.10">
+              <keys>0</keys>
+              <keytype>FLATS</keytype>
+              <songtitle>Untitled</songtitle>
+              %s
+              <lines>%s</lines>
+              <view/>
+            </composition>
+            """.formatted(headerTags, String.join("", lines));
+    }
+
+    /**
+     * One line of a {@code .mssw} document.
+     *
+     * @param marks the tags of the marks that the line states apart from its notes
+     * @param notes each from {@link #legacyNote}
+     */
+    public static String legacyLine(String marks, String... notes) {
+        return element("line", marks + element("notes", String.join("", notes)));
+    }
+
+    /**
+     * One element of a line of a {@code .mssw} document, on the middle staff line.
+     *
+     * @param type    the name of its type in the format
+     * @param content the tags after its staff position
+     */
+    public static String legacyNote(String type, String... content) {
+        return openTag("note", "type", type)
+            + element("staffposition", "0")
+            + String.join("", content)
+            + closeTag("note");
+    }
 }

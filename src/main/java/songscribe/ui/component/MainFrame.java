@@ -69,12 +69,8 @@ import org.slf4j.LoggerFactory;
 import songscribe.FileExtensions;
 import songscribe.SongScribe;
 import songscribe.Strings;
-import songscribe.dom.ChangeReport;
-import songscribe.dom.Song;
-import songscribe.dom.Ss;
 import songscribe.error.RuntimeError;
 import songscribe.io.SongFileWriter;
-import songscribe.layout.PageModel;
 import songscribe.lifecycle.Shutdown;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
@@ -88,7 +84,6 @@ import songscribe.message.command.ToggleLoopPlaybackCommand;
 import songscribe.message.command.TogglePlayWithRepeatsCommand;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.DocumentWasSavedNotification;
-import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
@@ -107,7 +102,6 @@ import songscribe.ui.menu.MenuController;
 import songscribe.ui.platform.mac.MacWindowControls;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
-import songscribe.undo.UndoHistory;
 import songscribe.util.ExtensionFileFilter;
 import songscribe.util.FileUtils;
 import songscribe.util.ModifierState;
@@ -155,9 +149,6 @@ public class MainFrame extends JFrame {
     public String appName;
 
     private final ScoreView scoreView;
-
-    @Nullable
-    private File currentFile = null;
 
     @Nullable
     private JLabel titleBarLabel = null;
@@ -254,7 +245,7 @@ public class MainFrame extends JFrame {
         setTitle(appName);
         setAppIcon();
 
-        scoreView = new ScoreView(this::setCurrentFile);
+        scoreView = new ScoreView(SongDocument.blank());
 
         // The actions reach the score view through this frame, and everything below reads the
         // actions.
@@ -643,7 +634,7 @@ public class MainFrame extends JFrame {
 
         // Not in ScoreView's constructor: the load's subscribers include the actions and the
         // toolbar, which are built after the view.
-        scoreView.setSong(new Song(new Ss(PageModel.getDefaultLineWidthSs())), ChangeReport.EMPTY);
+        scoreView.announceDocument();
 
         initContentSplitPane();
         contentPane.add(contentSplitPane, BorderLayout.CENTER);
@@ -884,11 +875,6 @@ public class MainFrame extends JFrame {
     }
 
     @Handler
-    public void songDidChange(SongDidChangeNotification message) {
-        updateTitle();
-    }
-
-    @Handler
     public void documentDidLoad(DocumentDidLoadNotification message) {
         updateTitle();
     }
@@ -898,11 +884,6 @@ public class MainFrame extends JFrame {
         updateTitle();
     }
 
-    /**
-     * An undo or a redo moves its step after the replay bracket's notification has refreshed the
-     * title, so the title is refreshed again once {@link UndoHistory#isModified()} has its new
-     * answer.
-     */
     @Handler
     public void undoStateDidChange(UndoStateDidChangeNotification message) {
         updateTitle();
@@ -916,22 +897,14 @@ public class MainFrame extends JFrame {
         return scoreView.getController();
     }
 
-    @Nullable
-    public File getCurrentFile() {
-        return currentFile;
-    }
-
-    public void setCurrentFile(@Nullable File saveFile) {
-        currentFile = saveFile;
-        updateTitle();
-    }
-
     String getDisplayName() {
-        if (currentFile == null) {
+        var file = scoreView.getDocument().getFile();
+
+        if (file == null) {
             return Strings.get(Strings.DOCUMENT_UNTITLED);
         }
 
-        return FileUtils.getPathWithoutExtension(currentFile.getName());
+        return FileUtils.getPathWithoutExtension(file.getName());
     }
 
     @Handler
@@ -940,8 +913,7 @@ public class MainFrame extends JFrame {
             return;
         }
 
-        setCurrentFile(null);
-        scoreView.setSong(new Song(new Ss(PageModel.getDefaultLineWidthSs())), ChangeReport.EMPTY);
+        scoreView.setDocument(SongDocument.blank());
         scoreView.requestFocusInWindow();
         LOG.info("New song");
     }
@@ -1005,7 +977,9 @@ public class MainFrame extends JFrame {
 
     @Handler
     public void handleRevertToSaved(RevertToSavedCommand message) {
-        if (currentFile == null) {
+        var file = scoreView.getDocument().getFile();
+
+        if (file == null) {
             return;
         }
 
@@ -1021,7 +995,7 @@ public class MainFrame extends JFrame {
             return;
         }
 
-        openFileAndUpdateRecents(currentFile);
+        openFileAndUpdateRecents(file);
     }
 
     private void openFileAndUpdateRecents(File file) {
@@ -1050,7 +1024,9 @@ public class MainFrame extends JFrame {
             return false;
         }
 
-        return (currentFile == null) ? chooseFileAndWrite() : saveCurrentFile();
+        var file = scoreView.getDocument().getFile();
+
+        return file == null ? chooseFileAndWrite() : writeSong(file);
     }
 
     private boolean saveAs() {
@@ -1059,43 +1035,35 @@ public class MainFrame extends JFrame {
 
     /** Asked before the file chooser opens, because a "No" after it discards the user's choice of file. */
     private boolean saveIsAllowed() {
-        return Output.SAVE.allowed(this, scoreView.getLintReport());
+        return Output.SAVE.confirm(this, scoreView.getLintReport());
     }
 
-    private boolean saveCurrentFile() {
-        if (currentFile == null) {
+    /** A file that is written is the file of the document afterwards; a failure leaves the document alone. */
+    private boolean writeSong(File file) {
+        var document = scoreView.getDocument();
+
+        try {
+            SongFileWriter.write(document.getSong(), file);
+        } catch (IOException e) {
+            LOG.error("Failed to save {}", file.getName(), e);
+            OptionDialogs.showErrorMessage(
+                this,
+                Strings.ALERT_TITLE_FILE_ERROR,
+                new LocalizedMessage(Strings.ERROR_FILE_SAVE)
+            );
             return false;
         }
 
-        return writeSong(currentFile);
-    }
-
-    /** Leaves the window's current file alone. */
-    private boolean writeSong(File file) {
-        var song = scoreView.getSong();
-
-        try {
-            if (SongFileWriter.write(song, file)) {
-                LOG.info("Saved: {}", file.getName());
-                scoreView.getUndoHistory().markSaved();
-                return true;
-            }
-        } catch (IOException e) {
-            LOG.error("Failed to save {}", file.getName(), e);
-        }
-
-        OptionDialogs.showErrorMessage(
-            this,
-            Strings.ALERT_TITLE_FILE_ERROR,
-            new LocalizedMessage(Strings.ERROR_FILE_SAVE)
-        );
-        return false;
+        LOG.info("Saved: {}", file.getName());
+        document.markSavedTo(file);
+        return true;
     }
 
     private boolean chooseFileAndWrite() {
-        var suggestedFileName = currentFile == null
+        var document = scoreView.getDocument();
+        var suggestedFileName = document.getFile() == null
             ? scoreView.getSuggestedFileName()
-            : FileUtils.getPathWithoutExtension(currentFile.getName());
+            : getDisplayName();
         var saveFile = PlatformFileDialog.showSaveDialog(
             this,
             Strings.get(Strings.DIALOG_SAVE_AS_TITLE),
@@ -1112,7 +1080,6 @@ public class MainFrame extends JFrame {
             return false;
         }
 
-        setCurrentFile(saveFile);
         RecentDocumentsManager.add(saveFile.toPath().toAbsolutePath());
         return true;
     }

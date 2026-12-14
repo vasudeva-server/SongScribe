@@ -165,11 +165,6 @@ public final class InsertionPointMode {
         return targetLineComponent;
     }
 
-    /** Package-private: test support only. */
-    InsertionMarkerOverlay getInsertionMarkerOverlay() {
-        return insertionMarkerOverlay;
-    }
-
     private void setActive(boolean active) {
         this.active = active;
         MessageCenter.post(new InsertionPointModeDidChangeNotification(active));

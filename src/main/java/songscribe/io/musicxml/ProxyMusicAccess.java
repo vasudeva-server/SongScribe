@@ -119,9 +119,7 @@ final class ProxyMusicAccess {
         return values.isEmpty() ? null : values.getFirst();
     }
 
-    /**
-     * {@code null} for a document with no part, which the reader maps to a song with no lines.
-     */
+    /** {@code null} for a document with no part. */
     static ScorePartwise.@Nullable Part firstPart(ScorePartwise score) {
         var parts = score.getPart();
         return parts.isEmpty() ? null : parts.getFirst();

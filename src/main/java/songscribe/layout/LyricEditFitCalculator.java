@@ -42,10 +42,10 @@ public final class LyricEditFitCalculator {
     /**
      * An empty line always fits.
      */
-    public static boolean lineFits(Line line, LyricMeasurement lyricMeasurement, double staffRightMarginSs) {
+    public static boolean lineFits(Line line, LyricMeasurement lyricMeasurement) {
         return MeasuredLine
             .of(ProjectedLine.asItStands(line), line.nextLineRunningKey(), lyricMeasurement)
-            .fitsWithinLine(staffRightMarginSs);
+            .fits();
     }
 
     /**
@@ -59,19 +59,14 @@ public final class LyricEditFitCalculator {
      * before returning; EDT-only, and no mutation is recorded. The end of a syllable candidate
      * need only carry the correct continues-status ({@link songscribe.dom.SyllableEnd#continuesWord}).
      */
-    public static boolean lyricEditFits(
-        Line line,
-        Candidate candidate,
-        LyricMeasurement lyricMeasurement,
-        double staffRightMarginSs) {
-
+    public static boolean lyricEditFits(Line line, Candidate candidate, LyricMeasurement lyricMeasurement) {
         var element = line.getElement(candidate.index());
         var script = lyricMeasurement.script();
         var before = element.getLyricForScript(script);
 
         try {
             applyLyric(element, script, candidate.lyric());
-            return lineFits(line, lyricMeasurement, staffRightMarginSs);
+            return lineFits(line, lyricMeasurement);
         } finally {
             applyLyric(element, script, before);
         }

@@ -93,6 +93,11 @@ public final class StringUtils {
     private static final String ELLIPSIS = "…";              // U+2026
     private static final Pattern SHORT_A_PATTERN = Pattern.compile("[ăĂ]");
 
+    // The complement of the Char production of XML 1.0. A surrogate that is not in a pair is in it.
+    private static final Pattern UNSTORABLE_CHARACTER_PATTERN = Pattern.compile(
+        "[^\\t\\n\\r\\x{20}-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{10000}-\\x{10FFFF}]"
+    );
+
     private StringUtils() {}
 
     public static String capitalizeSentence(String input) {
@@ -405,6 +410,16 @@ public final class StringUtils {
     }
 
     /**
+     * Returns {@code text} without the characters that an XML 1.0 document cannot hold. A song file
+     * with one of them does not open again, so no text of a song may hold one.
+     *
+     * @invariant every character that an XML 1.0 document can hold stays, in its order
+     */
+    public static String removeUnstorableCharacters(String text) {
+        return UNSTORABLE_CHARACTER_PATTERN.matcher(text).replaceAll("");
+    }
+
+    /**
      * What {@link #processText} does with a short A ({@code ă}, {@code Ă}).
      */
     public enum ShortA {
@@ -413,9 +428,10 @@ public final class StringUtils {
     }
 
     /**
-     * Cleans the text of one field: trims it, collapses each run of spaces after a character
-     * that is not whitespace to one space, makes it typographic as {@link #toTypographic} does,
-     * and under {@link ShortA#STRIP} replaces each {@code ă} with {@code a} and each {@code Ă}
+     * Cleans the text of one field: removes the characters that
+     * {@link #removeUnstorableCharacters} removes, trims it, collapses each run of spaces after a
+     * character that is not whitespace to one space, makes it typographic as {@link #toTypographic}
+     * does, and under {@link ShortA#STRIP} replaces each {@code ă} with {@code a} and each {@code Ă}
      * with {@code A}.
      *
      * <p>Idempotent because the song model and the song settings dialog both apply it.
@@ -425,7 +441,7 @@ public final class StringUtils {
      * @invariant under {@link ShortA#STRIP} the result holds no {@code ă} and no {@code Ă}
      */
     public static String processText(String text, ShortA shortA) {
-        var trimmed = text.trim();
+        var trimmed = removeUnstorableCharacters(text).trim();
 
         if (trimmed.isEmpty()) {
             return trimmed;

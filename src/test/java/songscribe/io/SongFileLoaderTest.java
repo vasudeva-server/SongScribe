@@ -34,11 +34,15 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.SongFactory;
+import songscribe.io.musicxml.MusicXmlWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.io.XmlFixtures.legacyDocument;
+import static songscribe.io.XmlFixtures.legacyLine;
+import static songscribe.io.XmlFixtures.legacyNote;
 
 /**
  * {@link SongFileLoader#load}: a document of either format that holds a key change restating the
@@ -79,39 +83,13 @@ class SongFileLoaderTest extends UnitTest {
     }
 
     /** One line in the document key holding a key change that restates it. */
-    private static final String LEGACY_DOCUMENT = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <composition version="2.10">
-          <keys>0</keys>
-          <keytype>FLATS</keytype>
-          <songtitle>Untitled</songtitle>
-          <linewidth>94.5</linewidth>
-          <dynamicLayout>true</dynamicLayout>
-          <lines>
-            <line>
-              <lyricsypos>5.0</lyricsypos>
-              <notes>
-                <note type="CROTCHET">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="SINGLE_BARLINE">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="KEY_CHANGE">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="CROTCHET">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="FINAL_DOUBLE_BARLINE">
-                  <staffposition>0</staffposition>
-                </note>
-              </notes>
-            </line>
-          </lines>
-          <view/>
-        </composition>
-        """;
+    private static final String LEGACY_DOCUMENT = legacyDocument("", legacyLine(
+        "",
+        legacyNote("CROTCHET"),
+        legacyNote("SINGLE_BARLINE"),
+        legacyNote("KEY_CHANGE"),
+        legacyNote("CROTCHET"),
+        legacyNote("FINAL_DOUBLE_BARLINE")));
 
     private static String musicXmlDocument() {
         var song = buildSong(line -> {
@@ -122,7 +100,7 @@ class SongFileLoaderTest extends UnitTest {
         var text = new StringWriter();
         var writer = new PrintWriter(text);
 
-        SongFileWriter.write(song, writer);
+        MusicXmlWriter.writeSong(song, writer);
         writer.flush();
 
         return text.toString();

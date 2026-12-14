@@ -25,6 +25,7 @@ import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -46,12 +47,12 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.engraving.Staff;
-import songscribe.io.SongLoadResult;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ElementTypeAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.component.SongDocument;
 import songscribe.ui.component.score.LineComponent;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,8 +113,19 @@ final class ScoreDriver {
      * @effects there is no undo step, and the document is unmodified
      */
     void newSong() {
-        start(() -> new SongLoadResult.Success(
-            new Song(SongFactory.TEST_LINE_WIDTH), ChangeReport.EMPTY));
+        start(() -> newDocument(null));
+    }
+
+    /**
+     * Starts a test as {@link #newSong()}, on a document whose file is {@code file}. Nothing is
+     * written. Forget the file with {@link AppDriver#forgetCurrentFile} after the test.
+     */
+    void newSong(File file) {
+        start(() -> newDocument(file));
+    }
+
+    private static SongDocument newDocument(@Nullable File file) {
+        return new SongDocument(new Song(SongFactory.TEST_LINE_WIDTH), ChangeReport.EMPTY, file);
     }
 
     /**
@@ -123,16 +135,17 @@ final class ScoreDriver {
      * @param fixtureName a name that {@link Fixtures#load} takes
      */
     void loadFixture(String fixtureName) {
-        start(() -> Fixtures.load(fixtureName));
+        start(() -> {
+            var loaded = Fixtures.load(fixtureName);
+
+            return new SongDocument(loaded.song(), loaded.report(), null);
+        });
     }
 
-    private void start(Callable<SongLoadResult.Success> source) {
+    private void start(Callable<SongDocument> source) {
         endPendingEntry();
 
-        GuiActionRunner.execute(() -> {
-            var loaded = source.call();
-            scoreView().setSong(loaded.song(), loaded.report());
-        });
+        GuiActionRunner.execute(() -> scoreView().setDocument(source.call()));
         app.pause();
 
         layOutEveryLine();

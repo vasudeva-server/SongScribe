@@ -31,10 +31,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
+import songscribe.dom.FermataAttachment;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
+import songscribe.dom.Tempo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -51,17 +53,22 @@ import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.dom.TempoSongs.marked;
+import static songscribe.dom.TempoSongs.tempoChange;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * A word and a melisma, in each form a syllable and a carrier can store and through a rest, a
- * breath mark and a single barline, read back as written. A song that one repair of
- * {@code PlacedLoad.repair} changed and reported loads clean after a save, for each repair that
- * stage reports. The lyrics are compared in the notation of {@code LyricNotes.notation}.
+ * breath mark and a single barline, read back as written. A song that a load repaired, in each of
+ * the ways that {@link #repairCases} names, loads clean after a save. The lyrics are compared in the
+ * notation of {@code LyricNotes.notation}.
  */
 class MusicXmlLyricChainTest extends UnitTest {
+
+    /** A speed that is not the default, so that the mark that states it is not redundant. */
+    private static final int CHANGED_BPM = 2 * Tempo.DEFAULT.beatsPerMinute().value();
 
     /**
      * A song whose lyrics a write and a read must leave as they were.
@@ -168,9 +175,20 @@ class MusicXmlLyricChainTest extends UnitTest {
         }
     }
 
-    /** One row for each repair of {@code PlacedLoad.repair} that reports what it changed. */
+    /**
+     * A mark that its element cannot hold, a mark that the song cannot keep, and damage to the
+     * glissandos, barlines, breath marks, words and melismas of a song. No type lists the repairs of
+     * a load, so nothing checks that each repair has a row.
+     */
     static Stream<RepairCase> repairCases() {
         return Stream.of(
+            new RepairCase("a fermata on a barline, which cannot hold it",
+                List.of(List.of(crotchet(), marked(singleBarline(), new FermataAttachment()), crotchet())),
+                ChangeHeading.FERMATAS_REMOVED),
+            new RepairCase("a tempo change on the song's first element",
+                List.of(List.of(
+                    marked(crotchet(), tempoChange(Tempo.DEFAULT.beat(), CHANGED_BPM)), crotchet())),
+                ChangeHeading.TEMPO_CHANGES_REMOVED),
             new RepairCase("a glissando from a grace note that ends its line",
                 List.of(List.of(crotchet(), pairedGrace(null)), List.of(crotchet())),
                 ChangeHeading.GLISSANDOS_REMOVED),

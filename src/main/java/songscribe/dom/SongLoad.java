@@ -72,6 +72,8 @@ public final class SongLoad {
      * @param lineWidth the line width of the song when the file states none
      * @invariant the report holds every change that {@code build} and the load stages reported
      *     through {@link Song#report}, in the order reported
+     * @invariant the song has at least one line: when {@code build} adds none, the song has one empty
+     *     line, and the report has no entry for it
      * @invariant the song is open for editing: an edit to it records an undo entry and posts a
      *     {@link songscribe.message.notification.SongDidChangeNotification}
      * @invariant the load records nothing for undo and posts no notification

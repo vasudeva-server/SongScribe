@@ -291,7 +291,7 @@ final class PreviewElementInserter {
         return InsertionSpacingCalculator
             .calculateInsertion(edit, lc.requireLayoutResult(), lc.getLyricMeasurement())
             .measuredLine()
-            .fitsWithinLine(edit.line().getSong().getLineWidthSs().value());
+            .fits();
     }
 
     private static void showLineFull(StaffElement element) {

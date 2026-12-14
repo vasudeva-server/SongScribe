@@ -43,35 +43,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ChangeReason.DatedPart.MUSIC;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.io.XmlFixtures.element;
+import static songscribe.io.XmlFixtures.legacyDocument;
+import static songscribe.io.XmlFixtures.legacyLine;
+import static songscribe.io.XmlFixtures.legacyNote;
 
 /**
  * The tags from which the legacy {@code .mssw} reader takes the date of the music, the text that it
  * quotes of them, and that the load reports a date that the song does not hold as stated.
  */
 class LegacyMusicDateTest extends UnitTest {
-
-    private static final String TAGGED_DOCUMENT = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <composition version="2.10">
-          <keys>0</keys>
-          <keytype>FLATS</keytype>
-          <songtitle>Untitled</songtitle>
-          %s
-          <lines>
-            <line>
-              <notes>
-                <note type="CROTCHET">
-                  <staffposition>0</staffposition>
-                </note>
-                <note type="FINAL_DOUBLE_BARLINE">
-                  <staffposition>0</staffposition>
-                </note>
-              </notes>
-            </line>
-          </lines>
-          <view/>
-        </composition>
-        """;
 
     /**
      * @param reasons the reason of each entry that the load reports of a date
@@ -105,7 +85,7 @@ class LegacyMusicDateTest extends UnitTest {
         var file = directory.resolve("music-date.mssw");
         Files.writeString(file, testCase.document());
 
-        assertThat(SongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
                 assertThat(success.song().getMetadata().attribution().musicDate()).isEqualTo(testCase.expected());
                 assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED))
@@ -114,7 +94,10 @@ class LegacyMusicDateTest extends UnitTest {
     }
 
     private static DateCase tags(String description, String tags, PartialDate expected, ChangeReason... reasons) {
-        return new DateCase("tags: " + description, TAGGED_DOCUMENT.formatted(tags), expected, List.of(reasons));
+        var document = legacyDocument(
+            tags, legacyLine("", legacyNote("CROTCHET"), legacyNote("FINAL_DOUBLE_BARLINE")));
+
+        return new DateCase("tags: " + description, document, expected, List.of(reasons));
     }
 
     private static String dateTags(String year, String month, String day) {

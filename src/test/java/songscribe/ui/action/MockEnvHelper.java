@@ -31,6 +31,7 @@ import songscribe.ui.ViewScale;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
+import songscribe.ui.component.SongDocument;
 import songscribe.ui.selection.SelectionCoordinator;
 
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -81,6 +82,7 @@ public final class MockEnvHelper {
         var mockSong = mock(Song.class);
         when(mockScore.getSong()).thenReturn(mockSong);
         when(mockScore.getLintReport()).thenReturn(LintReport.EMPTY);
+        when(mockScore.getDocument()).thenReturn(mock(SongDocument.class));
 
         return new MockEnv(mockFrame, mockScore, mockCoordinator, mockCtrl);
     }

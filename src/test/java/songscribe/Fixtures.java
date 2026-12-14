@@ -30,8 +30,8 @@ import org.xml.sax.SAXException;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.io.LegacySongLoader;
 import songscribe.io.SongLoadResult;
-import songscribe.io.SongLoader;
 import songscribe.io.musicxml.MusicXmlReader;
 
 /**
@@ -91,7 +91,7 @@ public final class Fixtures {
             }
         }
 
-        var result = SongLoader.load(file, SongFactory.TEST_LINE_WIDTH);
+        var result = LegacySongLoader.load(file, SongFactory.TEST_LINE_WIDTH);
 
         if (result instanceof SongLoadResult.Success success) {
             return success;

@@ -24,7 +24,12 @@ import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.font.DocumentFonts;
 
-/** Lays out lines in the default document fonts, with Latin lyrics. */
+import static songscribe.dom.SongFactory.setLineWidth;
+
+/**
+ * Lays out lines of songs in the default document fonts, with Latin lyrics. Each song has a line
+ * width of {@link #STAFF_RIGHT_MARGIN_SS} afterwards.
+ */
 public final class LineLayouts {
 
     /** Wide enough that a line of a few notes fits at natural spacing. */
@@ -41,7 +46,8 @@ public final class LineLayouts {
     }
 
     static LayoutResult layOut(Line line, LyricLayoutBuilder.EnteringMark enteringMark) {
-        return new LayoutEngine(LYRIC_MEASUREMENT, STAFF_RIGHT_MARGIN_SS, DocumentFonts.defaultFonts())
-            .layout(line, enteringMark);
+        setLineWidth(line.getSong(), STAFF_RIGHT_MARGIN_SS);
+
+        return new LayoutEngine(LYRIC_MEASUREMENT).layout(line, enteringMark);
     }
 }

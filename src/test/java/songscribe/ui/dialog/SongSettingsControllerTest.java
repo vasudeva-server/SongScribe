@@ -73,13 +73,9 @@ class SongSettingsControllerTest extends UnitTest {
     @Test
     void testAWiderLyricsFontThatPushesAFittingLinePastTheMarginIsRefused() {
         var song = songWithLongSyllable();
-        var lineWidthSs = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS)
-            .filter(width -> fitsAt(song, LYRICS_FONT, width))
-            .findFirst()
-            .orElseThrow();
-        setLineWidth(song, lineWidthSs);
+        narrowUntilItJustFits(song.getLine(0));
 
-        assertThat(fitsAt(song, WIDER_LYRICS_FONT, lineWidthSs))
+        assertThat(fits(song.getLine(0), WIDER_LYRICS_FONT))
             .as("the wider font overflows where the current one just fits")
             .isFalse();
 
@@ -94,7 +90,7 @@ class SongSettingsControllerTest extends UnitTest {
         var song = songWithLongSyllable();
         setLineWidth(song, NARROWEST_LINE_WIDTH_SS);
 
-        assertThat(fitsAt(song, LYRICS_FONT, NARROWEST_LINE_WIDTH_SS))
+        assertThat(fits(song.getLine(0), LYRICS_FONT))
             .as("the line overflows with the current font")
             .isFalse();
 
@@ -115,16 +111,12 @@ class SongSettingsControllerTest extends UnitTest {
         );
         var overflowingLine = song.getLine(0);
         var fittingLine = song.getLine(1);
-        var lineWidthSs = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS)
-            .filter(width -> fitsAt(fittingLine, LYRICS_FONT, width))
-            .findFirst()
-            .orElseThrow();
-        setLineWidth(song, lineWidthSs);
+        narrowUntilItJustFits(fittingLine);
 
-        assertThat(fitsAt(overflowingLine, LYRICS_FONT, lineWidthSs))
+        assertThat(fits(overflowingLine, LYRICS_FONT))
             .as("the first line overflows with the current font")
             .isFalse();
-        assertThat(fitsAt(fittingLine, WIDER_LYRICS_FONT, lineWidthSs))
+        assertThat(fits(fittingLine, WIDER_LYRICS_FONT))
             .as("the wider font breaks the second line")
             .isFalse();
 
@@ -203,12 +195,20 @@ class SongSettingsControllerTest extends UnitTest {
             EditedFonts.ROLES.stream().collect(Collectors.toMap(Function.identity(), fonts::getFont)));
     }
 
-    private static boolean fitsAt(Song song, Font lyricsFont, double lineWidthSs) {
-        return fitsAt(song.getLine(0), lyricsFont, lineWidthSs);
+    /** Gives the song of {@code line} the narrowest line width at which {@code line} fits in {@link #LYRICS_FONT}. */
+    private static void narrowUntilItJustFits(Line line) {
+        var fits = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS)
+            .anyMatch(lineWidthSs -> {
+                setLineWidth(line.getSong(), lineWidthSs);
+
+                return fits(line, LYRICS_FONT);
+            });
+
+        assertThat(fits).as("one of the line widths holds the line").isTrue();
     }
 
-    private static boolean fitsAt(Line line, Font lyricsFont, double lineWidthSs) {
+    private static boolean fits(Line line, Font lyricsFont) {
         return LyricEditFitCalculator.lineFits(
-            line, new LyricMeasurement(LyricRenderMetrics.forFont(lyricsFont), Script.LATIN), lineWidthSs);
+            line, new LyricMeasurement(LyricRenderMetrics.forFont(lyricsFont), Script.LATIN));
     }
 }

@@ -249,7 +249,7 @@ The test tree compiles only after phase 8. Do not compile in this phase.
    | `LyricEditorAcrossLineBreakTest`, typing | `two-lines-of-two-notes` for the melisma extended back and for the drawn hyphen; `many-lines` for the scroll; `tie-across-line-break` for the underscore | Four tests: the melisma extended back redraws the line before, as now; a hyphen on a line's last note opens the editor on the next line and scrolls it into view; a word typed across the break draws its hyphen to the line end and in front of the next line's first syllable; an underscore on the last note crosses the break, stops on the next line's first note, and is drawn there from where the continued tie starts |
    | `LyricEditorAcrossLineBreakTest`, playback | `melisma-across-line-break` | One test: both lines highlight each of the two notes. Keep the two notes in one test, because one playback reaches them in order. Call `PlaybackDriver`'s MIDI operation in this test, and remove the `@BeforeAll` |
 
-5. A test that changes the zoom or hides the panel does not restore it in its body when the next `newSong` or `loadFixture` sets it again: `ScoreView.setSong` resets the zoom, and a load sets the panel. Remove such restore code.
+5. A test that changes the zoom or hides the panel does not restore it in its body when the next `newSong` or `loadFixture` sets it again: `ScoreView.setDocument` resets the zoom, and a load sets the panel. Remove such restore code.
 6. Run `ide_optimize_imports` on each file you changed.
 
 ## ✅ Phase 8: Key, settings, grace and playback tests

@@ -41,11 +41,13 @@ public final class LyricNumbers {
      * @return {@code null} when no script has that lyric number
      */
     public static @Nullable Script toScript(int number) {
-        return switch (number) {
-            case LATIN_LYRIC_NUMBER -> Script.LATIN;
-            case BENGALI_LYRIC_NUMBER -> Script.BENGALI;
-            default -> null;
-        };
+        for (var script : Script.values()) {
+            if (number(script) == number) {
+                return script;
+            }
+        }
+
+        return null;
     }
 
     public static int number(Script script) {

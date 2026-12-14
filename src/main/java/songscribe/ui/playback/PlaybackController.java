@@ -43,6 +43,7 @@ import songscribe.midi.MidiSequenceBuilder;
 import songscribe.midi.PlaybackNoteDuration;
 import songscribe.midi.PlaybackSettings;
 import songscribe.midi.PlaybackTempo;
+import songscribe.midi.PlayingNoteMarker;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.LocalizedMessage;
@@ -169,15 +170,13 @@ public final class PlaybackController {
         // synchronously to subscribers such as the Play/Stop button, which derives its whole
         // label from that notification.
         if (meta.getType() == MidiMetaMessageTypes.SEQUENCE_NUMBER) {
-            var data = meta.getData();
-            var lineIndex = (data[0] << 8) | data[1];
-            var noteIndex = (data[2] << 8) | data[3];
+            var marker = PlayingNoteMarker.fromBytes(meta.getData());
 
             // A stop queued ahead of this message has already cleared the highlight; drawing
             // it now would leave a note highlighted after playback ends.
             EventQueue.invokeLater(() -> {
                 if (isPlaying()) {
-                    updatePlayingNote(lineIndex, noteIndex);
+                    updatePlayingNote(marker.lineIndex(), marker.elementIndex());
                 }
             });
         } else if (meta.getType() == MidiMetaMessageTypes.END_OF_TRACK) {

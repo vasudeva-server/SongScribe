@@ -422,15 +422,15 @@ public final class HorizontalSpacingCalculator {
      * The caller supplies the final ordered column list, so full layout and the insertion
      * pre-check get the same anchor, span and solve, and their verdicts agree.
      * <p>
-     * A solve that fits keeps every syllable inside {@code staffRightMarginSs}, and a syllable that
-     * opens a hyphen into the next line at least one hyphen's width inside it, and one that opens
+     * A solve that fits keeps every syllable inside the line width of the line's song, and a syllable
+     * that opens a hyphen into the next line at least one hyphen's width inside it, and one that opens
      * a melisma into the next line at least the melisma's minimum length inside it, because the
      * score clips everything past the end of the staff.
      *
      * @param columns never empty
      */
-    public static LineSolution solveLine(List<ElementColumn> columns, Line line, double staffRightMarginSs) {
-        return solveLine(columns, line, staffRightMarginSs, LineKeys.of(line));
+    public static LineSolution solveLine(List<ElementColumn> columns, Line line) {
+        return solveLine(columns, line, LineKeys.of(line));
     }
 
     /**
@@ -441,17 +441,16 @@ public final class HorizontalSpacingCalculator {
      * @param columns never empty
      * @param keys    {@link LineKeys#of(Line)} is what the committed layout uses
      */
-    public static LineSolution solveLine(
-        List<ElementColumn> columns, Line line, double staffRightMarginSs, LineKeys keys) {
-
+    public static LineSolution solveLine(List<ElementColumn> columns, Line line, LineKeys keys) {
+        var lineWidthSs = line.getSong().getLineWidthSs().value();
         var lifted = LyricLift.applyLyricLift(buildSprings(columns, line), columns);
         var springs = OpticalSpacing.applyCorrections(lifted, columns);
         var firstXSs = calculateAnchorXSs(columns.getFirst(), keys.headerKey());
         var reservationSs = trailingReservationSs(columns, line, keys);
-        var result = solveChain(springs, firstXSs, reservationSs, staffRightMarginSs);
+        var result = solveChain(springs, firstXSs, reservationSs, lineWidthSs);
 
         if (LogUtils.isTracingSpacing(LOG)) {
-            logLineSolve(columns, line, lifted, springs, result, staffRightMarginSs - firstXSs - reservationSs);
+            logLineSolve(columns, line, lifted, springs, result, lineWidthSs - firstXSs - reservationSs);
         }
 
         return new LineSolution(firstXSs, springs, result);

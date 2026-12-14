@@ -327,7 +327,7 @@ public final class LyricEditor extends MyJTextField {
     }
 
     void refreshFont() {
-        var zoomedFont = score.getViewScale().zoomedFont(score.getLyricsFont());
+        var zoomedFont = score.getViewScale().zoomedFont(score.getSong().getFonts().getLyricsFont());
         setFont(zoomedFont);
         fontMetrics = getFontMetrics(zoomedFont);
     }
@@ -803,18 +803,16 @@ public final class LyricEditor extends MyJTextField {
         }
 
         var lyricMeasurement = new LyricMeasurement(score.getLyricRenderMetrics(), activeScript);
-        var marginSs = line.getSong().getLineWidthSs().value();
-
         var index = line.getElementIndex(element);
         var candidate = new LyricEditFitCalculator.Candidate(index, lyric);
 
         // Probe the candidate first: it accepts almost every real edit, and returning here spares the
         // already-overflowing check below its own full rebuild-and-solve of the line.
-        if (LyricEditFitCalculator.lyricEditFits(line, candidate, lyricMeasurement, marginSs)) {
+        if (LyricEditFitCalculator.lyricEditFits(line, candidate, lyricMeasurement)) {
             return true;
         }
 
-        if (!LyricEditFitCalculator.lineFits(line, lyricMeasurement, marginSs)) {
+        if (!LyricEditFitCalculator.lineFits(line, lyricMeasurement)) {
             trace("fit check: line was already overflowing, allowing the edit anyway");
             return true;
         }

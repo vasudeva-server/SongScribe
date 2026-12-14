@@ -32,43 +32,48 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.FileExtensions;
 import songscribe.UnitTest;
+import songscribe.dom.Dots;
 import songscribe.dom.SongFactory;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.note;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
 /**
- * A {@code <note>} whose per-note bounds fall outside what SongScribe can represent — more than
- * two augmentation dots, or a pitch off the {@code StaffPosition.MIN..MAX} grid — is
- * refused as an invalid document rather than silently clamped or crashing the mapper.
+ * A {@code <note>} in a form that a SongScribe song cannot hold is refused as an invalid document,
+ * and the refusal names the value or the element, as {@link SongFileLoader#load} promises.
  */
 class MusicXmlNoteBoundsTest extends UnitTest {
 
     /**
-     * One out-of-bounds note and the value that put it out of bounds.
-     *
-     * @param description   the case, as the test's display name
-     * @param noteBody      the {@code <note>} the document holds
-     * @param offendingValue the value the refusal has to name, so that the reader of the message
-     *                       can find the note the document was refused for. The wording around it
-     *                       is the message's own business and is not pinned here
+     * @param named the part of the refusal that names the value or the element, so that the reader of
+     *              the message can find the note. The wording around it is not pinned
      */
-    private record BoundsCase(String description, String noteBody, String offendingValue) {}
+    private record BoundsCase(String description, String noteBody, String named) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     private static final int VALID_OCTAVE = 4;
 
+    private static final String VALID_PITCH = pitch(VALID_OCTAVE);
+
     private static final int OFF_GRID_OCTAVE = 20;
 
-    private static final int TOO_MANY_DOTS = 3;
+    private static final int TOO_MANY_DOTS = Dots.values().length;
+
+    private static final String UNKNOWN_NAME = "unknown-name";
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("boundsCases")
-    void testNoteOutsideItsBoundsIsInvalidFileFormat(BoundsCase testCase, @TempDir Path tempDir)
+    void testANoteThatASongCannotHoldIsInvalidFileFormatNamingTheCause(BoundsCase testCase, @TempDir Path tempDir)
             throws IOException {
         var file = tempDir.resolve("bounds." + FileExtensions.MUSICXML);
         Files.writeString(
@@ -78,34 +83,48 @@ class MusicXmlNoteBoundsTest extends UnitTest {
 
         assertThat(result).isInstanceOfSatisfying(SongLoadResult.InvalidFileFormat.class,
             invalidFileFormat -> assertThat(invalidFileFormat.detail())
-                .as("the refusal names the value the document was refused for")
-                .contains(testCase.offendingValue()));
+                .as("the refusal names what the document was refused for")
+                .contains(testCase.named()));
     }
 
     static Stream<BoundsCase> boundsCases() {
         return Stream.of(
             new BoundsCase(
-                "a note with three augmentation dots is refused",
-                note(VALID_OCTAVE, TOO_MANY_DOTS),
-                Integer.toString(TOO_MANY_DOTS)),
+                "more dots than a note can have",
+                note(VALID_PITCH, DURATION, QUARTER, "<dot/>".repeat(TOO_MANY_DOTS)),
+                "count " + TOO_MANY_DOTS + ' '),
             new BoundsCase(
-                "a pitch spelling a staff position off the grid is refused",
-                note(OFF_GRID_OCTAVE, 0),
-                Integer.toString(OFF_GRID_OCTAVE))
+                "a pitch off the staff grid",
+                note(pitch(OFF_GRID_OCTAVE), DURATION, QUARTER),
+                "C" + OFF_GRID_OCTAVE),
+            new BoundsCase(
+                "no note type",
+                note(VALID_PITCH, DURATION),
+                openTag(MusicXmlRoundTripSupport.NOTE_TYPE)),
+            new BoundsCase(
+                "an unknown note type",
+                note(VALID_PITCH, DURATION, element(MusicXmlRoundTripSupport.NOTE_TYPE, UNKNOWN_NAME)),
+                UNKNOWN_NAME),
+            new BoundsCase(
+                "an unknown kind of syllable",
+                note(VALID_PITCH, DURATION, QUARTER, element(
+                    MusicXmlRoundTripSupport.LYRIC,
+                    element(MusicXmlRoundTripSupport.SYLLABIC, UNKNOWN_NAME)
+                        + element(MusicXmlRoundTripSupport.LYRIC_TEXT, MusicXmlRoundTripSupport.SYLLABLE))),
+                openTag(MusicXmlRoundTripSupport.SYLLABIC))
         );
     }
 
-    /** A {@code <note>} carrying {@code <step>C</step><octave>octave</octave>} and {@code dotCount} dots. */
-    private static String note(int octave, int dotCount) {
-        return
-            "      " + openTag(MusicXmlTags.NOTE) + '\n' +
-            "        " + openTag(MusicXmlRoundTripSupport.PITCH) + '\n' +
-            "          " + element(MusicXmlRoundTripSupport.STEP, "C") + '\n' +
-            "          " + element(MusicXmlRoundTripSupport.OCTAVE, Integer.toString(octave)) + '\n' +
-            "        " + closeTag(MusicXmlRoundTripSupport.PITCH) + '\n' +
-            "        " + element(MusicXmlRoundTripSupport.DURATION, Integer.toString(MusicXmlUnits.DIVISIONS)) + '\n' +
-            "        " + element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_QUARTER) + '\n' +
-            "        <dot/>\n".repeat(dotCount) +
-            "      " + closeTag(MusicXmlTags.NOTE) + '\n';
+    private static final String DURATION =
+        element(MusicXmlRoundTripSupport.DURATION, Integer.toString(MusicXmlUnits.DIVISIONS));
+
+    private static final String QUARTER =
+        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_QUARTER);
+
+    private static String pitch(int octave) {
+        return element(
+            MusicXmlRoundTripSupport.PITCH,
+            element(MusicXmlRoundTripSupport.STEP, "C")
+                + element(MusicXmlRoundTripSupport.OCTAVE, Integer.toString(octave)));
     }
 }

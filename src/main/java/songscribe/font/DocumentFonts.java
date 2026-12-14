@@ -32,7 +32,7 @@ import songscribe.prefs.SystemPrefsKey;
 /**
  * Mutable holder for the eight document-level font roles.
  */
-public final class DocumentFonts implements DocumentFontsHolder {
+public final class DocumentFonts {
 
     private record FontPrefsKeys(FontKey key, SystemPrefsKey nameKey, SystemPrefsKey sizeKey) {}
 
@@ -56,7 +56,6 @@ public final class DocumentFonts implements DocumentFontsHolder {
         fonts.putAll(other.fonts);
     }
 
-    @Override
     public Font getFont(FontKey key) {
         var font = fonts.get(key);
 
@@ -65,6 +64,38 @@ public final class DocumentFonts implements DocumentFontsHolder {
         }
 
         return font;
+    }
+
+    public Font getTitleFont() {
+        return getFont(FontKey.TITLE);
+    }
+
+    public Font getSubtitleFont() {
+        return getFont(FontKey.SUBTITLE);
+    }
+
+    public Font getLyricsFont() {
+        return getFont(FontKey.LYRICS);
+    }
+
+    public Font getAttributionFont() {
+        return getFont(FontKey.ATTRIBUTION);
+    }
+
+    public Font getSubAttributionFont() {
+        return getFont(FontKey.SUB_ATTRIBUTION);
+    }
+
+    public Font getAnnotationFont() {
+        return getFont(FontKey.ANNOTATION);
+    }
+
+    public Font getFootnoteFont() {
+        return getFont(FontKey.FOOTNOTE);
+    }
+
+    public Font getBanglaFont() {
+        return getFont(FontKey.BANGLA);
     }
 
     public void setFont(FontKey key, Font font) {

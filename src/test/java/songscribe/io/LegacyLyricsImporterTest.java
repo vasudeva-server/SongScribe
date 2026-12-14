@@ -40,15 +40,12 @@ import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongFactory.LineBuilder;
-import songscribe.dom.SongFactory.LoadBuild;
-import songscribe.dom.SongLoad;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
-import static songscribe.dom.SongFactory.addLines;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.dom.SongFactory.noMarks;
+import static songscribe.dom.SongFactory.loadSongWithRecordedChanges;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -70,7 +67,7 @@ class LegacyLyricsImporterTest extends UnitTest {
      */
     @Test
     void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws URISyntaxException {
-        var result = SongLoader.load(Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH);
+        var result = LegacySongLoader.load(Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH);
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
         var success = (SongLoadResult.Success) result;
@@ -148,25 +145,6 @@ class LegacyLyricsImporterTest extends UnitTest {
         assertThat(notation(song)).containsExactlyElementsOf(testCase.expected());
     }
 
-    @Test
-    void testASyllableOnTheHostOfAPairedGraceNoteIsReportedAsDroppedOnItsLine() throws RefusedSongException {
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
-            addLines(song, line -> {
-                line.append(pairedGrace(null));
-                line.append(crotchet());
-                line.append(crotchet());
-            });
-
-            var changes = new ReaderChanges();
-            LegacyLyricsImporter.importLegacyLyrics(song.getLines(), "a b c", changes);
-            changes.reportTo(song);
-
-            return new LoadBuild(noMarks());
-        });
-
-        assertThat(loaded.report().changes()).containsExactly(syllableEntry(FIRST_LINE));
-    }
-
     private record DanglingWordCase(
         String description, List<LineBuilder> lines, String blob, List<List<String>> expected,
         List<ReportedChange> report) {
@@ -212,6 +190,10 @@ class LegacyLyricsImporterTest extends UnitTest {
                 List.of(noteThenPairedGraceAndHost), "a- c d", List.of(List.of("a", "", "", "d", "")),
                 List.of(syllableEntry(FIRST_LINE), wordEntry(FIRST_LINE))),
             new DanglingWordCase(
+                "a whole word on the host of a paired grace note is dropped, and no word ends",
+                List.of(pairedGraceAndHostThenNote), "a b c", List.of(List.of("a_", "|", "c", "")),
+                List.of(syllableEntry(FIRST_LINE))),
+            new DanglingWordCase(
                 "a syllable dropped on a later line ends the word on the line of the syllable before it",
                 List.of(twoNotes, pairedGraceAndHostThenNote), "a b-\n c d",
                 List.of(List.of("a", "b"), List.of("", "", "d", "")),
@@ -225,15 +207,9 @@ class LegacyLyricsImporterTest extends UnitTest {
     @MethodSource("danglingWordCases")
     void testAWordWithNoKeptNextSyllableEndsOnItsLastKeptSyllable(DanglingWordCase testCase)
         throws RefusedSongException {
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
-            addLines(song, testCase.lines().toArray(LineBuilder[]::new));
-
-            var changes = new ReaderChanges();
-            LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), changes);
-            changes.reportTo(song);
-
-            return new LoadBuild(noMarks());
-        });
+        var loaded = loadSongWithRecordedChanges(
+            (song, changes) -> LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), changes),
+            testCase.lines().toArray(LineBuilder[]::new));
 
         assertThat(notation(loaded.song())).containsExactlyElementsOf(testCase.expected());
         assertThat(loaded.report().changes()).containsExactlyElementsOf(testCase.report());

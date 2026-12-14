@@ -211,12 +211,10 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     /** Whether every line of {@code song} fits, as the committed layout solves it. */
     private static boolean everyLineFits(Song song) {
-        var staffRightMarginSs = song.getLineWidthSs().value();
-
         for (var line : song.getLines()) {
             var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
 
-            if (HorizontalSpacingCalculator.solveLine(columns, line, staffRightMarginSs).isInfeasible()) {
+            if (HorizontalSpacingCalculator.solveLine(columns, line).isInfeasible()) {
                 return false;
             }
         }

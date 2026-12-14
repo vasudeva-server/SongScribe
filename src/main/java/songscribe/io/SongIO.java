@@ -161,10 +161,6 @@ public final class SongIO {
          * Line 0 has nothing to inherit from, so it alone needs the document-level key.
          */
         private void applyDocumentKeyToFirstLine(List<Line> lines) throws SAXException {
-            if (lines.isEmpty()) {
-                return;
-            }
-
             var firstLine = lines.getFirst();
 
             if (firstLine.getKey() == null) {
@@ -500,6 +496,12 @@ public final class SongIO {
         LegacyBuild finishBuild() throws SAXException {
             if (noteReader == null && lineReader == null) {
                 throw new SAXException("The document has no <song> or <composition> element.");
+            }
+
+            // The key of the document belongs to the first line, so a file with no line needs one
+            // here, and not only after the build.
+            if (parsedLines.isEmpty()) {
+                parsedLines.add(new LineDraft(song));
             }
 
             var ctx = new MigrationContext(song, changes);

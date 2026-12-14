@@ -72,11 +72,9 @@ record PlacedLoad(Song song) {
 
         repairLyricsReported(lines, () -> lines.forEach(Line::endChainsAtRepeats), RecordedChange::lyricChainsEnded);
 
-        if (!lines.isEmpty()) {
-            var lastLine = lines.getLast();
-            repairLyricsReported(lines, lastLine::endWordsAtSongEnd, RecordedChange::songEndWordEnded);
-            repairLyricsReported(lines, lastLine::stopMelismasAtSongEnd, RecordedChange::songEndMelismaStopped);
-        }
+        var lastLine = lines.getLast();
+        repairLyricsReported(lines, lastLine::endWordsAtSongEnd, RecordedChange::songEndWordEnded);
+        repairLyricsReported(lines, lastLine::stopMelismasAtSongEnd, RecordedChange::songEndMelismaStopped);
 
         repairLyricsReported(
             lines, () -> lines.forEach(Line::endMelismasBeforePairedGraceNotes), RecordedChange::melismasShortened);

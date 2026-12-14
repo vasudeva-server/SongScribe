@@ -31,7 +31,6 @@ import songscribe.dom.AttributionLine;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Song;
 import songscribe.error.RuntimeError;
-import songscribe.font.DocumentFontsHolder;
 import songscribe.font.FontKey;
 import songscribe.font.ReferenceInk;
 import songscribe.font.TextMeasurement;
@@ -90,7 +89,9 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
         return new TextBlock(items, widthSs, stack.heightSs());
     }
 
-    public static TextBlock forAttribution(Song song, DocumentFontsHolder fonts) {
+    public static TextBlock forAttribution(Song song) {
+        var fonts = song.getFonts();
+
         return forAttributionLines(
             AttributionFormatter.lines(song.getMetadata().attribution(), song.showTranslation()),
             fonts.getAttributionFont(),

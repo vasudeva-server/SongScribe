@@ -54,7 +54,7 @@ class ReportPanelStatusTest extends UnitTest {
 
         var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
         panel.songWasEdited(edit);
-        assertThat(panel.status().get()).as("the status after the edit").isNotEqualTo(ReportStatus.EMPTY);
+        assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);
 
         panel.editWasReplayed(new EditWasReplayedNotification(edit.getSong(), edit.getMutations()));
 

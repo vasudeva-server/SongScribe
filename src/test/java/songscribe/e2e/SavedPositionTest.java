@@ -23,7 +23,6 @@ package songscribe.e2e;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.Objects;
-import javax.swing.UIManager;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.AfterEach;
@@ -33,7 +32,6 @@ import org.junit.jupiter.api.io.TempDir;
 import songscribe.Strings;
 import songscribe.ui.action.RevertToSavedAction;
 import songscribe.ui.action.SaveAction;
-import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,9 +57,9 @@ class SavedPositionTest extends E2ETest {
 
     @Test
     void testTheTitleMarkAndRevertToSavedFollowTheSavedPositionThroughUndoAndRedo(@TempDir Path directory) {
-        score.newSong();
         var file = directory.resolve("saved.musicxml").toFile();
-        var cleanTitle = nameTheFile(file);
+        score.newSong(file);
+        var cleanTitle = UndoDriver.title();
         requireClean(cleanTitle, "the new song");
 
         commitPlace(SAVED_PLACE);
@@ -79,9 +77,9 @@ class SavedPositionTest extends E2ETest {
 
     @Test
     void testRevertToSavedAfterASaveAndALaterEditBringsBackTheSavedSong(@TempDir Path directory) {
-        score.newSong();
         var file = directory.resolve("saved.musicxml").toFile();
-        var cleanTitle = nameTheFile(file);
+        score.newSong(file);
+        var cleanTitle = UndoDriver.title();
 
         commitPlace(SAVED_PLACE);
         save(file);
@@ -92,18 +90,11 @@ class SavedPositionTest extends E2ETest {
         var revert = dialogs.awaitAlert(() -> Objects.requireNonNull(
             AppDriver.findMenuItem(null, item -> item.getAction() instanceof RevertToSavedAction)).doClick());
         revert.requireTitle(Strings.get(Strings.CONFIRM_TITLE_REVERT_TO_SAVED));
-        dialogs.pressButton(revert, Objects.requireNonNull(UIManager.getString("OptionPane.yesButtonText")));
+        dialogs.pressYes(revert);
 
         assertThat(place()).as("Revert to Saved brings back what the file holds").isEqualTo(SAVED_PLACE);
         requireClean(cleanTitle, "Revert to Saved");
         assertThat(UndoDriver.canUndo()).as("Revert to Saved leaves no undo step").isFalse();
-    }
-
-    /** Makes {@code file} the window's current file, and answers the title of the clean document. */
-    private static String nameTheFile(File file) {
-        GuiActionRunner.execute(() -> MainFrame.getInstance().setCurrentFile(file));
-
-        return UndoDriver.title();
     }
 
     private void save(File file) {

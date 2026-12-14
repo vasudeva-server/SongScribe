@@ -34,8 +34,14 @@ record RawLoad(Song song, PendingMarks marks) {
      * line 0 is in G, and the file starts with a barline and a key change to G. If
      * {@link LeadingBarLoadPass} ran first, it would remove that pair, and the file would be
      * accepted.
+     *
+     * <p>A song whose file has no line has one empty line afterwards.
      */
     KeyedLoad settle() throws StrandedKeyChangeException {
+        if (song.lineCount() == 0) {
+            song.addLine(new LineDraft(song));
+        }
+
         song.keyInheritance().settleAfterParsing();
         return new KeyedLoad(song, marks);
     }

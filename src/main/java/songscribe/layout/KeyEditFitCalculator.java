@@ -63,7 +63,6 @@ public final class KeyEditFitCalculator {
 
     private static boolean linesFit(List<ProjectedLine> lines, LyricMeasurement lyricMeasurement) {
         var lastIndex = lines.size() - 1;
-        var staffRightMarginSs = lines.getLast().line().getSong().getLineWidthSs().value();
 
         for (var i = 0; i <= lastIndex; i++) {
             var projectedLine = lines.get(i);
@@ -71,7 +70,7 @@ public final class KeyEditFitCalculator {
                 ? lines.get(i + 1).startKey()
                 : projectedLine.line().nextLineRunningKey();
 
-            if (!MeasuredLine.of(projectedLine, nextLineStartKey, lyricMeasurement).fitsWithinLine(staffRightMarginSs)) {
+            if (!MeasuredLine.of(projectedLine, nextLineStartKey, lyricMeasurement).fits()) {
                 return false;
             }
         }
