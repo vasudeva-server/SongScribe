@@ -21,6 +21,7 @@
 package songscribe.ui.component.score;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
@@ -37,7 +38,6 @@ import songscribe.dom.StartingMark;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
-import songscribe.layout.LayoutResult;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.component.StartingMarkPrompt;
 import songscribe.ui.edit.EditModeManager;
@@ -271,18 +271,11 @@ final class PreviewElementInserter {
      */
     private static boolean replacementFits(LineComponent lc, Line line, int index, StaffElement replacement) {
         var edit = ProjectedEdit.replacing(line, StaffElementRun.ElementRange.single(index), List.of(replacement));
-        var restamps = edit.walk();
-
-        // The auto-maintained terminal barline is not measured: layout pins it flush-right, and
-        // its column is built from the live element.
-        var effectiveProjection = edit.elements().subList(0, line.effectiveElementCount());
-        var lyricRenderMetrics = lc.getLyricRenderMetrics();
-        var activeScript = lc.getActiveScript();
+        var lyricMeasurement = lc.getLyricMeasurement();
 
         var verdict = AccidentalFitGate.judge(
-            line, restamps, List.of(replacement), lyricRenderMetrics, activeScript,
-            () -> effectiveProjection.isEmpty()
-                || InsertionSpacingCalculator.fitsInPlace(line, effectiveProjection, lyricRenderMetrics, activeScript));
+            new AccidentalFitGate.Edit(List.of(line), edit.walk(), edit.inserted()), lyricMeasurement,
+            () -> InsertionSpacingCalculator.fitsInPlace(line, Map.of(index, replacement), lyricMeasurement));
 
         return FitRefusals.accepts(verdict, null, () -> showLineFull(replacement));
     }
@@ -294,13 +287,11 @@ final class PreviewElementInserter {
     /**
      * Runs <em>before</em> any mutation, so a rejected insert leaves the line exactly as it was.
      */
-    private static boolean insertionFits(
-        LineComponent lc, Line line, StaffElement element, int index, LayoutResult layout
-    ) {
-        var insertion = InsertionSpacingCalculator.calculateInsertion(
-            line, element, index, layout, lc.getLyricRenderMetrics(), lc.getActiveScript());
-
-        return insertion.fitsWithinLine(line.getSong().getLineWidthSs().value());
+    private static boolean insertionFits(LineComponent lc, ProjectedEdit edit) {
+        return InsertionSpacingCalculator
+            .calculateInsertion(edit, lc.requireLayoutResult(), lc.getLyricMeasurement())
+            .measuredLine()
+            .fitsWithinLine(edit.line().getSong().getLineWidthSs().value());
     }
 
     private static void showLineFull(StaffElement element) {
@@ -314,13 +305,13 @@ final class PreviewElementInserter {
     private static boolean walkAndCalculateInsertion(
         LineComponent lc, Line line, StaffElement previewElement, int index) {
 
-        var restamps = ProjectedEdit.inserting(line, index, List.of(previewElement)).walk();
+        var edit = ProjectedEdit.inserting(line, index, List.of(previewElement));
 
         // The insertion's own check runs inside the fit gate, with the walk's accidentals stamped
         // so the projection measures the right widths.
         var verdict = AccidentalFitGate.judge(
-            line, restamps, List.of(previewElement), lc.getLyricRenderMetrics(), lc.getActiveScript(),
-            () -> insertionFits(lc, line, previewElement, index, lc.requireLayoutResult()));
+            new AccidentalFitGate.Edit(List.of(line), edit.walk(), edit.inserted()), lc.getLyricMeasurement(),
+            () -> insertionFits(lc, edit));
 
         return FitRefusals.accepts(verdict, null, () -> showLineFull(previewElement));
     }

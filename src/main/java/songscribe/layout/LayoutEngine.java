@@ -34,7 +34,6 @@ import songscribe.dom.Dots;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BeamMetrics;
 import songscribe.engraving.EngravingConstants;
@@ -119,8 +118,7 @@ public class LayoutEngine {
         (TIE_APEX_THICKNESS_RATIO * EngravingConstants.LILYPOND_BASE_THICKNESS_SS - TIE_OUTLINE_THICKNESS_SS)
             / (2 * TIE_APEX_CONTROL_REACH);
 
-    private final LyricRenderMetrics lyricRenderMetrics;
-    private final Script activeScript;
+    private final LyricMeasurement lyricMeasurement;
     private final double staffRightMarginSs;
     private final DocumentFontsHolder fonts;
 
@@ -128,27 +126,18 @@ public class LayoutEngine {
     private final VerticalStackingCalculator verticalCalculator;
 
     public LayoutEngine(
-        LyricRenderMetrics lyricRenderMetrics,
-        Script activeScript,
+        LyricMeasurement lyricMeasurement,
         double staffRightMarginSs,
         DocumentFontsHolder fonts) {
-        this.lyricRenderMetrics = lyricRenderMetrics;
-        this.activeScript = activeScript;
+        this.lyricMeasurement = lyricMeasurement;
         this.staffRightMarginSs = staffRightMarginSs;
         this.fonts = fonts;
 
-        columnBuilder = new ElementColumnBuilder(lyricRenderMetrics, activeScript);
+        columnBuilder = new ElementColumnBuilder(lyricMeasurement);
         // The song's staff width, not a line's content width, which varies with column count:
         // every line's extents then clamp alike.
         verticalCalculator = new VerticalStackingCalculator(staffRightMarginSs, fonts);
     }
-
-    /**
-     * Whether the song's tempo mark is stacked into the first line's layout. {@link #OMITTED} is for
-     * callers that lay a line out for its coordinates rather than to paint it. The attribution is
-     * stacked either way.
-     */
-    public enum TempoMark { STACKED, OMITTED }
 
     /**
      * @param line              must be in its song, since its position is read from
@@ -157,19 +146,17 @@ public class LayoutEngine {
      *                          or {@link LyricLayoutBuilder.EnteringMark#NONE} for the first line;
      *                          a fact about the previous line's layout, not about this line, so it
      *                          stays a parameter
-     * @param tempoMark         has no effect on any other line than the first
      */
-    public LayoutResult layout(
-        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark, TempoMark tempoMark) {
+    public LayoutResult layout(Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         // Every pass below asks each beamed note for its stem direction, and each answer is its
         // beam's; holding the directions computes each beam's once for the whole layout.
         try (var _ = Beam.holdDirections(line.spanRegistry().findSpans(Beam.class))) {
-            return layoutHoldingBeamDirections(line, enteringLyricMark, tempoMark);
+            return layoutHoldingBeamDirections(line, enteringLyricMark);
         }
     }
 
     private LayoutResult layoutHoldingBeamDirections(
-        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark, TempoMark tempoMark) {
+        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
         var columns = columnBuilder.buildColumns(line);
 
         // An empty line has no chain to solve and
@@ -186,7 +173,7 @@ public class LayoutEngine {
         // The header (clef and key signature) depends on the line's key alone, so the builder
         // opens with it.
         var builder = LayoutResult.builder(
-            createStaffHeader(line), lyricRenderMetrics.rowGeometry(), ColumnsByElement.of(columns));
+            createStaffHeader(line), lyricMeasurement, ColumnsByElement.of(columns));
         builder.setOverflowsStaffWidth(!fitsStaffWidth);
 
         calculateBeams(line, builder);
@@ -195,10 +182,8 @@ public class LayoutEngine {
         calculateSlides(line, builder);
 
         // Vertical stacking reads the stem layouts the two stem passes above wrote.
-        verticalCalculator.calculate(columns, line, builder, tempoMark);
+        verticalCalculator.calculate(columns, line, builder);
 
-        // The lyrics are laid out for the script the columns were built for, which is what makes
-        // their cached syllable widths reusable.
         buildLyricLayout(columns, line, builder, enteringLyricMark);
 
         return buildLayoutResult(line, builder);
@@ -216,8 +201,7 @@ public class LayoutEngine {
             lineExitLimitXSs(line, builder.columnsByElement()));
         var lyricResult = LyricLayoutBuilder.build(
             columns,
-            activeScript,
-            lyricRenderMetrics.layoutWidths(),
+            lyricMeasurement.metrics().layoutWidths(),
             edges);
 
         for (var entry : lyricResult.boxes().entrySet()) {
@@ -324,7 +308,7 @@ public class LayoutEngine {
 
     /**
      * The nudge moves the column, not the element within it, so the note and everything drawn with
-     * it stay together. As with {@code VerticalStackingCalculator.applyManualOffsets}, it lands
+     * it stay together. As with {@link DecorationLayouts.Builder#applyUserOffsets}, it lands
      * after spacing is solved, no collision pass re-runs, and the notator owns any overlap.
      */
     private static void applyHorizontalNudges(List<ElementColumn> columns) {

@@ -34,7 +34,7 @@ import songscribe.dom.ChangeReport;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
-import songscribe.lint.Linter;
+import songscribe.lint.LintReport;
 import songscribe.report.ReportRows;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -69,7 +69,7 @@ class ReportStatusTest extends UnitTest {
     @MethodSource("statusCases")
     void testStatusNamesTheMostUrgentKindOfRow(StatusCase testCase) {
         var song = SongFactory.buildSong(testCase.line());
-        var lintReport = new Linter(song, Script.LATIN).getReport(Script.LATIN);
+        var lintReport = LintReport.of(song, Script.LATIN);
 
         assertThat(ReportStatus.of(ReportRows.of(song, lintReport, testCase.changes()))).isEqualTo(testCase.expected());
     }

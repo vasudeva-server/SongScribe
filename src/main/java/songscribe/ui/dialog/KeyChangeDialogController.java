@@ -19,7 +19,6 @@
  */
 package songscribe.ui.dialog;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -30,14 +29,10 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyChangeSite;
-import songscribe.dom.KeyChangeStranding;
+import songscribe.dom.KeyEdit;
 import songscribe.dom.Line;
-import songscribe.dom.Script;
-import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementRun;
 import songscribe.layout.KeyEditFitCalculator;
-import songscribe.layout.LyricRenderMetrics;
-import songscribe.message.mutation.ElementField;
+import songscribe.layout.LyricMeasurement;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
@@ -47,11 +42,6 @@ import songscribe.ui.component.MainFrame;
  *
  * <p>Each of the key-editing gestures has its own entry point, and a {@link KeyChangeSite} names
  * the place the change is bound to.
- *
- * <p><strong>One commit route per binding.</strong> A line's own key and an existing mid-line key
- * change are changed <em>in place</em>; a key change at a position that has none is
- * <em>inserted</em>. The two mid-line routes differ in fit measurement, stranding and mutations,
- * and only the insertion can owe a barline.
  *
  * <p><strong>An edit that cannot be drawn is refused before it is written.</strong> A key change
  * claims horizontal space on every line it re-keys, and {@link #validate} measures all of them.
@@ -63,20 +53,12 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
 
     private final KeyChangeSite site;
     private final Line line;
-    private final int elementIndex;
-    private final LyricRenderMetrics lyricRenderMetrics;
-    private final Script activeScript;
+    private final LyricMeasurement lyricMeasurement;
 
-    /**
-     * @param lyricRenderMetrics the metrics the song's lyrics are drawn with
-     * @param activeScript       the script whose syllables are measured
-     */
-    public KeyChangeDialogController(KeyChangeSite site, LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+    public KeyChangeDialogController(KeyChangeSite site, LyricMeasurement lyricMeasurement) {
         this.site = site;
         line = site.line();
-        elementIndex = site.elementIndex();
-        this.lyricRenderMetrics = lyricRenderMetrics;
-        this.activeScript = activeScript;
+        this.lyricMeasurement = lyricMeasurement;
     }
 
     /**
@@ -110,7 +92,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
 
     private static void open(MainFrame mainFrame, KeyChangeSite site) {
         var score = mainFrame.getScoreView();
-        var controller = new KeyChangeDialogController(site, score.getLyricRenderMetrics(), score.getActiveScript());
+        var controller = new KeyChangeDialogController(site, score.getLyricMeasurement());
         new KeyChangeDialog(mainFrame, controller.ops()).setVisible(true);
     }
 
@@ -129,149 +111,38 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
 
     /**
      * Refuses a key change that will not fit, and takes no other view of the notator's choice.
-     * The measurement follows the binding: measuring a swap as an insertion would refuse it for
-     * want of room the line already has. The two refusals name different lines — see
-     * {@link #lineKeyRefusal()}.
+     * The two refusals name different lines — see {@link #lineKeyRefusal()}.
      */
     @Override
     protected ValidationResult validate(Key values) {
-        return switch (site.binding()) {
-            case LINE_KEY -> refusalUnless(
-                KeyEditFitCalculator.lineKeyChangeFits(line, values, lyricRenderMetrics, activeScript),
-                lineKeyRefusal());
+        if (KeyEditFitCalculator.fits(KeyEdit.of(site, values), lyricMeasurement)) {
+            return ValidationResult.valid();
+        }
 
-            case EXISTING_KEY_CHANGE -> refusalUnless(
-                KeyEditFitCalculator.midLineKeyChangeSwapFits(line, elementIndex, values, lyricRenderMetrics, activeScript),
-                midLineKeyRefusal());
-
-            case NEW_POSITION -> refusalUnless(
-                KeyEditFitCalculator.midLineKeyChangeInsertionFits(line, elementIndex, values, lyricRenderMetrics, activeScript),
-                midLineKeyRefusal());
+        var message = switch (site.binding()) {
+            case LINE_KEY -> lineKeyRefusal();
+            case EXISTING_KEY_CHANGE, NEW_POSITION -> midLineKeyRefusal();
         };
+
+        return ValidationResult.invalid(new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, message));
     }
 
     /**
-     * Every route sweeps, inside its own modification bracket, the key changes the move strands.
-     *
      * @param values the key the notator chose, already known to fit
      */
     @Override
     protected AfterCommit commit(Key values) {
+        var edit = KeyEdit.of(site, values);
+
+        return AfterCommit.of(line.getSong().edit(label(), edit::apply));
+    }
+
+    private String label() {
         return switch (site.binding()) {
-            case LINE_KEY -> changeLineKey(values);
-            case EXISTING_KEY_CHANGE -> changeMidLineKey(values);
-            case NEW_POSITION -> insertKeyChange(values);
+            case LINE_KEY -> lineKeyLabel();
+            case EXISTING_KEY_CHANGE -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
+            case NEW_POSITION -> Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY);
         };
-    }
-
-    /**
-     * A mid-line key change anywhere in the reach — this line from its start, then every line
-     * inheriting from it, up to the first with a key of its own — that would restate the key in
-     * effect before it is removed with its barline, in the same bracket, so one undo takes back
-     * the key and the removals together.
-     *
-     * <p>The undo step is named <em>Add</em> where the line inherited its key until now and
-     * <em>Change</em> where it already had one of its own.
-     */
-    private AfterCommit changeLineKey(Key key) {
-        var stranding = KeyChangeStranding.ofLineKeyChange(line, key);
-
-        return AfterCommit.of(line.getSong().edit(lineKeyLabel(), () -> {
-            stranding.sweep();
-            line.setKey(key);
-        }));
-    }
-
-    /**
-     * <b>It edits in place</b>, except when the chosen key is the one already in effect where
-     * the key change stands. The element keeps its identity and its index.
-     *
-     * <p><b>A key change told to restate the key in front of it is removed instead</b>, together
-     * with the barline it sits behind: it would be invisible while still in the document, which
-     * {@link KeyChangeStranding} exists to prevent. The same goes for any key change
-     * further along the line that the new key strands. The sweep runs first, so the key change's
-     * own index is still the one this route was given when the in-place edit lands.
-     */
-    private AfterCommit changeMidLineKey(Key key) {
-        var keyChange = site.boundKeyChange();
-        var keyBefore = line.keyBefore(elementIndex);
-        var strandsItself = key == keyBefore;
-        var ownRange = line.effectiveRange(StaffElementRun.ElementRange.single(elementIndex));
-
-        // Scanning from past this key change: what stands before it is untouched by this edit.
-        var strandedAfter = line.redundantKeyChangeRanges(elementIndex + 1, key);
-        var onLine = new ArrayList<StaffElementRun.EffectiveRange>();
-
-        if (strandsItself) {
-            onLine.add(ownRange);
-        }
-
-        onLine.addAll(strandedAfter);
-
-        // A key change already standing after this one still has the last word on the key the
-        // line leaves off in, so the new key reaches the next line only when none does. A stranded
-        // one among them says the same thing the new key does, so removing it moves nothing.
-        var stranding = KeyChangeStranding.ofMidLineEdit(
-            line, onLine, line.keyAtEndUnder(elementIndex + 1, key));
-
-        return AfterCommit.of(line.getSong().edit(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY), () -> {
-            stranding.sweep();
-
-            if (!strandsItself) {
-                // ElementField.KEY is what carries the change past this line:
-                // KeyInheritance.maintainInvariant re-derives every following line's inherited key off the
-                // resulting mutation, on undo and redo as well as forward.
-                line.modifyElement(elementIndex, ElementField.KEY, () -> keyChange.setKey(key));
-            }
-        }));
-    }
-
-    /**
-     * <b>It inserts. It does not edit.</b> Only {@link KeyChangeSite.Binding#NEW_POSITION}
-     * arrives here.
-     *
-     * <p><b>The barline is what keeps {@link KeyChangeElement}'s position invariant true
-     * without restricting where the user may click.</b> A position that already follows a barline
-     * or a repeat takes the key change alone; every other position takes a barline first. Either
-     * way they enter inside <b>one</b> modification bracket, so a single undo takes back the whole
-     * edit.
-     *
-     * <p>A key change further along the line, or on a line that inherits, which the inserted key
-     * leaves restating what is already in effect is removed with its barline, in this same
-     * bracket, before the new element lands.
-     */
-    private AfterCommit insertKeyChange(Key key) {
-        if (elementIndex < Line.FIRST_LEGAL_KEY_CHANGE_INDEX
-            || elementIndex > line.effectiveElementCount()) {
-
-            throw new IndexOutOfBoundsException(
-                "key change insertion index " + elementIndex + " out of bounds ["
-                    + Line.FIRST_LEGAL_KEY_CHANGE_INDEX + ", "
-                    + line.effectiveElementCount() + ']');
-        }
-
-        var inserted = new ArrayList<StaffElement>();
-
-        if (line.needsBarlineBeforeKeyChangeAt(elementIndex)) {
-            inserted.add(ElementType.SINGLE_BARLINE.newInstance());
-        }
-
-        inserted.add(new KeyChangeElement(key));
-
-        // Scanning from the insertion point: what stands before it is untouched. A key change
-        // already standing after it still has the last word on the key this line leaves off in,
-        // so the inserted key reaches the next line only when none does.
-        var strandedAfter = line.redundantKeyChangeRanges(elementIndex, key);
-        var stranding = KeyChangeStranding.ofMidLineEdit(
-            line, strandedAfter, line.keyAtEndUnder(elementIndex, key));
-
-        return AfterCommit.of(line.getSong().edit(Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY), () -> {
-            // Swept before the elements land, so the ranges it removes name pre-insertion
-            // indices.
-            stranding.sweep();
-
-            line.insertRun(elementIndex, inserted);
-        }));
     }
 
     /**
@@ -299,12 +170,5 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
         return new LocalizedMessage(
             Strings.ERROR_LINE_FULL_ELEMENT,
             List.of(new LocalizedMessage(ElementType.Kind.KEY_CHANGE.labelKey())));
-    }
-
-    private static ValidationResult refusalUnless(boolean fits, LocalizedMessage message) {
-        return fits
-            ? ValidationResult.valid()
-            : ValidationResult.invalid(
-                new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, message));
     }
 }

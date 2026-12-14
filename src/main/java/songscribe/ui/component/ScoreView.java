@@ -70,8 +70,7 @@ import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
-import songscribe.layout.LayoutResult;
-import songscribe.layout.LineLayoutProvider;
+import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
@@ -128,7 +127,6 @@ public final class ScoreView
     DocumentFontsHolder,
     InputHandlerCallback,
     LineComponent.SelectionProvider,
-    LineLayoutProvider,
     OverlayHost,
     RenderContext,
     ScoreActions {
@@ -325,23 +323,6 @@ public final class ScoreView
         }
 
         return lineComponent;
-    }
-
-    /**
-     * Returns the line's live layout, the one it is painted from, so a saved file's coordinates
-     * match the score on screen.
-     */
-    @Override
-    public @Nullable LayoutResult layoutFor(Line line) {
-        var lineComponent = getLineComponent(line.index());
-
-        if (lineComponent == null) {
-            return null;
-        }
-
-        lineComponent.ensureLayout();
-
-        return lineComponent.getLayoutResult();
     }
 
     public boolean openFile(File file) {
@@ -720,8 +701,7 @@ public final class ScoreView
     }
 
     /**
-     * Do not retain: the report is replaced on each edit, each change of the active script and each
-     * new song.
+     * As {@link Linter#getReport}; a new song also gives a new report.
      */
     public LintReport getLintReport() {
         return linter.getReport(activeScript);
@@ -1146,12 +1126,13 @@ public final class ScoreView
         return selectionCoordinator.canDeleteLine();
     }
 
-    public @Nullable LyricRenderMetrics findLyricRenderMetrics() {
-        return documentFontManager.findLyricRenderMetrics();
-    }
-
     public LyricRenderMetrics getLyricRenderMetrics() {
         return documentFontManager.getLyricRenderMetrics();
+    }
+
+    /** How the lyrics that the score shows are measured. */
+    public LyricMeasurement getLyricMeasurement() {
+        return new LyricMeasurement(getLyricRenderMetrics(), activeScript);
     }
 
     public void rebuildLyricRenderMetrics() {

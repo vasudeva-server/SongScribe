@@ -61,7 +61,7 @@ public final class StartingMark {
         var editedLine = edit.line();
 
         return atStartOf(editedLine.getSong().getLines().stream()
-            .map(line -> line == editedLine ? edit.run() : line)
+            .map(line -> line == editedLine ? edit.projectedLine() : line)
             .toList());
     }
 

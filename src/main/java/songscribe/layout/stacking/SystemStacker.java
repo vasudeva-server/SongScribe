@@ -33,7 +33,6 @@ import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementSeat;
 import songscribe.layout.Footprint;
 import songscribe.layout.HorizontalSpacingCalculator;
-import songscribe.layout.LayoutEngine.TempoMark;
 import songscribe.layout.LayoutResult;
 import songscribe.layout.LineSpacing;
 import songscribe.layout.MetronomeContent;
@@ -75,13 +74,13 @@ public class SystemStacker {
         this.lineWidthSs = lineWidthSs;
     }
 
-    public void stack(TempoMark tempoMark) {
+    public void stack() {
         var columns = context.getColumns();
         var builder = context.getBuilder();
         var line = context.getLine();
         var isFirstLine = line.isFirst();
 
-        if (isFirstLine && tempoMark == TempoMark.STACKED) {
+        if (isFirstLine) {
             stackTempoMark(builder);
         }
 
@@ -119,7 +118,8 @@ public class SystemStacker {
 
     /** Stacked after the column loop so that it clears every other system-tier decoration. */
     private void stackAttribution(LayoutResult.Builder builder) {
-        var content = TextBlock.forAttribution(context.getLine().getSong(), fonts);
+        var song = context.getLine().getSong();
+        var content = TextBlock.forAttribution(song, fonts);
         var widthSs = content.widthSs();
         var heightSs = content.heightSs();
 
@@ -132,7 +132,7 @@ public class SystemStacker {
             StackingUtils.TOP_STAFF_LINE_POSITION);
 
         builder.decorationLayouts().putAttribution(
-            LayoutResult.DecorationLayout.Typeset.of(placed, content));
+            LayoutResult.DecorationLayout.Typeset.of(placed, content), song.getAttributionUserYOffsetSs());
     }
 
     private void stackMetronome(

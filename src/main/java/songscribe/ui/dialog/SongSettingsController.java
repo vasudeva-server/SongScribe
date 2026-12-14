@@ -27,6 +27,7 @@ import songscribe.dom.Song;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
+import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
@@ -126,19 +127,19 @@ public final class SongSettingsController extends DocumentDialogController<SongS
         }
 
         var lineWidthSs = song.getLineWidthSs().value();
-        var currentMetrics = LyricRenderMetrics.forFont(currentFont);
-        var newMetrics = LyricRenderMetrics.forFont(newFont);
+        var currentMeasurement = new LyricMeasurement(LyricRenderMetrics.forFont(currentFont), activeScript);
+        var newMeasurement = new LyricMeasurement(LyricRenderMetrics.forFont(newFont), activeScript);
 
         for (var i = 0; i < song.lineCount(); i++) {
             var line = song.getLine(i);
 
             // Probe the candidate first: it accepts almost every real change, and continuing
             // here spares the baseline its own rebuild-and-solve of the line.
-            if (LyricEditFitCalculator.lineFits(line, newMetrics, activeScript, lineWidthSs)) {
+            if (LyricEditFitCalculator.lineFits(line, newMeasurement, lineWidthSs)) {
                 continue;
             }
 
-            if (LyricEditFitCalculator.lineFits(line, currentMetrics, activeScript, lineWidthSs)) {
+            if (LyricEditFitCalculator.lineFits(line, currentMeasurement, lineWidthSs)) {
                 return false;
             }
         }

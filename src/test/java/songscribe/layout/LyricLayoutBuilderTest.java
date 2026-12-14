@@ -34,7 +34,6 @@ import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementFactory;
@@ -520,7 +519,6 @@ class LyricLayoutBuilderTest extends UnitTest {
     ) {
         return LyricLayoutBuilder.build(
             columns,
-            Script.LATIN,
             new LyricLayoutBuilder.Widths(placeholderWidthSs, SPACE_WIDTH_SS, HYPHEN_CELL_WIDTH_SS),
             edges);
     }

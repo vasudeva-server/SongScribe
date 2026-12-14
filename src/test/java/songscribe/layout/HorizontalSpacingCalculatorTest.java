@@ -61,6 +61,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     private static final LyricRenderMetrics LYRIC_RENDER_METRICS =
         LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE));
 
+    private static final LyricMeasurement LATIN = new LyricMeasurement(LYRIC_RENDER_METRICS, Script.LATIN);
+
     /** Far wider than a notehead and the line rest after it, so its reach decides where the line ends. */
     private static final String LONG_SYLLABLE = "supercalifragilistic";
 
@@ -112,17 +114,16 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("openConnectorCases")
     void testAFittingLineLeavesRoomForTheConnectorAfterItsLastSyllable(OpenConnectorCase testCase) {
-        var script = Script.LATIN;
         var song = buildSong(
             line -> {
                 var note = crotchet();
-                note.putLyric(script, new Lyric.Syllable(text(LONG_SYLLABLE), testCase.end()));
+                note.putLyric(LATIN.script(), new Lyric.Syllable(text(LONG_SYLLABLE), testCase.end()));
                 line.append(note);
             },
             line -> line.append(crotchet()));
         var line = song.getLine(0);
 
-        assertThat(line.getElement(line.elementCount() - 1).getLyricForScript(script))
+        assertThat(line.getElement(line.elementCount() - 1).getLyricForScript(LATIN.script()))
             .as("the fixture reaches the case only if the line ends with the note that opens the connector")
             .isNotNull();
 
@@ -132,7 +133,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var fittingCount = 0;
 
         for (var marginSs : margins) {
-            var connectorLengthSs = connectorLengthIfFits(line, script, testCase.kind(), marginSs);
+            var connectorLengthSs = connectorLengthIfFits(line, LATIN, testCase.kind(), marginSs);
 
             if (connectorLengthSs.isEmpty()) {
                 continue;
@@ -192,7 +193,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @MethodSource("firstNoteCases")
     void testTheFirstNoteKeepsTheGapToItsInkAndItsSyllableKeepsItsClearance(FirstNoteCase testCase) {
         var line = lineWithFirstNote(testCase.key(), testCase.accidental(), testCase.syllable());
-        var columns = new ElementColumnBuilder(LYRIC_RENDER_METRICS, Script.LATIN).buildColumns(line);
+        var columns = new ElementColumnBuilder(LATIN).buildColumns(line);
         var column = columns.getFirst();
         var anchorXSs = HorizontalSpacingCalculator.calculateAnchorXSs(column, line);
         var gapEndXSs = HorizontalSpacingCalculator.calculateFirstInkXSs(line);
@@ -266,14 +267,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     private static ElementColumn firstColumn(Line line) {
-        return new ElementColumnBuilder(LYRIC_RENDER_METRICS, Script.LATIN).buildColumns(line).getFirst();
+        return new ElementColumnBuilder(LATIN).buildColumns(line).getFirst();
     }
 
     /** The syllable box of the line's first note, laid out after the first column is placed. */
     private static LyricBoxLayout firstSyllableBox(List<ElementColumn> columns, Line line, double headerRightEdgeXSs) {
         var edges = new LyricLayoutBuilder.LineEdges(
             LyricLayoutBuilder.EnteringMark.NONE, headerRightEdgeXSs, WIDEST_MARGIN_SS);
-        var result = LyricLayoutBuilder.build(columns, Script.LATIN, LYRIC_RENDER_METRICS.layoutWidths(), edges);
+        var result = LyricLayoutBuilder.build(columns, LYRIC_RENDER_METRICS.layoutWidths(), edges);
 
         var boxes = result.boxes().get(line.getElement(0));
 
@@ -293,9 +294,9 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
      *         {@code marginSs}, and empty when it does not
      */
     private static OptionalDouble connectorLengthIfFits(
-        Line line, Script script, LyricConnectorLayout.Kind kind, double marginSs) {
+        Line line, LyricMeasurement lyricMeasurement, LyricConnectorLayout.Kind kind, double marginSs) {
 
-        var columns = new ElementColumnBuilder(LYRIC_RENDER_METRICS, Script.LATIN).buildColumns(line);
+        var columns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line);
         var solution = HorizontalSpacingCalculator.solveLine(columns, line, marginSs);
 
         if (solution.isInfeasible()) {
@@ -308,7 +309,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             LyricLayoutBuilder.EnteringMark.NONE,
             HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line),
             marginSs);
-        var result = LyricLayoutBuilder.build(columns, script, LYRIC_RENDER_METRICS.layoutWidths(), edges);
+        var result = LyricLayoutBuilder.build(columns, lyricMeasurement.metrics().layoutWidths(), edges);
         var connector = result.connectors().stream()
             .filter(candidate -> candidate.kind() == kind)
             .findFirst()

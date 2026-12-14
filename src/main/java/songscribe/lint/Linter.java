@@ -20,10 +20,6 @@
 
 package songscribe.lint;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-
-import songscribe.dom.ElementLocation;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 
@@ -34,53 +30,40 @@ import songscribe.dom.Song;
  */
 public final class Linter {
 
+    private record Linted(LintReport report, int revision, Script activeScript) {
+
+        static Linted of(Song song, Script activeScript) {
+            return new Linted(LintReport.of(song, activeScript), song.getRevision(), activeScript);
+        }
+
+        boolean isCurrent(Song song, Script shownScript) {
+            return revision == song.getRevision() && activeScript == shownScript;
+        }
+    }
+
     private final Song song;
 
-    private LintReport report;
-
-    private int lintedRevision;
-
-    private Script lintedScript;
+    private Linted linted;
 
     /**
      * @param activeScript the script the score shows
      */
     public Linter(Song song, Script activeScript) {
         this.song = song;
-        lintedRevision = song.getRevision();
-        lintedScript = activeScript;
-        report = lint(song, activeScript);
-    }
-
-    private static LintReport lint(Song song, Script activeScript) {
-        var findings = new ArrayList<LintFinding>();
-
-        for (var rule : LintRule.values()) {
-            for (var violation : rule.check(song, activeScript)) {
-                findings.add(new LintFinding(rule, violation));
-            }
-        }
-
-        // List.sort is stable, so findings on one element keep the declaration order of their rules.
-        findings.sort(Comparator.comparing(finding -> song.locationOf(finding.mark().element()),
-                                           ElementLocation.SONG_ORDER));
-        return new LintReport(findings);
+        linted = Linted.of(song, activeScript);
     }
 
     /**
-     * Answers the same instance until the song delivers an edit or {@code activeScript} changes.
+     * Answers the same instance while {@link Song#getRevision} and {@code activeScript} are
+     * unchanged.
      *
      * @param activeScript the script the score shows
      */
     public LintReport getReport(Script activeScript) {
-        var revision = song.getRevision();
-
-        if (revision != lintedRevision || activeScript != lintedScript) {
-            report = lint(song, activeScript);
-            lintedRevision = revision;
-            lintedScript = activeScript;
+        if (!linted.isCurrent(song, activeScript)) {
+            linted = Linted.of(song, activeScript);
         }
 
-        return report;
+        return linted.report();
     }
 }

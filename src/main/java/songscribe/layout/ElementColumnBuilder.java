@@ -28,9 +28,11 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
 import songscribe.dom.ElementType;
+import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.ProjectedLine;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.smufl.SMuFLGlyph;
@@ -55,11 +57,11 @@ public class ElementColumnBuilder {
     static final double NON_HYPHENATED_GAP_SPACE_WIDTH_MULTIPLIER = 1.5;
 
     private final LyricRenderMetrics lyricRenderMetrics;
-    private final Script activeScript;
+    private final Script script;
 
-    public ElementColumnBuilder(LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
-        this.lyricRenderMetrics = lyricRenderMetrics;
-        this.activeScript = activeScript;
+    public ElementColumnBuilder(LyricMeasurement lyricMeasurement) {
+        lyricRenderMetrics = lyricMeasurement.metrics();
+        script = lyricMeasurement.script();
     }
 
     public List<ElementColumn> buildColumns(Line line) {
@@ -78,20 +80,31 @@ public class ElementColumnBuilder {
         return columns;
     }
 
-    public ElementColumn buildColumn(StaffElement element, Line line, int elementIndex) {
+    /**
+     * A key change is measured against the key in effect before it in the projection, so its column
+     * holds a stand-in, not the element.
+     */
+    public List<ElementColumn> buildColumns(ProjectedLine projectedLine) {
+        var elementCount = projectedLine.elementCount();
+        var columns = new ArrayList<ElementColumn>(elementCount);
+
+        for (var i = 0; i < elementCount; i++) {
+            var element = projectedLine.getElement(i);
+            var measured = element instanceof KeyChangeElement keyChange
+                ? KeyChangeElement.forMeasurement(keyChange.getKey(), projectedLine.keyBefore(i))
+                : element;
+            columns.add(buildColumnForBeam(measured, projectedLine.beamJoining(i)));
+        }
+
+        return columns;
+    }
+
+    private ElementColumn buildColumn(StaffElement element, Line line, int elementIndex) {
         // Determine beam membership first — needed for right extent calculation. A grace
         // note sitting inside a beam span is not a member: the beam passes over it and it
         // keeps its own short stem and flag.
         var beam = line.spanRegistry().findBeamJoining(elementIndex);
         return buildColumnForBeam(element, beam);
-    }
-
-    /**
-     * Carries the element's real syllable data but no beam membership, since beam grouping is
-     * determined by position on a line the element does not yet occupy.
-     */
-    public ElementColumn buildDetachedColumn(StaffElement element) {
-        return buildColumnForBeam(element, null);
     }
 
     private ElementColumn buildColumnForBeam(StaffElement element, @Nullable Beam beam) {
@@ -103,7 +116,7 @@ public class ElementColumnBuilder {
             calculateStemTopSs(element),
             calculateStemBottomSs(element));
 
-        var lyric = element.getLyricForScript(activeScript);
+        var lyric = element.getLyricForScript(script);
         var lyricText = lyric instanceof Lyric.Syllable syllable ? syllable.text().value() : "";
         var measuredLyric = lyric != null
             ? new ElementColumn.MeasuredLyric(lyric, measureSyllableWidthSs(lyricText))

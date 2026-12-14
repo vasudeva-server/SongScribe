@@ -23,7 +23,6 @@ import org.audiveris.proxymusic.ObjectFactory;
 
 import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
-import songscribe.layout.LineLayoutProvider;
 
 /**
  * Everything every builder in the write path needs, and nothing that varies per call.
@@ -31,6 +30,5 @@ import songscribe.layout.LineLayoutProvider;
 record BuildContext(
     Song song,
     ObjectFactory factory,
-    LineLayoutProvider layoutProvider,
     BuildIndex index,
     TempoMap tempoMap) {}

@@ -147,7 +147,7 @@ class SpanTest extends UnitTest {
     void testADeletionAndTheSpanItRemovesAreUndoneAndRedoneTogether() {
         var song = songOfQuavers(LINE_LENGTH);
         var line = song.getLine(0);
-        var elements = List.copyOf(line.effectiveElements());
+        var elements = List.copyOf(line.getElements());
         var crescendo = hairpinOver(line, Hairpin.Kind.CRESCENDO, EXISTING);
         song.withModification(() -> crescendo.addTo());
 
@@ -159,19 +159,19 @@ class SpanTest extends UnitTest {
             var edit = recorder.edits().getFirst();
             var survivors = elements.subList(EXISTING.end() + 1, elements.size());
 
-            assertThat(line.effectiveElements()).containsExactlyElementsOf(survivors);
+            assertThat(line.getElements()).containsExactlyElementsOf(survivors);
             assertThat(line.spanRegistry().getSpans()).isEmpty();
 
             edit.undo();
 
-            assertThat(line.effectiveElements())
+            assertThat(line.getElements())
                 .as("undo puts every deleted element back where it stood")
                 .containsExactlyElementsOf(elements);
             assertThat(line.spanRegistry().getSpans()).containsExactly(crescendo);
 
             edit.redo();
 
-            assertThat(line.effectiveElements()).containsExactlyElementsOf(survivors);
+            assertThat(line.getElements()).containsExactlyElementsOf(survivors);
             assertThat(line.spanRegistry().getSpans()).isEmpty();
         } finally {
             recorder.dispose();

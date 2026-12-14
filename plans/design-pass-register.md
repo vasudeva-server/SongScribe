@@ -285,12 +285,10 @@ the reason for it is still in hand.
   write to a live element is recorded, and the form those two sites take for a change
   that is deliberately not recorded. A fix for accidental intent alone is a special case
   of this rule, not a fix.
-- **→ Pass 18.** `ElementColumn.setXSs` is package-private, and five `layout`
+- **→ Pass 18.** `ElementColumn.setXSs` is package-private, and three `layout`
   methods write a column's X through it: `LayoutEngine.placeColumnsHorizontally`
   writes the solved X, then `LayoutEngine.positionTerminalFlushRight` and
-  `LayoutEngine.applyHorizontalNudges` move it after the solve, and
-  `InsertionSpacingCalculator.calculateInsertion` and
-  `projectedWidthWithLastShiftSs` set it on columns of their own. Four test
+  `LayoutEngine.applyHorizontalNudges` move it after the solve. Four test
   fixtures write it too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`,
   `HairpinEndpointsTest`, `HorizontalSpacingCalculatorTest`). The open question is whether the flush-right snap and
   the nudges belong inside the solve, so a column's X is written once by one

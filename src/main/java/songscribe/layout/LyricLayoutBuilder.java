@@ -31,7 +31,6 @@ import songscribe.dom.GracePairLyrics;
 import songscribe.dom.GracePairLyrics.PairMelisma;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 import songscribe.layout.HorizontalSpacingCalculator.GraceSyllable;
@@ -156,12 +155,9 @@ public final class LyricLayoutBuilder {
     /**
      * Builds lyric boxes and connectors for a single line.
      * <p>
-     * Only {@code activeScript} is laid out. A song's other scripts are the same lyrics in other
-     * languages, held in the document but never shown alongside the one the user picked, so they
-     * produce no boxes, no connectors and no second row to make space for.
-     * <p>
-     * {@code activeScript} stamps the boxes and connectors this emits. The lyrics come off
-     * {@code columns}, which must be built for {@code activeScript}.
+     * Only the script that {@code columns} were built for is laid out. A song's other scripts are
+     * the same lyrics in other languages, held in the document but never shown alongside the one
+     * the user picked, so they produce no boxes, no connectors and no second row to make space for.
      * <p>
      * A hyphen that reaches no syllable on the line ends in one of two ways. When an empty note
      * after it on the line waits for the word's next syllable, it is a
@@ -170,13 +166,11 @@ public final class LyricLayoutBuilder {
      * {@link LyricConnectorLayout.Kind#HYPHEN} that ends at {@link LineEdges#exitLimitXSs}, word
      * carriers on the line included.
      *
-     * @param columns      per-element columns in line order (X positions already finalized)
-     * @param activeScript the script to lay out
+     * @param columns per-element columns in line order (X positions already finalized)
      * @return the boxes and connectors for that script, and the mark that enters the next line
      */
     public static Result build(
         List<ElementColumn> columns,
-        Script activeScript,
         Widths widths,
         LineEdges edges) {
 
@@ -200,7 +194,7 @@ public final class LyricLayoutBuilder {
             if (isHostOfPairedGraceColumn(columns, columnIndex)) {
                 if (stopsMelisma) {
                     state.closeGraceHostExtender(
-                        connectors, activeScript, column.getNoteheadRightEdgeXSs(), columnIndex);
+                        connectors, column.getNoteheadRightEdgeXSs(), columnIndex);
                 }
 
                 continue;
@@ -213,7 +207,7 @@ public final class LyricLayoutBuilder {
                 // a STOP carrier, which ends past the rest's notehead-equivalent right edge on
                 // the LilyPond LyricExtender minimum-length rule (see MIN_MELISMA_LENGTH_SS).
                 if (stopsMelisma) {
-                    state.closeExtenderPastHead(connectors, activeScript, column.getNoteheadRightEdgeXSs());
+                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
                 }
 
                 continue;
@@ -241,7 +235,7 @@ public final class LyricLayoutBuilder {
                             // A note with no lyric starts no melisma, so its pair carries none.
                             PairMelisma.NONE)));
                     placeholders.put(
-                        element, new LyricBoxLayout(placeholderXSs, placeholderWidthSs, activeScript, PLACEHOLDER_TEXT));
+                        element, new LyricBoxLayout(placeholderXSs, placeholderWidthSs, PLACEHOLDER_TEXT));
                 }
 
                 continue;
@@ -249,7 +243,7 @@ public final class LyricLayoutBuilder {
 
             if (!(lyric instanceof Lyric.Syllable syllable)) {
                 if (stopsMelisma) {
-                    state.closeExtenderPastHead(connectors, activeScript, column.getNoteheadRightEdgeXSs());
+                    state.closeExtenderPastHead(connectors, column.getNoteheadRightEdgeXSs());
                 }
 
                 continue;
@@ -269,7 +263,7 @@ public final class LyricLayoutBuilder {
                     column.getSyllableFirstGraphemeWidthSs(),
                     graceUnionWidthSs,
                     new GracePairLyrics(lyric, hostLyric).pairMelisma())));
-            var box = new LyricBoxLayout(boxXSs, widthSs, activeScript, text);
+            var box = new LyricBoxLayout(boxXSs, widthSs, text);
             boxesByElement.computeIfAbsent(element, e -> new ArrayList<>()).add(box);
 
             var pendingHyphen = state.pendingHyphen;
@@ -282,13 +276,12 @@ public final class LyricLayoutBuilder {
                 connectors.add(new LyricConnectorLayout(
                     pendingHyphen.startXSs(),
                     boxXSs,
-                    activeScript,
                     LyricConnectorLayout.Kind.HYPHEN,
                     pendingHyphen.columnIndex()));
                 state.pendingHyphen = null;
             }
 
-            state.closeExtender(connectors, activeScript, boxXSs);
+            state.closeExtender(connectors, boxXSs);
 
             var syllableEndXSs = boxXSs + widthSs;
             var opensHyphen = syllable.end().continuesWord();
@@ -309,7 +302,7 @@ public final class LyricLayoutBuilder {
         var activeExtender = state.activeExtender;
 
         if (activeExtender != null) {
-            connectors.add(danglingExtender(activeExtender, activeScript, edges.exitLimitXSs()));
+            connectors.add(danglingExtender(activeExtender, edges.exitLimitXSs()));
         }
 
         // A hyphen that entered a line with no note that can bear a syllable passes on unchanged.
@@ -322,12 +315,11 @@ public final class LyricLayoutBuilder {
             if (emptySlot != null) {
                 connectors.add(hyphenConnector(
                     pendingHyphen,
-                    activeScript,
                     emptySlot.getLeftEdgeXSs(),
                     LyricConnectorLayout.Kind.DANGLING_HYPHEN));
             } else {
                 connectors.add(hyphenConnector(
-                    pendingHyphen, activeScript, edges.exitLimitXSs(), LyricConnectorLayout.Kind.HYPHEN));
+                    pendingHyphen, edges.exitLimitXSs(), LyricConnectorLayout.Kind.HYPHEN));
                 wordRunsOffLine = true;
             }
         }
@@ -393,7 +385,6 @@ public final class LyricLayoutBuilder {
                 connectors.set(i, new LyricConnectorLayout(
                     connector.startXSs(),
                     maxEndXSs,
-                    connector.script(),
                     connector.kind(),
                     connector.sourceElementIndex()));
             }
@@ -489,13 +480,11 @@ public final class LyricLayoutBuilder {
      */
     private static LyricConnectorLayout danglingExtender(
         ActiveExtender extender,
-        Script script,
         double nextLineEndXSs
     ) {
         return new LyricConnectorLayout(
             extender.startXSs(),
             nextLineEndXSs,
-            script,
             LyricConnectorLayout.Kind.DANGLING_EXTENDER,
             extender.sourceColumnIndex());
     }
@@ -518,11 +507,10 @@ public final class LyricLayoutBuilder {
 
     private static LyricConnectorLayout hyphenConnector(
         PendingHyphen hyphen,
-        Script script,
         double endXSs,
         LyricConnectorLayout.Kind kind
     ) {
-        return new LyricConnectorLayout(hyphen.startXSs(), endXSs, script, kind, hyphen.columnIndex());
+        return new LyricConnectorLayout(hyphen.startXSs(), endXSs, kind, hyphen.columnIndex());
     }
 
     /**
@@ -558,12 +546,11 @@ public final class LyricLayoutBuilder {
             hyphenEnters = edges.enteringMark() == EnteringMark.HYPHEN;
         }
 
-        void closeExtender(List<? super LyricConnectorLayout> connectors, Script script, double endXSs) {
+        void closeExtender(List<? super LyricConnectorLayout> connectors, double endXSs) {
             if (activeExtender != null) {
                 connectors.add(new LyricConnectorLayout(
                     activeExtender.startXSs(),
                     endXSs,
-                    script,
                     LyricConnectorLayout.Kind.EXTENDER,
                     activeExtender.sourceColumnIndex()));
                 activeExtender = null;
@@ -574,12 +561,12 @@ public final class LyricLayoutBuilder {
          * The end is {@code max(startXSs + MIN_MELISMA_LENGTH_SS, headRightEdgeXSs)} — LilyPond's
          * LyricExtender minimum-length rule.
          */
-        void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, Script script, double headRightEdgeXSs) {
+        void closeExtenderPastHead(List<? super LyricConnectorLayout> connectors, double headRightEdgeXSs) {
             if (activeExtender == null) {
                 return;
             }
 
-            closeExtender(connectors, script, Math.max(activeExtender.startXSs() + MIN_MELISMA_LENGTH_SS, headRightEdgeXSs));
+            closeExtender(connectors, Math.max(activeExtender.startXSs() + MIN_MELISMA_LENGTH_SS, headRightEdgeXSs));
         }
 
         /**
@@ -591,7 +578,6 @@ public final class LyricLayoutBuilder {
          */
         void closeGraceHostExtender(
             List<? super LyricConnectorLayout> connectors,
-            Script script,
             double headRightEdgeXSs,
             int hostColumnIndex) {
 
@@ -604,7 +590,7 @@ public final class LyricLayoutBuilder {
                 }
             }
 
-            closeExtenderPastHead(connectors, script, headRightEdgeXSs);
+            closeExtenderPastHead(connectors, headRightEdgeXSs);
         }
     }
 }

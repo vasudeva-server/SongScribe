@@ -74,7 +74,7 @@ public final class AccidentalChain {
 
     /**
      * Decides every note {@code edit} can reach in {@code view}, under the rule in {@link ChainedAccidental}'s class Javadoc.
-     * {@link ProjectedEdit} is what pairs a projected view with the edit it projects.
+     * {@link ProjectedEdit} and {@link KeyEdit} pair a projected view with the edit it projects.
      *
      * @param view the song the edit has landed in, or a projection of it as the edit will
      *             leave it

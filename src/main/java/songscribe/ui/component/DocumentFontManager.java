@@ -61,13 +61,6 @@ final class DocumentFontManager {
         scoreView.revalidate();
     }
 
-    /**
-     * Null when StaffPanel has not populated them yet.
-     */
-    @Nullable LyricRenderMetrics findLyricRenderMetrics() {
-        return lyricRenderMetrics;
-    }
-
     LyricRenderMetrics getLyricRenderMetrics() {
         if (lyricRenderMetrics == null) {
             throw RuntimeError.exit(

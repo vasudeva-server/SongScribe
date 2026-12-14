@@ -35,10 +35,12 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyChangeSite;
+import songscribe.dom.KeyEdit;
 import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.layout.KeyEditFitCalculator;
+import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.undo.SongUndo;
 
@@ -55,8 +57,8 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
     private static final int LYRICS_FONT_SIZE = 12;
 
-    private static final LyricRenderMetrics LYRIC_RENDER_METRICS =
-        LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE));
+    private static final LyricMeasurement LYRIC_MEASUREMENT = new LyricMeasurement(
+        LyricRenderMetrics.forFont(new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE)), Script.LATIN);
 
     private static final Key DOCUMENT_KEY = Key.NO_ACCIDENTALS;
 
@@ -233,25 +235,25 @@ class KeyChangeDialogControllerTest extends UnitTest {
             .orElseThrow();
         setLineWidth(song, lineWidthSs);
 
-        assertThat(KeyEditFitCalculator.midLineKeyChangeInsertionFits(
-            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS, Script.LATIN))
+        assertThat(KeyEditFitCalculator.fits(
+            KeyEdit.of(KeyChangeSite.newPosition(line, KEY_CHANGE_INDEX), SWAPPED_IN_KEY), LYRIC_MEASUREMENT))
             .as("measured as an insertion, the edit would not fit")
             .isFalse();
 
         var controller = new KeyChangeDialogController(
-            KeyChangeSite.existingKeyChange(line, KEY_CHANGE_INDEX), LYRIC_RENDER_METRICS, Script.LATIN);
+            KeyChangeSite.existingKeyChange(line, KEY_CHANGE_INDEX), LYRIC_MEASUREMENT);
 
         assertThat(controller.ops().validate().apply(SWAPPED_IN_KEY).isValid()).isTrue();
     }
 
     private static void commit(KeyChangeSite site, Key key) {
-        new KeyChangeDialogController(site, LYRIC_RENDER_METRICS, Script.LATIN).ops().commit().apply(key);
+        new KeyChangeDialogController(site, LYRIC_MEASUREMENT).ops().commit().apply(key);
     }
 
     private static boolean swapFitsAt(Song song, Line line, double lineWidthSs) {
         setLineWidth(song, lineWidthSs);
 
-        return KeyEditFitCalculator.midLineKeyChangeSwapFits(
-            line, KEY_CHANGE_INDEX, SWAPPED_IN_KEY, LYRIC_RENDER_METRICS, Script.LATIN);
+        return KeyEditFitCalculator.fits(
+            KeyEdit.of(KeyChangeSite.existingKeyChange(line, KEY_CHANGE_INDEX), SWAPPED_IN_KEY), LYRIC_MEASUREMENT);
     }
 }

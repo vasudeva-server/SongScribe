@@ -30,10 +30,12 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.Staff;
@@ -55,7 +57,12 @@ public final class LayoutResult {
     private final StaffHeader staffHeader;
     private final double contentAboveStaffSs;
     private final double contentBelowStaffSs;
-    private final double annotationDepthBelowLyricsSs;
+    private final double markDepthBelowLyricsSs;
+
+    /** 0, the middle staff line, when the line holds no annotation. */
+    private final double lowestSquiggleYSs;
+
+    private final Script script;
     private final LyricRowGeometry lyricRowGeometry;
     private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
     private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
@@ -78,11 +85,16 @@ public final class LayoutResult {
         allStemLayouts = Map.copyOf(mergedStems);
         tieLayouts = builder.tieLayouts.stream().sorted(TieLayout.LINE_ORDER).toList();
         decorationLayouts = builder.decorationLayouts.build();
+        lowestSquiggleYSs = decorationLayouts.getDecorationLayoutsByType(AnnotationAttachment.class).stream()
+            .mapToDouble(entry -> entry.getValue().lowestYSs() + AnnotationSquiggle.depthBelowBaselineSs())
+            .max()
+            .orElse(0);
         slideLayouts = Map.copyOf(builder.slideLayouts);
         staffHeader = builder.staffHeader;
         contentAboveStaffSs = builder.contentAboveStaffSs;
         contentBelowStaffSs = builder.contentBelowStaffSs;
-        annotationDepthBelowLyricsSs = builder.annotationDepthBelowLyricsSs;
+        markDepthBelowLyricsSs = builder.markDepthBelowLyricsSs;
+        script = builder.script;
         lyricRowGeometry = builder.lyricRowGeometry;
         var copiedBoxes = new HashMap<StaffElement, List<LyricBoxLayout>>(builder.lyricBoxes.size() * 2);
 
@@ -107,11 +119,13 @@ public final class LayoutResult {
         allStemLayouts = source.allStemLayouts;
         tieLayouts = source.tieLayouts;
         decorationLayouts = source.decorationLayouts;
+        lowestSquiggleYSs = source.lowestSquiggleYSs;
         slideLayouts = source.slideLayouts;
         staffHeader = source.staffHeader;
         contentAboveStaffSs = source.contentAboveStaffSs;
         contentBelowStaffSs = source.contentBelowStaffSs;
-        annotationDepthBelowLyricsSs = source.annotationDepthBelowLyricsSs;
+        markDepthBelowLyricsSs = source.markDepthBelowLyricsSs;
+        script = source.script;
         lyricRowGeometry = source.lyricRowGeometry;
         lyricBoxes = source.lyricBoxes;
         lyricPlaceholders = source.lyricPlaceholders;
@@ -224,11 +238,11 @@ public final class LayoutResult {
         return Staff.STAFF_HALF_SS + contentAboveStaffSs;
     }
 
-    /** Reaches the bottom of the lyric band, and past it the below-staff annotations under it. */
+    /** Reaches the bottom of the lyric band, and past it the lowest mark under it. */
     public double belowMidlineSs() {
         return Staff.STAFF_HALF_SS
             + lyricRowGeometry.bandBottomBelowStaffSs(contentBelowStaffSs)
-            + annotationDepthBelowLyricsSs;
+            + markDepthBelowLyricsSs;
     }
 
     /** Covers only this line's own content; the gap to the next line belongs to the parent layout manager. */
@@ -247,15 +261,12 @@ public final class LayoutResult {
     }
 
     /**
-     * The floored counterpart of {@link #belowMidlineSs}; see {@link #paintAboveMidlineSs}. Under
-     * a below-staff annotation it also holds the {@link AnnotationSquiggle}, which the spacing
-     * leaves out, so a lint finding never moves the score and the squiggle under the lowest
-     * annotation is not clipped.
+     * The floored counterpart of {@link #belowMidlineSs}; see {@link #paintAboveMidlineSs}. It
+     * also holds the {@link AnnotationSquiggle} under the lowest annotation, which the spacing
+     * leaves out, so a lint finding never moves the score and the squiggle is not clipped.
      */
     public double paintBelowMidlineSs() {
-        var squiggleDepthSs = annotationDepthBelowLyricsSs > 0 ? AnnotationSquiggle.depthBelowBaselineSs() : 0;
-
-        return Math.max(belowMidlineSs() + squiggleDepthSs, LineSpacing.MIN_BELOW_MIDLINE_SS);
+        return Math.max(Math.max(belowMidlineSs(), lowestSquiggleYSs), LineSpacing.MIN_BELOW_MIDLINE_SS);
     }
 
     /** The height its bounds need for nothing it draws to be clipped; use this for sizing, not {@link #lineHeightSs}. */
@@ -284,7 +295,12 @@ public final class LayoutResult {
         return staffBottomYSsInLine() + lyricRowGeometry.baselineBelowStaffSs(contentBelowStaffSs);
     }
 
-    /** At most one, for the script this layout pass was built for. */
+    /** The one script whose lyrics this line is laid out for. */
+    public Script script() {
+        return script;
+    }
+
+    /** At most one, for {@link #script()}. */
     public List<LyricBoxLayout> getLyricBoxes(StaffElement element) {
         var boxes = lyricBoxes.get(element);
         return boxes != null ? boxes : List.of();
@@ -400,8 +416,8 @@ public final class LayoutResult {
     }
 
     public static Builder builder(
-        StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry, ColumnsByElement elementColumns) {
-        return new Builder(staffHeader, lyricRowGeometry, elementColumns);
+        StaffHeader staffHeader, LyricMeasurement lyricMeasurement, ColumnsByElement elementColumns) {
+        return new Builder(staffHeader, lyricMeasurement, elementColumns);
     }
 
     @Override
@@ -499,7 +515,7 @@ public final class LayoutResult {
     }
 
     /**
-     * Positioned bounds of a single above-staff decoration. Each kind is its own member, recorded
+     * Positioned bounds of a single decoration. Each kind is its own member, recorded
      * and read back through the typed entries of {@link DecorationLayouts.Builder}, so a reader
      * never has to ask which member it holds.
      */
@@ -525,6 +541,14 @@ public final class LayoutResult {
             return new Rectangle2D.Double(xSs(), ySs(), widthSs(), heightSs());
         }
 
+        default double highestYSs() {
+            return ySs();
+        }
+
+        default double lowestYSs() {
+            return ySs() + heightSs();
+        }
+
         /**
          * Each member implements this itself, so a component added to one of them cannot be
          * silently dropped here and make a nudged decoration vanish from the score.
@@ -547,8 +571,7 @@ public final class LayoutResult {
         /**
          * The bounds are the content's own, so the box hit testing and vertical stacking measured is
          * the box the renderer draws into.
-         */
-        /**
+         *
          * @param <C> the kind of content laid out
          */
         record Typeset<C extends DecorationContent>(
@@ -584,6 +607,16 @@ public final class LayoutResult {
             public double topYAtSs(double xSs) {
                 // widthSs is always positive: the stacker floors it at TupletGeometry.MIN_SPAN_WIDTH_SS.
                 return ySs + dySs / widthSs * (xSs - this.xSs);
+            }
+
+            @Override
+            public double highestYSs() {
+                return Math.min(ySs, ySs + dySs);
+            }
+
+            @Override
+            public double lowestYSs() {
+                return Math.max(ySs, ySs + dySs) + heightSs;
             }
 
             @Override
@@ -624,6 +657,11 @@ public final class LayoutResult {
             }
 
             @Override
+            public double highestYSs() {
+                return ySs + EndingBracketGeometry.ARM_INK_TOP_SS;
+            }
+
+            @Override
             public Volta shiftedBy(double dxSs, double dySsShift) {
                 return new Volta(ySs + dySsShift, heightSs, marginSs, brackets.shiftedBy(dxSs));
             }
@@ -633,8 +671,8 @@ public final class LayoutResult {
     public record LyricAnchor(Ss centerXSs, Ss baselineYSs) {}
 
     /**
-     * Builder for creating {@link LayoutResult} instances incrementally. The staff header, the lyric
-     * row geometry and the line's columns are taken at construction, so a builder cannot exist without
+     * Builder for creating {@link LayoutResult} instances incrementally. The staff header, the
+     * lyric measurement and the line's columns are taken at construction, so a builder cannot exist without
      * them.
      */
     public static final class Builder {
@@ -648,7 +686,8 @@ public final class LayoutResult {
         private final StaffHeader staffHeader;
         private double contentAboveStaffSs = 0;
         private double contentBelowStaffSs = 0;
-        private double annotationDepthBelowLyricsSs = 0;
+        private double markDepthBelowLyricsSs = 0;
+        private final Script script;
         private final LyricRowGeometry lyricRowGeometry;
         private final Map<StaffElement, List<LyricBoxLayout>> lyricBoxes;
         private final Map<StaffElement, LyricBoxLayout> lyricPlaceholders;
@@ -656,9 +695,10 @@ public final class LayoutResult {
         private LyricLayoutBuilder.EnteringMark lyricMarkIntoNextLine = LyricLayoutBuilder.EnteringMark.NONE;
         private boolean overflowsStaffWidth = false;
 
-        Builder(StaffHeader staffHeader, LyricRowGeometry lyricRowGeometry, ColumnsByElement elementColumns) {
+        Builder(StaffHeader staffHeader, LyricMeasurement lyricMeasurement, ColumnsByElement elementColumns) {
             this.staffHeader = staffHeader;
-            this.lyricRowGeometry = lyricRowGeometry;
+            script = lyricMeasurement.script();
+            lyricRowGeometry = lyricMeasurement.metrics().rowGeometry();
             this.elementColumns = elementColumns;
             beamLayouts = new HashMap<>();
             stemLayouts = new HashMap<>();
@@ -692,12 +732,8 @@ public final class LayoutResult {
             return this;
         }
 
-        /**
-         * @param annotationDepthBelowLyricsSs taken before manual offsets, so a hand-placed annotation
-         *                                     does not change the line's height; never negative
-         */
-        public Builder setAnnotationDepthBelowLyricsSs(double annotationDepthBelowLyricsSs) {
-            this.annotationDepthBelowLyricsSs = annotationDepthBelowLyricsSs;
+        public Builder setMarkDepthBelowLyricsSs(double markDepthBelowLyricsSs) {
+            this.markDepthBelowLyricsSs = markDepthBelowLyricsSs;
             return this;
         }
 

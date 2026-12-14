@@ -36,6 +36,7 @@ import songscribe.dom.SyllableEnd;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
+import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.ui.action.MockEnvHelper;
 import songscribe.ui.dialog.SongSettingsOutput.EditedFonts;
@@ -208,6 +209,6 @@ class SongSettingsControllerTest extends UnitTest {
 
     private static boolean fitsAt(Line line, Font lyricsFont, double lineWidthSs) {
         return LyricEditFitCalculator.lineFits(
-            line, LyricRenderMetrics.forFont(lyricsFont), Script.LATIN, lineWidthSs);
+            line, new LyricMeasurement(LyricRenderMetrics.forFont(lyricsFont), Script.LATIN), lineWidthSs);
     }
 }

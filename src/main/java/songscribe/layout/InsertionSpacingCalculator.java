@@ -20,368 +20,103 @@
 
 package songscribe.layout;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-
-import org.jspecify.annotations.Nullable;
+import java.util.Map;
 
 import songscribe.dom.ElementType;
-import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.Script;
+import songscribe.dom.ProjectedLine;
 import songscribe.dom.Slide;
 import songscribe.dom.StaffElement;
 
 /**
- * Spacing calculations for element insertion, answering where the element goes and whether it
- * still fits, without committing to a full relayout.
+ * Spacing calculations for an edit of a line's elements, answering where an inserted element goes
+ * and whether the line still fits, without committing to a full relayout.
  * <p>
- * Fit hands the projected columns, including the terminal barline, to the same
- * {@link HorizontalSpacingCalculator#solveLine} the layout engine calls, so an insert the gate
- * accepts always lays out. An insert is refused only when even full compression to every gap's
- * strut overflows the margin.
- * <p>
- * The columns surrounding the insertion point carry their real syllable widths whenever a
- * {@link LyricRenderMetrics} is supplied; {@code null} falls back to syllable-less columns.
+ * Pure measurement: neither the line nor the elements of the edit are mutated. The verdict is that
+ * of the committed layout, so an edit this accepts always lays out. An edit is refused only when
+ * even full compression to every gap's strut overflows the margin.
  */
 public final class InsertionSpacingCalculator {
 
     /**
      * @param shiftForSubsequentElementsSs always >= 0
-     * @param projectedColumns             The line's columns as {@link LayoutEngine} will build them
-     *                                     after the commit, including the terminal barline
      */
     public record InsertionResult(
-        double insertedElementXSs,
-        double shiftForSubsequentElementsSs,
-        double newLineWidthSs,
-        Line line,
-        List<ElementColumn> projectedColumns
-    ) {
-        public InsertionResult {
-            projectedColumns = List.copyOf(projectedColumns);
-        }
-
-        public HorizontalSpacingCalculator.LineSolution solve(double staffRightMarginSs) {
-            return HorizontalSpacingCalculator.solveLine(projectedColumns, line, staffRightMarginSs);
-        }
-
-        /** Compress-to-fit: only a chain that overflows with every gap frozen at its strut is rejected. */
-        public boolean fitsWithinLine(double staffRightMarginSs) {
-            return !solve(staffRightMarginSs).isInfeasible();
-        }
-    }
-
-    /**
-     * The <em>positioning</em> chain for an insertion, which excludes the terminal barline; the
-     * separate <em>fit</em> chain built in {@link #calculateInsertion} includes it.
-     *
-     * @param columns Projected columns in element order (never empty)
-     */
-    private record ProjectedLine(List<ElementColumn> columns, List<Spring> springs, int insertIndex) {}
-
-    /**
-     * @param projectedColumns The line's columns as {@link LayoutEngine} will build them after the
-     *                         operation, including the terminal barline
-     * @param projectedKeys    The line's keys as the operation leaves them
-     */
-    public record FragmentInsertionResult(Line line, List<ElementColumn> projectedColumns, LineKeys projectedKeys) {
-        public FragmentInsertionResult {
-            projectedColumns = List.copyOf(projectedColumns);
-        }
-
-        /** Compress-to-fit, the identical gate single-element insertion uses. */
-        public boolean fitsWithinLine(double staffRightMarginSs) {
-            return !HorizontalSpacingCalculator
-                .solveLine(projectedColumns, line, staffRightMarginSs, projectedKeys).isInfeasible();
-        }
-    }
-
-    /**
-     * A modification changes no element count, so the result carries only what the gate needs.
-     *
-     * @param projectedColumns The line's columns as {@link LayoutEngine} will build them after the
-     *                         modification, including the terminal barline
-     */
-    public record ModificationResult(Line line, List<ElementColumn> projectedColumns) {
-        public ModificationResult {
-            projectedColumns = List.copyOf(projectedColumns);
-        }
-
-        /** Compress-to-fit, the identical gate the insertion paths use. */
-        public boolean fitsWithinLine(double staffRightMarginSs) {
-            return !HorizontalSpacingCalculator
-                .solveLine(projectedColumns, line, staffRightMarginSs).isInfeasible();
-        }
-    }
+        double insertedElementXSs, double shiftForSubsequentElementsSs, MeasuredLine measuredLine) {}
 
     private InsertionSpacingCalculator() {}
 
     /**
-     * Must be called before the element is added to the line, since it examines the line's
-     * current state to determine proper spacing.
-     *
-     * @param lyricRenderMetrics null spaces the line as if it had no lyrics
+     * @param edit   inserts one element, at or before the line's effective end, and removes none
+     * @param layout the line's layout as it stands
      */
     public static InsertionResult calculateInsertion(
-        Line line,
-        StaffElement insertedElement,
-        int insertIndex,
-        LayoutResult layout,
-        @Nullable LyricRenderMetrics lyricRenderMetrics,
-        Script activeScript) {
-
-        var elementCount = line.elementCount();
-
-        if (insertIndex < 0 || insertIndex > elementCount) {
-            throw new IllegalArgumentException(
-                "insertIndex " + insertIndex + " out of bounds [0, " + elementCount + ']');
-        }
-
-        var insertedColumn = ElementColumnBuilder.buildLightweightColumn(insertedElement);
-
-        if (lyricRenderMetrics != null) {
-            // A freshly inserted element carries no lyric, so ElementColumnBuilder would space it as
-            // a non-hyphenated, lyric-less column — one space width to the next syllable. Mirror that
-            // here so the fit solve below agrees with the layout that follows the commit.
-            insertedColumn.setMinGapToNextSyllableSs(lyricRenderMetrics.spaceWidthSs());
-            insertedColumn.setMinCollisionGapToNextSyllableSs(lyricRenderMetrics.spaceWidthSs());
-        }
-
-        var projected = projectLine(line, insertedColumn, insertIndex, lyricRenderMetrics, activeScript);
-        var columns = projected.columns();
-        var springs = projected.springs();
-        var splicedIndex = projected.insertIndex();
-
-        // The element lands where its left neighbour's spring wants it, measured from that
-        // neighbour's *current* position — only what follows the insertion point moves.
-        double insertedElementXSs;
-
-        if (splicedIndex == 0) {
-            insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(insertedColumn, line);
-        } else {
-            var prevElement = columns.get(splicedIndex - 1).getElement();
-            insertedElementXSs = layout.getElementXSs(prevElement) + springs.get(splicedIndex - 1).naturalLengthSs();
-        }
-
-        insertedColumn.setXSs(insertedElementXSs);
-
-        var shiftSs = 0.0;
-
-        if (splicedIndex + 1 < columns.size()) {
-            var nextElement = columns.get(splicedIndex + 1).getElement();
-            var requiredNextXSs = insertedElementXSs + springs.get(splicedIndex).naturalLengthSs();
-            // Never negative: a gap that is already wide enough stays as it is.
-            shiftSs = Math.max(0, requiredNextXSs - layout.getElementXSs(nextElement));
-        }
-
-        var newLineWidthSs = projectedWidthWithLastShiftSs(line, insertedColumn.getRightEdgeXSs(), shiftSs, layout);
-
-        // The fit gate must solve the SAME chain LayoutEngine will after the commit — including the
-        // auto-maintained terminal barline, which the positioning chain above excludes (the terminal
-        // is pinned flush-right, not shifted). Handing the columns to the shared
-        // HorizontalSpacingCalculator.solveLine, rather than assembling a chain here, is what keeps
-        // the pre-check and the committed layout from disagreeing: without the terminal a nearly-full
-        // line could pass the gate, commit, then fail to lay out, and a chain assembled here would
-        // drift from solveLine the moment a step is added to it.
-        var fitColumns = new ArrayList<ElementColumn>(columns);
-        appendTerminalIfPresent(
-            fitColumns, line, lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null);
-
-        return new InsertionResult(insertedElementXSs, shiftSs, newLineWidthSs, line, fitColumns);
-    }
-
-    /** The auto-maintained terminal is excluded: layout pins it. The fit gate's chain includes it. */
-    private static ProjectedLine projectLine(
-        Line line,
-        ElementColumn insertedColumn,
-        int insertIndex,
-        @Nullable LyricRenderMetrics lyricRenderMetrics,
-        Script activeScript) {
-
-        var effectiveCount = line.effectiveElementCount();
-        var splicedIndex = Math.min(insertIndex, effectiveCount);
-        var columns = new ArrayList<ElementColumn>(effectiveCount + 1);
-        // One builder for the whole projection, and each element's index passed down, so this pass
-        // stays linear — it runs on every insertion, including per-keystroke note entry.
-        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null;
-
-        for (var i = 0; i < effectiveCount; i++) {
-            if (i == splicedIndex) {
-                columns.add(insertedColumn);
-            }
-
-            columns.add(buildSurroundingColumn(line.getElement(i), line, i, columnBuilder));
-        }
-
-        if (splicedIndex == effectiveCount) {
-            columns.add(insertedColumn);
-        }
-
-        var springs = LyricLift.applyLyricLift(
-            HorizontalSpacingCalculator.buildSprings(columns, line), columns);
-
-        return new ProjectedLine(columns, springs, splicedIndex);
-    }
-
-    private static ElementColumn buildSurroundingColumn(
-        StaffElement element, Line line, int elementIndex, @Nullable ElementColumnBuilder columnBuilder) {
-
-        if (columnBuilder == null) {
-            return ElementColumnBuilder.buildLightweightColumn(element);
-        }
-
-        return columnBuilder.buildColumn(element, line, elementIndex);
-    }
-
-    /**
-     * The fit solve must include the terminal, because it consumes span the rest of the chain has
-     * to fit into; without it a nearly-full line could pass the gate and then fail to lay out.
-     */
-    private static void appendTerminalIfPresent(
-        List<? super ElementColumn> columns, Line line, @Nullable ElementColumnBuilder columnBuilder) {
-
-        var elementCount = line.elementCount();
-
-        if (line.effectiveElementCount() < elementCount) {
-            var terminalIndex = elementCount - 1;
-            columns.add(buildSurroundingColumn(line.getElement(terminalIndex), line, terminalIndex, columnBuilder));
-        }
-    }
-
-    /**
-     * Pure measurement: the line and the fragment elements are never mutated. The line is measured
-     * in the keys the edit leaves it in. A {@code null} {@code lyricRenderMetrics} falls back
-     * to syllable-less columns.
-     */
-    public static FragmentInsertionResult calculateFragmentInsertion(
-        ProjectedEdit edit, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
-
-        var fragment = edit.inserted();
-
-        if (fragment.isEmpty()) {
-            throw new IllegalArgumentException("fragment must not be empty");
-        }
+        ProjectedEdit edit, LayoutResult layout, LyricMeasurement lyricMeasurement) {
 
         var line = edit.line();
         var insertIndex = edit.index();
-        var effectiveCount = line.effectiveElementCount();
+        var projectedLine = edit.projectedLine();
+        var measuredLine = MeasuredLine.of(edit, lyricMeasurement);
 
-        // A paste-replace drops the deleted range by skipping straight from the predecessors to
-        // the element past the range.
-        var successorIndex = insertIndex + edit.removed().size();
+        // Layout pins the terminal barline flush right, so the insertion does not shift it.
+        var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
+        var springs = LyricLift.applyLyricLift(HorizontalSpacingCalculator.buildSprings(columns, line), columns);
 
-        if (successorIndex > effectiveCount) {
-            throw new IllegalArgumentException(
-                "edit at " + insertIndex + " removing " + edit.removed().size()
-                    + " elements runs past the effective end " + effectiveCount);
+        // The element lands where its left neighbor's spring wants it, measured from that
+        // neighbor's *current* position — only what follows the insertion point moves.
+        double insertedElementXSs;
+
+        if (insertIndex == 0) {
+            insertedElementXSs = HorizontalSpacingCalculator.calculateAnchorXSs(columns.getFirst(), line);
+        } else {
+            var previousIndex = insertIndex - 1;
+            insertedElementXSs = layout.getElementXSs(projectedLine.getElement(previousIndex))
+                + springs.get(previousIndex).naturalLengthSs();
         }
 
-        var columns = new ArrayList<ElementColumn>();
-        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null;
-        var elements = edit.elements();
-        var insertedEnd = insertIndex + fragment.size();
-        var liveIndexShift = edit.removed().size() - fragment.size();
-        var projectedEffectiveCount = effectiveCount - liveIndexShift;
+        var shiftSs = 0.0;
+        var nextIndex = insertIndex + 1;
 
-        for (var i = 0; i < projectedEffectiveCount; i++) {
-            var element = elements.get(i);
-
-            // A key signature's width depends on the key it cancels as well as the key it
-            // establishes. A live key change reads that key off its unedited line, and a fragment
-            // element sits on no line at all, so each one is measured through a stand-in told the
-            // key in effect before it in the projection.
-            if (element instanceof KeyChangeElement keyChange) {
-                var measured = KeyChangeElement.forMeasurement(keyChange.getKey(), edit.keyBefore(i));
-                columns.add(buildDetachedColumn(measured, columnBuilder));
-            } else if (i < insertIndex) {
-                columns.add(buildSurroundingColumn(element, line, i, columnBuilder));
-            } else if (i < insertedEnd) {
-                columns.add(buildDetachedColumn(element, columnBuilder));
-            } else {
-                columns.add(buildSurroundingColumn(element, line, i + liveIndexShift, columnBuilder));
-            }
+        if (nextIndex < columns.size()) {
+            var requiredNextXSs = insertedElementXSs + springs.get(insertIndex).naturalLengthSs();
+            // Never negative: a gap that is already wide enough stays as it is.
+            shiftSs = Math.max(0, requiredNextXSs - layout.getElementXSs(projectedLine.getElement(nextIndex)));
         }
 
-        // The fit gate solves the SAME chain LayoutEngine will after the commit — the projected
-        // columns PLUS the auto-maintained terminal barline — through the shared solveLine,
-        // exactly as calculateInsertion does for a single element.
-        appendTerminalIfPresent(columns, line, columnBuilder);
-
-        return new FragmentInsertionResult(line, columns, LineKeys.of(edit));
-    }
-
-    private static ElementColumn buildDetachedColumn(
-        StaffElement element, @Nullable ElementColumnBuilder columnBuilder) {
-
-        return columnBuilder != null
-            ? columnBuilder.buildDetachedColumn(element)
-            : ElementColumnBuilder.buildLightweightColumn(element);
+        return new InsertionResult(insertedElementXSs, shiftSs, measuredLine);
     }
 
     /**
-     * Pure measurement: the line and the projected elements are never mutated.
-     *
-     * @param lyricRenderMetrics null spaces the line as if it had no lyrics
+     * The line is measured in the keys the paste leaves it in, and without the key changes that the
+     * paste removes because the fragment's key makes them restate the key in effect.
      */
-    public static ModificationResult calculateModification(
-        Line line,
-        List<? extends StaffElement> projectedElements,
-        @Nullable LyricRenderMetrics lyricRenderMetrics,
-        Script activeScript) {
-
-        var effectiveCount = line.effectiveElementCount();
-
-        if (projectedElements.size() != effectiveCount) {
-            throw new IllegalArgumentException(
-                "projectedElements has " + projectedElements.size()
-                    + " entries for " + effectiveCount + " effective elements");
-        }
-
-        if (projectedElements.isEmpty()) {
-            throw new IllegalArgumentException("projectedElements must not be empty");
-        }
-
-        var columnBuilder = lyricRenderMetrics != null ? new ElementColumnBuilder(lyricRenderMetrics, activeScript) : null;
-        var columns = new ArrayList<ElementColumn>(line.elementCount());
-
-        for (var i = 0; i < effectiveCount; i++) {
-            columns.add(buildSurroundingColumn(projectedElements.get(i), line, i, columnBuilder));
-        }
-
-        appendTerminalIfPresent(columns, line, columnBuilder);
-
-        return new ModificationResult(line, columns);
+    public static MeasuredLine calculateFragmentInsertion(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
+        return MeasuredLine.of(
+            edit.projectedLine().withoutRestatedKeyChanges(), edit.nextLineStartKey(), lyricMeasurement);
     }
 
-    /**
-     * @param lyricRenderMetrics null spaces the line as if it had no lyrics
-     */
     public static boolean hasRoomForGraceNote(
-        Line line, int atIndex, LayoutResult layout, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+        Line line, int atIndex, LayoutResult layout, LyricMeasurement lyricMeasurement) {
 
-        var staffRightMarginSs = line.getSong().getLineWidthSs().value();
-        var graceNote = ElementType.GRACE_QUAVER.newInstance();
-        return calculateInsertion(line, graceNote, atIndex, layout, lyricRenderMetrics, activeScript)
-            .fitsWithinLine(staffRightMarginSs);
+        var edit = ProjectedEdit.inserting(line, atIndex, List.of(ElementType.GRACE_QUAVER.newInstance()));
+
+        return calculateInsertion(edit, layout, lyricMeasurement)
+            .measuredLine()
+            .fitsWithinLine(line.getSong().getLineWidthSs().value());
     }
 
     /**
      * The whole batch is projected in one solve, so the verdict accounts for the slides' cumulative
      * demand; asking about each candidate separately would accept N slides that each fit alone but
      * jointly overrun the line.
-     *
-     * @param lyricRenderMetrics null spaces the line as if it had no lyrics
      */
     public static boolean hasRoomForSlides(
-        Line line, int[] sourceIndices, Slide slide, @Nullable LyricRenderMetrics lyricRenderMetrics, Script activeScript) {
+        Line line, int[] sourceIndices, Slide slide, LyricMeasurement lyricMeasurement) {
 
         var effectiveCount = line.effectiveElementCount();
-
-        // Measure clones carrying the slide so the live model elements are never mutated,
-        // mirroring the read-only geometry contract of hasRoomForGraceNote.
         var sourcesWithSlide = new HashMap<Integer, StaffElement>();
 
         for (var sourceIndex : sourceIndices) {
@@ -404,50 +139,36 @@ public final class InsertionSpacingCalculator {
             return true;
         }
 
-        var projectedElements = new ArrayList<StaffElement>(effectiveCount);
-
-        for (var i = 0; i < effectiveCount; i++) {
-            projectedElements.add(sourcesWithSlide.getOrDefault(i, line.getElement(i)));
-        }
-
-        return fitsInPlace(line, projectedElements, lyricRenderMetrics, activeScript);
+        return fitsInPlace(line, sourcesWithSlide, lyricMeasurement);
     }
 
     /**
-     * Pure measurement: neither the line nor the projected elements are mutated. The verdict is
-     * {@link #calculateModification}'s compress-to-fit solve, so a modification this accepts always
-     * lays out.
-     *
-     * @param projectedElements  The line's effective elements as they will read after the
-     *                           modification, in element order: detached stand-ins at the changed
-     *                           positions and the live elements everywhere else
-     * @param lyricRenderMetrics null spaces the line as if it had no lyrics
-     * @throws IllegalArgumentException when {@code projectedElements} is empty, or its size differs
-     *                                  from {@code line.effectiveElementCount()}
+     * Whether {@code line} fits its song's line width with each element of {@code standIns} in the
+     * place of the element at its index. A stand-in for the terminal barline is not measured,
+     * because layout pins the terminal flush right, and a line that holds only its terminal always
+     * fits.
      */
     public static boolean fitsInPlace(
-        Line line,
-        List<? extends StaffElement> projectedElements,
-        @Nullable LyricRenderMetrics lyricRenderMetrics,
-        Script activeScript) {
-
-        return calculateModification(line, projectedElements, lyricRenderMetrics, activeScript)
-            .fitsWithinLine(line.getSong().getLineWidthSs().value());
-    }
-
-    private static double projectedWidthWithLastShiftSs(
-        Line line, double baseWidthSs, double shiftSs, LayoutResult layout) {
+        Line line, Map<Integer, ? extends StaffElement> standIns, LyricMeasurement lyricMeasurement) {
 
         var effectiveCount = line.effectiveElementCount();
 
         if (effectiveCount == 0) {
-            return baseWidthSs;
+            return true;
         }
 
-        var lastElement = line.getElement(effectiveCount - 1);
-        var lastColumn = ElementColumnBuilder.buildLightweightColumn(lastElement);
-        lastColumn.setXSs(layout.getElementXSs(lastElement) + shiftSs);
+        var projectedLine = ProjectedLine.asItStands(line);
 
-        return Math.max(baseWidthSs, lastColumn.getRightEdgeXSs());
+        for (var standIn : standIns.entrySet()) {
+            var index = standIn.getKey();
+
+            if (index < effectiveCount) {
+                projectedLine = projectedLine.withStandIn(index, standIn.getValue());
+            }
+        }
+
+        return MeasuredLine
+            .of(projectedLine, line.nextLineRunningKey(), lyricMeasurement)
+            .fitsWithinLine(line.getSong().getLineWidthSs().value());
     }
 }

@@ -100,7 +100,7 @@ public final class HitRegionBuilder {
         for (var element : line.getElements()) {
             for (var box : layoutResult.getLyricBoxes(element)) {
                 var rectSs = layoutResult.lyricBoxRectSs(box);
-                addRegion(builder, rectSs, new HitTarget.Lyric(element, box.script()));
+                addRegion(builder, rectSs, new HitTarget.Lyric(element, layoutResult.script()));
             }
         }
     }

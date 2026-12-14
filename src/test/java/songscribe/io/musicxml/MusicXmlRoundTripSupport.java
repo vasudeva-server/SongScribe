@@ -32,12 +32,10 @@ import org.xml.sax.InputSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.DocumentScale;
-import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.io.SongFileWriter;
 import songscribe.io.SongLoadResult;
-import songscribe.layout.LineLayoutProvider;
 
 import static songscribe.UnitTest.FIXED_CLOCK;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -227,13 +225,10 @@ final class MusicXmlRoundTripSupport {
         return note(children.toArray(String[]::new));
     }
 
-    // Goes through SongFileWriter rather than MusicXmlWriter directly: it is the save
-    // path's entry point and the one place that decides to lay the song out headlessly
-    // when the caller has no layout, which is exactly what a test wants.
     static String writeToString(Song song) throws Exception {
         var sw = new StringWriter();
         var pw = new PrintWriter(sw);
-        SongFileWriter.write(song, Script.LATIN, pw);
+        SongFileWriter.write(song, pw);
         return sw.toString();
     }
 
@@ -250,22 +245,14 @@ final class MusicXmlRoundTripSupport {
     }
 
     /**
-     * Builds the complete {@link ScorePartwise} graph for {@code song}, headless-laid-out
-     * and dated from {@link UnitTest#FIXED_CLOCK}. This is the construction
+     * Builds the complete {@link ScorePartwise} graph for {@code song}, dated
+     * from {@link UnitTest#FIXED_CLOCK}. This is the construction
      * {@code MusicXmlWriter.writeSong} drives internally, minus the marshal step — a case
      * that only needs the shape the builder produced has no reason to also exercise the
      * serializer.
      */
     static ScorePartwise build(Song song) {
-        return build(song, LineLayoutProvider.headless(song, Script.LATIN));
-    }
-
-    /**
-     * The same, with an explicit {@code layoutProvider} — for a case that needs to control
-     * what layout the adjustment passes see (e.g. one reporting no geometry at all).
-     */
-    static ScorePartwise build(Song song, LineLayoutProvider layoutProvider) {
-        return ScorePartwiseBuilder.build(song, layoutProvider, FIXED_CLOCK);
+        return ScorePartwiseBuilder.build(song, FIXED_CLOCK);
     }
 
     /** Serializes a built graph, for the cases whose subject is the emitted text. */
