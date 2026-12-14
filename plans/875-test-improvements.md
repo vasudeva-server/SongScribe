@@ -133,7 +133,7 @@ The test tree does not compile from this phase until phase 9. Do not compile, an
 
 ### Tasks
 
-1. Read `.claude/rules/ide.md`, `~/.claude/guides/design.md`, `guides/conventions/contracts.md`, `guides/conventions/testing-e2e.md` and these sources in `src/test/java/songscribe/e2e/`: `E2ETest`, `LyricEditorE2ETest`, `MessagesPanelE2ETest`, `AttachmentDialogE2ETest` and `KeyChangeE2ETest`.
+1. Read `.claude/rules/ide.md`, `~/.claude/guides/design.md`, `.claude/rules/contracts.md`, `guides/conventions/testing-e2e.md` and these sources in `src/test/java/songscribe/e2e/`: `E2ETest`, `LyricEditorE2ETest`, `MessagesPanelE2ETest`, `AttachmentDialogE2ETest` and `KeyChangeE2ETest`.
 2. Create the classes below in `songscribe.e2e`, each package-private and final, with the class comment, the constructor that receives the collaborators, and the fields that hold them. Do not move the listed members: phase 5 moves them, and the column states which member each class owns.
 
    | Class | Collaborators | Members that it owns |
@@ -155,7 +155,7 @@ The test tree does not compile from this phase until phase 9. Do not compile, an
 3. Give `E2ETest` its new lifecycle, and leave the members that phase 5 moves where they are: the JUnit annotations, `protected final AppDriver app`, `protected final ScoreDriver score`, and the `@AfterAll` cleanup. The lifecycle is `PER_CLASS`, so JUnit creates the instance after it evaluates the fail-fast condition. Create the main frame, the robot and the window fixture while `app` is constructed. A subclass can then create its drivers in field initializers, such as `private final DialogDriver dialogs = new DialogDriver(app);`.
 4. Write the contract of the start operations of `ScoreDriver` first, and then implement them: `newSong()` replaces `resetSong`, and `loadFixture(String)` replaces the current method of that name. Both end in the same state, whatever the previous test left: the song is shown, every line is laid out, the mode is edit mode, rest mode is off, the quarter note is the selected duration, and nothing is selected. For a new song and for a fixture that loads without changes, there is no undo step and the document is unmodified. Neither operation makes an undo step. Both must use one private operation for the shared state.
 5. State in the contract of `selectDuration` that the duration is selected when the method returns, and implement it so: do not click the button when the action is already selected, because a click on a selected duration can turn it off. `GraceEntryTest.selectGraceEighth` holds this check now.
-6. Write Javadoc only where `guides/conventions/contracts.md` permits a clause. Each driver's class comment states the area it drives.
+6. Write Javadoc only where `.claude/rules/contracts.md` permits a clause. Each driver's class comment states the area it drives.
 
 ## ✅ Phase 5: Driver members
 
@@ -166,7 +166,7 @@ The test tree does not compile until phase 9. Do not compile, and add no adapter
 
 ### Tasks
 
-1. Read `.claude/rules/ide.md`, `guides/conventions/contracts.md`, and the classes in `src/test/java/songscribe/e2e/` that phase 4 created: `AppDriver`, `ScoreDriver`, `DialogDriver`, `UndoDriver`, `PlaybackDriver`, `HitRegionDriver`, `LyricEditorDriver`, `MessagesPanelDriver`, `AttachmentDialogDriver`, `KeyChangeDriver`, `PixelCapture` and `ResultTracker`.
+1. Read `.claude/rules/ide.md`, `.claude/rules/contracts.md`, and the classes in `src/test/java/songscribe/e2e/` that phase 4 created: `AppDriver`, `ScoreDriver`, `DialogDriver`, `UndoDriver`, `PlaybackDriver`, `HitRegionDriver`, `LyricEditorDriver`, `MessagesPanelDriver`, `AttachmentDialogDriver`, `KeyChangeDriver`, `PixelCapture` and `ResultTracker`.
 2. Move each member into the class that owns it by the table in phase 4, task 2, from `E2ETest`, `LyricEditorE2ETest`, `MessagesPanelE2ETest`, `AttachmentDialogE2ETest`, `KeyChangeE2ETest` and `CommandsAfterPlaybackTest`. Move the private members that they call, too. Keep the behavior, make a member package-private when a test or another driver calls it, and call the members of another area through the collaborator field. `ScoreDriver.newSong`, `ScoreDriver.loadFixture` and `ScoreDriver.selectDuration` exist already: do not overwrite them.
 3. Read each moved member as new code, separately from the move. Correct a name or a Javadoc that names its old class or the fixture-building helpers.
 4. Add these shared members, which replace copies in the test classes:

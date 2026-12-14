@@ -1,6 +1,10 @@
+---
+paths: src/**/*.java
+---
+
 # Contracts
 
-What a Javadoc may state. Read before you write or change a Javadoc.
+What a Javadoc may state.
 
 **A Javadoc states only what a caller needs to use the member correctly. It
 never describes the implementation** — not the body, and not the code the body
@@ -215,7 +219,7 @@ forbids — no early return, no default, no skipped step:
 **The tell** is a check that recovers from a condition a precondition already
 forbids, in a method that no untrusted value reaches. Delete it, and make sure
 the Javadoc states the precondition. A check that throws on that condition, as
-[Null Handling](null-handling.md) requires, is not a guard: it stays, and the
+[Null Handling](../../guides/conventions/null-handling.md) requires, is not a guard: it stays, and the
 Javadoc still states the precondition.
 
 This does not license removing a check at a boundary. It also does not license
@@ -261,7 +265,7 @@ somewhere else is a second copy that nothing keeps correct.
 `guides/` holds only what no Javadoc can own: subsystem membership, entry
 points, cross-type rules, conventions and domain terms. See the `guides/`
 paragraph in [CLAUDE.md](../../CLAUDE.md), and the rules for each kind of
-guide in [Guides](guides.md). A Javadoc does not name a guide file, does not
+guide in [Guides](../../guides/conventions/guides.md). A Javadoc does not name a guide file, does not
 state structure, and does not list the members of its subsystem. A Javadoc
 contains no diagram; it states a spatial fact in one sentence.
 
@@ -278,7 +282,7 @@ the field should be widened. Visibility justified by a test is a finding, not a
 design.
 
 For `{@value}` mechanics see **Javadoc References to Constants** in
-`.claude/rules/java.md`.
+[java.md](java.md).
 
 ## Writing order
 

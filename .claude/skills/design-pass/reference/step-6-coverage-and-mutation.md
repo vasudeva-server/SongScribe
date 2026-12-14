@@ -1,6 +1,6 @@
 ## Step 6: Coverage and mutation
 
-**Read `guides/conventions/contracts.md` in full before you start**, because each
+**Read `.claude/rules/contracts.md` in full before you start**, because each
 unexecuted region and each surviving mutant is judged against the contract, and
 the answer can amend it.
 

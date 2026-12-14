@@ -1,6 +1,6 @@
 ## Step 5: Triage the tests, and fix test-only surface
 
-**Read `guides/conventions/contracts.md` in full before you start**, because each
+**Read `.claude/rules/contracts.md` in full before you start**, because each
 test is judged against the contract case it derives from, and a fix to test-only
 surface can write a contract: for a renamed internal API, or for a setter's
 restore obligation.

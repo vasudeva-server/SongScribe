@@ -1,12 +1,12 @@
 # Classifying a Contract, and the Domain-Promise List
 
-The contracts step writes every clause that `guides/conventions/contracts.md` allows
+The contracts step writes every clause that `.claude/rules/contracts.md` allows
 and the target needs, and every full contract a caller relies on. Most can be
 written straight through; some are judgments the pass makes and the adversarial
 review must see. This file is how to tell them apart and what to do with the
 second kind.
 
-The rule this implements is *Writing order* in `guides/conventions/contracts.md`:
+The rule this implements is *Writing order* in `.claude/rules/contracts.md`:
 
 > For a clause of type 5 or a full contract that encodes a judgment about music —
 > tuplets, beaming, ties, melisma placement, key changes — propose the promise

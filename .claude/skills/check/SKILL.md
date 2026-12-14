@@ -334,7 +334,7 @@ produced the finding. Take the agent's ID from the findings file when another se
 it. If the agent does not answer, answer from the finding and the code, and say
 so. Give the answer to the user yourself.
 
-**Before checking any Javadocs**, read `guides/conventions/contracts.md`
+**Before checking any Javadocs**, read `.claude/rules/contracts.md`
 and the **Contracts in Javadoc** section of `.claude/rules/java.md` in full —
 once, not once per Javadoc.
 

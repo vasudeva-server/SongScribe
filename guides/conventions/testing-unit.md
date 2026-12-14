@@ -25,7 +25,7 @@ void testDeleteLabel(DeleteLabelCase testCase) {
 }
 ```
 
-See [Contracts](./contracts.md) and
+See [Contracts](../../.claude/rules/contracts.md) and
 `~/.claude/guides/design.md` for how the cases fall out of the contract and
 whether the behavior earns a test.
 

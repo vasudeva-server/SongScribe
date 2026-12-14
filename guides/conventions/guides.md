@@ -24,7 +24,7 @@ Rules for adding or changing a file in `guides/`. The reader of these files is C
 - Write no sentence that a Javadoc already states, and no number or constant.
 - Draw no diagram of any kind: text, image, SVG or HTML. A guide is Markdown text only.
 - Move a behavior or rationale statement that is one of the five clause types in
-  [Contracts](contracts.md) into the Javadoc of the type it belongs to, and delete any other.
+  [Contracts](../../.claude/rules/contracts.md) into the Javadoc of the type it belongs to, and delete any other.
 - Update every link to a file by hand when the file moves, because `jet_brains_move` does not
   update Markdown links. Then run `jet_brains_run_inspections` on `CLAUDE.md`, the files in
   `.claude/rules/` and the guides, and confirm that none reports "Cannot resolve file" or "Cannot

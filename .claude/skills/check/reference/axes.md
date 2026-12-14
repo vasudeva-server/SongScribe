@@ -213,7 +213,7 @@ change touches, per *Reporting a design finding*. Consult the matching files in
 ## Axis 2: Contract & API
 
 A Javadoc is judged against the caller test and the five clause types in
-`guides/conventions/contracts.md`, and a full contract against the tests derived from
+`.claude/rules/contracts.md`, and a full contract against the tests derived from
 it. Read that guide and the **Contracts in Javadoc** and **Signature Rules for
 Contracts** sections of `.claude/rules/java.md` before reporting.
 
