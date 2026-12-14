@@ -1,8 +1,9 @@
 # How to Write Findings
 
 Applies to every phase of the `check` skill and to every agent it spawns. Agents
-are given this file to read; the orchestrator applies it again when rewriting
-agent output for the user.
+are given this file to read. The confirming agent applies it again when it
+rewrites the reports for the user, and the main session applies it to every
+question and summary.
 
 The reader has not read the code you are reviewing — nor the tests, nor the code
 those tests exercise — and does not remember how any of it works. Write every
