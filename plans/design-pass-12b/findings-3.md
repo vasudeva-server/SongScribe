@@ -20,6 +20,7 @@ It is a class of static methods over an `Attribution` and one boolean (`dom/Attr
 The correct structure:
 
 - `Attribution.lines(boolean hasTranslation)` answers the lines. With item 18, the attribution knows whether the translation is unofficial, so the rule for the translation credit is stated there once. Delete `SongMetadata.creditsTranslation`, with its two adjacent booleans, and `Song.showTranslation`. `TextBlock.forAttribution` and the attribution tab pass whether a translation exists.
+- `Attribution.lines` gets a full contract and a table of test cases from it: which credits share a line, when a name stands on its own line, and how two dates combine. No unit test reaches this wording today, and the e2e tests check only that the preview changed.
 - `PartialDate` answers the date as the score shows it. `formatDate` is a function of that value.
 - The grouping of credits by person stays private to `Attribution`. `oxfordJoin` becomes private, because it has no other caller.
 - The connectors " by ", " from " and ": " in `LyricsSource`, and " and " and ", " in `oxfordJoin`, are text that the user reads. They move to `strings.properties` as whole patterns, such as `{0} by {1}` and `{0} and {1}`, so that each string is one readable unit. The two patterns of `formatDate`, such as "May 4, 1975", move too. The grouping then compares the `LyricsSource`, not its text.
@@ -60,17 +61,17 @@ The correct structure:
 - `MusicCredit(Person composer, PartialDate date, boolean arrangement)`.
 - `WordsCredit(Person lyricist, LyricsSource source, PartialDate date)`.
 - `Attribution(String place, MusicCredit music, WordsCredit words)`. Its constructor keeps the rule that spans both credits: a words date equal to the music date is absent.
-- `MusicCredit.ofFile` and `WordsCredit.ofFile` each take the values of their credit and a `Consumer<RecordedChange>`. Each one drops a date that is out of the range of its person, and reports the loss. The two readers build their credits with them. `Attribution.ofFile`, with its eight parameters, and `Attribution.dateInRange` go. Both dates are then judged before the constructor of `Attribution` compares them, because it takes finished credits.
+- A static factory on `MusicCredit` and one on `WordsCredit`, each with a name that says that it drops a date out of range, which `ofFile` does not say, each take the values of their credit and a `Consumer<RecordedChange>`. Each one drops a date that is out of the range of its person, and reports the loss. The two readers build their credits with them. `Attribution.ofFile`, with its eight parameters, and `Attribution.dateInRange` go. Both dates are then judged before the constructor of `Attribution` compares them, because it takes finished credits.
 
 The composer cannot then stand where the lyricist belongs, and no name that is not normalized passes the constructor of `Person`.
 
-A check of the year range in the constructor of a credit is ruled out. The preview of the song settings dialog builds an `Attribution` while the user types a name, and `SongSettingsDateInputRow.getDate` can then answer a year that is out of the range of the new person. `PersonVerifier` clears that date only when the field loses focus, and it refuses OK until then.
+The constructor of each credit refuses a date that is out of the range of its person. `SongSettingsDateInputRow.getDate` answers no date for such a year, so the preview of the song settings dialog never builds a credit that the constructor refuses.
 
 ### 14. A type for the number, the title and the subtitle
 
 `SongMetadata` (`dom/SongMetadata.java:35`) starts with three adjacent strings, so a call site can transpose them. Each one has its own normal form, and `normalizeTitle` and `normalizeSubtitle` are public statics because the dialog needs the normal form before a record exists.
 
-The correct structure: the records `SongNumber`, `SongTitle` and `SongSubtitle`, each over its text. Each constructor normalizes, so "a title of three lines" does not exist outside `SongMetadata` either. The title tab builds the value and shows its text. `MAX_TITLE_LINES` and `MAX_SUBTITLE_LINES` move with their types. `SongTitle.numbered(SongNumber)` replaces both `numberedTitle` methods of `SongMetadata`.
+The correct structure: the records `SongNumber`, `SongTitle` and `SongSubtitle`, each over its text. Each constructor normalizes, so "a title of three lines" does not exist outside `SongMetadata` either. The title tab builds the value and shows its text. `MAX_TITLE_LINES` and `MAX_SUBTITLE_LINES` move with their types. `SongTitle.numbered(SongNumber)` replaces both `numberedTitle` methods of `SongMetadata`. `SongMetadataTest.testConstructorNormalizesTheTitleAndTheSubtitleDifferently` is deleted, because the types prevent the swap that it guards against.
 
 ### 18. `unofficialTranslation` moves to `Attribution`
 
