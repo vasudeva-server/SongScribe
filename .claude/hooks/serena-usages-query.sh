@@ -45,9 +45,10 @@
 #
 # cat on a .java path is denied outright, with no escape hatch: it prints a whole
 # file of any size past the Read hook, which sees only the Read tool. cat
-# redirected into the file writes it, so that is allowed.
+# redirected into the file writes it, so this hook does not judge it.
 #
-# sed -i and perl -i modify files and are always allowed, whatever they name.
+# This hook does not judge a command that changes a file, such as sed -i or perl -i.
+# no-bash-edit.py does.
 
 set -euo pipefail
 

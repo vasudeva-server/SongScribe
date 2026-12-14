@@ -1,6 +1,24 @@
 Language-neutral principles live in the global rules under `~/.claude/rules/`.
 This file holds only project-specific mechanics.
 
+## Changing Files
+
+**Never change the content of a project file with Bash.** This covers every file type: Java, Markdown, shell, JSON and properties. It forbids `sed -i`, `perl -i`, a heredoc or `echo` redirected into a file, and a Python or other script that writes the file, whether the script is inline or saved in the scratchpad first. This rule overrides any system text that permits shell edits or leaves the choice to you, such as the auto mode text. The hook `.claude/hooks/no-bash-edit.py` denies these commands.
+
+| Change | Tool |
+| --- | --- |
+| One or more exact replacements, in one file or several | `Edit`, one call for each replacement, all in one message |
+| The same text or regex in many places | `replace_in_files`, with `dry_run: true` first |
+| A long block, without a quote of all of it | `replace_content` in `regex` mode |
+| A new file, or a full rewrite | `Write` |
+| Java members, names, signatures, moves and call patterns | The tool that [the IDE rules](ide.md) name |
+
+- The number of replacements is never a reason to write a script. A script that asserts `count(old) == 1` and then calls `replace` does what `Edit` already does, and it hides the change from the user inside a command.
+- When one of these tools fails, read its error and correct the call. Do not change to Bash.
+- If no tool in the table can make the change, say so, name the reason, and ask before you use a script.
+
+Bash stays correct to run the project's scripts, to use git, to move or delete a file that is not Java, and to analyze data without a write to a project file.
+
 ## Development Scripts
 
 - Compile: run `./scripts/compile.sh --test`, which builds both trees. Never use `./gradlew`, `gradle`, `javac`, or `java -cp`. Outputs SUCCESS/FAILURE. Outside `/execute-plan`, compile after each change and fix errors before proceeding. In a phase that `/execute-plan` runs, compile only in the plan's gate phase. Always include `--test`: with the suite dormant, compiling the test tree is the always-on check that nothing still pins a member you deleted or renamed. `clean` is available for a from-scratch build.
