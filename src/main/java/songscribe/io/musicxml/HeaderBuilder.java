@@ -46,6 +46,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.Attribution;
+import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
 
@@ -61,35 +62,30 @@ final class HeaderBuilder {
     private HeaderBuilder() {}
 
     /**
-     * The clock- and date-derived header strings, resolved once per build so the
-     * {@code <miscellaneous>} block and the {@code <credit>} list agree on a
-     * single value for each.
-     *
-     * @param compositionDate {@code ""} when the song has none
-     * @param lyricsDate      {@code ""} when absent
+     * The header texts that come from the clock. One instance serves a whole build: a second one
+     * can read a later year from the clock, and the {@code <rights>} element and the rights
+     * {@code <credit>} then disagree.
      */
-    record HeaderText(String compositionDate, String lyricsDate, String rights, String encodingDate) {
+    record HeaderText(String rights, String encodingDate) {
 
-        static HeaderText of(Song song, Clock clock) {
-            var compositionDate = song.getMetadata().attribution().date().isoDate();
-            var lyricsDate = song.getMetadata().attribution().wordsDate().isoDate();
-
+        static HeaderText of(Clock clock) {
             var currentDate = LocalDate.now(clock);
-            var rights = String.format(MusicXmlTags.COPYRIGHT, currentDate.getYear());
+            var rights = String.format(Locale.ROOT, MusicXmlTags.COPYRIGHT, currentDate.getYear());
             var encodingDate = currentDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
 
-            return new HeaderText(compositionDate, lyricsDate, rights, encodingDate);
+            return new HeaderText(rights, encodingDate);
         }
     }
 
     static void buildMovementInfo(BuildContext context, ScorePartwise scorePartwise) {
-        var song = context.song();
+        var metadata = context.song().getMetadata();
+        var number = metadata.number();
 
-        if (!song.getMetadata().number().isEmpty()) {
-            scorePartwise.setMovementNumber(song.getMetadata().number());
+        if (!number.isEmpty()) {
+            scorePartwise.setMovementNumber(number);
         }
 
-        scorePartwise.setMovementTitle(song.getMetadata().title());
+        scorePartwise.setMovementTitle(metadata.title());
     }
 
     /**
@@ -98,14 +94,16 @@ final class HeaderBuilder {
     static void buildIdentification(
             BuildContext context, ScorePartwise scorePartwise, HeaderText headerText) {
         var song = context.song();
+        var attribution = song.getMetadata().attribution();
         var factory = context.factory();
 
         var identification = factory.createIdentification();
-        identification.getCreator().add(newCreator(factory, song.getMetadata().attribution().composer(), CreatorType.COMPOSER));
-        identification.getCreator().add(newCreator(factory, song.getMetadata().attribution().lyricist(), CreatorType.LYRICIST));
+        var creators = identification.getCreator();
+        creators.add(newCreator(factory, attribution.composer(), CreatorType.COMPOSER));
+        creators.add(newCreator(factory, attribution.lyricist(), CreatorType.LYRICIST));
 
-        if (song.getMetadata().attribution().arrangement()) {
-            identification.getCreator().add(newCreator(factory, Attribution.SRI_CHINMOY, CreatorType.ARRANGER));
+        if (attribution.arrangement()) {
+            creators.add(newCreator(factory, Attribution.SRI_CHINMOY, CreatorType.ARRANGER));
         }
 
         var rights = factory.createTypedText();
@@ -113,7 +111,7 @@ final class HeaderBuilder {
         identification.getRights().add(rights);
 
         identification.setEncoding(buildEncoding(factory, headerText));
-        identification.setMiscellaneous(buildMiscellaneous(factory, song, headerText));
+        identification.setMiscellaneous(buildMiscellaneous(factory, song));
 
         scorePartwise.setIdentification(identification);
     }
@@ -156,24 +154,28 @@ final class HeaderBuilder {
         }
     }
 
-    private static Miscellaneous buildMiscellaneous(ObjectFactory factory, Song song, HeaderText headerText) {
+    private static Miscellaneous buildMiscellaneous(ObjectFactory factory, Song song) {
         var fields = new LinkedHashMap<MiscellaneousField, String>();
+        var metadata = song.getMetadata();
+        var attribution = metadata.attribution();
 
-        if (!headerText.compositionDate().isEmpty()) {
-            fields.put(MiscellaneousField.COMPOSITION_DATE, headerText.compositionDate());
+        if (attribution.musicDate() instanceof PartialDate.Stated compositionDate) {
+            fields.put(MiscellaneousField.COMPOSITION_DATE, compositionDate.isoDate());
         }
 
-        if (!headerText.lyricsDate().isEmpty()) {
-            fields.put(MiscellaneousField.LYRICS_DATE, headerText.lyricsDate());
+        if (attribution.wordsDate() instanceof PartialDate.Stated lyricsDate) {
+            fields.put(MiscellaneousField.LYRICS_DATE, lyricsDate.isoDate());
         }
 
-        if (!song.getMetadata().attribution().place().isEmpty()) {
-            fields.put(MiscellaneousField.COMPOSITION_PLACE, song.getMetadata().attribution().place());
+        var place = attribution.place();
+
+        if (!place.isEmpty()) {
+            fields.put(MiscellaneousField.COMPOSITION_PLACE, place);
         }
 
-        fields.put(MiscellaneousField.LYRICS_SOURCE, song.getMetadata().attribution().lyricsSource().name());
+        fields.put(MiscellaneousField.LYRICS_SOURCE, attribution.lyricsSource().name());
 
-        if (song.getMetadata().unofficialTranslation()) {
+        if (metadata.unofficialTranslation()) {
             fields.put(MiscellaneousField.UNOFFICIAL_TRANSLATION, "true");
         }
 
@@ -275,35 +277,39 @@ final class HeaderBuilder {
 
     static void buildCredits(BuildContext context, ScorePartwise scorePartwise, HeaderText headerText) {
         var song = context.song();
+        var metadata = song.getMetadata();
+        var attribution = metadata.attribution();
         var credits = scorePartwise.getCredit();
 
-        addCredit(context, credits, CreditType.TITLE, song.getMetadata().numberedTitle(), CreditStyle.centered());
-        addCredit(context, credits, CreditType.SUBTITLE, song.getMetadata().subtitle(), CreditStyle.plain());
+        addCredit(context, credits, CreditType.TITLE, metadata.numberedTitle(), CreditStyle.centered());
+        addCredit(context, credits, CreditType.SUBTITLE, metadata.subtitle(), CreditStyle.plain());
 
         var attributionRelativeYSs = song.getAttributionUserYOffsetSs();
 
         addAttributionCredit(context, credits, CreditType.COMPOSER,
-            song.getMetadata().attribution().composer(), attributionRelativeYSs);
+            attribution.composer(), attributionRelativeYSs);
         addAttributionCredit(context, credits, CreditType.LYRICIST,
-            song.getMetadata().attribution().lyricist(), attributionRelativeYSs);
+            attribution.lyricist(), attributionRelativeYSs);
 
-        if (song.getMetadata().attribution().arrangement()) {
+        if (attribution.arrangement()) {
             addAttributionCredit(context, credits, CreditType.ARRANGER,
                 Attribution.SRI_CHINMOY, attributionRelativeYSs);
         }
 
-        addAttributionCredit(context, credits, CreditType.COMPOSITION_DATE,
-            headerText.compositionDate(), attributionRelativeYSs);
+        if (attribution.musicDate() instanceof PartialDate.Stated compositionDate) {
+            addAttributionCredit(context, credits, CreditType.COMPOSITION_DATE,
+                compositionDate.isoDate(), attributionRelativeYSs);
+        }
 
-        if (!headerText.lyricsDate().isEmpty()) {
+        if (attribution.wordsDate() instanceof PartialDate.Stated lyricsDate) {
             addAttributionCredit(context, credits, CreditType.LYRICS_DATE,
-                headerText.lyricsDate(), attributionRelativeYSs);
+                lyricsDate.isoDate(), attributionRelativeYSs);
         }
 
         addAttributionCredit(context, credits, CreditType.RIGHTS,
             headerText.rights(), attributionRelativeYSs);
         addAttributionCredit(context, credits, CreditType.PLACE,
-            song.getMetadata().attribution().place(), attributionRelativeYSs);
+            attribution.place(), attributionRelativeYSs);
 
         addCredit(context, credits, CreditType.UNDERLYRICS, song.getUnderLyrics(), CreditStyle.plain());
         addCredit(context, credits, CreditType.BANGLA_LYRICS,

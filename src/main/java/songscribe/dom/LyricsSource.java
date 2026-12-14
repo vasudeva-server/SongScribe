@@ -21,6 +21,12 @@ package songscribe.dom;
 
 import songscribe.Strings;
 
+/**
+ * Where the words of a song come from.
+ *
+ * <p>The names of the constants are written to MusicXML files. A new name for a constant makes each
+ * saved file that holds the old name unreadable.
+ */
 public enum LyricsSource {
     LYRICIST(" by ", Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
     TEXT(" from ", Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),

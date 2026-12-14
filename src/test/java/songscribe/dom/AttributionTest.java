@@ -19,16 +19,23 @@
  */
 package songscribe.dom;
 
+import java.time.Year;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 class AttributionTest extends UnitTest {
+
+    private static final String ANOTHER_PERSON = "Rabindranath Tagore";
+
+    private static final PartialDate YEAR_AFTER_SRI_CHINMOY = yearOnly(PersonYears.SRI_CHINMOY.lastYear() + 1);
 
     private record RawTextCase(String description, String raw) {}
 
@@ -111,5 +118,56 @@ class AttributionTest extends UnitTest {
         var once = Attribution.resolveLyricist(testCase.lyricist(), composer);
 
         assertThat(Attribution.resolveLyricist(once, composer)).isEqualTo(once);
+    }
+
+    @Test
+    void testAWordsDateThatEqualsTheMusicDateIsAbsent() {
+        var date = yearOnly(PersonYears.SRI_CHINMOY.firstYear());
+
+        assertThat(attribution(Attribution.SRI_CHINMOY, date, "", date).wordsDate())
+            .isEqualTo(PartialDate.EmptyDate.INSTANCE);
+    }
+
+    @Test
+    void testAMusicDateOutOfTheYearsOfTheComposerIsRefused() {
+        assertThatIllegalArgumentException().isThrownBy(() -> attribution(
+            Attribution.SRI_CHINMOY, YEAR_AFTER_SRI_CHINMOY, ANOTHER_PERSON, PartialDate.EmptyDate.INSTANCE));
+    }
+
+    private record RefusedWordsDateCase(String description, String composer, String lyricist, PartialDate music) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<RefusedWordsDateCase> refusedWordsDateCases() {
+        var none = PartialDate.EmptyDate.INSTANCE;
+
+        return Stream.of(
+            new RefusedWordsDateCase(
+                "the lyricist excludes it", ANOTHER_PERSON, Attribution.SRI_CHINMOY, none),
+            new RefusedWordsDateCase(
+                "a blank lyricist takes the composer, who excludes it", Attribution.SRI_CHINMOY, "", none),
+            new RefusedWordsDateCase(
+                "it equals a music date that the composer allows",
+                ANOTHER_PERSON, Attribution.SRI_CHINMOY, YEAR_AFTER_SRI_CHINMOY)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("refusedWordsDateCases")
+    void testAWordsDateOutOfTheYearsOfTheLyricistIsRefused(RefusedWordsDateCase testCase) {
+        assertThatIllegalArgumentException().isThrownBy(
+            () -> attribution(testCase.composer(), testCase.music(), testCase.lyricist(), YEAR_AFTER_SRI_CHINMOY));
+    }
+
+    private static Attribution attribution(String composer, PartialDate music, String lyricist, PartialDate words) {
+        return new Attribution("", music, composer, lyricist, LyricsSource.LYRICIST, false, words);
+    }
+
+    private static PartialDate yearOnly(int year) {
+        return new PartialDate.YearOnly(Year.of(year));
     }
 }

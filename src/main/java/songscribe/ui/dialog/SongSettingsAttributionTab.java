@@ -444,10 +444,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         );
     }
 
-    /**
-     * Both the commit and the preview ask here. Every field goes in raw: the constructor of
-     * {@link Attribution} normalizes each one and resolves a blank lyricist.
-     */
     Attribution getAttribution() {
         return new Attribution(
             place.get(),
@@ -480,9 +476,6 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      * Whatever is put in comes back out, except that a words date equal to the music date
      * arrives already collapsed to {@link PartialDate.EmptyDate}, because {@link Attribution}
      * stores it that way.
-     *
-     * <p>The composer and the lyricist are written before the dates, because a date row reads its
-     * year with the range of its person.
      */
     void populate(SongSettingsInput input) {
         var metadata = input.metadata();
@@ -495,7 +488,10 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         place.set(attribution.place());
         composer.set(attribution.composer());
         lyricist.set(attribution.lyricist());
-        musicDate.setDate(attribution.date());
+
+        // After the composer and the lyricist, because a date row that holds the years of another
+        // person can find the year out of range, and then drops the month and the day.
+        musicDate.setDate(attribution.musicDate());
         lyricsSource.set(attribution.lyricsSource());
         arrangement.set(attribution.arrangement());
         unofficialTranslation.set(metadata.unofficialTranslation());
@@ -504,6 +500,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         wordsDate.setDate(storedWordsDate);
         differentDate.set(storedWordsDate != PartialDate.EmptyDate.INSTANCE);
     }
+
+    // The constructor of Attribution finds the person of each date in the same way. If these two
+    // find another person, a row can give a date that the constructor refuses.
 
     private PersonYears composerYears() {
         return PersonYears.of(composer.get());
@@ -549,14 +548,11 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          *     nothing to be told
          */
         private @Nullable PersonYears clearDateOutOfRange() {
-            if (!musicDate.isDateInRange()) {
-                musicDate.clear();
+            if (musicDate.clearDateOutOfRange()) {
                 return composerYears();
             }
 
-            if (!wordsDate.isDateInRange()) {
-                wordsDate.clear();
-
+            if (wordsDate.clearDateOutOfRange()) {
                 // An unchecked "different date" box hides this row, and the song does not take its
                 // date, so a warning about it would name a date that the user cannot see.
                 return differentDate.get() ? lyricistYears() : null;

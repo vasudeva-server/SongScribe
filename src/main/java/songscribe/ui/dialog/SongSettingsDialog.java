@@ -20,14 +20,11 @@
 package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
-
-import org.jspecify.annotations.Nullable;
+import java.util.Map;
 
 import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.dom.SongMetadata;
-import songscribe.error.RuntimeError;
-import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.ui.component.MainFrame;
 
@@ -85,19 +82,14 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     }
 
     private final SongSettingsFontTab fontTab = new SongSettingsFontTab(this);
-    private final SongSettingsTitleTab textTab = new SongSettingsTitleTab(this);
+    private final SongSettingsTitleTab titleTab = new SongSettingsTitleTab(this);
     private final SongSettingsAttributionTab attributionTab = new SongSettingsAttributionTab(this);
-
-    // What this opening is showing, kept because the commit needs the two font roles no tab
-    // edits — Bangla and footnote — carried through untouched. Read only between populate()
-    // and the window closing, which is the only span in which it means anything.
-    private @Nullable SongSettingsInput input = null;
 
     public SongSettingsDialog(MainFrame mainFrame, DialogOps<SongSettingsInput, SongSettingsOutput> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_SONG_SETTINGS_TITLE), ops);
 
         var tabbedContent = createTabbedContent();
-        addTab(textTab);
+        addTab(titleTab);
         addTab(attributionTab);
         addTab(fontTab);
 
@@ -109,8 +101,8 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
      */
     public void show(Section section) {
         switch (section) {
-            case TITLE -> showTab(textTab, textTab.getTitleField());
-            case SUBTITLE -> showTab(textTab, textTab.getSubtitleField());
+            case TITLE -> showTab(titleTab, titleTab.getTitleField());
+            case SUBTITLE -> showTab(titleTab, titleTab.getSubtitleField());
 
             // These tabs have no single obvious field to land on, so the platform's
             // default first-focusable control is left in charge.
@@ -119,15 +111,9 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         }
     }
 
-    /**
-     * Tab order matters in one place: the Title tab is populated first because the Attribution
-     * tab's preview reads the title and number out of it while building the attribution block.
-     */
     @Override
     protected void populate(SongSettingsInput values) {
-        input = values;
-
-        textTab.populate(values);
+        titleTab.populate(values);
         attributionTab.populate(values);
         fontTab.populate(values);
     }
@@ -140,37 +126,22 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     /** Every field goes in raw: the constructor of {@link SongMetadata} normalizes each one. */
     private SongMetadata gatherMetadata() {
         return new SongMetadata(
-            textTab.getNumberText(),
-            textTab.getTitleText(),
-            textTab.getSubtitleText(),
+            titleTab.getNumberText(),
+            titleTab.getTitleText(),
+            titleTab.getSubtitleText(),
             attributionTab.getAttribution(),
             attributionTab.isUnofficialTranslation()
         );
     }
 
-    /**
-     * Each of the six edited roles is owned by one tab, so no tab holds the whole set. The
-     * Bangla and footnote roles are carried through unchanged.
-     */
-    private DocumentFonts gatherFonts() {
-        var fonts = new DocumentFonts(requireInput().fonts());
-        fonts.setFont(FontKey.TITLE,           textTab.getTitleFont());
-        fonts.setFont(FontKey.SUBTITLE,        textTab.getSubtitleFont());
-        fonts.setFont(FontKey.ATTRIBUTION,     attributionTab.getAttributionFont());
-        fonts.setFont(FontKey.SUB_ATTRIBUTION, attributionTab.getSubAttributionFont());
-        fonts.setFont(FontKey.LYRICS,          fontTab.getLyricsFont());
-        fonts.setFont(FontKey.ANNOTATION,      fontTab.getAnnotationFont());
-
-        return fonts;
-    }
-
-    private SongSettingsInput requireInput() {
-        var result = input;
-
-        if (result == null) {
-            throw RuntimeError.exit("song settings dialog gathered before it was populated");
-        }
-
-        return result;
+    private SongSettingsOutput.EditedFonts gatherFonts() {
+        return new SongSettingsOutput.EditedFonts(Map.of(
+            FontKey.TITLE,           titleTab.getTitleFont(),
+            FontKey.SUBTITLE,        titleTab.getSubtitleFont(),
+            FontKey.ATTRIBUTION,     attributionTab.getAttributionFont(),
+            FontKey.SUB_ATTRIBUTION, attributionTab.getSubAttributionFont(),
+            FontKey.LYRICS,          fontTab.getLyricsFont(),
+            FontKey.ANNOTATION,      fontTab.getAnnotationFont()
+        ));
     }
 }

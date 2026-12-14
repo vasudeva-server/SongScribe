@@ -571,12 +571,13 @@ A validated wrapper is ruled out, because the set is closed and has two members.
 
 **Decision:** Approved, with the "No" answer: a year always has four digits.
 
-- `YearOnly` holds a `java.time.Year`, `YearMonth` a `java.time.YearMonth`, and `YearMonthDay` a `java.time.LocalDate`. A month needs a year, and a day needs a month. 31 February is refused everywhere.
-- A reader that drops a date, or the day of a date, reports it in the load. This holds for the legacy reader and for the MusicXML reader.
-- The composer decides the range of the year of the music, and the lyricist decides the range of the year of the words. The range is 1942 to 2007 for Sri Chinmoy, and any four-digit year for anyone else. A blank composer is Sri Chinmoy, and a blank lyricist is the composer. A type in `dom` states this rule once, and the two readers and the song settings dialog ask it.
+- `YearOnly` holds a `java.time.Year`, `MonthOfYear` a `java.time.YearMonth`, and `YearMonthDay` a `java.time.LocalDate`. A month needs a year, and a day needs a month. No `PartialDate` holds 31 February.
+- A file with a day after the last day of the month gives that last day. A file with a day of 0 or less gives the year and the month.
+- A load reports a date that it drops, a date of which it keeps a part, and a date whose day it changes. This holds for the legacy reader and for the MusicXML reader.
+- The composer decides the range of the year of the music, and the lyricist decides the range of the year of the words. The range is 1940 to 2007 for Sri Chinmoy, and any four-digit year for anyone else. A blank composer is Sri Chinmoy, and a blank lyricist is the composer. A type in `dom` states this rule once, and the two readers and the song settings dialog ask it.
 - When a composer or a lyricist becomes Sri Chinmoy and the year of that person's date is then out of range, the dialog warns the user and clears the year, the month and the day of that date. The warning says that the date was cleared. The same holds when a blank lyricist takes the composer. OK and Enter in the name field show the warning and leave the dialog open.
 - A typed year that is out of range keeps the warning and the focus rule of `NumericRangeVerifier`, with the range of the person.
-- A load drops a date whose year is out of the range of its person, and reports it. This holds for the legacy reader and for the MusicXML reader.
+- A load drops a date whose year is out of the range of its person, and reports it. This holds for the legacy reader and for the MusicXML reader. The legacy reader reads no person, so Sri Chinmoy decides the range of its date.
 
 A month and a day are two `int`s, and `0` means "absent" (`dom/PartialDate.java:47`). 31 February is accepted. `AttributionFormatter.MONTH_KEYS` (`dom/AttributionFormatter.java:40`) and `SongSettingsDateInputRow.MonthChoice` each map a month number to its name. `PartialDate` and `DateUtils` import each other.
 
@@ -586,12 +587,12 @@ A month and a day are two `int`s, and `0` means "absent" (`dom/PartialDate.java:
 
 - The month is a `java.time.Month`. One map from `Month` to its string key replaces `MONTH_KEYS` and the twelve month constants of `MonthChoice`. The "no month" choice of the dialog stays in the dialog.
 - `PartialDate.of` takes no `0`. A caller that has no month builds the member that has no month.
-- `parseIsoDate` and the limits move to `PartialDate`. `DateUtils` holds nothing else and is deleted, so the cycle goes.
+- The conversion of ISO text moves to `FileDate`. `DateUtils` holds nothing else and is deleted, so the cycle goes.
 - The song settings dialog offers the days 1 to 31 for every month (`ui/dialog/SongSettingsDateInputRow.java:63`), so a user can choose 31 February. The new types refuse that date, so the list of days must follow the month and the year. What happens to a chosen day that a new month does not have is for step 3.
 
 **A question about the domain.** Can the year of a song be anything other than four digits, for example "1970s" or "c. 1975"?
 
-- **No.** `YearOnly` holds a `java.time.Year`, `YearMonth` holds a `java.time.YearMonth`, and `YearMonthDay` holds a `java.time.LocalDate`, which refuses 31 February. The legacy reader converts at the file. A year that it cannot convert gives no date, and the load reports it with a new `ChangeHeading`. `isoDate` writes the year with four digits.
+- **No.** `YearOnly` holds a `java.time.Year`, `MonthOfYear` holds a `java.time.YearMonth`, and `YearMonthDay` holds a `java.time.LocalDate`, which refuses 31 February. The legacy reader converts at the file. A year that it cannot convert gives no date, and the load reports it with a new `ChangeHeading`. `isoDate` writes the year with four digits.
 - **Yes.** The year is a wrapper type over the text. The ISO form cannot carry it, so the MusicXML writer and reader need a second form for such a year. The day is then checked against the month only.
 
 ### 14. `SongMetadata` holds a `SongAttribution`

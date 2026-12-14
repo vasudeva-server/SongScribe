@@ -16,7 +16,7 @@ and delete that file.
 /check 14e0f289 -- 'src/*/dom/*' 'src/*/undo/*' 'src/*/message/*' 'src/test/java/songscribe/*Fixtures.java' '*UnitTest.java' '*/E2ETest.java' '*SavedPosition*' '*SoleLine*' ':!*Attribution*' ':!*SongMetadata*.java' ':!*PartialDate*' ':!*Person*' ':!*MonthNames*' ':!*LyricsSource*'
 ```
 
-## 3. Credits and dates • IN PROGRESS
+## 3. Credits and dates • DONE
 
 ```text
 /check 14e0f289 -- '*Attribution*' '*SongMetadata*.java' '*PartialDate*' '*Person*' '*MonthNames*' '*LyricsSource*' '*SongSettings*' '*Numeric*' '*DateTest.java' '*DateReadTest.java' '*/Header*' '*SongIO.java' '*TitleKind*' '*ReportRows*'

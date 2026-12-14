@@ -113,7 +113,7 @@ final class ScoreDriver {
      */
     void newSong() {
         start(() -> new SongLoadResult.Success(
-            new Song(SongFactory.TEST_LINE_WIDTH), List.of(), ChangeReport.EMPTY));
+            new Song(SongFactory.TEST_LINE_WIDTH), ChangeReport.EMPTY));
     }
 
     /**

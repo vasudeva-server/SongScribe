@@ -26,14 +26,12 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import javax.swing.AbstractButton;
 import javax.swing.ButtonGroup;
 import javax.swing.ButtonModel;
-import javax.swing.JList;
 import javax.swing.JComboBox;
+import javax.swing.JList;
 import javax.swing.JSlider;
 import javax.swing.SpinnerModel;
 import javax.swing.event.DocumentEvent;
@@ -42,10 +40,7 @@ import javax.swing.text.JTextComponent;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.binding.Bindings;
-import songscribe.binding.ObservableValue;
 import songscribe.binding.Property;
-import songscribe.binding.Subscription;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
 import songscribe.binding.WritableValue;
@@ -121,25 +116,6 @@ public final class Controls {
         var property = new ViewProperty<E>(
             () -> selectedItem(combo),
             combo::setSelectedItem,
-            WriteNotification.FROM_SOURCE
-        );
-        combo.addActionListener(event -> property.notifyObservers());
-
-        return property;
-    }
-
-    /**
-     * "Nothing selected" is {@code null}, so a binding over this property tests for null, never
-     * for a number.
-     *
-     * @param combo must be uneditable, for the reason {@link #item} gives
-     * @return Its {@code set} clears the selection when given {@code null}, and throws
-     *     {@link IllegalArgumentException} when given an index the combo does not hold.
-     */
-    public static Property<@Nullable Integer> itemIndex(JComboBox<?> combo) {
-        var property = new ViewProperty<@Nullable Integer>(
-            () -> selectionOf(combo.getSelectedIndex()),
-            index -> combo.setSelectedIndex(index == null ? NO_SELECTED_INDEX : index),
             WriteNotification.FROM_SOURCE
         );
         combo.addActionListener(event -> property.notifyObservers());

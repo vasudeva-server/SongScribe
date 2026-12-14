@@ -20,12 +20,9 @@
 
 package songscribe.dom;
 
-import java.time.LocalDate;
 import java.time.Year;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
@@ -34,30 +31,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PartialDateTest extends UnitTest {
 
-    private record IsoCase(String iso, PartialDate date) {}
-
-    static Stream<IsoCase> isoCases() {
-        return Stream.of(
-            new IsoCase("1983", new PartialDate.YearOnly(Year.parse("1983"))),
-            new IsoCase("0983", new PartialDate.YearOnly(Year.parse("0983"))),
-            new IsoCase("1983-02", new PartialDate.YearMonth(java.time.YearMonth.parse("1983-02"))),
-            new IsoCase("1983-02-28", new PartialDate.YearMonthDay(LocalDate.parse("1983-02-28"))),
-            new IsoCase("1984-02-29", new PartialDate.YearMonthDay(LocalDate.parse("1984-02-29")))
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("isoCases")
-    void testParseIsoDateIsTheInverseOfIsoDate(IsoCase testCase) {
-        assertThat(testCase.date().isoDate()).isEqualTo(testCase.iso());
-        assertThat(PartialDate.parseIsoDate(testCase.iso())).isEqualTo(testCase.date());
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"1983", "  1983", "1983 ", "\t1983\n"})
+    void testParseYearIgnoresTheWhitespaceAroundAYear(String text) {
+        assertThat(PartialDate.parseYear(text)).isEqualTo(Year.parse("1983"));
     }
 
     @ParameterizedTest(name = "\"{0}\"")
-    @ValueSource(strings = {
-        "", "198", "19830", "1983-2", "1983-00", "1983-13", "1983-02-00", "1983-02-29", "1983-02-31", "Spring, 1971"
-    })
-    void testParseIsoDateRefusesTextThatNamesNoDate(String text) {
-        assertThat(PartialDate.parseIsoDate(text)).isNull();
+    @ValueSource(strings = {"", "  ", "198", "19830", "-983", "19 83", "1970s", "1983-02", "Spring"})
+    void testParseYearGivesNullForTextThatIsNotAYear(String text) {
+        assertThat(PartialDate.parseYear(text)).isNull();
     }
 }

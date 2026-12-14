@@ -24,6 +24,7 @@ import java.awt.Font;
 import songscribe.Strings;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricRenderMetrics;
@@ -100,7 +101,10 @@ public final class SongSettingsController extends DocumentDialogController<SongS
             // Song.setMetadata short-circuits on an equal record, so an unchanged commit adds
             // nothing to the bracket rather than needing change detection here.
             song.setMetadata(values.metadata());
-            song.setFonts(values.fonts());
+
+            var fonts = new DocumentFonts(song.getFonts());
+            values.fonts().byRole().forEach(fonts::setFont);
+            song.setFonts(fonts);
         });
     }
 

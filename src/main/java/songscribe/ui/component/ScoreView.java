@@ -68,7 +68,6 @@ import songscribe.error.RuntimeError;
 import songscribe.font.DocumentFontsHolder;
 import songscribe.font.FontKey;
 import songscribe.hit.HitTarget;
-import songscribe.io.LoadWarning;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
 import songscribe.layout.LayoutResult;
@@ -361,16 +360,6 @@ public final class ScoreView
                 setSong(success.song(), success.report());
 
                 onFileOpened.accept(FileUtils.hasExtension(file, FileExtensions.SONGWRITER) ? null : file);
-
-                for (var warning : success.warnings()) {
-                    if (warning.type() == LoadWarning.Type.INVALID_LYRICS_DATE) {
-                        OptionDialogs.showWarningMessage(
-                            null,
-                            Strings.ALERT_TITLE_LYRICS_DATE,
-                            LocalizedMessage.of(Strings.ALERT_LYRICS_DATE_INVALID, warning.description())
-                        );
-                    }
-                }
 
                 LOG.info("Song loaded: {}", file.getName());
                 yield true;

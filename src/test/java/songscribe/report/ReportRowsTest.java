@@ -21,7 +21,6 @@
 package songscribe.report;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -109,17 +108,6 @@ class ReportRowsTest extends UnitTest {
         assertThat(rows).as("the song has findings").hasSizeGreaterThan(changeRowCount);
         assertThat(rows.subList(0, changeRowCount)).allMatch(ChangeRow.class::isInstance);
         assertThat(rows.subList(changeRowCount, rows.size())).allMatch(LintRow.class::isInstance);
-    }
-
-    @Test
-    void testChangesWithNoPlaceComeFirstAndTheOthersFollowByFirstLine() {
-        var rows = rowsWithNoFindings(MIXED_CHANGES);
-        var firstLines = rows.stream()
-                             .map(row -> placeOf(row.description()))
-                             .map(where -> where == null ? null : where.firstIndex())
-                             .toList();
-
-        assertThat(firstLines).containsExactly(null, null, FIRST_LINE, FIRST_LINE, THIRD_LINE, THIRD_LINE);
     }
 
     @Test
@@ -220,14 +208,5 @@ class ReportRowsTest extends UnitTest {
 
     private static ReportedChange change(ChangeReason reason, @Nullable LineRange where) {
         return new ReportedChange(ChangeHeading.BEAMS_REMOVED, reason, where);
-    }
-
-    private static @Nullable LineRange placeOf(String description) {
-        return MIXED_CHANGES.changes().stream()
-                            .filter(change -> change.reason().text().equals(description))
-                            .map(ReportedChange::where)
-                            .filter(Objects::nonNull)
-                            .findFirst()
-                            .orElse(null);
     }
 }

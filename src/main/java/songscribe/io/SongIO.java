@@ -19,7 +19,6 @@
  */
 package songscribe.io;
 
-import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,13 +32,12 @@ import org.xml.sax.helpers.DefaultHandler;
 
 import songscribe.Strings;
 import songscribe.dom.Attribution;
+import songscribe.dom.FileDate;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.LyricsSource;
-import songscribe.dom.PartialDate;
 import songscribe.dom.PendingMarks;
-import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.Tempo;
@@ -68,7 +66,6 @@ public final class SongIO {
     private static final String XML_NUMBER = "number";
     private static final String XML_TITLE = "songtitle";
     private static final String XML_LYRICS = "lyrics";
-    private static final String XML_INFO = "rightinfo";
     private static final String XML_FOOTNOTES = "footnotes";
     private static final String XML_NOTES = "notes";
     private static final String XML_TEMPO_CHANGES = "tempochanges";
@@ -83,19 +80,10 @@ public final class SongIO {
     private static final String XML_YEAR = "year";
     private static final String XML_MONTH = "month";
     private static final String XML_DAY = "day";
-    private static final String XML_LYRICS_DATE = "lyricsDate";
 
     // version 1.3
     private static final String XML_UNOFFICIAL_TRANSLATION =
         "unofficialTranslation";
-
-    // version 1.4
-
-    // version 2.8 — discrete attribution fields
-    private static final String XML_COMPOSER = "composer";
-    private static final String XML_LYRICIST = "lyricist";
-    private static final String XML_LYRICS_SOURCE = "lyricssource";
-    private static final String XML_ARRANGEMENT = "arrangement";
 
     // version 2.9 — subtitle
     private static final String XML_SUBTITLE = "subtitle";
@@ -113,11 +101,7 @@ public final class SongIO {
     public static class DocumentReader extends DefaultHandler {
 
         private static final Logger LOG = LoggerFactory.getLogger(DocumentReader.class);
-        private static final String BY_PREFIX = "by ";
-        private static final int NO_SUCH_DAY = 0;
         private static final String UNSTATED_PART = "?";
-
-        private static final FormatVersion FIRST_ATTRIBUTION_TAGS_VERSION = new FormatVersion(2, 8);
 
         @Nullable
         private Where where = null;
@@ -139,29 +123,18 @@ public final class SongIO {
         private String number = Strings.get(Strings.SONG_DEFAULT_NUMBER);
         private String title = Strings.get(Strings.DOCUMENT_UNTITLED);
         private String place = "";
-        // The parts of the music date as the file states them, unchecked until musicDate() judges
-        // them together.
         private String year = "";
         @Nullable
         private Integer month = null;
-        private String day = "";
-        // The date line of a v1.0 attribution blob, which the parts above were read from.
-        private String legacyDateLine = "";
+        @Nullable
+        private Integer day = null;
         private String lyrics = "";
         private String underLyrics = "";
         private String banglaLyrics = "";
         private String translatedLyrics = "";
-        private String composer = Attribution.SRI_CHINMOY;
-        private String lyricist = Attribution.SRI_CHINMOY;
-        private LyricsSource lyricsSource = LyricsSource.LYRICIST;
-        private boolean arrangement = false;
         private String subtitle = "";
-        private String attribution = "";
         private String footnotes = "";
         private boolean unofficialTranslation = false;
-        private PartialDate wordsDate = PartialDate.EmptyDate.INSTANCE;
-        @Nullable
-        private String invalidLyricsDate = null;
         // The song-level key an old file carried, held as its two tags until they can be
         // judged together. Only line 0 consumes it — see applyDocumentKeyToFirstLine.
         //
@@ -418,9 +391,8 @@ public final class SongIO {
                         case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(LOG, str);
                         case XML_NUMBER -> number = str;
                         case XML_TITLE -> title =
-                            str.isEmpty() ? "Untitled" : str;
+                            str.isEmpty() ? Strings.get(Strings.DOCUMENT_UNTITLED) : str;
                         case XML_LYRICS -> lyrics = str;
-                        case XML_INFO -> attribution = str;
                         case XML_FOOTNOTES -> footnotes = str;
                     }
                 });
@@ -467,33 +439,19 @@ public final class SongIO {
                         case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(LOG, str);
                         case XML_NUMBER -> number = str;
                         case XML_TITLE -> title =
-                            str.isEmpty() ? "Untitled" : str;
+                            str.isEmpty() ? Strings.get(Strings.DOCUMENT_UNTITLED) : str;
                         case XML_SUBTITLE -> subtitle = str;
                         case XML_PLACE -> place = str;
                         case XML_YEAR -> year = str;
                         case XML_MONTH -> month = DocumentValidation.parseIntOrThrow(LOG, XML_MONTH, str);
-                        case XML_DAY ->
-                            day = Integer.toString(DocumentValidation.parseIntOrThrow(LOG, XML_DAY, str));
+                        case XML_DAY -> day = DocumentValidation.parseIntOrThrow(LOG, XML_DAY, str);
                         case XML_LYRICS -> lyrics = str;
                         case XML_UNDERLYRICS -> underLyrics = str;
                         case XML_BANGLA_LYRICS -> banglaLyrics = str;
                         case XML_TRANSLATED_LYRICS -> translatedLyrics = str;
                         case XML_UNOFFICIAL_TRANSLATION -> unofficialTranslation =
                             Boolean.parseBoolean(str);
-                        case XML_COMPOSER -> composer = str;
-                        case XML_LYRICIST -> lyricist = str;
-                        case XML_LYRICS_SOURCE -> {
-                            try {
-                                lyricsSource = LyricsSource.valueOf(str);
-                            } catch (IllegalArgumentException e) {
-                                LOG.warn("Unknown lyrics source '{}', defaulting to LYRICIST", str);
-                                lyricsSource = LyricsSource.LYRICIST;
-                            }
-                        }
-                        case XML_ARRANGEMENT -> arrangement = Boolean.parseBoolean(str);
                         case XML_FOOTNOTES -> footnotes = str;
-                        case XML_INFO -> attribution = str;
-                        case XML_LYRICS_DATE -> parseLyricsDate(str);
                     }
                 });
             } else if (where == Where.VIEW) {
@@ -538,17 +496,10 @@ public final class SongIO {
         /**
          * Must be called once, after the parse. A lyric whose number names no script is dropped
          * rather than refusing the document.
-         *
-         * @throws SAXException when the document had no {@code <song>} or {@code <composition>}
-         *     element, or its document key is damaged
          */
         LegacyBuild finishBuild() throws SAXException {
             if (noteReader == null && lineReader == null) {
                 throw new SAXException("The document has no <song> or <composition> element.");
-            }
-
-            if (isLegacyAttributionFile()) {
-                parseLegacyAttributionBlob();
             }
 
             var ctx = new MigrationContext(song, changes);
@@ -567,11 +518,11 @@ public final class SongIO {
                 Attribution.ofFile(
                     place,
                     musicDate(),
-                    composer,
-                    lyricist,
-                    lyricsSource,
-                    arrangement,
-                    wordsDate,
+                    "",
+                    "",
+                    LyricsSource.LYRICIST,
+                    false,
+                    FileDate.NONE,
                     song::report
                 ),
                 unofficialTranslation
@@ -596,12 +547,6 @@ public final class SongIO {
 
             changes.reportTo(song);
 
-            var warnings = new ArrayList<LoadWarning>();
-
-            if (invalidLyricsDate != null) {
-                warnings.add(new LoadWarning(LoadWarning.Type.INVALID_LYRICS_DATE, invalidLyricsDate));
-            }
-
             var marks = new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
             // Only a lineReader reads line-level marks: a v1.0 document carries none.
@@ -609,168 +554,20 @@ public final class SongIO {
                 marks = lineReader.pendingMarks();
             }
 
-            return new LegacyBuild(marks, warnings);
+            return new LegacyBuild(marks);
         }
 
-        private boolean isLegacyAttributionFile() {
-            return version().isBefore(FIRST_ATTRIBUTION_TAGS_VERSION);
-        }
-
-        private FormatVersion version() {
-            return new FormatVersion(majorVersion, minorVersion);
-        }
-
-        // True when the file is so old that place/date were only in the attribution blob.
-        private boolean isV10File() {
-            return majorVersion == 1 && minorVersion == 0;
-        }
-
-        private void parseLegacyAttributionBlob() {
-            if (attribution.isBlank()) {
-                return;
-            }
-
-            var blobLines = attribution.split("\n", -1);
-            @Nullable Integer byLineIndex = null;
-
-            for (var i = 0; i < blobLines.length; i++) {
-                var trimmed = blobLines[i].trim();
-
-                if (trimmed.toLowerCase().startsWith(BY_PREFIX)) {
-                    var person = trimmed.substring(BY_PREFIX.length()).trim();
-
-                    if (!person.isEmpty()) {
-                        composer = person;
-                        lyricist = person;
-                    }
-
-                    byLineIndex = i;
-                    break;
-                }
-            }
-
-            // Only v1.0 files lack separate date and place tags.
-            if (!isV10File() || byLineIndex == null) {
-                return;
-            }
-
-            var remainingStart = byLineIndex + 1;
-
-            if (remainingStart >= blobLines.length) {
-                return;
-            }
-
-            var dateLine = blobLines[remainingStart].trim();
-
-            if (!dateLine.isEmpty()) {
-                parseLegacyDateLine(dateLine);
-                remainingStart++;
-            }
-
-            if (remainingStart < blobLines.length) {
-                var placeLine = blobLines[remainingStart].trim();
-
-                if (!placeLine.isEmpty()) {
-                    place = placeLine;
-                }
-            }
-        }
-
-        private static final String[] MONTH_NAMES = {
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        };
-
-        private void parseLegacyDateLine(String dateLine) {
-            legacyDateLine = dateLine;
-
-            for (var i = 0; i < MONTH_NAMES.length; i++) {
-                if (dateLine.startsWith(MONTH_NAMES[i])) {
-                    month = i + 1;
-                    var rest = dateLine.substring(MONTH_NAMES[i].length()).trim();
-
-                    if (rest.startsWith(",")) {
-                        rest = rest.substring(1).trim();
-                    }
-
-                    var spaceIdx = rest.indexOf(' ');
-
-                    if (spaceIdx > 0) {
-                        // "Day, Year" — the rest starts with a day number
-                        day = rest.substring(0, spaceIdx).replace(",", "").trim();
-                        year = rest.substring(spaceIdx).replace(",", "").trim();
-                    } else {
-                        year = rest;
-                    }
-
-                    return;
-                }
-            }
-
-            year = dateLine.trim();
-        }
-
-        /**
-         * @effects reports a date, or a part of one, that the file states and the result does not
-         *     hold
-         */
-        private PartialDate musicDate() {
-            var stated = statedMusicDate();
-
-            if (stated.isEmpty()) {
-                return PartialDate.EmptyDate.INSTANCE;
-            }
-
-            var parsedYear = PartialDate.parseYear(year);
-
-            if (parsedYear == null) {
-                song.report(RecordedChange.musicDateDropped(stated));
-                return PartialDate.EmptyDate.INSTANCE;
-            }
-
-            if (month == null && day.isEmpty()) {
-                return new PartialDate.YearOnly(parsedYear);
-            }
-
-            if (month == null || !ChronoField.MONTH_OF_YEAR.range().isValidValue(month)) {
-                song.report(RecordedChange.musicDatePartKept(stated));
-                return new PartialDate.YearOnly(parsedYear);
-            }
-
-            var yearMonth = parsedYear.atMonth(month);
-
-            if (day.isEmpty()) {
-                return new PartialDate.YearMonth(yearMonth);
-            }
-
-            var date = PartialDate.ofDayInMonth(yearMonth, dayNumber());
-
-            if (!(date instanceof PartialDate.YearMonthDay)) {
-                song.report(RecordedChange.musicDatePartKept(stated));
-            }
-
-            return date;
-        }
-
-        private int dayNumber() {
-            try {
-                return Integer.parseInt(day);
-            } catch (NumberFormatException e) {
-                return NO_SUCH_DAY;
-            }
+        private FileDate musicDate() {
+            return FileDate.of(new FileDate.Parts(year, month, day), statedMusicDate());
         }
 
         /**
          * {@code ""} when the file states no part of a date.
          */
         private String statedMusicDate() {
-            if (!legacyDateLine.isEmpty()) {
-                return legacyDateLine;
-            }
-
             var statedYear = year.strip();
 
-            if (month == null && day.isEmpty()) {
+            if (month == null && day == null) {
                 return statedYear;
             }
 
@@ -778,26 +575,11 @@ public final class SongIO {
             parts.add(statedYear.isEmpty() ? UNSTATED_PART : statedYear);
             parts.add(month == null ? UNSTATED_PART : month.toString());
 
-            if (!day.isEmpty()) {
-                parts.add(day);
+            if (day != null) {
+                parts.add(day.toString());
             }
 
             return String.join("-", parts);
-        }
-
-        /**
-         * Does not throw: a bad {@code lyricsDate} must not abort the document load.
-         */
-        private void parseLyricsDate(String str) {
-            var parsed = PartialDate.parseIsoDate(str);
-
-            if (parsed == null) {
-                LOG.warn("Corrupt document: malformed lyricsDate: '{}'", str);
-                invalidLyricsDate = str;
-                return;
-            }
-
-            wordsDate = parsed;
         }
 
         private enum Where {

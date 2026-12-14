@@ -19,8 +19,6 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.List;
-
 import org.audiveris.proxymusic.ScorePartwise;
 import org.xml.sax.SAXException;
 
@@ -28,7 +26,6 @@ import songscribe.dom.PendingMarks;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
-import songscribe.io.LoadWarning;
 import songscribe.io.ReaderBuild;
 import songscribe.util.Utils;
 
@@ -40,8 +37,7 @@ import songscribe.util.Utils;
  */
 final class SongMapper {
 
-    private record Build(PendingMarks marks, List<LoadWarning> warnings)
-        implements ReaderBuild {
+    private record Build(PendingMarks marks) implements ReaderBuild {
     }
 
     private SongMapper() {
@@ -64,7 +60,7 @@ final class SongMapper {
             HeaderMapper.map(score, song);
             var marks = MeasureMapper.map(score, song, SupportedFeature.declaredIn(score));
 
-            return new Build(marks, List.of());
+            return new Build(marks);
         });
     }
 
