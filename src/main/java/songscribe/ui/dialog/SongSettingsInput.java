@@ -32,9 +32,7 @@ import songscribe.util.Copyable;
  * <p>{@link SongSettingsOutput} is the answering half. The line width and the lyrics context are
  * read-only: the dialog never writes them back.
  *
- * @param fonts       the dialog edits six of the eight roles and copies the rest through, which
- *                     is why the whole holder arrives
- * @param lineWidthSs  read and never written back — the width belongs to page setup
+ * @param lineWidthSs read and never written back — the width belongs to page setup
  */
 public record SongSettingsInput(
     SongMetadata metadata,

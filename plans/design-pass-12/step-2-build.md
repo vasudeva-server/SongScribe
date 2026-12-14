@@ -161,13 +161,13 @@ Builds step 2 of the design pass on `Song`. `plans/design-pass-12/findings-1-2.m
 
 ### Tasks
 
-1. Build the types of item 13. The records of `PartialDate` hold `java.time.Year`, `java.time.YearMonth` and `java.time.LocalDate`. `isoDate` writes a year with four digits. `parseIsoDate` moves to `PartialDate` and refuses a date that does not exist. Delete `DateUtils`.
+1. Build the types of item 13. The records of `PartialDate` hold `java.time.Year`, `java.time.YearMonth` and `java.time.LocalDate`. `isoDate` writes a year with four digits. `FileDate` in `dom` converts the text or the parts that a file states to a date. Delete `DateUtils`.
 2. One map from `java.time.Month` to its string key replaces `AttributionFormatter.MONTH_KEYS` and the twelve month constants of `SongSettingsDateInputRow.MonthChoice`.
-3. `SongIO.DocumentReader` converts the text of a year at the file, for the `<year>` element and for `parseLegacyDateLine`. A text that is not a year of four digits gives no date. A day that the month does not have is dropped, and the year and the month stay.
-4. `SongIO.DocumentReader` reports each dropped year and each dropped day of the music date in the load, with one new `ChangeHeading`, as `guides/subsystems/change-report.md` states. `SongIO.DocumentReader.parseLyricsDate` keeps its `LoadWarning`.
-5. `HeaderMapper.parsedDateOr` still treats a malformed date as absent, and a date that does not exist is now one. A saved file can hold such a date, because the dialog accepted 31 February. So `HeaderMapper` reports each date that it drops, for both fields, under the same `ChangeHeading`.
+3. `SongIO.DocumentReader` gives the `<year>`, `<month>` and `<day>` elements to `FileDate.of`. A text that is not a year of four digits gives no date. A day after the last day of the month gives that last day. A day of 0 or less gives the year and the month. A `.mssw` file has no date of the words.
+4. `Attribution.ofFile` reports each date that the load drops or changes, with one new `ChangeHeading`, as `guides/subsystems/change-report.md` states. One date gives at most one entry.
+5. `HeaderMapper` gives the text of both date fields to `FileDate.ofIsoText`, which has the same rules. A saved file can hold a day that does not exist, because the dialog accepted 31 February.
 6. `SongSettingsDateInputRow.getDate` reads the text of the year field while the user types. A text that is not a year of four digits gives `EmptyDate`, so that the preview shows no date until the year is complete.
-7. Add a parameterized unit test for the conversion in the legacy reader, with these texts and results: `January 4, 2006` gives the full date, `January 2006` gives the year and the month, `1995` gives the year, `February 31, 1983` gives February 1983 and a report, `Spring, 1971` gives no date and a report.
+7. Add a parameterized unit test for the conversion in the legacy reader, with these texts and results: a full date gives that date, a day with no month gives the year and a report, and a date with no year gives no date and a report.
 
 ## ✅ Phase 13: The song metadata holds the attribution
 
@@ -197,8 +197,8 @@ Builds step 2 of the design pass on `Song`. `plans/design-pass-12/findings-1-2.m
 ### Tasks
 
 1. Read `guides/conventions/dialogs.md`, `bindings.md`, `option-dialogs.md` and `strings.md` in `guides/conventions/`, and `guides/subsystems/change-report.md`. Build the year range of item 13.
-2. Add one enum in `dom` that states the range of years for a person: 1942 to 2007 when the normalized name equals `Attribution.SRI_CHINMOY`, and 1000 to 9999 for every other name. A name that holds Sri Chinmoy and a second person is another name, as in `Attribution.connectorFor`. It answers its first and its last year, and whether a `PartialDate` is in the range. A date that is absent is in every range. It is the one statement of the rule, and the next tasks ask it.
-3. `SongIO.DocumentReader.finishBuild` and `HeaderMapper.applyHeadMetadata` drop a date whose year is out of the range of its person, when both names are known. The composer decides for the music date. The lyricist, as `Attribution.resolveLyricist` answers it, decides for the words date. Each dropped date is reported under the `ChangeHeading` that the readers use for a date that they cannot read. Both readers call one shared function.
+2. Add one enum in `dom` that states the range of years for a person: 1940 to 2007 when the normalized name equals `Attribution.SRI_CHINMOY`, and 1000 to 9999 for every other name. A name that holds Sri Chinmoy and a second person is another name, as in `Attribution.connectorFor`. It answers its first and its last year, and whether a `PartialDate` is in the range. A date that is absent is in every range. It is the one statement of the rule, and the next tasks ask it.
+3. `Attribution.ofFile` drops a date whose year is out of the range of its person. `SongIO.DocumentReader.finishBuild` and `HeaderMapper.applyHeadMetadata` call it. The legacy reader reads no person, so Sri Chinmoy decides the range of its date. The composer decides for the music date. The lyricist, as `Attribution.resolveLyricist` answers it, decides for the words date. Each dropped date is reported under the `ChangeHeading` that the readers use for a date that they cannot read.
 4. In `SongSettingsAttributionTab`, the music row takes the range of the composer, and the words row takes the range of the lyricist. The binding that enables the month and the day asks the same range. `NumericTextField` and `NumericRangeVerifier` ask for their `NumericRange` each time they check a text. Their other callers pass a fixed range, as today.
 5. A typed year out of range keeps the present warning and keeps the focus in the year field.
 6. Give the composer field and the lyricist field an `InputVerifier`. `StandardDialog` asks the verifier of the focused field when OK is clicked and when Enter is pressed, and Cancel does not ask it. The verifier normalizes the text of the field and asks for the range of that name.
@@ -206,8 +206,8 @@ Builds step 2 of the design pass on `Song`. `plans/design-pass-12/findings-1-2.m
 8. The verifier of the composer also checks the words row when the lyricist is blank, because the lyricist then takes the composer. One change that clears both dates shows one warning.
 9. `populate` sets the names before the dates, so that each year is read with the range of its person.
 10. The list of days follows the month and the year, so that no day is offered that the month does not have. When the month or the year changes and the chosen day does not exist there, the day becomes empty.
-11. Add a unit test for the enum, with one table: `Sri Chinmoy` gives 1942 to 2007. `Swami Vivekananda` and `Sri Chinmoy and Tagore` give 1000 to 9999.
-12. Add a unit test for the load, with one table of cases for each reader. Music by Sri Chinmoy from 2015 loses its date and gives one report entry. Words by Swami Vivekananda from 1895 with music by Sri Chinmoy from 1997 keep both dates and give no entry.
+11. Add a unit test for the enum, with one table: `Sri Chinmoy` gives 1940 to 2007. `Swami Vivekananda` and `Sri Chinmoy and Tagore` give 1000 to 9999.
+12. Add a unit test for the load, with one table of cases for each reader. Music by Sri Chinmoy from 2015 loses its date and gives one report entry. For the MusicXML reader only, words by Swami Vivekananda from 1895 with music by Sri Chinmoy from 1997 keep both dates and give no entry.
 
 ## ✅ Phase 16: Compile and test gate
 

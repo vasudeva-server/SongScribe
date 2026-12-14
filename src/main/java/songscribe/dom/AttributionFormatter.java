@@ -48,14 +48,14 @@ public final class AttributionFormatter {
     }
 
     /**
-     * Null unless the lyricist and composer are the same non-empty person.
+     * Null unless the lyricist and composer are the same person.
      */
     @Nullable
     private static String sharedAuthor(Attribution data) {
         var lyricist = data.lyricist();
         var composer = data.composer();
 
-        if (!lyricist.isEmpty() && lyricist.equals(composer)) {
+        if (lyricist.equals(composer)) {
             return lyricist;
         }
 
@@ -98,8 +98,6 @@ public final class AttributionFormatter {
 
         return expanded;
     }
-
-
 
     private static List<Credit> buildCredits(Attribution data, boolean showTranslation) {
         var credits = new ArrayList<Credit>();
@@ -167,7 +165,7 @@ public final class AttributionFormatter {
 
     private static List<AttributionLine> buildSubAttributionLines(Attribution data) {
         var lines = new ArrayList<AttributionLine>();
-        var musicDate = formatDate(data.date());
+        var musicDate = formatDate(data.musicDate());
         var wordsDate = formatDate(data.wordsDate());
 
         if (wordsDate.isEmpty() && !musicDate.isEmpty()) {
@@ -196,11 +194,13 @@ public final class AttributionFormatter {
     private static String formatDate(PartialDate date) {
         return switch (date) {
             case PartialDate.EmptyDate _ -> "";
-            case PartialDate.YearOnly _ -> date.yearText();
-            case PartialDate.YearMonth(var yearMonth) ->
-                MonthNames.nameOf(yearMonth.getMonth()) + ", " + date.yearText();
-            case PartialDate.YearMonthDay(var day) ->
-                MonthNames.nameOf(day.getMonth()) + ' ' + day.getDayOfMonth() + ", " + date.yearText();
+            case PartialDate.YearOnly yearOnly -> yearOnly.yearText();
+            case PartialDate.MonthOfYear yearMonth ->
+                MonthNames.nameOf(yearMonth.yearMonth().getMonth()) + ", " + yearMonth.yearText();
+            case PartialDate.YearMonthDay fullDate -> {
+                var day = fullDate.date();
+                yield MonthNames.nameOf(day.getMonth()) + ' ' + day.getDayOfMonth() + ", " + fullDate.yearText();
+            }
         };
     }
 

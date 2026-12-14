@@ -285,6 +285,22 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     @Test
+    void testTabGoesFromATypedYearToTheMonth() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        var year = dialog.textBox(SongSettingsDialog.MUSIC_YEAR_FIELD);
+        year.requireEmpty();
+
+        enterText(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD, TYPED_YEAR);
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(year.target(), KeyEvent.VK_TAB));
+
+        awaitFocusOn(SongSettingsDialog.MUSIC_MONTH_COMBO);
+
+        cancel(dialog);
+    }
+
+    @Test
     void testTheDaysFollowTheMonth() {
         score.loadFixture(FIXTURE);
         var dialog = dialogs.openSongSettings();
@@ -321,7 +337,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(metadata.number()).as("OK commits the number").isEqualTo(TYPED_NUMBER);
         assertThat(metadata.subtitle()).as("OK commits the subtitle").isEqualTo(SongMetadata.normalizeSubtitle(TYPED_SUBTITLE));
         assertThat(metadata.attribution().place()).as("OK commits the place").isEqualTo(Attribution.normalizePlace(TYPED_PLACE));
-        assertThat(metadata.attribution().date()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
+        assertThat(metadata.attribution().musicDate()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
             LocalDate.of(Integer.parseInt(TYPED_YEAR), MONTH, DAY)));
         assertThat(PixelCapture.samePixels(scoreTitle, PixelCapture.capture(titleComponent())))
             .as("the score shows the committed title")
@@ -495,7 +511,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(dialog.target().isShowing()).as("the next OK closes the dialog").isFalse();
         var attribution = metadata().attribution();
         assertThat(attribution.composer()).as("it commits the composer").isEqualTo(Attribution.SRI_CHINMOY);
-        assertThat(attribution.date()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
+        assertThat(attribution.musicDate()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
     }
 
     @Test
@@ -615,7 +631,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private int yearOfTheMusicDate() {
-        var date = (PartialDate.YearMonthDay) metadata().attribution().date();
+        var date = (PartialDate.YearMonthDay) metadata().attribution().musicDate();
 
         return date.date().getYear();
     }

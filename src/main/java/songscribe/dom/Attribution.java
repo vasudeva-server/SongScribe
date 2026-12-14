@@ -19,7 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -35,7 +34,7 @@ import songscribe.util.StringUtils.ShortA;
  */
 public record Attribution(
     String place,
-    PartialDate date,
+    PartialDate musicDate,
     String composer,
     String lyricist,
     LyricsSource lyricsSource,
@@ -52,56 +51,92 @@ public record Attribution(
      * hold that state, because a credit block built from it would name the same date twice.
      *
      * <p>A blank lyricist takes the composer credit, as {@link #resolveLyricist} states.
+     *
+     * @throws IllegalArgumentException when the year of {@code musicDate} is out of the
+     *     {@link PersonYears} of the composer, or the year of {@code wordsDate} is out of those of
+     *     the resolved lyricist, also when the two dates are equal
      */
     public Attribution {
-        place = normalizePlace(place);
+        requireInRange(musicDate, PersonYears.of(composer));
         lyricist = resolveLyricist(lyricist, composer);
+        requireInRange(wordsDate, PersonYears.of(lyricist));
+
+        place = normalizePlace(place);
         composer = normalizePerson(composer);
 
-        if (wordsDate.equals(date)) {
+        if (wordsDate.equals(musicDate)) {
             wordsDate = PartialDate.EmptyDate.INSTANCE;
         }
     }
 
+    /**
+     * The attribution of a song that a file states.
+     *
+     * <p>A date whose year is out of the {@link PersonYears} of its person is absent in the result.
+     * The person of the date of the music is the composer, and the person of the date of the words is
+     * the resolved lyricist. Each date is judged by its own person, also when the two dates are
+     * equal, so the date of the words can stay when the date of the music goes.
+     *
+     * @param place the raw place
+     * @param musicDate the date of the music
+     * @param composer the raw name; blank credits {@link #SRI_CHINMOY}
+     * @param lyricist the raw name; blank credits the composer
+     * @param wordsDate the date of the words
+     * @effects {@code report} gets at most one entry for each date, the music first: the entry that
+     *     the year is out of range when it is, and otherwise the entry for what the file states and
+     *     the date does not hold, if there is one
+     */
     public static Attribution ofFile(
         String place,
-        PartialDate date,
+        FileDate musicDate,
         String composer,
         String lyricist,
         LyricsSource lyricsSource,
         boolean arrangement,
-        PartialDate wordsDate,
+        FileDate wordsDate,
         Consumer<RecordedChange> report
     ) {
         var musicYears = PersonYears.of(composer);
         var wordsYears = PersonYears.of(resolveLyricist(lyricist, composer));
 
-        // Both dates are judged before the constructor collapses a words date that equals the music
-        // date, because the words date may be in range when the music date is not.
         return new Attribution(
             place,
-            dateInRange(date, musicYears, RecordedChange::musicDateOutOfRange, report),
+            dateInRange(ChangeReason.DatedPart.MUSIC, musicDate, musicYears, report),
             composer,
             lyricist,
             lyricsSource,
             arrangement,
-            dateInRange(wordsDate, wordsYears, RecordedChange::wordsDateOutOfRange, report)
+            dateInRange(ChangeReason.DatedPart.WORDS, wordsDate, wordsYears, report)
         );
     }
 
     private static PartialDate dateInRange(
-        PartialDate date,
+        ChangeReason.DatedPart part,
+        FileDate fileDate,
         PersonYears years,
-        BiFunction<PartialDate, PersonYears, RecordedChange> dropped,
         Consumer<RecordedChange> report
     ) {
-        if (years.contains(date)) {
-            return date;
+        var date = fileDate.date();
+
+        if (date instanceof PartialDate.Stated stated && !years.contains(stated)) {
+            report.accept(RecordedChange.dateChanged(new ChangeReason.DateOutOfRange(part, stated, years)));
+
+            return PartialDate.EmptyDate.INSTANCE;
         }
 
-        report.accept(dropped.apply(date, years));
+        var change = fileDate.changeFor(part);
 
-        return PartialDate.EmptyDate.INSTANCE;
+        if (change != null) {
+            report.accept(change);
+        }
+
+        return date;
+    }
+
+    private static void requireInRange(PartialDate date, PersonYears years) {
+        if (!years.contains(date)) {
+            throw new IllegalArgumentException("Date out of the years " + years + ": " + date);
+        }
     }
 
     /**
@@ -109,7 +144,8 @@ public record Attribution(
      * committed, before any record exists, and must show what this record will hold.
      *
      * @param text the raw place, as typed or read from storage
-     * @return {@code text} as {@link StringUtils#processText} returns it under {@link ShortA#KEEP}
+     * @return {@code text} with no whitespace around it, each run of spaces after other text as one
+     *     space, and its quotes, dashes and dots typographic; a short A stays
      * @invariant idempotent: {@code normalizePlace(normalizePlace(text))} equals
      *     {@code normalizePlace(text)}, so the dialog shows what the record stores
      */
@@ -121,8 +157,8 @@ public record Attribution(
      * Public for the same reason as {@link #normalizePlace}.
      *
      * @param text the raw name, as typed or read from storage
-     * @return {@code text} as {@link StringUtils#processText} returns it under {@link ShortA#KEEP},
-     *     with every run of blank lines collapsed to a single line break;
+     * @return {@code text} as {@link #normalizePlace} gives it, with every run of blank lines
+     *     collapsed to a single line break;
      *     {@link #SRI_CHINMOY} when {@code text} carries no other content
      * @invariant idempotent: {@code normalizePerson(normalizePerson(text))} equals
      *     {@code normalizePerson(text)}, so the dialog shows what the record stores

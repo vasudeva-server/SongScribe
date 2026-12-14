@@ -20,79 +20,37 @@
 
 package songscribe.dom;
 
-import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.Year;
-import java.util.regex.Pattern;
+import java.time.YearMonth;
+import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
 
 /**
  * A date known to some precision: nothing, a year, a year and month, or a full day.
- *
- * <p>The year always has four digits.
  */
 public sealed interface PartialDate {
 
     int MAX_YEAR = 9999;
-
-    Pattern ISO_DATE_PATTERN = Pattern.compile("^(\\d{4})(?:-(\\d{2})(?:-(\\d{2}))?)?$");
-
-    /**
-     * Four digits, or {@code ""} for {@link EmptyDate}.
-     */
-    String yearText();
-
-    /**
-     * {@link #parseIsoDate} is the inverse, except that it refuses the {@code ""} of
-     * {@link EmptyDate}.
-     */
-    String isoDate();
-
-    /**
-     * Returns {@code null} when the string is malformed or names a date that does not exist.
-     */
-    static @Nullable PartialDate parseIsoDate(String str) {
-        var matcher = ISO_DATE_PATTERN.matcher(str);
-
-        if (!matcher.matches()) {
-            return null;
-        }
-
-        var year = Year.of(Integer.parseInt(matcher.group(1)));
-        var monthGroup = matcher.group(2);
-        var dayGroup = matcher.group(3);
-
-        if (monthGroup == null) {
-            return new YearOnly(year);
-        }
-
-        try {
-            var yearMonth = year.atMonth(Integer.parseInt(monthGroup));
-
-            return dayGroup == null
-                ? new YearMonth(yearMonth)
-                : new YearMonthDay(yearMonth.atDay(Integer.parseInt(dayGroup)));
-        } catch (DateTimeException e) {
-            return null;
-        }
-    }
 
     /**
      * Surrounding whitespace is ignored. Returns {@code null} when the text is not a year of four
      * digits.
      */
     static @Nullable Year parseYear(String text) {
-        return parseIsoDate(text.strip()) instanceof YearOnly(var year) ? year : null;
+        var stripped = text.strip();
+
+        return stripped.matches("\\d{4}") ? Year.of(Integer.parseInt(stripped)) : null;
     }
 
     /**
      * A day that the month does not have is dropped, which leaves the year and the month.
      */
-    static PartialDate ofDayInMonth(java.time.YearMonth yearMonth, int day) {
+    static Stated ofDayInMonth(YearMonth yearMonth, int day) {
         return yearMonth.isValidDay(day)
             ? new YearMonthDay(yearMonth.atDay(day))
-            : new YearMonth(yearMonth);
+            : new MonthOfYear(yearMonth);
     }
 
     private static void requireFourDigitYear(int year) {
@@ -101,33 +59,35 @@ public sealed interface PartialDate {
         }
     }
 
-    private static String yearText(int year) {
-        return String.format("%04d", year);
-    }
-
     enum EmptyDate implements PartialDate {
-        INSTANCE;
-
-        @Override
-        public String yearText() {
-            return "";
-        }
-
-        @Override
-        public String isoDate() {
-            return "";
-        }
+        INSTANCE
     }
 
-    record YearOnly(Year year) implements PartialDate {
+    /**
+     * A date that names at least a year. The year always has four digits.
+     */
+    sealed interface Stated extends PartialDate {
+
+        Year year();
+
+        /**
+         * Four digits, each of them 0 to 9 in every locale.
+         */
+        default String yearText() {
+            return String.format(Locale.ROOT, "%04d", year().getValue());
+        }
+
+        /**
+         * The digits are 0 to 9 in every locale, because the file reader accepts no others.
+         * {@link FileDate#ofIsoText} is the inverse.
+         */
+        String isoDate();
+    }
+
+    record YearOnly(Year year) implements Stated {
 
         public YearOnly {
             requireFourDigitYear(year.getValue());
-        }
-
-        @Override
-        public String yearText() {
-            return PartialDate.yearText(year.getValue());
         }
 
         @Override
@@ -136,37 +96,38 @@ public sealed interface PartialDate {
         }
     }
 
-    record YearMonth(java.time.YearMonth yearMonth) implements PartialDate {
+    record MonthOfYear(YearMonth yearMonth) implements Stated {
 
-        public YearMonth {
+        public MonthOfYear {
             requireFourDigitYear(yearMonth.getYear());
         }
 
         @Override
-        public String yearText() {
-            return PartialDate.yearText(yearMonth.getYear());
+        public Year year() {
+            return Year.of(yearMonth.getYear());
         }
 
         @Override
         public String isoDate() {
-            return String.format("%s-%02d", yearText(), yearMonth.getMonthValue());
+            return String.format(Locale.ROOT, "%s-%02d", yearText(), yearMonth.getMonthValue());
         }
     }
 
-    record YearMonthDay(LocalDate date) implements PartialDate {
+    record YearMonthDay(LocalDate date) implements Stated {
 
         public YearMonthDay {
             requireFourDigitYear(date.getYear());
         }
 
         @Override
-        public String yearText() {
-            return PartialDate.yearText(date.getYear());
+        public Year year() {
+            return Year.of(date.getYear());
         }
 
         @Override
         public String isoDate() {
-            return String.format("%s-%02d-%02d", yearText(), date.getMonthValue(), date.getDayOfMonth());
+            return String.format(
+                Locale.ROOT, "%s-%02d-%02d", yearText(), date.getMonthValue(), date.getDayOfMonth());
         }
     }
 }

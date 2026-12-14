@@ -1,0 +1,163 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package songscribe.dom;
+
+import java.time.temporal.ChronoField;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The date that a song gets from what its file states, with what the song must tell the user when
+ * the two differ. Immutable.
+ */
+public final class FileDate {
+
+    /** The file states no date. */
+    public static final FileDate NONE = asStated(PartialDate.EmptyDate.INSTANCE);
+
+    private static final Pattern ISO_DATE_PATTERN = Pattern.compile("^(\\d{4})(?:-(\\d{2})(?:-(\\d{2}))?)?$");
+
+    /**
+     * The parts of a date that a file states, unchecked.
+     *
+     * @param year  blank when the file states no year
+     * @param month {@code null} when the file states no month
+     * @param day   {@code null} when the file states no day
+     */
+    public record Parts(String year, @Nullable Integer month, @Nullable Integer day) {
+
+        private static final Parts UNREADABLE = new Parts("", null, null);
+    }
+
+    private final PartialDate date;
+    private final @Nullable Function<ChangeReason.DatedPart, ChangeReason.OfDate> reason;
+
+    private FileDate(PartialDate date, @Nullable Function<ChangeReason.DatedPart, ChangeReason.OfDate> reason) {
+        this.date = date;
+        this.reason = reason;
+    }
+
+    private static FileDate asStated(PartialDate date) {
+        return new FileDate(date, null);
+    }
+
+    private static FileDate partKept(PartialDate kept, String stated) {
+        return new FileDate(kept, part -> new ChangeReason.DatePartKept(part, stated));
+    }
+
+    /**
+     * Converts the parts of a date, where {@code stated} alone decides whether the file states a
+     * date at all.
+     *
+     * <ul>
+     *     <li>Blank {@code stated} gives no date, and no change to report.
+     *     <li>A year that is not four digits gives no date, and the report that the text is not a
+     *         date. Whitespace around the year is ignored.
+     *     <li>A month that is not 1 to 12, or a day with no month, gives the year alone, and the
+     *         report that a part was kept.
+     *     <li>A day of zero or less gives the year and the month, and the report that a part was
+     *         kept.
+     *     <li>A day after the last day of the month in that year gives that last day, and the report
+     *         that the day was changed.
+     *     <li>All other parts give the date they name, and no change to report.
+     * </ul>
+     *
+     * <p>The years of a person are not judged.
+     *
+     * @param stated the whole date as the user is told about it
+     */
+    public static FileDate of(Parts parts, String stated) {
+        if (stated.isBlank()) {
+            return NONE;
+        }
+
+        var year = PartialDate.parseYear(parts.year());
+
+        if (year == null) {
+            return new FileDate(PartialDate.EmptyDate.INSTANCE, part -> new ChangeReason.NoDate(part, stated));
+        }
+
+        var month = parts.month();
+        var day = parts.day();
+
+        if (month == null && day == null) {
+            return asStated(new PartialDate.YearOnly(year));
+        }
+
+        if (month == null || !ChronoField.MONTH_OF_YEAR.range().isValidValue(month)) {
+            return partKept(new PartialDate.YearOnly(year), stated);
+        }
+
+        var yearMonth = year.atMonth(month);
+
+        if (day == null) {
+            return asStated(new PartialDate.MonthOfYear(yearMonth));
+        }
+
+        if (day <= 0) {
+            return partKept(new PartialDate.MonthOfYear(yearMonth), stated);
+        }
+
+        if (yearMonth.isValidDay(day)) {
+            return asStated(new PartialDate.YearMonthDay(yearMonth.atDay(day)));
+        }
+
+        var lastDay = new PartialDate.YearMonthDay(yearMonth.atEndOfMonth());
+
+        return new FileDate(lastDay, part -> new ChangeReason.DayChanged(part, stated, lastDay));
+    }
+
+    /**
+     * Converts text of the form {@code YYYY}, {@code YYYY-MM} or {@code YYYY-MM-DD} as {@link #of}
+     * converts its parts. Text of any other form, unless it is blank, states no readable year, so it
+     * gives no date and the report that it is not a date.
+     *
+     * @param stated the whole text, as the file states it
+     * @invariant for every {@link PartialDate.Stated} date, {@code ofIsoText(date.isoDate())} gives
+     *     that date, and no change to report
+     */
+    public static FileDate ofIsoText(String stated) {
+        var matcher = ISO_DATE_PATTERN.matcher(stated);
+
+        if (!matcher.matches()) {
+            return of(Parts.UNREADABLE, stated);
+        }
+
+        return of(new Parts(matcher.group(1), numberOf(matcher.group(2)), numberOf(matcher.group(3))), stated);
+    }
+
+    private static @Nullable Integer numberOf(@Nullable String digits) {
+        return digits == null ? null : Integer.valueOf(digits);
+    }
+
+    PartialDate date() {
+        return date;
+    }
+
+    /**
+     * @return {@code null} when {@link #date} holds all that the file states
+     */
+    @Nullable RecordedChange changeFor(ChangeReason.DatedPart part) {
+        return reason == null ? null : RecordedChange.dateChanged(reason.apply(part));
+    }
+}

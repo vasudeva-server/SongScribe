@@ -74,9 +74,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 3.** The load reports an unreadable date on two routes. `SongIO.DocumentReader.parseLyricsDate`
-  gives a `LoadWarning` of type `INVALID_LYRICS_DATE` for the words date, and item 13 of
-  `findings-1-2.md` adds a `ChangeHeading` for the music date. One fact needs one route.
 - **→ Step 7b.** The user checks the year range of the song settings dialog: the warning and the
   cleared date after a change of composer or lyricist, with Tab, Enter and a click on OK, and the
   list of days.

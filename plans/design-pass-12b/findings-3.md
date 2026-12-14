@@ -9,7 +9,7 @@ Item numbers are those of the step 3 findings of row 12 before the row was split
 | | Count | What |
 |---|---|---|
 | Types introduced | 6 | `Person`, `MusicCredit`, `WordsCredit` (item 13), `SongNumber`, `SongTitle`, `SongSubtitle` (item 14) |
-| Types deleted | 6 | `LoadWarning`, `ReaderBuild`, `LegacyBuild`, `SongMapper.Build`, `SongBuild.Built` (item 10), `AttributionFormatter` (item 15) |
+| Types deleted | 5 | `ReaderBuild`, `LegacyBuild`, `SongMapper.Build`, `SongBuild.Built` (item 10), `AttributionFormatter` (item 15) |
 
 ## Decisions
 
@@ -21,7 +21,7 @@ The correct structure:
 
 - `Attribution.lines(boolean hasTranslation)` answers the lines. With item 18, the attribution knows whether the translation is unofficial, so the rule for the translation credit is stated there once. Delete `SongMetadata.creditsTranslation`, with its two adjacent booleans, and `Song.showTranslation`. `TextBlock.forAttribution` and the attribution tab pass whether a translation exists.
 - `Attribution.lines` gets a full contract and a table of test cases from it: which credits share a line, when a name stands on its own line, and how two dates combine. No unit test reaches this wording today, and the e2e tests check only that the preview changed.
-- `PartialDate` answers the date as the score shows it. `formatDate` is a function of that value.
+- `PartialDate.Stated` answers the date as the score shows it. `formatDate` is a function of that value, and `EmptyDate` has no such text.
 - The grouping of credits by person stays private to `Attribution`. `oxfordJoin` becomes private, because it has no other caller.
 - The connectors " by ", " from " and ": " in `LyricsSource`, and " and " and ", " in `oxfordJoin`, are text that the user reads. They move to `strings.properties` as whole patterns, such as `{0} by {1}` and `{0} and {1}`, so that each string is one readable unit. The two patterns of `formatDate`, such as "May 4, 1975", move too. The grouping then compares the `LyricsSource`, not its text.
 
@@ -39,21 +39,15 @@ The second is about a list of three or more roles. `oxfordJoin` writes no comma 
 
 ## Confirmations
 
-### 10. One route for a date that a file states and the song does not take
+### 10. A reader hands back only its pending marks
 
-Each reader reports an unreadable date in the change report, except for one case: `SongIO.DocumentReader.parseLyricsDate` (`io/SongIO.java:791`) gives a `LoadWarning`, and `ScoreView.openFile` shows it in an alert. `guides/subsystems/change-report.md` forbids an alert for a change the song makes on its own.
+`ReaderBuild`, `LegacyBuild` and `SongMapper.Build` each hold nothing but the pending marks of `SongLoad.SongBuild.Built`.
 
-The correct structure:
-
-- `parseLyricsDate` reports through the change report, with the reason that `HeaderMapper` uses for the same fact. A blank text states no date, and reports nothing, as in `HeaderMapper`.
-- Delete `LoadWarning`, the loop in `ScoreView.openFile`, the warnings of `SongLoadResult.Success`, and the strings `alert.lyrics.date.invalid` and `alert.title.lyrics.date`.
-- A reader then hands back only its pending marks. `SongLoad.SongBuild.build` answers a `PendingMarks`, or the `SongBuild.Result` of item 17. Delete `SongBuild.Built`, `ReaderBuild`, `LegacyBuild`, `SongMapper.Build`, and the type parameter and the `built` component of `LoadedSong`.
-
-The user sees an entry in the Messages panel, and no alert.
+The correct structure: `SongLoad.SongBuild.build` answers a `PendingMarks`, or the `SongBuild.Result` of item 17. Delete `SongBuild.Built`, `ReaderBuild`, `LegacyBuild`, `SongMapper.Build`, and the type parameter and the `built` component of `LoadedSong`.
 
 ### 13. A person, and one credit for the music and one for the words
 
-`Attribution` (`dom/Attribution.java:36`) has seven components. `composer` and `lyricist` are adjacent strings, and `date` and `wordsDate` have one type. The rule "a blank name is Sri Chinmoy" runs in the constructor, and `PersonYears.of` runs it again on a name that is normalized already (`dom/PersonYears.java:41`). "Is it Sri Chinmoy" is a comparison of strings in two types.
+`Attribution` (`dom/Attribution.java:36`) has seven components. `composer` and `lyricist` are adjacent strings, and `musicDate` and `wordsDate` have one type. The rule "a blank name is Sri Chinmoy" runs in the constructor, and `PersonYears.of` runs it again on a name that is normalized already (`dom/PersonYears.java:41`). "Is it Sri Chinmoy" is a comparison of strings in two types.
 
 The correct structure:
 
@@ -61,11 +55,11 @@ The correct structure:
 - `MusicCredit(Person composer, PartialDate date, boolean arrangement)`.
 - `WordsCredit(Person lyricist, LyricsSource source, PartialDate date)`.
 - `Attribution(String place, MusicCredit music, WordsCredit words)`. Its constructor keeps the rule that spans both credits: a words date equal to the music date is absent.
-- A static factory on `MusicCredit` and one on `WordsCredit`, each with a name that says that it drops a date out of range, which `ofFile` does not say, each take the values of their credit and a `Consumer<RecordedChange>`. Each one drops a date that is out of the range of its person, and reports the loss. The two readers build their credits with them. `Attribution.ofFile`, with its eight parameters, and `Attribution.dateInRange` go. Both dates are then judged before the constructor of `Attribution` compares them, because it takes finished credits.
+- A static factory on `MusicCredit` and one on `WordsCredit`, each with a name that says that it drops a date out of range, which `ofFile` does not say, each take the values of their credit, with the date as a `FileDate`, and a `Consumer<RecordedChange>`. Each one drops a date that is out of the range of its person and reports that alone. For any other date, it reports the entry that `FileDate.changeFor` gives for its part, if there is one. The two readers build their credits with them. `Attribution.ofFile`, with its eight parameters, and `Attribution.dateInRange` go. Both dates are then judged before the constructor of `Attribution` compares them, because it takes finished credits.
 
 The composer cannot then stand where the lyricist belongs, and no name that is not normalized passes the constructor of `Person`.
 
-The constructor of each credit refuses a date that is out of the range of its person. `SongSettingsDateInputRow.getDate` answers no date for such a year, so the preview of the song settings dialog never builds a credit that the constructor refuses.
+The constructor of each credit refuses a date that is out of the range of its person, as the constructor of `Attribution` does for both dates. `SongSettingsDateInputRow.getDate` answers no date for such a year, so the preview of the song settings dialog never builds a credit that the constructor refuses.
 
 ### 14. A type for the number, the title and the subtitle
 
@@ -84,5 +78,5 @@ On `SongMetadata`, the rule for the translation credit needs two booleans from e
 ### What stays, and the defects
 
 - **A defect.** **The connector of the words may be wrong on the music credit.** This needs your answer: item 15.
-- **A guard that stays.** `requireFourDigitYear` in the members of `PartialDate`. `java.time.Year` has a wider range, so the constructor is the one place that keeps the four digits.
-- **`@Nullable`s that stay.** `PartialDate.parseIsoDate` and `parseYear`. Each is honestly partial.
+- **A guard that stays.** `requireFourDigitYear` in the members of `PartialDate.Stated`. `java.time.Year` has a wider range, so the constructor is the one place that keeps the four digits.
+- **`@Nullable`s that stay.** `PartialDate.parseYear` and `FileDate.changeFor`. Each is honestly partial.

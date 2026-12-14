@@ -36,6 +36,10 @@ class SongMetadataTest extends UnitTest {
     private static final String CARRIAGE_RETURN = "\r";
     private static final String CRLF = "\r\n";
 
+    private static final Attribution NO_CREDITS = new Attribution(
+        "", PartialDate.EmptyDate.INSTANCE, "", "", LyricsSource.LYRICIST, false, PartialDate.EmptyDate.INSTANCE
+    );
+
     /** A raw title and what {@link SongMetadata#normalizeTitle} promises to make of it. */
     private record TitleCase(String description, String raw, String expected) {}
 
@@ -85,7 +89,7 @@ class SongMetadataTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("titleCases")
-    void testNormalizeTitle(TitleCase testCase) {
+    void testNormalizeTitleKeepsTheFirstBreakAndCleansEachLine(TitleCase testCase) {
         assertThat(SongMetadata.normalizeTitle(testCase.raw())).isEqualTo(testCase.expected());
     }
 
@@ -140,19 +144,20 @@ class SongMetadataTest extends UnitTest {
     /**
      * The title and the subtitle go through different normalizers, and the constructor is the
      * only place that pairing is stated. Both normalizers take a string and answer a string, so
-     * nothing but this stops the two assignments being swapped or collapsed into one call —
-     * which is what once let a subtitle keep a second line its own contract forbids.
+     * nothing but this stops the two assignments being swapped or collapsed into one call.
      */
     @Test
     void testConstructorNormalizesTheTitleAndTheSubtitleDifferently() {
         var twoLines = "One" + LINE_FEED + "Two";
 
-        var attribution = new Attribution(
-            "", PartialDate.EmptyDate.INSTANCE, "", "", LyricsSource.LYRICIST, false, PartialDate.EmptyDate.INSTANCE
-        );
-        var metadata = new SongMetadata("", twoLines, twoLines, attribution, false);
+        var metadata = new SongMetadata("", twoLines, twoLines, NO_CREDITS, false);
 
         assertThat(metadata.title()).isEqualTo(twoLines);
         assertThat(metadata.subtitle()).isEqualTo("One Two");
+    }
+
+    @Test
+    void testConstructorRemovesTheSpacesAroundTheNumber() {
+        assertThat(new SongMetadata("  7 ", "One", "", NO_CREDITS, false).number()).isEqualTo("7");
     }
 }

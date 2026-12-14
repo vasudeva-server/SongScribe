@@ -90,10 +90,7 @@ final class ScorePartwiseBuilder {
         var scorePartwise = factory.createScorePartwise();
         scorePartwise.setVersion(MusicXmlTags.VERSION_VALUE);
 
-        // Resolve every clock- and date-derived header value once, so the <miscellaneous>
-        // block and the <credit> list share a single source for the composition/lyrics dates
-        // and the <rights>/<encoding-date> strings.
-        var headerText = HeaderBuilder.HeaderText.of(song, clock);
+        var headerText = HeaderBuilder.HeaderText.of(clock);
 
         HeaderBuilder.buildMovementInfo(context, scorePartwise);
         HeaderBuilder.buildIdentification(context, scorePartwise, headerText);

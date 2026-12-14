@@ -21,7 +21,6 @@ package songscribe.io;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -39,18 +38,10 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
     /**
      * A successfully loaded song, with what the loader reports about the load.
      */
-    record Success(
-        Song song, List<LoadWarning> warnings, ChangeReport report
-    ) implements SongLoadResult {
-
-        // Defensive copy — the record's contract is immutability, and both readers
-        // build the warning list incrementally before handing it over.
-        public Success {
-            warnings = List.copyOf(warnings);
-        }
+    record Success(Song song, ChangeReport report) implements SongLoadResult {
 
         public static Success loaded(SongLoad.LoadedSong<? extends ReaderBuild> loaded) {
-            return new Success(loaded.song(), loaded.built().warnings(), loaded.report());
+            return new Success(loaded.song(), loaded.report());
         }
     }
 

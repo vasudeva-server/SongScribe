@@ -24,7 +24,7 @@ package songscribe.dom;
  */
 public enum PersonYears {
     /** The range of Sri Chinmoy alone, not of a name that holds a second person. */
-    SRI_CHINMOY(1942, 2007),
+    SRI_CHINMOY(1940, 2007),
 
     /** Every year that has four digits without a leading zero. */
     ANYONE_ELSE(1000, PartialDate.MAX_YEAR);
@@ -37,6 +37,12 @@ public enum PersonYears {
         this.lastYear = lastYear;
     }
 
+    /**
+     * @param person a name, which may be raw text, as typed or read from storage
+     * @return {@link #SRI_CHINMOY} for his name alone and for a blank name, which credits him;
+     *     {@link #ANYONE_ELSE} for every other name, a name that holds Sri Chinmoy and another person
+     *     included
+     */
     public static PersonYears of(String person) {
         return Attribution.normalizePerson(person).equals(Attribution.SRI_CHINMOY) ? SRI_CHINMOY : ANYONE_ELSE;
     }
@@ -49,16 +55,18 @@ public enum PersonYears {
         return lastYear;
     }
 
+    /**
+     * @return {@code true} when the year of {@code date} is one of {@link #firstYear()} to
+     *     {@link #lastYear()}, both included, whatever its month and day; {@code true} for no date,
+     *     because a song may have none
+     */
     public boolean contains(PartialDate date) {
         return switch (date) {
             case PartialDate.EmptyDate _ -> true;
-            case PartialDate.YearOnly(var year) -> containsYear(year.getValue());
-            case PartialDate.YearMonth(var yearMonth) -> containsYear(yearMonth.getYear());
-            case PartialDate.YearMonthDay(var fullDate) -> containsYear(fullDate.getYear());
+            case PartialDate.Stated stated -> {
+                var year = stated.year().getValue();
+                yield year >= firstYear && year <= lastYear;
+            }
         };
-    }
-
-    private boolean containsYear(int year) {
-        return year >= firstYear && year <= lastYear;
     }
 }

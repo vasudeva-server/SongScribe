@@ -27,8 +27,8 @@ import songscribe.Strings;
  * <p>A reason holds values only, because a finished {@link ChangeReport} holds no model object.
  */
 public sealed interface ChangeReason
-    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.NoDate, ChangeReason.DatePartKept, ChangeReason.DateOutOfRange,
-    ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
+    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.OfDate, ChangeReason.RatioDerived,
+    MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
 
     /**
      * The text is plain, not markup.
@@ -112,12 +112,15 @@ public sealed interface ChangeReason
         WORDS
     }
 
+    /** Why a date of the song is not the date that its file states. */
+    sealed interface OfDate extends ChangeReason {}
+
     /**
      * The file states a date that is no date.
      *
      * @param stated the date, as the file states it
      */
-    record NoDate(DatedPart part, String stated) implements ChangeReason {
+    record NoDate(DatedPart part, String stated) implements OfDate {
 
         @Override
         public String text() {
@@ -131,23 +134,46 @@ public sealed interface ChangeReason
     }
 
     /**
-     * The file states a date of the music that is no date, and its year, or its year and month, was
-     * kept.
+     * The file states a date that is no date, and its year was kept.
      *
      * @param stated the whole date, as the file states it
      */
-    record DatePartKept(String stated) implements ChangeReason {
+    record DatePartKept(DatedPart part, String stated) implements OfDate {
 
         @Override
         public String text() {
-            return Strings.get(Strings.REPORT_REASON_DATE_MUSIC_PART, stated);
+            var key = switch (part) {
+                case MUSIC -> Strings.REPORT_REASON_DATE_MUSIC_PART;
+                case WORDS -> Strings.REPORT_REASON_DATE_WORDS_PART;
+            };
+
+            return Strings.get(key, stated);
+        }
+    }
+
+    /**
+     * The file states a day that the month does not have, so the day was changed to the last one.
+     *
+     * @param stated the whole date, as the file states it
+     * @param date   the date with the changed day
+     */
+    record DayChanged(DatedPart part, String stated, PartialDate.Stated date) implements OfDate {
+
+        @Override
+        public String text() {
+            var key = switch (part) {
+                case MUSIC -> Strings.REPORT_REASON_DATE_MUSIC_DAY;
+                case WORDS -> Strings.REPORT_REASON_DATE_WORDS_DAY;
+            };
+
+            return Strings.get(key, stated, date.isoDate());
         }
     }
 
     /**
      * @param date a date that {@code years} does not contain
      */
-    record DateOutOfRange(DatedPart part, PartialDate date, PersonYears years) implements ChangeReason {
+    record DateOutOfRange(DatedPart part, PartialDate.Stated date, PersonYears years) implements OfDate {
 
         @Override
         public String text() {

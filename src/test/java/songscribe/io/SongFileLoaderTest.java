@@ -86,9 +86,6 @@ class SongFileLoaderTest extends UnitTest {
           <keys>0</keys>
           <keytype>FLATS</keytype>
           <songtitle>Untitled</songtitle>
-          <composer>Sri Chinmoy</composer>
-          <lyricist>Sri Chinmoy</lyricist>
-          <lyricssource>LYRICIST</lyricssource>
           <linewidth>94.5</linewidth>
           <dynamicLayout>true</dynamicLayout>
           <lines>

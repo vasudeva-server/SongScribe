@@ -19,6 +19,9 @@
  */
 package songscribe.dom;
 
+import java.time.Month;
+import java.time.Year;
+import java.time.YearMonth;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,52 +37,66 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class PersonYearsTest extends UnitTest {
 
-    private record NameCase(String name, int firstYear, int lastYear) {
+    private record NameCase(String description, String name, PersonYears expected) {
 
         @Override
         public String toString() {
-            return name;
+            return description;
         }
     }
 
     static Stream<NameCase> nameCases() {
         return Stream.of(
-            new NameCase(Attribution.SRI_CHINMOY, 1942, 2007),
-            new NameCase("Swami Vivekananda", 1000, 9999),
-            new NameCase(Attribution.SRI_CHINMOY + " and Tagore", 1000, 9999)
+            new NameCase("Sri Chinmoy", Attribution.SRI_CHINMOY, PersonYears.SRI_CHINMOY),
+            new NameCase(
+                "Sri Chinmoy with spaces around", "  " + Attribution.SRI_CHINMOY + " ", PersonYears.SRI_CHINMOY),
+            new NameCase("a blank name", " \n ", PersonYears.SRI_CHINMOY),
+            new NameCase("another person", "Swami Vivekananda", PersonYears.ANYONE_ELSE),
+            new NameCase("two names on one line", Attribution.SRI_CHINMOY + " and Tagore", PersonYears.ANYONE_ELSE),
+            new NameCase("two names on two lines", Attribution.SRI_CHINMOY + "\nTagore", PersonYears.ANYONE_ELSE)
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("nameCases")
-    void testTheNameDecidesTheFirstAndTheLastYear(NameCase testCase) {
-        var years = PersonYears.of(testCase.name());
-
-        assertThat(years.firstYear()).isEqualTo(testCase.firstYear());
-        assertThat(years.lastYear()).isEqualTo(testCase.lastYear());
+    void testTheNameDecidesTheYears(NameCase testCase) {
+        assertThat(PersonYears.of(testCase.name())).isEqualTo(testCase.expected());
     }
 
-    private record DateCase(PersonYears years, String isoDate, boolean contained) {}
+    private record DateCase(PersonYears years, PartialDate date, boolean contained) {}
 
+    /** No date has a year after the last year of {@link PersonYears#ANYONE_ELSE}, so no row gives one. */
     static Stream<DateCase> dateCases() {
+        var chinmoy = PersonYears.SRI_CHINMOY;
+        var other = PersonYears.ANYONE_ELSE;
+
         return Stream.of(
-            new DateCase(PersonYears.SRI_CHINMOY, "1941-12-31", false),
-            new DateCase(PersonYears.SRI_CHINMOY, "1942", true),
-            new DateCase(PersonYears.SRI_CHINMOY, "2007-12", true),
-            new DateCase(PersonYears.SRI_CHINMOY, "2008-01", false),
-            new DateCase(PersonYears.ANYONE_ELSE, "0999", false),
-            new DateCase(PersonYears.ANYONE_ELSE, "1000-01-01", true),
-            new DateCase(PersonYears.ANYONE_ELSE, "9999", true)
+            new DateCase(chinmoy, lastDayOf(chinmoy.firstYear() - 1), false),
+            new DateCase(chinmoy, yearOnly(chinmoy.firstYear()), true),
+            new DateCase(chinmoy, lastMonthOf(chinmoy.lastYear()), true),
+            new DateCase(chinmoy, yearOnly(chinmoy.lastYear() + 1), false),
+            new DateCase(other, yearOnly(other.firstYear() - 1), false),
+            new DateCase(other, yearOnly(other.firstYear()), true),
+            new DateCase(other, lastDayOf(other.lastYear()), true)
         );
+    }
+
+    private static PartialDate yearOnly(int year) {
+        return new PartialDate.YearOnly(Year.of(year));
+    }
+
+    private static PartialDate lastMonthOf(int year) {
+        return new PartialDate.MonthOfYear(YearMonth.of(year, Month.DECEMBER));
+    }
+
+    private static PartialDate lastDayOf(int year) {
+        return new PartialDate.YearMonthDay(YearMonth.of(year, Month.DECEMBER).atEndOfMonth());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("dateCases")
     void testADateIsContainedWhenItsYearIsInTheRange(DateCase testCase) {
-        var date = PartialDate.parseIsoDate(testCase.isoDate());
-
-        assertThat(date).isNotNull();
-        assertThat(testCase.years().contains(date)).isEqualTo(testCase.contained());
+        assertThat(testCase.years().contains(testCase.date())).isEqualTo(testCase.contained());
     }
 
     @ParameterizedTest(name = "{0}")

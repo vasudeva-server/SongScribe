@@ -46,7 +46,6 @@ public final class MusicXmlReader {
 
     /**
      * The line width of the song is {@code lineWidth} when the document states none.
-     * The warning list is empty on this path; what the load changed is in the result's report.
      * When the document carries no {@code <defaults>} font block, the song's fonts are
      * {@link songscribe.font.DocumentFonts#defaultFonts()}.
      */

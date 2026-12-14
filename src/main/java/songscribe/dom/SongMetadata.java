@@ -74,30 +74,8 @@ public record SongMetadata(
     }
 
     /**
-     * Normalizes a title, keeping the break a two-line title is written with.
+     * A blank last line is dropped.
      *
-     * <p>The text is reduced to at most {@value #MAX_TITLE_LINES} lines by
-     * {@link StringUtils#foldSurplusLineBreaks}, which spends that budget on lines
-     * holding something rather than on whichever break comes first. Each surviving line
-     * is then cleaned the way any single-line field is — trimmed, its space runs
-     * collapsed, its punctuation made typographic, its short-A stripped.
-     *
-     * <p>The blank last line a half-typed title carries is dropped here. The fold keeps
-     * it so the row the caret sits on survives while the user is still typing; a
-     * committed title has no such row.
-     *
-     * <p>The fold happens here, and nowhere downstream, because the compact
-     * constructor runs on every construction path — dialog commit, dialog preview,
-     * loading a file, importing a header, the batch converter. A title of three lines
-     * is therefore unrepresentable in the model, whatever a hand-edited file holds,
-     * and no consumer has to defend against one.
-     *
-     * <p>Public so the song settings dialog can run its live title preview (and its
-     * focus-lost field normalization) through the same normalization the compact
-     * constructor applies on commit, preserving preview == render parity.
-     *
-     * @param text the raw title text
-     * @return the normalized title
      * @invariant idempotent: normalizing an already-normalized title returns it unchanged
      * @invariant the result holds at most {@value #MAX_TITLE_LINES} lines
      * @invariant no line of the result is blank
@@ -114,18 +92,6 @@ public record SongMetadata(
     }
 
     /**
-     * Normalizes a subtitle, which is always one line.
-     *
-     * <p>A subtitle is folded to {@value #MAX_SUBTITLE_LINES} line rather than merely
-     * stripped of linefeeds, because the fold also removes carriage returns. Stripping
-     * linefeeds alone leaves a bare {@code \r} in the value, which then reaches the
-     * MusicXML credit words and the page.
-     *
-     * <p>Public for the same reason {@link #normalizeTitle} is: the song settings
-     * dialog previews and commits through one normalization, not two.
-     *
-     * @param text the raw subtitle text
-     * @return the normalized subtitle
      * @invariant idempotent: normalizing an already-normalized subtitle returns it unchanged
      * @invariant the result is a single line — it holds no line break and no carriage return
      * @invariant the result carries no leading or trailing whitespace
@@ -152,6 +118,10 @@ public record SongMetadata(
         for (var i = 0; i < lyrics.length(); i++) {
             switch (lyrics.charAt(i)) {
                 case ' ', '\n' -> {
+                    if (!words.isEmpty() && words.charAt(words.length() - 1) == ' ') {
+                        continue;
+                    }
+
                     wordCount++;
 
                     if (wordCount >= maxWords) {

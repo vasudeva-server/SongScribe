@@ -17,7 +17,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.io;
+package songscribe.io.musicxml;
 
 import java.time.Year;
 import java.util.List;
@@ -29,14 +29,14 @@ import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 
 /**
- * The people and the dates that a file states, and what each reader makes of them when a year is out
- * of the range of its person.
+ * The people and the dates that a MusicXML file states, and what the reader makes of them when a year
+ * is out of the range of its person.
  *
  * @param music the year of the music
  * @param words the year of the words, or {@code ""} for a file that states none
  * @param reasons the reason of each entry that the load reports of a date
  */
-public record PersonDateCase(
+record PersonDateCase(
     String description,
     String composer,
     String music,
@@ -54,7 +54,7 @@ public record PersonDateCase(
         return description;
     }
 
-    public static Stream<PersonDateCase> all() {
+    static Stream<PersonDateCase> all() {
         var none = PartialDate.EmptyDate.INSTANCE;
         var musicFrom2015 = outOfSriChinmoysYears(ChangeReason.DatedPart.MUSIC, "2015");
 
@@ -75,7 +75,7 @@ public record PersonDateCase(
         );
     }
 
-    private static PartialDate year(String year) {
+    private static PartialDate.YearOnly year(String year) {
         return new PartialDate.YearOnly(Year.parse(year));
     }
 

@@ -20,15 +20,10 @@
 
 package songscribe.io;
 
-import java.util.List;
-
 import songscribe.dom.SongLoad;
 
 /**
- * What a file reader hands back to the load, beyond the pending marks: what a
- * {@link SongLoadResult.Success} carries besides the song and its report.
+ * What a file reader hands back to the load.
  */
 public interface ReaderBuild extends SongLoad.SongBuild.Built {
-
-    List<LoadWarning> warnings();
 }

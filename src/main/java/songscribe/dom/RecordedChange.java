@@ -70,45 +70,8 @@ public final class RecordedChange {
             null);
     }
 
-    /**
-     * @param stated the date of the music, as the file states it
-     */
-    public static RecordedChange musicDateDropped(String stated) {
-        return dateDropped(new ChangeReason.NoDate(ChangeReason.DatedPart.MUSIC, stated));
-    }
-
-    /**
-     * The entry for a date of the music that kept its year, or its year and month.
-     *
-     * @param stated the whole date, as the file states it
-     */
-    public static RecordedChange musicDatePartKept(String stated) {
-        return dateDropped(new ChangeReason.DatePartKept(stated));
-    }
-
-    /**
-     * @param stated the date of the words, as the file states it
-     */
-    public static RecordedChange wordsDateDropped(String stated) {
-        return dateDropped(new ChangeReason.NoDate(ChangeReason.DatedPart.WORDS, stated));
-    }
-
-    /**
-     * @param date a date of the music that {@code years} does not contain
-     */
-    public static RecordedChange musicDateOutOfRange(PartialDate date, PersonYears years) {
-        return dateDropped(new ChangeReason.DateOutOfRange(ChangeReason.DatedPart.MUSIC, date, years));
-    }
-
-    /**
-     * @param date a date of the words that {@code years} does not contain
-     */
-    public static RecordedChange wordsDateOutOfRange(PartialDate date, PersonYears years) {
-        return dateDropped(new ChangeReason.DateOutOfRange(ChangeReason.DatedPart.WORDS, date, years));
-    }
-
-    private static RecordedChange dateDropped(ChangeReason reason) {
-        return new RecordedChange(ChangeHeading.DATES_REMOVED, reason, null);
+    static RecordedChange dateChanged(ChangeReason.OfDate reason) {
+        return new RecordedChange(ChangeHeading.DATES_CHANGED, reason, null);
     }
 
     /**

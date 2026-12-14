@@ -20,7 +20,6 @@
 package songscribe.io.musicxml;
 
 import java.util.List;
-import java.util.function.Function;
 
 import org.audiveris.proxymusic.Credit;
 import org.audiveris.proxymusic.FormattedText;
@@ -31,9 +30,8 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Attribution;
+import songscribe.dom.FileDate;
 import songscribe.dom.LyricsSource;
-import songscribe.dom.PartialDate;
-import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.Ss;
@@ -83,11 +81,8 @@ final class HeaderMapper {
     private boolean headUnofficialTranslation = false;
     private LyricsSource headLyricsSource = LyricsSource.LYRICIST;
 
-    // Composition date (composition-date misc-field).
-    private PartialDate headDate = PartialDate.EmptyDate.INSTANCE;
-
-    // Lyrics/words date (lyrics-date misc-field).
-    private PartialDate headWordsDate = PartialDate.EmptyDate.INSTANCE;
+    private FileDate headMusicDate = FileDate.NONE;
+    private FileDate headWordsDate = FileDate.NONE;
 
     // The subtitle recovered from the subtitle credit; empty when the document
     // carries no subtitle credit (a blank subtitle is never written, so absent and
@@ -304,9 +299,8 @@ final class HeaderMapper {
         }
 
         switch (field) {
-            case COMPOSITION_DATE -> headDate = parsedDateOr(text, headDate, RecordedChange::musicDateDropped);
-            case LYRICS_DATE -> headWordsDate =
-                parsedDateOr(text, headWordsDate, RecordedChange::wordsDateDropped);
+            case COMPOSITION_DATE -> headMusicDate = FileDate.ofIsoText(text);
+            case LYRICS_DATE -> headWordsDate = FileDate.ofIsoText(text);
             case COMPOSITION_PLACE -> headPlace = text;
             case LYRICS_SOURCE -> headLyricsSource = lyricsSourceOrThrow(text);
             case UNOFFICIAL_TRANSLATION -> headUnofficialTranslation = Boolean.parseBoolean(text);
@@ -358,26 +352,6 @@ final class HeaderMapper {
     }
 
     /**
-     * A malformed date is treated as absent, not rejected, so the rest of the document stays
-     * readable. The load reports it, unless the text is blank, which states no date.
-     */
-    private PartialDate parsedDateOr(
-        String text, PartialDate fallback, Function<String, RecordedChange> dropped
-    ) {
-        var date = PartialDate.parseIsoDate(text);
-
-        if (date != null) {
-            return date;
-        }
-
-        if (!text.isBlank()) {
-            song.report(dropped.apply(text));
-        }
-
-        return fallback;
-    }
-
-    /**
      * Builds the record once, so the subtitle credit's following the head cannot matter.
      */
     private void applyHeadMetadata() {
@@ -387,7 +361,7 @@ final class HeaderMapper {
             subtitle,
             Attribution.ofFile(
                 headPlace,
-                headDate,
+                headMusicDate,
                 headComposer,
                 headLyricist,
                 headLyricsSource,

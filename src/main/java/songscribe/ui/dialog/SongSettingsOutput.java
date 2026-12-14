@@ -19,23 +19,57 @@
  */
 package songscribe.ui.dialog;
 
+import java.awt.Font;
+import java.util.Map;
+import java.util.Set;
+
 import songscribe.dom.SongMetadata;
-import songscribe.font.DocumentFonts;
+import songscribe.font.FontKey;
 
 /**
- * What {@code SongSettingsDialog}'s three tabs say when OK is pressed — the answering half of
+ * What {@code SongSettingsDialog} says when OK is pressed — the answering half of
  * {@link SongSettingsInput}.
  *
  * <p><strong>Producible from any state the controls can reach.</strong> Whether the values may
  * be committed is {@link DialogOps#validate()}'s question.
- *
- * <p>The two records that span tabs are assembled by the dialog, because no tab holds all of
- * either. That is also why the commit is the dialog's and not a tab's.
- *
- * @param fonts   the six edited roles replaced, the other two carried through from
- *                 {@link SongSettingsInput#fonts()}
  */
-public record SongSettingsOutput(
-    SongMetadata metadata,
-    DocumentFonts fonts
-) {}
+public record SongSettingsOutput(SongMetadata metadata, EditedFonts fonts) {
+
+    /**
+     * One font for each role that the dialog edits. Immutable.
+     *
+     * @param byRole holds exactly the roles of {@link #ROLES}
+     */
+    public record EditedFonts(Map<FontKey, Font> byRole) {
+
+        static final Set<FontKey> ROLES = Set.of(
+            FontKey.TITLE,
+            FontKey.SUBTITLE,
+            FontKey.ATTRIBUTION,
+            FontKey.SUB_ATTRIBUTION,
+            FontKey.LYRICS,
+            FontKey.ANNOTATION
+        );
+
+        public EditedFonts {
+            if (!byRole.keySet().equals(ROLES)) {
+                throw new IllegalArgumentException("Not the edited font roles: " + byRole.keySet());
+            }
+
+            byRole = Map.copyOf(byRole);
+        }
+
+        /**
+         * @param role one of {@link #ROLES}
+         */
+        Font getFont(FontKey role) {
+            var font = byRole.get(role);
+
+            if (font == null) {
+                throw new IllegalArgumentException("Not an edited font role: " + role);
+            }
+
+            return font;
+        }
+    }
+}

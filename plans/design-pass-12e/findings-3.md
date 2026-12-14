@@ -73,7 +73,7 @@ The correct structure:
 - `DocumentFonts` has no setter. `withFont(FontKey, Font)` and `withFont(FontKey, String psName, int size)` each answer a new value.
 - `defaultFonts()` is the one way to a first value. The public constructors go.
 - `FontKey` holds the two preference keys of its default font, in place of the array `FONT_PREFS_KEYS` (`:39`). `defaultFonts()` fills each `FontKey`, so a set with a missing role cannot exist, and a new role does not compile without its default.
-- `HeaderMapper`, `ViewIO.ViewReader.getDocumentFonts` and `SongSettingsDialog.gatherFonts` build their fonts with `withFont`.
+- `HeaderMapper`, `ViewIO.ViewReader.getDocumentFonts` and `SongSettingsController.commit` build their fonts with `withFont`.
 - `SongSettingsInput.copy` answers itself, as `Copyable` states for an immutable type. `DialogOps` requires the interface of the dialog input.
 
 A defensive copy in `Song.getFonts` and `Song.setFonts` is ruled out: the two values of a `FontChange` stay mutable, so a holder of a `SongDidChangeNotification` can still change what an undo restores.
@@ -165,7 +165,7 @@ If you refuse item 4, `place()` calls `Song.addLine(int, Line)`.
 
 ### What stays, and the defects
 
-- **A defect.** **A title taken from the lyrics joins or splits words.** `Song.getLyricsText` (`dom/Song.java:157`) writes `_` for a melisma and for each of its carriers, and no space after them. `SongMetadata.titleFromLyrics` (`dom/SongMetadata.java:145`) ignores `_`. So the words "me" (with a melisma) and "you" become "meyou". A word that crosses a line break gets `-` and then a line feed, so "be-loved" becomes "be Loved". A word that ends a line gets a space and a line feed, and the parser counts each of them, so the title has fewer words than the user asked for. Item 16.
+- **A defect.** **A title taken from the lyrics joins or splits words.** `Song.getLyricsText` (`dom/Song.java:157`) writes `_` for a melisma and for each of its carriers, and no space after them. `SongMetadata.titleFromLyrics` (`dom/SongMetadata.java:145`) ignores `_`. So the words "me" (with a melisma) and "you" become "meyou". A word that crosses a line break gets `-` and then a line feed, so "be-loved" becomes "be Loved". Item 16.
 - **A defect.** **A file with no line opens as a song with no line.** Neither reader adds a line, and no load stage does. The score has no staff, and the MusicXML writer saves the song as one measure with no new system (`ScorePartwiseBuilder.buildEmptySongMeasure`), which opens with no line again. The key that a legacy file states is lost, because `SongIO.DocumentReader.applyDocumentKeyToFirstLine` (`io/SongIO.java:190`) has no line to give it to. Item 3.
 - **A defect.** **A number that is not finite passes the MusicXML reader.** `DocumentValidation.parseDoubleOrThrow` (`io/DocumentValidation.java:81`) accepts `NaN` and `Infinity`. `HeaderMapper` then gives the song a rest length or a row height adjustment that is no number (`io/musicxml/HeaderMapper.java:316`, `:322`), and turns a font size of `NaN` into 0 (`:349`). Item 2.
 - **Guards that no production caller can reach.** Each one is deleted by the item that names it.
