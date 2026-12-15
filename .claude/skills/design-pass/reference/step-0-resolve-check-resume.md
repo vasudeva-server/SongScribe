@@ -9,6 +9,9 @@ is not on it gets a row before it gets a pass.
 `14b`, `14c`, say so and ask which; taking one on the user's behalf picks a
 system for them.
 
+**A number below the register's next free number that has no row is a completed
+pass.** Say so and stop.
+
 **With no argument, take the work already open**, in this order:
 
 1. **A row marked 🔄 resumes.** Its record holds the state; open it and continue

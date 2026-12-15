@@ -24,11 +24,12 @@ advisor check in a new session, open, review, resolve.** Deletion is
 the one step nothing recovers from, and a carry-forward item is written for a
 reader who will never be able to ask what it meant.
 
-Then flip the register row to ✅ and **delete `plans/design-pass-<pass>/`
-entire** — the record and every findings document go together, they are working
+Then move the names in the row's *Where* column, and each type the pass added,
+to the register's *Reviewed* list, leaving out a type that no longer exists, and
+delete the row. **Delete `plans/design-pass-<pass>/` entire** — the record and every findings document go together, they are working
 memory on the same terms, and everything in them that outlives the pass has just
 been harvested. Any execution plan a step took goes with them, from wherever
-`/make-plan` put it. The row, the findings and the deletion are one
+`/make-plan` put it. The register, the findings and the deletion are one
 change, and step 9's commit holds them.
 
 Then report: what the types now carry that runtime checks used to — with step 3's
