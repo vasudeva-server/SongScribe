@@ -49,3 +49,20 @@ here.
   machines.
 - Add no save/load round-trip helper to a driver; assert save and load fidelity in the unit tests
   in `songscribe.io.musicxml`.
+
+## The native menu bar
+
+- Drive a menu command with `AppDriver`'s `clickMenuItem`, and select it from the native menu bar
+  only when the native selection itself is the promise.
+- Select a native menu item with `osascript` through System Events.
+- Run `osascript` off the event thread, because the menu click needs that thread.
+- Find the application in System Events by the process id of the test JVM, because its process
+  name is not unique.
+- Read the menu title and the item title from the Swing menu when the item has one, never from a
+  literal.
+- Select an item of the application menu, such as About, with `AppDriver`'s
+  `selectApplicationMenuItem`.
+- Wait for the result of a native selection with a time limit, because the selection reaches the
+  event thread asynchronously.
+- Grant Accessibility access, and Automation access to System Events, to the app that started the
+  Gradle daemon, because macOS holds that app responsible for the test JVM.

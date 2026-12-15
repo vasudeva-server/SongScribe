@@ -75,10 +75,12 @@ test should exist at all.
   component's bounds, the selected tab, the focus owner, an enabled state, and a color or an icon
   read by painting the component into an image and comparing its pixels with the production
   color or icon.
-- Write a manual check only for what no e2e test can observe: audio, a restart, an OS-native menu,
-  a second monitor, a judgment of time ("no perceptible delay"), a visual judgment (whether two
-  marks look different, how a message reads), and a promise whose result needs new surface to be
-  read (see [Manual Verification Guide](./testing-manual.md)).
+- Write an e2e test for a promise about a selection from the OS-native menu bar (see
+  [E2E Test Guide](./testing-e2e.md#the-native-menu-bar)).
+- Write a manual check only for what no e2e test can observe: audio, a restart, the look of an
+  OS-native menu, a second monitor, a judgment of time ("no perceptible delay"), a visual judgment
+  (whether two marks look different, how a message reads), and a promise whose result needs new
+  surface to be read (see [Manual Verification Guide](./testing-manual.md)).
 - Write no test for trivial accessors, pure data holders, display wiring with no branching,
   framework behavior, or pure rendering to a `Graphics2D` with no computed geometry.
 - Run an e2e test by name, never as a suite, and only when it is necessary, as *Choosing e2e targets*
