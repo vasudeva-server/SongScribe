@@ -51,7 +51,8 @@ public final class EndingRenderer {
     public void renderEndings(Graphics2D g2, LineInvariants invariants) {
         for (var entry : invariants.getLayoutResult().decorationLayouts().endings().entrySet()) {
             var volta = entry.getValue();
-            var yTopSs = RenderingUtils.layoutYToComponentYSs(volta.ySs(), invariants);
+            var armPathYSs = RenderingUtils.layoutYToComponentYSs(
+                volta.ySs() + EndingBracketGeometry.HALF_STROKE_SS, invariants);
 
             // The color depends only on the ending, so resolve it once rather than per bracket.
             // An ending belongs to no single note, so it has no owner whose color it could take.
@@ -59,7 +60,7 @@ public final class EndingRenderer {
                 new HitTarget.Ending(entry.getKey()), null, invariants, ElementFrame.LINE_LEVEL);
 
             for (var slot : BracketRange.Bracket.values()) {
-                drawEnding(g2, volta.brackets().get(slot), slot, yTopSs, color);
+                drawEnding(g2, volta.brackets().get(slot), slot, armPathYSs, color);
             }
         }
     }
@@ -68,10 +69,10 @@ public final class EndingRenderer {
         Graphics2D g2,
         BracketRange bracket,
         BracketRange.Bracket slot,
-        double yTopSs,
+        double armPathYSs,
         Color color
     ) {
-        var yBottomSs = yTopSs + EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS;
+        var yBottomSs = armPathYSs + EndingBracketGeometry.VOLTA_TICK_HEIGHT_SS;
 
         var thicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
 
@@ -82,7 +83,7 @@ public final class EndingRenderer {
             // the top, and (when present) down the right leg. The outline's right edge is where the
             // top arm ends, which for a closed bracket is x2Ss, the right leg's own X.
             var outlineSs = new Rectangle2D.Double(
-                bracket.x1Ss(), yTopSs, bracket.armEndXSs() - bracket.x1Ss(), yBottomSs - yTopSs);
+                bracket.x1Ss(), armPathYSs, bracket.armEndXSs() - bracket.x1Ss(), yBottomSs - armPathYSs);
             var closure = bracket.hasClosingStroke()
                 ? EndingBracketShape.Closure.CLOSED
                 : EndingBracketShape.Closure.OPEN;
@@ -108,7 +109,7 @@ public final class EndingRenderer {
             g2.drawGlyphVector(
                 glyphVector,
                 (float) (bracket.x1Ss() + EndingBracketGeometry.LABEL_X_INSET_SS),
-                (float) (yTopSs + glyphHeightSs + EndingBracketGeometry.LABEL_Y_OFFSET_SS));
+                (float) (armPathYSs + glyphHeightSs + EndingBracketGeometry.LABEL_Y_OFFSET_SS));
         }
     }
 }

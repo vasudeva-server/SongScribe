@@ -105,8 +105,6 @@ public enum SMuFLGlyph {
     MET_NOTE_HALF_UP("metNoteHalfUp", '\uECA3'),
     MET_NOTE_QUARTER_UP("metNoteQuarterUp", '\uECA5'),
     MET_NOTE_8TH_UP("metNote8thUp", '\uECA7'),
-    MET_NOTE_16TH_UP("metNote16thUp", '\uECA9'),
-    MET_NOTE_32ND_UP("metNote32ndUp", '\uECAB'),
     MET_AUGMENTATION_DOT("metAugmentationDot", '\uECB7');
 
     private final String smuflName;

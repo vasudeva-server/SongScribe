@@ -627,8 +627,8 @@ public final class LayoutResult {
 
         /**
          * The brackets are layout output, derived from the columns of the line they were laid out
-         * on, so they live here rather than on the ending. The horizontal bounds are the brackets'
-         * own, so they are derived from the pair rather than stored beside it.
+         * on, so they live here rather than on the ending. The horizontal bounds are the outer
+         * edges of the brackets' ink, so they are derived from the pair rather than stored beside it.
          *
          * @param brackets the ending's two brackets, in the line's layout space
          */
@@ -639,8 +639,8 @@ public final class LayoutResult {
             BracketRange.Pair brackets) implements DecorationLayout {
 
             /**
-             * @param placed its horizontal bounds are the brackets' own, so only its Y, height and
-             *               margin are carried
+             * @param placed only its Y, height and margin are carried, because the horizontal bounds
+             *               are the outer edges of the brackets' ink
              */
             public static Volta of(Plain placed, BracketRange.Pair brackets) {
                 return new Volta(placed.ySs(), placed.heightSs(), placed.marginSs(), brackets);
@@ -648,17 +648,12 @@ public final class LayoutResult {
 
             @Override
             public double xSs() {
-                return brackets.first().x1Ss();
+                return brackets.first().x1Ss() - EndingBracketGeometry.HALF_STROKE_SS;
             }
 
             @Override
             public double widthSs() {
-                return brackets.second().x2Ss() - brackets.first().x1Ss();
-            }
-
-            @Override
-            public double highestYSs() {
-                return ySs + EndingBracketGeometry.ARM_INK_TOP_SS;
+                return brackets.second().x2Ss() + EndingBracketGeometry.HALF_STROKE_SS - xSs();
             }
 
             @Override

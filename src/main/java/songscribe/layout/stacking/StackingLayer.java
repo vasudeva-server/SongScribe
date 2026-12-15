@@ -22,11 +22,11 @@ package songscribe.layout.stacking;
 
 import java.util.List;
 
-import songscribe.dom.CollisionRegion;
 import songscribe.dom.Direction;
 import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.LineElement;
 import songscribe.engraving.Staff;
+import songscribe.layout.CollisionRegion;
 import songscribe.layout.DecorationLayouts;
 import songscribe.layout.Footprint;
 import songscribe.layout.LayoutResult;
@@ -180,7 +180,10 @@ final class StackingLayer {
     /**
      * The placement is returned, not recorded.
      *
-     * @param regions the element's sub-regions, each offset from the footprint's left edge
+     * @param regions the mark's sub-regions, each offset from the footprint's left edge; the highest
+     *                starts at a vertical offset of 0
+     * @return the placement, whose Y is the top edge of the mark and whose height is the full height
+     *         of the mark
      */
     LayoutResult.DecorationLayout.Plain stackAboveWithRegions(
         List<CollisionRegion> regions, Footprint footprint, double marginSs, int staffPosition) {
