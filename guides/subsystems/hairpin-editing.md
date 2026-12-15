@@ -5,11 +5,14 @@ Read `Hairpin` first.
 ## Membership
 
 - `Hairpin`
-- `Spanning`
 - `PendingHairpin`
-- `RangeQueries`
 - `HairpinAction`
 - `AddHairpinCommand`
+- `HairpinEndpoints`
+- `HairpinMetrics`
+- `HairpinShape`
+- `HairpinRenderer`
+- `WedgeTypeMapping`
 
 ## Rules
 

@@ -4,25 +4,7 @@ Read `MusicXmlWriter` first.
 
 ## Membership
 
-- `MusicXmlReader`
-- `MusicXmlWriter`
-- `MusicXmlSerializer`
-- `ScorePartwiseBuilder`
-- `SongMapper`
-- `HeaderBuilder`
-- `HeaderMapper`
-- `MeasureBuilder`
-- `MeasureMapper`
-- `NoteBuilder`
-- `NoteMapper`
-- `DirectionBuilder`
-- `LyricBuilder`
-- `BuildContext`
-- `BuildIndex`
-- `ProxyMusicAccess`
-- `SoftwareProvenance`
-- `SupportedFeature`
-- `SafeXmlParser`
+- `songscribe.io.musicxml`
 
 ## Rules
 

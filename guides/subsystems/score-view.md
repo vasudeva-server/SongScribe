@@ -5,19 +5,13 @@ Read `ScoreView` first.
 ## Membership
 
 - `ScoreView`
-- `SongDocument`
-- `ScorePanel`
-- `MainPanel`
-- `StaffPanel`
-- `LinePanel`
-- `TextPanel`
-- `ScoreComponent`
-- `TitleKind`
-- `TitleText`
-- `TitlePreview`
-- `LineOverlayComponent`
-- `OverlayHost`
-- `LineSelectionHandler`
+- `ScoreViewController`
+- `ScoreViewState`
+- `ScoreInputHandler`
+- `InputHandlerCallback`
+- `ScoreActions`
+- `RenderContext`
+- `songscribe.ui.component.score`
 
 ## Rules
 

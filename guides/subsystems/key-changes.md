@@ -8,7 +8,6 @@ Read `KeyChangeElement` first.
 - `KeyChangeElement`
 - `KeyChangeSite`
 - `KeyEdit`
-- `ProjectedLine`
 - `KeyChangeStranding`
 - `KeyInheritance`
 - `KeySignatureExtent`
@@ -18,12 +17,14 @@ Read `KeyChangeElement` first.
 - `LineKeys`
 - `CautionaryKeySignature`
 - `KeyEditFitCalculator`
-- `LeadingBarLoadPass`
-- `SongStartRule`
 - `RedundantKeyRule`
 - `StrandedKeyChangeException`
 - `KeyChangeAction`
 - `KeyChangeDialogController`
+- `KeyChangeDialog`
+- `KeyCellRenderer`
+- `KeyDisplay`
+- `LegacyKeyType`
 
 ## Rules
 

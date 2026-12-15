@@ -5,6 +5,12 @@ Read `Tie` first.
 ## Membership
 
 - `Tie`
-- `BezierBow`
+- `PendingTie`
 - `TieLoadPass`
+- `TieReach`
 - `TieRule`
+- `TieAddition`
+- `TieRemoval`
+- `ToggleTieCommand`
+- `ToggleTieWithPreviousCommand`
+- `TieRenderer`

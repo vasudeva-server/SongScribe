@@ -4,13 +4,9 @@ Read `FragmentPaste` first.
 
 ## Membership
 
-- `ClipboardManager`
+- `songscribe.ui.clipboard`
 - `ClipboardDidChangeNotification`
-- `Fragment`
-- `FragmentPaste`
-- `PasteSpanReconciliation`
 - `PasteModeManager`
-- `InsertionPointMode`
 - `PasteboardAction`
 - `PasteboardOpCommand`
 

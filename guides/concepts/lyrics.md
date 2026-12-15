@@ -5,7 +5,7 @@
 A writing system in which a song's lyrics are written. A song holds the same lyrics in several
 scripts, and the score view shows exactly one, the active script, at a time; scripts are
 languages, not stanzas.
-It is not the note-attached script of [line layout](line-layout.md). Modeled by `Script`.
+It is not the note-attached script of [vertical stacking](vertical-stacking.md). Modeled by `Script`.
 
 ## Syllabic chain
 
@@ -28,3 +28,8 @@ Modeled by `ElementType`.
 Letting a word or a melisma run past an element. Every element except a repeat carries a chain,
 so a rest, a barline, a breath mark or a key change carries one without taking a syllable.
 Modeled by `ElementType`.
+
+## Lyric band
+
+The room that a line keeps below its staff for the row of lyrics. It is not the drag band of
+[selection](selection.md). Modeled by `LyricRowGeometry`.

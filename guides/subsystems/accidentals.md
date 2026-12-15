@@ -8,9 +8,13 @@ Read `AccidentalChain` first.
 - `AccidentalState`
 - `AccidentalScanView`
 - `ChainEdit`
-- `ProjectedEdit`
 - `AccidentalFitGate`
+- `AccidentalGeometry`
 - `AccidentalAction`
+- `AccidentalMenu`
+- `AccidentalToolbar`
+- `AccidentalMapping`
+- `LegacyAccidentals`
 
 ## Rules
 

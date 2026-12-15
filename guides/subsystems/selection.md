@@ -4,13 +4,15 @@ Read `SelectionCoordinator` first.
 
 ## Membership
 
-- `SelectionCoordinator`
-- `Selection`
-- `ElementSelection`
-- `SelectionDragTracker`
+- `songscribe.ui.selection`
+- `songscribe.hit`
+- `HitRegionBuilder`
+- `ElementHitGeometry`
+- `LayoutHitTester`
 - `SweepRange`
 - `LineSelectionHandler`
-- `HitTarget`
-- `HitRegistry`
-- `HitRegion`
-- `HitPriority`
+- `MusicSelectionDidChangeNotification`
+- `DeselectAction`
+- `DeselectCommand`
+- `SelectAllElementsAction`
+- `SelectAllElementsCommand`
