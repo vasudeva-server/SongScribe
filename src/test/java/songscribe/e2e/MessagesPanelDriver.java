@@ -21,6 +21,7 @@
 package songscribe.e2e;
 
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -39,6 +40,7 @@ import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 
+import songscribe.dom.AttachmentKind;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 import songscribe.report.ReportRow;
@@ -245,6 +247,37 @@ final class MessagesPanelDriver {
                 return !showingToolTips().isEmpty();
             }
         }, Timeout.timeout(timeoutMs));
+    }
+
+    /** The bounds on the screen of the item that a mark is drawn on. */
+    Rectangle markBoundsOnScreen(int lineIndex, LintMark mark) {
+        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+            var lineComponent = score.lineComponentOf(lineIndex);
+            var layoutResult = Objects.requireNonNull(lineComponent.getLayoutResult());
+            var rectSs = switch (mark) {
+                case LintMark.Flagged flagged -> layoutResult.elementHitRectSs(flagged.element());
+                case LintMark.FlaggedAnnotation annotation -> Objects.requireNonNull(
+                    layoutResult.decorationLayouts().getDecorationLayout(Objects.requireNonNull(
+                        annotation.element().findAttachment(AttachmentKind.ANNOTATION)))).inkRectSs();
+                case LintMark.MissingLyric missing -> layoutResult.lyricBoxRectSs(
+                    Objects.requireNonNull(layoutResult.getLyricPlaceholder(missing.element())));
+            };
+            var bounds = score.layoutRectInLine(lineComponent, rectSs);
+            var origin = lineComponent.getLocationOnScreen();
+            bounds.translate(origin.x, origin.y);
+
+            return bounds;
+        }));
+    }
+
+    /** The bounds on the screen of the one tooltip that shows. */
+    Rectangle showingToolTipBoundsOnScreen() {
+        var toolTips = showingToolTips();
+        assertThat(toolTips).as("one tooltip shows").hasSize(1);
+        var toolTip = toolTips.iterator().next();
+
+        return Objects.requireNonNull(GuiActionRunner.execute(
+            () -> new Rectangle(toolTip.getLocationOnScreen(), toolTip.getSize())));
     }
 
     /** The screen point at the center of the "?" that marks the missing lyric of an element. */

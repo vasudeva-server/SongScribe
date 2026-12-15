@@ -79,8 +79,11 @@ test should exist at all.
   [E2E Test Guide](./testing-e2e.md#the-native-menu-bar)).
 - Write a manual check only for what no e2e test can observe: audio, a restart, the look of an
   OS-native menu, a second monitor, a judgment of time ("no perceptible delay"), a visual judgment
-  (whether two marks look different, how a message reads), and a promise whose result needs new
-  surface to be read (see [Manual Verification Guide](./testing-manual.md)).
+  (whether two marks look different), and a promise whose result needs new surface to be read (see
+  [Manual Verification Guide](./testing-manual.md)).
+- Write no manual check for the wording of a message, because every message comes from
+  `strings.properties` and the user approves its wording when it is written (see
+  [Strings](./strings.md)).
 - Write no test for trivial accessors, pure data holders, display wiring with no branching,
   framework behavior, or pure rendering to a `Graphics2D` with no computed geometry.
 - Run an e2e test by name, never as a suite, and only when it is necessary, as *Choosing e2e targets*

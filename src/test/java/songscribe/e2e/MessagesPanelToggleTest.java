@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.Strings;
+import songscribe.ui.Appearance;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
 
@@ -54,6 +55,7 @@ class MessagesPanelToggleTest extends E2ETest {
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
     private final UndoDriver undo = new UndoDriver(app, score);
+    private final AppearanceDriver appearance = new AppearanceDriver(app);
 
     private enum Control {
         BUTTON,
@@ -132,6 +134,39 @@ class MessagesPanelToggleTest extends E2ETest {
         lyrics.pressEditorKey(KeyEvent.VK_ENTER, 0);
 
         assertIcon(ReportStatus.EMPTY, "after the last finding is removed, with no change");
+    }
+
+    /** The icons with no color of their own follow the theme; the findings icon stays red. */
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(ReportStatus.class)
+    void testTheStatusIconFollowsTheThemeUnlessItHasItsOwnColor(ReportStatus status) {
+        showStatus(status);
+        var original = AppearanceDriver.current();
+
+        try {
+            appearance.switchTo(Appearance.LIGHT);
+            assertIcon(status, "in the light theme");
+            var light = referenceIcon(status);
+
+            appearance.switchTo(Appearance.DARK);
+            assertIcon(status, "in the dark theme");
+
+            assertThat(samePixels(light, referenceIcon(status))).as("the icon is the same in both themes")
+                .isEqualTo(status == ReportStatus.FINDINGS);
+        } finally {
+            appearance.switchTo(original);
+        }
+    }
+
+    private void showStatus(ReportStatus status) {
+        switch (status) {
+            case EMPTY -> score.newSong();
+            case FINDINGS -> score.loadFixture(BARLINE_FIXTURE);
+            case CHANGES -> {
+                score.loadFixture(BARLINE_FIXTURE);
+                deleteTheFirstNote();
+            }
+        }
     }
 
     private void deleteTheFirstNote() {

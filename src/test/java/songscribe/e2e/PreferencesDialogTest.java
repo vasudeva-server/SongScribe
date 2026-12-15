@@ -32,6 +32,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JSlider;
 
+import com.formdev.flatlaf.FlatLaf;
 import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
@@ -50,18 +51,21 @@ import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.PrefsValue;
 import songscribe.prefs.StartupAction;
+import songscribe.ui.Appearance;
 import songscribe.ui.action.Actions;
+import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.PreferencesDialog;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.MidiController.InstrumentState;
 import songscribe.util.LengthUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.e2e.PixelCapture.capture;
+import static songscribe.e2e.PixelCapture.samePixels;
 
 /**
  * The Preferences window's controls along the paths a user takes: a radio click on the General
- * tab, a reopening, a second invocation, a slider drag and the Instruments tab. No test clicks an
- * appearance radio, because a theme switch retints the whole application under the other tests.
+ * tab, a reopening, a second invocation, a slider drag and the Instruments tab.
  * <p>
  * Every key a test writes is reset after each method, because every later method in the JVM reads
  * the same preferences store.
@@ -82,6 +86,7 @@ class PreferencesDialogTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final PlaybackDriver playback = new PlaybackDriver(app);
+    private final AppearanceDriver appearance = new AppearanceDriver(app);
 
     static Stream<String> playSliders() {
         return Stream.of(
@@ -123,6 +128,30 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
+    void testEachAppearanceRadioSelectsOnOneClickAndRetintsTheApplication() {
+        var original = AppearanceDriver.current();
+
+        try {
+            appearance.switchTo(Appearance.SYSTEM);
+            var dialog = openPreferences();
+            var radios = appearanceRadios();
+
+            clickAppearance(dialog, radios, Appearance.LIGHT);
+            var light = capture(MainFrame.getInstance().getContentPane());
+            assertThat(FlatLaf.isLafDark()).as("the light radio gives a light theme").isFalse();
+
+            clickAppearance(dialog, radios, Appearance.DARK);
+            var dark = capture(MainFrame.getInstance().getContentPane());
+            assertThat(FlatLaf.isLafDark()).as("the dark radio gives a dark theme").isTrue();
+            assertThat(samePixels(light, dark)).as("the window is retinted").isFalse();
+
+            clickAppearance(dialog, radios, Appearance.SYSTEM);
+        } finally {
+            appearance.switchTo(original);
+        }
+    }
+
+    @Test
     void testAPageSizeChangeLaysOutTheOpenScoreAgain() {
         var dialog = openPreferences();
 
@@ -146,6 +175,23 @@ class PreferencesDialogTest extends E2ETest {
         app.robot().waitForIdle();
 
         assertThat(showingPreferencesWindows()).singleElement().isSameAs(dialog.target());
+    }
+
+    @Test
+    void testAnAppearanceSwitchedWhileTheWindowIsOpenMovesItsRadio() {
+        var original = AppearanceDriver.current();
+
+        try {
+            appearance.switchTo(Appearance.SYSTEM);
+            var dialog = openPreferences();
+            var radios = appearanceRadios();
+
+            appearance.switchTo(Appearance.DARK);
+
+            assertOnlySelected(dialog, radios, Appearance.DARK);
+        } finally {
+            appearance.switchTo(original);
+        }
     }
 
     @ParameterizedTest(name = "{0}")
@@ -271,6 +317,22 @@ class PreferencesDialogTest extends E2ETest {
         } else {
             Actions.PREFERENCES_ACTION.open();
         }
+    }
+
+    private void clickAppearance(DialogFixture dialog, Map<Appearance, String> radios, Appearance choice) {
+        dialog.radioButton(radios.get(choice)).click();
+        appearance.awaitTransition();
+
+        assertOnlySelected(dialog, radios, choice);
+        assertThat(AppearanceDriver.current()).isEqualTo(choice);
+    }
+
+    private static Map<Appearance, String> appearanceRadios() {
+        var radios = new EnumMap<Appearance, String>(Appearance.class);
+        radios.put(Appearance.SYSTEM, PreferencesDialog.SYSTEM_APPEARANCE_RADIO);
+        radios.put(Appearance.LIGHT, PreferencesDialog.LIGHT_APPEARANCE_RADIO);
+        radios.put(Appearance.DARK, PreferencesDialog.DARK_APPEARANCE_RADIO);
+        return radios;
     }
 
     private DialogFixture openPreferences() {

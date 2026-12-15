@@ -28,6 +28,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
@@ -361,32 +363,42 @@ final class AppDriver {
      *     the name of the process
      */
     void selectApplicationMenuItem(String titlePrefix) {
-        var output = "";
+        runOsascript(SELECT_APPLICATION_MENU_ITEM_SCRIPT, Long.toString(ProcessHandle.current().pid()), titlePrefix);
+        pause();
+    }
+
+    /**
+     * Runs an AppleScript and requires that it succeeds. Do not call it on the event thread when
+     * the script needs that thread.
+     *
+     * @param script    the script source
+     * @param arguments the script's {@code argv}
+     * @return what the script prints, without surrounding whitespace
+     */
+    String runOsascript(String script, String... arguments) {
+        var command = new ArrayList<>(List.of("osascript", "-e", script));
+        command.addAll(List.of(arguments));
 
         try {
-            var process = new ProcessBuilder(
-                "osascript", "-e", SELECT_APPLICATION_MENU_ITEM_SCRIPT,
-                Long.toString(ProcessHandle.current().pid()), titlePrefix)
-                .redirectErrorStream(true)
-                .start();
+            var process = new ProcessBuilder(command).redirectErrorStream(true).start();
             var finished = process.waitFor(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
             if (!finished) {
                 process.destroyForcibly();
             }
 
-            output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
             assertThat(finished).as("osascript finishes: %s", output).isTrue();
             assertThat(process.exitValue()).as("osascript exit code: %s", output).isZero();
+
+            return output.strip();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted during a native menu selection", e);
+            throw new IllegalStateException("Interrupted during an osascript run", e);
         }
-
-        pause();
     }
 
     static boolean isEnabled(UIAction action) {
