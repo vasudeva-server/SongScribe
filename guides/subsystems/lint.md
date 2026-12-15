@@ -4,18 +4,9 @@ Read `LintRule` first.
 
 ## Membership
 
-- `LintRule`
-- `LintCheck`
-- `Violation`
-- `LintHeading`
-- `LintFinding`
-- `LintMark`
-- `LintReport`
-- `Linter`
+- `songscribe.lint`
 - `LintInputsDidChangeNotification`
-- `ReportRows`
-- `ReportRow`
-- `ReportPanel`
+- `AnnotationSquiggle`
 - `LintCallout`
 - `LintCalloutController`
 - `LintMarkSelectionDidChangeNotification`

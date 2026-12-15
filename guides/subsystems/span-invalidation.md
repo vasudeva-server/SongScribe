@@ -7,14 +7,16 @@ Read `LineSpans` first.
 - `Span`
 - `SpanOutcome`
 - `ElementChange`
+- `ProjectedElements`
 - `LineSpans`
 - `Displacement`
 - `Spanning`
+- `TupletValidator`
+- `EndingSectionRule`
 - `SpanLoadPass`
-- `TupletLoadPass`
-- `TieLoadPass`
 - `PendingSpan`
-- `ModificationRule`
+- `TupletLoadPass`
+- `PendingTuplet`
 
 ## Rules
 

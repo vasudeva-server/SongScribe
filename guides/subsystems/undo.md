@@ -7,18 +7,16 @@ Read `ModificationSession` first.
 - `ModificationSession`
 - `EditOutcome`
 - `EditAnswer`
-- `Mutation`
-- `DocumentMutation`
+- `songscribe.message.mutation`
 - `ModificationRule`
 - `ModificationRules`
-- `MetronomeMarks`
 - `DeliveredEdit`
+- `MutationReplayer`
 - `SongDidChangeNotification`
 - `EditWasRefusedNotification`
 - `UndoStateDidChangeNotification`
-- `UndoHistory`
-- `MutationReplayer`
-- `OpNames`
+- `songscribe.undo`
+- `UndoRedoAction`
 
 ## Rules
 

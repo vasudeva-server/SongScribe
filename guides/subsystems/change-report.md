@@ -12,12 +12,11 @@ Read `ChangeReport` first.
 - `ChangeHeading`
 - `ChangeReason`
 - `LineRange`
-- `ModificationRule`
-- `MetronomeMarks`
-- `SongLoad`
-- `ReportRows`
-- `ReportRow`
+- `ReaderChanges`
+- `songscribe.report`
 - `ReportPanel`
+- `ReportStatus`
+- `ToggleMessagesAction`
 
 ## Rules
 

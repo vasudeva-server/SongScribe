@@ -5,14 +5,12 @@ Read `ViewScale` first.
 ## Membership
 
 - `ViewScale`
-- `DocumentScale`
-- `Ss`
 - `PixelDistance`
 - `ZoomController`
 - `ZoomDidChangeNotification`
-- `ScoreView`
-- `TextMeasurement`
-- `LyricTextRenderer`
+- `ZoomAction`
+- `ZoomLevelAction`
+- `ZoomStatusBarPanel`
 
 ## Rules
 

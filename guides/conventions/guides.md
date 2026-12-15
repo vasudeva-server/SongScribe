@@ -34,8 +34,13 @@ Rules for adding or changing a file in `guides/`. The reader of these files is C
 ## `subsystems/`
 
 - Write only three parts: one sentence that names the type to read first, a `## Membership` list of
-  type names with no descriptions, and a `## Rules` list of rules that no single type can enforce.
-- List interfaces and abstract types, and leave out a concrete subtype of a listed type.
+  type and package names with no descriptions, and a `## Rules` list of rules that no single type
+  can enforce.
+- Leave out `## Rules` when there is no such rule.
+- List a type only when it would have no purpose without the subsystem.
+- When that is true of every type in a package, list the package in place of its types.
+- List interfaces and abstract types, and leave out a concrete subtype of a listed type unless it is
+  the type to read first.
 - Delete a rule that a reader who read every Javadoc in the subsystem cannot break.
 - Change the file only when a type joins or leaves the subsystem, the entry point changes, or a
   cross-type rule changes, never for a change to behavior, structure or a role.

@@ -9,13 +9,17 @@ Read `Tempo` first.
 - `QuarterNotesPerMinute`
 - `TempoMarking`
 - `BeatChange`
+- `BeatUnit`
 - `TempoMap`
 - `MetronomeMarks`
+- `SpeedOutOfRangeException`
 - `StartingMark`
 - `StartingMarkPrompt`
 - `MetronomeAttachment`
+- `MetronomeContent`
 - `MetronomePrint`
 - `TempoIO`
+- `BeatUnitMapping`
 - `PlaybackTempo`
 - `TempoChangeAction`
 - `BeatChangeAction`
@@ -24,6 +28,7 @@ Read `Tempo` first.
 - `TempoDialog`
 - `BeatChangeDialog`
 - `TempoSection`
+- `DurationListCellRenderer`
 - `SongTempoMarkRenderer`
 - `MetronomeRenderer`
 

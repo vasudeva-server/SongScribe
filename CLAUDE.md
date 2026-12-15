@@ -44,14 +44,16 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Pixels, staff-spaces, or conversion between them**: [Spatial Units](guides/conventions/spatial-units.md) and [Spatial Unit concepts](guides/concepts/spatial-units.md).
 - **Zoom** — `ViewScale`, `ScoreView`'s zoom-apply path, `ZoomController`, the `Ss`/`DocPx`/`ViewPx` unit types, or the paint-transform scale factor: [Zoom](guides/subsystems/zoom.md).
 - **MBassador message bus** — posting, subscribing, `@Handler` methods, or reading code that uses them: [Messages](guides/conventions/messages.md).
-- **Undo — `Mutation` records**, modification brackets, or `SongDidChangeNotification`: [Undo](guides/subsystems/undo.md).
-- **The change report and the modification rules** — anything the song changes on its own during an edit or a load (a span or tie removed, a tuplet repaired), `ChangeReport`, `ReportedChange`, `ModificationRule`, `Span.removeReported`, or the Messages panel: [The Change Report](guides/subsystems/change-report.md).
+- **Undo — `Mutation` records**, modification brackets, `ModificationRule`, or `SongDidChangeNotification`: [Undo](guides/subsystems/undo.md).
+- **The change report** — anything the song changes on its own during an edit or a load (a span or tie removed, a tuplet repaired), `ChangeReport`, `ReportedChange`, `Span.removeReported`, or the Messages panel: [The Change Report](guides/subsystems/change-report.md).
 - **Lint** — a lint rule, the linter, a rule's flags (what a finding blocks), or how the score and the Messages panel show a finding: [Lint](guides/subsystems/lint.md).
 - **Key changes** — line keys and inheritance, mid-line key changes, cautionary rendering, or the cancellation policy: [Key Changes](guides/subsystems/key-changes.md) and [Key Change concepts](guides/concepts/key-changes.md).
 - **Spans** — beams, hairpins, endings, trills, tuplets, `LineSpans`, `Span.outcomeFor`, a `spanning` factory, or a `ModificationRule`: [Span Invalidation](guides/subsystems/span-invalidation.md).
 - **Hairpins** — `Hairpin`, `PendingHairpin`, `HairpinAction`, or where a hairpin or a dynamic may go: [Hairpin Editing](guides/subsystems/hairpin-editing.md).
 - **Cut, copy and paste** — `ClipboardManager`, `Fragment`, `FragmentPaste`, `PasteModeManager`, or `InsertionPointMode`: [Clipboard](guides/subsystems/clipboard.md).
-- **Line layout** — `LayoutEngine`, spacing, springs, vertical stacking, `StaffExtents`, or what the renderer may measure: [Line Layout](guides/subsystems/line-layout.md) and [Line Layout concepts](guides/concepts/line-layout.md).
+- **Line layout** — `LayoutEngine`, `LayoutResult`, the geometry of a note or a bracket, or what the renderer may measure: [Line Layout](guides/subsystems/line-layout.md).
+- **Horizontal spacing** — columns, springs, `HorizontalSpacingCalculator`, or whether an edit fits on a line: [Horizontal Spacing](guides/subsystems/horizontal-spacing.md) and [Horizontal Spacing concepts](guides/concepts/horizontal-spacing.md).
+- **Vertical stacking** — `StaffExtents`, the stackers, or where a mark goes above or below the staff: [Vertical Stacking](guides/subsystems/vertical-stacking.md) and [Vertical Stacking concepts](guides/concepts/vertical-stacking.md).
 - **Ties** — `Tie`, `BezierBow`, `TieLoadPass`, `TieRule`, where a tie is drawn, or when a tie is kept or removed: [Ties](guides/subsystems/ties.md).
 - **The score view** — `ScoreView`, its panels, `ScoreComponent`, `LineComponent`, overlays, or a mouse listener on a score component: [The Score View](guides/subsystems/score-view.md).
 - **Selection** — `SelectionCoordinator`, `Selection`, drag selection, `SweepRange`, or hit regions: [Selection](guides/subsystems/selection.md) and [Selection concepts](guides/concepts/selection.md).
