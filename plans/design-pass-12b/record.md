@@ -16,6 +16,7 @@ Production:
 - `src/main/java/songscribe/dom/PersonYears.java`
 - `src/main/java/songscribe/dom/MonthNames.java`
 - `src/main/java/songscribe/dom/LyricsSource.java`
+- `src/main/java/songscribe/dom/FileDate.java`
 
 Tests:
 
@@ -23,6 +24,7 @@ Tests:
 - `src/test/java/songscribe/dom/PartialDateTest.java`
 - `src/test/java/songscribe/dom/PersonYearsTest.java`
 - `src/test/java/songscribe/dom/SongMetadataTest.java`
+- `src/test/java/songscribe/dom/FileDateTest.java`
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|

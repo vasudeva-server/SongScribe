@@ -23,13 +23,13 @@ procedure; what it keeps in `plans/design-pass-<pass>/` — a record and one
 findings document per reviewed step, `<pass>` being the row number — owns the
 detail of one system.
 
-**A row number is the only way to start a pass.** `/design-pass 1` takes row 1,
+**A row number is the only way to start a pass.** `/design-pass 13` takes row 13,
 resolving its *Where* column into the target. Work that is not on this table gets
 a row before it gets a pass, which is what keeps the ordering above true rather
 than aspirational.
 
 **Every package under `src/main/java/songscribe` is named by some row's *Where*
-column.** A package no row names is a gap in the register, not a package exempt
+column or by the *Reviewed* list.** A package that neither names is a gap in the register, not a package exempt
 from review; adding a package to the tree means adding a row or extending one in
 the same change. `export` and `converter` carry no row because they no longer
 exist — a rewritten export or converter subsystem gets a row when it lands.
@@ -38,14 +38,20 @@ exist — a rewritten export or converter subsystem gets a row when it lands.
 
 **A pass's record is deleted when the pass completes.** It exists to survive a
 context clear while the work is open, and nothing else. Once the pass is done,
-git holds what it said, `docs/` holds the design it produced, and a record left
-behind is a second account of the system that drifts from the first.
+git holds what it said, the Javadoc and `guides/` hold the design it produced,
+and a record left behind is a second account of the system that drifts from the
+first.
 
 Two things must leave the record before it goes: anything a **later** pass owns,
-which moves to *Carry-forward findings* below, and anything about the system's
-**shape**, which belongs in `docs/` and is written there inside the pass that
-learned it. A finding that is neither — resolved, or this pass's own — leaves
-with the file.
+which moves to *Carry-forward findings* below, and any change to the system's
+membership, entry point or cross-type rules, which goes to its file in
+`guides/subsystems/` inside the pass that learned it. A finding that is neither —
+resolved, or this pass's own — leaves with the file.
+
+## What a Notes cell holds
+
+**A *Notes* cell holds only what the row's pass acts on**: the reason for the
+row's place in the order, its scope, or where its pass resumes.
 
 ## The order, and why
 
@@ -93,7 +99,7 @@ about ten systems; a single pass over it would be too large to hold, and its
 findings would be too tangled to attribute.
 
 The tell that a row is really several: its types have separate invariants,
-separate documents in `docs/`, and separate reasons to change. `Song`, `Line`,
+separate files in `guides/`, and separate reasons to change. `Song`, `Line`,
 spans and ties share a package and share nothing else.
 
 **Systems are named from a read, not from file names.** The rows below are
@@ -125,30 +131,17 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 0  | **Keys** | `dom`: `Key`, `KeyChangeElement`, `KeyChangeSite`, `KeySignatureExtent`, `KeyChangeStranding`; plus `layout`, `io`, `io/musicxml`, `midi`, `ui` | ✅ | On `develop`. Settled key state wherever it lived, including in `Song` and `Line`. The design it arrived at is `guides/subsystems/key-changes.md`. |
-| 1  | Units and scale | `dom`: `Ss`, `DocPx`, `ViewPx`, `DocumentScale`, `PixelDistance`; plus `font`, `util` | ✅ | On `develop`. The document scale is a compile-time constant, so staff spaces and document pixels cannot diverge. The size-rounds-up / position-rounds-nearest rule is carried by the sealed `PixelDistance` over `DocPx` and `ViewPx`, with `Ss` outside it by construction. Text measurement is collected into `font.TextMeasurement`, the one place toolkit pixels cross into staff spaces and the one measuring instrument; `MyFontUtils` dissolved into four `font` classes and was deleted. The design it arrived at is `guides/conventions/spatial-units.md` and `guides/subsystems/zoom.md`. |
-| 2  | **Glyph registry** | `smufl` | ✅ | Every lookup is total. A font that cannot answer fails the application, so no caller holds a glyph whose measurements are unknown. Stem anchors are asked for by `StemmedNotehead` rather than by glyph, which is what makes the one genuinely partial measurement total. The registry now holds only glyphs the application draws. Outside `smufl`, an element type declares its own appearance, so which glyph an element is drawn with cannot be asked of a type that has no answer, and the barline and repeat stroke sequence is stated once instead of in six places. The design it arrived at is `smufl/package-info.java`. |
-| 3  | Staff geometry | `engraving` | ✅ | Every stroke width is base × named multiplier, with no bare literal standing in for one. `EngravingConstants` collects the LilyPond base thickness and everything derived from it that has no single owner; `StemMetrics`, `BeamMetrics`, `LedgerLine`, `StaffPosition` and `BarStroke` are new types that each own one measurement, replacing `LineThickness` and `SMuFLConstants`, both dissolved. `StaffPosition` carries its own `MIN`/`MAX` range and clamps into it, so the two callers that used to check a raw `int` cannot skip the check. The accidental-advance rule — ink width plus natural kerning — moved off `StaffHeaderMetrics` onto `Key.DrawnAccidental` in `dom`, which is total over its own value and its neighbour's rather than partial in its contract. The ledger-line threshold, stated twice before, is now `LedgerLine.forEachOffsetSs`, read by both its callers. The design it arrived at is `engraving/package-info.java`. |
-| 4  | Durations and element types | `dom`: `BeatUnit`, `NoteValue`, `ElementType`, `ElementLocation`, `ElementAppearance`, `NoteheadAppearance`, `GlyphAppearance`, `BarAppearance`, `KeySignatureAppearance`, `Size` | ✅ | The vocabulary every element is built from. `Duration` is now `BeatUnit`, an enum over `(NoteValue, dotted)`; `ElementType` carries a `Kind` and an `ElementAppearance` — sealed over `NoteheadAppearance`, `GlyphAppearance`, `BarAppearance` and `KeySignatureAppearance` — supplied through the constructor, so the appearance mapping is total and the bounds computation is one exhaustive switch with no lookup that can miss. Every appearance arm has its own element leaf (`NoteElement`, `GlyphElement`, `BarElement`, `KeyChangeElement`), sealed under `StaffElement`/`StructuralElement`; the notehead and volta accessors that used to live on `ElementType` moved to the appearance types that actually carry them. `ElementLocation` stays a plain address record — its guard and its transposable `matches` method are both gone, since nothing produces the out-of-range value they existed to catch. Seven runtime guards, six `@Nullable`s and two sentinel values retired; four types introduced (`Kind`, `NoteValue`, `ElementBounds`, `PreviewHover`), each replacing a set of parallel fields or a partial lookup with a total one. |
-| 5  | Elements | `dom`: `StaffElement`, `LineElement`, `StructuralElement`, `NoteElement`, `Articulation`, `ArticulationType`, `IntrinsicHeight`, `ArticulationInk`, `BreathMarkElement`, `RestElement`, `DiatonicPitch`, `PitchClass`, `Direction`, `Stem`, `Slide`, `Dots`, `Dottable`, `DottableGlyphAppearance`, `PlainGlyphAppearance` | ✅ | Everything except key state, which pass 0 settled. |
-| 6  | Line | `dom`: `Line`, `ElementChange`, `ProjectedElements`, `StaffElementRun`, `BreathMarkLoadPass` | ✅ | Everything except key state, which pass 0 settled. |
-| 6b | Accidentals | `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`, `ChainedAccidental`, `ChainEdit`, `Cursor`, `ProjectedEdit` | ✅ | The chain walk: which accidental each note sounds and draws, decided again after every edit. It reads lines and the mutations an edit records, and `Song` runs it, so it comes after row 6 and before row 12e. `ChainedAccidental` is the walk's decision and one of the three `AccidentalState`s; its package-private constructor, and `NoteElement`'s package-private `stamp`, make every decision on a note the walk's own. A note otherwise takes an intent (`choose`, `adopt`, `pitchAs`) or puts back its own earlier state (`NoteElement.SavedAccidental`). `ChainEdit` is a final class whose range is a `Cursor` and a length, and whose reach is a `Reach` enum, so a transposed line and element index does not compile. A key change inside an edited range rekeys the walk instead of stopping it. `Line.keyAt` is deleted, and `Line.keyBefore` is the one key query. The design it arrived at is `guides/subsystems/accidentals.md`. |
-| 7  | Spans | `dom`: `Span`, `SpanOutcome`, `LineSpans`, `Spanning`, `Displacement`, `Beam`, `Hairpin`, `Ending`, `Trill`, `Tuplet`, `TupletNormalTime`, `TupletValidator`, `SpanLoadPass`, `TupletLoadPass`, `PendingSpan`, `PendingHairpin`, `PendingEnding`, `PendingTuplet`, `LineContent`, `BeamLevel`, `TupletGrade`, `NotatableValue`, `ChangeReport`, `ReportedChange`, `ModificationRule`, `ModificationRules`, `EndingSectionRule` | ✅ | One framework with many members; anchored to elements, owned by `Line`. Each kind carries `displacement()` as its merge policy and `SpanAddition`/`SpanRemoval` as mutation records. The design it arrived at is in `guides/subsystems/span-invalidation.md`, `guides/subsystems/hairpin-editing.md`, `guides/subsystems/ties.md` and `guides/subsystems/change-report.md`. |
-| 8  | Ties | `dom`: `Tie`, `TieLoadPass`, `TieRule`, `TieReach` | ✅ | `Tie.judge` is the one judgment of whether a tie holds, and `TieLoadPass` on a load and `TieRule` after an edit both ask it. A deletion primitive unties a tie into what it removes, and reports nothing. `TieRule` reports each other tie that it removes, and removes a beam that holds both notes of a tie that stays. The design is in the Javadoc of `Tie`, `TieRule`, `TieLoadPass` and `Line`. |
-| 9  | Lyrics | `dom`: `Lyric`, `LyricChain`, `LyricPosition`, `LyricRun`, `DetachedRun`, `LyricAt`, `LyricEdit`, `LyricWrite`, `AtRepeat`, `GracePairLyrics`, `GraceGlissandoLoadPass`, `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`; plus `io`: `StoredLyric` | ✅ | Words and melismas run the length of the song: `LyricPosition` steps across a line break through `Line.nextRun` and `previousRun`, and stops at a repeat, so every walk, repair and editor key crosses a line edge with no edge case of its own. `Lyric` is sealed over `Syllable` and `Carrier`; a syllable's place in its word and its melisma is one `SyllableEnd`, its text is a non-blank `SyllableText`, and `Syllabic` is derived, never stored. `LyricChain` is the one chain over one script, and `LyricChain.commit` is the one route for a single-lyric edit. `DetachedLyricRun` is `DetachedRun`, and `EditableRun` dissolved into `Line`. The design it arrived at is `guides/subsystems/lyrics.md`. |
-| 10 | Attachments | `dom`: `Attachment`, `AttachmentKind`, `KeyedMarks`, `Annotation`, `AnnotationAttachment`, `BeatChangeAttachment`, `DynamicAttachment`, `FermataAttachment`, `MetronomeAttachment`, `TempoChangeAttachment` | ✅ | An element holds at most one attachment of each kind. `StaffElement` is the one route, over a package-private `KeyedMarks` keyed by `AttachmentKind`, which a note's articulations share. A put keeps the hand-placed offsets of the attachment it replaces. `AttachmentKind` carries the `ElementField` that an edit of its kind writes. An attachment holds no link to its element: a selection names the element and the kind, so it stays on an attachment that a put replaced. Annotation placement and alignment are `dom` types (`Direction`, `Annotation.Alignment`), so no file in `dom` imports proxymusic, and an annotation below the staff is drawn below the lyrics. The glyph measurements that only `layout` reads are in `layout`. `AttachmentRemoval` dissolved. The design is in the Javadoc of `AttachmentKind`, `StaffElement`, `KeyedMarks` and `HitTarget.Attachment`. |
-| 11 | Tempo and beat | `dom`: `Tempo`, `BeatsPerMinute`, `QuarterNotesPerMinute`, `TempoMarking`, `BeatChange`, `TempoMap`, `MetronomeMarks`, `StartingMark`; plus `io`: `MetronomePrint` | ✅ | `TempoMap` is the one answer to which beat and which speed are in force at an element. It is built in one walk over the song, and playback, the tuplet rules and the MusicXML writer all ask it by `ElementLocation`. A beat change scales the speed. `QuarterNotesPerMinute` holds a speed as an exact fraction and states the range that a song keeps. An element holds one metronome mark, a tempo change or a beat change, because both are the one `AttachmentKind.METRONOME`. A tuplet takes a mark on its first note only (`Tuplet.forbidsMetronomeMarkAt`). An edit that takes a speed out of range is refused and reversed whole, and `Song.edit` answers `EditOutcome`. `MetronomeMarks.settle` runs at the close of an edit and of a load: it removes and reports a mark on the first element and each redundant mark. `StartingMark` finds a mark that an edit would leave first, and `StartingMarkPrompt` asks the user before the edit. `ElementType.canHold` states which attachments a type holds. `SongTempoMark` and `TempoResolver` dissolved. The design it arrived at is `guides/subsystems/song-tempo.md`. |
-| 12a | Change report entries | `dom`: `ChangeHeading`, `RecordedChange`, `ChangeLines`, `LineRange` | 🔄 | The entries that a rule, an edit or a load reports. Rows `12b` to `12e` build them, so it is first. Split from row 12, which ran steps 1 and 2 as one pass. Those steps are complete, and `plans/design-pass-12/findings-1-2.md` holds their **Decision:** lines for rows `12a` to `12e`. The pass resumes at step 3, in `plans/design-pass-12a/`. |
-| 12b | Credits and dates | `dom`: `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `PartialDate`, `PersonYears`, `MonthNames`, `LyricsSource` | ⏳ | What the song says about itself: number, title, credits and dates. Split from row 12, which ran steps 1 and 2 as one pass. Those steps are complete, and `plans/design-pass-12/findings-1-2.md` holds their **Decision:** lines for rows `12a` to `12e`. The pass resumes at step 3, in `plans/design-pass-12b/`. |
-| 12c | Edit and load recording | `dom`: `ModificationSession`, `EditSession`, `LoadSession`, `NestingCounter`, `EditOutcome`, `EditAnswer`, `DeliveredEdit`, `MutationReplayer`, `ProvisionalInsertion` | ⏳ | The bracket of an edit, what it records, and its replay. Split from row 12, which ran steps 1 and 2 as one pass. Those steps are complete, and `plans/design-pass-12/findings-1-2.md` holds their **Decision:** lines for rows `12a` to `12e`. The pass resumes at step 3, in `plans/design-pass-12c/`. |
-| 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections` | ⏳ | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. Pass 6 moved the terminal-write policy onto `TerminalMaintainer` as three checks `Song` exposes. Split from row 12, which ran steps 1 and 2 as one pass. Those steps are complete, and `plans/design-pass-12/findings-1-2.md` holds their **Decision:** lines for rows `12a` to `12e`. The pass resumes at step 3, in `plans/design-pass-12d/`. |
-| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which pass 0 settled. It consumes rows `12a` to `12d`, so it is last, and it holds each item that spans two of them. Split from row 12, which ran steps 1 and 2 as one pass. Those steps are complete, and `plans/design-pass-12/findings-1-2.md` holds their **Decision:** lines for rows `12a` to `12e`. The pass resumes at step 3, in `plans/design-pass-12e/`. |
-| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of rows 6 to 9, so it follows row 12e, and the readers of row 16 consume it. |
+| 12a | Change report entries | `dom`: `ChangeHeading`, `RecordedChange`, `ChangeLines`, `LineRange` | 🔄 | The entries that a rule, an edit or a load reports. Rows `12b` to `12e` build them, so it is first. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12a/`. |
+| 12b | Credits and dates | `dom`: `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `PartialDate`, `PersonYears`, `MonthNames`, `LyricsSource`, `FileDate` | ⏳ | What the song says about itself: number, title, credits and dates. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12b/`. |
+| 12c | Edit and load recording | `dom`: `ModificationSession`, `EditSession`, `LoadSession`, `NestingCounter`, `EditOutcome`, `EditAnswer`, `DeliveredEdit`, `MutationReplayer`, `ProvisionalInsertion` | ⏳ | The bracket of an edit, what it records, and its replay. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12c/`. |
+| 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | ⏳ | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12d/`. |
+| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes rows `12a` to `12d`, so it is last, and it holds each item that spans two of them. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
+| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
-| 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* — `plans/message-subscription-delegate.md` settles part of what a read of `message` would otherwise have to discover, so this pass inherits rather than derives: one bus with no scope stack; a publication-error policy the application entry point installs, defaulting to log-only; `MessageSubscription` as the only route to a registration, with `MessageCenter.subscribe`/`unsubscribe` package-private behind it; and a registration whose end is its owner's `dispose()`. That plan is remediation, not a pass, and it leaves `message/notification`, `message/command` and the 28-plus-28 message types they carry untouched. |
-| 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | Two halves: `undo` holds the undo steps and their names, and replays a step through `dom.MutationReplayer`, and `lifecycle` builds `Shutdown` and `Disposable`. `guides/conventions/lifecycle.md`. How those two are built is this pass's; what the application does about a fatal error is row 30's, so this pass is not the one expected to answer it. `plans/message-subscription-delegate.md` makes the thing every `Disposable` implementor acquires a `MessageSubscription` field and rewrites the class Javadoc sentence that says so, so this pass reads a `Disposable` whose content is already settled and does not re-derive it. |
+| 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
+| 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `dom`: `CollisionRegion`; plus `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
@@ -157,15 +150,53 @@ table, never up the numbers.
 | 21 | Clipboard | `ui/clipboard` | ⏳ | |
 | 22 | Edit modes | `ui/edit` | ⏳ | |
 | 29 | Bindings | `binding`, `ui/binding` | ⏳ | Consumers today: `ui/dialog` (13 files), `ui/component` (2: `ScoreView`, which already owns a `Bindings`, and `ZoomStatusBarPanel`), `prefs` (1). `plans/bindings-outside-dialogs.md` makes `Song` a binding owner too, so if that plan's Phase 1 lands first, `dom` becomes a consumer and this row moves above row 12e. |
-| 23 | Dialogs | `ui/dialog`, `ui/dialog/fontchooser` | ⏳ | *(undecomposed)* — takes the package as the finished `ui-dialog-interface` track left it. That track deleted `ui/dialog/backend`, so this pass never sees it. `ui/dialog/fontchooser` has three subpackages: `listeners`, `model`, `panes`. |
+| 23 | Dialogs | `ui/dialog`, `ui/dialog/fontchooser` | ⏳ | *(undecomposed)* — `ui/dialog/fontchooser` has three subpackages: `listeners`, `model`, `panes`. |
 | 24 | Actions | `ui/action` | ⏳ | *(undecomposed)* — 60 files. |
 | 25 | Score components | `ui/component`, `ui/component/score`, `ui/component/toolbar` | ⏳ | *(undecomposed)* |
 | 26 | UI shell | `ui`, `ui/menu`, `ui/platform/mac`, `ui/playback` | ⏳ | *(undecomposed)* — `ui/platform` itself holds no files; everything is in `ui/platform/mac`, which holds six. |
 | 27 | MIDI | `midi` | ⏳ | |
-| 28  | Leaf utilities | `songscribe`: `FileExtensions`, and the generated `Strings` and `Version`; plus `util`, `error`, `shape`, `prefs` | ⏳ | Swept as encountered; a pass of their own only if one earns it. `strings.properties` is this row's too. |
-| 30 | Application entry point | `songscribe`: `SongScribe` | ⏳ | It starts every system above it and nothing consumes it, so it is reviewed after all of them. It reads a `lifecycle` that row 15 has settled. Two questions are this row's: how a fatal error is reported by an entry point that may have no display, and whether `SongScribe.logBanner` stays `public` for the test bases alone. |
+| 28  | Leaf utilities | `songscribe`: `FileExtensions`, and the generated `Strings` and `Version`; `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font`; plus `util`, `error`, `shape`, `prefs` | ⏳ | Swept as encountered; a pass of their own only if one earns it. `strings.properties` is this row's too. |
+| 30 | Application entry point | `songscribe`: `SongScribe` | ⏳ | It starts every system above it and nothing consumes it, so it is reviewed after all of them. |
 
-Legend: ⏳ not started · 🔄 in progress · ✅ complete · ⛔ blocked
+Legend: ⏳ not started · 🔄 in progress · ⛔ blocked
+
+**Next free number: 34.** A number is never used twice, and a row whose pass
+completed is deleted.
+
+## Reviewed
+
+What completed passes covered, and each type that a pass created, which counts as
+reviewed. A type that is neither here nor in a row's *Where* column is not
+reviewed.
+
+- Whole packages: `engraving`, `smufl`
+- `font`: `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
+  `MusescoreIconFont`, `TextMeasurement`
+- `io`: `MetronomePrint`, `StoredLyric`
+- `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
+  `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
+  `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `BarAppearance`,
+  `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
+  `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
+  `ChainedAccidental`, `ChangeReason`, `ChangeReport`, `Cursor`, `DetachedRun`, `DiatonicPitch`,
+  `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
+  `DottableGlyphAppearance`, `DynamicAttachment`, `ElementAppearance`, `ElementBounds`,
+  `ElementChange`, `ElementLocation`, `ElementType`, `Ending`, `EndingSectionRule`,
+  `FermataAttachment`, `GlyphAppearance`, `GraceGlissandoLoadPass`, `GracePairLyrics`,
+  `Hairpin`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
+  `KeyChangeStranding`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
+  `Line`, `LineContent`, `LineElement`, `LineSpans`, `Lyric`, `LyricAt`, `LyricChain`,
+  `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `MarkDamage`, `MetronomeAttachment`,
+  `MetronomeMarks`, `ModificationRule`, `ModificationRules`, `NotatableValue`,
+  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `PendingEnding`, `PendingHairpin`,
+  `PendingSpan`, `PendingTuplet`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
+  `ProjectedEdit`, `ProjectedElements`, `QuarterNotesPerMinute`, `ReportedChange`,
+  `RestElement`, `Size`, `Slide`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
+  `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StructuralElement`,
+  `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
+  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `Tie`, `TieLoadPass`, `TieReach`,
+  `TieRule`, `Trill`, `Tuplet`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
+  `TupletValidator`, `ViewPx`
 
 ## Carry-forward findings
 
@@ -244,11 +275,8 @@ the reason for it is still in hand.
   They are test-only production surface rather than removable code, and the
   boundary this pass installs is what the test bases should be using instead.
 
-  The message bus is not an instance of this finding.
-  `plans/message-subscription-delegate.md` makes the publication-error policy
-  log-only by default and has `SongScribe.main` install the dialog policy, and it
-  deletes `MessageBusScope`, `MessageCenter.pushBus`, `popBus` and `SCOPE_STACK`
-  outright, so none of them is a member this row inherits.
+  The message bus takes the same answer: `MessageCenter.exitOnPublicationError`,
+  the application's policy for a handler that throws, calls `RuntimeError.exit`.
 - **→ Pass 16.** `MusicXmlCrossLineSpanTest` was added by pass 6 and is
   untriaged: its subject is the MusicXML reader, which is row 16's.
 - **→ Pass 16.** `Line.addTie` (`dom/Line.java`) returns without a change when its anchor is
@@ -300,9 +328,7 @@ the reason for it is still in hand.
   `VerticalStackingCalculator.calculate` reads, once, after the note-attached and structural
   stackers and before `SystemStacker`.
   The note-attached stacker owns the value, so it reports it itself and
-  `StackingContext` holds only the read-only inputs: columns, line and builder.
-  `plans/design-findings-fixes.md` deletes `lowestNoteBotSs`, which nothing read.
-- **→ Pass 24.** `Actions` holds about 70 `public static` non-final fields that
+  `StackingContext` holds only the read-only inputs: columns, line and builder.- **→ Pass 24.** `Actions` holds about 70 `public static` non-final fields that
   `Actions.initialize(MainFrame)` fills, under four suppressions: `NullAway.Init`,
   `StaticVariableMayNotBeInitialized`, `StaticNonFinalField` and
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
