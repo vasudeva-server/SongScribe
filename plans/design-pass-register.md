@@ -360,7 +360,7 @@ the reason for it is still in hand.
   `LyricEditorAcrossLineBreakTest`.
 - **→ Pass 23.** These e2e tests were promoted from manual dialog checks and are untriaged:
   `AttachmentDialogDriver` (the driver), `AttachmentDialogCommitTest`,
-  `AnnotationOffsetSurvivesUndoTest`, `UnchangedCommitKeepsTupletsTest`, `KeyChangeDriver`
+  `AnnotationDialogKeepsOffsetTest`, `CancelKeepsTupletsTest`, `KeyChangeDriver`
   (the driver), `KeyChangeDialogTest`, `KeyMoveStrandsKeyChangeTest`, `PreferencesDialogTest`
   and `SongSettingsDialogTest`.
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is

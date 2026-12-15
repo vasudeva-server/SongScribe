@@ -20,6 +20,7 @@
 
 package songscribe.ui.component.score;
 
+import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -56,7 +57,9 @@ import songscribe.ui.playback.PlaybackController;
 
 /**
  * Tracks where the hover preview sits for {@link LineComponent}. Only one preview element can be
- * active across all LineComponents at a time.
+ * active across all LineComponents at a time. After each change of the song, the preview stands
+ * where a mouse move to the pointer's present position would put it, or nowhere if the pointer is
+ * on no line.
  *
  * <p><b>Lifecycle:</b> the main window constructs one instance at startup, which subscribes to
  * the message bus for the life of the process and is never disposed.
@@ -84,8 +87,8 @@ public final class PreviewElementManager {
     private static LineComponent currentMouseLine = null;
 
     /**
-     * Runs after {@code ScoreViewController}'s layout-invalidating handler, so the pending overlay
-     * restore sees an invalidated layout.
+     * Runs after {@code ScoreViewController}'s layout-invalidating handler, so the preview is
+     * placed on the new layout.
      */
     private static final int AFTER_LAYOUT_INVALIDATION_PRIORITY = Message.LOW_PRIORITY - 1;
 
@@ -146,6 +149,10 @@ public final class PreviewElementManager {
     @Handler
     public void applicationDidEnterBackground(ApplicationDidEnterBackgroundNotification message) {
         hidePreviewElement(true);
+
+        // ActivationGate swallows the press that brings the application back, so the first press
+        // that the score gets can have a click count above 1.
+        EntryGesture.begin();
     }
 
     /**
@@ -159,7 +166,20 @@ public final class PreviewElementManager {
 
     @Handler(priority = AFTER_LAYOUT_INVALIDATION_PRIORITY)
     public void songDidChange(SongDidChangeNotification message) {
-        PreviewOverlayRegistry.applyPendingRestore();
+        reanchorPreviewElement();
+    }
+
+    /**
+     * Call after a change of a line that posts no {@link SongDidChangeNotification}. The layout of
+     * the line must already be invalidated.
+     */
+    public static void reanchorPreviewElement() {
+        // The staff's place in a line comes from the new layout at once, but the line's own bounds
+        // are the old ones until Swing validates it. A pointer converted with both gets a wrong
+        // staff position.
+        MainFrame.getInstance().getScoreView().getScrollPane().validate();
+        retargetMouseLineAndRestorePreviewElement();
+        PreviewOverlayRegistry.previewDidChange();
     }
 
     /**
@@ -183,35 +203,47 @@ public final class PreviewElementManager {
 
     /**
      * Null if the mouse is over no line. The {@link ScoreView} comes from {@link MainFrame}, not
-     * {@link #currentMouseLine}, which is the state this method recovers from. Tests each line's
-     * own bounds because {@link SwingUtilities#getDeepestComponentAt} would return an overlay,
-     * a sibling of every {@code LineComponent}, instead of the line beneath it.
+     * {@link #currentMouseLine}, which is the state this method recovers from.
      */
     private static @Nullable LineComponent retargetMouseLine() {
         var scoreView = MainFrame.getInstance().getScoreView();
+        var lineCount = scoreView.getSong().lineCount();
+
+        for (var lineIndex = 0; lineIndex < lineCount; lineIndex++) {
+            var lineComponent = scoreView.getLineComponent(lineIndex);
+
+            if (lineComponent != null && mousePositionOn(lineComponent) != null) {
+                return lineComponent;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Null if the mouse is on no part of the line. Tests the line's own bounds, because an overlay
+     * is a sibling of every {@code LineComponent} and stands in front of it:
+     * {@link LineComponent#getMousePosition()} answers null under one, and
+     * {@link SwingUtilities#getDeepestComponentAt} answers the overlay. The lyric editor is the
+     * exception, because it takes the mouse events of the line beneath it.
+     */
+    private static @Nullable Point mousePositionOn(LineComponent lc) {
+        var scoreView = lc.getScoreView();
         var mousePos = scoreView.getMousePosition();
 
         if (mousePos == null) {
             return null;
         }
 
-        var lineCount = scoreView.getSong().lineCount();
+        var lyricEditor = scoreView.getActiveLyricEditor();
 
-        for (var lineIndex = 0; lineIndex < lineCount; lineIndex++) {
-            var lineComponent = scoreView.getLineComponent(lineIndex);
-
-            if (lineComponent == null) {
-                continue;
-            }
-
-            var localPoint = SwingUtilities.convertPoint(scoreView, mousePos, lineComponent);
-
-            if (lineComponent.contains(localPoint)) {
-                return lineComponent;
-            }
+        if (lyricEditor != null && lyricEditor.getBounds().contains(mousePos)) {
+            return null;
         }
 
-        return null;
+        var localPoint = SwingUtilities.convertPoint(scoreView, mousePos, lc);
+
+        return lc.contains(localPoint) ? localPoint : null;
     }
 
     @Handler
@@ -547,6 +579,10 @@ public final class PreviewElementManager {
     }
 
     public static void handleClick(LineComponent lc) {
+        if (isPreviewClickTarget(lc)) {
+            EntryGesture.take();
+        }
+
         PreviewElementInserter.handleClick(lc);
     }
 
@@ -554,7 +590,13 @@ public final class PreviewElementManager {
      * @return {@code null} when the insertion may not go ahead
      */
     public static @Nullable AcceptedInsertion acceptForGraceMode(LineComponent lc) {
-        return PreviewElementInserter.acceptForGraceMode(lc);
+        var accepted = PreviewElementInserter.acceptForGraceMode(lc);
+
+        if (accepted != null) {
+            EntryGesture.take();
+        }
+
+        return accepted;
     }
 
     static void mouseEnteredLine(LineComponent lc) {
@@ -644,9 +686,23 @@ public final class PreviewElementManager {
             return;
         }
 
-        var mousePos = lc.getMousePosition();
+        // A pending placement shows its own marker in place of the preview.
+        if (EditModeManager.getInsertionPointMode().isInProgress()) {
+            return;
+        }
+
+        var mousePos = mousePositionOn(lc);
 
         if (mousePos == null) {
+            if (hasPreviewElement(lc)) {
+                clearPreviewElement();
+            }
+
+            return;
+        }
+
+        if (lc.refusesPreviewAt(mousePos)) {
+            clearPreviewElement();
             return;
         }
 
@@ -667,6 +723,12 @@ public final class PreviewElementManager {
             mousePos.x, mousePos.y, 0, false
         );
         trackMouse(lc, syntheticEvent);
+
+        // trackMouse clears only a preview that is shown, and the hover is already dropped above,
+        // so at a refused place the visibility and the status bar would keep the old preview.
+        if (hover == null) {
+            clearPreviewElement();
+        }
     }
 
     static void applyStaffPosition(StaffElement element, StaffPosition staffPosition) {

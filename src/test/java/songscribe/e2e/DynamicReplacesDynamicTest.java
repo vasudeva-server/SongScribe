@@ -21,43 +21,37 @@
 package songscribe.e2e;
 
 import java.util.List;
-import java.util.Objects;
 
-import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.dom.DynamicAttachment;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.AttachmentDialogDriver.DECORATED_NOTES;
 
 /**
  * A dynamic applied to a selected note that holds another dynamic replaces it: the note holds one
  * dynamic afterwards, the one applied. That a put keeps the replaced dynamic's offsets is
- * unit-tested in {@code StaffElementAttachmentsTest}.
+ * unit-tested in {@code KeyedMarksTest}.
  */
 class DynamicReplacesDynamicTest extends E2ETest {
 
-    /** The note of {@value AttachmentDialogDriver#DECORATED_NOTES} that holds the dynamic mf. */
-    private static final int DYNAMIC_NOTE = 3;
-
     @Test
     void testADynamicAppliedToANoteThatHoldsAnotherReplacesIt() {
-        score.loadFixture(DECORATED_NOTES);
-        score.selectNote(ScoreDriver.FIRST_LINE, DYNAMIC_NOTE);
+        score.loadFixture(SongFixture.DECORATED_NOTES);
+        score.selectNote(SongFixture.DECORATED_NOTES.at(Place.DYNAMIC_NOTE));
 
-        app.clickAction(Actions.DYNAMIC_P_ACTION);
+        app.clickMenuItem(Actions.DYNAMIC_P_ACTION);
 
         assertThat(dynamicTypes()).as("the note holds only the dynamic applied")
             .containsExactly(Actions.DYNAMIC_P_ACTION.getDynamicType());
     }
 
     private List<DynamicAttachment.DynamicType> dynamicTypes() {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> score.song().getLine(ScoreDriver.FIRST_LINE).getElement(DYNAMIC_NOTE).getAttachments().stream()
+        return AppDriver.readOnEventThread(() -> score.song().elementAt(SongFixture.DECORATED_NOTES.at(Place.DYNAMIC_NOTE)).getAttachments().stream()
                 .filter(DynamicAttachment.class::isInstance)
                 .map(attachment -> ((DynamicAttachment) attachment).getType())
-                .toList()));
+                .toList());
     }
 }

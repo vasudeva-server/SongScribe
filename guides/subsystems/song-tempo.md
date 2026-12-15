@@ -36,8 +36,8 @@ Read `Tempo` first.
 
 - Make the commands that add a tempo change or a beat change on the song's first element
   unavailable, because the song's own tempo applies there.
-- Ask `LineSpans.forbidsMetronomeMarkAt` before a command offers a new tempo change or beat change,
-  because the document model does not refuse one inside a tuplet.
+- Ask `Line.takesTempoChangeAt` before a command offers a tempo change, and `Line.takesBeatChangeAt`
+  before one offers a beat change, because the document model does not refuse one inside a tuplet.
 - Before an edit that can leave a mark on the song's first element, ask the user through
   `StartingMarkPrompt`, because the edit changes the tempo that the song starts with.
 - Add no other first-element guard to the document model, because `MetronomeMarks` removes any

@@ -22,13 +22,12 @@ package songscribe.e2e;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.assertj.swing.edt.GuiActionRunner;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.playback.PlaybackController;
@@ -41,53 +40,34 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class CommandsAfterPlaybackTest extends E2ETest {
 
-    /**
-     * A quarter rest, then seven half notes. No two neighbors are on one pitch, so none can be tied,
-     * and there are enough notes to play for some seconds.
-     */
-    private static final String REST_AND_HALF_NOTES_FIXTURE = "rest-and-half-notes";
-
-    private static final int LINE = ScoreDriver.FIRST_LINE;
-
-    private static final int FIRST_REST = 0;
-
-    /** The first and the last note of the selected run. */
-    private static final int RUN_START = 1;
-    private static final int RUN_END = 3;
-
-    private final PlaybackDriver playback = new PlaybackDriver(app);
-
-    /** Playback returns without playing while MIDI is closed. */
-    @BeforeAll
-    void openMidiForPlayback() throws InterruptedException {
-        playback.openMidi();
-    }
+    private final PlaybackDriver playback = new PlaybackDriver();
 
     @Test
     void testEachCommandHasTheSameStateOnTheRunOfNotesAfterPlaybackAsBefore() {
-        score.loadFixture(REST_AND_HALF_NOTES_FIXTURE);
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
 
         // A run of half notes on different pitches takes no beam and no tie.
-        score.selectNote(LINE, RUN_START);
-        app.shiftClickAt(score.noteScreenPosition(LINE, RUN_END));
+        score.selectNote(SongFixture.REST_AND_HALF_NOTES.at(Place.FIRST_NOTE));
+        app.shiftClickAt(score.elementScreenPoint(SongFixture.REST_AND_HALF_NOTES.at(Place.THIRD_NOTE)));
         var onTheRun = enabledStates();
         assertThat(onTheRun)
             .containsEntry(Actions.FLIP_STEM_DIRECTION_ACTION.getActionCommand(), true)
             .containsEntry(Actions.TOGGLE_BEAM_ACTION.getActionCommand(), false)
             .containsEntry(Actions.TOGGLE_TIE_ACTION.getActionCommand(), false);
         assertThat(Actions.TOGGLE_TUPLET_ACTIONS).as("the run takes some tuplet grades and not others")
-            .anyMatch(AppDriver::isEnabled)
-            .anyMatch(action -> !AppDriver.isEnabled(action));
+            .anyMatch(app::isEnabled)
+            .anyMatch(action -> !app.isEnabled(action));
         playAndStop();
         assertThat(enabledStates()).as("on the run, after playback").isEqualTo(onTheRun);
     }
 
     @Test
     void testEachCommandHasTheSameStateOnTheRestAfterPlaybackAsBefore() {
-        score.loadFixture(REST_AND_HALF_NOTES_FIXTURE);
+        score.loadFixture(SongFixture.REST_AND_HALF_NOTES);
 
         // A rest has no stem, and the song's first element takes no tempo change or beat change.
-        score.selectNote(LINE, FIRST_REST);
+        var rest = SongFixture.REST_AND_HALF_NOTES.at(Place.REST);
+        score.selectNote(rest);
         var onTheRest = enabledStates();
         assertThat(onTheRest)
             .containsEntry(Actions.FLIP_STEM_DIRECTION_ACTION.getActionCommand(), false)
@@ -96,33 +76,33 @@ class CommandsAfterPlaybackTest extends E2ETest {
         playAndStop();
         assertThat(GuiActionRunner.execute(() -> score.scoreView().getSingleSelectedElement()))
             .as("the rest is still selected")
-            .isSameAs(GuiActionRunner.execute(() -> score.song().getLine(LINE).getElement(FIRST_REST)));
+            .isSameAs(GuiActionRunner.execute(() -> score.song().elementAt(rest)));
         assertThat(enabledStates()).as("on the rest, after playback").isEqualTo(onTheRest);
     }
 
     private void playAndStop() {
-        app.clickAction(PlaybackController.PLAY_STOP_ACTION);
+        app.clickToolbarButton(PlaybackController.PLAY_STOP_ACTION);
 
         try {
-            PlaybackDriver.awaitPlaying(true);
+            playback.awaitPlaybackStart();
             assertThat(enabledStates()).as("playback disables every command").doesNotContainValue(true);
         } finally {
             playback.stopPlayback();
         }
 
-        PlaybackDriver.awaitPlaying(false);
+        playback.awaitPlaybackStop();
         app.robot().waitForIdle();
     }
 
     /** Whether each command is enabled, by its action command. */
     private static Map<String, Boolean> enabledStates() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var states = new LinkedHashMap<String, Boolean>();
 
             commands().forEach(action -> states.put(action.getActionCommand(), action.isEnabled()));
 
             return states;
-        }));
+        });
     }
 
     private static Stream<UIAction> commands() {

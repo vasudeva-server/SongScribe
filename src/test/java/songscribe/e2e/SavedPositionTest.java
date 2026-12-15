@@ -22,9 +22,8 @@ package songscribe.e2e;
 
 import java.io.File;
 import java.nio.file.Path;
-import java.util.Objects;
+import javax.swing.JMenuItem;
 
-import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,8 +46,10 @@ class SavedPositionTest extends E2ETest {
 
     private static final String UNSAVED_PLACE = "Chittagong";
 
+    private static final String REVERT_TO_SAVED = "File > Revert to Saved";
+
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
 
     @AfterEach
     void forgetTheSavedFile() {
@@ -59,7 +60,7 @@ class SavedPositionTest extends E2ETest {
     void testTheTitleMarkAndRevertToSavedFollowTheSavedPositionThroughUndoAndRedo(@TempDir Path directory) {
         var file = directory.resolve("saved.musicxml").toFile();
         score.newSong(file);
-        var cleanTitle = UndoDriver.title();
+        var cleanTitle = undo.cleanTitle();
         requireClean(cleanTitle, "the new song");
 
         commitPlace(SAVED_PLACE);
@@ -79,7 +80,7 @@ class SavedPositionTest extends E2ETest {
     void testRevertToSavedAfterASaveAndALaterEditBringsBackTheSavedSong(@TempDir Path directory) {
         var file = directory.resolve("saved.musicxml").toFile();
         score.newSong(file);
-        var cleanTitle = UndoDriver.title();
+        var cleanTitle = undo.cleanTitle();
 
         commitPlace(SAVED_PLACE);
         save(file);
@@ -87,14 +88,13 @@ class SavedPositionTest extends E2ETest {
         commitPlace(UNSAVED_PLACE);
         requireModified(cleanTitle, "an edit after the save");
 
-        var revert = dialogs.awaitAlert(() -> Objects.requireNonNull(
-            AppDriver.findMenuItem(null, item -> item.getAction() instanceof RevertToSavedAction)).doClick());
+        var revert = dialogs.awaitAlertFromMenu(REVERT_TO_SAVED, SavedPositionTest::isRevertToSaved);
         revert.requireTitle(Strings.get(Strings.CONFIRM_TITLE_REVERT_TO_SAVED));
         dialogs.pressYes(revert);
 
         assertThat(place()).as("Revert to Saved brings back what the file holds").isEqualTo(SAVED_PLACE);
         requireClean(cleanTitle, "Revert to Saved");
-        assertThat(UndoDriver.canUndo()).as("Revert to Saved leaves no undo step").isFalse();
+        assertThat(undo.canUndo()).as("Revert to Saved leaves no undo step").isFalse();
     }
 
     private void save(File file) {
@@ -111,21 +111,24 @@ class SavedPositionTest extends E2ETest {
     }
 
     private String place() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getMetadata().attribution().place()));
+        return AppDriver.readOnEventThread(() -> score.song().getMetadata().attribution().place());
     }
 
-    private static void requireClean(String cleanTitle, String after) {
-        assertThat(UndoDriver.title()).as(after + ": no unsaved-changes mark").isEqualTo(cleanTitle);
+    private void requireClean(CleanTitle cleanTitle, String after) {
+        undo.assertTitleClean(cleanTitle, after);
         assertThat(canRevert()).as(after + ": Revert to Saved is disabled").isFalse();
     }
 
-    private static void requireModified(String cleanTitle, String after) {
-        assertThat(UndoDriver.title()).as(after + ": the unsaved-changes mark shows").isNotEqualTo(cleanTitle);
+    private void requireModified(CleanTitle cleanTitle, String after) {
+        undo.assertTitleModified(cleanTitle, after);
         assertThat(canRevert()).as(after + ": Revert to Saved is enabled").isTrue();
     }
 
-    private static boolean canRevert() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> Objects.requireNonNull(
-            AppDriver.findMenuItem(null, item -> item.getAction() instanceof RevertToSavedAction)).isEnabled()));
+    private boolean canRevert() {
+        return app.isMenuItemEnabled(REVERT_TO_SAVED, SavedPositionTest::isRevertToSaved);
+    }
+
+    private static boolean isRevertToSaved(JMenuItem item) {
+        return item.getAction() instanceof RevertToSavedAction;
     }
 }

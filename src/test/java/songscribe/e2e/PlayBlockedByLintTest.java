@@ -38,9 +38,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class PlayBlockedByLintTest extends E2ETest {
 
-    /** A note with no lyric, a left repeat with no right repeat, and a rest. */
-    private static final String OPEN_REPEAT_FIXTURE = "note-open-repeat-rest";
-
     @AfterEach
     void resetPlayWithRepeats() {
         GuiActionRunner.execute(() -> Prefs.reset(PrefsKey.PLAY_WITH_REPEATS));
@@ -49,8 +46,10 @@ class PlayBlockedByLintTest extends E2ETest {
     @Test
     void testBalancedRepeatsGiveThePlayTooltip() {
         playWithRepeats();
-        score.loadFixture(ScoreDriver.THREE_NOTES);
+        score.loadFixture(SongFixture.THREE_NOTES);
 
+        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION))
+            .as("balanced repeats leave Play enabled").isTrue();
         assertThat(playButtonToolTip()).as("with balanced repeats")
             .contains(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP))
             .doesNotContain(Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP));
@@ -59,20 +58,16 @@ class PlayBlockedByLintTest extends E2ETest {
     @Test
     void testUnbalancedRepeatsDisablePlayAndItsTooltipGivesTheReason() {
         playWithRepeats();
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
 
-        assertThat(GuiActionRunner.execute(PlaybackController.PLAY_STOP_ACTION::isEnabled))
+        assertThat(app.isEnabled(PlaybackController.PLAY_STOP_ACTION))
             .as("unbalanced repeats disable Play").isFalse();
         assertThat(playButtonToolTip()).as("with unbalanced repeats")
             .contains(Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP))
             .doesNotContain(Strings.get(Strings.ACTION_PLAY_PLAY_TOOLTIP));
     }
 
-    /**
-     * Unbalanced repeats block only a playback that plays the repeats. The toolbar's toggle is
-     * disabled without MIDI, as in the test JVM, so the preference is set as the toggle's command
-     * sets it.
-     */
+    /** Unbalanced repeats block only a playback that plays the repeats. */
     private static void playWithRepeats() {
         GuiActionRunner.execute(() -> Prefs.put(PrefsKey.PLAY_WITH_REPEATS, true));
     }

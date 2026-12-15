@@ -24,8 +24,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Line-level lyric span connector (a hyphen between syllables or a melisma extender line), in
- * staff spaces relative to the line's left edge. A dangling extender reaches the end of the line
- * without a closing element and is anchored to the last eligible element, not the line width.
+ * staff spaces relative to the line's left edge. A dangling extender has no closing element on its
+ * line, and ends at the staff's right margin, or at the left edge of a closing barline or repeat
+ * that stands there.
  *
  * @param sourceElementIndex the element whose playing and selected colors the connector takes:
  *                           the element that opened it within its line; for the hyphen of a word

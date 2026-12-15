@@ -34,13 +34,13 @@ import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
 import org.assertj.swing.core.GenericTypeMatcher;
-import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.JListFixture;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementLocation;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 import songscribe.report.ReportRow;
@@ -55,9 +55,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Drives the Messages panel, and reads it as a user sees it: the rows of its report list, the
  * selected row, and the lint tooltip that the score shows.
  * <p>
- * A change row and a lint row look alike through public API, so a row is told apart by its index:
- * the change rows come first, then one lint row per finding of the song's lint report, in the
- * report's order.
+ * Call a method that answers a live window component or song object on the event thread, as
+ * {@link AppDriver} states. Every other method moves to that thread itself.
  */
 final class MessagesPanelDriver {
 
@@ -91,8 +90,8 @@ final class MessagesPanelDriver {
         assertThat(isMessagesPanelVisible()).as("the Messages panel is hidden").isFalse();
     }
 
-    static boolean isMessagesPanelVisible() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> MainFrame.getInstance().isMessagesPanelVisible()));
+    boolean isMessagesPanelVisible() {
+        return AppDriver.readOnEventThread(() -> MainFrame.getInstance().isMessagesPanelVisible());
     }
 
     JList<?> reportList() {
@@ -110,16 +109,16 @@ final class MessagesPanelDriver {
     int rowCount() {
         var list = reportList();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> list.getModel().getSize()));
+        return AppDriver.readOnEventThread(() -> list.getModel().getSize());
     }
 
     int[] selectedRows() {
         var list = reportList();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(list::getSelectedIndices));
+        return AppDriver.readOnEventThread(list::getSelectedIndices);
     }
 
-    /** Clicks the row with the robot, which leaves the pointer on the row. */
+    /** The pointer stays on the row. */
     void clickRow(int index) {
         new JListFixture(app.robot(), reportList()).clickItem(index);
         app.pause();
@@ -128,68 +127,76 @@ final class MessagesPanelDriver {
     Point rowScreenPoint(int index) {
         var list = reportList();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var cell = Objects.requireNonNull(list.getCellBounds(index, index));
             var location = list.getLocationOnScreen();
 
             return new Point(location.x + (int) cell.getCenterX(), location.y + (int) cell.getCenterY());
-        }));
+        });
     }
 
-    /** Moves the pointer out of the list onto the panel's header, where nothing shows a tooltip. */
+    /** The pointer ends on the panel's header, where nothing shows a tooltip. */
     void movePointerOutOfTheList() {
         var list = reportList();
-        var point = Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        var point = AppDriver.readOnEventThread(() -> {
             var scrollPane = SwingUtilities.getAncestorOfClass(JScrollPane.class, list);
             var location = scrollPane.getLocationOnScreen();
 
             return new Point(location.x + scrollPane.getWidth() / 2, location.y - 1);
-        }));
+        });
 
         app.robot().moveMouse(point);
         app.pause();
     }
 
     List<LintFinding> findings() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getLintReport().findings()));
+        return AppDriver.readOnEventThread(() -> score.scoreView().getLintReport().findings());
     }
 
-    /** The number of change rows, which come before the lint rows. */
-    int changeRowCount() {
-        return rowCount() - findings().size();
-    }
-
-    /** The change rows, as the user reads them. */
-    List<ReportRow.ChangeRow> changeRows() {
+    private List<ReportRow> rows() {
         var list = reportList();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var model = list.getModel();
 
             return IntStream.range(0, model.getSize())
-                .mapToObj(model::getElementAt)
-                .filter(ReportRow.ChangeRow.class::isInstance)
-                .map(ReportRow.ChangeRow.class::cast)
+                .mapToObj(i -> (ReportRow) model.getElementAt(i))
                 .toList();
-        }));
+        });
     }
 
-    /** The index of the lint row of the first finding whose mark {@code matches} accepts. */
-    int lintRowOf(Predicate<LintMark> matches) {
-        var all = findings();
+    int changeRowCount() {
+        return changeRows().size();
+    }
 
-        for (var i = 0; i < all.size(); i++) {
-            if (matches.test(all.get(i).mark())) {
-                return changeRowCount() + i;
+    List<ReportRow.ChangeRow> changeRows() {
+        return rows().stream()
+            .filter(ReportRow.ChangeRow.class::isInstance)
+            .map(ReportRow.ChangeRow.class::cast)
+            .toList();
+    }
+
+    int lintRowOf(Predicate<LintMark> matches) {
+        var rows = rows();
+
+        for (var i = 0; i < rows.size(); i++) {
+            if (rows.get(i) instanceof ReportRow.LintRow lintRow && matches.test(lintRow.mark())) {
+                return i;
             }
         }
 
-        throw new AssertionError("no finding has the mark");
+        throw new AssertionError("no lint row has the mark");
     }
 
-    /** The finding that the lint row at {@code row} shows. */
     LintFinding findingOfRow(int row) {
-        return findings().get(row - changeRowCount());
+        var reportRow = rows().get(row);
+        assertThat(reportRow).as("row " + row + " is a lint row").isInstanceOf(ReportRow.LintRow.class);
+        var mark = ((ReportRow.LintRow) reportRow).mark();
+
+        return findings().stream()
+            .filter(finding -> finding.mark().equals(mark))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no finding has the mark of row " + row));
     }
 
     static boolean isRepeatMark(LintMark mark) {
@@ -200,27 +207,23 @@ final class MessagesPanelDriver {
         return mark instanceof LintMark.MissingLyric;
     }
 
-    /** The text of the tooltip of a mark that only {@code finding} marks. */
     static String toolTipTextOf(LintFinding finding) {
         return UIUtils.toolTipHtml(List.of(new UIUtils.ToolTipSection(finding.heading().text(), null, finding.description())));
     }
 
     Collection<JToolTip> showingToolTips() {
-        return app.robot().finder().findAll(new GenericTypeMatcher<>(JToolTip.class, true) {
-            @Override
-            protected boolean isMatching(JToolTip candidate) {
-                return true;
-            }
-        });
+        return app.showingComponentsOf(JToolTip.class);
     }
 
-    /** The text of the one tooltip that shows. */
-    String showingToolTipText() {
+    private JToolTip theShowingToolTip() {
         var toolTips = showingToolTips();
         assertThat(toolTips).as("one tooltip shows").hasSize(1);
-        var toolTip = toolTips.iterator().next();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(toolTip::getTipText));
+        return toolTips.iterator().next();
+    }
+
+    String showingToolTipText() {
+        return AppDriver.readOnEventThread(theShowingToolTip()::getTipText);
     }
 
     void assertNoToolTipShows(String when) {
@@ -234,8 +237,7 @@ final class MessagesPanelDriver {
     }
 
     /**
-     * Rests the pointer on {@code screenPoint} and waits for the tooltip manager to show a
-     * tooltip there. The manager's delays are left as they are.
+     * The tooltip manager's delays are left as they are.
      */
     void hoverUntilAToolTipShows(Point screenPoint) {
         app.robot().moveMouse(screenPoint);
@@ -249,11 +251,10 @@ final class MessagesPanelDriver {
         }, Timeout.timeout(timeoutMs));
     }
 
-    /** The bounds on the screen of the item that a mark is drawn on. */
     Rectangle markBoundsOnScreen(int lineIndex, LintMark mark) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(lineIndex);
-            var layoutResult = Objects.requireNonNull(lineComponent.getLayoutResult());
+            var layoutResult = lineComponent.requireLayoutResult();
             var rectSs = switch (mark) {
                 case LintMark.Flagged flagged -> layoutResult.elementHitRectSs(flagged.element());
                 case LintMark.FlaggedAnnotation annotation -> Objects.requireNonNull(
@@ -267,28 +268,23 @@ final class MessagesPanelDriver {
             bounds.translate(origin.x, origin.y);
 
             return bounds;
-        }));
+        });
     }
 
-    /** The bounds on the screen of the one tooltip that shows. */
     Rectangle showingToolTipBoundsOnScreen() {
-        var toolTips = showingToolTips();
-        assertThat(toolTips).as("one tooltip shows").hasSize(1);
-        var toolTip = toolTips.iterator().next();
+        var toolTip = theShowingToolTip();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new Rectangle(toolTip.getLocationOnScreen(), toolTip.getSize())));
+        return AppDriver.readOnEventThread(() -> new Rectangle(toolTip.getLocationOnScreen(), toolTip.getSize()));
     }
 
-    /** The screen point at the center of the "?" that marks the missing lyric of an element. */
-    Point missingLyricScreenPoint(int lineIndex, int elementIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
-            var lineComponent = score.lineComponentOf(lineIndex);
-            var layoutResult = Objects.requireNonNull(lineComponent.getLayoutResult());
-            var placeholder = layoutResult.getLyricPlaceholder(lineComponent.getLine().getElement(elementIndex));
+    Point missingLyricScreenPoint(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponent = score.lineComponentOf(location.lineIndex());
+            var layoutResult = lineComponent.requireLayoutResult();
+            var placeholder = layoutResult.getLyricPlaceholder(score.song().elementAt(location));
             assertThat(placeholder).as("a \"?\" marks the missing lyric").isNotNull();
 
             return score.layoutCenterOnScreen(lineComponent, layoutResult.lyricBoxRectSs(placeholder));
-        }));
+        });
     }
 }

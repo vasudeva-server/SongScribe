@@ -20,61 +20,37 @@
 
 package songscribe.e2e;
 
-import java.util.concurrent.TimeUnit;
-
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
 import org.assertj.swing.timing.Pause;
 import org.assertj.swing.timing.Timeout;
 
-import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlaybackController;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 /**
- * Drives playback: opens MIDI, and starts, stops and waits for playback.
+ * Stops playback, and waits until it starts or stops.
  */
 final class PlaybackDriver {
 
-    /** How long opening the synthesizer and the sequencer may take. */
-    private static final long MIDI_OPEN_TIMEOUT_SECONDS = 30;
-
     private static final int PLAYBACK_TIMEOUT_MS = 10_000;
 
-    private final AppDriver app;
-
-    PlaybackDriver(AppDriver app) {
-        this.app = app;
-    }
-
-    /**
-     * The e2e boot builds the main window without the application's {@code main}, which is what
-     * opens MIDI, so without this nothing plays and the synthesizer has no instruments.
-     */
-    void openMidi() throws InterruptedException {
-        if (!MidiController.isAvailable()) {
-            assertThat(MidiController.openMidiAsync().await(MIDI_OPEN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
-                .as("MIDI initialization ends")
-                .isTrue();
-        }
-
-        assertThat(MidiController.isAvailable()).as("the sequencer is open").isTrue();
-    }
-
-    /** Clicks Stop when the song plays, and does nothing when it does not. */
     void stopPlayback() {
-        if (isPlaying()) {
-            app.clickAction(PlaybackController.PLAY_STOP_ACTION);
-        }
+        GuiActionRunner.execute(PlaybackController::stop);
     }
 
-    static boolean isPlaying() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(PlaybackController::isPlaying));
+    boolean isPlaying() {
+        return AppDriver.readOnEventThread(PlaybackController::isPlaying);
     }
 
-    /** Waits until playback has started or stopped, as {@code playing} says. */
-    static void awaitPlaying(boolean playing) {
+    void awaitPlaybackStart() {
+        awaitPlaying(true);
+    }
+
+    void awaitPlaybackStop() {
+        awaitPlaying(false);
+    }
+
+    private void awaitPlaying(boolean playing) {
         Pause.pause(new Condition(playing ? "playback starts" : "playback stops") {
             @Override
             public boolean test() {

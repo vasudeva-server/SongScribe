@@ -425,29 +425,37 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
+        if (refusesPreview(point, pointerHit)) {
+            clearPreviewElement();
+            return;
+        }
+
+        PreviewElementManager.trackMouse(this, e);
+    }
+
+    boolean refusesPreviewAt(Point viewPoint) {
+        return refusesPreview(viewPoint, pointerHitAt(viewPoint));
+    }
+
+    /** @param pointerHit what is under {@code viewPoint} */
+    private boolean refusesPreview(Point viewPoint, PointerHit pointerHit) {
         // No preview anywhere in the clef/key signature column or over the lyrics, since a click
-        // there selects rather than inserting an element. The hit tests ran once, above, and their
-        // result serves here too.
+        // there selects rather than inserting an element.
         //
         // This is what makes a lyric outrank the preview rather than the other way round. The lyric
         // row is not out of the preview's reach: the row sits just below the line's laid-out content,
         // so on a line whose content stays high, a preview for a low note would be drawn right on top
-        // of the lyric text. Clearing it here means the staff positions a lyric box covers cannot be
+        // of the lyric text. Refusing it here means the staff positions a lyric box covers cannot be
         // clicked to insert a note — the accepted price of leaving lyric text clickable wherever it
         // is drawn, and the reason a lyric is the one kind selectable in EDIT mode at all (see
         // handleEditModePress). A "?" drawn where a lyric is missing counts as lyric text: a
         // double-click on it opens the lyric editor there.
         var region = pointerHit.region();
 
-        if (getScoreView().getMode() == Mode.EDIT
-            && (selectionHandler.isWithinHeaderX(point)
+        return getScoreView().getMode() == Mode.EDIT
+            && (selectionHandler.isWithinHeaderX(viewPoint)
                 || (region != null && region.target() instanceof HitTarget.Lyric)
-                || pointerHit.missingLyric() != null)) {
-            clearPreviewElement();
-            return;
-        }
-
-        PreviewElementManager.trackMouse(this, e);
+                || pointerHit.missingLyric() != null);
     }
 
     @Override
@@ -456,9 +464,9 @@ public class LineComponent extends ScoreComponent
             return;
         }
 
-        // While a placement is pending, a drag must not rubber-band a new selection. The press
-        // that would start one is already suppressed (see pressed), so a drag here would
-        // band from a stale press point, and any selection it made would be replaced by the
+        // While a placement is pending, a drag must not change the selection. The press that would
+        // start a drag is already suppressed (see pressed), but a drag can be under way when the
+        // keyboard starts the placement, and any selection it made would be replaced by the
         // placement that follows anyway.
         if (getInsertionPointMode().isInProgress()) {
             return;
@@ -497,8 +505,8 @@ public class LineComponent extends ScoreComponent
         // between a playback transition and the sequencer following it, and one that gates
         // a modal dialog rather than just a selection change.
         //
-        // This guard is the one that protects the lyric branch, handleClick, isWithinHeaderX
-        // and PreviewElementManager.handleClick — none of which go near the double-click
+        // This guard is the one that protects the lyric branch, handleClick and
+        // PreviewElementManager.handleClick — none of which go near the double-click
         // gesture. isSelectionActive's own playback test, which gates the three notation
         // gestures below, asks the sequencer a different question, as that method's Javadoc
         // explains; the two reads look like duplicates, but this is the load-bearing one.
@@ -535,8 +543,9 @@ public class LineComponent extends ScoreComponent
         // All four double-click-to-edit gestures ask about the same point, so they share the
         // cascade result above.
         //
-        // No modifier gates this: a double-click always means "edit this," regardless of
-        // which keys happen to be down, so shift+double-click on a selectable element opens
+        // No modifier gates this: a double-click that gets here means "edit this," because
+        // ScoreComponent drops the later clicks of a taken EntryGesture. It means that regardless
+        // of which keys happen to be down, so shift+double-click on a selectable element opens
         // its editor exactly like a plain double-click would.
         //
         // isSelectionActive gates only the three that act on notation. It requires SELECT mode —
@@ -565,14 +574,6 @@ public class LineComponent extends ScoreComponent
         }
 
         if (selectionHandler.handleClick(e)) {
-            return;
-        }
-
-        // Nothing is inserted anywhere in the clef/key signature column. mouseMoved
-        // normally clears the preview there, but it cannot when the header widens under
-        // a stationary mouse — a key change leaves a stale preview inside the
-        // header with no mouse movement to re-clear it.
-        if (selectionHandler.isWithinHeaderX(e.getPoint())) {
             return;
         }
 
@@ -627,7 +628,8 @@ public class LineComponent extends ScoreComponent
      * outside the {@code isSelectionActive} test on purpose, so the gesture works in EDIT mode as
      * well as SELECT. The preview element takes precedence: both marks can reach into the
      * insertable pitch range, and claiming the click there would make those staff positions
-     * unreachable in EDIT mode.
+     * unreachable in EDIT mode. A double-click whose first click made an entry never gets here; see
+     * {@link EntryGesture}.
      */
     private boolean editDoubleClickedSongMark(@Nullable HitTarget clickHit) {
         if (PreviewElementManager.isPreviewClickTarget(this)) {
@@ -816,12 +818,17 @@ public class LineComponent extends ScoreComponent
      */
     private record PointerHit(@Nullable HitRegion region, LineSelectionHandler.@Nullable MissingLyricHit missingLyric) {}
 
+    private PointerHit pointerHitAt(Point viewPoint) {
+        return new PointerHit(
+            selectionHandler.hitRegionAtViewPoint(viewPoint),
+            selectionHandler.hitTestMissingLyricViewPoint(viewPoint));
+    }
+
     private PointerHit lookUpPointer(Point viewPoint) {
         var report = getScoreView().getLintReport();
         var layout = requireLayoutResult();
-        var region = selectionHandler.hitRegionAtViewPoint(viewPoint);
-        var missingLyric = selectionHandler.hitTestMissingLyricViewPoint(viewPoint);
-        var hit = selectionHandler.lintMarkAt(region, missingLyric, report, layout);
+        var pointerHit = pointerHitAt(viewPoint);
+        var hit = selectionHandler.lintMarkAt(pointerHit.region(), pointerHit.missingLyric(), report, layout);
         var previous = pointerMark;
         var previousHit = previous == null ? null : previous.hit();
 
@@ -831,7 +838,7 @@ public class LineComponent extends ScoreComponent
             MessageCenter.post(new LintMarkWasHoveredNotification());
         }
 
-        return new PointerHit(region, missingLyric);
+        return pointerHit;
     }
 
     /**

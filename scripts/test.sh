@@ -12,9 +12,9 @@
 #   ./scripts/test.sh --seed=1234 e2e                          # e2e tests, method order of seed 1234 (e2e only)
 #   ./scripts/test.sh SMuFLMetadataTest                        # Specific unit class
 #   ./scripts/test.sh SMuFLMetadataTest.testNoteHeadWidthSsIsPositiveAndPlausible
-#   ./scripts/test.sh 'MessageCenterTest$MessageToString'      # Nested class (single quotes prevent $ expansion)
-#   ./scripts/test.sh 'MessageCenterTest$MessageToString.method'
-#   ./scripts/test.sh SMuFLMetadataTest MessageCenterTest      # Multiple classes
+#   ./scripts/test.sh 'OuterTest$NestedClass'      # Nested class, placeholder names (single quotes prevent $ expansion)
+#   ./scripts/test.sh 'OuterTest$NestedClass.method'
+#   ./scripts/test.sh SMuFLMetadataTest SongMetadataTest       # Multiple classes
 #   ./scripts/test.sh --generate-fixtures VoltaAlignmentFixtureTest  # Rewrite the class's golden fixture
 #
 # --generate-fixtures sets the songscribe.updateFixtures system property in the test JVM. A
@@ -30,7 +30,7 @@
 # outside e2e all fail immediately with the command to use instead. So does a target
 # that runs no test although its class file exists: an abstract class (the refusal lists
 # its concrete subclasses), a class that holds no test, and a nested class or a method
-# that the class does not declare (a method must carry a test annotation).
+# that the file does not declare (a method must carry a test annotation).
 #
 # There is deliberately no pattern form. A wildcard names an unbounded set of
 # classes, which is the whole suite wearing a filter, and it defeats the check
@@ -70,6 +70,33 @@ TEST_ANNOTATION_PATTERN='@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestT
 die() {
   printf '%s\n' "$@" >&2
   exit 1
+}
+
+readonly MAX_LONG_DIGITS="9223372036854775807"
+readonly MIN_LONG_DIGITS="9223372036854775808"
+
+# Abort unless $1 is an optional minus sign and digits that fit a signed 64-bit number.
+require_seed() {
+  local seed="$1"
+  local digits="${seed#-}"
+  local limit="$MAX_LONG_DIGITS"
+
+  if [[ "$seed" == -* ]]; then
+    limit="$MIN_LONG_DIGITS"
+  fi
+
+  if [[ ! "$digits" =~ ^[0-9]+$ ]]; then
+    die "Bad seed '$seed'. Run: ./scripts/test.sh --seed=<number> e2e [targets]"
+  fi
+
+  digits="${digits#"${digits%%[!0]*}"}"
+  digits="${digits:-0}"
+
+  # Equal-length digit strings compare correctly as strings; -gt would overflow at 64 bits.
+  # shellcheck disable=SC2071
+  if (( ${#digits} > ${#limit} )) || { (( ${#digits} == ${#limit} )) && [[ "$digits" > "$limit" ]]; }; then
+    die "Seed '$seed' does not fit a signed 64-bit number. Run: ./scripts/test.sh --seed=<number> e2e [targets]"
+  fi
 }
 
 # Extract the outer class name from a target such as `Foo`, `Foo.method`,
@@ -266,10 +293,27 @@ collect_refusals() {
   done
 }
 
+# Time Out is an app that covers the screen for a break, and the clicks of the e2e tests then
+# land on its cover. The alert holds the run until the user closes it.
+warn_if_time_out_is_running() {
+  osascript >/dev/null <<'APPLESCRIPT'
+set isRunning to false
+
+tell application "System Events"
+	set isRunning to (count of (processes whose name is "Time Out")) > 0
+end tell
+
+if isRunning then
+	beep
+	display alert "Be sure that nothing (like Time Out) will interfere with the tests!"
+end if
+APPLESCRIPT
+}
+
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
-    --debug)      GRADLE_PROPS+=("-Pe2eDebug"); DEBUG_REQUESTED=true ;;
-    --seed=*)     GRADLE_PROPS+=("-Pe2eSeed=${1#--seed=}"); SEED_REQUESTED=true ;;
+    --debug)     GRADLE_PROPS+=("-Pe2eDebug"); DEBUG_REQUESTED=true ;;
+    --seed=*)     require_seed "${1#--seed=}"; GRADLE_PROPS+=("-Pe2eSeed=${1#--seed=}"); SEED_REQUESTED=true ;;
     --keep-going) GRADLE_FLAGS+=("--continue"); GRADLE_PROPS+=("-PnoFailFast") ;;
     --generate-fixtures) GRADLE_PROPS+=("-PupdateFixtures") ;;
     *)            GRADLE_FLAGS+=("$1") ;;
@@ -382,6 +426,10 @@ fi
 # when this script exits, however it exits. caffeinate is absent outside macOS.
 if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v caffeinate >/dev/null; then
   caffeinate -d -u -w "$$" >/dev/null 2>&1 &
+fi
+
+if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null; then
+  warn_if_time_out_is_running
 fi
 
 echo -n "Running tests..."

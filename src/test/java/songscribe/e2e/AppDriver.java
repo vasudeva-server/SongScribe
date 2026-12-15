@@ -20,6 +20,8 @@
 
 package songscribe.e2e;
 
+import java.awt.Component;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -29,7 +31,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
@@ -46,15 +51,19 @@ import org.assertj.swing.edt.FailOnThreadViolationRepaintManager;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.exception.ComponentLookupException;
 import org.assertj.swing.fixture.FrameFixture;
+import org.assertj.swing.timing.Condition;
+import org.assertj.swing.timing.Pause;
+import org.assertj.swing.timing.Timeout;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.SongScribe;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.UIAction;
-import songscribe.ui.component.BasePopupButton;
+import songscribe.ui.component.BarlinePopupButton;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.SongDocument;
+import songscribe.ui.playback.MidiController;
 import songscribe.util.UIUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,17 +73,81 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * Drives the application as a whole: its main window, the mouse and the keyboard, and its toolbar
  * and menu commands.
  * <p>
- * The main window is built once for the process. Each driver holds the robot's screen lock until
- * {@link #cleanUp}, and the next driver cannot be created before then.
+ * Call a method of any driver that answers a live window component or song object, such as
+ * {@code ScoreDriver.song()}, on the event thread, because the test can otherwise read a
+ * half-changed song. Every other method moves to that thread itself.
+ * <p>
+ * The main window is built once for the process, and MIDI is open from then on. Each driver holds
+ * the robot's screen lock until {@link #cleanUp}, and the next driver cannot be created before
+ * then.
  */
 final class AppDriver {
 
-    /** The click count of a double-click. */
-    static final int DOUBLE_CLICK = 2;
+    private static final int DOUBLE_CLICK = 2;
+
+    private static final int TRIPLE_CLICK = 3;
 
     private static final int BASE_ACTION_DELAY_MS = ResultTracker.DEBUG_MODE ? 250 : 10;
 
     private static final int SCRIPT_TIMEOUT_SECONDS = 30;
+
+    private static final long MIDI_OPEN_TIMEOUT_SECONDS = 30;
+
+    private static final int APPLICATION_SWITCH_TIMEOUT_MS = 10_000;
+
+    /**
+     * The test JVM is a plain process with no bundle, so a script finds it by this id:
+     * {@code tell application} knows only an application that has a bundle.
+     */
+    private static final String PROCESS_ID = Long.toString(ProcessHandle.current().pid());
+
+    /** The argument is the process id. */
+    private static final String BRING_PROCESS_TO_FRONT_SCRIPT = """
+        on run argv
+            tell application "System Events"
+                set frontmost of (first process whose unix id is ((item 1 of argv) as integer)) to true
+            end tell
+        end run
+        """;
+
+    /** The delay gives the application in front the time to lose the focus. */
+    private static final String SWITCH_TO_FINDER_STEP = """
+        tell application "Finder" to activate
+        delay 1
+        """;
+
+    private static final String SWITCH_TO_FINDER_AND_BACK_SCRIPT = """
+        tell application "System Events"
+            set frontPID to unix id of first application process whose frontmost is true
+        end tell
+        """ + SWITCH_TO_FINDER_STEP + """
+        tell application "System Events"
+            set frontmost of first application process whose unix id is frontPID to true
+        end tell
+        """;
+
+    /**
+     * The arguments are the x and the y of a screen point. The switch can bring the Finder's windows
+     * in front of this application, so the script fails, and switches nothing, when one of them
+     * covers the point.
+     */
+    private static final String SWITCH_TO_FINDER_BEFORE_CLICK_SCRIPT = """
+        on run argv
+            set clickX to (item 1 of argv) as integer
+            set clickY to (item 2 of argv) as integer
+            tell application "System Events"
+                repeat with finderWindow in (windows of process "Finder")
+                    set {windowX, windowY} to position of finderWindow
+                    set {windowWidth, windowHeight} to size of finderWindow
+                    if clickX ≥ windowX and clickX < windowX + windowWidth ¬
+                        and clickY ≥ windowY and clickY < windowY + windowHeight then
+                        error "A Finder window covers the point that the test clicks. Move it or close it."
+                    end if
+                end repeat
+            end tell
+        """ + SWITCH_TO_FINDER_STEP + """
+        end run
+        """;
 
     /**
      * The arguments are the process id and the start of the item's title. The application menu is
@@ -84,7 +157,6 @@ final class AppDriver {
         on run argv
             tell application "System Events"
                 tell (first process whose unix id is ((item 1 of argv) as integer))
-                    set frontmost to true
                     click (first menu item of menu 1 of menu bar item 2 of menu bar 1 ¬
                         whose name starts with (item 2 of argv))
                 end tell
@@ -114,12 +186,29 @@ final class AppDriver {
         FailOnThreadViolationRepaintManager.install();
         SongScribe.logBanner("SongScribe (E2E Tests)");
 
+        var midiReady = MidiController.openMidiAsync();
+
         GuiActionRunner.execute(() -> {
             UIUtils.initMinimalTheme();
             return SongScribe.buildMainWindow();
         });
 
+        requireMidi(midiReady);
+        GuiActionRunner.execute(() -> MainFrame.getInstance().showWindow());
         frameInitialized = true;
+    }
+
+    private static void requireMidi(CountDownLatch midiReady) {
+        try {
+            assertThat(midiReady.await(MIDI_OPEN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                .as("MIDI initialization ends")
+                .isTrue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while MIDI opens", e);
+        }
+
+        assertThat(MidiController.isAvailable()).as("the sequencer is open").isTrue();
     }
 
     /** The driver cannot be used afterwards. */
@@ -136,8 +225,7 @@ final class AppDriver {
     }
 
     /**
-     * Waits for the event queue to idle, then sleeps so that a person can watch the test. The delay
-     * is longer in slow mode, which can change between two tests.
+     * The delay is longer in slow mode, which can change between two tests.
      */
     void pause() {
         var delayMs = ResultTracker.isSlowMode() ? ResultTracker.SLOW_DELAY_MS : BASE_ACTION_DELAY_MS;
@@ -153,7 +241,6 @@ final class AppDriver {
         }
     }
 
-    /** Presses and releases the left mouse button at an absolute screen position. */
     void clickAt(Point screenPoint) {
         robot.pressMouse(screenPoint, LEFT_BUTTON);
         pause();
@@ -161,17 +248,29 @@ final class AppDriver {
         pause();
     }
 
+    void doubleClickAt(Point screenPoint) {
+        clickRepeatedlyAt(screenPoint, DOUBLE_CLICK);
+    }
+
+    void tripleClickAt(Point screenPoint) {
+        clickRepeatedlyAt(screenPoint, TRIPLE_CLICK);
+    }
+
+    private void clickRepeatedlyAt(Point screenPoint, int clickCount) {
+        robot.click(screenPoint, LEFT_BUTTON, clickCount);
+        pause();
+    }
+
     /**
-     * Shift-clicks at an absolute screen position, with synthetic events because the robot does not
-     * reliably carry keyboard modifiers.
+     * The click is synthetic, because the robot does not reliably carry keyboard modifiers.
      */
     void shiftClickAt(Point screenPoint) {
         dispatchSyntheticClick(screenPoint, InputEvent.SHIFT_DOWN_MASK);
     }
 
     /**
-     * Clicks at an absolute screen position with the menu shortcut key (Command on macOS) held,
-     * with synthetic events because the robot does not reliably carry keyboard modifiers.
+     * Holds the menu shortcut key (Command on macOS). The click is synthetic, as in
+     * {@link #shiftClickAt}.
      */
     void menuShortcutClickAt(Point screenPoint) {
         dispatchSyntheticClick(screenPoint, UIUtils.MENU_SHORTCUT_MASK);
@@ -181,21 +280,24 @@ final class AppDriver {
         GuiActionRunner.execute(() -> {
             var component = UIUtils.getDeepestComponentAt(MainFrame.getInstance(), screenPoint);
 
-            if (component != null) {
-                var local = new Point(screenPoint);
-                SwingUtilities.convertPointFromScreen(local, component);
-                var modifiers = modifierMask | InputEvent.BUTTON1_DOWN_MASK;
-                var now = System.currentTimeMillis();
+            if (component == null) {
+                throw new IllegalStateException(
+                    "No component under the synthetic click at " + screenPoint);
+            }
 
-                for (var id : new int[]{
-                    MouseEvent.MOUSE_PRESSED,
-                    MouseEvent.MOUSE_RELEASED,
-                    MouseEvent.MOUSE_CLICKED}) {
-                    component.dispatchEvent(new MouseEvent(
-                        component, id, now, modifiers,
-                        local.x, local.y, 1, false,
-                        MouseEvent.BUTTON1));
-                }
+            var local = new Point(screenPoint);
+            SwingUtilities.convertPointFromScreen(local, component);
+            var modifiers = modifierMask | InputEvent.BUTTON1_DOWN_MASK;
+            var now = System.currentTimeMillis();
+
+            for (var id : new int[]{
+                MouseEvent.MOUSE_PRESSED,
+                MouseEvent.MOUSE_RELEASED,
+                MouseEvent.MOUSE_CLICKED}) {
+                component.dispatchEvent(new MouseEvent(
+                    component, id, now, modifiers,
+                    local.x, local.y, 1, false,
+                    MouseEvent.BUTTON1));
             }
         });
 
@@ -203,35 +305,49 @@ final class AppDriver {
     }
 
     /**
-     * Dispatches a key press and release to the score view on the event thread, with the logical
-     * key code. The robot's {@code pressAndReleaseKey} maps key codes to physical keys, which
+     * Runs on the calling thread, which must be the event thread. When the key opens an alert, the alert holds the
+     * thread until it closes, so queue the call, as {@link DialogDriver#awaitAlert(Runnable)} does.
+     */
+    void sendKey(Component target, KeyStroke keyStroke) {
+        var now = System.currentTimeMillis();
+
+        for (var id : new int[]{KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED}) {
+            target.dispatchEvent(new KeyEvent(
+                target, id, now, keyStroke.getModifiers(), keyStroke.getKeyCode(), KeyEvent.CHAR_UNDEFINED));
+        }
+    }
+
+    /**
+     * Runs on the calling thread, which must be the event thread. When the character opens an alert, the alert holds
+     * the thread until it closes, so queue the call, as {@link DialogDriver#awaitAlert(Runnable)}
+     * does.
+     */
+    void sendCharacter(Component target, char character) {
+        target.dispatchEvent(new KeyEvent(
+            target, KeyEvent.KEY_TYPED, System.currentTimeMillis(), 0, KeyEvent.VK_UNDEFINED, character));
+    }
+
+    /**
+     * Sends the logical key code, because the robot's {@code pressAndReleaseKey} maps key codes to physical keys, which
      * produces the wrong characters on a non-QWERTY keyboard layout.
      */
-    void pressKey(int keyCode, int modifiers) {
+    void pressKey(KeyStroke keyStroke) {
         GuiActionRunner.execute(() -> {
             var target = MainFrame.getInstance().getScoreView();
             target.requestFocusInWindow();
-            var now = System.currentTimeMillis();
-
-            target.dispatchEvent(new KeyEvent(
-                target, KeyEvent.KEY_PRESSED, now, modifiers,
-                keyCode, KeyEvent.CHAR_UNDEFINED));
-            target.dispatchEvent(new KeyEvent(
-                target, KeyEvent.KEY_RELEASED, now, modifiers,
-                keyCode, KeyEvent.CHAR_UNDEFINED));
+            sendKey(target, keyStroke);
         });
         pause();
     }
 
-    /** Presses the keyboard shortcut of {@code action}, as {@link #pressKey} presses a key. */
     void pressShortcut(UIAction action) {
         var keyStroke = (KeyStroke) action.getValue(Action.ACCELERATOR_KEY);
         assertThat(keyStroke).as(action.getName() + " has a keyboard shortcut").isNotNull();
 
-        pressKey(keyStroke.getKeyCode(), keyStroke.getModifiers());
+        pressKey(keyStroke);
     }
 
-    /** Finds a toolbar button by its component name, which is its action command. */
+    /** The component name of a toolbar button is its action command. */
     AbstractButton findButtonByName(String name) {
         return robot.finder().find(new GenericTypeMatcher<>(AbstractButton.class) {
             @Override
@@ -242,104 +358,129 @@ final class AppDriver {
     }
 
     /**
-     * Clicks the toolbar button of {@code action}, opening the popup that hosts it first when it
-     * lives in one.
+     * @param action has a button of its own in a toolbar. Run an action that has none, such as
+     *     Key Change, with {@link #clickMenuItem(UIAction)}, and a barline with
+     *     {@link #clickBarlineButton}.
      */
     void clickToolbarButton(UIAction action) {
-        AbstractButton button;
-
-        try {
-            button = findButtonByName(action.getActionCommand());
-        } catch (ComponentLookupException e) {
-            openPopupHostingAction(action, e);
-            button = findButtonByName(action.getActionCommand());
-        }
-
-        robot.click(button);
+        robot.click(requireButtonOf(action));
         pause();
     }
 
-    /**
-     * Opens the popup of the {@link BasePopupButton} that hosts {@code action}, so that the
-     * action's own button joins the showing component tree and becomes findable.
-     *
-     * @param lookupFailure the failure that prompted this search. It is rethrown when no popup
-     *     hosts the action, so a button that is genuinely absent reports its own absence instead
-     *     of being masked by a confusing secondary failure about a missing popup.
-     */
-    private void openPopupHostingAction(UIAction action, ComponentLookupException lookupFailure) {
-        BasePopupButton popupButton;
-
-        try {
-            popupButton = robot.finder().find(new GenericTypeMatcher<>(BasePopupButton.class) {
-                @Override
-                protected boolean isMatching(BasePopupButton candidate) {
-                    return candidate.hostsAction(action);
-                }
-            });
-        } catch (ComponentLookupException noPopupHostsAction) {
-            throw lookupFailure;
-        }
-
-        robot.click(popupButton);
+    /** @param action one of {@link songscribe.ui.action.Actions#BARLINE_ACTIONS} */
+    void clickBarlineButton(UIAction action) {
+        robot.click(robot.finder().findByType(BarlinePopupButton.class));
+        pause();
+        robot.click(requireButtonOf(action));
         pause();
     }
 
-    /** Clicks the toolbar button of {@code action}, or its menu item when it has no button. */
-    void clickAction(UIAction action) {
+    private AbstractButton requireButtonOf(UIAction action) {
         try {
-            clickToolbarButton(action);
+            return findButtonByName(action.getActionCommand());
         } catch (ComponentLookupException e) {
-            clickMenuItem(action);
+            throw new IllegalArgumentException("No toolbar button found for " + descriptionOf(action), e);
         }
     }
 
     /**
-     * Triggers a menu-only action by calling {@link JMenuItem#doClick()} on its item, which fires
-     * the button-model state change of a real click without opening any parent menu. AssertJ
-     * Swing's menu traversal waits up to 10 s for the event queue to idle after each menu level.
+     * Calls {@link JMenuItem#doClick()} and opens no parent menu, because AssertJ Swing's menu
+     * traversal waits up to 10 s for the event queue to idle after each menu level.
+     * <p>
+     * A command that opens a modal dialog returns only when the dialog closes, so run that one
+     * through {@link DialogDriver}.
      */
     void clickMenuItem(UIAction action) {
-        clickMenuItem("action " + action.getName(), item -> item.getAction() == action);
+        clickMenuItem(descriptionOf(action), isItemOf(action));
     }
 
     /**
-     * Triggers the first menu item {@code matches} accepts, as {@link #clickMenuItem(UIAction)}
-     * does, for an item whose action has no field in {@link songscribe.ui.action.Actions}.
-     *
      * @param description names the item in the failure when no item matches
      */
     void clickMenuItem(String description, Predicate<JMenuItem> matches) {
-        GuiActionRunner.execute(() -> {
-            var item = findMenuItem(null, matches);
-
-            if (item == null) {
-                throw new IllegalArgumentException("No JMenuItem found for " + description);
-            }
-
-            item.doClick();
-        });
+        GuiActionRunner.execute(menuItemClick(description, matches)::run);
         pause();
     }
 
-    /** Call it on the event thread. */
-    @Nullable
-    JMenuItem findMenuItemForAction(@Nullable MenuElement parent, UIAction action) {
-        return findMenuItem(parent, item -> item.getAction() == action);
+    /**
+     * Fails at once when the menu bar has no item for {@code action}. Do not call it on the event
+     * thread.
+     *
+     * @return the click, to run on the event thread
+     */
+    Runnable menuItemClick(UIAction action) {
+        return menuItemClick(descriptionOf(action), isItemOf(action));
     }
 
     /**
-     * Call it on the event thread.
+     * @param description names the item in the failure when no item matches
+     */
+    Runnable menuItemClick(String description, Predicate<JMenuItem> matches) {
+        return requireMenuItem(description, matches)::doClick;
+    }
+
+    boolean isMenuItemChecked(UIAction action) {
+        var item = requireMenuItem(descriptionOf(action), isItemOf(action));
+
+        return AppDriver.readOnEventThread(item::isSelected);
+    }
+
+    /** @param description names the item in the failure when no item matches */
+    boolean isMenuItemEnabled(String description, Predicate<JMenuItem> matches) {
+        var item = requireMenuItem(description, matches);
+
+        return AppDriver.readOnEventThread(item::isEnabled);
+    }
+
+    /**
+     * @throws AssertionError when {@code read} answers null; a read for which null is a real
+     *     answer uses {@link GuiActionRunner#execute(java.util.concurrent.Callable)} instead
+     */
+    static <T> T readOnEventThread(Callable<T> read) {
+        var result = GuiActionRunner.execute(read);
+
+        if (result == null) {
+            throw new AssertionError("a read on the event thread answered null");
+        }
+
+        return result;
+    }
+
+    <T extends Component> Collection<T> showingComponentsOf(Class<T> type) {
+        return robot().finder().findAll(new GenericTypeMatcher<>(type, true) {
+            @Override
+            protected boolean isMatching(T candidate) {
+                return true;
+            }
+        });
+    }
+
+    private static String descriptionOf(UIAction action) {
+        return "action " + action.getName();
+    }
+
+    private static Predicate<JMenuItem> isItemOf(UIAction action) {
+        return item -> item.getAction() == action;
+    }
+
+    private static JMenuItem requireMenuItem(String description, Predicate<JMenuItem> matches) {
+        var item = GuiActionRunner.execute(() -> findMenuItem(MainFrame.getInstance().getJMenuBar(), matches));
+
+        if (item == null) {
+            throw new IllegalArgumentException("No JMenuItem found for " + description);
+        }
+
+        return item;
+    }
+
+    /**
+     * It reads a live menu, so call it on the event thread.
      *
-     * @param parent the menu element to search below; {@code null} searches the whole menu bar
      * @return the first item below {@code parent}, depth first, that {@code matches} accepts, or
      *     {@code null} when none does
      */
-    @Nullable
-    static JMenuItem findMenuItem(@Nullable MenuElement parent, Predicate<JMenuItem> matches) {
-        var searched = parent == null ? MainFrame.getInstance().getJMenuBar() : parent;
-
-        for (var element : searched.getSubElements()) {
+    private static @Nullable JMenuItem findMenuItem(MenuElement parent, Predicate<JMenuItem> matches) {
+        for (var element : parent.getSubElements()) {
             if (element instanceof JMenuItem item && matches.test(item)) {
                 return item;
             }
@@ -363,8 +504,70 @@ final class AppDriver {
      *     the name of the process
      */
     void selectApplicationMenuItem(String titlePrefix) {
-        runOsascript(SELECT_APPLICATION_MENU_ITEM_SCRIPT, Long.toString(ProcessHandle.current().pid()), titlePrefix);
+        bringToFront();
+        runOsascript(SELECT_APPLICATION_MENU_ITEM_SCRIPT, PROCESS_ID, titlePrefix);
         pause();
+    }
+
+    /**
+     * Takes the focus from this application for about one second. This application must be in front.
+     * When this returns, it is in front again, the next click acts on what it hits, and one of its
+     * components has the focus, which can be a component of an alert that the loss of the focus
+     * opened.
+     * <p>
+     * Do not call this on the event thread. The app that started the Gradle daemon needs
+     * Accessibility access.
+     */
+    void switchToOtherApplicationAndBack() {
+        runOsascript(SWITCH_TO_FINDER_AND_BACK_SCRIPT);
+        awaitReturn();
+    }
+
+    /**
+     * Brings another application to the front, then clicks this one, which brings it back. When
+     * this returns, the next click acts on what it hits. This application must be in front, and no
+     * Finder window may cover the point.
+     * <p>
+     * It needs the thread and the access that {@link #switchToOtherApplicationAndBack} needs.
+     */
+    void returnFromOtherApplicationWithClickAt(Point screenPoint) {
+        runOsascript(
+            SWITCH_TO_FINDER_BEFORE_CLICK_SCRIPT, Integer.toString(screenPoint.x), Integer.toString(screenPoint.y));
+
+        try {
+            clickAt(screenPoint);
+            awaitReturn();
+        } catch (Throwable e) {
+            bringToFront();
+            throw e;
+        }
+    }
+
+    private void awaitReturn() {
+        Pause.pause(new Condition("this application has the focus again and takes clicks") {
+            @Override
+            public boolean test() {
+                return focusOwner() != null && !isActivationClickSuppressed();
+            }
+        }, Timeout.timeout(APPLICATION_SWITCH_TIMEOUT_MS));
+        pause();
+    }
+
+    /**
+     * The application raises the glass pane when it goes to the background, and lowers it some time
+     * after the return. Until then the pane takes the first click.
+     */
+    private static boolean isActivationClickSuppressed() {
+        return readOnEventThread(() -> MainFrame.getInstance().getGlassPane().isVisible());
+    }
+
+    private void bringToFront() {
+        runOsascript(BRING_PROCESS_TO_FRONT_SCRIPT, PROCESS_ID);
+    }
+
+    /** The component that has the keyboard focus, or {@code null} when none has. */
+    @Nullable Component focusOwner() {
+        return GuiActionRunner.execute(() -> KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
     }
 
     /**
@@ -401,19 +604,18 @@ final class AppDriver {
         }
     }
 
-    static boolean isEnabled(UIAction action) {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(action::isEnabled));
+    boolean isEnabled(UIAction action) {
+        return AppDriver.readOnEventThread(action::isEnabled);
     }
 
-    /** Opens {@code file} as File &gt; Open does. */
     void openFile(File file) {
         GuiActionRunner.execute(() -> MainFrame.getInstance().handleOpenFile(file));
         pause();
     }
 
     /**
-     * Takes the file of the document out of the recent documents and shows a new document with no
-     * file, so that no later test starts on it. Does nothing when the document has no file.
+     * Does nothing when the document has no file. Otherwise it shows a new document, so that no
+     * later test starts on this one.
      */
     void forgetCurrentFile() {
         GuiActionRunner.execute(() -> {

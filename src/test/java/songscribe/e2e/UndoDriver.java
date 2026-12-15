@@ -20,10 +20,6 @@
 
 package songscribe.e2e;
 
-import java.util.Objects;
-
-import org.assertj.swing.edt.GuiActionRunner;
-
 import songscribe.Strings;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.MainFrame;
@@ -39,66 +35,66 @@ final class UndoDriver {
     private final AppDriver app;
     private final ScoreDriver score;
 
-    UndoDriver(AppDriver app, ScoreDriver score) {
-        this.app = app;
+    UndoDriver(ScoreDriver score) {
+        app = score.app();
         this.score = score;
     }
 
-    /** Clicks Undo and lays out every line that the step can change. */
     void undo() {
-        app.clickAction(Actions.UNDO_ACTION);
-        score.layOutEveryLine();
+        app.clickMenuItem(Actions.UNDO_ACTION);
     }
 
-    /** Clicks Redo and lays out every line that the step can change. */
     void redo() {
-        app.clickAction(Actions.REDO_ACTION);
-        score.layOutEveryLine();
+        app.clickMenuItem(Actions.REDO_ACTION);
     }
 
-    private static UndoHistory history() {
-        return MainFrame.getInstance().getScoreView().getUndoHistory();
+    private UndoHistory history() {
+        return score.scoreView().getUndoHistory();
     }
 
-    static boolean canUndo() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> history().canUndo()));
+    boolean canUndo() {
+        return AppDriver.readOnEventThread(() -> history().canUndo());
     }
 
-    static boolean isModified() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(() -> history().isModified()));
+    boolean isModified() {
+        return AppDriver.readOnEventThread(() -> history().isModified());
     }
 
-    static String undoLabel() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> history().undoLabel()));
+    String undoLabel() {
+        return AppDriver.readOnEventThread(() -> history().undoLabel());
     }
 
-    /** The undo label of a step that records the operation {@code opKey} names. */
     static String undoLabelOf(String opKey) {
         return Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, Strings.get(opKey));
     }
 
-    static String title() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> MainFrame.getInstance().getTitle()));
+    private String title() {
+        return AppDriver.readOnEventThread(() -> MainFrame.getInstance().getTitle());
     }
 
-    /**
-     * Asserts that the document has no undo step and shows {@code cleanTitle}, the title it had
-     * when it was clean.
-     */
-    static void assertUnmodified(String cleanTitle, String description) {
+    /** The title of the window now, for a document that is unmodified. */
+    CleanTitle cleanTitle() {
+        return new CleanTitle(title());
+    }
+
+    void assertTitleClean(CleanTitle cleanTitle, String description) {
+        assertThat(title()).as(description + ": no unsaved-changes mark").isEqualTo(cleanTitle.text());
+    }
+
+    void assertTitleModified(CleanTitle cleanTitle, String description) {
+        assertThat(title()).as(description + ": the unsaved-changes mark shows").isNotEqualTo(cleanTitle.text());
+    }
+
+    void assertUnmodified(CleanTitle cleanTitle, String description) {
         assertThat(canUndo()).as(description + ": no undo step").isFalse();
-        assertThat(title()).as(description + ": no unsaved-changes mark").isEqualTo(cleanTitle);
+        assertTitleClean(cleanTitle, description);
     }
 
-    /**
-     * Asserts that the top undo step records {@code opKey} and the document is modified, then
-     * undoes it and asserts that it was the only step since {@code cleanTitle} showed.
-     */
-    void assertOneUndoStep(String opKey, String cleanTitle) {
+    void assertOneUndoStep(String opKey, CleanTitle cleanTitle) {
         assertThat(undoLabel()).as("the commit adds an undo step").isEqualTo(undoLabelOf(opKey));
-        assertThat(title()).as("the commit marks the document modified").isNotEqualTo(cleanTitle);
+        assertThat(title()).as("the commit marks the document modified").isNotEqualTo(cleanTitle.text());
 
-        app.clickAction(Actions.UNDO_ACTION);
+        undo();
         assertUnmodified(cleanTitle, "one Undo takes the commit back");
     }
 }

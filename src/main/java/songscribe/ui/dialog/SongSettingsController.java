@@ -65,7 +65,7 @@ public final class SongSettingsController extends DocumentDialogController<SongS
             song.getMetadata(),
             song.getFonts(),
             song.getLineWidthSs(),
-            new LyricsContext(song.getLyricsText(getScoreView().getActiveScript()), !song.getTranslatedLyrics().isEmpty())
+            new LyricsContext(song.lyricWords(getScoreView().getActiveScript()), !song.getTranslatedLyrics().isEmpty())
         );
     }
 

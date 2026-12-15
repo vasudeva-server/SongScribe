@@ -23,23 +23,14 @@ The guards, by item:
 
 ### 16. The words of the lyrics, in place of a text that is written and then parsed
 
-`Song.getLyricsText` has one caller, and its result has one use: `SongMetadata.titleFromLyrics` parses it. The text marks a syllable with `-`, a compound with `--` and a melisma with `_`, and the parser loses two of those facts (defect 1).
+The _Take_ button of the song settings dialog makes a title from the first words of the lyrics. The lyrics reach it as a list of words.
 
-The correct structure:
+The structure:
 
-- `Song.lyricWords(Script)` answers the words of the lyrics, in song order. A word joins its syllables across carriers and line breaks, and a compound keeps its hyphen. `Song` is the owner, because a word can cross a line. The operation reads only the syllables: the end of a syllable states whether its word continues, and a carrier has no text. So it repeats no walk of `LyricChain`.
-- `SongTitle.fromLyricWords(List<String> words, int maxWords)` joins the first words and starts each word after the first with a capital, as today. It drops a last character that is not a letter, as today. A part of a compound after the first starts with a capital too, as today: "self-giving" becomes "self-Giving".
+- `Song.lyricWords(Script)` answers the words of the lyrics, in song order. A word joins its syllables across carriers and line breaks. A compound, such as "self-giving", is one word and keeps its hyphen. `Song` is the owner, because a word can cross a line. The operation reads only the syllables: the end of a syllable states whether its word continues, and a carrier has no text. So it repeats no walk of `LyricChain`.
+- `SongMetadata.titleFromLyricWords(List<String> words, int maxWords)` joins the first `maxWords` words with one space. Each word after the first starts with a capital, and so does each part of a compound after its first part: "self-giving love" gives "self-Giving Love". At the end of the title it drops a comma, a semicolon, a colon, a hyphen, a dash, a period and an ellipsis, also when no more words follow. It keeps "?", "!", a closing quotation mark or bracket, a letter with its accent, and a digit.
+- `SongMetadata` is the owner of the second operation until item 14 adds `SongTitle`. Then it becomes `SongTitle.fromLyricWords`.
 - `LyricsContext` holds the words, and the _Take_ button is enabled when there is one.
-- Delete `getLyricsText` and `titleFromLyrics`.
-
-If you refuse item 14, the second operation stays on `SongMetadata`.
-
-**A question about the count.** The user asks for the first N words. How many words is a compound, such as "self-giving"?
-
-- **One.** "Self-giving love" is two words.
-- **One for each part, as today.** "Self-giving love" is three words. `lyricWords` then answers each word with its count of parts.
-
-A title keeps a compound whole with both answers, as today.
 
 The four private normalizers at the end of `Song` (`dom/Song.java:811`–`:825`) stay. Each has one caller, the setter of its field, and states the rule of that field.
 
@@ -147,7 +138,6 @@ If you refuse item 4, `place()` calls `Song.addLine(int, Line)`.
 
 ### What stays, and the defects
 
-- **A defect.** **A title taken from the lyrics joins or splits words.** `Song.getLyricsText` (`dom/Song.java:157`) writes `_` for a melisma and for each of its carriers, and no space after them. `SongMetadata.titleFromLyrics` (`dom/SongMetadata.java:145`) ignores `_`. So the words "me" (with a melisma) and "you" become "meyou". A word that crosses a line break gets `-` and then a line feed, so "be-loved" becomes "be Loved". Item 16.
 - **A defect.** **A number that is not finite passes the MusicXML reader.** `DocumentValidation.parseDoubleOrThrow` (`io/DocumentValidation.java:81`) accepts `NaN` and `Infinity`. `HeaderMapper` then gives the song a rest length or a row height adjustment that is no number (`io/musicxml/HeaderMapper.java:316`, `:322`), and turns a font size of `NaN` into 0 (`:349`). Item 2.
 - **Guards that no production caller can reach.** Each one is deleted by the item that names it.
 

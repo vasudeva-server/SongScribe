@@ -402,9 +402,9 @@ class LineSelectionHandler {
     /**
      * A lyric is the <b>only</b> thing selectable in EDIT mode, because insertion cannot reach it
      * anyway: {@code mouseMoved} clears the insertion preview over a lyric box. The
-     * {@link LineComponent#hasPreviewElement()} guard is a fallback for a preview that appears
-     * over lyric text without mouse movement; insertion wins there. Takes the already-computed
-     * cascade result, so an element head over the lyric still wins.
+     * {@link LineComponent#hasPreviewElement()} guard is only for a layout that changes with no
+     * song change, which can put lyric text under the preview; insertion wins there. Takes the
+     * already-computed cascade result, so an element head over the lyric still wins.
      *
      * @param target {@code null} when the press landed on nothing
      */
@@ -478,6 +478,10 @@ class LineSelectionHandler {
     }
 
     void handleRelease() {
+        // Some presses never reach handlePress, such as the later ones of a taken EntryGesture. A
+        // band still armed here would let the drag of such a press sweep from an older press.
+        bandArmed = false;
+
         if (dragging) {
             // The two staff-space endpoints are deliberately left alone. Every read of them is
             // gated on dragging, which is false from here until the next press overwrites both.

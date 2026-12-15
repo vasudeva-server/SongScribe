@@ -26,7 +26,6 @@ file and the code say.
 - You cannot ask the user. Make routine choices yourself. Stop and return
   `DECISION` before you do any of these:
   - make a design choice that the section does not settle;
-  - change an existing contract in a way that the section does not state;
   - decide what a musical or domain promise is.
 - When a fix can only be made as a workaround, and the section does not say that
   the user accepted one, return `DECISION`. See *Never propose a fix that

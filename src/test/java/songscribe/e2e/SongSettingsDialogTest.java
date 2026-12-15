@@ -28,11 +28,10 @@ import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
-import java.util.Objects;
 import javax.swing.JComponent;
+import javax.swing.KeyStroke;
 import javax.swing.text.JTextComponent;
 
-import org.assertj.swing.core.MouseButton;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.timing.Condition;
@@ -64,22 +63,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * from the composer and the lyricist; OK and Cancel over both tabs; a title font in the score through
  * OK, Undo and File &gt; New; the guard on a blank title; what a reopening shows and where; and the
  * double-click on a title that opens the dialog on that title's field.
- * <p>
- * The default fixture is numbered, carries lyrics and has no subtitle.
  */
 class SongSettingsDialogTest extends E2ETest {
 
-    /** Numbered, with lyrics, a title font of its own and no subtitle. */
-    private static final String FIXTURE = "long-last-syllable";
-
-    /** Three notes; the title {@code Rock and roll} and the subtitle {@code A song of hope}. */
-    private static final String TITLE_AND_SUBTITLE_FIXTURE = "title-and-subtitle";
-
-    /**
-     * Three notes; the composer and the lyricist are {@value #ANOTHER_PERSON}; the music date is
-     * March 14, 2008, and the words have no separate date.
-     */
-    private static final String DATE_AFTER_2007_FIXTURE = "date-after-2007";
+    /** The one syllable of {@link SongFixture#LONG_LAST_SYLLABLE}: the first word of a title keeps its case. */
+    private static final String TAKEN_TITLE = "ing";
 
     /** Padded, with straight quotes that the title's normalization turns curly. */
     private static final String TYPED_TITLE = "  Rock \"n\" roll  ";
@@ -112,7 +100,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     private static final String EMPTY = "";
 
-    /** The first row of the font chooser's size list: its smallest size, unlike the fixture's title size. */
+    /** The first row of the font chooser's size list: its smallest size, unlike the title size of {@link SongFixture#LONG_LAST_SYLLABLE}. */
     private static final int SMALLEST_SIZE_INDEX = 0;
 
     private static final int MOVE_OFFSET_PX = 40;
@@ -120,11 +108,11 @@ class SongSettingsDialogTest extends E2ETest {
     private static final int FOCUS_TIMEOUT_MS = 5_000;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
 
     @Test
     void testTakeFillsTheTitleFromTheLyricsAndChangesThePreview() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
 
         dialog.button(SongSettingsDialog.TAKE_BUTTON).requireEnabled();
@@ -135,7 +123,8 @@ class SongSettingsDialogTest extends E2ETest {
         app.pause();
         assertThat(dialog.textBox(SongSettingsDialog.TITLE_FIELD).text())
             .as("Take fills the title from the lyrics")
-            .isNotEqualTo(initialTitle);
+            .isNotEqualTo(initialTitle)
+            .isEqualTo(TAKEN_TITLE);
         requirePreviewChanged(dialog, SongSettingsDialog.TITLE_PREVIEW, preview, "after Take");
 
         cancel(dialog);
@@ -153,7 +142,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testTheNumberChangesTheTitlePreviewAsItIsTyped() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
         var preview = capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW);
 
@@ -165,7 +154,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testTheTitlePreviewShowsTheNormalizedTitleAsItIsTypedAndLeavingTheFieldNormalizesIt() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
         var preview = capturePreview(dialog, SongSettingsDialog.TITLE_PREVIEW);
 
@@ -187,7 +176,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testChooseShowsTheChosenTitleFontAndResetShowsTheDefault() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
         var label = dialog.label(SongSettingsDialog.TITLE_FONT_LABEL);
         var fixtureDescription = label.text();
@@ -212,7 +201,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testTheSubtitlePreviewExpandsAndCollapsesAndTheWindowKeepsItsHeight() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
 
         assertThat(previewHeight(dialog)).as("the fixture has no subtitle, so its preview is collapsed").isZero();
@@ -237,7 +226,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testLeavingTheSubtitleFieldNormalizesIt() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
 
         enterText(dialog, SongSettingsDialog.SUBTITLE_FIELD, TYPED_SUBTITLE);
@@ -252,7 +241,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testTheMonthAndTheDayFollowTheYearAndTheMonthAndTheAttributionPreviewChangesAtEachStep() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         var month = dialog.comboBox(SongSettingsDialog.MUSIC_MONTH_COMBO);
@@ -293,7 +282,7 @@ class SongSettingsDialogTest extends E2ETest {
         year.requireEmpty();
 
         enterText(dialog, SongSettingsDialog.MUSIC_YEAR_FIELD, TYPED_YEAR);
-        GuiActionRunner.execute(() -> dialogs.dispatchKey(year.target(), KeyEvent.VK_TAB));
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(year.target(), KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
 
         awaitFocusOn(SongSettingsDialog.MUSIC_MONTH_COMBO);
 
@@ -302,7 +291,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testTheDaysFollowTheMonth() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
         commitYear(dialog, TYPED_YEAR);
@@ -314,7 +303,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testOkCommitsTheTitleTheNumberTheSubtitleThePlaceAndTheDateOfBothTabsAndTheScoreShowsTheTitle() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var scoreTitle = PixelCapture.capture(titleComponent());
         var dialog = dialogs.openSongSettings();
 
@@ -346,7 +335,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testABlankTitleDisablesOkAndLeavingItRestoresTheTitleWithAnAlert() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         var dialog = dialogs.openSongSettings();
         var title = dialog.textBox(SongSettingsDialog.TITLE_FIELD).text();
 
@@ -422,7 +411,7 @@ class SongSettingsDialogTest extends E2ETest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(TitleBlockPart.class)
     void testDoubleClickingATitleOpensTheTitleTabWithTheCaretInThatTitlesField(TitleBlockPart part) {
-        score.loadFixture(TITLE_AND_SUBTITLE_FIXTURE);
+        score.loadFixture(SongFixture.TITLE_AND_SUBTITLE);
         score.enterSelectMode();
 
         var scoreComponent = switch (part) {
@@ -430,7 +419,12 @@ class SongSettingsDialogTest extends E2ETest {
             case SUBTITLE -> subtitleComponent();
         };
 
-        app.robot().click(scoreComponent, MouseButton.LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
+        var center = AppDriver.readOnEventThread(() -> {
+            var location = scoreComponent.getLocationOnScreen();
+
+            return new Point(location.x + scoreComponent.getWidth() / 2, location.y + scoreComponent.getHeight() / 2);
+        });
+        app.doubleClickAt(center);
         var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
 
         dialog.list(BaseDialog.TAB_LIST).requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_TAB_TITLE));
@@ -441,9 +435,9 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testATitleFontReachesTheScoreOnOkAndLeavesItOnOneUndoAndComesBackOnRedo() {
-        score.loadFixture(FIXTURE);
-        var cleanTitle = UndoDriver.title();
-        UndoDriver.assertUnmodified(cleanTitle, "the loaded fixture");
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
+        var cleanTitle = undo.cleanTitle();
+        undo.assertUnmodified(cleanTitle, "the loaded fixture");
         var fixtureFont = titleComponentFont();
         assertThat(fixtureFont).as("the fixture has a title font of its own")
             .isNotEqualTo(DocumentFonts.defaultFonts().getTitleFont());
@@ -469,7 +463,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testFileNewShowsTheDefaultTitleFont() {
-        score.loadFixture(FIXTURE);
+        score.loadFixture(SongFixture.LONG_LAST_SYLLABLE);
         assertThat(titleComponentFont()).as("the fixture has a title font of its own")
             .isNotEqualTo(DocumentFonts.defaultFonts().getTitleFont());
 
@@ -487,7 +481,7 @@ class SongSettingsDialogTest extends E2ETest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(OkGesture.class)
     void testOkOnAComposerWhoseYearsExcludeTheDateClearsItWithAWarningAndTheNextOkCommits(OkGesture gesture) {
-        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        score.loadFixture(SongFixture.DATE_AFTER_2007);
         var dialog = openOnASongByAnotherPerson();
         enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
 
@@ -498,7 +492,7 @@ class SongSettingsDialogTest extends E2ETest {
             }
             case ENTER -> {
                 var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
-                dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyEvent.VK_ENTER));
+                dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
                 dismissDateClearedWarning();
             }
         }
@@ -516,7 +510,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testLeavingAComposerWhoseYearsExcludeTheDateClearsThatDateWithAWarningAndMovesTheFocus() {
-        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        score.loadFixture(SongFixture.DATE_AFTER_2007);
         var dialog = openOnASongByAnotherPerson();
 
         var composer = changeComposerToSriChinmoyAndTabAway(dialog);
@@ -525,7 +519,7 @@ class SongSettingsDialogTest extends E2ETest {
         Pause.pause(new Condition("Tab moves the focus out of the composer field") {
             @Override
             public boolean test() {
-                var owner = dialogs.focusOwner();
+                var owner = app.focusOwner();
                 return owner != null && owner != composer;
             }
         }, Timeout.timeout(FOCUS_TIMEOUT_MS));
@@ -535,7 +529,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testTheWordsTakeTheYearsOfTheLyricistNotOfTheComposer() {
-        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        score.loadFixture(SongFixture.DATE_AFTER_2007);
         var dialog = openOnASongByAnotherPerson();
         changeComposerToSriChinmoyAndTabAway(dialog);
 
@@ -549,7 +543,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testABlankLyricistTakesTheComposerAndClearsAWordsDateThatTheComposersYearsExclude() {
-        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        score.loadFixture(SongFixture.DATE_AFTER_2007);
         var dialog = openOnASongByAnotherPerson();
         changeComposerToSriChinmoyAndTabAway(dialog);
         clickOn(dialog, SongSettingsDialog.DIFFERENT_DATE_CHECK);
@@ -570,7 +564,7 @@ class SongSettingsDialogTest extends E2ETest {
 
     @Test
     void testCancelOnAComposerWhoseYearsExcludeTheDateWarnsOfNothing() {
-        score.loadFixture(DATE_AFTER_2007_FIXTURE);
+        score.loadFixture(SongFixture.DATE_AFTER_2007);
         var before = metadata();
         var dialog = openOnASongByAnotherPerson();
         enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
@@ -617,7 +611,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     /**
-     * Opens the dialog on its Attribution tab, on the {@value #DATE_AFTER_2007_FIXTURE} fixture,
+     * Opens the dialog on its Attribution tab, on the {@link SongFixture#DATE_AFTER_2007} fixture,
      * whose music has another composer and a full date that Sri Chinmoy cannot have. Edits nothing.
      */
     private DialogFixture openOnASongByAnotherPerson() {
@@ -646,7 +640,7 @@ class SongSettingsDialogTest extends E2ETest {
         var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
 
         enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Attribution.SRI_CHINMOY);
-        dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyEvent.VK_TAB));
+        dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
         dismissDateClearedWarning();
 
         return composer;
@@ -683,7 +677,7 @@ class SongSettingsDialogTest extends E2ETest {
     private Font titleComponentFont() {
         var titleComponent = titleComponent();
 
-        return Objects.requireNonNull(GuiActionRunner.execute(titleComponent::getFont));
+        return AppDriver.readOnEventThread(titleComponent::getFont);
     }
 
     private void requireDaysFollowTheMonth(DialogFixture dialog) {
@@ -725,7 +719,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private @Nullable String focusOwnerName() {
-        var owner = dialogs.focusOwner();
+        var owner = app.focusOwner();
 
         return owner == null ? null : GuiActionRunner.execute(owner::getName);
     }
@@ -763,18 +757,18 @@ class SongSettingsDialogTest extends E2ETest {
         var preview = app.robot().finder()
             .findByName(dialog.target(), SongSettingsDialog.SUBTITLE_PREVIEW, JComponent.class, false);
 
-        return Objects.requireNonNull(GuiActionRunner.execute(preview::getHeight));
+        return AppDriver.readOnEventThread(preview::getHeight);
     }
 
     private SongMetadata metadata() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getMetadata()));
+        return AppDriver.readOnEventThread(() -> score.song().getMetadata());
     }
 
     private Component titleComponent() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getMainPanel().getTitleComponent()));
+        return AppDriver.readOnEventThread(() -> score.scoreView().getMainPanel().getTitleComponent());
     }
 
     private Component subtitleComponent() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getMainPanel().getSubtitleComponent()));
+        return AppDriver.readOnEventThread(() -> score.scoreView().getMainPanel().getSubtitleComponent());
     }
 }

@@ -35,7 +35,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
-import songscribe.error.RuntimeError;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.ScoreView;
@@ -51,17 +50,30 @@ public abstract class ScoreComponent extends JComponent {
     private final MouseAdapter mouseAdapter = new MouseAdapter() {
         @Override
         public void mouseClicked(MouseEvent e) {
-            if (UIUtils.isLeftClick(e)) {
+            if (UIUtils.isLeftClick(e) && !isLaterClickOfTakenGesture(e)) {
                 clicked(e);
             }
         }
 
         @Override
         public void mousePressed(MouseEvent e) {
-            if (UIUtils.isLeftClick(e)) {
-                scoreView.takeFocus();
+            if (!UIUtils.isLeftClick(e)) {
+                return;
+            }
+
+            scoreView.takeFocus();
+
+            if (e.getClickCount() == 1) {
+                EntryGesture.begin();
+            }
+
+            if (!isLaterClickOfTakenGesture(e)) {
                 pressed(e);
             }
+        }
+
+        private static boolean isLaterClickOfTakenGesture(MouseEvent e) {
+            return e.getClickCount() > 1 && EntryGesture.isTaken();
         }
 
         @Override
@@ -279,7 +291,8 @@ public abstract class ScoreComponent extends JComponent {
 
     /**
      * A double-click arrives as two clicks and the first takes the cancel-and-deselect path, so
-     * the selection is cleared before an editor opens.
+     * the selection is cleared before an editor opens. Not called for the later clicks of a taken
+     * {@link EntryGesture}.
      */
     protected void clicked(MouseEvent e) {
         // Playback state is read from the playback controller rather than from the
@@ -292,7 +305,10 @@ public abstract class ScoreComponent extends JComponent {
         scoreView.cancelPlacementAndDeselect();
     }
 
-    /** Reached only for a left press, after the score view takes the focus. */
+    /**
+     * Reached only for a left press, after the score view takes the focus. Not called for the later
+     * clicks of a taken {@link EntryGesture}.
+     */
     protected void pressed(MouseEvent e) {
     }
 

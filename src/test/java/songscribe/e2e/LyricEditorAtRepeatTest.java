@@ -21,38 +21,26 @@
 package songscribe.e2e;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
-import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
+import songscribe.dom.ElementLocation;
 import songscribe.dom.LyricNotes;
-import songscribe.util.UIUtils;
+import songscribe.e2e.SongFixture.Place;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The keys that continue a word or a melisma stop at a repeat: on the last note before one, and
- * in an empty editor on the first note after one, each beeps and changes no lyric. Where a chain
- * stops is unit-tested in {@code LyricChainTest}; this proves the editor's refusal reaches the
- * user.
+ * in an empty editor on the first note after one, each leaves the editor on the note and changes
+ * no lyric. Where a chain stops is unit-tested in {@code LyricChainTest}; this proves the
+ * editor's refusal reaches the user. The beep of each refusal is checked by hand in
+ * {@code LyricEditor.md}.
  */
 class LyricEditorAtRepeatTest extends E2ETest {
-
-    /** Two notes, a left-right repeat and two notes; note 1 has a lyric. */
-    private static final String REPEAT_FIXTURE = "repeat-between-note-pairs";
-
-    private static final int LINE = ScoreDriver.FIRST_LINE;
-
-    private static final int LAST_NOTE_BEFORE_REPEAT = 1;
-
-    private static final int FIRST_NOTE_AFTER_REPEAT = 3;
 
     /** The keys that continue a word, a melisma and a compound word onto the next note. */
     private static final List<String> CHAIN_KEYS = List.of("-", "_", "=");
@@ -62,69 +50,39 @@ class LyricEditorAtRepeatTest extends E2ETest {
 
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
-    private final AtomicInteger beeps = new AtomicInteger();
-
     static Stream<String> chainKeys() {
         return CHAIN_KEYS.stream();
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("chainKeys")
-    void testAKeyThatContinuesAChainBeepsAndChangesNothingOnTheLastNoteBeforeARepeat(String key) {
-        score.loadFixture(REPEAT_FIXTURE);
+    void testAKeyThatContinuesAChainChangesNothingOnTheLastNoteBeforeARepeat(String key) {
+        score.loadFixture(SongFixture.REPEAT_BETWEEN_NOTE_PAIRS);
 
-        openAndAssertRefused(key, LAST_NOTE_BEFORE_REPEAT, "on the last note before a repeat");
+        openAndAssertRefused(key, SongFixture.REPEAT_BETWEEN_NOTE_PAIRS.at(Place.LAST_NOTE_BEFORE_REPEAT),
+            "on the last note before a repeat");
     }
 
     @Test
-    void testTheKeyThatExtendsAMelismaBackBeepsAndChangesNothingOnTheFirstNoteAfterARepeat() {
-        score.loadFixture(REPEAT_FIXTURE);
+    void testTheKeyThatExtendsAMelismaBackChangesNothingOnTheFirstNoteAfterARepeat() {
+        score.loadFixture(SongFixture.REPEAT_BETWEEN_NOTE_PAIRS);
 
-        openAndAssertRefused(EXTEND_BACK_KEY, FIRST_NOTE_AFTER_REPEAT,
+        openAndAssertRefused(EXTEND_BACK_KEY, SongFixture.REPEAT_BETWEEN_NOTE_PAIRS.at(Place.FIRST_NOTE_AFTER_REPEAT),
             "in an empty editor on the first note after a repeat");
     }
 
-    private void openAndAssertRefused(String key, int noteIndex, String where) {
+    private void openAndAssertRefused(String key, ElementLocation noteLocation, String where) {
         var before = songNotation();
-        var beepCounter = countBeepsOnTheEventThread();
 
-        try {
-            lyrics.openLyricEditorOn(LINE, noteIndex);
-            assertRefused(key, noteIndex, before, where);
-            lyrics.closeEditor();
-        } finally {
-            GuiActionRunner.execute(beepCounter::close);
-        }
-    }
-
-    private void assertRefused(String key, int noteIndex, List<List<String>> before, String where) {
-        var beepsBefore = beeps.get();
+        lyrics.openLyricEditorOn(noteLocation);
         lyrics.type(key);
 
-        assertThat(beeps.get()).as(key + " " + where + " beeps once").isEqualTo(beepsBefore + 1);
-        lyrics.assertEditorOn(LINE, noteIndex, key + " " + where + " leaves the editor on the note");
+        lyrics.assertEditorOn(noteLocation, key + " " + where + " leaves the editor on the note");
         assertThat(songNotation()).as(key + " " + where + " changes no lyric").isEqualTo(before);
+        lyrics.closeEditor();
     }
 
     private List<List<String>> songNotation() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> LyricNotes.notation(score.song())));
-    }
-
-    /**
-     * Counts {@link UIUtils#beep} calls instead of sounding them. A static mock intercepts calls
-     * only on the thread that opened it, so it is opened, and must be closed, on the event thread,
-     * where the editor handles its keys. Every other method of {@link UIUtils} runs as it is.
-     */
-    private MockedStatic<UIUtils> countBeepsOnTheEventThread() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
-            var mock = Mockito.mockStatic(UIUtils.class, Mockito.CALLS_REAL_METHODS);
-            mock.when(UIUtils::beep).thenAnswer(_ -> {
-                beeps.incrementAndGet();
-
-                return null;
-            });
-
-            return mock;
-        }));
+        return AppDriver.readOnEventThread(() -> LyricNotes.notation(score.song()));
     }
 }

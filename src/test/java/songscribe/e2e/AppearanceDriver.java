@@ -20,8 +20,6 @@
 
 package songscribe.e2e;
 
-import java.util.Objects;
-
 import com.formdev.flatlaf.FlatLaf;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.timing.Condition;
@@ -60,11 +58,11 @@ final class AppearanceDriver {
     }
 
     static Appearance current() {
-        return Objects.requireNonNull(GuiActionRunner.execute(AppearanceManager::getPreference));
+        return AppDriver.readOnEventThread(AppearanceManager::getPreference);
     }
 
     static boolean isThemeDark() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(FlatLaf::isLafDark));
+        return AppDriver.readOnEventThread(FlatLaf::isLafDark);
     }
 
     void switchTo(Appearance appearance) {
@@ -89,7 +87,6 @@ final class AppearanceDriver {
         app.runOsascript(SET_SYSTEM_DARK_MODE_SCRIPT_PREFIX + dark);
     }
 
-    /** Waits until the theme is dark or light, as {@code dark} says, and then until its transition ends. */
     void awaitTheme(boolean dark) {
         Pause.pause(new Condition(dark ? "the theme turns dark" : "the theme turns light") {
             @Override

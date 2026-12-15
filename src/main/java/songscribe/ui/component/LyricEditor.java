@@ -431,10 +431,6 @@ public final class LyricEditor extends MyJTextField {
         return element;
     }
 
-    public Line getActiveLine() {
-        return line;
-    }
-
     public Script getActiveScript() {
         return activeScript;
     }
@@ -484,18 +480,7 @@ public final class LyricEditor extends MyJTextField {
                 return;
             }
 
-            focused = false;
-            var commitSpec = neutralCommitSpec();
-
-            if (!ensureLyricFits(commitSpec)) {
-                // Keep the editor open and focused so the user can shorten the too-long lyric.
-                focused = true;
-                requestFocusInWindow();
-                return;
-            }
-
-            commitWrite(commitSpec);
-            dismiss(false);
+            finish();
         }
     }
 
@@ -669,18 +654,7 @@ public final class LyricEditor extends MyJTextField {
         bindKey(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK, ACTION_KEY_SHIFT_TAB,
             () -> { logState("key SHIFT-TAB"); retreat(); });
 
-        bindKey(KeyEvent.VK_ENTER, ACTION_KEY_ENTER, () -> {
-            logState("key ENTER");
-            var commitSpec = neutralCommitSpec();
-
-            if (!ensureLyricFits(commitSpec)) {
-                // Keep the editor open (it retains focus) so the user can shorten the lyric.
-                return;
-            }
-
-            commitWrite(commitSpec);
-            dismiss(true);
-        });
+        bindKey(KeyEvent.VK_ENTER, ACTION_KEY_ENTER, () -> { logState("key ENTER"); finish(); });
 
         bindKey(KeyEvent.VK_ESCAPE, ACTION_KEY_ESCAPE, () -> {
             logState("key ESCAPE");
@@ -713,9 +687,9 @@ public final class LyricEditor extends MyJTextField {
                 return;
             }
 
-            Toolkit.getDefaultToolkit().removeAWTEventListener(outsideClickListener);
-            outsideClickListener = null;
-            commitAndDismiss();
+            if (focused && getParent() != null) {
+                finish();
+            }
         };
 
         Toolkit.getDefaultToolkit().addAWTEventListener(outsideClickListener, AWTEvent.MOUSE_EVENT_MASK);
@@ -1123,28 +1097,28 @@ public final class LyricEditor extends MyJTextField {
         openOrDismiss(findNextEligible());
     }
 
-    // Re-entrant guard: clearing focused before the bracket opens prevents a second
-    // focusLost (fired by layout reflow inside the mutation) from re-entering.
-    private void commitAndDismiss() {
-        if (!focused || getParent() == null) {
-            return;
-        }
-
+    /**
+     * The editor is open.
+     *
+     * @return false when the lyric does not fit on the line: the user has seen the alert, nothing
+     *     is written, and the editor is still open
+     */
+    boolean finish() {
+        // Cleared before the bracket opens, because layout reflow inside the mutation fires a
+        // focusLost that would otherwise re-enter.
         focused = false;
-        logState("commitAndDismiss");
+        logState("finish");
         var commitSpec = neutralCommitSpec();
 
         if (!ensureLyricFits(commitSpec)) {
-            // Keep the editor open and focused; re-arm the outside-click listener (the caller
-            // removed it) so a later click can dismiss the editor once the lyric fits.
             focused = true;
-            installOutsideClickListener();
             requestFocusInWindow();
-            return;
+            return false;
         }
 
         commitWrite(commitSpec);
         dismiss(true);
+        return true;
     }
 
     public void dismiss(boolean isDoneEditing) {

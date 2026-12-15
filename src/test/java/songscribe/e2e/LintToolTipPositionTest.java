@@ -24,7 +24,6 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.util.Comparator;
-import java.util.Objects;
 import java.util.function.Predicate;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -44,9 +43,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * screen. The placement rule's cases are unit-tested in {@code LintToolTipPlacementTest}.
  */
 class LintToolTipPositionTest extends E2ETest {
-
-    /** A note with no lyric, a left repeat with no right repeat, and a note annotated "D.C. al Fine". */
-    private static final String EACH_KIND_FIXTURE = "lint-mark-of-each-kind";
 
     private static final int LINE = ScoreDriver.FIRST_LINE;
 
@@ -95,7 +91,6 @@ class LintToolTipPositionTest extends E2ETest {
             .max(Comparator.comparingInt(ZoomLevelAction::getZoomPercent))
             .orElseThrow();
         app.pressShortcut(highestZoom);
-        score.performLayout(LINE);
         score.scrollViewTo(new Point(0, score.lineBoundsInView(LINE).y));
         assertThat(itemOnScreen(row).getMaxX()).as("the zoom puts the annotation right of the view")
             .isGreaterThan(viewportOnScreen().getMaxX());
@@ -113,7 +108,7 @@ class LintToolTipPositionTest extends E2ETest {
         load();
         var row = panel.lintRowOf(Kind.REPEAT.matches);
         var frame = MainFrame.getInstance();
-        var originalBounds = Objects.requireNonNull(GuiActionRunner.execute(() -> frame.getBounds()));
+        var originalBounds = AppDriver.readOnEventThread(() -> frame.getBounds());
 
         try {
             var usable = usableScreen();
@@ -136,7 +131,7 @@ class LintToolTipPositionTest extends E2ETest {
     }
 
     private void load() {
-        score.loadFixture(EACH_KIND_FIXTURE);
+        score.loadFixture(SongFixture.LINT_MARK_OF_EACH_KIND);
         panel.showMessagesPanel();
     }
 
@@ -155,18 +150,17 @@ class LintToolTipPositionTest extends E2ETest {
     }
 
     private Rectangle viewportOnScreen() {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new Rectangle(score.viewport().getLocationOnScreen(), score.viewport().getSize())));
+        return AppDriver.readOnEventThread(() -> new Rectangle(score.viewport().getLocationOnScreen(), score.viewport().getSize()));
     }
 
     private static Rectangle usableScreen() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var configuration = MainFrame.getInstance().getGraphicsConfiguration();
             var bounds = configuration.getBounds();
             var insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
 
             return new Rectangle(bounds.x + insets.left, bounds.y + insets.top,
                 bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
-        }));
+        });
     }
 }

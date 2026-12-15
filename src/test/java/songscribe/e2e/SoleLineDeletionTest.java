@@ -25,7 +25,6 @@ import java.util.Objects;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
-import songscribe.dom.Key;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,16 +36,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SoleLineDeletionTest extends E2ETest {
 
-    /** One line in {@link Key#NO_ACCIDENTALS} with two notes. */
-    private static final String SOLE_LINE_FIXTURE = "sole-line-in-c";
-
     private static final int SOLE_LINE = 0;
 
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
 
     @Test
     void testDeletingTheSoleLineShowsAFreshLineAndOneUndoShowsTheLineAgain() {
-        score.loadFixture(SOLE_LINE_FIXTURE);
+        score.loadFixture(SongFixture.SOLE_LINE_IN_C);
         var elements = score.elementsOf(SOLE_LINE);
 
         deleteTheSoleLine();
@@ -62,7 +58,7 @@ class SoleLineDeletionTest extends E2ETest {
 
     @Test
     void testAClickEntersANoteOnTheFreshLine() {
-        score.loadFixture(SOLE_LINE_FIXTURE);
+        score.loadFixture(SongFixture.SOLE_LINE_IN_C);
 
         deleteTheSoleLine();
 
@@ -74,7 +70,7 @@ class SoleLineDeletionTest extends E2ETest {
     private void deleteTheSoleLine() {
         score.enterSelectMode();
         app.clickAt(score.staffHeaderPoint(SOLE_LINE));
-        app.clickAction(Actions.DELETE_ACTION);
+        app.clickMenuItem(Actions.DELETE_ACTION);
     }
 
     private void requireTheViewShowsOnlyTheSongsLine() {

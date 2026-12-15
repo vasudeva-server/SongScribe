@@ -23,6 +23,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -117,13 +118,13 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     // and on no other keystroke.
     private final ValueProperty<Boolean> subtitleEmpty = new ValueProperty<>(true);
 
-    // The song's lyrics, which the Take button derives a title from and is disabled without,
-    // and the width the previews wrap at, which is the song's line width. Both are set by
-    // populate on every opening.
+    // The words of the song's lyrics, which the Take button derives a title from and is disabled
+    // without, and the width the previews wrap at, which is the song's line width. Both are set
+    // by populate on every opening.
     //
-    // The lyrics stay a plain field: nothing observes them. They cannot change while the
+    // The words stay a plain field: nothing observes them. They cannot change while the
     // dialog is up, so populate sets the Take button's enablement once from them.
-    private String lyricsText = "";
+    private List<String> lyricWords = List.of();
     private final ValueProperty<Ss> wrapWidthSs = new ValueProperty<>(new Ss(0));
 
     SongSettingsTitleTab(SongSettingsDialog dialog) {
@@ -414,7 +415,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         var fonts = input.fonts();
 
         // First: the Take button's enablement at the end of this method reads it.
-        lyricsText = input.lyrics().text();
+        lyricWords = input.lyrics().words();
         wrapWidthSs.set(input.lineWidthSs());
         titleFont.set(fonts.getFont(FontKey.TITLE));
         subtitleFont.set(fonts.getFont(FontKey.SUBTITLE));
@@ -423,16 +424,16 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         titleField.rememberCurrentText();
         subtitle.set(metadata.subtitle());
         // The button takes its words from the lyrics, so it is meaningless without them.
-        takeButton.setEnabled(!lyricsText.isEmpty());
+        takeButton.setEnabled(!lyricWords.isEmpty());
     }
 
     private void takeTitleFromLyrics() {
         var maxWords = ((Number) takeFirstWordsSpinnerModel.getValue()).intValue();
-        title.set(SongMetadata.titleFromLyrics(lyricsText, maxWords));
+        title.set(SongMetadata.titleFromLyricWords(lyricWords, maxWords));
 
-        // Lyrics that are all melisma underscores extract to nothing, which the guard ignores
-        // — so the title the button failed to improve on is still what comes back if the user
-        // then empties the field.
+        // Words that hold only punctuation, such as "…", can give an empty title, which the guard
+        // ignores — so the title the button failed to improve on is still what comes back if the
+        // user then empties the field.
         titleField.rememberCurrentText();
     }
 }
