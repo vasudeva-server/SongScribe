@@ -144,7 +144,7 @@ table, never up the numbers.
 | 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18 | Layout | `dom`: `CollisionRegion`; plus `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
+| 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
 | 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
 | 20 | Selection | `ui/selection` | ⏳ | |
 | 21 | Clipboard | `ui/clipboard` | ⏳ | |

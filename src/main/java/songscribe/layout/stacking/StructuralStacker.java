@@ -26,7 +26,7 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 
 import songscribe.dom.ArticulationType;
-import songscribe.dom.CollisionRegion;
+import songscribe.layout.CollisionRegion;
 import songscribe.dom.Direction;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Ending;

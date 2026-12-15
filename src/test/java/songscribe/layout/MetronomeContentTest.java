@@ -22,31 +22,35 @@ package songscribe.layout;
 
 import java.awt.Font;
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
-import songscribe.dom.CollisionRegion;
-import songscribe.dom.DocumentScale;
-import songscribe.dom.NoteValue;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoMarking;
-import songscribe.font.TextMeasurement;
+import songscribe.font.ReferenceInk;
 import songscribe.smufl.SMuFLMetadata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * The vertical placement of the notes in a metronome marking. The corpus is the engraving rule: a
- * note with a stem stands on the text baseline, and a whole note is centered on the equals sign.
+ * The geometry of a metronome marking: the vertical placement of its notes and equals sign, and
+ * its regions. The corpus of the tests of the notes and of the equals sign is the engraving rule:
+ * a note with a stem stands on the text baseline, and a whole note is centered on the equals sign.
  * The equals sign is centered on the x-height of a description, and stands on the text baseline
- * when there is none.
+ * when there is none. The tests of the regions derive from the contract of {@link MetronomeContent}.
  */
 class MetronomeContentTest extends UnitTest {
 
@@ -55,14 +59,13 @@ class MetronomeContentTest extends UnitTest {
 
     private static final Font FONT = new Font(Font.SERIF, Font.PLAIN, ANNOTATION_FONT_SIZE_PX);
 
-    private static final Offset<Double> TOLERANCE = within(1.0e-6);
+    private static final double TOLERANCE_SS = 1.0e-6;
+
+    private static final Offset<Double> TOLERANCE = within(TOLERANCE_SS);
+
+    private static final int EXPECTED_BEAT_CHANGE_REGIONS = 3;
 
     private static final int BEATS_PER_MINUTE = 140;
-
-    private static double inkCenterYSs(String text) {
-        return DocumentScale.pxToSs(
-            TextMeasurement.requireVisualBounds(text, FONT).getCenterY());
-    }
 
     private static MetronomeContent tempoContent(BeatUnit unit, String description) {
         return MetronomeContent.forTempo(
@@ -108,49 +111,115 @@ class MetronomeContentTest extends UnitTest {
             .hasValue(0);
     }
 
-    @ParameterizedTest
-    @EnumSource(BeatUnit.class)
-    void testStemmedNoteStandsOnTheBaselineAndWholeNoteIsCenteredOnTheEqualsSign(BeatUnit unit) {
-        var content = contentStartingWith(unit);
-        var region = content.regions().getFirst();
-        var textBaselineYSs = textItems(content).getFirst().baselineOffsetSs();
+    private record MarkForm(String description, Function<BeatUnit, MetronomeContent> content) {
 
-        if (unit.noteValue() == NoteValue.WHOLE) {
-            var equalsCenterYSs = textBaselineYSs + inkCenterYSs(MetronomeContent.EQUALS_STR);
-
-            assertThat(region.yOffsetSs() + region.heightSs() / 2)
-                .isCloseTo(equalsCenterYSs, TOLERANCE);
-        } else {
-            assertThat(region.yOffsetSs() + region.heightSs())
-                .isCloseTo(textBaselineYSs, TOLERANCE);
+        @Override
+        public String toString() {
+            return description;
         }
     }
 
-    @ParameterizedTest
-    @EnumSource(BeatUnit.class)
-    void testEqualsSignIsCenteredOnTheXHeightOfADescription(BeatUnit unit) {
-        var content = tempoContent(unit, "a tempo");
+    private static final List<MarkForm> MARK_FORMS = List.of(
+        new MarkForm("beat change", MetronomeContentTest::contentStartingWith),
+        new MarkForm("tempo with a description", unit -> tempoContent(unit, "a tempo")),
+        new MarkForm("tempo without a description", unit -> tempoContent(unit, "")));
+
+    private static Stream<Arguments> formsWith(Predicate<BeatUnit> unitFilter) {
+        return MARK_FORMS.stream().flatMap(form -> Stream.of(BeatUnit.values())
+            .filter(unitFilter)
+            .map(unit -> Arguments.of(form, unit)));
+    }
+
+    private static Stream<Arguments> stemmedNoteCases() {
+        return formsWith(unit -> unit != BeatUnit.SEMI_BREVE);
+    }
+
+    private static Stream<Arguments> wholeNoteCases() {
+        return formsWith(unit -> unit == BeatUnit.SEMI_BREVE);
+    }
+
+    @ParameterizedTest(name = "{0}, {1}")
+    @MethodSource("stemmedNoteCases")
+    void testStemmedNoteStandsOnTheTextBaseline(MarkForm form, BeatUnit unit) {
+        var content = form.content().apply(unit);
+        var region = content.regions().getFirst();
+
+        assertThat(region.yOffsetSs() + region.heightSs())
+            .isCloseTo(textItems(content).getLast().baselineOffsetSs(), TOLERANCE);
+    }
+
+    @ParameterizedTest(name = "{0}, {1}")
+    @MethodSource("wholeNoteCases")
+    void testWholeNoteIsCenteredOnTheEqualsSign(MarkForm form, BeatUnit unit) {
+        var content = form.content().apply(unit);
+        var region = content.regions().getFirst();
+        var equalsSign = textItems(content).getFirst();
+
+        assertThat(region.yOffsetSs() + region.heightSs() / 2).isCloseTo(
+            equalsSign.baselineOffsetSs() + ReferenceInk.of(equalsSign.text(), FONT).centerYSs(),
+            TOLERANCE);
+    }
+
+    private static Stream<Arguments> beatChangeUnitPairs() {
+        return Stream.of(BeatUnit.values()).flatMap(from -> Stream.of(BeatUnit.values())
+            .map(to -> Arguments.of(from, to)));
+    }
+
+    @ParameterizedTest(name = "{0} to {1}")
+    @MethodSource("beatChangeUnitPairs")
+    void testRegionsRunLeftToRightWithEveryItemInsideOne(BeatUnit from, BeatUnit to) {
+        var content = MetronomeContent.forBeatChange(new BeatChange(from, to), FONT);
+        var regions = content.regions();
+
+        assertThat(regions).hasSize(EXPECTED_BEAT_CHANGE_REGIONS);
+
+        for (var i = 1; i < regions.size(); i++) {
+            var previous = regions.get(i - 1);
+
+            assertThat(regions.get(i).xOffsetSs())
+                .isGreaterThanOrEqualTo(previous.xOffsetSs() + previous.widthSs() - TOLERANCE_SS);
+        }
+
+        for (var item : content.items()) {
+            assertThat(regions).anySatisfy(region -> assertThat(item.xSs())
+                .isBetween(region.xOffsetSs() - TOLERANCE_SS,
+                    region.xOffsetSs() + region.widthSs() + TOLERANCE_SS));
+        }
+
+        var last = regions.getLast();
+
+        assertThat(last.xOffsetSs() + last.widthSs())
+            .isLessThanOrEqualTo(content.widthSs() + TOLERANCE_SS);
+    }
+
+    @Test
+    void testTextRegionsShareOneLineBoxWhenTheEqualsSignIsMoved() {
+        var content = tempoContent(BeatUnit.CROTCHET, "a tempo");
         var texts = textItems(content);
-        var equalsCenterYSs =
-            texts.getFirst().baselineOffsetSs() + inkCenterYSs(MetronomeContent.EQUALS_STR);
+        var regions = content.regions();
+        var equalsRegion = regions.get(regions.size() - 2);
+        var descriptionRegion = regions.getLast();
+
+        assertThat(texts.getFirst().baselineOffsetSs())
+            .isNotCloseTo(texts.getLast().baselineOffsetSs(), TOLERANCE);
+        assertThat(equalsRegion.yOffsetSs()).isCloseTo(descriptionRegion.yOffsetSs(), TOLERANCE);
+        assertThat(equalsRegion.heightSs()).isCloseTo(descriptionRegion.heightSs(), TOLERANCE);
+    }
+
+    @Test
+    void testEqualsSignIsCenteredOnTheXHeightOfADescription() {
+        var texts = textItems(tempoContent(BeatUnit.CROTCHET, "a tempo"));
+        var equalsCenterYSs = texts.getFirst().baselineOffsetSs()
+            + ReferenceInk.of(texts.getFirst().text(), FONT).centerYSs();
         var textBaselineYSs = texts.getLast().baselineOffsetSs();
 
-        assertThat(equalsCenterYSs).isCloseTo(textBaselineYSs + inkCenterYSs("x"), TOLERANCE);
-
-        var note = content.regions().getFirst();
-
-        if (unit.noteValue() == NoteValue.WHOLE) {
-            assertThat(note.yOffsetSs() + note.heightSs() / 2)
-                .isCloseTo(equalsCenterYSs, TOLERANCE);
-        } else {
-            assertThat(note.yOffsetSs() + note.heightSs()).isCloseTo(textBaselineYSs, TOLERANCE);
-        }
+        assertThat(equalsCenterYSs)
+            .isCloseTo(textBaselineYSs + ReferenceInk.of("x", FONT).centerYSs(), TOLERANCE);
     }
 
-    @ParameterizedTest
-    @EnumSource(BeatUnit.class)
-    void testEqualsSignStandsOnTheTextBaselineWithoutADescription(BeatUnit unit) {
-        var texts = textItems(tempoContent(unit, ""));
+    @Test
+    void testEqualsSignStandsOnTheTextBaselineWithoutADescription() {
+        var texts = textItems(tempoContent(BeatUnit.CROTCHET, ""));
 
         assertThat(texts.getFirst().baselineOffsetSs())
             .isCloseTo(texts.getLast().baselineOffsetSs(), TOLERANCE);

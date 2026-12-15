@@ -20,8 +20,6 @@
 
 package songscribe.layout;
 
-import songscribe.engraving.EngravingConstants;
-
 /**
  * The x-range of a single visual bracket of an ending, in the line's layout space.
  *
@@ -64,7 +62,7 @@ public record BracketRange(double x1Ss, double x2Ss, boolean hasClosingStroke) {
     public double armEndXSs() {
         return hasClosingStroke
             ? x2Ss
-            : x2Ss + EngravingConstants.VOLTA_BRACKET_SS / 2;
+            : x2Ss + EndingBracketGeometry.HALF_STROKE_SS;
     }
 
     BracketRange shiftedBy(double dxSs) {

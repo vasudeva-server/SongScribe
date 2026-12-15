@@ -25,10 +25,9 @@ import java.awt.Font;
 import songscribe.dom.DocumentScale;
 
 /**
- * The vertical ink of a reference string set in one font: a band that every text of one role is
- * placed in, so those texts share a baseline whatever their own ink. Ink is measured rather than
- * the font's ascent and descent, because many fonts leave slack above the ascenders and below the
- * descenders.
+ * The vertical ink of a reference string set in one font. Texts of one role that are placed by one
+ * reference share a baseline, whatever their own ink. Ink is measured rather than the font's ascent
+ * and descent, because many fonts leave slack above the ascenders and below the descenders.
  *
  * @param aboveBaselineSs from the top of the reference's ink down to the baseline
  * @param heightSs        from the top of the reference's ink to its bottom
@@ -45,5 +44,13 @@ public record ReferenceInk(double aboveBaselineSs, double heightSs) {
         return new ReferenceInk(
             DocumentScale.pxToSs(TextMeasurement.inkHeight(boundsPx)),
             DocumentScale.pxToSs(boundsPx.getHeight()));
+    }
+
+    /**
+     * @return the middle of the ink, measured downward from the baseline, so it is negative for ink
+     *     that is mostly above the baseline
+     */
+    public double centerYSs() {
+        return heightSs / 2 - aboveBaselineSs;
     }
 }

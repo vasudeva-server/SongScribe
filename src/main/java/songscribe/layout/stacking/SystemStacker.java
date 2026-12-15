@@ -25,7 +25,7 @@ import java.util.List;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.CollisionRegion;
+import songscribe.layout.CollisionRegion;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.Song;
 import songscribe.dom.TempoChangeAttachment;

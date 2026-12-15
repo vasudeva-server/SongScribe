@@ -276,7 +276,8 @@ should state, not merely that one is missing.
    effects.
 
 A method Javadoc with no `@param` for a parameter, or no `@return` for a result, is
-also a missing clause.
+also a missing clause, but only when the names and types do not make the purpose of the
+parameter or the result obvious.
 
 ### Is it derived from the domain?
 

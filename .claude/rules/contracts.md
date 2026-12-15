@@ -27,8 +27,8 @@ mistake? If not, delete it.
 
 ## `@param` and `@return`
 
-A Javadoc on a method has a `@param` for each parameter and a `@return` for its result.
-Each states what the caller must know: meaning, unit, valid values, special values such
+A Javadoc on a method has a `@param` or a `@return` only when the names and types do not
+make the purpose of the parameter or the result obvious. Each states what the caller must know: meaning, unit, valid values, special values such
 as `null` or -1.
 
 ## Never write

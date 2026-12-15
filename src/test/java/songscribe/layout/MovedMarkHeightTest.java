@@ -249,7 +249,7 @@ class MovedMarkHeightTest extends UnitTest {
     private static double inkTopSs(LayoutResult.DecorationLayout placed) {
         return switch (placed) {
             case LayoutResult.DecorationLayout.Sloped sloped -> Math.min(leftEndYSs(sloped), rightEndYSs(sloped));
-            case LayoutResult.DecorationLayout.Volta volta -> volta.ySs() + EndingBracketGeometry.ARM_INK_TOP_SS;
+            case LayoutResult.DecorationLayout.Volta volta -> volta.ySs();
             case LayoutResult.DecorationLayout.Plain plain -> plain.ySs();
             case LayoutResult.DecorationLayout.Typeset<?> typeset -> typeset.ySs();
         };

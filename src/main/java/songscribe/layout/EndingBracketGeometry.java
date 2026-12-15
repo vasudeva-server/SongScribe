@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.function.Function;
 
 import songscribe.dom.BarElement;
-import songscribe.dom.CollisionRegion;
 import songscribe.dom.Ending;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
@@ -43,8 +42,8 @@ import songscribe.smufl.SMuFLMetadata;
  */
 public final class EndingBracketGeometry {
 
-    /** The stroke is centered on its path, so the arm's ink starts this far from the path's Y. */
-    static final double ARM_INK_TOP_SS = -EngravingConstants.VOLTA_BRACKET_SS / 2;
+    /** The stroke is centered on its path, so the ink reaches this far past the path on each side. */
+    public static final double HALF_STROKE_SS = EngravingConstants.VOLTA_BRACKET_SS / 2;
 
     public static final double VOLTA_TICK_HEIGHT_SS = 2.0;
 
@@ -168,7 +167,7 @@ public final class EndingBracketGeometry {
      * wide and centered on itself, so each stroke's ink reaches half that width past the path on
      * both sides, horizontally as well as vertically. X offsets are relative to the ending's anchor
      * X, which {@code xBaseSs} places this bracket's {@link BracketRange#x1Ss} from; Y offsets are
-     * relative to the Y the top arm's path runs along, positive downward.
+     * measured downward from the top of the arm's ink.
      * <p>
      * The regions, in this order:
      * <ol>
@@ -196,35 +195,31 @@ public final class EndingBracketGeometry {
         double xBaseSs
     ) {
         var bracketThicknessSs = EngravingConstants.VOLTA_BRACKET_SS;
-        var halfThicknessSs = bracketThicknessSs / 2;
-
-        // The stroke is centered on its path: the arm's ink reaches half a thickness above the
-        // path's Y, and each leg's ink half a thickness either side of the leg's X.
-        var leftLegInkXSs = xBaseSs - halfThicknessSs;
-        var rightLegInkXSs = xBaseSs + bracket.x2Ss() - bracket.x1Ss() - halfThicknessSs;
+        var leftLegInkXSs = xBaseSs - HALF_STROKE_SS;
+        var rightLegInkXSs = xBaseSs + bracket.x2Ss() - bracket.x1Ss() - HALF_STROKE_SS;
         var regions = new ArrayList<CollisionRegion>(4);
 
         regions.add(new CollisionRegion(
-            leftLegInkXSs, ARM_INK_TOP_SS,
+            leftLegInkXSs, 0,
             rightLegInkXSs + bracketThicknessSs - leftLegInkXSs, bracketThicknessSs));
 
         // The legs hang from the arm. Their lower ends are the stroked path's caps, which
         // drawPath insets so that the ink stops on the endpoint rather than bulging past it.
-        var legHeightSs = VOLTA_TICK_HEIGHT_SS + halfThicknessSs;
+        var legHeightSs = VOLTA_TICK_HEIGHT_SS + HALF_STROKE_SS;
 
         regions.add(new CollisionRegion(
-            leftLegInkXSs, ARM_INK_TOP_SS, bracketThicknessSs, legHeightSs));
+            leftLegInkXSs, 0, bracketThicknessSs, legHeightSs));
 
         if (bracket.hasClosingStroke()) {
             regions.add(new CollisionRegion(
-                rightLegInkXSs, ARM_INK_TOP_SS, bracketThicknessSs, legHeightSs));
+                rightLegInkXSs, 0, bracketThicknessSs, legHeightSs));
         }
 
         // Label (e.g. "1." or "2."), drawn from its glyph origin, so its ink starts at the
         // bounds' own X past that origin.
         var labelBounds = labelBoundsSs(slot);
         regions.add(new CollisionRegion(
-            xBaseSs + LABEL_X_INSET_SS + labelBounds.getX(), LABEL_Y_OFFSET_SS,
+            xBaseSs + LABEL_X_INSET_SS + labelBounds.getX(), HALF_STROKE_SS + LABEL_Y_OFFSET_SS,
             labelBounds.getWidth(), TextMeasurement.inkHeight(labelBounds)));
 
         return regions;
