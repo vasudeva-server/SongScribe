@@ -15,7 +15,7 @@ between two of them. Modeled by `SyllableEnd` and `Lyric.Carrier.Kind`.
 ## Melisma chain
 
 A start followed by text-less carriers and a close, which draws the extender under a syllable
-sung across several notes. Modeled by `SyllableEnd.MELISMA` and `Lyric.Carrier.Kind`.
+sung across several notes. Modeled by `SyllableEnd` and `Lyric.Carrier.Kind`.
 
 ## Bearing syllable text
 

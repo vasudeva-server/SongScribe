@@ -28,7 +28,7 @@
 #   - A search whose pattern is "new SomeType(" is a constructor call-site
 #     query by shape, gated the same way as a bare identifier (evidence, not
 #     PROSE=1) against the type name — Java constructors are named after their
-#     class, so find_referencing_symbols on the class answers it directly. It
+#     class, so ide_find_references on the constructor answers it directly. It
 #     fails the bare-identifier shape (the space makes it multi-token) but is
 #     no less a symbol query, and letting PROSE=1 through here would make every
 #     constructor-usage search "add PROSE=1" instead of "use serena".
@@ -216,7 +216,6 @@ This prints Java source through cat, which bypasses the Read hook. See .claude/r
   find_symbol("Class/member", include_body=true) -> one member's source
   get_symbols_overview(file)                     -> what a class contains
   Read(file, offset, limit)                      -> raw lines at a known place
-  ide_find_definition                            -> a constructor (see ide.md)
   sed -n, head, tail                             -> raw lines in Bash
 EOF
 
@@ -282,7 +281,7 @@ extract_query() {
 
 # src/main/java, not src/main/resources — the latter holds Strings.properties.
 readonly JAVA_TARGET='\.java\b|src/[^ ]*/java|-t[[:space:]]*java|--type[= ]java'
-readonly NON_JAVA_TARGET='\.(md|txt|json|xml|gradle|properties|sh|yml|yaml|html|csv|log|groovy|py)\b|(^|[[:space:]])(docs|scripts|\.claude|build|gradle)/'
+readonly NON_JAVA_TARGET='\.(md|txt|json|xml|gradle|properties|sh|yml|yaml|html|csv|log|groovy|py)\b|(^|[[:space:]/])(docs|scripts|build|gradle)/|(^|[[:space:]/])\.claude(/|[[:space:]]|$)'
 
 # The commands that print the content of the files they name. The output of any
 # other command, such as `git status` or `find`, is not Java source.
@@ -367,7 +366,7 @@ serena_evidence() {
     --arg ident "$ident" \
     'select(.type == "assistant") | .message.content[]?
      | select(.type == "tool_use")
-     | select(.name | test("jet_brains_(find_symbol|find_referencing_symbols)$"))
+     | select(.name | test("(jet_brains_find_symbol|ide_find_references)$"))
      | (.input | tostring)
      | select(test("\\b" + $ident + "\\b"))' \
     >/dev/null 2>&1
@@ -377,9 +376,9 @@ readonly IDENT_SHAPE='^[A-Za-z_][A-Za-z0-9_]*$'
 
 # "new SomeException(" and friends: a constructor call-site search. This is
 # multi-token (fails IDENT_SHAPE) but is still a symbol query, not prose — it
-# asks where a type is constructed, which find_referencing_symbols answers
-# directly by pointing at the type's own name (Java constructors are named
-# after their class). PROSE=1 must not excuse it, or every usages query for a
+# asks where a type is constructed, which ide_find_references answers directly
+# for each constructor (Java constructors are named after their class).
+# PROSE=1 must not excuse it, or every usages query for a
 # constructor becomes "add PROSE=1" instead of "use serena".
 readonly CTOR_CALL_SHAPE='^new[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)'
 
@@ -407,7 +406,7 @@ judge_java_search() {
 
 Try serena first:
   find_symbol(\"$query\")
-  find_referencing_symbols(\"Class/$query\", file)
+  ide_find_references(language: \"Java\", symbol: \"<package>.Class#$query\")
 
 If \"$query\" is genuinely just a word, not a Java symbol, running find_symbol on it and getting nothing back is itself the evidence this hook looks for — run it, then retry the rg/grep command."
   fi
@@ -441,7 +440,7 @@ literals as code.
 
 Use serena:
   find_symbol("Name")                            -> the declaring file (relative_path is optional)
-  find_referencing_symbols("Class/member", file) -> every usage
+  ide_find_references(language, symbol)          -> every usage
   get_symbols_overview(file)                     -> what a class contains
   type_hierarchy("Class", file)                  -> extends/implements
 

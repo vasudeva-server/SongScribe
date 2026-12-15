@@ -25,7 +25,7 @@ Read `Tempo` first.
 - `BeatChangeDialog`
 - `TempoSection`
 - `SongTempoMarkRenderer`
-- `TempoChangeRenderer`
+- `MetronomeRenderer`
 
 ## Rules
 
@@ -35,7 +35,7 @@ Read `Tempo` first.
   because the document model does not refuse one inside a tuplet.
 - Before an edit that can leave a mark on the song's first element, ask the user through
   `StartingMarkPrompt`, because the edit changes the tempo that the song starts with.
-- Add no other first-element guard to the document model, because `MetronomeMarks.settle` removes
-  any mark that is left there.
+- Add no other first-element guard to the document model, because `MetronomeMarks` removes any
+  mark that is left there.
 - Ask `TempoMap` whether a mark is redundant, and never compare a mark with the mark before it,
   because a beat change is relative to the speed before it.

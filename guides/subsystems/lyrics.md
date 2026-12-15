@@ -18,7 +18,6 @@ Read `LyricChain` first.
 - `AtRepeat`
 - `GracePairLyrics`
 - `LyricRun`
-- `DetachedRun`
 - `LyricsChange`
 - `LyricEditor`
 - `LyricLayoutBuilder`

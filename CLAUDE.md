@@ -25,8 +25,6 @@ GitHub repo: `vasudeva-server/SongScribe`
 - `guides/subsystems/` — the entry point, the member types and the cross-type rules of one subsystem.
 - `guides/conventions/` — rules for one kind of code or one activity, in any subsystem.
 - `guides/concepts/` — domain terms that two or more types use, each with the type that models it.
-- `guides/tool-references/` — the defects and hidden capabilities of an external tool.
-
 Two files for the same area have the same name in different subfolders. Get structure from the Serena tools, and purpose, contract and rationale from the Javadoc. Read [Guides](guides/conventions/guides.md) before you add or change a guide. Check for a matching guide before a non-trivial change to one of these areas.
 
 ### Spawning Fresh Subagents
@@ -53,7 +51,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Spans** — beams, hairpins, endings, trills, tuplets, `LineSpans`, `Span.outcomeFor`, a `spanning` factory, or a `ModificationRule`: [Span Invalidation](guides/subsystems/span-invalidation.md).
 - **Hairpins** — `Hairpin`, `PendingHairpin`, `HairpinAction`, or where a hairpin or a dynamic may go: [Hairpin Editing](guides/subsystems/hairpin-editing.md).
 - **Cut, copy and paste** — `ClipboardManager`, `Fragment`, `FragmentPaste`, `PasteModeManager`, or `InsertionPointMode`: [Clipboard](guides/subsystems/clipboard.md).
-- **Line layout** — `LayoutEngine`, spacing, springs, vertical stacking, `StaffExtents`, or what the renderer may measure: [Line Layout](guides/subsystems/line-layout.md), [Line Layout concepts](guides/concepts/line-layout.md) and [Layout Geometry concepts](guides/concepts/layout-geometry.md).
+- **Line layout** — `LayoutEngine`, spacing, springs, vertical stacking, `StaffExtents`, or what the renderer may measure: [Line Layout](guides/subsystems/line-layout.md) and [Line Layout concepts](guides/concepts/line-layout.md).
 - **Ties** — `Tie`, `BezierBow`, `TieLoadPass`, `TieRule`, where a tie is drawn, or when a tie is kept or removed: [Ties](guides/subsystems/ties.md).
 - **The score view** — `ScoreView`, its panels, `ScoreComponent`, `LineComponent`, overlays, or a mouse listener on a score component: [The Score View](guides/subsystems/score-view.md).
 - **Selection** — `SelectionCoordinator`, `Selection`, drag selection, `SweepRange`, or hit regions: [Selection](guides/subsystems/selection.md) and [Selection concepts](guides/concepts/selection.md).
@@ -62,7 +60,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Complex dialogs** (`BaseDialog`, `StandardDialog`, tabs, validation/commit lifecycle), **or the controller behind one** (`DialogOps`, `DialogController`, any `*Controller` in `ui/dialog/`): [Dialogs](guides/conventions/dialogs.md). It states what a dialog may and may not touch, which is the rule a controller exists to keep, and that the controller rather than the dialog is what carries tests.
 - **User preferences** (`Prefs`, `PrefsKey`, `defaults.json`, `PrefsDidChangeNotification`): [Preferences](guides/conventions/prefs.md).
 - **Bindings** (`Bindings`, `Property`, `ObservableValue`, `ValueProperty`, `ViewProperty`, `Computed`, `Controls`, `Widgets`), or wiring a Swing listener for state a binding could carry: [Bindings](guides/conventions/bindings.md).
-- **Custom UI constants** (`FlatLafProps`, `FlatLafKeys`, `FlatLaf.properties`): [FlatLaf Properties](guides/conventions/flatlaf-props.md).
+- **Custom UI constants** (`FlatLafProps`, `FlatLafKey`, `FlatLaf.properties`): [FlatLaf Properties](guides/conventions/flatlaf-props.md).
 - **File-based logging**: [Logging](guides/conventions/logging.md). If the user says, "check the log", read this guide to know where to look.
 - **Nullability** — `@Nullable`, `@NullMarked`, NullAway suppressions, deferred-init fields, `requireXxx()` accessors, or reacting to an unexpected null: [Null Handling](guides/conventions/null-handling.md).
 - **Creating a new singleton class**: [Singletons](guides/conventions/singletons.md).

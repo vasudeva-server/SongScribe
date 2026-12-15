@@ -11,7 +11,6 @@ Read `ChangeReport` first.
 - `ReportedChange`
 - `ChangeHeading`
 - `ChangeReason`
-- `MarkDamage`
 - `LineRange`
 - `ModificationRule`
 - `MetronomeMarks`

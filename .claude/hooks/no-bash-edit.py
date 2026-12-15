@@ -56,7 +56,7 @@ REASON = """This Bash command changes a project file ({target}). Make the change
 
   Edit                          -> exact replacements; send one call for each, all in one message
   replace_in_files              -> the same text or regex in many places (dry_run: true first)
-  replace_content (regex mode)  -> a long block, without a quote of all of it
+  replace_in_files (regex mode) -> a long block, without a quote of all of it (expected_count: 1)
   Write                         -> a new file, or a full rewrite
   ide_* and jet_brains_* tools  -> Java members, names, signatures, moves and call patterns
 

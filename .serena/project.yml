@@ -29,11 +29,13 @@ read_only: false
 # This extends the existing exclusions (e.g. from the global configuration)
 # Find the list of tools here: https://oraios.github.io/serena/01-about/035_tools.html
 excluded_tools:
-- replace_symbol_body
 - insert_after_symbol
 - insert_before_symbol
-- jet_brains_safe_delete
+- jet_brains_find_declaration
+- jet_brains_find_referencing_symbols
 - jet_brains_rename
+- replace_content
+- replace_symbol_body
 
 # list of tools to include that would otherwise be disabled (particularly optional tools that are disabled by default).
 # This extends the existing inclusions (e.g. from the global configuration).

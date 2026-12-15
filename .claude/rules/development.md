@@ -9,7 +9,7 @@ This file holds only project-specific mechanics.
 | --- | --- |
 | One or more exact replacements, in one file or several | `Edit`, one call for each replacement, all in one message |
 | The same text or regex in many places | `replace_in_files`, with `dry_run: true` first |
-| A long block, without a quote of all of it | `replace_content` in `regex` mode |
+| A long block, without a quote of all of it | `replace_in_files` in `regex` mode, with `relative_path` and `expected_count: 1` |
 | A new file, or a full rewrite | `Write` |
 | Java members, names, signatures, moves and call patterns | The tool that [the IDE rules](ide.md) name |
 
@@ -44,12 +44,12 @@ file you changed. Never look or grep for unused imports by hand.
 
 ## Writing Tests
 
+When a change alters a tested promise, or adds a promise of one of the three kinds in *The testing floor* of `~/.claude/guides/design.md`, update the tests in that change. This applies also to a change of production code only.
+
 Before reading, creating, or modifying tests, read the relevant guide (not auto-loaded): [testing-common.md](../../guides/conventions/testing-common.md), [testing-unit.md](../../guides/conventions/testing-unit.md), [testing-e2e.md](../../guides/conventions/testing-e2e.md), [testing-manual.md](../../guides/conventions/testing-manual.md).
 
-A corpus test is the one exception to "a test with no full contract to derive it from is the finding" in `~/.claude/guides/design.md`. It derives from its corpus: see *A corpus test derives from its corpus* in [Contracts](contracts.md).
+A corpus test is the one exception to "a test with no full contract to derive it from is the finding" in `~/.claude/guides/design.md`. It derives from its corpus: see *Deriving the case* in [testing-common.md](../../guides/conventions/testing-common.md).
 
 ## Spelling
 
 The file header uses "Sri Chinmoy Centre" with British spelling, but *you* should always use "center" in the American spelling.
-
-When you write to the user, say "eighth note" and "quarter note", never "quaver" and "crotchet", although the code uses those names.

@@ -6,35 +6,36 @@ Never put a text search over Java in a Bash command with other work. The search 
 
 | Task | Tool |
 | --- | --- |
-| Find a symbol, or read a member | `jet_brains_find_symbol` |
+| Find a symbol or its declaration by name, or read a member | `jet_brains_find_symbol` |
 | List what a file holds | `jet_brains_get_symbols_overview` |
-| Find where a symbol is used | `jet_brains_find_referencing_symbols` |
-| Resolve a reference to its declaration | `jet_brains_find_declaration` |
+| Find where a symbol is used | `ide_find_references` |
 | Find implementations | `jet_brains_find_implementations` |
 | Find supertypes and subtypes | `jet_brains_type_hierarchy` |
 | Run inspections | `jet_brains_run_inspections` |
-| Read a constructor | `ide_find_definition` with `fullElementPreview: true` |
+| Find inspection names for `jet_brains_run_inspections` | `jet_brains_list_inspections` |
+| Read a constructor | `Read`, with `offset` and `limit` |
 | Find the callers of a constructor | `ide_find_references` |
-| Show what a method overrides | `ide_find_super_methods`, with a file position |
+| Show what a method overrides | `jet_brains_type_hierarchy` on the class, then `jet_brains_find_symbol` in each supertype |
 | Search only comments or only string literals | `ide_search_text` with `context` |
-| Replace a whole member or constructor, with its Javadoc | `ide_edit_member` |
-| Replace only the body of a method or constructor | `ide_replace_member` |
 | Add a member | `ide_insert_member` |
-| Change code inside a member | `Edit` |
-| Replace a code pattern, on one line or across lines | `ide_structural_search_replace` |
+| Change code inside a member, or replace a member, its body or its Javadoc | `Edit` |
+| Change a Java call at many call sites | `ide_find_references` to list the sites, then `Edit` on each |
 | Replace text in many files | `replace_in_files` |
 | Rename a symbol or a file | `ide_refactor_rename` |
-| Delete a symbol or a file | `ide_refactor_safe_delete` |
-| Add, remove or reorder parameters, or change a return type | `ide_change_signature` |
+| Delete a symbol or a file | `jet_brains_safe_delete` |
+| Delete a constructor | `Edit`, after `ide_find_references` shows no caller |
+| Add, remove or reorder parameters, or change a return type | `Edit`, on the declaration and on each reference and override |
 | Move a symbol or a file | `jet_brains_move` |
+| Inline a symbol at its call sites | `jet_brains_inline_symbol` |
 | Remove unused imports | `ide_optimize_imports` |
 
 ## Rules for `ide_*` tools
 
-- Pass the root of the working tree as `project_path` on every call.
-- After you change a file outside the IDE (`Edit`, `Write`, Bash or git), call `ide_sync_files` before the next `ide_*` call other than `ide_optimize_imports`. A stale index gives an empty result and reports `stale: false`.
-- Name a constructor with `language: "Java"` and `symbol: "<package>.ClassName#ClassName(ParamType)"`, because the `jet_brains_*` tools cannot address a constructor. `#ClassName()` selects the one with no parameters, and a name with no parentheses works only when the class has one constructor.
-- Give `ide_structural_search_replace` a `paths` list. It has no dry run, so run it without `replacePattern` first.
+- Pass the working tree root as `project_path` when more than one project is open.
+- `ide_find_references` takes `scope` (`project_production_files` or `project_test_files`) and `paths` to narrow the results.
+- When a file changed outside the IDE and an `ide_*` result is empty or misses it, call `ide_sync_files` with those paths, then repeat the call. Do not call it otherwise.
+- Name a constructor with `language: "Java"` and `symbol: "<package>.ClassName#ClassName(ParamType)"`, for example `songscribe.dom.Song#Song(Ss)`. A name with no parameter list fails when the class has more than one constructor, and the error lists the overloads.
+- The `jet_brains_*` tools cannot address a constructor. `jet_brains_find_symbol` lists constructors as `ClassName[0]`, `ClassName[1]`, but a name path to such an entry returns no match.
 
 ## Changing code
 
@@ -42,12 +43,12 @@ Never put a text search over Java in a Bash command with other work. The search 
 
 To get exact text for an edit, read it with `jet_brains_find_symbol` and `include_body=true`. If `Edit` then reports that the file is not read, `Read` only the lines of that member.
 
-Before a bulk find-and-replace across many files, preview the matches. With `replace_in_files`, run `dry_run: true` first. Use `ide_structural_search_replace` when the pattern is a Java expression, such as a call that gets a new form at each call site.
+Before a bulk find-and-replace across many files, preview the matches. With `replace_in_files`, run `dry_run: true` first. For a Java call that takes a new form at each call site, list the sites with `ide_find_references`, then change each with `Edit`.
 
 Rename with `relatedRenamingStrategy: "none"`, because the default also renames variables and other related names. Run the rename with `dryRun: true` first to see which files it changes.
 
 **A rename changes Markdown.** It rewrites the old name in Markdown files, which silently destroys a sentence that names both the old and the new name — a plan or decision record states what was found and decided, so rewriting the name there turns it into a tautology rather than updating it. After every rename, read the prose diff (`git status --porcelain | grep -v '\.java$'`) and restore what records history; a spec or register row naming a type that must exist today is the only kind that should keep the new name.
 
-A Javadoc does not state structure. Get what a type holds from `jet_brains_get_symbols_overview`, and what uses it from `jet_brains_find_referencing_symbols`.
+A Javadoc does not state structure. Get what a type holds from `jet_brains_get_symbols_overview`, and what uses it from `ide_find_references`.
 
-For the tool defects and the capabilities that the tool schemas do not make clear: [Serena](../../guides/tool-references/serena.md).
+For a dependency's API, use `jet_brains_find_symbol` with `search_deps: true`. Do not decompile the library JAR or search the web.

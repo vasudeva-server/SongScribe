@@ -31,5 +31,5 @@ Read `LintRule` first.
   given, because the `Linter` lints again only when one of the two changes.
 - Announce each such change with a `LintInputsDidChangeNotification`, because what shows or obeys a
   finding asks for the report again only then.
-- Keep the play-with-repeats setting unchangeable while playback runs, because
-  `LintRule.Flag.BLOCKS_PLAYBACK` never stops a running playback.
+- Keep the play-with-repeats setting unchangeable while playback runs, because a
+  finding never stops a running playback.

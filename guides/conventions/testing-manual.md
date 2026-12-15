@@ -11,8 +11,8 @@ a test.
 - Write one file per user-facing surface (a window, a dialog, an editing mode), never one per class.
 - Open every file with an `Exercises:` header naming every class its checks touch, each name in
   backticks and the header in plain markdown, never fenced, because a backticked name is a tracked
-  reference that `jet_brains_find_referencing_symbols` and a rename follow.
-- Reach the checklist from a class by `jet_brains_find_referencing_symbols`, never from
+  reference that `ide_find_references` and a rename follow.
+- Reach the checklist from a class by `ide_find_references`, never from
   `find_implementations` or `type_hierarchy`, because the header is a reference site, not a
   declaration.
 - Write a check as one present-tense line naming the gesture and the promised result.
@@ -35,7 +35,7 @@ a test.
 
 ## When the code changes
 
-1. Find the affected checklists with `jet_brains_find_referencing_symbols` on the changed members.
+1. Find the affected checklists with `ide_find_references` on the changed members.
 2. Rewrite a check whose promise moved, delete a check whose promise is gone (leaving its number
   unused), and delete the file when the surface is gone.
 3. Read the checklist of every surface a change touches rather than trusting it, because nothing

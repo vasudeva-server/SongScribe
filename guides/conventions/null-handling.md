@@ -3,15 +3,17 @@
 ## Annotations
 
 - Annotate only what can be null, with `org.jspecify.annotations.Nullable`, because the codebase is
-  `@NullMarked`. Never annotate a non-null field, parameter or return, and never use `@NotNull`.
+  `@NullMarked`.
+- Never annotate a non-null field, parameter or return, and never use `@NotNull`.
 - Place `@Nullable` as a type-use annotation, after the modifiers and immediately before the type:
 
   ```java
   private static @Nullable String value;
   ```
 
-- Do not mark a required dependency `@Nullable` to silence an error, and do not degrade silently
-  when something is unexpectedly null. Catch it early and `throw RuntimeError.exit(...)`.
+- Do not mark a required dependency `@Nullable` to silence an error.
+- Do not degrade silently when something is unexpectedly null; catch it early and
+  `throw RuntimeError.exit(...)`.
 
 ## Deferred-init fields
 

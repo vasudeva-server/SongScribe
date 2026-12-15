@@ -29,7 +29,7 @@ stopped centring — and nothing in this repo asserts any of that.
 
 **Derive the checklist from the call sites the pass re-pointed, never from a
 stock list.** For each member the pass moved or changed, follow its callers,
-with `jet_brains_find_referencing_symbols`, out to the surface that draws it, and write one line naming three things:
+with `ide_find_references`, out to the surface that draws it, and write one line naming three things:
 what to open, what to look at, and what a regression looks like there. A pass
 that re-points a glyph-ink query writes "volta bracket labels — the number sits
 inside the bracket, not clipped at its right edge", not "check rendering". A line

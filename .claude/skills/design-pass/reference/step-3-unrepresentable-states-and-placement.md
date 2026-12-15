@@ -14,7 +14,7 @@ type the first question introduces.
 **Read every type of the system in the tree step 2 left**, and find there:
 
 - **every guard**, with the callers that can actually produce the value it
-  rejects, from `jet_brains_find_referencing_symbols`;
+  rejects, from `ide_find_references`;
 - **every `@Nullable`**, with which of the three answers in `design.md` applies;
 - **every invariant that no type carries**, on the owner that step 2's
   **Decision:** lines name.

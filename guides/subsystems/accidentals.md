@@ -7,7 +7,6 @@ Read `AccidentalChain` first.
 - `AccidentalChain`
 - `AccidentalState`
 - `AccidentalScanView`
-- `ChainedAccidental`
 - `ChainEdit`
 - `ProjectedEdit`
 - `AccidentalFitGate`
