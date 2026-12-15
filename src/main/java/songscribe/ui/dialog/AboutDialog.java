@@ -45,6 +45,8 @@ import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.checks.TestName;
+import songscribe.checks.TestNames;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
 import songscribe.ui.FlatLafKey;
@@ -71,6 +73,7 @@ import songscribe.util.Utils;
  *
  * <p>The message subscription ends in {@link #dismiss()}, not in a {@code dispose()} override.
  */
+@TestName("about")
 public final class AboutDialog extends JDialog {
 
     public static final String WEB = "https://www.songscribe.org";
@@ -100,6 +103,7 @@ public final class AboutDialog extends JDialog {
         // Nothing renders the title, but it is the window's accessible name.
         super(mainFrame, Strings.get(Strings.DIALOG_ABOUT_TITLE), false);
 
+        setName(TestNames.of(AboutDialog.class));
         setUndecorated(true);
         setResizable(false);
         setFocusableWindowState(false);

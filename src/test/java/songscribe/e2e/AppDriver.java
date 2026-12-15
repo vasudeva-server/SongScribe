@@ -25,6 +25,10 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.Action;
@@ -67,6 +71,24 @@ final class AppDriver {
     static final int DOUBLE_CLICK = 2;
 
     private static final int BASE_ACTION_DELAY_MS = ResultTracker.DEBUG_MODE ? 250 : 10;
+
+    private static final int SCRIPT_TIMEOUT_SECONDS = 30;
+
+    /**
+     * The arguments are the process id and the start of the item's title. The application menu is
+     * the second item of the menu bar, after the Apple menu.
+     */
+    private static final String SELECT_APPLICATION_MENU_ITEM_SCRIPT = """
+        on run argv
+            tell application "System Events"
+                tell (first process whose unix id is ((item 1 of argv) as integer))
+                    set frontmost to true
+                    click (first menu item of menu 1 of menu bar item 2 of menu bar 1 ¬
+                        whose name starts with (item 2 of argv))
+                end tell
+            end tell
+        end run
+        """;
 
     private static boolean frameInitialized = false;
 
@@ -328,6 +350,43 @@ final class AppDriver {
         }
 
         return null;
+    }
+
+    /**
+     * Selects an item of the application menu in the native menu bar. Do not call it on the event
+     * thread, which the selection needs. The selection can still be on its way to the event thread
+     * when this returns.
+     *
+     * @param titlePrefix the start of the item's title; macOS ends the title of some items with
+     *     the name of the process
+     */
+    void selectApplicationMenuItem(String titlePrefix) {
+        var output = "";
+
+        try {
+            var process = new ProcessBuilder(
+                "osascript", "-e", SELECT_APPLICATION_MENU_ITEM_SCRIPT,
+                Long.toString(ProcessHandle.current().pid()), titlePrefix)
+                .redirectErrorStream(true)
+                .start();
+            var finished = process.waitFor(SCRIPT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            if (!finished) {
+                process.destroyForcibly();
+            }
+
+            output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
+            assertThat(finished).as("osascript finishes: %s", output).isTrue();
+            assertThat(process.exitValue()).as("osascript exit code: %s", output).isZero();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted during a native menu selection", e);
+        }
+
+        pause();
     }
 
     static boolean isEnabled(UIAction action) {
