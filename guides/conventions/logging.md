@@ -35,8 +35,8 @@ To add a gated subsystem:
 1. Add a `DEBUG_XXX_ENV_VAR` constant to `LogUtils` that holds the variable name.
 2. Add a `DEBUG_XXX_ENABLED` constant to `LogUtils` that reads the variable once, at class
    initialization.
-3. Add a public `isTracingXxx(Logger)` that delegates to the private `isTracing`, and keep the
-   flag private so that no caller can pass it to the wrong check.
+3. Add a public `isTracingXxx(Logger)` in the form of the existing ones, and keep the flag private
+   so that no caller can pass it to the wrong check.
 
 Rules:
 

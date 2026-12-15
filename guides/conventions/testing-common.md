@@ -5,17 +5,18 @@ test should exist at all.
 
 ## What runs
 
-- Find the test classes that cover a change with `jet_brains_find_referencing_symbols` on the
+- Find the test classes that cover a change with `ide_find_references` on the
   members that changed.
 
 ## Before writing a test
 
 - Settle the kind of every test before writing it, as *Settle the kind before writing a test* in
   `~/.claude/guides/design.md` states.
-- Write a test in the same change that alters the contract or the implementation of non-UI code,
-  because nothing else ever verifies that code against its contract.
-- Non-UI means any code whose risk is logic, computation, state, data transformation or model
-  mutation: `dom`, `layout`, `io`, controllers, mutation records and actions.
+- When a change to non-UI code alters a tested promise, or adds a promise of one of the three
+  kinds, update the tests in that change, because nothing else ever verifies that code against its
+  contract.
+- Treat as non-UI any code whose risk is logic, computation, state, data transformation or model
+  mutation, such as `dom`, `layout`, `io`, controllers, mutation records and actions.
 - Choose the level of a UI behavior by [Choosing the level](#choosing-the-level), and never
   propose a way to make UI testable: when the behavior needs new surface to be observed, say the
   verification is manual and stop, because a test that needs injection, a mocked singleton, a
@@ -39,8 +40,9 @@ test should exist at all.
   a case derived from the code restates the code and breaks on the next refactor.
 - When the contract does not answer the question, amend the contract first as a visible change,
   confirmed with the domain owner where the promise is a musical judgment, and derive the case from
-  the amended contract. In a design pass, list the amended promise in the record of the pass, where
-  the adversarial review confirms it.
+  the amended contract.
+- In a design pass, list an amended promise in the record of the pass, where the adversarial review
+  confirms it.
 - Arrange state only through the public API of the declaring class; when it cannot arrange the
   state, that is a constructor-or-factory finding, and reflection into private state is no escape.
 - Enumerate every value of a finite domain (an enum, a small set of states, a pair of flags), never
@@ -49,6 +51,9 @@ test should exist at all.
   reaches the test (see
   [Unit Test Guide](./testing-unit.md#parameterized-tests-for-equivalence-classes-and-invariants)).
 - Where the domain is private, do not widen it for the test; that is test-only surface.
+- Derive a corpus test from its corpus, not from a contract: it checks an engraving rule that only
+  the user relies on, such as the side of a tie.
+- State the corpus of a corpus test in the Javadoc of the test.
 
 ## Is the test trustworthy?
 
@@ -57,7 +62,8 @@ test should exist at all.
   case.
 - Name the test for the contract case it asserts (see [Naming](#naming)).
 - Depend on no timing, no real clock and no real filesystem.
-- Pin the order of a test that relies on a predecessor (see [Test environments](#test-environments)).
+- Pin the order of a unit test that relies on a predecessor (see
+  [Test environments](#test-environments)).
 - Treat a test that needs extensive mocking to construct its subject as a constructor-injection
   finding, not a mocking problem.
 
@@ -107,8 +113,8 @@ test should exist at all.
 
 ## Constants in test code
 
-- Never redeclare a production constant's literal in a test (see
-  [Contracts](../../.claude/rules/contracts.md#constants-and-the-contract)).
+- Never redeclare a production constant's literal in a test, and never widen a constant for a test
+  (see [Contracts](../../.claude/rules/contracts.md#constants-and-the-contract)).
 
 ## Frameworks
 
@@ -123,12 +129,12 @@ test should exist at all.
 
 - Build a class's environment once in `@BeforeAll` and keep it stable through its tests; reset
   per-test state in the class's own `@BeforeEach`.
-- Put a test that must run alone in a class of its own, because a class runs in isolation and a
-  test within a class does not.
-- Pin the order of a class whose tests rely on a predecessor with
+- Leave no state behind that another class can see, because every class of a run shares one JVM.
+- Pin the order of a unit test class whose tests rely on a predecessor with
   `@TestMethodOrder(OrderAnnotation.class)` and `@Order` on each method, because the default order is
   alphabetical and relying on it silently is wrong.
-- Walk a scenario in one test method when it must run alone; use separate ordered methods when
+- Never pin the order of an e2e class (see [E2E Test Guide](./testing-e2e.md#rules)).
+- Walk a scenario in one test method, and use separate ordered methods only in a unit test whose
   per-step reporting matters.
 - Split tests that each need a different environment into `@Nested` classes with
   `@TestInstance(PER_CLASS)`, one per environment; a nested class shares the outer class's bus and

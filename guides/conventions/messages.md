@@ -3,7 +3,9 @@
 ## Naming
 
 - Name an action request `*Command` and put it in `songscribe.message.command`.
-- Name a state change `*DidChangeNotification` and put it in `songscribe.message.notification`.
+- Name a state change `*DidChangeNotification`, name any other event for what did, was or will
+  happen (`DocumentDidLoadNotification`, `DocumentWasSavedNotification`,
+  `MenuWillOpenNotification`), and put both in `songscribe.message.notification`.
 - Make a message immutable: final fields, getters only, data through the constructor.
 - Name a handler for a `*Notification` after the class minus `Notification`
   (`SongDidChangeNotification` becomes `songDidChange`).

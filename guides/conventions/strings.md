@@ -13,7 +13,7 @@ Rules for `src/main/resources/songscribe/strings.properties`, the source of ever
 - Reference a key through its generated constant: the key uppercased with dots to underscores.
 - Pass a `Strings.*` constant to `Strings.get`, never a raw string literal.
 - Search `strings.properties` for an existing key before adding one, because duplicates such as `button.cancel` and `dialog.button.cancel` already exist.
-- Write the literal text `Strings.<CONSTANT>` somewhere under `src/` in the change that adds the key, because the dead-key audit greps for that exact text. Passing the key through a variable is fine while the constant appears literally somewhere. Keys with the prefixes `test.` and `month.` are exempt.
+- Write the literal text `Strings.<CONSTANT>` somewhere under `src/` in the change that adds the key, unless the key starts with `test.` or `month.`, because the dead-key audit greps for that exact text.
 - Delete a key when the code that used it goes, because the build fails with the list of dead keys.
 - Present every new or changed value to the user for approval before you finish, because the user's
   reading is the only check of a message's wording; no test and no manual check reads it.
@@ -31,8 +31,10 @@ Rules for `src/main/resources/songscribe/strings.properties`, the source of ever
 
 - Write a newline in a value as `\n`.
 - Escape a literal leading space: `dialog.song.settings.the.first = \ the first`.
-- Use HTML in a value only for a styled label, never for a tooltip. Write a tooltip with a heading as two plain-text keys, `tooltip.<topic>` and `tooltip.<topic>.title`, which `UIUtils.setToolTipText` combines.
+- Use HTML in a value only for a styled label, never for a tooltip.
+- Write a tooltip with a heading as two plain-text keys, `tooltip.<topic>` and `tooltip.<topic>.title`, which `UIUtils.setToolTipText` combines.
 - Call `Strings.get(key)` for literal text and `Strings.get(key, args...)` for a `MessageFormat` pattern, because only the varargs form does `MessageFormat` processing.
 - Write a number inline in the pattern, as `{0,number,0.00}`, never pre-formatted in Java.
 - Write a plural as a choice: `{0,choice,0#No notes|1#1 note|1<{0} notes}`.
-- Use a curly apostrophe in a pattern value, because a straight `'` quotes literal text and a `{0}` inside it does not expand. If a straight apostrophe is unavoidable, double it, also inside embedded HTML attributes.
+- Use a curly apostrophe in a pattern value, because a straight `'` quotes literal text and a `{0}` inside it does not expand.
+- Double a straight apostrophe that is unavoidable in a pattern value, also inside embedded HTML attributes.

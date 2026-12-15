@@ -10,11 +10,6 @@ Read `LineSpans` first.
 - `LineSpans`
 - `Displacement`
 - `Spanning`
-- `Beam`
-- `Hairpin`
-- `Ending`
-- `Trill`
-- `Tuplet`
 - `SpanLoadPass`
 - `TupletLoadPass`
 - `TieLoadPass`
@@ -24,7 +19,7 @@ Read `LineSpans` first.
 ## Rules
 
 - Change a line's elements only through the `Line` primitives, never through its element list,
-  because each primitive hands the pending change to `LineSpans.sweep` before it lands.
+  because each primitive has `LineSpans` judge the spans against the change before it lands.
 - Add a `Beam`, `Hairpin`, `Ending` or `Trill` to a line only from the span a `spanning` factory
   returned, because the factory judges the kind's whole invariant and the editor, the paste and
   the load must agree on it.

@@ -88,7 +88,7 @@ worked out" is a real finding.
 A finding about *where* a computation belongs is not answerable until you know
 *who consumes it*. Before proposing a placement, a merge, an extraction, or a
 new assertion, trace every production reader of the value with
-`jet_brains_find_referencing_symbols` — not by assumption — and state what you
+`ide_find_references` — not by assumption — and state what you
 found. The answer changes the finding's shape:
 
 - **Several readers** — the question really is where the logic belongs, and a

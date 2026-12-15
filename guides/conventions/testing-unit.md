@@ -71,7 +71,7 @@ var note = crotchet();
 var pitched = StaffElementFactory.createNote(staffPosition, upper);
 ```
 
-## The MainFrame is injected, never mocked as a singleton
+## The `MainFrame` is injected, never mocked as a singleton
 
 - Take a `MainFrame` as a constructor or factory parameter, build one in the test with
   `MockEnvHelper.setupMockEnv()`, and assert against the model or the return value, never against

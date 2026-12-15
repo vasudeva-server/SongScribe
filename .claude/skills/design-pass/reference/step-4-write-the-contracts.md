@@ -13,13 +13,13 @@ the first Javadoc line, and hold every clause to it scrupulously.** No reviewer
 stands between a clause that breaks a rule there and the tests step 5 derives
 from it.
 
-**A Javadoc states only what the code cannot say.** `.claude/rules/contracts.md`
+**A Javadoc states only what a caller must know.** `.claude/rules/contracts.md`
 lists the five clause types. A method with none of them has no Javadoc. A full
 contract exists only on a method whose callers rely on a promise of one of the
 three kinds in *The testing floor*.
 
 **Read each method's production callers before its tests**, with
-`jet_brains_find_referencing_symbols`. A clause comes from what a caller relies
+`ide_find_references`. A clause comes from what a caller relies
 on, never from what a test asserts or what the body does. A test case that no
 caller needs goes to the record's *Findings raised* for step 5, and is never a
 reason to add a clause. If you can name the test case a clause serves but not the

@@ -1,6 +1,6 @@
 # MusicXML I/O
 
-Read `MusicXmlReader` and `MusicXmlWriter` first.
+Read `MusicXmlWriter` first.
 
 ## Membership
 
@@ -31,8 +31,8 @@ Read `MusicXmlReader` and `MusicXmlWriter` first.
   design question, because the provenance gate rejects any document `MusicXmlWriter` did not
   write before mapping runs.
 - Run a load-time fix-up in a phase transition of `SongLoad`, never in a reader or in the UI,
-  because both readers load through it. A fix-up runs in the transition of the first phase whose
-  state it needs.
+  because both readers load through it.
+- Run a fix-up in the transition of the first phase whose state it needs.
 - Never read back a value an earlier builder wrote to decide what to emit next; do that read in a
   later pass over the finished graph.
 - Cover every construct the writer emits with a schema-validation test, because the generated

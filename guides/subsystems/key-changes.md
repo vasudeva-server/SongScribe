@@ -37,6 +37,4 @@ Read `KeyChangeElement` first.
 - Ask the placement predicate whether a position accepts a key change, and keep every position
   rule out of command availability, because an unavailable position must show as an insertion
   marker that disappears.
-- Ask the one answer that states what a cautionary draws, how much room it takes and where each
-  part lands, and derive none of the three separately.
-- Add no mode to a key, and convert the legacy format's key pair only in its reader.
+- Convert the legacy format's key pair only in its reader.

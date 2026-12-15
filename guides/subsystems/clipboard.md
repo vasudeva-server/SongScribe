@@ -22,7 +22,5 @@ Read `FragmentPaste` first.
   leave no undo step.
 - Reduce a fragment to what lands before measuring it, judging its spans or walking its
   accidentals, because all three must see the run that actually lands.
-- Paste a copy from `Fragment.instantiate`, never the held fragment, because a second paste
-  must share nothing with the first.
 - Keep a rule that holds for every placement in `InsertionPointMode`, never in a client,
   because `PasteModeManager` is one of several clients.

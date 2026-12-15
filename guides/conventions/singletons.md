@@ -1,8 +1,8 @@
 # Singletons
 
 - Give a new singleton a private static `INSTANCE` field and public static methods that reference
-  it, so that callers write `SomeSingleton.getSomething()`. Never expose a public `getInstance()`,
-  and never make the public API instance methods.
+  it, so that callers write `SomeSingleton.getSomething()`.
+- Never expose a public `getInstance()`, and never make the public API instance methods.
 - Keep instance fields `private`; mutate them through the static accessors or the singleton's own
   `@Handler` methods.
 - Keep a message handler an instance method, because MBassador needs an instance:

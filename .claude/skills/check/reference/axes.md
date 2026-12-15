@@ -208,7 +208,7 @@ is what needs saying.
 
 For every value the review target computes, establish **who reads it in
 production** — per *Before proposing a fix, find out who reads the value* in
-`design-flaws.md`. Trace it with `jet_brains_find_referencing_symbols`, not by
+`design-flaws.md`. Trace it with `ide_find_references`, not by
 assumption. A value with no production reader is a finding on its own, and
 usually the visible end of the structural mistake you are looking for. Tests are
 not consumers.
@@ -240,7 +240,7 @@ each clause that fails for deletion, or for reduction to the caller fact it
 hides. Do not check whether such a clause is accurate — it goes either way.
 
 1. **A clause that describes the implementation** — a first sentence that says
-   what the method does; a `@param` or `@return` that repeats a name; a step, the
+   what the method does; a step, the
    order of steps, a callee, or the route to the result; a collaborator, a holder
    or a reader of the type; a mechanism stated beside the promise it keeps; an
    `@effects` that names the call that changes state or why an internal step
@@ -274,6 +274,9 @@ should state, not merely that one is missing.
    with no clause for a case its test asserts. Judge the full contract against
    the clauses in `contracts.md`: domain, boundary semantics, invariants, errors,
    effects.
+
+A method Javadoc with no `@param` for a parameter, or no `@return` for a result, is
+also a missing clause.
 
 ### Is it derived from the domain?
 
@@ -334,7 +337,7 @@ should state, not merely that one is missing.
 This check is mechanical and has no judgment call in it.
 
 18. For each member the review target adds, changes, or widens, run
-    `jet_brains_find_referencing_symbols`. **If every reference resolves under
+    `ide_find_references`. **If every reference resolves under
     `src/test/`, it is test-only surface.** Report it. This includes methods,
     accessors, widened fields, and relaxed visibility of any kind, whatever the
     member is named.

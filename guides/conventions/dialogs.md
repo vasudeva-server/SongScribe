@@ -5,7 +5,6 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 ## Rules
 
 - Give a dialog's constructor only `MainFrame`, a `DialogOps` and presentation constants, and name no `Song`, `Line`, `StaffElement`, `ScoreView` or controller in a dialog field, because a dialog is a widget shell over `I` to `O` with no collaborator it can query.
-- Use `getMainFrame()` for window parenting only.
 - Import `songscribe.dom` knowledge (enums, value types, constants, pure functions) into a dialog freely, and never the document's state.
 - Put unit tests on the controller, not on a dialog's populate, gather and ops wiring; that wiring
   is proved by e2e tests of its behaviors (see [E2E Test Guide](./testing-e2e.md)).
@@ -13,20 +12,11 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
   its name.
 - Name a control with a public `String` constant on its dialog class whose value is lower-case
   words joined by hyphens, such as `key-combo`, and unique within that dialog only.
-- Make `I` implement `Copyable`, and wrap a JDK type that cannot, as `FontChoice` wraps `java.awt.Font`, because a bound that admits an escape hatch is the whole rule again as a convention.
-- Make an immutable `I` answer `this` from `copy()`, because that is how it states it is immutable.
-- Do not copy in `read()`; `DialogController.ops()` copies once for every dialog.
-- Type `O` as `@Nullable Object` and gather `null` from a dialog that gathers nothing.
-- Pass function references, never an interface or a controller, to a dialog.
-- Extend `DocumentDialogController` only when the controller resolves the document itself; a controller that can be handed its subject extends `DialogController`, because extending it forces a test to stand up a mocked application.
-- Have whoever opens the dialog construct the controller and pass `controller.ops()`. Construct a controller bound to a gesture per gesture.
+- Have whoever opens the dialog construct the controller and pass `controller.ops()`.
 - Take a dialog's input from `read` on each opening, never at construction; a dialog that seems to need no input is smuggling it in through the constructor.
-- Build a new dialog for every opening, because the dialog is disposed on close and is not reusable.
 - Own every dialog by the main frame, `MODELESS` ones included, and do not unown one to push it behind the score, because an unowned window carries no menu bar.
 - Take all spacing from FlatLaf props and the framework's spacer struts; never write a pixel gap in a dialog. See [flatlaf-props](flatlaf-props.md).
-- Make a dialog that applies each edit as it is made extend `BaseDialog` directly. A `StandardDialog` is always modal.
-- Build an action that opens a `BaseDialog` with `DialogOpenAction` or set `UIAction.Flag.OPENS_DIALOG` on it, because the flag is what disables the action while another dialog is visible. `OptionDialogs` does not take part in that count.
-- Write a subclass of `StandardDialog` with only `populate` and `gather`; the dialog does not validate or commit.
+- Build an action that opens a `BaseDialog` with `DialogOpenAction` or set `UIAction.Flag.OPENS_DIALOG` on it, because the flag is what disables the action while another dialog is visible.
 - State a rule on one control's own value, which the user can break while typing, as `requireValid` and not in `validate`, because OK is then unavailable the moment the rule breaks.
 - Put in `validate` only a rule on the gathered values as a whole, such as one spanning tabs or needing the document to answer.
 - Do not disable OK because nothing changed; override `dataWasModified` so that OK closes and writes nothing, because "commit" and "dismiss" would otherwise be two questions for one button.
@@ -40,7 +30,6 @@ Rules for a `BaseDialog` or `StandardDialog` and for the `DialogController` behi
 
 ### Tabs
 
-- Build the container of a tabbed dialog with `createTabbedContent()`, never `new JTabbedPane()`, because the tab lifecycle callbacks would not fire.
 - End a `Tab` subclass constructor with `build()`.
 - Pass the title to `super(title)` in the `Tab` constructor and not at the `addTab()` call site.
 - Apply constraints through the tab's own `add`, never a `GridBagConstraints`, and declare at most one expanding component per tab.
