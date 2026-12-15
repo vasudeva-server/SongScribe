@@ -25,6 +25,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.error.RuntimeError;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
@@ -182,8 +183,11 @@ final class MutationReplayer {
     }
 
     /** Replayed field values are validated non-null at mutation construction. */
-    @SuppressWarnings("NullAway")
     private static <T> T cast(@Nullable Object value, Class<T> type) {
+        if (value == null) {
+            throw RuntimeError.exit("Replayed mutation value is null, expected " + type.getSimpleName());
+        }
+
         return type.cast(value);
     }
 }
