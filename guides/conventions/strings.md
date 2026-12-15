@@ -15,6 +15,8 @@ Rules for `src/main/resources/songscribe/strings.properties`, the source of ever
 - Search `strings.properties` for an existing key before adding one, because duplicates such as `button.cancel` and `dialog.button.cancel` already exist.
 - Write the literal text `Strings.<CONSTANT>` somewhere under `src/` in the change that adds the key, because the dead-key audit greps for that exact text. Passing the key through a variable is fine while the constant appears literally somewhere. Keys with the prefixes `test.` and `month.` are exempt.
 - Delete a key when the code that used it goes, because the build fails with the list of dead keys.
+- Present every new or changed value to the user for approval before you finish, because the user's
+  reading is the only check of a message's wording; no test and no manual check reads it.
 
 ### Dialog prefixes
 

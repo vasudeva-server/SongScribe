@@ -35,6 +35,7 @@ import songscribe.Fixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.Script;
+import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.report.ReportRows;
 import songscribe.ui.action.Actions;
@@ -64,6 +65,9 @@ class MessagesPanelMarksTest extends E2ETest {
 
     /** A note with no lyric, a left repeat with no right repeat, and a rest. */
     private static final String OPEN_REPEAT_FIXTURE = "note-open-repeat-rest";
+
+    /** A note with no lyric, a left repeat with no right repeat, and a note annotated "D.C. al Fine". */
+    private static final String EACH_KIND_FIXTURE = "lint-mark-of-each-kind";
 
     private static final int LINE = ScoreDriver.FIRST_LINE;
 
@@ -174,6 +178,31 @@ class MessagesPanelMarksTest extends E2ETest {
         assertThat(hovered).as("the pointer hovers the repeat").isEqualTo(new ElementLocation(LINE, REPEAT));
         assertThat(barHasColor(ScoreView.getLintColor())).as("the hovered repeat is not drawn in the lint color")
             .isFalse();
+    }
+
+    @Test
+    void testTheMissingLyricAndTheAnnotationMarksAreDrawnInTheLintColor() {
+        score.loadFixture(EACH_KIND_FIXTURE);
+        score.performLayout(LINE);
+        var view = Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getLocationOnScreen()));
+
+        for (var finding : panel.findings()) {
+            var mark = finding.mark();
+
+            if (mark instanceof LintMark.Flagged) {
+                continue;
+            }
+
+            var bounds = panel.markBoundsOnScreen(LINE, mark);
+            bounds.translate(-view.x, -view.y);
+            // The squiggle of a flagged annotation lies under the text's ink.
+            bounds.height *= 2;
+
+            assertThat(containsColor(capture(score.scoreView()), bounds, ScoreView.getLintColor()))
+                .as(mark + " is drawn in the lint color").isTrue();
+        }
+
+        assertThat(panel.findings()).as("one finding of each kind").hasSize(3);
     }
 
     private void giveLyric(int elementIndex) {

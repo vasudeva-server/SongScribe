@@ -112,6 +112,9 @@ public class PreferencesDialog extends BaseDialog {
     public static final String A4_RADIO = "a4-radio";
     public static final String INCHES_RADIO = "inches-radio";
     public static final String CENTIMETERS_RADIO = "centimeters-radio";
+    public static final String SYSTEM_APPEARANCE_RADIO = "system-appearance-radio";
+    public static final String LIGHT_APPEARANCE_RADIO = "light-appearance-radio";
+    public static final String DARK_APPEARANCE_RADIO = "dark-appearance-radio";
     public static final String DO_NOTHING_RADIO = "do-nothing-radio";
     public static final String SHOW_FILE_CHOOSER_RADIO = "show-file-chooser-radio";
     public static final String OPEN_MOST_RECENT_RADIO = "open-most-recent-radio";
@@ -183,6 +186,9 @@ public class PreferencesDialog extends BaseDialog {
             a4Radio.setName(A4_RADIO);
             inchesRadio.setName(INCHES_RADIO);
             centimetersRadio.setName(CENTIMETERS_RADIO);
+            systemRadio.setName(SYSTEM_APPEARANCE_RADIO);
+            lightRadio.setName(LIGHT_APPEARANCE_RADIO);
+            darkRadio.setName(DARK_APPEARANCE_RADIO);
             doNothingRadio.setName(DO_NOTHING_RADIO);
             showFileChooserRadio.setName(SHOW_FILE_CHOOSER_RADIO);
             openMostRecentRadio.setName(OPEN_MOST_RECENT_RADIO);
