@@ -38,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GraceNoteSamePitchHostTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(score);
 
     @Test
     void testABareHostOnTheGraceNotesPitchIsRefusedWithTheSamePitchErrorAndLeavesNoStep() {
@@ -47,7 +48,6 @@ class GraceNoteSamePitchHostTest extends E2ETest {
 
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         app.clickAt(score.insertionPoint(0, ScoreDriver.MIDDLE_STAFF_LINE));
-        score.performLayout(0);
 
         assertThat(score.elementsOf(0))
             .as("the first click places the grace note")
@@ -65,7 +65,7 @@ class GraceNoteSamePitchHostTest extends E2ETest {
         assertThat(score.elementsOf(0))
             .as("neither the grace note nor the host is on the line")
             .containsExactlyElementsOf(before);
-        assertThat(UndoDriver.isModified())
+        assertThat(undo.isModified())
             .as("the refused pairing leaves no undo step")
             .isFalse();
     }

@@ -29,6 +29,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -50,6 +51,8 @@ import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
 import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.ExecutionCondition;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.extension.TestWatcher;
 
 import songscribe.ui.component.MainFrame;
@@ -61,7 +64,8 @@ import songscribe.ui.component.MainFrame;
  */
 @SuppressWarnings("AssignmentToStaticFieldFromInstanceMethod")
 final class ResultTracker
-    implements BeforeAllCallback, AfterAllCallback, BeforeTestExecutionCallback, ExecutionCondition, TestWatcher {
+    implements BeforeAllCallback, AfterAllCallback, BeforeTestExecutionCallback, ExecutionCondition, TestWatcher,
+    InvocationInterceptor {
 
     static final boolean DEBUG_MODE = Boolean.getBoolean("e2e.debug");
     private static final boolean FAIL_FAST = Boolean.getBoolean("e2e.failFast");
@@ -73,7 +77,7 @@ final class ResultTracker
     private static final int DIALOG_SIDE_PADDING_PX = 16;
     private static final int BUTTON_GAP_PX = 13;
 
-    private static boolean slowMode = Boolean.getBoolean("e2e.slow");
+    private static boolean slowMode = false;
     private static int passCount = 0;
     private static int failCount = 0;
 
@@ -92,9 +96,36 @@ final class ResultTracker
     }
 
     @Override
+    public <T> T interceptTestClassConstructor(
+        Invocation<T> invocation,
+        ReflectiveInvocationContext<Constructor<T>> invocationContext,
+        ExtensionContext extensionContext
+    ) throws Throwable {
+        // JUnit calls neither beforeAll nor afterAll for a class whose constructor fails, so afterAll
+        // cannot count this failure.
+        try {
+            return invocation.proceed();
+        } catch (Throwable throwable) {
+            failCount++;
+            throw throwable;
+        }
+    }
+
+    @Override
     public void afterAll(ExtensionContext context) {
-        GuiActionRunner.execute(requireStatusOverlay()::dispose);
-        statusOverlay = null;
+        // The exception of a class context comes from a @BeforeAll or @AfterAll method or a class-level
+        // extension. JUnit keeps the exception of a test method in the context of that method only.
+        if (context.getExecutionException().isPresent()) {
+            failCount++;
+        }
+
+        var overlay = statusOverlay;
+
+        // JUnit also calls afterAll when beforeAll threw, and then no overlay exists.
+        if (overlay != null) {
+            GuiActionRunner.execute(overlay::dispose);
+            statusOverlay = null;
+        }
     }
 
     @Override
@@ -129,16 +160,12 @@ final class ResultTracker
     @Override
     public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
         if (FAIL_FAST && failCount > 0) {
-            return ConditionEvaluationResult.disabled("Fail-fast: a previous test failed");
+            return ConditionEvaluationResult.disabled("Fail-fast: a previous test or class failed");
         }
 
         return ConditionEvaluationResult.enabled("");
     }
 
-    /**
-     * Builds a display string like "OuterClass > NestedClass > methodName"
-     * from the ExtensionContext parent chain.
-     */
     private static String buildTestIdentity(ExtensionContext context) {
         var parts = new ArrayList<String>();
         var current = context;
@@ -181,13 +208,6 @@ final class ResultTracker
 
     private enum DebugAction { OK, CONTINUE, STOP }
 
-    /**
-     * Shows a custom 4-button debug dialog: OK / Slow / Continue / Stop.
-     * OK runs the test and pauses at the next one.
-     * Slow toggles slow mode on/off (dialog stays open).
-     * Continue sets continueMode and dismisses.
-     * Stop exits the JVM.
-     */
     private void showDebugDialog(String testIdentity) {
         var result = new DebugAction[]{DebugAction.OK};
         var latch = new CountDownLatch(1);
@@ -269,7 +289,6 @@ final class ResultTracker
     /** Lives from its construction, which shows it, to {@link #dispose}. Use it on the event thread only. */
     private static final class StatusOverlay {
 
-        /** Corner arc radius for the overlay background. */
         private static final int ARC_PX = 4;
 
         /** Margin between the bottoms of the overlay and the score view when the score view fits on screen. */
@@ -333,8 +352,10 @@ final class ResultTracker
 
             int overlayY;
 
-            if (screenBounds.height < scoreSize.height) {
-                overlayY = screenBounds.y + screenBounds.height - overlaySize.height - SCREEN_MARGIN_PX;
+            var screenBottom = screenBounds.y + screenBounds.height;
+
+            if (scoreLocation.y + scoreSize.height > screenBottom) {
+                overlayY = screenBottom - overlaySize.height - SCREEN_MARGIN_PX;
             } else {
                 overlayY = scoreLocation.y + scoreSize.height - overlaySize.height - SCORE_MARGIN_PX;
             }

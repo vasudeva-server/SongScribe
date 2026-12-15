@@ -21,46 +21,27 @@
 package songscribe.e2e;
 
 import java.awt.Point;
-import java.util.List;
-import java.util.Objects;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.Key;
-import songscribe.dom.KeyChangeElement;
 import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.KeyChangeDialog;
 
-import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
-
 /**
- * Drives the Key Change dialog through each of its gestures on the {@value #FIXTURE} fixture, and
- * reads the keys and the elements of its lines.
- * <p>
- * The fixture's lines: line 1 in C; line 2 in A♭, holding C, D♭, a barline, a key change to D♭,
- * E♭, F; line 3 inheriting D♭, holding E♭, F, a barline, a key change to C, then six notes; line
- * 4 inheriting C.
+ * Drives the Key Change dialog through each of its gestures, and reads the keys of the song's lines.
  */
 final class KeyChangeDriver {
-
-    static final String FIXTURE = "redundant-key-changes";
 
     static final int SECOND_LINE = 1;
 
     static final int THIRD_LINE = 2;
 
     static final int FOURTH_LINE = 3;
-
-    static final int SECOND_NOTE = 1;
-
-    /** The key change of lines 2 and 3, behind the barline at the index before it. */
-    static final int MID_LINE_KEY_CHANGE = 3;
-
-    /** The fifth element of lines 2 and 3, the first note after the line's key change. */
-    static final int NOTE_AFTER_KEY_CHANGE = 4;
 
     /** A barline and a key change. */
     static final int STRANDED_ELEMENT_COUNT = 2;
@@ -75,31 +56,25 @@ final class KeyChangeDriver {
         this.dialogs = dialogs;
     }
 
-    /** Double-clicks a line's header in select mode, which opens the dialog on the line's key. */
     DialogFixture openOnHeader(int lineIndex) {
         return doubleClickToOpen(score.staffHeaderPoint(lineIndex));
     }
 
-    /** Double-clicks a mid-line key change in select mode, which opens the dialog on it. */
-    DialogFixture openOnKeyChange(int lineIndex, int elementIndex) {
-        return doubleClickToOpen(score.noteScreenPosition(lineIndex, elementIndex));
+    DialogFixture openOnKeyChange(ElementLocation location) {
+        return doubleClickToOpen(score.elementScreenPoint(location));
     }
 
-    /**
-     * Starts the Key Change action and clicks in front of an element, which opens the dialog on a
-     * new key change at that position.
-     */
-    DialogFixture openAtNewPosition(int lineIndex, int elementIndex) {
+    DialogFixture openAtNewPosition(ElementLocation location) {
         score.enterEditMode();
-        app.clickAction(Actions.KEY_CHANGE_ACTION);
-        app.clickAt(score.insertionPointBefore(lineIndex, elementIndex, ScoreDriver.MIDDLE_STAFF_LINE));
+        app.clickMenuItem(Actions.KEY_CHANGE_ACTION);
+        app.clickAt(score.insertionPointBefore(location, ScoreDriver.MIDDLE_STAFF_LINE));
 
         return dialogs.awaitDialog(KeyChangeDialog.class);
     }
 
     private DialogFixture doubleClickToOpen(Point screenPoint) {
         score.enterSelectMode();
-        app.robot().click(screenPoint, LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
+        app.doubleClickAt(screenPoint);
 
         return dialogs.awaitDialog(KeyChangeDialog.class);
     }
@@ -111,17 +86,15 @@ final class KeyChangeDriver {
     static Key shownKey(DialogFixture dialog) {
         var combo = dialog.comboBox(KeyChangeDialog.KEYS_COMBO).target();
 
-        return (Key) Objects.requireNonNull(GuiActionRunner.execute(combo::getSelectedItem));
+        return (Key) AppDriver.readOnEventThread(combo::getSelectedItem);
     }
 
-    /** Presses OK and lays out every line the edit can re-key. */
     void pressOk(DialogFixture dialog) {
         dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_OK));
-        score.layOutEveryLine();
     }
 
     Key runningKeyOf(int lineIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getLine(lineIndex).getRunningKey()));
+        return AppDriver.readOnEventThread(() -> score.song().getLine(lineIndex).getRunningKey());
     }
 
     /** The key the line establishes itself, or {@code null} when it inherits one. */
@@ -129,16 +102,4 @@ final class KeyChangeDriver {
         return GuiActionRunner.execute(() -> score.song().getLine(lineIndex).getKey());
     }
 
-    /** Each element of a line by its class, with the key of a key change. */
-    List<String> describeElements(int lineIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.song().getLine(lineIndex).getElements().stream()
-            .map(element -> element instanceof KeyChangeElement keyChange
-                ? describeKeyChange(keyChange.getKey())
-                : element.getClass().getSimpleName())
-            .toList()));
-    }
-
-    static String describeKeyChange(Key key) {
-        return KeyChangeElement.class.getSimpleName() + " " + key;
-    }
 }

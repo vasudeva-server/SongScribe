@@ -85,7 +85,6 @@ class PreferencesDialogTest extends E2ETest {
     );
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final PlaybackDriver playback = new PlaybackDriver(app);
     private final AppearanceDriver appearance = new AppearanceDriver(app);
 
     static Stream<String> playSliders() {
@@ -135,6 +134,7 @@ class PreferencesDialogTest extends E2ETest {
             appearance.switchTo(Appearance.SYSTEM);
             var dialog = openPreferences();
             var radios = appearanceRadios();
+            assertThat(radios.keySet()).as("a radio for every Appearance").containsExactly(Appearance.values());
 
             clickAppearance(dialog, radios, Appearance.LIGHT);
             var light = capture(MainFrame.getInstance().getContentPane());
@@ -153,6 +153,8 @@ class PreferencesDialogTest extends E2ETest {
 
     @Test
     void testAPageSizeChangeLaysOutTheOpenScoreAgain() {
+        score.newSong();
+
         var dialog = openPreferences();
 
         dialog.radioButton(PreferencesDialog.LETTER_RADIO).click();
@@ -171,7 +173,7 @@ class PreferencesDialogTest extends E2ETest {
     void testInvokingPreferencesWhileTheWindowIsOpenShowsNoSecondWindow() {
         var dialog = openPreferences();
 
-        GuiActionRunner.execute(this::invokeFromTheMenu);
+        GuiActionRunner.execute(() -> Actions.PREFERENCES_ACTION.open());
         app.robot().waitForIdle();
 
         assertThat(showingPreferencesWindows()).singleElement().isSameAs(dialog.target());
@@ -201,15 +203,17 @@ class PreferencesDialogTest extends E2ETest {
         dialogs.selectTab(dialog, Strings.LABEL_PREFS_TAB_PLAY);
 
         var check = dialog.checkBox(name);
+        var before = isSelected(() -> check.target().isSelected());
         check.click();
         var shown = isSelected(() -> check.target().isSelected());
+        assertThat(shown).as(name + " after the click").isEqualTo(!before);
 
         app.robot().close(dialog.target());
         app.robot().waitForIdle();
         var reopened = openPreferences();
         dialogs.selectTab(reopened, Strings.LABEL_PREFS_TAB_PLAY);
 
-        assertThat(isSelected(reopened.checkBox(name).target()::isSelected)).as(name).isEqualTo(shown);
+        assertThat(isSelected(reopened.checkBox(name).target()::isSelected)).as(name).isEqualTo(!before);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -220,8 +224,7 @@ class PreferencesDialogTest extends E2ETest {
 
         var slider = dialog.slider(name);
         var target = slider.target();
-        var stop = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> target.getValue() == target.getMinimum() ? target.getMaximum() : target.getMinimum()));
+        var stop = AppDriver.readOnEventThread(() -> target.getValue() == target.getMinimum() ? target.getMaximum() : target.getMinimum());
         slider.slideTo(stop);
         app.robot().waitForIdle();
 
@@ -252,7 +255,7 @@ class PreferencesDialogTest extends E2ETest {
         var slider = dialog.slider(PreferencesDialog.TEMPO_SLIDER).target();
 
         var stored = tempoPosition();
-        var stops = Objects.requireNonNull(GuiActionRunner.execute(() -> new SliderStops(slider)));
+        var stops = AppDriver.readOnEventThread(() -> new SliderStops(slider));
         var target = stored == stops.first() ? stops.second() : stops.first();
 
         GuiActionRunner.execute(() -> {
@@ -284,8 +287,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     @Test
-    void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() throws InterruptedException {
-        playback.openMidi();
+    void testTheInstrumentsTabShowsTheStoredInstrumentSelectedAndScrolledIntoView() {
         var state = GuiActionRunner.execute(() -> MidiController.instruments().get());
         assertThat(state).as("the synthesizer loaded its instruments").isInstanceOf(InstrumentState.Loaded.class);
         var instruments = ((InstrumentState.Loaded) Objects.requireNonNull(state)).instruments();
@@ -302,21 +304,6 @@ class PreferencesDialogTest extends E2ETest {
         assertThat(GuiActionRunner.execute(() -> list.getVisibleRect().contains(list.getCellBounds(lastRow, lastRow))))
             .as("the stored instrument's row is in view")
             .isTrue();
-    }
-
-    /**
-     * Clicks the Preferences item of the menu bar. On macOS the item is in the application menu,
-     * which is native and out of the robot's reach, so the action runs as that menu's handler runs
-     * it.
-     */
-    private void invokeFromTheMenu() {
-        var item = app.findMenuItemForAction(null, Actions.PREFERENCES_ACTION);
-
-        if (item != null) {
-            item.doClick();
-        } else {
-            Actions.PREFERENCES_ACTION.open();
-        }
     }
 
     private void clickAppearance(DialogFixture dialog, Map<Appearance, String> radios, Appearance choice) {
@@ -393,7 +380,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private static boolean isSelected(Supplier<Boolean> selected) {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(selected::get));
+        return AppDriver.readOnEventThread(selected::get);
     }
 
     private static Map<PageModel.Size, String> pageSizeRadios() {
@@ -419,7 +406,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private int scoreLeftMarginPx() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getInsets().left));
+        return AppDriver.readOnEventThread(() -> score.scoreView().getInsets().left);
     }
 
     /** The label of each stop, from the slider's minimum up, {@code null} for an unmarked one. Read it on the event thread. */
@@ -435,8 +422,7 @@ class PreferencesDialogTest extends E2ETest {
     }
 
     private static int tempoPosition() {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class).ordinal()));
+        return AppDriver.readOnEventThread(() -> Prefs.getChoice(PrefsKey.PLAYBACK_TEMPO, PlaybackTempo.class).ordinal());
     }
 
     private List<JDialog> showingPreferencesWindows() {

@@ -21,10 +21,10 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
-import java.util.Objects;
 import javax.swing.JButton;
 import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
+import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
 
 import org.assertj.swing.edt.GuiActionRunner;
@@ -39,10 +39,10 @@ import songscribe.ui.dialog.SongSettingsDialog;
 import songscribe.ui.dialog.TempoDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
+import static songscribe.e2e.AttachmentDialogDriver.CARRIED_TEMPO_CHANGE;
 
 /**
- * The range of each integer spinner a dialog shows: the tempo dialog's, on the song's tempo
+ * The range of three integer spinners: the tempo dialog's, on the song's tempo
  * and on a tempo change, and the font chooser's size. One spinner walks the whole behavior;
  * every spinner checks the Enter. Typed text above the maximum warns on Tab and on
  * Enter, keeps focus in the field and never reaches the spinner's value; an arrow keeps the value
@@ -85,11 +85,13 @@ class NumericSpinnerRangeTest extends E2ETest {
         var initial = valueOf(walked.spinner());
         typeAboveTheMaximum(walked);
 
-        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyEvent.VK_TAB)).okButton().click();
+        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)))
+            .okButton()
+            .click();
         app.robot().waitForIdle();
         app.pause();
 
-        assertThat(dialogs.focusOwner()).as("Tab on a value above the maximum keeps focus in the field")
+        assertThat(app.focusOwner()).as("Tab on a value above the maximum keeps focus in the field")
             .isSameAs(walked.field());
         assertThat(valueOf(walked.spinner())).as("the value above the maximum does not commit on Tab")
             .isEqualTo(initial);
@@ -103,7 +105,9 @@ class NumericSpinnerRangeTest extends E2ETest {
         var initial = valueOf(walked.spinner());
         typeAboveTheMaximum(walked);
 
-        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyEvent.VK_ENTER)).okButton().click();
+        dialogs.awaitAlert(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)))
+            .okButton()
+            .click();
         app.robot().waitForIdle();
         app.pause();
 
@@ -162,7 +166,7 @@ class NumericSpinnerRangeTest extends E2ETest {
         assertThat(textOf(walked.field())).as("each digit goes in, the first one below the minimum")
             .isEqualTo(INSIDE_VALUE);
 
-        GuiActionRunner.execute(() -> dialogs.dispatchKey(walked.field(), KeyEvent.VK_TAB));
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(walked.field(), KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
         app.robot().waitForIdle();
         app.pause();
 
@@ -181,7 +185,7 @@ class NumericSpinnerRangeTest extends E2ETest {
         app.robot().click(opened.field());
         app.pause();
         dialogs.replaceText(opened.field(), String.valueOf(opened.max()));
-        GuiActionRunner.execute(() -> dialogs.dispatchKey(opened.field(), KeyEvent.VK_ENTER));
+        GuiActionRunner.execute(() -> dialogs.dispatchKey(opened.field(), KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0)));
         app.robot().waitForIdle();
         app.pause();
 
@@ -198,9 +202,9 @@ class NumericSpinnerRangeTest extends E2ETest {
         var dialog = open(which);
         var spinner = app.robot().finder().findByName(dialog.target(), spinnerName(which), JSpinner.class, true);
         var field = textFieldOf(spinner);
-        var model = Objects.requireNonNull(GuiActionRunner.execute(() -> (SpinnerNumberModel) spinner.getModel()));
-        var min = (Integer) Objects.requireNonNull(GuiActionRunner.execute(model::getMinimum));
-        var max = (Integer) Objects.requireNonNull(GuiActionRunner.execute(model::getMaximum));
+        var model = AppDriver.readOnEventThread(() -> (SpinnerNumberModel) spinner.getModel());
+        var min = (Integer) AppDriver.readOnEventThread(model::getMinimum);
+        var max = (Integer) AppDriver.readOnEventThread(model::getMaximum);
 
         return new OpenSpinner(dialog, spinner, field, min, max);
     }
@@ -219,8 +223,8 @@ class NumericSpinnerRangeTest extends E2ETest {
                 yield attachments.openSongTempo();
             }
             case TEMPO_CHANGE -> {
-                score.loadFixture(TEMPO_CHANGE.fixture());
-                yield attachments.openDialog(TEMPO_CHANGE, TEMPO_CHANGE.carrierIndex());
+                score.loadFixture(CARRIED_TEMPO_CHANGE.fixture());
+                yield attachments.openDialog(CARRIED_TEMPO_CHANGE.dialogCase(), CARRIED_TEMPO_CHANGE.carrier());
             }
             case FONT_SIZE -> {
                 score.newSong();
@@ -247,15 +251,14 @@ class NumericSpinnerRangeTest extends E2ETest {
     }
 
     private static JFormattedTextField textFieldOf(JSpinner spinner) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField()));
+        return AppDriver.readOnEventThread(() -> ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField());
     }
 
     private static int valueOf(JSpinner spinner) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> (Integer) spinner.getValue()));
+        return AppDriver.readOnEventThread(() -> (Integer) spinner.getValue());
     }
 
     private static String textOf(JFormattedTextField field) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> field.getText()));
+        return AppDriver.readOnEventThread(() -> field.getText());
     }
 }

@@ -22,19 +22,20 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.geom.Rectangle2D;
-import java.util.Objects;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.hit.HitTarget;
 
 /**
- * Drives the marks of the first line through their hit regions: finds the region of an attachment,
- * an articulation, a slide or a song mark, and selects the mark with a click.
+ * Drives the marks of a line through their hit regions: finds the region of an attachment, an
+ * articulation, a slide or a song mark, and selects the mark with a click. A song mark, such as the
+ * song's tempo, has its region on {@link ScoreDriver#FIRST_LINE}.
  */
 final class HitRegionDriver {
 
@@ -46,53 +47,45 @@ final class HitRegionDriver {
         this.score = score;
     }
 
-    HitTarget.Attachment attachmentTarget(int elementIndex, AttachmentKind<?> kind) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new HitTarget.Attachment(score.song().getLine(ScoreDriver.FIRST_LINE).getElement(elementIndex), kind)));
+    HitTarget.Attachment attachmentTarget(ElementLocation location, AttachmentKind<?> kind) {
+        return AppDriver.readOnEventThread(() -> new HitTarget.Attachment(score.song().elementAt(location), kind));
     }
 
-    HitTarget.Articulation articulationTarget(int noteIndex, ArticulationType type) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new HitTarget.Articulation(
-                (NoteElement) score.song().getLine(ScoreDriver.FIRST_LINE).getElement(noteIndex), type)));
+    HitTarget.Articulation articulationTarget(ElementLocation noteLocation, ArticulationType type) {
+        return AppDriver.readOnEventThread(() -> new HitTarget.Articulation((NoteElement) score.song().elementAt(noteLocation), type));
     }
 
-    HitTarget.Slide slideTarget(int noteIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> new HitTarget.Slide((NoteElement) score.song().getLine(ScoreDriver.FIRST_LINE).getElement(noteIndex))));
+    HitTarget.Slide slideTarget(ElementLocation noteLocation) {
+        return AppDriver.readOnEventThread(() -> new HitTarget.Slide((NoteElement) score.song().elementAt(noteLocation)));
     }
 
-    /** Lays out the first line and selects {@code target} with a click on its region. */
-    <T extends HitTarget.Selectable> T selectDecoration(T target) {
-        score.performLayout(ScoreDriver.FIRST_LINE);
+    <T extends HitTarget.Selectable> T selectDecoration(int lineIndex, T target) {
         score.enterSelectMode();
-        app.clickAt(screenPointOf(target));
+        app.clickAt(screenPointOf(lineIndex, target));
 
         return target;
     }
 
-    /** The screen point at the center of {@code target}'s region on the first line. */
-    Point screenPointOf(HitTarget target) {
-        return Objects.requireNonNull(GuiActionRunner.execute(
-            () -> score.layoutCenterOnScreen(
-                score.lineComponentOf(ScoreDriver.FIRST_LINE), regionBoundsSsOnEventThread(target))));
+    Point screenPointOf(int lineIndex, HitTarget target) {
+        return AppDriver.readOnEventThread(() -> score.layoutCenterOnScreen(
+                score.lineComponentOf(lineIndex), regionBoundsSsOnEventThread(lineIndex, target)));
     }
 
     /**
-     * The bounds of {@code target}'s region on the first line, in the layout's line-local,
-     * midline-relative staff spaces.
+     * The bounds are in the layout's line-local, midline-relative staff spaces.
      */
-    Rectangle2D regionBoundsSs(HitTarget target) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> regionBoundsSsOnEventThread(target)));
+    Rectangle2D regionBoundsSs(int lineIndex, HitTarget target) {
+        return AppDriver.readOnEventThread(() -> regionBoundsSsOnEventThread(lineIndex, target));
     }
 
+    /** The selected target, or {@code null} when nothing is selected or the selection is a run of notes. */
     HitTarget.@Nullable Selectable selectedTarget() {
         return GuiActionRunner.execute(() -> score.scoreView().getSelectionCoordinator().getSelectedTarget());
     }
 
-    /** Call it on the event thread. */
-    private Rectangle2D regionBoundsSsOnEventThread(HitTarget target) {
-        var layoutResult = Objects.requireNonNull(score.lineComponentOf(ScoreDriver.FIRST_LINE).getLayoutResult());
+    /** It reads a live line component, so call it on the event thread. */
+    private Rectangle2D regionBoundsSsOnEventThread(int lineIndex, HitTarget target) {
+        var layoutResult = score.lineComponentOf(lineIndex).requireLayoutResult();
 
         return layoutResult.getHitRegistry().regions().stream()
             .filter(candidate -> candidate.target().equals(target))

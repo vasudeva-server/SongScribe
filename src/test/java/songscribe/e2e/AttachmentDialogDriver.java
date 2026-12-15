@@ -22,12 +22,10 @@ package songscribe.e2e;
 
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.swing.JComboBox;
 
-import org.assertj.swing.core.MouseButton;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.JPopupMenuFixture;
@@ -36,8 +34,10 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
@@ -52,45 +52,11 @@ import songscribe.ui.dialog.TempoDialog;
  */
 final class AttachmentDialogDriver {
 
-    /** One line of six eighth notes in two triplets, under a quarter-note beat. */
-    static final String LENIENT_TUPLETS = "lenient-tuplets";
-
-    /** Three quarter notes, the second carrying a left-aligned annotation with a user y offset. */
-    static final String HAND_PLACED_ANNOTATION = "hand-placed-annotation";
-
-    /** Four notes: 0 has a fermata, 1 an accent, 2 a fall, and 3 the dynamic mf. */
-    static final String DECORATED_NOTES = "decorated-notes";
-
-    /**
-     * The third note of a line of three, which carries no attachment. Not the first: the song's
-     * first element takes no tempo change, because the song's own tempo is in force there.
-     */
-    static final int BARE_NOTE = 2;
-
-    /** The note of {@value #HAND_PLACED_ANNOTATION} that carries the annotation. */
-    static final int ANNOTATED_NOTE = 1;
-
-    /**
-     * The first note of the second triplet of {@value #LENIENT_TUPLETS}, which carries no
-     * attachment. No later note of a triplet takes a new tempo change or beat change.
-     */
-    static final int BARE_TRIPLET_START = 3;
-
-    /** The second note of the first triplet of {@value #LENIENT_TUPLETS}, which carries a beat change. */
-    static final int BEAT_CHANGE_NOTE = 1;
-
-    /** The second note of the second triplet of {@value #LENIENT_TUPLETS}, which carries a tempo change. */
-    static final int TEMPO_CHANGE_NOTE = 4;
-
     static final DialogCase ANNOTATION = new DialogCase(
         "annotation",
         () -> Actions.ANNOTATION_ACTION,
         AnnotationDialog.class,
-        HAND_PLACED_ANNOTATION,
-        ANNOTATED_NOTE,
-        BARE_NOTE,
-        Strings.ACTION_EDIT_OP_ADD_ANNOTATION,
-        Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION,
+        new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_ANNOTATION, Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION),
         element -> {
             var attachment = element.findAttachment(AttachmentKind.ANNOTATION);
 
@@ -103,11 +69,7 @@ final class AttachmentDialogDriver {
         "beat change",
         () -> Actions.BEAT_CHANGE_ACTION,
         BeatChangeDialog.class,
-        LENIENT_TUPLETS,
-        BEAT_CHANGE_NOTE,
-        BARE_TRIPLET_START,
-        Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE,
-        Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE,
+        new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE),
         element -> {
             return element.findAttachment(AttachmentKind.METRONOME) instanceof BeatChangeAttachment attachment
                 ? attachment.getBeatChange()
@@ -120,11 +82,7 @@ final class AttachmentDialogDriver {
         "tempo change",
         () -> Actions.TEMPO_CHANGE_ACTION,
         TempoDialog.class,
-        LENIENT_TUPLETS,
-        TEMPO_CHANGE_NOTE,
-        BARE_TRIPLET_START,
-        Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE,
-        Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE,
+        new UndoLabelKeys(Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE, Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE),
         element -> {
             return element.findAttachment(AttachmentKind.METRONOME) instanceof TempoChangeAttachment attachment
                 ? attachment.getTempo()
@@ -133,31 +91,38 @@ final class AttachmentDialogDriver {
         dialog -> changeCombo(dialog, TempoDialog.TEMPO_TYPE_COMBO)
     );
 
+    static final CarriedAttachment CARRIED_ANNOTATION = new CarriedAttachment(
+        ANNOTATION,
+        SongFixture.HAND_PLACED_ANNOTATION,
+        SongFixture.HAND_PLACED_ANNOTATION.at(Place.ANNOTATED_NOTE));
+
+    static final CarriedAttachment CARRIED_BEAT_CHANGE = new CarriedAttachment(
+        BEAT_CHANGE,
+        SongFixture.LENIENT_TUPLETS,
+        SongFixture.LENIENT_TUPLETS.at(Place.BEAT_CHANGE_NOTE));
+
+    static final CarriedAttachment CARRIED_TEMPO_CHANGE = new CarriedAttachment(
+        TEMPO_CHANGE,
+        SongFixture.LENIENT_TUPLETS,
+        SongFixture.LENIENT_TUPLETS.at(Place.TEMPO_CHANGE_NOTE));
+
     /**
-     * One kind of attachment, the dialog that edits it, and where a fixture carries one.
+     * One kind of attachment and the dialog that edits it.
      *
-     * @param description  names the parameterized case
-     * @param action       opens the dialog on the selected element. A supplier, because the
-     *                     actions exist only once the main window is built
-     * @param dialogClass  the dialog the action opens
-     * @param fixture      the fixture whose first line carries one on {@code carrierIndex}
-     * @param carrierIndex the element that carries one
-     * @param bareIndex    an element of that line that carries none and takes one
-     * @param addOpKey     the string key of the operation an Add records
-     * @param changeOpKey  the string key of the operation a changed OK records
-     * @param valueOf      the value an element carries, or {@code null} when it carries none
-     * @param change       moves one control of an open dialog to a value other than the one it
-     *                     shows, and answers the gesture that moves it back
+     * @param description   names the parameterized case
+     * @param action        opens the dialog on the selected element. A supplier, because the
+     *                      actions exist only once the main window is built
+     * @param dialogClass   the dialog the action opens
+     * @param undoLabelKeys the string keys of the operations that the dialog records
+     * @param valueOf       the value an element carries, or {@code null} when it carries none
+     * @param change        moves one control of an open dialog to a value other than the one it
+     *                      shows, and answers the gesture that moves it back
      */
     record DialogCase(
         String description,
         Supplier<UIAction> action,
         Class<?> dialogClass,
-        String fixture,
-        int carrierIndex,
-        int bareIndex,
-        String addOpKey,
-        String changeOpKey,
+        UndoLabelKeys undoLabelKeys,
         Function<StaffElement, @Nullable Object> valueOf,
         Function<DialogFixture, Runnable> change
     ) {
@@ -165,6 +130,33 @@ final class AttachmentDialogDriver {
         @Override
         public String toString() {
             return description;
+        }
+    }
+
+    /**
+     * The string keys that name a dialog's operations in the Undo command.
+     *
+     * @param add    the operation an Add records
+     * @param change the operation a changed OK records
+     */
+    record UndoLabelKeys(String add, String change) {
+    }
+
+    /**
+     * An attachment of one kind that a fixture carries when it is loaded.
+     *
+     * @param fixture a song that has a {@link Place#BARE_NOTE}
+     * @param carrier the element of {@code fixture} that carries the attachment
+     */
+    record CarriedAttachment(DialogCase dialogCase, SongFixture fixture, ElementLocation carrier) {
+
+        ElementLocation bare() {
+            return fixture.at(Place.BARE_NOTE);
+        }
+
+        @Override
+        public String toString() {
+            return dialogCase.description();
         }
     }
 
@@ -180,38 +172,27 @@ final class AttachmentDialogDriver {
         this.hitRegions = hitRegions;
     }
 
-    /** Selects an element of the first line and opens the case's dialog on it from the menu. */
-    DialogFixture openDialog(DialogCase dialogCase, int elementIndex) {
-        score.selectNote(ScoreDriver.FIRST_LINE, elementIndex);
-        var action = dialogCase.action().get();
+    DialogFixture openDialog(DialogCase dialogCase, ElementLocation location) {
+        score.selectNote(location);
 
-        return dialogs.awaitDialog(
-            () -> Objects.requireNonNull(app.findMenuItemForAction(null, action)).doClick(),
-            dialogCase.dialogClass());
+        return dialogs.awaitDialogFromMenu(dialogCase.action().get(), dialogCase.dialogClass());
     }
 
-    /** Opens the tempo dialog on the song's own tempo with a double-click on its mark. */
     DialogFixture openSongTempo() {
-        score.performLayout(ScoreDriver.FIRST_LINE);
         score.enterSelectMode();
-        app.robot().click(hitRegions.screenPointOf(new HitTarget.SongTempo()), MouseButton.LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
+        app.doubleClickAt(hitRegions.screenPointOf(ScoreDriver.FIRST_LINE, new HitTarget.SongTempo()));
 
         return dialogs.awaitDialog(TempoDialog.class);
     }
 
-    @Nullable Object valueAt(DialogCase dialogCase, int elementIndex) {
-        return GuiActionRunner.execute(
-            () -> dialogCase.valueOf().apply(score.song().getLine(ScoreDriver.FIRST_LINE).getElement(elementIndex)));
+    @Nullable Object valueAt(DialogCase dialogCase, ElementLocation location) {
+        return GuiActionRunner.execute(() -> dialogCase.valueOf().apply(score.song().elementAt(location)));
     }
 
     static String modifyLabel() {
         return Strings.get(Strings.LABEL_BUTTON_MODIFY);
     }
 
-    /**
-     * Chooses the longest item of the annotation dialog's presets menu, and answers the text the
-     * text area then shows.
-     */
     static String selectLongestText(DialogFixture dialog) {
         dialog.button(AnnotationDialog.PRESETS_BUTTON).click();
 
@@ -243,12 +224,11 @@ final class AttachmentDialogDriver {
         return () -> dialog.radioButton(AnnotationDialog.ALIGN_LEFT_RADIO).click();
     }
 
-    /** Selects the item after the one the combo shows, wrapping at the end. */
     private static Runnable changeCombo(DialogFixture dialog, String comboName) {
         var combo = dialog.comboBox(comboName);
         JComboBox<?> target = combo.target();
-        var shown = Objects.requireNonNull(GuiActionRunner.execute(target::getSelectedIndex));
-        var count = Objects.requireNonNull(GuiActionRunner.execute(target::getItemCount));
+        var shown = AppDriver.readOnEventThread(target::getSelectedIndex);
+        var count = AppDriver.readOnEventThread(target::getItemCount);
 
         combo.selectItem((shown + 1) % count);
 

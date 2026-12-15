@@ -388,23 +388,15 @@ to fix and ask for approval. Describe each item in one plain sentence naming the
 actual change, not a category label. Findings in code outside the review target
 belong in this list on equal footing with the rest.
 
-Two cases are **each their own decision**, not one line item among the small
-fixes. Each has a different cost and payoff, and to bury one in a list of
-tidy-ups is a way of discouraging it. State enough in the question that the
-choice can be made without opening a file.
+**Each design finding is its own decision**, per *Approval* in `design-flaws.md`,
+not one line item among the small fixes. To bury one in a list of tidy-ups is a
+way of discouraging it. Present the flaw, the corrected design, what the change
+touches, what it costs to leave alone, and which tests it simplifies or removes.
+State enough in the question that the choice can be made without opening a file.
 
-1. **Design findings** — per *Approval* in `design-flaws.md`. Present the flaw,
-   the corrected design, what the change touches, what it costs to leave alone,
-   and which tests it simplifies or removes.
-2. **Changes to an existing contract** — a contract is what callers rely on, so
-   changing one is a visible decision. Present what it promises now, what it would
-   promise instead, and why the domain requires the new promise. Weakening a
-   contract because a test fails is legitimate **only when the contract was wrong
-   about the domain** — never because it is the cheapest route to green.
-
-Writing a *missing* contract for an API that has none is an ordinary fix — unless
-the promise is a musical or domain judgment (tuplets, beaming, ties, melisma
-placement, key signatures), in which case propose it and get it confirmed.
+To write or change a contract is an ordinary fix — unless the promise is a
+musical or domain judgment (tuplets, beaming, ties, melisma placement, key
+signatures), in which case propose it and get it confirmed.
 
 If the user declines a design fix, a production bug that it explains is fixed
 anyway, even where the only fix left is a workaround.
@@ -422,9 +414,8 @@ about the code* if it does not answer. Before that, keep the list of approved
 findings and answers in view, because the agent removes those lines from the file.
 
 When it returns, read the file and check it against that list: every approved
-finding has a fix, every answer is in the fix it affects, no declined finding is
-there, and no fix changes a contract that the user did not approve. Send a fault
-back to the agent.
+finding has a fix, every answer is in the fix it affects, and no declined finding
+is there. Send a fault back to the agent.
 
 Then ask whether to make the fixes in this session or in a new one, per *The two
 stops*.

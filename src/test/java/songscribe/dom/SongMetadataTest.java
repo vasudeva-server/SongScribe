@@ -20,11 +20,13 @@
 
 package songscribe.dom;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 
@@ -159,5 +161,50 @@ class SongMetadataTest extends UnitTest {
     @Test
     void testConstructorRemovesTheSpacesAroundTheNumber() {
         assertThat(new SongMetadata("  7 ", "One", "", NO_CREDITS, false).number()).isEqualTo("7");
+    }
+
+    /** The words of some lyrics and the title that their first {@code maxWords} words give. */
+    private record LyricTitleCase(String description, List<String> words, int maxWords, String expected) {}
+
+    static Stream<LyricTitleCase> lyricTitleCases() {
+        return Stream.of(
+            new LyricTitleCase("fewer words than the limit are all taken",
+                List.of("my", "love"), 3, "my Love"),
+            new LyricTitleCase("words past the limit are left out",
+                List.of("my", "love", "is", "free"), 3, "my Love Is"),
+            new LyricTitleCase("one word keeps its first letter as it is",
+                List.of("love"), 3, "love"),
+            new LyricTitleCase("a compound counts as one word and its later part starts with a capital",
+                List.of("self-giving", "love", "wins"), 2, "self-Giving Love"),
+            new LyricTitleCase("a word in quotation marks starts with a capital",
+                List.of("say", "“love”"), 2, "say “Love”"),
+            new LyricTitleCase("a mark inside the title stays",
+                List.of("love,", "my", "love"), 3, "love, My Love"),
+            new LyricTitleCase("a mark before the words past the limit is dropped",
+                List.of("my", "love,", "my", "light"), 2, "my Love"),
+            new LyricTitleCase("no words give an empty title",
+                List.of(), 3, ""),
+            new LyricTitleCase("a word of dropped marks only gives an empty title",
+                List.of("…"), 3, "")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lyricTitleCases")
+    void testTitleFromLyricWordsJoinsTheFirstWords(LyricTitleCase testCase) {
+        assertThat(SongMetadata.titleFromLyricWords(testCase.words(), testCase.maxWords()))
+            .isEqualTo(testCase.expected());
+    }
+
+    @ParameterizedTest(name = "\"{0}\" is dropped")
+    @ValueSource(strings = {",", ";", ":", "-", "–", "—", ".", "…", "...", ",—"})
+    void testTitleFromLyricWordsDropsAMarkThatClosesTheLastWord(String mark) {
+        assertThat(SongMetadata.titleFromLyricWords(List.of("my", "love" + mark), 2)).isEqualTo("my Love");
+    }
+
+    @ParameterizedTest(name = "\"{0}\" stays")
+    @ValueSource(strings = {"e", "é", "é", "7", "?", "!", "”", "’", "\"", ")", "]", ".”"})
+    void testTitleFromLyricWordsKeepsAnyOtherEndOfTheLastWord(String end) {
+        assertThat(SongMetadata.titleFromLyricWords(List.of("my", "Lov" + end), 2)).isEqualTo("my Lov" + end);
     }
 }

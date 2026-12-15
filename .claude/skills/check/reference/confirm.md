@@ -74,9 +74,8 @@ Then write the findings in this order, each with a number of its own:
   so the reader sees one decision rather than a list of unrelated patches;
 - **contract findings** — clauses a caller does not need, missing clauses,
   full contracts missing where a promise needs one, wrong names, and signatures
-  that need a parameter object or an enum. Put a proposed change to an existing
-  contract at the top of this group, since it is an approval case. State what
-  the contract promises now, what it would promise instead, and why the domain
+  that need a parameter object or an enum. For a change to an existing contract,
+  state what it promises now, what it would promise instead, and why the domain
   requires the new promise;
 - the remaining findings, grouped by axis — Correctness & Efficiency, then
   Test Conformance. Within Test Conformance, put first the tests that pass
@@ -155,8 +154,7 @@ findings are one fix only when neither can be made without the other.
 - State the fix so that a reader who did not see the discussion can make it: the
   place, what is wrong, the change that the user agreed to, and the tests to add,
   change or delete. Name each place by its symbol, because line numbers move.
-- State each contract change that the user approved, in the words that the
-  contract must hold. The fix agent may change no other existing contract.
+- State each contract change in the words that the contract must hold.
 - Name the guides that the fix needs, from the table in `CLAUDE.md`.
 - Put the sections in the order to make them. A fix that uses the result of
   another one comes after it, and says what it uses.

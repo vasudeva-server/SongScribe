@@ -19,10 +19,12 @@
  */
 package songscribe.ui.dialog;
 
+import java.util.List;
+
 /**
  * The two things Song Settings needs to know about the song's lyrics, neither of which it
  * edits: facts about the document as it stands when the dialog opens.
  *
- * @param text          empty when the song has no lyrics
+ * @param words the words of the lyrics in song order, empty when the song has no lyrics
  */
-public record LyricsContext(String text, boolean hasTranslation) {}
+public record LyricsContext(List<String> words, boolean hasTranslation) {}

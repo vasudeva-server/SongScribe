@@ -24,10 +24,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
-import java.util.Objects;
 import javax.swing.Icon;
-
-import org.assertj.swing.edt.GuiActionRunner;
 
 /** Paints a component or an icon into an image, and compares the pixels of images. */
 final class PixelCapture {
@@ -38,9 +35,8 @@ final class PixelCapture {
     private PixelCapture() {
     }
 
-    /** Paints {@code component} into an image of its own size. */
     static BufferedImage capture(Component component) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var image = new BufferedImage(component.getWidth(), component.getHeight(), BufferedImage.TYPE_INT_ARGB);
             var graphics = image.createGraphics();
 
@@ -51,12 +47,11 @@ final class PixelCapture {
             }
 
             return image;
-        }));
+        });
     }
 
-    /** Paints {@code icon} as {@code host} paints it, into an image of the icon's size. */
     static BufferedImage capture(Icon icon, Component host) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var image = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
             var graphics = image.createGraphics();
 
@@ -67,10 +62,9 @@ final class PixelCapture {
             }
 
             return image;
-        }));
+        });
     }
 
-    /** Whether a pixel of {@code image} inside {@code bounds} has the RGB of {@code color}. */
     static boolean containsColor(BufferedImage image, Rectangle bounds, Color color) {
         var area = bounds.intersection(new Rectangle(image.getWidth(), image.getHeight()));
         var rgb = color.getRGB() & RGB_MASK;
@@ -86,7 +80,6 @@ final class PixelCapture {
         return false;
     }
 
-    /** Whether two images have the same size and the same pixels. */
     static boolean samePixels(BufferedImage first, BufferedImage second) {
         if (first.getWidth() != second.getWidth() || first.getHeight() != second.getHeight()) {
             return false;

@@ -23,9 +23,9 @@ package songscribe.e2e;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
+import songscribe.e2e.SongFixture.Place;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.AttachmentDialogDriver.BARE_NOTE;
 import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
 
 /**
@@ -35,15 +35,17 @@ import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
 class RedundantTempoChangeTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(score);
     private final AttachmentDialogDriver attachments =
         new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
 
     @Test
     void testOkOnATempoChangeThatRestatesTheSongsTempoKeepsTheDialogOpenAndTheSongUnchanged() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
-        var cleanTitle = UndoDriver.title();
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var cleanTitle = undo.cleanTitle();
 
-        var dialog = attachments.openDialog(TEMPO_CHANGE, BARE_NOTE);
+        var bareNote = SongFixture.THREE_NOTES.at(Place.BARE_NOTE);
+        var dialog = attachments.openDialog(TEMPO_CHANGE, bareNote);
         var addButton = dialogs.button(dialog, Strings.get(Strings.LABEL_BUTTON_ADD)).target();
 
         var alert = dialogs.awaitAlert(addButton::doClick);
@@ -55,8 +57,8 @@ class RedundantTempoChangeTest extends E2ETest {
         app.robot().waitForIdle();
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
-        assertThat(attachments.valueAt(TEMPO_CHANGE, BARE_NOTE)).as("nothing is written").isNull();
-        UndoDriver.assertUnmodified(cleanTitle, "the refused OK");
+        assertThat(attachments.valueAt(TEMPO_CHANGE, bareNote)).as("nothing is written").isNull();
+        undo.assertUnmodified(cleanTitle, "the refused OK");
 
         dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }

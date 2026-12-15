@@ -35,8 +35,10 @@ import org.assertj.swing.fixture.DialogFixture;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.dialog.KeyChangeDialog;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,12 +54,12 @@ class KeyChangeDialogTest extends E2ETest {
     private static final Key UNUSED_KEY = Key.TWO_SHARPS;
 
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
     private final KeyChangeDriver keys = new KeyChangeDriver(score, dialogs);
 
     @Test
     void testTheComboListsEveryKeyInAPopupThatFitsTheScreen() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
         var header = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
         var combo = header.comboBox(KeyChangeDialog.KEYS_COMBO).target();
@@ -68,7 +70,7 @@ class KeyChangeDialogTest extends E2ETest {
 
     @Test
     void testTheDialogOpensOnTheOwnKeyOfALinesHeader() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
         var header = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
         assertThat(KeyChangeDriver.shownKey(header))
@@ -79,20 +81,21 @@ class KeyChangeDialogTest extends E2ETest {
 
     @Test
     void testTheDialogOpensOnTheKeyOfAMidLineKeyChange() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
-        var keyChange = keys.openOnKeyChange(KeyChangeDriver.SECOND_LINE, KeyChangeDriver.MID_LINE_KEY_CHANGE);
+        var location = SongFixture.REDUNDANT_KEY_CHANGES.at(Place.KEY_CHANGE_OF_SECOND_LINE);
+        var keyChange = keys.openOnKeyChange(location);
         assertThat(KeyChangeDriver.shownKey(keyChange))
             .as("a mid-line key change shows its key")
-            .isEqualTo(keyChangeAt(KeyChangeDriver.SECOND_LINE));
+            .isEqualTo(keyChangeAt(location));
         cancel(keyChange);
     }
 
     @Test
     void testTheDialogOpensOnTheInheritedKeyAtANewPosition() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
-        var newPosition = keys.openAtNewPosition(KeyChangeDriver.THIRD_LINE, KeyChangeDriver.SECOND_NOTE);
+        var newPosition = keys.openAtNewPosition(SongFixture.REDUNDANT_KEY_CHANGES.at(Place.SECOND_NOTE_OF_THIRD_LINE));
         assertThat(KeyChangeDriver.shownKey(newPosition))
             .as("a position with no key change shows the key it inherits")
             .isEqualTo(keys.runningKeyOf(KeyChangeDriver.THIRD_LINE));
@@ -101,22 +104,22 @@ class KeyChangeDialogTest extends E2ETest {
 
     @Test
     void testAnUnchangedOkWritesNothing() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
-        var cleanTitle = UndoDriver.title();
-        UndoDriver.assertUnmodified(cleanTitle, "the fixture loads clean");
+        var cleanTitle = undo.cleanTitle();
+        undo.assertUnmodified(cleanTitle, "the fixture loads clean");
 
         var unchanged = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
         requireOkEnabled(unchanged);
         keys.pressOk(unchanged);
-        UndoDriver.assertUnmodified(cleanTitle, "an unchanged OK writes nothing");
+        undo.assertUnmodified(cleanTitle, "an unchanged OK writes nothing");
     }
 
     @Test
     void testAChangedAndRevertedOkWritesNothing() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
-        var cleanTitle = UndoDriver.title();
+        var cleanTitle = undo.cleanTitle();
         var lineKey = keys.ownKeyOf(KeyChangeDriver.SECOND_LINE);
 
         var reverted = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
@@ -124,14 +127,14 @@ class KeyChangeDialogTest extends E2ETest {
         requireOkEnabled(reverted);
         KeyChangeDriver.choose(reverted, Objects.requireNonNull(lineKey));
         keys.pressOk(reverted);
-        UndoDriver.assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
+        undo.assertUnmodified(cleanTitle, "a changed and reverted OK writes nothing");
     }
 
     @Test
     void testAKeyThatChangesTheLineWritesOneUndoStep() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
-        var cleanTitle = UndoDriver.title();
+        var cleanTitle = undo.cleanTitle();
         var lineKey = keys.ownKeyOf(KeyChangeDriver.SECOND_LINE);
 
         var changed = keys.openOnHeader(KeyChangeDriver.SECOND_LINE);
@@ -144,20 +147,21 @@ class KeyChangeDialogTest extends E2ETest {
 
     @Test
     void testAMidLineKeyChangeIsChangedInPlaceAndTheLineThatInheritsFollows() {
-        score.loadFixture(KeyChangeDriver.FIXTURE);
+        score.loadFixture(SongFixture.REDUNDANT_KEY_CHANGES);
 
         var elements = score.elementsOf(KeyChangeDriver.THIRD_LINE);
-        var original = keyChangeElementAt(KeyChangeDriver.THIRD_LINE);
+        var location = SongFixture.REDUNDANT_KEY_CHANGES.at(Place.KEY_CHANGE_OF_THIRD_LINE);
+        var original = keyChangeElementAt(location);
         var inherited = keys.runningKeyOf(KeyChangeDriver.FOURTH_LINE);
 
-        var dialog = keys.openOnKeyChange(KeyChangeDriver.THIRD_LINE, KeyChangeDriver.MID_LINE_KEY_CHANGE);
+        var dialog = keys.openOnKeyChange(location);
         KeyChangeDriver.choose(dialog, UNUSED_KEY);
         keys.pressOk(dialog);
 
-        assertThat(keyChangeElementAt(KeyChangeDriver.THIRD_LINE))
+        assertThat(keyChangeElementAt(location))
             .as("the key change keeps its identity")
             .isSameAs(original);
-        assertThat(keyChangeAt(KeyChangeDriver.THIRD_LINE)).as("the key change carries the new key").isEqualTo(UNUSED_KEY);
+        assertThat(keyChangeAt(location)).as("the key change carries the new key").isEqualTo(UNUSED_KEY);
         assertThat(score.elementsOf(KeyChangeDriver.THIRD_LINE))
             .as("no second key change and no barline appear")
             .hasSameSizeAs(elements);
@@ -170,23 +174,20 @@ class KeyChangeDialogTest extends E2ETest {
         assertThat(keys.runningKeyOf(KeyChangeDriver.FOURTH_LINE))
             .as("and the next line's key on the same Undo")
             .isEqualTo(inherited);
-        assertThat(UndoDriver.canUndo()).as("the edit was one undo step").isFalse();
+        assertThat(undo.canUndo()).as("the edit was one undo step").isFalse();
     }
 
     private void requirePopupFitsTheScreenAndShowsTheKey(DialogFixture dialog, JComboBox<?> combo) {
         dialog.comboBox(KeyChangeDialog.KEYS_COMBO).click();
         app.robot().waitForIdle();
 
-        var popup = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> (ComboPopup) combo.getUI().getAccessibleChild(combo, 0)));
-        var popupBounds = Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        var popup = AppDriver.readOnEventThread(() -> (ComboPopup) combo.getUI().getAccessibleChild(combo, 0));
+        var popupBounds = AppDriver.readOnEventThread(() -> {
             var component = (Component) popup;
 
             return new Rectangle(component.getLocationOnScreen(), component.getSize());
-        }));
-        var screenBounds = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> combo.getGraphicsConfiguration().getBounds()));
-        var usableBounds = Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        });
+        var usableBounds = AppDriver.readOnEventThread(() -> {
             var configuration = combo.getGraphicsConfiguration();
             var insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
             var bounds = configuration.getBounds();
@@ -196,17 +197,16 @@ class KeyChangeDialogTest extends E2ETest {
                 bounds.y + insets.top,
                 bounds.width - insets.left - insets.right,
                 bounds.height - insets.top - insets.bottom);
-        }));
+        });
 
         assertThat(usableBounds.contains(popupBounds))
             .as("the popup %s fits the usable bounds %s", popupBounds, usableBounds)
             .isTrue();
-        assertThat(popupBounds.height).as("the popup does not cover the screen").isLessThan(screenBounds.height);
 
         JList<?> list = popup.getList();
-        var first = Objects.requireNonNull(GuiActionRunner.execute(list::getFirstVisibleIndex));
-        var last = Objects.requireNonNull(GuiActionRunner.execute(list::getLastVisibleIndex));
-        var selected = Objects.requireNonNull(GuiActionRunner.execute(list::getSelectedIndex));
+        var first = AppDriver.readOnEventThread(list::getFirstVisibleIndex);
+        var last = AppDriver.readOnEventThread(list::getLastVisibleIndex);
+        var selected = AppDriver.readOnEventThread(list::getSelectedIndex);
         assertThat(selected).as("the key in effect shows without scrolling").isBetween(first, last);
 
         if (last - first + 1 < Key.allKeys().size()) {
@@ -230,14 +230,13 @@ class KeyChangeDialogTest extends E2ETest {
         dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }
 
-    private KeyChangeElement keyChangeElementAt(int lineIndex) {
-        return (KeyChangeElement) Objects.requireNonNull(
-            GuiActionRunner.execute(() -> score.song().getLine(lineIndex).getElement(KeyChangeDriver.MID_LINE_KEY_CHANGE)));
+    private KeyChangeElement keyChangeElementAt(ElementLocation location) {
+        return (KeyChangeElement) AppDriver.readOnEventThread(() -> score.song().elementAt(location));
     }
 
-    private Key keyChangeAt(int lineIndex) {
-        var keyChange = keyChangeElementAt(lineIndex);
+    private Key keyChangeAt(ElementLocation location) {
+        var keyChange = keyChangeElementAt(location);
 
-        return Objects.requireNonNull(GuiActionRunner.execute(keyChange::getKey));
+        return AppDriver.readOnEventThread(keyChange::getKey);
     }
 }

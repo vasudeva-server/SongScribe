@@ -20,7 +20,6 @@
 
 package songscribe.e2e;
 
-import org.assertj.swing.core.MouseButton;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
@@ -30,7 +29,7 @@ import songscribe.ui.dialog.SongSettingsDialog;
 
 /**
  * A double-click on the attribution block above the first line opens Song Settings on the
- * Attribution tab.
+ * Attribution tab, in select mode and in edit mode.
  */
 class AttributionBlockTest extends E2ETest {
 
@@ -42,8 +41,19 @@ class AttributionBlockTest extends E2ETest {
         score.newSong();
         score.enterSelectMode();
 
-        app.robot().click(
-            hitRegions.screenPointOf(new HitTarget.Attribution()), MouseButton.LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
+        assertADoubleClickOnTheBlockOpensTheAttributionTab();
+    }
+
+    @Test
+    void testInEditModeADoubleClickOnTheBlockOpensTheAttributionTab() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        score.enterEditMode();
+
+        assertADoubleClickOnTheBlockOpensTheAttributionTab();
+    }
+
+    private void assertADoubleClickOnTheBlockOpensTheAttributionTab() {
+        app.doubleClickAt(hitRegions.screenPointOf(ScoreDriver.FIRST_LINE, new HitTarget.Attribution()));
 
         var dialog = dialogs.awaitDialog(SongSettingsDialog.class);
         dialog.list(BaseDialog.TAB_LIST)

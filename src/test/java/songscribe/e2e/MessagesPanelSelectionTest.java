@@ -23,12 +23,14 @@ package songscribe.e2e;
 import java.awt.Point;
 import java.awt.event.KeyEvent;
 import java.util.Comparator;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.fixture.JListFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ZoomLevelAction;
 
@@ -43,21 +45,8 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     private static final int LINE = ScoreDriver.FIRST_LINE;
 
-    /** A note with no lyric, a left repeat with no right repeat, and a rest. */
-    private static final String OPEN_REPEAT_FIXTURE = "note-open-repeat-rest";
-
-    /** The fixture's first line, then more lines than the score view shows at once. */
-    private static final String MANY_LINES_FIXTURE = "open-repeat-above-many-lines";
-
-    private static final String TIED_NOTES_FIXTURE = "two-tied-notes";
-
-    private static final int NOTE = 0;
-    private static final int REPEAT = 1;
-    private static final int REST = 2;
-
+    /** The index of a note that a test inserts at the end of {@link SongFixture#NOTE_OPEN_REPEAT_REST}. */
     private static final int NOTE_AFTER_REST = 3;
-
-    private static final int NOTE_BEFORE_REST_BETWEEN_TIED_NOTES = 1;
 
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
 
@@ -80,7 +69,7 @@ class MessagesPanelSelectionTest extends E2ETest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Gesture.class)
     void testAGestureSelectsAnotherRowAloneAndShowsItsToolTip(Gesture gesture) {
-        score.loadFixture(MANY_LINES_FIXTURE);
+        score.loadFixture(SongFixture.OPEN_REPEAT_ABOVE_MANY_LINES);
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
@@ -98,12 +87,15 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testAClickOnARowWhoseLineIsOutOfViewScrollsTheWholeLineIntoView() {
-        score.loadFixture(MANY_LINES_FIXTURE);
+        score.loadFixture(SongFixture.OPEN_REPEAT_ABOVE_MANY_LINES);
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
         var line = score.lineBoundsInView(LINE);
         score.scrollViewTo(new Point(0, line.y + line.height));
+
+        assertThat(score.viewRect().intersects(score.lineBoundsInView(LINE)))
+            .as("the line is wholly out of view before the click").isFalse();
 
         panel.clickRow(repeatRow);
 
@@ -112,12 +104,17 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testAClickOnARowWhoseLineIsPartlyInViewScrollsTheWholeLineIntoView() {
-        score.loadFixture(MANY_LINES_FIXTURE);
+        score.loadFixture(SongFixture.OPEN_REPEAT_ABOVE_MANY_LINES);
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
         var line = score.lineBoundsInView(LINE);
         score.scrollViewTo(new Point(0, line.y + line.height / 2));
+
+        var lineAfterScroll = score.lineBoundsInView(LINE);
+        var viewAfterScroll = score.viewRect();
+        assertThat(viewAfterScroll.intersects(lineAfterScroll) && !viewAfterScroll.contains(lineAfterScroll))
+            .as("the line is partly in view before the click").isTrue();
 
         panel.clickRow(repeatRow);
 
@@ -126,7 +123,7 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testAClickOnARowWhoseLineIsWhollyInViewDoesNotScroll() {
-        score.loadFixture(MANY_LINES_FIXTURE);
+        score.loadFixture(SongFixture.OPEN_REPEAT_ABOVE_MANY_LINES);
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
@@ -141,7 +138,7 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testARowWhoseMarkIsRightOfTheViewScrollsTheMarkIntoView() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
@@ -150,16 +147,16 @@ class MessagesPanelSelectionTest extends E2ETest {
             .orElseThrow();
 
         app.pressShortcut(highestZoom);
-        score.performLayout(LINE);
 
         var line = score.lineBoundsInView(LINE);
         score.scrollViewTo(new Point(0, line.y));
-        assertThat(score.elementBoundsInView(LINE, REPEAT).getMaxX()).as("the zoom puts the repeat right of the view")
+        var repeatLocation = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
+        assertThat(score.elementBoundsInView(repeatLocation).getMaxX()).as("the zoom puts the repeat right of the view")
             .isGreaterThan(score.viewRect().getMaxX());
 
         panel.clickRow(repeatRow);
 
-        var repeat = score.elementBoundsInView(LINE, REPEAT);
+        var repeat = score.elementBoundsInView(repeatLocation);
         var view = score.viewRect();
         assertThat(view.x <= repeat.x && repeat.getMaxX() <= view.getMaxX())
             .as("the score scrolls the repeat into view").isTrue();
@@ -167,7 +164,7 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testAZoomClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
@@ -178,12 +175,12 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testHidingAndShowingThePanelClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
         app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
-        assertThat(MessagesPanelDriver.isMessagesPanelVisible()).as("the shortcut hides the panel").isFalse();
+        assertThat(panel.isMessagesPanelVisible()).as("the shortcut hides the panel").isFalse();
         app.pressShortcut(Actions.TOGGLE_MESSAGES_ACTION);
 
         panel.assertNoRowSelectedAndNoToolTip("after the panel is hidden and shown");
@@ -191,7 +188,7 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testThePointerLeavingTheListClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
@@ -201,9 +198,22 @@ class MessagesPanelSelectionTest extends E2ETest {
     }
 
     @Test
+    void testASwitchToAnotherApplicationClearsTheSelectionAndHidesTheToolTip() {
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        panel.showMessagesPanel();
+
+        var repeatRow = panel.lintRowOf(MessagesPanelDriver::isRepeatMark);
+        panel.clickRow(repeatRow);
+        assertSelectedWithItsToolTip(repeatRow, "a click on a row");
+        app.switchToOtherApplicationAndBack();
+
+        panel.assertNoRowSelectedAndNoToolTip("after a switch to another application and back");
+    }
+
+    @Test
     void testAnUndoThatKeepsTheRowClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
-        score.insertQuarterRestAt(LINE, score.insertionPoint(LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
+        score.insertQuarterRestAt(score.insertionPoint(LINE, ScoreDriver.MIDDLE_STAFF_LINE));
         panel.showMessagesPanel();
 
         var rowsBeforeUndo = panel.rowCount();
@@ -216,7 +226,7 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testAnUndoThatRemovesTheRowClearsTheSelectionAndHidesTheToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         score.buildNotes(LINE, Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
         panel.showMessagesPanel();
 
@@ -233,9 +243,9 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testSelectingAChangeRowHidesTheToolTipAndKeepsTheChangeRowSelected() {
-        score.loadFixture(TIED_NOTES_FIXTURE);
-        score.insertQuarterRestAt(LINE,
-            score.insertionPointBefore(LINE, NOTE_BEFORE_REST_BETWEEN_TIED_NOTES, ScoreDriver.MIDDLE_STAFF_LINE));
+        score.loadFixture(SongFixture.TWO_TIED_NOTES);
+        score.insertQuarterRestAt(score.insertionPointBefore(
+            SongFixture.TWO_TIED_NOTES.at(Place.SECOND_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         panel.showMessagesPanel();
 
         assertThat(panel.changeRowCount()).as("the rest between the tied notes breaks the tie, a change row")
@@ -253,7 +263,7 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testAHoverToolTipShowsTheTextOfTheRowsToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         panel.clickRow(panel.lintRowOf(MessagesPanelDriver::isRepeatMark));
@@ -261,7 +271,7 @@ class MessagesPanelSelectionTest extends E2ETest {
         panel.movePointerOutOfTheList();
 
         score.enterSelectMode();
-        panel.hoverUntilAToolTipShows(score.noteScreenPosition(LINE, REPEAT));
+        panel.hoverUntilAToolTipShows(score.elementScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT)));
 
         assertThat(panel.showingToolTipText()).as("a hover on the repeat shows what its row's tooltip shows")
             .isEqualTo(calloutText);
@@ -269,11 +279,11 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testAZoomHidesTheHoverToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         score.enterSelectMode();
-        panel.hoverUntilAToolTipShows(score.noteScreenPosition(LINE, REPEAT));
+        panel.hoverUntilAToolTipShows(score.elementScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT)));
         app.pressShortcut(Actions.ZOOM_IN_ACTION);
 
         panel.assertNoToolTipShows("after a zoom");
@@ -281,14 +291,15 @@ class MessagesPanelSelectionTest extends E2ETest {
 
     @Test
     void testDeleteHidesTheHoverToolTip() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
         panel.showMessagesPanel();
 
         score.enterSelectMode();
-        app.clickAt(score.noteScreenPosition(LINE, REST));
+        app.clickAt(score.elementScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REST)));
         var elementsBeforeDelete = score.elementCount(LINE);
-        panel.hoverUntilAToolTipShows(panel.missingLyricScreenPoint(LINE, NOTE));
-        app.pressKey(KeyEvent.VK_DELETE, 0);
+        panel.hoverUntilAToolTipShows(
+            panel.missingLyricScreenPoint(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.FIRST_NOTE)));
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
 
         assertThat(score.elementCount(LINE)).as("Delete removes the selected rest")
             .isEqualTo(elementsBeforeDelete - 1);

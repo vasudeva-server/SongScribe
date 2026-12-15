@@ -19,6 +19,7 @@
  */
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -55,6 +56,8 @@ public final class Song {
      * In staff spaces, the stand-in for a line width that is not positive.
      */
     public static final double FALLBACK_LINE_WIDTH_SS = 90.0;
+
+    private static final String COMPOUND_HYPHEN = "-";
 
     // Never null: whether the header mark is drawn is decided by the mark's computed content
     // width, never by nullness.
@@ -153,43 +156,37 @@ public final class Song {
         return metadata;
     }
 
-    public String getLyricsText(Script script) {
-        var sb = new StringBuilder(1000);
+    /**
+     * The words of the lyrics in {@code script}, in song order.
+     *
+     * @return empty when the song has no syllable in {@code script}
+     * @invariant each syllable is in exactly one word, and a word is all its syllables, whatever
+     *     notes, carriers and line breaks lie between them
+     * @invariant a melisma adds nothing to its word and ends it
+     * @invariant a word holds a hyphen only where the parts of a compound join, as in
+     *     "self-giving", or where the text of a syllable has one
+     */
+    public List<String> lyricWords(Script script) {
+        var words = new ArrayList<String>();
+        var previousEnd = SyllableEnd.WORD_END;
 
-        for (var i = 0; i < lines.size(); i++) {
-            var line = lines.get(i);
-
-            for (var j = 0; j < line.effectiveElementCount(); j++) {
-                var lyric = line.getElement(j).getLyricForScript(script);
-
-                // A word carrier writes no text: the hyphen after the word's syllable already joins it.
-                if (lyric == null || (lyric instanceof Lyric.Carrier carrier && carrier.kind().joinsWord())) {
+        for (var line : lines) {
+            for (var i = 0; i < line.effectiveElementCount(); i++) {
+                if (!(line.getElement(i).getLyricForScript(script) instanceof Lyric.Syllable(var text, var end))) {
                     continue;
                 }
 
-                if (!(lyric instanceof Lyric.Syllable syllable)) {
-                    sb.append('_');
-                    continue;
-                }
+                words.add(switch (previousEnd) {
+                    case WORD_END, MELISMA -> text.value();
+                    case CONTINUES -> words.removeLast() + text.value();
+                    case CONTINUES_COMPOUND -> words.removeLast() + COMPOUND_HYPHEN + text.value();
+                });
 
-                var end = syllable.end();
-                sb.append(syllable.text().value());
-
-                if (end.startsMelisma()) {
-                    sb.append('_');
-                } else if (end.isCompound()) {
-                    sb.append("--");
-                } else {
-                    sb.append(end.continuesWord() ? '-' : ' ');
-                }
-            }
-
-            if (i < lines.size() - 1 && !sb.isEmpty()) {
-                sb.append('\n');
+                previousEnd = end;
             }
         }
 
-        return sb.toString();
+        return words;
     }
 
     public String getUnderLyrics() {

@@ -949,6 +949,40 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
+     * Forbidden on the song's first element, where the song's own tempo is in force and its mark
+     * opens it, and on an element that holds a beat change, which shares its metronome slot.
+     * Forbidden on a tuplet after its first note, unless the note already holds a tempo change,
+     * which the command then edits.
+     */
+    public boolean takesTempoChangeAt(int index) {
+        return takesMetronomeMarkAt(index, BeatChangeAttachment.class);
+    }
+
+    /**
+     * Forbidden on the song's first element, where the song's own tempo states the beat, and on
+     * an element that holds a tempo change, which shares its metronome slot. Forbidden on a
+     * tuplet after its first note, unless the note already holds a beat change, which the command
+     * then edits.
+     */
+    public boolean takesBeatChangeAt(int index) {
+        return takesMetronomeMarkAt(index, TempoChangeAttachment.class);
+    }
+
+    private boolean takesMetronomeMarkAt(int index, Class<? extends MetronomeAttachment> otherMark) {
+        if (isSongStartAt(index)) {
+            return false;
+        }
+
+        var mark = getElement(index).findAttachment(AttachmentKind.METRONOME);
+
+        if (mark != null) {
+            return !otherMark.isInstance(mark);
+        }
+
+        return !spans.forbidsMetronomeMarkAt(index);
+    }
+
+    /**
      * Asked when the caller does not know whether the element is on this line;
      * {@link #getElementIndex} assumes it is.
      */

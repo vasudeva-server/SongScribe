@@ -11,6 +11,7 @@
 		<dict>
 			<key>CFBundleTypeExtensions</key>
 			<array>
+				<string>musicxml</string>
 				<string>mssw</string>
 			</array>
 			<key>CFBundleTypeIconFile</key>

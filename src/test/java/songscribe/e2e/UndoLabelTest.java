@@ -34,6 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class UndoLabelTest extends E2ETest {
 
+    private final UndoDriver undo = new UndoDriver(score);
+
     @Test
     void testUndoNamesTheCommandThatEditedTheSongAndNamesNothingInTheNextSong() {
         score.newSong();
@@ -47,7 +49,7 @@ class UndoLabelTest extends E2ETest {
         score.newSong();
 
         assertThat(undoCommandText()).as("in the next song").isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO));
-        assertThat(UndoDriver.canUndo()).as("the next song has an undo step").isFalse();
+        assertThat(undo.canUndo()).as("the next song has an undo step").isFalse();
     }
 
     /** @return null when the call on the event thread answers nothing, which fails the assertion */

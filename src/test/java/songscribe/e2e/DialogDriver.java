@@ -20,16 +20,17 @@
 
 package songscribe.e2e;
 
-import java.awt.Component;
 import java.awt.Dialog;
-import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.function.Predicate;
 import javax.swing.JButton;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.text.JTextComponent;
@@ -42,17 +43,20 @@ import org.assertj.swing.fixture.AbstractContainerFixture;
 import org.assertj.swing.fixture.DialogFixture;
 import org.assertj.swing.fixture.JButtonFixture;
 import org.assertj.swing.fixture.JOptionPaneFixture;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.checks.TestNames;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.dialog.BaseDialog;
 import songscribe.ui.dialog.SongSettingsDialog;
 
 /**
  * Drives dialogs and alerts: waits for one to open, finds its buttons and its tabs, and presses
  * them.
+ * <p>
+ * Call a method that answers a live window component or song object on the event thread, as
+ * {@link AppDriver} states. Every other method moves to that thread itself.
  */
 final class DialogDriver {
 
@@ -76,9 +80,9 @@ final class DialogDriver {
 
         // A dialog this test closed can still be showing when the trigger is queued, and a
         // match on the name alone would then answer the closed dialog rather than the new one.
-        var alreadyShowing = Objects.requireNonNull(GuiActionRunner.execute(() -> Arrays.stream(Window.getWindows())
+        var alreadyShowing = AppDriver.readOnEventThread(() -> Arrays.stream(Window.getWindows())
             .filter(window -> window.isShowing() && name.equals(window.getName()))
-            .toList()));
+            .toList());
 
         SwingUtilities.invokeLater(trigger);
 
@@ -92,9 +96,18 @@ final class DialogDriver {
             .using(app.robot());
     }
 
+    DialogFixture awaitDialogFromMenu(UIAction action, Class<?> dialogClass) {
+        return awaitDialog(app.menuItemClick(action), dialogClass);
+    }
+
     /**
-     * Waits for the showing window of {@code dialogClass}, for a dialog that a robot gesture opens.
-     *
+     * @param description names the item in the failure when no item matches
+     */
+    DialogFixture awaitDialogFromMenu(String description, Predicate<JMenuItem> matches, Class<?> dialogClass) {
+        return awaitDialog(app.menuItemClick(description, matches), dialogClass);
+    }
+
+    /**
      * @param dialogClass a class that carries {@link songscribe.checks.TestName}
      */
     DialogFixture awaitDialog(Class<?> dialogClass) {
@@ -104,8 +117,8 @@ final class DialogDriver {
     }
 
     /**
-     * Queues {@code trigger} on the event thread and waits for the alert it shows. The trigger is
-     * queued rather than run because an alert is modal and holds the event thread until it closes.
+     * Queues {@code trigger} and waits for the alert it shows, as {@link #awaitDialog} does for a
+     * dialog.
      */
     JOptionPaneFixture awaitAlert(Runnable trigger) {
         SwingUtilities.invokeLater(trigger);
@@ -113,9 +126,20 @@ final class DialogDriver {
         return awaitAlert();
     }
 
+    JOptionPaneFixture awaitAlertFromMenu(UIAction action) {
+        return awaitAlert(app.menuItemClick(action));
+    }
+
     /**
-     * Waits for the showing alert, for an alert that a robot gesture opens. A user gesture cannot
-     * open a second alert while one shows, so the showing alert is the one the gesture opened.
+     * @param description names the item in the failure when no item matches
+     */
+    JOptionPaneFixture awaitAlertFromMenu(String description, Predicate<JMenuItem> matches) {
+        return awaitAlert(app.menuItemClick(description, matches));
+    }
+
+    /**
+     * A user gesture cannot open a second alert while one shows, so the showing alert is the one
+     * the gesture opened.
      */
     JOptionPaneFixture awaitAlert() {
         return JOptionPaneFinder.findOptionPane()
@@ -123,21 +147,14 @@ final class DialogDriver {
             .using(app.robot());
     }
 
-    /** The message of an alert, as text. */
     String messageOf(JOptionPaneFixture alert) {
         return String.valueOf(GuiActionRunner.execute(() -> alert.target().getMessage()));
     }
 
     Collection<JOptionPane> showingAlerts() {
-        return app.robot().finder().findAll(new GenericTypeMatcher<>(JOptionPane.class, true) {
-            @Override
-            protected boolean isMatching(JOptionPane candidate) {
-                return true;
-            }
-        });
+        return app.showingComponentsOf(JOptionPane.class);
     }
 
-    /** The button labeled {@code text} in {@code window}. */
     JButtonFixture button(AbstractContainerFixture<?, ?, ?> window, String text) {
         return window.button(new GenericTypeMatcher<>(JButton.class) {
             @Override
@@ -147,7 +164,6 @@ final class DialogDriver {
         });
     }
 
-    /** Clicks the button labeled {@code text} in {@code window} and waits for what the click posts. */
     void pressButton(AbstractContainerFixture<?, ?, ?> window, String text) {
         button(window, text).click();
 
@@ -155,40 +171,32 @@ final class DialogDriver {
         app.pause();
     }
 
-    /** Answers a confirmation with "Yes", as {@link #pressButton}. */
     void pressYes(JOptionPaneFixture confirmation) {
         pressButton(confirmation, Objects.requireNonNull(UIManager.getString("OptionPane.yesButtonText")));
     }
 
-    /** Answers a confirmation with "No", as {@link #pressButton}. */
     void pressNo(JOptionPaneFixture confirmation) {
         pressButton(confirmation, Objects.requireNonNull(UIManager.getString("OptionPane.noButtonText")));
     }
 
-    /** Clicks the row of a tabbed dialog's sidebar that shows the title of a tab. */
     void selectTab(DialogFixture dialog, String titleKey) {
         dialog.list(BaseDialog.TAB_LIST).clickItem(Strings.get(titleKey));
         app.robot().waitForIdle();
         app.pause();
     }
 
-    /** Opens Song Settings from the menu. */
     DialogFixture openSongSettings() {
-        var item = Objects.requireNonNull(GuiActionRunner.execute(
-            () -> app.findMenuItemForAction(null, Actions.SONG_SETTINGS_ACTION)));
-
-        return awaitDialog(item::doClick, SongSettingsDialog.class);
+        return awaitDialogFromMenu(Actions.SONG_SETTINGS_ACTION, SongSettingsDialog.class);
     }
 
     /**
-     * Replaces the text of {@code field} with key events, which the focus manager delivers to the
-     * field when it owns the focus. The field has the focus when this is called.
+     * The key events reach the field through the focus manager, so the field must have the focus.
      */
     void replaceText(JTextComponent field, String text) {
         GuiActionRunner.execute(field::selectAll);
 
         if (text.isEmpty()) {
-            GuiActionRunner.execute(() -> dispatchKey(field, KeyEvent.VK_BACK_SPACE));
+            GuiActionRunner.execute(() -> dispatchKey(field, KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0)));
         }
 
         for (var character : text.toCharArray()) {
@@ -198,24 +206,14 @@ final class DialogDriver {
         app.pause();
     }
 
-    /** Sends a key-typed event for {@code character} to {@code field}. */
     void typeKey(JTextComponent field, char character) {
-        GuiActionRunner.execute(() -> field.dispatchEvent(new KeyEvent(
-            field, KeyEvent.KEY_TYPED, System.currentTimeMillis(), 0, KeyEvent.VK_UNDEFINED, character)));
+        GuiActionRunner.execute(() -> app.sendCharacter(field, character));
     }
 
     /**
-     * Sends a key press and release to {@code field} on the calling thread, which is the event
-     * thread. A press that opens an alert returns only when the alert closes.
+     * Runs on the calling thread, which must be the event thread. A press that opens an alert returns only when the alert closes.
      */
-    void dispatchKey(JTextComponent field, int keyCode) {
-        var now = System.currentTimeMillis();
-        field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
-        field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_RELEASED, now, 0, keyCode, KeyEvent.CHAR_UNDEFINED));
-    }
-
-    /** The component that has the keyboard focus, or {@code null} when none has. */
-    @Nullable Component focusOwner() {
-        return GuiActionRunner.execute(() -> KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner());
+    void dispatchKey(JTextComponent field, KeyStroke keyStroke) {
+        app.sendKey(field, keyStroke);
     }
 }

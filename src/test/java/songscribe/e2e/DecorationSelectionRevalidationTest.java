@@ -24,16 +24,17 @@ import java.awt.event.KeyEvent;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import javax.swing.KeyStroke;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.dom.AttachmentKind;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.hit.HitTarget;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.AttachmentDialogDriver.ANNOTATED_NOTE;
 
 /**
  * An undo or a redo that removes the notation a selected decoration names deselects it: the
@@ -44,14 +45,8 @@ import static songscribe.e2e.AttachmentDialogDriver.ANNOTATED_NOTE;
  */
 class DecorationSelectionRevalidationTest extends E2ETest {
 
-    /** The song of {@value AttachmentDialogDriver#HAND_PLACED_ANNOTATION} with a second line that holds no element. */
-    private static final String ANNOTATION_ABOVE_EMPTY_LINE = "annotation-above-empty-line";
-
-    /** The note that takes the fermata. */
-    private static final int FERMATA_NOTE = 0;
-
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
 
     /**
      * One edit made while a decoration is selected.
@@ -97,20 +92,24 @@ class DecorationSelectionRevalidationTest extends E2ETest {
     }
 
     private HitTarget.Selectable selectAFermataAddedByTheLastEdit() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
-        score.selectNote(ScoreDriver.FIRST_LINE, FERMATA_NOTE);
-        app.clickAction(Actions.FERMATA_ACTION);
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var note = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        score.selectNote(note);
+        app.clickMenuItem(Actions.FERMATA_ACTION);
 
-        return hitRegions.selectDecoration(hitRegions.attachmentTarget(FERMATA_NOTE, AttachmentKind.FERMATA));
+        return hitRegions.selectDecoration(
+            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.FERMATA));
     }
 
     private HitTarget.Selectable selectAnAnnotationOfARestoredLine() {
-        score.loadFixture(ANNOTATION_ABOVE_EMPTY_LINE);
+        score.loadFixture(SongFixture.ANNOTATION_ABOVE_EMPTY_LINE);
         score.enterSelectMode();
         app.clickAt(score.staffHeaderPoint(ScoreDriver.FIRST_LINE));
-        app.pressKey(KeyEvent.VK_DELETE, 0);
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
         undo.undo();
+        var annotatedNote = SongFixture.ANNOTATION_ABOVE_EMPTY_LINE.at(Place.ANNOTATED_NOTE);
 
-        return hitRegions.selectDecoration(hitRegions.attachmentTarget(ANNOTATED_NOTE, AttachmentKind.ANNOTATION));
+        return hitRegions.selectDecoration(
+            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(annotatedNote, AttachmentKind.ANNOTATION));
     }
 }

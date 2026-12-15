@@ -21,6 +21,7 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +45,7 @@ class AboutDialogTest extends E2ETest {
         about.requireVisible();
 
         // Any key dismisses the window, which would otherwise stay up for later tests.
-        app.pressKey(KeyEvent.VK_ESCAPE, 0);
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
         about.requireNotVisible();
     }
 }

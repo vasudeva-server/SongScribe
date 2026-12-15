@@ -33,6 +33,7 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.Tempo;
 import songscribe.e2e.AttachmentDialogDriver.DialogCase;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,18 +47,10 @@ import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
  */
 class StartingMarkPromptTest extends E2ETest {
 
-    private static final int FIRST_NOTE_INDEX = 0;
-
-    /** The note that carries the mark, and becomes first when the first note is deleted. */
-    private static final int MARKED_NOTE_INDEX = 1;
-
     private static final int NOTE_COUNT = 3;
 
-    private static final String TEMPO_CHANGE_ON_SECOND_NOTE = "tempo-change-on-second-note";
-    private static final String BEAT_CHANGE_ON_SECOND_NOTE = "beat-change-on-second-note";
-
     private final DialogDriver dialogs = new DialogDriver(app);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
     private final AttachmentDialogDriver attachments =
         new AttachmentDialogDriver(score, dialogs, new HitRegionDriver(score));
 
@@ -72,7 +65,7 @@ class StartingMarkPromptTest extends E2ETest {
      */
     private record MarkCase(
         DialogCase dialogCase,
-        String fixture,
+        SongFixture fixture,
         String markNameKey,
         BinaryOperator<Tempo> updated
     ) {
@@ -87,13 +80,13 @@ class StartingMarkPromptTest extends E2ETest {
         return Stream.of(
             new MarkCase(
                 TEMPO_CHANGE,
-                TEMPO_CHANGE_ON_SECOND_NOTE,
+                SongFixture.TEMPO_CHANGE_ON_SECOND_NOTE,
                 Strings.CONFIRM_STARTING_TEMPO_TEMPO,
                 (_, stated) -> stated),
             // "Minim = crotchet" halves the speed of a song that counts in crotchets.
             new MarkCase(
                 BEAT_CHANGE,
-                BEAT_CHANGE_ON_SECOND_NOTE,
+                SongFixture.BEAT_CHANGE_ON_SECOND_NOTE,
                 Strings.CONFIRM_STARTING_TEMPO_BEAT,
                 (before, _) -> new Tempo(
                     BeatUnit.CROTCHET, new BeatsPerMinute(before.beatsPerMinute().value() / 2), before.marking()))
@@ -110,7 +103,7 @@ class StartingMarkPromptTest extends E2ETest {
 
         assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the first note is deleted")
             .isEqualTo(NOTE_COUNT - 1);
-        assertThat(attachments.valueAt(testCase.dialogCase(), FIRST_NOTE_INDEX)).as("the mark is dropped").isNull();
+        assertThat(attachments.valueAt(testCase.dialogCase(), testCase.fixture().at(Place.FIRST_NOTE))).as("the mark is dropped").isNull();
         assertThat(score.songTempo()).as("the song's tempo stays").isEqualTo(before.songTempo());
     }
 
@@ -118,7 +111,7 @@ class StartingMarkPromptTest extends E2ETest {
     @MethodSource("markCases")
     void testUpdateMovesTheMarkToTheSongTempoInOneUndoStep(MarkCase testCase) {
         score.loadFixture(testCase.fixture());
-        var cleanTitle = UndoDriver.title();
+        var cleanTitle = undo.cleanTitle();
         var before = markedSong(testCase);
         var statedTempo = before.mark() instanceof Tempo tempo ? tempo : before.songTempo();
         var expected = testCase.updated().apply(before.songTempo(), statedTempo);
@@ -128,7 +121,7 @@ class StartingMarkPromptTest extends E2ETest {
 
         assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("the first note is deleted")
             .isEqualTo(NOTE_COUNT - 1);
-        assertThat(attachments.valueAt(testCase.dialogCase(), FIRST_NOTE_INDEX)).as("the mark is dropped").isNull();
+        assertThat(attachments.valueAt(testCase.dialogCase(), testCase.fixture().at(Place.FIRST_NOTE))).as("the mark is dropped").isNull();
         assertThat(score.songTempo()).as("the song starts at the tempo of the mark").isEqualTo(expected);
 
         undo.undo();
@@ -140,7 +133,7 @@ class StartingMarkPromptTest extends E2ETest {
     @MethodSource("markCases")
     void testCancelChangesNothing(MarkCase testCase) {
         score.loadFixture(testCase.fixture());
-        var cleanTitle = UndoDriver.title();
+        var cleanTitle = undo.cleanTitle();
         var before = markedSong(testCase);
 
         answer(deleteTheFirstNote(testCase), Strings.BUTTON_CANCEL);
@@ -152,27 +145,25 @@ class StartingMarkPromptTest extends E2ETest {
     }
 
     private Before markedSong(MarkCase testCase) {
-        var mark = attachments.valueAt(testCase.dialogCase(), MARKED_NOTE_INDEX);
+        var mark = attachments.valueAt(testCase.dialogCase(), testCase.fixture().at(Place.MARKED_NOTE));
         assertThat(mark).as("the mark is on the second note").isNotNull();
 
         return new Before(score.songTempo(), Objects.requireNonNull(mark));
     }
 
-    private void assertUnchanged(MarkCase testCase, Before before, String cleanTitle, String when) {
+    private void assertUnchanged(MarkCase testCase, Before before, CleanTitle cleanTitle, String when) {
         assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as(when + ": every note stands").isEqualTo(NOTE_COUNT);
-        assertThat(attachments.valueAt(testCase.dialogCase(), MARKED_NOTE_INDEX)).as(when + ": the mark stands")
+        assertThat(attachments.valueAt(testCase.dialogCase(), testCase.fixture().at(Place.MARKED_NOTE))).as(when + ": the mark stands")
             .isEqualTo(before.mark());
         assertThat(score.songTempo()).as(when + ": the song's tempo is as it was").isEqualTo(before.songTempo());
-        UndoDriver.assertUnmodified(cleanTitle, when);
+        undo.assertUnmodified(cleanTitle, when);
     }
 
     /** Deletes the first note, which would leave the mark on the first element, and answers the prompt that shows. */
     private JOptionPaneFixture deleteTheFirstNote(MarkCase testCase) {
-        score.selectNote(ScoreDriver.FIRST_LINE, FIRST_NOTE_INDEX);
+        score.selectNote(testCase.fixture().at(Place.FIRST_NOTE));
 
-        // The prompt opens before the Delete command returns, so the command is queued.
-        var prompt = dialogs.awaitAlert(
-            () -> Objects.requireNonNull(app.findMenuItemForAction(null, Actions.DELETE_ACTION)).doClick());
+        var prompt = dialogs.awaitAlertFromMenu(Actions.DELETE_ACTION);
         assertThat(dialogs.messageOf(prompt))
             .as("the prompt names the mark")
             .contains(Strings.get(Strings.CONFIRM_STARTING_TEMPO, Strings.get(testCase.markNameKey())));

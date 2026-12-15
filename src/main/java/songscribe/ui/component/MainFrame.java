@@ -40,6 +40,7 @@ import java.awt.image.BaseMultiResolutionImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
@@ -294,10 +295,10 @@ public class MainFrame extends JFrame {
             if (args.length == 0) {
                 pendingStartupAction = () -> performStartupAction(mostRecentPath);
             } else {
-                var fileToOpen = new File(args[0]);
+                var filesToOpen = Arrays.stream(args).map(File::new).filter(File::exists).toList();
 
-                if (fileToOpen.exists()) {
-                    pendingStartupAction = () -> instance.handleOpenFile(fileToOpen);
+                if (!filesToOpen.isEmpty()) {
+                    pendingStartupAction = () -> instance.openFirstOf(filesToOpen);
                 }
             }
 
@@ -368,6 +369,18 @@ public class MainFrame extends JFrame {
         drainStartupErrors();
 
         hideSplash();
+        showWindow();
+        UIUtils.preWarmDialogPeer(this);
+        LOG.info("Application UI ready");
+
+        pendingStartupAction.run();
+    }
+
+    /**
+     * Call once per process, on the event thread. Until then the window does not ignore the click
+     * that brings the application to the front.
+     */
+    public void showWindow() {
         setVisible(true);
 
         // The app owns no window until now, so this is the first layout that can
@@ -377,12 +390,8 @@ public class MainFrame extends JFrame {
         }
 
         forceInitialPaint();
-        UIUtils.preWarmDialogPeer(this);
         ActivationGate.install(this);
-        LOG.info("Application UI ready");
         focusScore();
-
-        pendingStartupAction.run();
     }
 
     /**
@@ -535,13 +544,14 @@ public class MainFrame extends JFrame {
         }
 
         if (desktop.isSupported(Desktop.Action.APP_OPEN_FILE)) {
-            desktop.setOpenFileHandler(event -> handleOpenFile(event.getFiles().getFirst()));
+            desktop.setOpenFileHandler(event -> openFirstOf(event.getFiles()));
         }
 
         if (desktop.isSupported(Desktop.Action.APP_PRINT_FILE)) {
             desktop.setPrintFileHandler(event -> {
-                handleOpenFile(event.getFiles().getFirst());
-                Actions.PRINT_ACTION.perform(this);
+                if (openFirstOf(event.getFiles()) == OpenOutcome.OPENED) {
+                    Actions.PRINT_ACTION.perform(this);
+                }
             });
         }
 
@@ -819,6 +829,10 @@ public class MainFrame extends JFrame {
     }
 
     boolean showSaveDialog() {
+        if (!scoreView.finishPendingEntry()) {
+            return false;
+        }
+
         if (!scoreView.getUndoHistory().isModified()) {
             return true;
         }
@@ -931,6 +945,20 @@ public class MainFrame extends JFrame {
         Shutdown.registerEDTTask("disable-main-frame", () -> setEnabled(false));
     }
 
+    private OpenOutcome openFirstOf(List<File> files) {
+        var outcome = handleOpenFile(files.getFirst());
+
+        if (files.size() > 1 && outcome != OpenOutcome.CANCELED) {
+            OptionDialogs.showInfoMessage(
+                this,
+                Strings.ALERT_TITLE_FILES_NOT_OPENED,
+                new LocalizedMessage(Strings.ALERT_FILES_NOT_OPENED)
+            );
+        }
+
+        return outcome;
+    }
+
     @Handler
     public void handleOpenFile(OpenFileCommand message) {
         handleOpenFile(message.getFile());
@@ -967,12 +995,29 @@ public class MainFrame extends JFrame {
         }
     }
 
-    public void handleOpenFile(File file) {
+    /** How an attempt to open a file ended. */
+    public enum OpenOutcome {
+        OPENED,
+
+        /**
+         * The file was not read, because the user canceled, or because the song that is open
+         * could not be saved or its lyric does not fit. The score still shows that song.
+         */
+        CANCELED,
+
+        /**
+         * The user has seen the reason in an alert. The score still shows the song that it
+         * showed before.
+         */
+        FAILED
+    }
+
+    public OpenOutcome handleOpenFile(File file) {
         if (!showSaveDialog()) {
-            return;
+            return OpenOutcome.CANCELED;
         }
 
-        openFileAndUpdateRecents(file);
+        return openFileAndUpdateRecents(file) ? OpenOutcome.OPENED : OpenOutcome.FAILED;
     }
 
     @Handler
@@ -998,7 +1043,7 @@ public class MainFrame extends JFrame {
         openFileAndUpdateRecents(file);
     }
 
-    private void openFileAndUpdateRecents(File file) {
+    private boolean openFileAndUpdateRecents(File file) {
         var path = file.toPath().toAbsolutePath();
         var opened = scoreView.openFile(file);
 
@@ -1007,6 +1052,8 @@ public class MainFrame extends JFrame {
         } else {
             RecentDocumentsManager.remove(path);
         }
+
+        return opened;
     }
 
     @Handler
@@ -1020,7 +1067,7 @@ public class MainFrame extends JFrame {
     }
 
     public boolean save() {
-        if (!saveIsAllowed()) {
+        if (!saveCanStart()) {
             return false;
         }
 
@@ -1030,7 +1077,13 @@ public class MainFrame extends JFrame {
     }
 
     private boolean saveAs() {
-        return saveIsAllowed() && chooseFileAndWrite();
+        return saveCanStart() && chooseFileAndWrite();
+    }
+
+    private boolean saveCanStart() {
+        // The pending entry ends first, because a lyric changes the lint report that decides
+        // whether the save is allowed.
+        return scoreView.finishPendingEntry() && saveIsAllowed();
     }
 
     /** Asked before the file chooser opens, because a "No" after it discards the user's choice of file. */

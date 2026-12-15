@@ -22,16 +22,19 @@ package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
-import java.util.Objects;
+import java.util.stream.Stream;
 import javax.swing.AbstractButton;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.Appearance;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
@@ -47,14 +50,9 @@ import static songscribe.e2e.PixelCapture.samePixels;
  */
 class MessagesPanelToggleTest extends E2ETest {
 
-    /** A note with no lyric, a single barline, and a note with a lyric. */
-    private static final String BARLINE_FIXTURE = "barline-between-notes";
-
-    private static final int FIRST_NOTE = 0;
-
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
     private final AppearanceDriver appearance = new AppearanceDriver(app);
 
     private enum Control {
@@ -78,46 +76,34 @@ class MessagesPanelToggleTest extends E2ETest {
     }
 
     @Test
-    void testTheThreeStatusIconsDiffer() {
-        var empty = referenceIcon(ReportStatus.EMPTY);
-        var changes = referenceIcon(ReportStatus.CHANGES);
-        var findings = referenceIcon(ReportStatus.FINDINGS);
+    void testTheStatusIconsDiffer() {
+        var statuses = ReportStatus.values();
 
-        assertThat(samePixels(empty, changes) || samePixels(empty, findings) || samePixels(changes, findings))
-            .as("the three status icons differ").isFalse();
+        for (var first = 0; first < statuses.length; first++) {
+            for (var second = first + 1; second < statuses.length; second++) {
+                assertThat(samePixels(referenceIcon(statuses[first]), referenceIcon(statuses[second])))
+                    .as("the icons of " + statuses[first] + " and " + statuses[second] + " differ").isFalse();
+            }
+        }
     }
 
-    @ParameterizedTest(name = "panel shown: {0}")
-    @ValueSource(booleans = {true, false})
-    void testTheIconShowsTheEmptyStatusOnANewSong(boolean panelShown) {
-        score.newSong();
+    @ParameterizedTest(name = "{0}, panel shown: {1}")
+    @MethodSource("statusesWithPanelStates")
+    void testTheIconShowsTheStatusOfTheSong(ReportStatus status, boolean panelShown) {
+        showStatus(status);
         setPanelShown(panelShown);
 
-        assertIcon(ReportStatus.EMPTY, "a new song");
+        assertIcon(status, "a song with the status " + status);
     }
 
-    @ParameterizedTest(name = "panel shown: {0}")
-    @ValueSource(booleans = {true, false})
-    void testTheIconShowsTheFindingsStatusOnASongWithAFinding(boolean panelShown) {
-        score.loadFixture(BARLINE_FIXTURE);
-        setPanelShown(panelShown);
-
-        assertIcon(ReportStatus.FINDINGS, "a song with a finding");
-    }
-
-    @ParameterizedTest(name = "panel shown: {0}")
-    @ValueSource(booleans = {true, false})
-    void testTheIconShowsTheChangesStatusAfterTheFirstNoteIsDeleted(boolean panelShown) {
-        score.loadFixture(BARLINE_FIXTURE);
-        deleteTheFirstNote();
-        setPanelShown(panelShown);
-
-        assertIcon(ReportStatus.CHANGES, "a song with a change and no finding");
+    private static Stream<Arguments> statusesWithPanelStates() {
+        return Stream.of(ReportStatus.values())
+            .flatMap(status -> Stream.of(true, false).map(shown -> Arguments.of(status, shown)));
     }
 
     @Test
     void testUndoOfTheDeletionBringsTheFindingsIconBack() {
-        score.loadFixture(BARLINE_FIXTURE);
+        score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
         deleteTheFirstNote();
 
         undo.undo();
@@ -127,11 +113,11 @@ class MessagesPanelToggleTest extends E2ETest {
 
     @Test
     void testALyricOnTheNoteWithoutOneBringsTheEmptyIconBack() {
-        score.loadFixture(BARLINE_FIXTURE);
+        score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
 
-        lyrics.openLyricEditorOn(ScoreDriver.FIRST_LINE, FIRST_NOTE);
+        lyrics.openLyricEditorOn(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE));
         lyrics.type(LyricEditorDriver.SYLLABLE);
-        lyrics.pressEditorKey(KeyEvent.VK_ENTER, 0);
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
 
         assertIcon(ReportStatus.EMPTY, "after the last finding is removed, with no change");
     }
@@ -161,19 +147,20 @@ class MessagesPanelToggleTest extends E2ETest {
     private void showStatus(ReportStatus status) {
         switch (status) {
             case EMPTY -> score.newSong();
-            case FINDINGS -> score.loadFixture(BARLINE_FIXTURE);
+            case FINDINGS -> score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
             case CHANGES -> {
-                score.loadFixture(BARLINE_FIXTURE);
+                score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
                 deleteTheFirstNote();
             }
         }
     }
 
     private void deleteTheFirstNote() {
-        score.selectNote(ScoreDriver.FIRST_LINE, FIRST_NOTE);
-        app.clickAction(Actions.DELETE_ACTION);
+        var firstNote = SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE);
+        score.selectNote(firstNote);
+        app.clickMenuItem(Actions.DELETE_ACTION);
 
-        assertThat(GuiActionRunner.execute(() -> score.song().getLine(ScoreDriver.FIRST_LINE).getElement(FIRST_NOTE)
+        assertThat(GuiActionRunner.execute(() -> score.song().elementAt(firstNote)
             .getType().isNote()))
             .as("deleting the first note removes the barline left first").isTrue();
     }
@@ -203,14 +190,14 @@ class MessagesPanelToggleTest extends E2ETest {
 
     private BufferedImage referenceIcon(ReportStatus status) {
         var host = messagesButton();
-        var size = Objects.requireNonNull(GuiActionRunner.execute(() -> host.getIcon().getIconWidth()));
+        var size = AppDriver.readOnEventThread(() -> host.getIcon().getIconWidth());
 
         return capture(status.icon(size), host);
     }
 
     private void assertIcon(ReportStatus expected, String when) {
         var button = messagesButton();
-        var icon = Objects.requireNonNull(GuiActionRunner.execute(button::getIcon));
+        var icon = AppDriver.readOnEventThread(button::getIcon);
 
         assertThat(samePixels(capture(icon, button), referenceIcon(expected)))
             .as(when + ": the button shows the status icon").isTrue();
@@ -218,16 +205,15 @@ class MessagesPanelToggleTest extends E2ETest {
 
     private void assertControlsFollow(boolean shown, String when) {
         var button = messagesButton();
-        var menuItem = GuiActionRunner.execute(() -> app.findMenuItemForAction(null, Actions.TOGGLE_MESSAGES_ACTION));
-        assertThat(menuItem).isNotNull();
         var showText = Strings.get(Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP);
         var hideText = Strings.get(Strings.ACTION_WINDOW_MESSAGES_HIDE_TOOLTIP);
 
-        assertThat(MessagesPanelDriver.isMessagesPanelVisible()).as(when + ": the panel shows").isEqualTo(shown);
+        assertThat(panel.isMessagesPanelVisible()).as(when + ": the panel shows").isEqualTo(shown);
         assertThat(GuiActionRunner.execute(button::isSelected)).as(when + ": the button is selected").isEqualTo(shown);
         assertThat(GuiActionRunner.execute(() -> button.getToolTipText())).as(when + ": the button's tooltip")
             .contains(shown ? hideText : showText)
             .doesNotContain(shown ? showText : hideText);
-        assertThat(GuiActionRunner.execute(menuItem::isSelected)).as(when + ": the menu item is checked").isEqualTo(shown);
+        assertThat(app.isMenuItemChecked(Actions.TOGGLE_MESSAGES_ACTION)).as(when + ": the menu item is checked")
+            .isEqualTo(shown);
     }
 }

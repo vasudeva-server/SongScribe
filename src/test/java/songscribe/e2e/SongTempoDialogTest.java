@@ -23,11 +23,8 @@ package songscribe.e2e;
 import java.awt.Window;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import javax.swing.JDialog;
 
-import org.assertj.swing.core.MouseButton;
-import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Strings;
@@ -48,12 +45,12 @@ class SongTempoDialogTest extends E2ETest {
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
     private final AttachmentDialogDriver attachments = new AttachmentDialogDriver(score, dialogs, hitRegions);
 
     @Test
     void testADoubleClickOnTheMarkOpensTheDialogOnTheSongsTempo() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
+        score.loadFixture(SongFixture.THREE_NOTES);
         var tempo = score.songTempo();
 
         var dialog = attachments.openSongTempo();
@@ -67,8 +64,8 @@ class SongTempoDialogTest extends E2ETest {
 
     @Test
     void testOkWritesTheSongsTempoAsOneUndoStep() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
-        var cleanTitle = UndoDriver.title();
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var cleanTitle = undo.cleanTitle();
         var before = score.songTempo();
 
         var dialog = attachments.openSongTempo();
@@ -83,25 +80,27 @@ class SongTempoDialogTest extends E2ETest {
 
     @Test
     void testInEditModeADoubleClickOnTheMarkEntersANoteAndOpensNoDialog() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
-        var markPoint = hitRegions.screenPointOf(new HitTarget.SongTempo());
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var markPoint = hitRegions.screenPointOf(ScoreDriver.FIRST_LINE, new HitTarget.SongTempo());
         score.enterEditMode();
         score.selectDuration(Actions.QUARTER_NOTE_ACTION);
         var before = staffPositions();
+        var clickedPosition = score.staffPositionAt(ScoreDriver.FIRST_LINE, markPoint);
 
-        app.robot().click(markPoint, MouseButton.LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
-        app.robot().waitForIdle();
+        app.doubleClickAt(markPoint);
 
         assertThat(Arrays.stream(Window.getWindows())
             .filter(window -> window instanceof JDialog && window.isShowing())
             .toList()).as("no dialog opens").isEmpty();
-        assertThat(staffPositions()).as("the click enters a note").isNotEqualTo(before);
+        assertThat(staffPositions())
+            .as("the first click enters one note at the clicked place, and the second does nothing")
+            .containsExactly(before.get(0), before.get(1), clickedPosition, before.get(2));
     }
 
     private List<StaffPosition> staffPositions() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> score.elementsOf(ScoreDriver.FIRST_LINE).stream()
+        return AppDriver.readOnEventThread(() -> score.elementsOf(ScoreDriver.FIRST_LINE).stream()
             .filter(NoteElement.class::isInstance)
             .map(element -> ((NoteElement) element).getStaffPosition())
-            .toList()));
+            .toList());
     }
 }

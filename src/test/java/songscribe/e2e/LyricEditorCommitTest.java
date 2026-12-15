@@ -21,46 +21,102 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.Test;
 
+import songscribe.Strings;
 import songscribe.dom.Script;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.action.Actions;
+import songscribe.ui.action.NewAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * What the lyric editor writes when Enter commits text that reaches it by a paste, past the keys
- * the editor handles itself.
+ * the editor handles itself, and what happens to the typed text when a command replaces the song or
+ * the editor loses the focus.
  */
 class LyricEditorCommitTest extends E2ETest {
 
-    /** Three notes; 0 and 2 have the lyric {@value LyricEditorDriver#SYLLABLE}. */
-    private static final String MIDDLE_NOTE_FIXTURE = "middle-note-without-lyric";
-
-    private static final int LINE = ScoreDriver.FIRST_LINE;
-
-    private static final int NOTE = 0;
-
+    private final DialogDriver dialogs = new DialogDriver(app);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
 
     @Test
     void testAPastedSpaceCommittedWithEnterErasesTheLyric() {
-        score.loadFixture(MIDDLE_NOTE_FIXTURE);
-        assertThat(lyrics.notationOn(LINE, NOTE)).as("the note holds a syllable before the paste")
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE);
+        assertThat(lyrics.lyricNotationOfElement(note)).as("the note holds a syllable before the paste")
             .isEqualTo(LyricEditorDriver.SYLLABLE);
 
-        lyrics.openLyricEditorOn(LINE, NOTE);
+        lyrics.openLyricEditorOn(note);
         GuiActionRunner.execute(() -> {
             var editor = lyrics.activeEditor();
             editor.selectAll();
             editor.replaceSelection(" ");
         });
-        lyrics.pressEditorKey(KeyEvent.VK_ENTER, 0);
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
 
         assertThat(GuiActionRunner.execute(
-            () -> score.song().getLine(LINE).getElement(NOTE).getLyricForScript(Script.LATIN)))
+            () -> score.song().elementAt(note).getLyricForScript(Script.LATIN)))
             .as("a pasted space committed with Enter erases the lyric")
             .isNull();
+    }
+
+    @Test
+    void testNewAsksToSaveASyllableThatIsStillInTheEditor() {
+        typeASyllableOnTheNoteWithoutOne();
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getUndoHistory().isModified()))
+            .as("the song has no other change")
+            .isFalse();
+
+        var question = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
+        question.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
+        dialogs.pressButton(question, Strings.get(Strings.BUTTON_DONT_SAVE));
+    }
+
+    @Test
+    void testTheScoreKeysWorkAfterTheEditorLosesTheFocus() {
+        typeASyllableOnTheNoteWithoutOne();
+
+        app.clickMenuItem(Actions.FOCUS_SCORE_ACTION);
+
+        assertTheEditIsOverAndTheScoreKeysWork();
+    }
+
+    @Test
+    void testTheScoreKeysWorkAfterASwitchToAnotherApplicationWithTheEditorOpen() {
+        typeASyllableOnTheNoteWithoutOne();
+
+        app.switchToOtherApplicationAndBack();
+
+        assertTheEditIsOverAndTheScoreKeysWork();
+    }
+
+    private void typeASyllableOnTheNoteWithoutOne() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        lyrics.openLyricEditorOn(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC));
+        lyrics.type(LyricEditorDriver.SYLLABLE);
+    }
+
+    private void assertTheEditIsOverAndTheScoreKeysWork() {
+        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getActiveLyricEditor()))
+            .as("the loss of the focus closes the lyric editor")
+            .isNull();
+        assertThat(lyrics.lyricNotationOfElement(note)).as("the loss of the focus writes the syllable")
+            .isEqualTo(LyricEditorDriver.SYLLABLE);
+
+        score.selectNote(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.FIRST_NOTE));
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0));
+
+        GuiActionRunner.execute(() -> {
+            var expected = score.song().elementAt(note);
+            assertThat(score.scoreView().getSingleSelectedElement())
+                .as("the Right arrow key selects the next note")
+                .isSameAs(expected);
+        });
     }
 }

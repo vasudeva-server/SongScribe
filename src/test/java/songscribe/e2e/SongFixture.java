@@ -1,0 +1,309 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.e2e;
+
+import java.util.Map;
+
+import songscribe.dom.BeatsPerMinute;
+import songscribe.dom.ElementLocation;
+
+/**
+ * The songs that the e2e tests load, each with the places in it that a test acts on. A song has
+ * quarter notes and no lyric, unless its description says otherwise. A place is where the element
+ * is when the song is loaded: an edit in front of it moves the element, not the place.
+ */
+enum SongFixture {
+
+    /** F♭, a barline, F, G♭, and a second G♭ whose accidental is in parentheses. */
+    ACCIDENTAL_LOAD("accidental-load", Map.of()),
+
+    /**
+     * The song of {@link #HAND_PLACED_ANNOTATION} with a second line that holds no element.
+     */
+    ANNOTATION_ABOVE_EMPTY_LINE("annotation-above-empty-line", Map.of(
+        Place.ANNOTATED_NOTE, onFirstLine(1))),
+
+    /**
+     * An old-format file of one line: a tempo change stands on a barline, and a fermata on a
+     * breath mark.
+     */
+    ATTACHMENTS_ON_BAR_AND_BREATH_MARK("attachments-on-bar-and-breath-mark", Map.of()),
+
+    /** A note with no lyric, a single barline, and a note with a lyric. */
+    BARLINE_BETWEEN_NOTES("barline-between-notes", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.BARLINE, onFirstLine(1))),
+
+    /** Three notes; a beat change on the second halves the speed. */
+    BEAT_CHANGE_ON_SECOND_NOTE("beat-change-on-second-note", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.MARKED_NOTE, onFirstLine(1))),
+
+    /** Two lines: the first has two notes, the second one. Each note has a lyric. */
+    BELOW_STAFF_ANNOTATION("below-staff-annotation", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0))),
+
+    /**
+     * Three notes; the composer and the lyricist are Rabindranath Tagore; the music date is
+     * March 14, 2008, and the words have no separate date.
+     */
+    DATE_AFTER_2007("date-after-2007", Map.of()),
+
+    /** Four notes: the first has a fermata, then an accent, a fall and the dynamic mf. */
+    DECORATED_NOTES("decorated-notes", Map.of(
+        Place.FERMATA_NOTE, onFirstLine(0),
+        Place.ACCENT_NOTE, onFirstLine(1),
+        Place.FALL_NOTE, onFirstLine(2),
+        Place.DYNAMIC_NOTE, onFirstLine(3))),
+
+    /**
+     * Three notes in a song whose tempo is eighth note = {@value BeatsPerMinute#MIN}. The second
+     * has a tempo change that doubles the speed, and the third a beat change that halves it.
+     */
+    FAST_SECTION_IN_SLOW_SONG("fast-section-in-slow-song", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.TEMPO_CHANGE_NOTE, onFirstLine(1))),
+
+    /** Three notes, the second with a fermata and a tempo change. */
+    FERMATA_AND_TEMPO_CHANGE_ON_SECOND_NOTE("fermata-and-tempo-change-on-second-note", Map.of(
+        Place.MARKED_NOTE, onFirstLine(1))),
+
+    /** One line with room at its start for a grace note but not for its host. */
+    FULL_LINE("full-line", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0))),
+
+    /** A grace eighth note at staff position 0 and its host, a quarter note at staff position 2. */
+    GRACE_PAIR("grace-pair", Map.of(
+        Place.GRACE_NOTE, onFirstLine(0),
+        Place.HOST_NOTE, onFirstLine(1))),
+
+    /**
+     * Three notes in a song whose tempo is eighth note = twice {@value BeatsPerMinute#MIN}. The
+     * third has a beat change that halves the speed.
+     */
+    HALVING_BEAT_CHANGE("halving-beat-change", Map.of(
+        Place.BEAT_CHANGE_NOTE, onFirstLine(2))),
+
+    /** Three notes, the second with a left-aligned annotation that has a user y offset. */
+    HAND_PLACED_ANNOTATION("hand-placed-annotation", Map.of(
+        Place.ANNOTATED_NOTE, onFirstLine(1),
+        Place.BARE_NOTE, onFirstLine(2))),
+
+    /**
+     * Two triplets of eighth notes. The second note of the first triplet has a beat change, and
+     * the second note of the second triplet a tempo change. A load keeps a triplet with a mark after
+     * its anchor, and a strict re-validation drops it.
+     */
+    LENIENT_TUPLETS("lenient-tuplets", Map.of(
+        Place.BEAT_CHANGE_NOTE, onFirstLine(1),
+        Place.BARE_NOTE, onFirstLine(3),
+        Place.TEMPO_CHANGE_NOTE, onFirstLine(4))),
+
+    /**
+     * A note with no lyric, a left repeat with no right repeat, and two notes with a lyric, the
+     * last annotated "D.C. al Fine".
+     */
+    LINT_MARK_OF_EACH_KIND("lint-mark-of-each-kind", Map.of()),
+
+    /**
+     * Song number 1, with a title font other than the default and no subtitle. The first line is
+     * full. The second holds one note, which has the song's only lyric, {@code ing}.
+     */
+    LONG_LAST_SYLLABLE("long-last-syllable", Map.of(
+        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
+
+    /** Two notes on each of more lines than the score view shows at once. */
+    MANY_LINES("many-lines", Map.of()),
+
+    /**
+     * The song of {@link #TIE_ACROSS_LINE_BREAK} with a lyric on the last note of the first line.
+     * It starts a melisma, which stops on the first note of the second line.
+     */
+    MELISMA_ACROSS_LINE_BREAK("melisma-across-line-break", Map.of(
+        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1),
+        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
+
+    /** Three notes; the first and the last have the lyric {@value LyricEditorDriver#SYLLABLE}. */
+    MIDDLE_NOTE_WITHOUT_LYRIC("middle-note-without-lyric", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.NOTE_WITHOUT_LYRIC, onFirstLine(1))),
+
+    /** A note, a left repeat with no right repeat, and a rest. */
+    NOTE_OPEN_REPEAT_REST("note-open-repeat-rest", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.REPEAT, onFirstLine(1),
+        Place.REST, onFirstLine(2))),
+
+    /**
+     * The line of {@link #NOTE_OPEN_REPEAT_REST}, then more empty lines than the score view shows
+     * at once.
+     */
+    OPEN_REPEAT_ABOVE_MANY_LINES("open-repeat-above-many-lines", Map.of()),
+
+    /**
+     * Four lines. The first is in C. The second is in A♭, and holds C, D♭, a barline, a key change
+     * to D♭, E♭ and F. The third inherits D♭, and holds E♭, F, a barline, a key change to C and six
+     * notes. The fourth inherits C.
+     */
+    REDUNDANT_KEY_CHANGES("redundant-key-changes", Map.of(
+        Place.SECOND_NOTE_OF_SECOND_LINE, onSecondLine(1),
+        Place.KEY_CHANGE_OF_SECOND_LINE, onSecondLine(3),
+        Place.NOTE_AFTER_KEY_CHANGE_OF_SECOND_LINE, onSecondLine(4),
+        Place.SECOND_NOTE_OF_THIRD_LINE, onThirdLine(1),
+        Place.KEY_CHANGE_OF_THIRD_LINE, onThirdLine(3),
+        Place.NOTE_AFTER_KEY_CHANGE_OF_THIRD_LINE, onThirdLine(4))),
+
+    /** Two notes, a left-right repeat and two notes; the second note has a lyric. */
+    REPEAT_BETWEEN_NOTE_PAIRS("repeat-between-note-pairs", Map.of(
+        Place.LAST_NOTE_BEFORE_REPEAT, onFirstLine(1),
+        Place.FIRST_NOTE_AFTER_REPEAT, onFirstLine(3))),
+
+    /**
+     * A quarter rest, then seven half notes. No two neighbors are on one pitch, so none can be tied,
+     * and there are enough notes to play for some seconds.
+     */
+    REST_AND_HALF_NOTES("rest-and-half-notes", Map.of(
+        Place.REST, onFirstLine(0),
+        Place.FIRST_NOTE, onFirstLine(1),
+        Place.THIRD_NOTE, onFirstLine(3))),
+
+    /**
+     * Four notes. The second has a tempo change, the third a beat change that doubles the speed,
+     * and the fourth a tempo change so fast that a doubling goes past the range of a tempo. The song
+     * stays in range throughout.
+     */
+    SLOW_SECTION_BEFORE_DOUBLING("slow-section-before-doubling", Map.of(
+        Place.BEAT_CHANGE_NOTE, onFirstLine(2),
+        Place.FAST_NOTE, onFirstLine(3))),
+
+    /** Three notes in a song whose tempo is eighth note = {@value BeatsPerMinute#MIN}. */
+    SLOWEST_TEMPO("slowest-tempo", Map.of(
+        Place.BARE_NOTE, onFirstLine(2))),
+
+    /** One line of two notes in the key of C. */
+    SOLE_LINE_IN_C("sole-line-in-c", Map.of()),
+
+    /** Three notes, the second with a tempo change. */
+    TEMPO_CHANGE_ON_SECOND_NOTE("tempo-change-on-second-note", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.MARKED_NOTE, onFirstLine(1))),
+
+    /** Three notes and no more, for a test that needs only notes. */
+    THREE_NOTES("three-notes", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.BARE_NOTE, onFirstLine(2))),
+
+    /**
+     * The song of {@link #TWO_LINES_OF_TWO_NOTES} with a tie from the last note of the first line
+     * to the first note of the second.
+     */
+    TIE_ACROSS_LINE_BREAK("tie-across-line-break", Map.of(
+        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1),
+        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0))),
+
+    /** Three notes; the title {@code Rock and roll} and the subtitle {@code A song of hope}. */
+    TITLE_AND_SUBTITLE("title-and-subtitle", Map.of()),
+
+    /** Two lines of two notes. */
+    TWO_LINES_OF_TWO_NOTES("two-lines-of-two-notes", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1))),
+
+    /** Two notes, tied. */
+    TWO_TIED_NOTES("two-tied-notes", Map.of(
+        Place.SECOND_NOTE, onFirstLine(1)));
+
+    /** A place that a test acts on, named for what stands there when the song is loaded. */
+    enum Place {
+        ACCENT_NOTE,
+        ANNOTATED_NOTE,
+
+        /**
+         * A note that carries no attachment and takes one of any kind. It is never the song's first
+         * element, which takes no tempo change and no beat change, and in a tuplet it is the first
+         * note, because no later one takes them.
+         */
+        BARE_NOTE,
+
+        BARLINE,
+        BEAT_CHANGE_NOTE,
+        DYNAMIC_NOTE,
+        FALL_NOTE,
+        FAST_NOTE,
+        FERMATA_NOTE,
+        FIRST_NOTE,
+        FIRST_NOTE_AFTER_REPEAT,
+        FIRST_NOTE_OF_SECOND_LINE,
+        GRACE_NOTE,
+        HOST_NOTE,
+        KEY_CHANGE_OF_SECOND_LINE,
+        KEY_CHANGE_OF_THIRD_LINE,
+        LAST_NOTE_BEFORE_REPEAT,
+        LAST_NOTE_OF_FIRST_LINE,
+        MARKED_NOTE,
+        NOTE_AFTER_KEY_CHANGE_OF_SECOND_LINE,
+        NOTE_AFTER_KEY_CHANGE_OF_THIRD_LINE,
+        NOTE_WITHOUT_LYRIC,
+        REPEAT,
+        REST,
+        SECOND_NOTE,
+        SECOND_NOTE_OF_SECOND_LINE,
+        SECOND_NOTE_OF_THIRD_LINE,
+        TEMPO_CHANGE_NOTE,
+        THIRD_NOTE
+    }
+
+    private final String fileName;
+    private final Map<Place, ElementLocation> places;
+
+    SongFixture(String fileName, Map<Place, ElementLocation> places) {
+        this.fileName = fileName;
+        this.places = places;
+    }
+
+    /** The name that {@link songscribe.Fixtures} takes, which has no extension. */
+    String fileName() {
+        return fileName;
+    }
+
+    /** @param place a place that this song has */
+    ElementLocation at(Place place) {
+        var location = places.get(place);
+
+        if (location == null) {
+            throw new IllegalArgumentException(this + " has no " + place);
+        }
+
+        return location;
+    }
+
+    private static ElementLocation onFirstLine(int elementIndex) {
+        return new ElementLocation(ScoreDriver.FIRST_LINE, elementIndex);
+    }
+
+    private static ElementLocation onSecondLine(int elementIndex) {
+        return new ElementLocation(ScoreDriver.FIRST_LINE + 1, elementIndex);
+    }
+
+    private static ElementLocation onThirdLine(int elementIndex) {
+        return new ElementLocation(ScoreDriver.FIRST_LINE + 2, elementIndex);
+    }
+}

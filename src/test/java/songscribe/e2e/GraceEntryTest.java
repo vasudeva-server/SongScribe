@@ -22,16 +22,25 @@ package songscribe.e2e;
 
 import java.awt.Point;
 import java.awt.event.KeyEvent;
+import java.net.URISyntaxException;
 import java.util.List;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import songscribe.Fixtures;
 import songscribe.Strings;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.engraving.StaffPosition;
 import songscribe.ui.action.Actions;
+import songscribe.ui.action.UIAction;
+import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
 import songscribe.ui.edit.GraceModeManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,49 +50,48 @@ import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
  * Grace entry from the press that places a grace note to the click that places its host, with
  * real mouse events. A grace note whose entry ends without a host never stays on the line, and a
  * grace note pressed in front of an existing pair forms a second pair in front of it. Once a host
- * is placed, the toolbar shows the duration that is current.
+ * is placed, the toolbar shows the duration that is current. A change of the song ends the entry.
  */
 class GraceEntryTest extends E2ETest {
 
     /** A staff position other than the middle line, so a host never sounds its grace note's pitch. */
-    private static final int HOST_STAFF_POSITION = 2;
+    private static final StaffPosition HOST_STAFF_POSITION = new StaffPosition(2);
 
     /** A staff position for the second pair's host, distinct from both other positions. */
-    private static final int SECOND_HOST_STAFF_POSITION = -2;
+    private static final StaffPosition SECOND_HOST_STAFF_POSITION = new StaffPosition(-2);
 
     private static final int FIRST_LINE = ScoreDriver.FIRST_LINE;
+
+    /** Where the pair of {@link SongFixture#GRACE_PAIR} starts once a grace note is placed in front of it. */
+    private static final ElementLocation PAIR_BEHIND_A_NEW_GRACE_NOTE = new ElementLocation(FIRST_LINE, 1);
 
     /** How far left of the press a drag ends, enough to leave the slot it pressed in. */
     private static final int DRAG_LEFT_VIEW_PX = 40;
 
-    /** A line with room at its start for a grace note but not for its host. */
-    private static final String FULL_LINE_FIXTURE = "full-line";
-
-    /** A grace eighth note at staff position 0 and its host, a quarter note at staff position 2. */
-    private static final String GRACE_PAIR_FIXTURE = "grace-pair";
-
     private static final int NOTES_IN_A_PAIR = 2;
 
-    private static final String GRACE_EIGHTH_BUTTON = "duration-grace-eighth";
-
-    private static final String QUARTER_BUTTON = "duration-quarter";
-
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(score);
+
+    @AfterEach
+    void forgetTheOpenedFile() {
+        app.forgetCurrentFile();
+    }
 
     @Test
     void testAGraceNotePressedAndDraggedAwayIsRemovedOnRelease() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
+        score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
 
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         var press = score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE);
         app.robot().pressMouse(press, LEFT_BUTTON);
         holdForADrag();
+        assertAGraceNoteWasPlaced(before.size());
         app.robot().moveMouse(new Point(press.x - DRAG_LEFT_VIEW_PX, press.y));
         app.pause();
         app.robot().releaseMouseButtons();
         app.pause();
-        score.performLayout(FIRST_LINE);
 
         assertThat(score.elementsOf(FIRST_LINE))
             .as("a grace note pressed and then dragged away is removed on release")
@@ -92,19 +100,14 @@ class GraceEntryTest extends E2ETest {
 
     @Test
     void testEscapeBeforeTheHostRemovesTheGraceNote() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
+        score.loadFixture(SongFixture.THREE_NOTES);
         var before = score.elementsOf(FIRST_LINE);
 
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
-        score.performLayout(FIRST_LINE);
-        assertThat(score.elementsOf(FIRST_LINE))
-            .as("a click places a grace note")
-            .hasSize(before.size() + 1)
-            .anyMatch(element -> element.getType() == ElementType.GRACE_QUAVER);
+        assertAGraceNoteWasPlaced(before.size());
 
-        app.pressKey(KeyEvent.VK_ESCAPE, 0);
-        score.performLayout(FIRST_LINE);
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
 
         assertThat(score.elementsOf(FIRST_LINE))
             .as("Escape before the host is placed removes the grace note")
@@ -112,24 +115,69 @@ class GraceEntryTest extends E2ETest {
     }
 
     @Test
-    void testAGraceNoteWhoseHostHasNoRoomIsRemovedWithAnAlertAndNoUndoStep() {
-        score.loadFixture(FULL_LINE_FIXTURE);
-        score.enterEditMode();
-        var filled = score.elementsOf(FIRST_LINE);
-        var undoLabel = UndoDriver.undoLabel();
+    void testEscapeBeforeTheHostPlacesThePreviewAgain() {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        var before = score.elementsOf(FIRST_LINE);
+        var notesBefore = score.elementCount(FIRST_LINE);
 
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
-        app.clickAt(score.insertionPointBefore(FIRST_LINE, 0, ScoreDriver.MIDDLE_STAFF_LINE));
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+        assertAGraceNoteWasPlaced(before.size());
+
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
+
+        assertThat(score.previewHover())
+            .as("the preview is after the last note, where the pointer is")
+            .isNotNull()
+            .extracting(PreviewHover::insertionIndex)
+            .isEqualTo(notesBefore);
+    }
+
+    private void assertAGraceNoteWasPlaced(int sizeBefore) {
+        assertThat(score.elementsOf(FIRST_LINE))
+            .as("the press or click places a grace note")
+            .hasSize(sizeBefore + 1)
+            .anyMatch(element -> element.getType() == ElementType.GRACE_QUAVER);
+    }
+
+    @Test
+    void testAFileOpenedBeforeTheHostEndsGraceEntryAndEnablesTheCommandsThatItDisables() throws URISyntaxException {
+        score.loadFixture(SongFixture.THREE_NOTES);
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+        assertThat(score.isGraceEntryInProgress()).as("the grace note waits for its host").isTrue();
+        assertThat(app.isEnabled(Actions.SONG_SETTINGS_ACTION))
+            .as("grace entry disables Song Settings")
+            .isFalse();
+
+        app.openFile(Fixtures.file(SongFixture.GRACE_PAIR.fileName()));
+
+        assertThat(score.isGraceEntryInProgress()).as("grace entry is over when the new song shows").isFalse();
+        assertThat(app.isEnabled(Actions.SONG_SETTINGS_ACTION))
+            .as("Song Settings is enabled on the new song")
+            .isTrue();
+    }
+
+    @Test
+    void testAGraceNoteWhoseHostHasNoRoomIsRemovedWithAnAlertAndNoUndoStep() {
+        score.loadFixture(SongFixture.FULL_LINE);
+        score.enterEditMode();
+        var filled = score.elementsOf(FIRST_LINE);
+        var undoLabel = undo.undoLabel();
+
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+        app.clickAt(score.insertionPointBefore(
+            SongFixture.FULL_LINE.at(Place.FIRST_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         var optionPane = dialogs.awaitAlert();
         optionPane.requireMessage(Strings.get(Strings.ERROR_GRACE_NOTE_HOST_NO_ROOM));
         optionPane.okButton().click();
         app.robot().waitForIdle();
-        score.performLayout(FIRST_LINE);
+        app.pause();
 
         assertThat(score.elementsOf(FIRST_LINE))
             .as("a grace note whose host has no room is removed")
             .containsExactlyElementsOf(filled);
-        assertThat(UndoDriver.undoLabel()).as("the refused grace note leaves no undo step").isEqualTo(undoLabel);
+        assertThat(undo.undoLabel()).as("the refused grace note leaves no undo step").isEqualTo(undoLabel);
     }
 
     @Test
@@ -137,9 +185,7 @@ class GraceEntryTest extends E2ETest {
         score.newSong();
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
         app.clickAt(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
-        score.performLayout(FIRST_LINE);
         app.clickAt(score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION));
-        score.performLayout(FIRST_LINE);
 
         var pair = lineNotes();
         assertThat(pair).as("the line holds one grace-host pair").hasSize(NOTES_IN_A_PAIR);
@@ -147,15 +193,15 @@ class GraceEntryTest extends E2ETest {
         assertThat(GuiActionRunner.execute(() -> Actions.DURATION_ACTION_GROUP.getSelected()))
             .as("the host leaves the crotchet as the current duration")
             .isSameAs(Actions.QUARTER_NOTE_ACTION);
-        assertThat(isButtonSelected(GRACE_EIGHTH_BUTTON))
+        assertThat(isButtonSelected(Actions.GRACE_EIGHTH_NOTE_ACTION))
             .as("the toolbar does not show the grace eighth once the host is placed")
             .isFalse();
-        assertThat(isButtonSelected(QUARTER_BUTTON)).as("the toolbar shows the current duration").isTrue();
+        assertThat(isButtonSelected(Actions.QUARTER_NOTE_ACTION)).as("the toolbar shows the current duration").isTrue();
     }
 
     @Test
     void testNoMarkerShowsInTheSlotInsideAPairAndAMarkerShowsInASlotThatAcceptsAGraceNote() {
-        score.loadFixture(GRACE_PAIR_FIXTURE);
+        score.loadFixture(SongFixture.GRACE_PAIR);
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
 
         var scoreView = score.scoreView();
@@ -169,7 +215,7 @@ class GraceEntryTest extends E2ETest {
             .as("the capture shows the insertion marker of a slot that accepts a grace note")
             .isFalse();
 
-        app.robot().moveMouse(score.midpoint(FIRST_LINE, 0, 1));
+        app.robot().moveMouse(betweenTheNotesOfThePair());
         app.robot().waitForIdle();
         assertThat(PixelCapture.samePixels(PixelCapture.capture(scoreView), withoutMarker))
             .as("no insertion marker shows in the slot between a grace note and its host")
@@ -178,30 +224,28 @@ class GraceEntryTest extends E2ETest {
 
     @Test
     void testAPressInsideAPairInsertsNothing() {
-        score.loadFixture(GRACE_PAIR_FIXTURE);
+        score.loadFixture(SongFixture.GRACE_PAIR);
         var pair = lineNotes();
 
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
-        app.clickAt(score.midpoint(FIRST_LINE, 0, 1));
-        score.performLayout(FIRST_LINE);
+        app.clickAt(betweenTheNotesOfThePair());
 
         assertThat(lineNotes()).as("a press inside the pair inserts nothing").containsExactlyElementsOf(pair);
     }
 
     @Test
     void testAPressInFrontOfAPairFormsASecondPair() {
-        score.loadFixture(GRACE_PAIR_FIXTURE);
+        score.loadFixture(SongFixture.GRACE_PAIR);
         var firstPair = lineNotes();
 
         score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
-        app.clickAt(score.insertionPointBefore(FIRST_LINE, 0, ScoreDriver.MIDDLE_STAFF_LINE));
-        score.performLayout(FIRST_LINE);
+        app.clickAt(score.insertionPointBefore(
+            SongFixture.GRACE_PAIR.at(Place.GRACE_NOTE), ScoreDriver.MIDDLE_STAFF_LINE));
         assertThat(lineNotes())
             .as("a press in front of the pair places a grace note there")
             .extracting(StaffElement::getType)
             .containsExactly(ElementType.GRACE_QUAVER, ElementType.GRACE_QUAVER, ElementType.CROTCHET);
-        app.clickAt(score.insertionPointBefore(FIRST_LINE, 1, SECOND_HOST_STAFF_POSITION));
-        score.performLayout(FIRST_LINE);
+        app.clickAt(score.insertionPointBefore(PAIR_BEHIND_A_NEW_GRACE_NOTE, SECOND_HOST_STAFF_POSITION));
 
         var elements = lineNotes();
         assertThat(elements)
@@ -211,6 +255,12 @@ class GraceEntryTest extends E2ETest {
         assertThat(elements.subList(NOTES_IN_A_PAIR, NOTES_IN_A_PAIR * 2))
             .as("the first pair is unchanged, after the second")
             .containsExactlyElementsOf(firstPair);
+    }
+
+    /** The screen point in the slot between the grace note of the loaded pair and its host. */
+    private Point betweenTheNotesOfThePair() {
+        return score.midpoint(
+            SongFixture.GRACE_PAIR.at(Place.GRACE_NOTE), SongFixture.GRACE_PAIR.at(Place.HOST_NOTE));
     }
 
     /** Holds the pressed button long enough for grace mode to read the next move as a drag. */
@@ -224,10 +274,10 @@ class GraceEntryTest extends E2ETest {
         }
     }
 
-    private boolean isButtonSelected(String name) {
-        var button = app.findButtonByName(name);
+    private boolean isButtonSelected(UIAction action) {
+        var button = app.findButtonByName(action.getActionCommand());
 
-        return Boolean.TRUE.equals(GuiActionRunner.execute(button::isSelected));
+        return AppDriver.readOnEventThread(button::isSelected);
     }
 
     private List<StaffElement> lineNotes() {

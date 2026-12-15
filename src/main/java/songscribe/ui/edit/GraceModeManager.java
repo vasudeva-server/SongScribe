@@ -55,6 +55,9 @@ import static songscribe.message.MessageCenter.post;
 
 /**
  * Manages the grace note pairing state machine.
+ *
+ * <p>A press held for less than {@value #MIN_DRAG_MILLIS} ms is a click, however far the mouse
+ * moves. Only a press held for at least that time can remove or connect the grace note.
  */
 public final class GraceModeManager {
 
@@ -292,7 +295,7 @@ public final class GraceModeManager {
 
         var dx = e.getXOnScreen() - mouseDownPoint.x;
         var dy = e.getYOnScreen() - mouseDownPoint.y;
-        var isDrag = System.currentTimeMillis() - mouseDownTime >= MIN_DRAG_MILLIS;
+        var isDrag = isHeldForDrag(e);
 
         // Swing fires mouseClicked in the same click cycle, so the transition suppresses it.
         if (!isDrag || (Math.abs(dx) < GRACE_SLOP_PX && Math.abs(dy) < GRACE_SLOP_PX)) {
@@ -337,7 +340,7 @@ public final class GraceModeManager {
 
         var wasPendingCancel = pendingCancel;
         var wasPendingConnect = pendingConnect;
-        var isDrag = System.currentTimeMillis() - mouseDownTime >= MIN_DRAG_MILLIS;
+        var isDrag = isHeldForDrag(e);
         pendingCancel = isDrag && isMouseLeftOfGraceNote(e);
         pendingConnect = isDrag && !pendingCancel
             && isMouseRightOfGraceNote(e) && hasEligibleHostNote();
@@ -388,11 +391,17 @@ public final class GraceModeManager {
     }
 
     public void keyPressed(KeyEvent e) {
-        if (!isInProgress()) {
-            return;
-        }
-
         if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+            cancel();
+        }
+    }
+
+    /**
+     * Removes a grace note that waits for its host, with no undo step. Call it while the grace
+     * note's song is still the one that the score shows, because the removal changes that song.
+     */
+    public void cancel() {
+        if (isInProgress()) {
             abort();
         }
     }
@@ -448,7 +457,15 @@ public final class GraceModeManager {
         PreviewElementManager.hidePreviewElement(false);
 
         mouseDownPoint = new Point(e.getXOnScreen(), e.getYOnScreen());
-        mouseDownTime = System.currentTimeMillis();
+        mouseDownTime = e.getWhen();
+    }
+
+    /**
+     * Measured by the time each event carries, not the clock at handling, so a busy event
+     * thread between two events does not turn a quick click into a drag.
+     */
+    private boolean isHeldForDrag(MouseEvent e) {
+        return e.getWhen() - mouseDownTime >= MIN_DRAG_MILLIS;
     }
 
     private void enterGraceNoteInsert(boolean suppressNextClick) {
@@ -598,11 +615,11 @@ public final class GraceModeManager {
         pendingCancel = false;
         pendingConnect = false;
 
-        // The host preview's connecting glissando is gated on the state cleared just above, and
-        // nothing else takes the overlays down on the way out of grace mode: a commit would leave
-        // the preview line doubling the real glissando it just became, and an abort would leave
-        // one running to a grace note that has already been removed.
-        PreviewElementManager.previewElementDidChange();
+        // An abort posts no song change. A commit posts one while the state is still that of
+        // grace mode, so the preview it places has the locked position of the host. The host
+        // preview's connecting glissando is also gated on the state cleared just above, and
+        // nothing else takes its overlay down.
+        PreviewElementManager.reanchorPreviewElement();
     }
 
     private boolean isMouseLeftOfGraceNote(MouseEvent e) {

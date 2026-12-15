@@ -735,9 +735,10 @@ public final class ScoreView
      * The score shows {@link Script#LATIN} afterwards, whatever script it showed before.
      */
     public void setDocument(SongDocument newDocument) {
-        // While the document that plays is still in place, because each action that hears the stop
-        // reads the document.
+        // Both while the previous document is still in place: each action that hears the stop reads
+        // the document, and the removal of a waiting grace note changes its song.
         PlaybackController.stop();
+        cancelPendingEntry();
 
         var previousDocument = document;
         document = newDocument;
@@ -745,6 +746,34 @@ public final class ScoreView
 
         showDocument();
         announceDocument();
+    }
+
+    /**
+     * Commits the lyric in an open editor, removes a grace note that waits for its host, and
+     * cancels a placement that waits for a click. Call it before the song is saved, and before the
+     * question whether the song is modified, because the lyric changes the song.
+     *
+     * @return false when the lyric does not fit on its line: the user has seen the alert and the
+     *     editor is still open, so the caller must stop
+     */
+    boolean finishPendingEntry() {
+        cancelWaitingElement();
+
+        return activeLyricEditor == null || activeLyricEditor.finish();
+    }
+
+    /** Discards what {@link #finishPendingEntry} ends, and records nothing. */
+    private void cancelPendingEntry() {
+        cancelWaitingElement();
+
+        if (activeLyricEditor != null) {
+            activeLyricEditor.dismiss(true);
+        }
+    }
+
+    private static void cancelWaitingElement() {
+        EditModeManager.getGraceModeManager().cancel();
+        EditModeManager.getInsertionPointMode().cancel();
     }
 
     /** Tells every subscriber that the document is in place. */

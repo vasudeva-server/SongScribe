@@ -21,11 +21,11 @@
 package songscribe.e2e;
 
 import java.awt.Color;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.IntStream;
-import javax.swing.SwingUtilities;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.AfterEach;
@@ -35,16 +35,17 @@ import songscribe.Fixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.Script;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
 import songscribe.lint.LintReport;
 import songscribe.report.ReportRows;
 import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
 import static songscribe.e2e.PixelCapture.capture;
 import static songscribe.e2e.PixelCapture.containsColor;
 
@@ -54,26 +55,7 @@ import static songscribe.e2e.PixelCapture.containsColor;
  */
 class MessagesPanelMarksTest extends E2ETest {
 
-    /** A fixture whose notes have no lyric, so its load gives findings. */
-    private static final String FIXTURE_WITH_FINDINGS = "accidental-load";
-
-    /** Three notes, the middle one with no lyric. */
-    private static final String MIDDLE_NOTE_FIXTURE = "middle-note-without-lyric";
-
-    /** A note with no lyric, a single barline, and a note with a lyric. */
-    private static final String BARLINE_FIXTURE = "barline-between-notes";
-
-    /** A note with no lyric, a left repeat with no right repeat, and a rest. */
-    private static final String OPEN_REPEAT_FIXTURE = "note-open-repeat-rest";
-
-    /** A note with no lyric, a left repeat with no right repeat, and a note annotated "D.C. al Fine". */
-    private static final String EACH_KIND_FIXTURE = "lint-mark-of-each-kind";
-
     private static final int LINE = ScoreDriver.FIRST_LINE;
-
-    private static final int BARLINE = 1;
-
-    private static final int REPEAT = 1;
 
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
     private final LyricEditorDriver lyrics = new LyricEditorDriver(score);
@@ -85,11 +67,12 @@ class MessagesPanelMarksTest extends E2ETest {
 
     @Test
     void testAMissingLyricMarkTakesNoHorizontalSpace() {
-        score.loadFixture(MIDDLE_NOTE_FIXTURE);
-        panel.missingLyricScreenPoint(LINE, 1);
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        var middleNote = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
+        panel.missingLyricScreenPoint(middleNote);
         var withTheMark = elementXs();
 
-        giveLyric(1);
+        giveLyric(middleNote);
         assertThat(panel.findings()).as("the lyric removes the mark").isEmpty();
 
         assertThat(elementXs()).as("the notes do not move when the mark goes").isEqualTo(withTheMark);
@@ -97,12 +80,12 @@ class MessagesPanelMarksTest extends E2ETest {
 
     @Test
     void testADoubleClickOnTheMarkOpensTheLyricEditorOnThatNote() {
-        score.loadFixture(ScoreDriver.THREE_NOTES);
+        score.loadFixture(SongFixture.THREE_NOTES);
 
-        app.robot().click(panel.missingLyricScreenPoint(LINE, 0), LEFT_BUTTON, AppDriver.DOUBLE_CLICK);
-        app.pause();
+        var note = SongFixture.THREE_NOTES.at(Place.FIRST_NOTE);
+        app.doubleClickAt(panel.missingLyricScreenPoint(note));
 
-        lyrics.assertEditorOn(LINE, 0, "a double-click on the \"?\" opens the editor on its note");
+        lyrics.assertEditorOn(note, "a double-click on the \"?\" opens the editor on its note");
         lyrics.closeEditor();
     }
 
@@ -110,7 +93,7 @@ class MessagesPanelMarksTest extends E2ETest {
     void testOpeningAFileWithFindingsShowsTheHiddenPanel() throws Exception {
         score.newSong();
         var loadedStatus = GuiActionRunner.execute(() -> {
-            var loaded = Fixtures.load(FIXTURE_WITH_FINDINGS);
+            var loaded = Fixtures.load(SongFixture.ACCIDENTAL_LOAD.fileName());
             var song = loaded.song();
             var lintReport = LintReport.of(song, Script.LATIN);
 
@@ -119,25 +102,25 @@ class MessagesPanelMarksTest extends E2ETest {
         assertThat(loadedStatus).as("the fixture's load gives findings").isNotEqualTo(ReportStatus.EMPTY);
         panel.hideMessagesPanel();
 
-        app.openFile(Fixtures.file(FIXTURE_WITH_FINDINGS));
+        app.openFile(Fixtures.file(SongFixture.ACCIDENTAL_LOAD.fileName()));
 
-        assertThat(MessagesPanelDriver.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
+        assertThat(panel.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
     }
 
     @Test
     void testABarlineLeftFirstIsRemovedAndOneUndoRestoresIt() {
-        score.loadFixture(BARLINE_FIXTURE);
+        score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
         var before = elementTypes();
-        assertThat(before.get(BARLINE)).isEqualTo(ElementType.SINGLE_BARLINE);
+        assertThat(before.get(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.BARLINE).elementIndex()))
+            .isEqualTo(ElementType.SINGLE_BARLINE);
 
-        score.selectNote(LINE, 0);
-        app.clickAction(Actions.DELETE_ACTION);
+        score.selectNote(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE));
+        app.clickMenuItem(Actions.DELETE_ACTION);
 
         assertThat(elementTypes()).as("deleting the first note removes the barline left first")
             .containsExactly(ElementType.CROTCHET);
         assertThat(panel.changeRowCount()).as("the panel lists the removal").isEqualTo(1);
-        assertThat(panel.findings()).as("no finding marks a barline")
-            .noneMatch(finding -> finding.mark().element().getType().isBarLine());
+        assertThat(panel.findings()).as("the note that is left has a lyric, so there are no findings").isEmpty();
 
         app.clickMenuItem(Actions.UNDO_ACTION);
 
@@ -147,7 +130,7 @@ class MessagesPanelMarksTest extends E2ETest {
 
     @Test
     void testALintedRepeatBarIsDrawnInTheLintColor() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
 
         assertThat(barHasColor(ScoreView.getLintColor())).as("the repeat with a finding is drawn in the lint color")
             .isTrue();
@@ -155,9 +138,9 @@ class MessagesPanelMarksTest extends E2ETest {
 
     @Test
     void testASelectedRepeatBarIsDrawnInTheSelectionColor() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
 
-        score.selectNote(LINE, REPEAT);
+        score.selectNote(SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT));
 
         assertThat(barHasColor(ScoreView.getSelectionColor())).as("the selected repeat is drawn in the selection color")
             .isTrue();
@@ -167,24 +150,25 @@ class MessagesPanelMarksTest extends E2ETest {
 
     @Test
     void testAHoveredRepeatBarIsNotDrawnInTheLintColor() {
-        score.loadFixture(OPEN_REPEAT_FIXTURE);
+        score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
 
         score.enterEditMode();
         score.selectDuration(ScoreDriver.actionFor(Actions.REPEAT_ACTIONS, ElementType.REPEAT_LEFT_RIGHT));
-        app.robot().moveMouse(score.noteScreenPosition(LINE, REPEAT));
+        var repeat = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
+        app.robot().moveMouse(score.elementScreenPoint(repeat));
         app.pause();
 
         var hovered = GuiActionRunner.execute(PreviewElementManager::getHoveredElementLocation);
-        assertThat(hovered).as("the pointer hovers the repeat").isEqualTo(new ElementLocation(LINE, REPEAT));
+        assertThat(hovered).as("the pointer hovers the repeat").isEqualTo(repeat);
+        assertThat(barIsDrawn()).as("the hovered repeat is drawn").isTrue();
         assertThat(barHasColor(ScoreView.getLintColor())).as("the hovered repeat is not drawn in the lint color")
             .isFalse();
     }
 
     @Test
     void testTheMissingLyricAndTheAnnotationMarksAreDrawnInTheLintColor() {
-        score.loadFixture(EACH_KIND_FIXTURE);
-        score.performLayout(LINE);
-        var view = Objects.requireNonNull(GuiActionRunner.execute(() -> score.scoreView().getLocationOnScreen()));
+        score.loadFixture(SongFixture.LINT_MARK_OF_EACH_KIND);
+        var view = AppDriver.readOnEventThread(() -> score.scoreView().getLocationOnScreen());
 
         for (var finding : panel.findings()) {
             var mark = finding.mark();
@@ -202,52 +186,77 @@ class MessagesPanelMarksTest extends E2ETest {
                 .as(mark + " is drawn in the lint color").isTrue();
         }
 
-        assertThat(panel.findings()).as("one finding of each kind").hasSize(3);
+        assertThat(panel.findings().stream().map(finding -> (Object) finding.mark().getClass()))
+            .as("one finding of each kind of mark")
+            .containsExactlyInAnyOrder((Object[]) LintMark.class.getPermittedSubclasses());
     }
 
-    private void giveLyric(int elementIndex) {
-        lyrics.openLyricEditorOn(LINE, elementIndex);
+    private void giveLyric(ElementLocation noteLocation) {
+        lyrics.openLyricEditorOn(noteLocation);
         lyrics.type(LyricEditorDriver.SYLLABLE);
-        lyrics.pressEditorKey(KeyEvent.VK_ENTER, 0);
-        score.performLayout(LINE);
+        lyrics.pressEditorKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
     }
 
     private List<Double> elementXs() {
-        score.performLayout(LINE);
-
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var lineComponent = score.lineComponentOf(LINE);
-            var layoutResult = Objects.requireNonNull(lineComponent.getLayoutResult());
+            var layoutResult = lineComponent.requireLayoutResult();
             var line = lineComponent.getLine();
 
             return IntStream.range(0, line.effectiveElementCount())
                 .mapToObj(index -> layoutResult.getElementXSs(line.getElement(index)))
                 .toList();
-        }));
+        });
     }
 
     private List<ElementType> elementTypes() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var line = score.song().getLine(LINE);
 
             return IntStream.range(0, line.effectiveElementCount())
                 .mapToObj(index -> line.getElement(index).getType())
                 .toList();
-        }));
+        });
     }
 
-    /** Whether the score view paints a pixel of {@code color} on the repeat. */
+    /**
+     * Whether the line paints a pixel of {@code color} on the repeat of {@link SongFixture#NOTE_OPEN_REPEAT_REST}. The
+     * line is captured rather than the score view, because the preview of the hovered repeat lies over that repeat in
+     * the score view.
+     */
     private boolean barHasColor(Color color) {
-        score.performLayout(LINE);
-        var bar = Objects.requireNonNull(GuiActionRunner.execute(() -> {
-            var lineComponent = score.lineComponentOf(LINE);
-            var layoutResult = Objects.requireNonNull(lineComponent.getLayoutResult());
-            var rectSs = layoutResult.elementHitRectSs(lineComponent.getLine().getElement(REPEAT));
+        return containsColor(capture(repeatLine()), barBounds(), color);
+    }
 
-            return SwingUtilities.convertRectangle(
-                lineComponent, score.layoutRectInLine(lineComponent, rectSs), score.scoreView());
-        }));
+    /**
+     * Whether a column of the repeat's area is painted from its top to its bottom in the line. The line is captured
+     * rather than the score view, because the preview of the hovered repeat lies over that repeat in the score view and
+     * is itself a full-height bar. Staff lines cross only some rows, so only the barline of the repeat paints such a
+     * column.
+     */
+    private boolean barIsDrawn() {
+        var image = capture(repeatLine());
+        var bar = barBounds().intersection(new Rectangle(image.getWidth(), image.getHeight()));
 
-        return containsColor(capture(score.scoreView()), bar, color);
+        return IntStream.range(bar.x, bar.x + bar.width)
+            .anyMatch(x -> IntStream.range(bar.y, bar.y + bar.height).allMatch(y -> image.getRGB(x, y) != 0));
+    }
+
+    private LineComponent repeatLine() {
+        var repeat = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
+
+        return AppDriver.readOnEventThread(() -> score.lineComponentOf(repeat.lineIndex()));
+    }
+
+    private Rectangle barBounds() {
+        var repeat = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
+
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponent = score.lineComponentOf(repeat.lineIndex());
+            var layoutResult = lineComponent.requireLayoutResult();
+            var rectSs = layoutResult.elementHitRectSs(score.song().elementAt(repeat));
+
+            return score.layoutRectInLine(lineComponent, rectSs);
+        });
     }
 }

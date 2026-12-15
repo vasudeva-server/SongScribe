@@ -23,6 +23,7 @@ package songscribe.e2e;
 import java.awt.event.KeyEvent;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import javax.swing.KeyStroke;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
@@ -34,10 +35,10 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Slide;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.hit.HitTarget;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.AttachmentDialogDriver.DECORATED_NOTES;
 
 /**
  * Delete removes a selected decoration from the element that holds it, and Undo puts back one
@@ -46,17 +47,8 @@ import static songscribe.e2e.AttachmentDialogDriver.DECORATED_NOTES;
  */
 class DecorationDeleteUndoTest extends E2ETest {
 
-    /** The note of {@value AttachmentDialogDriver#DECORATED_NOTES} that holds the fermata. */
-    private static final int FERMATA_NOTE = 0;
-
-    /** The note of {@value AttachmentDialogDriver#DECORATED_NOTES} that holds the accent. */
-    private static final int ACCENT_NOTE = 1;
-
-    /** The note of {@value AttachmentDialogDriver#DECORATED_NOTES} that holds the fall. */
-    private static final int FALL_NOTE = 2;
-
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
-    private final UndoDriver undo = new UndoDriver(app, score);
+    private final UndoDriver undo = new UndoDriver(score);
 
     /**
      * One kind of decoration.
@@ -82,29 +74,31 @@ class DecorationDeleteUndoTest extends E2ETest {
             new DeleteCase(
                 "fermata",
                 FermataAttachment.class,
-                regions -> regions.attachmentTarget(FERMATA_NOTE, AttachmentKind.FERMATA)),
+                regions -> regions.attachmentTarget(
+                    SongFixture.DECORATED_NOTES.at(Place.FERMATA_NOTE), AttachmentKind.FERMATA)),
             new DeleteCase(
                 "articulation",
                 Articulation.class,
-                regions -> regions.articulationTarget(ACCENT_NOTE, ArticulationType.ACCENT)),
+                regions -> regions.articulationTarget(
+                    SongFixture.DECORATED_NOTES.at(Place.ACCENT_NOTE), ArticulationType.ACCENT)),
             new DeleteCase(
                 "slide",
                 Slide.class,
-                regions -> regions.slideTarget(FALL_NOTE))
+                regions -> regions.slideTarget(
+                    SongFixture.DECORATED_NOTES.at(Place.FALL_NOTE)))
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("deleteCases")
     void testDeleteRemovesASelectedDecorationAndUndoPutsBackAnEqualOne(DeleteCase testCase) {
-        score.loadFixture(DECORATED_NOTES);
-        var target = hitRegions.selectDecoration(testCase.target().apply(hitRegions));
+        score.loadFixture(SongFixture.DECORATED_NOTES);
+        var target = hitRegions.selectDecoration(ScoreDriver.FIRST_LINE, testCase.target().apply(hitRegions));
         assertThat(hitRegions.selectedTarget()).as("the click selects the decoration").isEqualTo(target);
         var before = decorationOn(target);
         assertThat(before).as("the element holds the decoration").isInstanceOf(testCase.decorationClass());
 
-        app.pressKey(KeyEvent.VK_DELETE, 0);
-        score.performLayout(ScoreDriver.FIRST_LINE);
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
         assertThat(decorationOn(target)).as("after Delete the element holds none").isNull();
 
         undo.undo();

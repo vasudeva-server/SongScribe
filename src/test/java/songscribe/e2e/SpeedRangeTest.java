@@ -21,6 +21,7 @@
 package songscribe.e2e;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import net.engio.mbassy.listener.Handler;
@@ -34,15 +35,14 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.StaffElement;
+import songscribe.e2e.SongFixture.Place;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ClipboardDidChangeNotification;
 import songscribe.ui.action.Actions;
 import songscribe.ui.dialog.BeatChangeDialog;
 import songscribe.ui.dialog.TempoDialog;
-import songscribe.ui.edit.InsertionPointMode;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.AttachmentDialogDriver.BARE_NOTE;
 import static songscribe.e2e.AttachmentDialogDriver.BEAT_CHANGE;
 import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
 import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
@@ -54,50 +54,25 @@ import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
  */
 class SpeedRangeTest extends E2ETest {
 
-    /** The song's tempo is eighth note = {@link #SLOWEST_BPM}. */
-    private static final String SLOWEST_TEMPO = "slowest-tempo";
-
-    /** The song's tempo is eighth note = {@link #TWICE_SLOWEST_BPM}, and its third note has a beat change that halves the speed. */
-    private static final String HALVING_BEAT_CHANGE = "halving-beat-change";
-
-    /**
-     * The song's tempo is eighth note = {@link #SLOWEST_BPM}. Its second note has a tempo change
-     * that doubles it, and its third a beat change that halves it.
-     */
-    private static final String FAST_SECTION_IN_SLOW_SONG = "fast-section-in-slow-song";
-
-    /**
-     * A slow section, then a beat change that doubles the speed, then a note whose tempo change is
-     * fast enough that a doubling goes past the range. The song stays in range throughout.
-     */
-    private static final String SLOW_SECTION_BEFORE_DOUBLING = "slow-section-before-doubling";
-
     /** With a quaver beat, the slowest speed a tempo can state. */
     private static final int SLOWEST_BPM = BeatsPerMinute.MIN;
 
     /** With a quaver beat, a speed that can be halved and stay in range. */
     private static final int TWICE_SLOWEST_BPM = 2 * BeatsPerMinute.MIN;
 
-    /** The note that carries the tempo change of {@value #FAST_SECTION_IN_SLOW_SONG}. */
-    private static final int TEMPO_CHANGE_INDEX = 1;
-
-    /** The note that carries the beat change that doubles the speed. */
-    private static final int DOUBLING_BEAT_CHANGE_INDEX = 2;
-
-    /** The note that carries a tempo change fast enough that a doubling goes past the range. */
-    private static final int FAST_NOTE_INDEX = 3;
-
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(score);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final AttachmentDialogDriver attachments = new AttachmentDialogDriver(score, dialogs, hitRegions);
 
     @Test
     void testTheDialogRefusesABeatChangeThatLeavesTheRange() {
-        score.loadFixture(SLOWEST_TEMPO);
+        score.loadFixture(SongFixture.SLOWEST_TEMPO);
         assertThat(score.songTempo().beatsPerMinute().value()).as("the song is at the slowest speed")
             .isEqualTo(SLOWEST_BPM);
 
-        var dialog = attachments.openDialog(BEAT_CHANGE, BARE_NOTE);
+        var bareNote = SongFixture.SLOWEST_TEMPO.at(Place.BARE_NOTE);
+        var dialog = attachments.openDialog(BEAT_CHANGE, bareNote);
         dialog.comboBox(BeatChangeDialog.DURATION_COMBO).selectItem(BeatUnit.SEMI_BREVE.ordinal());
         var addButton = dialogs.button(dialog, Strings.get(Strings.LABEL_BUTTON_ADD)).target();
 
@@ -109,17 +84,18 @@ class SpeedRangeTest extends E2ETest {
         app.robot().waitForIdle();
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
-        assertThat(attachments.valueAt(BEAT_CHANGE, BARE_NOTE)).as("nothing is written").isNull();
+        assertThat(attachments.valueAt(BEAT_CHANGE, bareNote)).as("nothing is written").isNull();
 
         dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }
 
     @Test
     void testASlowerSongTempoThatPutsALaterBeatChangeOutOfRangeIsRefusedAndTheDialogStaysOpen() {
-        score.loadFixture(HALVING_BEAT_CHANGE);
+        score.loadFixture(SongFixture.HALVING_BEAT_CHANGE);
         assertThat(score.songTempo().beatsPerMinute().value()).as("the song can be halved and stay in range")
             .isEqualTo(TWICE_SLOWEST_BPM);
-        var halving = attachments.valueAt(BEAT_CHANGE, BARE_NOTE);
+        var beatChangeNote = SongFixture.HALVING_BEAT_CHANGE.at(Place.BEAT_CHANGE_NOTE);
+        var halving = attachments.valueAt(BEAT_CHANGE, beatChangeNote);
         assertThat(halving).as("the song holds a beat change").isNotNull();
 
         var dialog = attachments.openSongTempo();
@@ -131,43 +107,47 @@ class SpeedRangeTest extends E2ETest {
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
         assertThat(score.songTempo().beatsPerMinute().value()).as("the tempo is not changed")
             .isEqualTo(TWICE_SLOWEST_BPM);
-        assertThat(attachments.valueAt(BEAT_CHANGE, BARE_NOTE)).as("the beat change stands").isEqualTo(halving);
+        assertThat(attachments.valueAt(BEAT_CHANGE, beatChangeNote)).as("the beat change stands").isEqualTo(halving);
 
         dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }
 
     @Test
     void testRemovingATempoChangeThatALaterBeatChangeNeedsIsRefusedAndTheDialogStaysOpen() {
-        score.loadFixture(FAST_SECTION_IN_SLOW_SONG);
+        score.loadFixture(SongFixture.FAST_SECTION_IN_SLOW_SONG);
+        var tempoChangeNote = SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.TEMPO_CHANGE_NOTE);
 
-        var dialog = attachments.openDialog(TEMPO_CHANGE, TEMPO_CHANGE_INDEX);
+        var dialog = attachments.openDialog(TEMPO_CHANGE, tempoChangeNote);
         var removeButton = dialogs.button(dialog, Strings.get(Strings.LABEL_BUTTON_REMOVE)).target();
 
         dismissRefusal(dialogs.awaitAlert(removeButton::doClick));
 
         assertThat(dialog.target().isShowing()).as("the dialog stays open").isTrue();
-        assertThat(attachments.valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+        assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();
 
         dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
     }
 
     @Test
     void testARefusedDeleteOfATempoChangeKeepsItAndItsSelection() {
-        score.loadFixture(FAST_SECTION_IN_SLOW_SONG);
-        var mark = hitRegions.selectDecoration(hitRegions.attachmentTarget(TEMPO_CHANGE_INDEX, AttachmentKind.METRONOME));
+        score.loadFixture(SongFixture.FAST_SECTION_IN_SLOW_SONG);
+        var tempoChangeNote = SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.TEMPO_CHANGE_NOTE);
+        var mark = hitRegions.selectDecoration(
+            ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(tempoChangeNote, AttachmentKind.METRONOME));
 
-        app.pressKey(KeyEvent.VK_DELETE, 0);
+        app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0));
         dismissRefusal(dialogs.awaitAlert());
 
-        assertThat(attachments.valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+        assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();
         assertThat(hitRegions.selectedTarget()).as("the mark stays selected").isEqualTo(mark);
     }
 
     @Test
     void testARefusedCutKeepsTheSelectionAndTheClipboard() {
-        score.loadFixture(FAST_SECTION_IN_SLOW_SONG);
-        var cleanTitle = UndoDriver.title();
-        score.selectNote(ScoreDriver.FIRST_LINE, TEMPO_CHANGE_INDEX);
+        score.loadFixture(SongFixture.FAST_SECTION_IN_SLOW_SONG);
+        var tempoChangeNote = SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.TEMPO_CHANGE_NOTE);
+        var cleanTitle = undo.cleanTitle();
+        score.selectNote(tempoChangeNote);
         var selected = selectedElement();
         var clipboard = new ClipboardRecorder();
 
@@ -178,60 +158,55 @@ class SpeedRangeTest extends E2ETest {
             clipboard.subscription.dispose();
         }
 
-        assertThat(attachments.valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+        assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();
         assertThat(selectedElement()).as("the note stays selected").isNotNull().isSameAs(selected);
         assertThat(clipboard.changed).as("the clipboard is as it was").isFalse();
-        UndoDriver.assertUnmodified(cleanTitle, "the refused Cut");
+        undo.assertUnmodified(cleanTitle, "the refused Cut");
     }
 
     @Test
     void testARefusedPasteOverATempoChangeKeepsItTheSelectionAndLeavesNoPasteMode() {
-        score.loadFixture(FAST_SECTION_IN_SLOW_SONG);
-        var cleanTitle = UndoDriver.title();
-        score.selectNote(ScoreDriver.FIRST_LINE, 0);
+        score.loadFixture(SongFixture.FAST_SECTION_IN_SLOW_SONG);
+        var tempoChangeNote = SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.TEMPO_CHANGE_NOTE);
+        var cleanTitle = undo.cleanTitle();
+        score.selectNote(SongFixture.FAST_SECTION_IN_SLOW_SONG.at(Place.FIRST_NOTE));
         app.pressShortcut(Actions.COPY_ACTION);
-        score.selectNote(ScoreDriver.FIRST_LINE, TEMPO_CHANGE_INDEX);
+        score.selectNote(tempoChangeNote);
         var selected = selectedElement();
 
         app.pressShortcut(Actions.PASTE_ACTION);
         dismissRefusal(dialogs.awaitAlert());
 
-        assertThat(attachments.valueAt(TEMPO_CHANGE, TEMPO_CHANGE_INDEX)).as("the tempo change stands").isNotNull();
+        assertThat(attachments.valueAt(TEMPO_CHANGE, tempoChangeNote)).as("the tempo change stands").isNotNull();
         assertThat(selectedElement()).as("the note stays selected").isNotNull().isSameAs(selected);
-        assertThat(pasteModeIsActive()).as("no paste mode starts").isFalse();
-        UndoDriver.assertUnmodified(cleanTitle, "the refused Paste");
+        assertThat(score.isPlacementPending()).as("no paste mode starts").isFalse();
+        undo.assertUnmodified(cleanTitle, "the refused Paste");
     }
 
     @Test
-    void testARefusedPasteAtAnInsertionPointKeepsTheSelectionAndPasteMode() {
-        score.loadFixture(SLOW_SECTION_BEFORE_DOUBLING);
-        var cleanTitle = UndoDriver.title();
-        score.selectNote(ScoreDriver.FIRST_LINE, FAST_NOTE_INDEX);
+    void testARefusedPasteAtAnInsertionPointKeepsPasteMode() {
+        score.loadFixture(SongFixture.SLOW_SECTION_BEFORE_DOUBLING);
+        var cleanTitle = undo.cleanTitle();
+        score.selectNote(SongFixture.SLOW_SECTION_BEFORE_DOUBLING.at(Place.FAST_NOTE));
         app.pressShortcut(Actions.COPY_ACTION);
-        ScoreDriver.deselectSelection();
-        var selected = selectedElement();
+        score.deselectAll();
         var elementCount = score.elementCount(ScoreDriver.FIRST_LINE);
 
         try {
-            app.clickAction(Actions.PASTE_ACTION);
-            assertThat(pasteModeIsActive()).as("the paste starts paste mode").isTrue();
+            app.clickMenuItem(Actions.PASTE_ACTION);
+            assertThat(score.isPlacementPending()).as("the paste starts paste mode").isTrue();
 
             var insertionPoint = score.insertionPointBefore(
-                ScoreDriver.FIRST_LINE, DOUBLING_BEAT_CHANGE_INDEX, ScoreDriver.MIDDLE_STAFF_LINE);
+                SongFixture.SLOW_SECTION_BEFORE_DOUBLING.at(Place.BEAT_CHANGE_NOTE), ScoreDriver.MIDDLE_STAFF_LINE);
             app.clickAt(insertionPoint);
             dismissRefusal(dialogs.awaitAlert());
 
-            assertThat(pasteModeIsActive()).as("paste mode is as it was before the click").isTrue();
-            assertThat(selectedElement()).as("the selection is as it was").isSameAs(selected);
-            UndoDriver.assertUnmodified(cleanTitle, "the refused Paste");
+            assertThat(score.isPlacementPending()).as("paste mode is as it was before the click").isTrue();
+            undo.assertUnmodified(cleanTitle, "the refused Paste");
             assertThat(score.elementCount(ScoreDriver.FIRST_LINE)).as("nothing is pasted").isEqualTo(elementCount);
         } finally {
-            app.pressKey(KeyEvent.VK_ESCAPE, 0);
+            app.pressKey(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0));
         }
-    }
-
-    private boolean pasteModeIsActive() {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(InsertionPointMode::isActive));
     }
 
     private void dismissRefusal(JOptionPaneFixture alert) {

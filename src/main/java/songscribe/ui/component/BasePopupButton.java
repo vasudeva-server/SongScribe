@@ -20,7 +20,6 @@
 
 package songscribe.ui.component;
 
-import java.awt.Container;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.List;
@@ -115,27 +114,6 @@ public class BasePopupButton
      */
     protected void refreshFromActions() {
         setEnabledFromActions();
-    }
-
-    public boolean hostsAction(UIAction action) {
-        return containsAction(requirePopup(), action);
-    }
-
-    private static boolean containsAction(Container container, UIAction action) {
-        for (var component : container.getComponents()) {
-            if (component instanceof AbstractButton button &&
-                (button.getAction() == action ||
-                    action.getActionCommand().equals(button.getName()))) {
-                return true;
-            }
-
-            if (component instanceof Container childContainer &&
-                containsAction(childContainer, action)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     @Override

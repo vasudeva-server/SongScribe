@@ -56,6 +56,7 @@ class SaveBlockedByLintTest extends E2ETest {
     private static final String WRITTEN_FILE_MARKER = "score-partwise";
 
     private final DialogDriver dialogs = new DialogDriver(app);
+    private final UndoDriver undo = new UndoDriver(score);
     private final MessagesPanelDriver panel = new MessagesPanelDriver(score);
 
     @AfterEach
@@ -74,7 +75,7 @@ class SaveBlockedByLintTest extends E2ETest {
         assertThat(Files.readString(file)).as("the file is not written").isEqualTo(UNTOUCHED_CONTENT);
         assertThat(score.scoreView().getDocument().getFile()).as("the current file is unchanged")
             .isEqualTo(file.toFile());
-        assertThat(UndoDriver.isModified()).as("the song is still unsaved").isTrue();
+        assertThat(undo.isModified()).as("the song is still unsaved").isTrue();
         assertThat(panel.rowCount()).as("No on Save keeps the rows").isEqualTo(rows);
     }
 
@@ -85,7 +86,7 @@ class SaveBlockedByLintTest extends E2ETest {
         dialogs.pressYes(confirmationOf(SaveAction.class));
 
         assertThat(Files.readString(file)).as("the file is written").contains(WRITTEN_FILE_MARKER);
-        assertThat(UndoDriver.isModified()).as("the song is saved").isFalse();
+        assertThat(undo.isModified()).as("the song is saved").isFalse();
     }
 
     @Test
@@ -139,11 +140,8 @@ class SaveBlockedByLintTest extends E2ETest {
 
     /** Clicks the File menu's item for {@code actionClass}, and gives the confirmation that it shows. */
     private JOptionPaneFixture confirmationOf(Class<? extends UIAction> actionClass) {
-        var item = GuiActionRunner.execute(
-            () -> AppDriver.findMenuItem(null, candidate -> actionClass.isInstance(candidate.getAction())));
-        assertThat(item).as("the File menu has an item for %s", actionClass.getSimpleName()).isNotNull();
-
-        var confirmation = dialogs.awaitAlert(item::doClick);
+        var confirmation = dialogs.awaitAlertFromMenu(
+            actionClass.getSimpleName(), item -> actionClass.isInstance(item.getAction()));
         confirmation.requireTitle(Strings.get(Strings.ALERT_TITLE_SAVE));
 
         return confirmation;

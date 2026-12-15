@@ -25,7 +25,6 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
 import java.awt.event.MouseEvent;
-
 import javax.swing.JLayeredPane;
 import javax.swing.SwingUtilities;
 
@@ -39,9 +38,9 @@ import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.ui.component.InsertionPointOverlay;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
+import songscribe.ui.component.score.EntryGesture;
 import songscribe.ui.component.score.InsertionMarkerOverlay;
 import songscribe.ui.component.score.LineComponent;
-import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.util.UIUtils;
 
 /**
@@ -58,7 +57,9 @@ import songscribe.util.UIUtils;
  *
  * <p>While the mode is active, presses on a line are inert, so the click that follows is
  * always a placement or a cancel. At most one placement is pending anywhere in the
- * application, so {@link #isActive()} can answer for callers that hold no reference.
+ * application, so {@link #isActive()} can answer for callers that hold no reference. A click that
+ * chooses a point takes the {@link EntryGesture}, whether the client accepts the point or declines
+ * it.
  */
 public final class InsertionPointMode {
 
@@ -290,6 +291,11 @@ public final class InsertionPointMode {
         }
 
         updateTarget(lineComponent, e);
+
+        if (targetIndex != null) {
+            EntryGesture.take();
+        }
+
         placeAtTarget();
         return true;
     }

@@ -20,6 +20,10 @@
 
 package songscribe.dom;
 
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import songscribe.util.StringUtils;
@@ -100,71 +104,40 @@ public record SongMetadata(
         return normalizeLine(StringUtils.foldSurplusLineBreaks(text, MAX_SUBTITLE_LINES));
     }
 
-    private static final int LYRICS_TITLE_BUFFER_CAPACITY = 50;
+    /**
+     * The first letter of each word after the first, and of each part of a compound after its
+     * first part, with the punctuation that opens it.
+     */
+    private static final Pattern CAPITALIZED_START_PATTERN =
+        Pattern.compile("(?<=[ -])[^\\p{L}\\p{N} -]*\\p{L}");
+
+    private static final Pattern DROPPED_CLOSING_PATTERN = Pattern.compile("[\\s\\p{Pd},;:.…]+$");
 
     /**
+     * A title made of the first {@code maxWords} words, or of all of them when there are fewer,
+     * with one space between two words.
+     * <p>
      * The result is not normalized; {@link #normalizeTitle} is still the step between this and a
      * committed title.
      *
+     * @param words    a compound is one word and holds its hyphen
      * @param maxWords at least 1
+     * @return empty when there are no words, or when the words hold only characters that a title
+     *     drops at its end
+     * @invariant each word after the first starts with a capital, and so does each part of a
+     *     compound after its first part: "self-giving love" gives "self-Giving Love"
+     * @invariant the result does not end in a comma, a semicolon, a colon, a hyphen, a dash, a
+     *     period or an ellipsis, whether or not more words follow
+     * @invariant any other character at the end of the last word stays: a letter, with its accent,
+     *     a digit, a question mark, an exclamation mark, or a closing quotation mark or bracket
      */
-    public static String titleFromLyrics(String lyrics, int maxWords) {
-        var words = new StringBuilder(LYRICS_TITLE_BUFFER_CAPACITY);
-        var wordCount = 0;
-        var firstLetter = false;
-        var lastHyphen = false;
+    public static String titleFromLyricWords(List<String> words, int maxWords) {
+        var joined = words.stream().limit(maxWords).collect(Collectors.joining(" "));
+        var capitalized = CAPITALIZED_START_PATTERN
+            .matcher(joined)
+            .replaceAll(start -> Matcher.quoteReplacement(start.group().toUpperCase(Locale.ROOT)));
 
-        goThruString:
-        for (var i = 0; i < lyrics.length(); i++) {
-            switch (lyrics.charAt(i)) {
-                case ' ', '\n' -> {
-                    if (!words.isEmpty() && words.charAt(words.length() - 1) == ' ') {
-                        continue;
-                    }
-
-                    wordCount++;
-
-                    if (wordCount >= maxWords) {
-                        break goThruString;
-                    }
-
-                    words.append(' ');
-                    firstLetter = true;
-                }
-                case '-' -> {
-                    if (lastHyphen) {
-                        words.append('-');
-                        wordCount++;
-                        firstLetter = true;
-                    }
-
-                    lastHyphen = !lastHyphen;
-                }
-                case '_' -> {
-                }
-                default -> {
-                    if (firstLetter) {
-                        words.append(
-                            String.valueOf(lyrics.charAt(i)).toUpperCase()
-                        );
-                        firstLetter = false;
-                    } else {
-                        words.append(lyrics.charAt(i));
-                    }
-
-                    lastHyphen = false;
-                }
-            }
-        }
-
-        // Lyrics made up only of separators (e.g. all underscores) leave the buffer empty;
-        // guard before indexing the last character so the trim does not throw on an empty
-        // buffer.
-        if (!words.isEmpty() && !Character.isLetter(words.charAt(words.length() - 1))) {
-            words.deleteCharAt(words.length() - 1);
-        }
-
-        return words.toString();
+        return DROPPED_CLOSING_PATTERN.matcher(capitalized).replaceFirst("");
     }
 
 }

@@ -23,54 +23,60 @@ package songscribe.e2e;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
-import java.awt.event.KeyEvent;
 import java.awt.geom.Rectangle2D;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
-import javax.swing.AbstractButton;
+import java.util.function.Consumer;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 
-import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.edt.GuiActionRunner;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Fixtures;
 import songscribe.dom.ChangeReport;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
-import songscribe.engraving.Staff;
+import songscribe.dom.ViewPx;
+import songscribe.engraving.StaffPosition;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.ElementTypeAction;
+import songscribe.ui.action.ModeAction;
+import songscribe.ui.action.SelectableUIAction;
+import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.SongDocument;
 import songscribe.ui.component.score.LineComponent;
+import songscribe.ui.component.score.PreviewElementManager;
+import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.ui.edit.GraceModeManager;
+import songscribe.ui.edit.InsertionPointMode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Drives the score: the song it shows, its mode, the entry and the selection of elements, and the
  * positions of its lines and elements on the screen.
+ * <p>
+ * Call a method that answers a live window component or song object on the event thread, as
+ * {@link AppDriver} states. Every other method moves to that thread itself.
  */
 final class ScoreDriver {
 
     /** The line that the drivers of a single-line fixture read and build. */
     static final int FIRST_LINE = 0;
 
-    /** The staff position of the middle staff line. */
-    static final int MIDDLE_STAFF_LINE = 0;
-
-    /** The fixture of three notes, which a test loads when it needs notes and no more. */
-    static final String THREE_NOTES = "three-notes";
+    static final StaffPosition MIDDLE_STAFF_LINE = new StaffPosition(0);
 
     /** Where a click lands on an empty line, measured from the line's left edge. */
     private static final int EMPTY_LINE_X_VIEW_PX = 80;
@@ -81,6 +87,12 @@ final class ScoreDriver {
     /** How far left of an element's layout position a click lands, to insert before it. */
     private static final int BEFORE_ELEMENT_X_VIEW_PX = 10;
 
+    /**
+     * How far right of an element's right edge a click lands, to insert after it. It is near enough
+     * that a narrow preview, centered in the gap to the next element, does not cover the pointer.
+     */
+    private static final int AFTER_ELEMENT_X_VIEW_PX = 4;
+
     /** How far past the clef's left edge a click on a staff header lands. */
     private static final double INTO_CLEF_SS = 1.0;
 
@@ -90,7 +102,6 @@ final class ScoreDriver {
         this.app = app;
     }
 
-    /** The application whose score this is, for a driver of an area of the score. */
     AppDriver app() {
         return app;
     }
@@ -104,13 +115,9 @@ final class ScoreDriver {
     }
 
     /**
-     * Starts a test on a new, empty song. No dialog or alert shows when this is called. Whatever
-     * else the previous test left, the score is afterwards in the start state below.
-     *
-     * @effects the score shows the new song, with every line laid out
-     * @effects the mode is edit mode, rest mode is off, the quarter note is the selected duration,
-     *     and nothing is selected
-     * @effects there is no undo step, and the document is unmodified
+     * Starts a test on a new, empty song. No dialog or alert shows when this is called. Afterwards
+     * the score is in edit mode with the quarter note selected, nothing is selected, and there is
+     * no undo step.
      */
     void newSong() {
         start(() -> newDocument(null));
@@ -131,40 +138,18 @@ final class ScoreDriver {
     /**
      * Starts a test on the song of a fixture, in the start state of {@link #newSong}. When the load
      * changes the song, the document is modified and no Undo makes it unmodified.
-     *
-     * @param fixtureName a name that {@link Fixtures#load} takes
      */
-    void loadFixture(String fixtureName) {
+    void loadFixture(SongFixture fixture) {
         start(() -> {
-            var loaded = Fixtures.load(fixtureName);
+            var loaded = Fixtures.load(fixture.fileName());
 
             return new SongDocument(loaded.song(), loaded.report(), null);
         });
     }
 
     private void start(Callable<SongDocument> source) {
-        endPendingEntry();
-
         GuiActionRunner.execute(() -> scoreView().setDocument(source.call()));
         app.pause();
-
-        layOutEveryLine();
-    }
-
-    /**
-     * An open lyric editor, a grace note without its host and a pending placement outlive the song
-     * they belong to, and each one keeps commands disabled on the next song.
-     */
-    private void endPendingEntry() {
-        GuiActionRunner.execute(() -> {
-            var editor = scoreView().getActiveLyricEditor();
-
-            if (editor != null) {
-                editor.dismiss(true);
-            }
-        });
-
-        app.pressKey(KeyEvent.VK_ESCAPE, 0);
     }
 
     LineComponent lineComponentOf(int lineIndex) {
@@ -174,85 +159,52 @@ final class ScoreDriver {
         return lineComponent;
     }
 
-    /** Forces the layout of a line by painting it. Call it after a model change that a test reads. */
-    void performLayout(int lineIndex) {
-        GuiActionRunner.execute(() -> {
-            var lineComponent = lineComponentOf(lineIndex);
-            lineComponent.invalidateLayout();
-            lineComponent.paintImmediately(lineComponent.getBounds());
-        });
-        app.pause();
+    LayoutResult layoutResultOf(int lineIndex) {
+        return AppDriver.readOnEventThread(() -> lineComponentOf(lineIndex).requireLayoutResult());
     }
 
-    /** {@code null} while the line's layout is invalid and not yet redone. */
-    @Nullable LayoutResult layoutResultOf(int lineIndex) {
-        return GuiActionRunner.execute(() -> lineComponentOf(lineIndex).getLayoutResult());
-    }
-
-    /** The line's layout, laid out again first so that it reflects the model. */
-    LayoutResult freshLayoutOf(int lineIndex) {
-        performLayout(lineIndex);
-
-        return Objects.requireNonNull(layoutResultOf(lineIndex));
-    }
-
-    void layOutEveryLine() {
-        var lineCount = Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLines().size()));
-
-        for (var i = 0; i < lineCount; i++) {
-            performLayout(i);
-        }
-    }
-
-    /** Switches to edit mode by clicking the mode cycle button, unless the score is in it. */
     void enterEditMode() {
-        if (Actions.CYCLE_MODE_ACTION.getCurrentAction() != Actions.EDIT_MODE_ACTION) {
+        if (currentModeAction() != Actions.EDIT_MODE_ACTION) {
             clickModeCycleButton();
         }
     }
 
-    /** Switches to select mode by clicking the mode cycle button, unless the score is in it. */
     void enterSelectMode() {
-        if (Actions.CYCLE_MODE_ACTION.getCurrentAction() != Actions.SELECT_MODE_ACTION) {
+        if (currentModeAction() != Actions.SELECT_MODE_ACTION) {
             clickModeCycleButton();
         }
     }
 
-    /**
-     * Clicks the mode cycle button, whose component name is the action command of the current
-     * mode.
-     */
+    private static ModeAction currentModeAction() {
+        return AppDriver.readOnEventThread(Actions.CYCLE_MODE_ACTION::getCurrentAction);
+    }
+
+    /** The component name of the mode cycle button is the action command of the current mode. */
     private void clickModeCycleButton() {
-        var button = app.robot().finder().find(new GenericTypeMatcher<>(AbstractButton.class) {
-            @Override
-            protected boolean isMatching(AbstractButton candidate) {
-                var name = candidate.getName();
-                return "edit-mode".equals(name) || "select-mode".equals(name);
-            }
-        });
+        var button = app.findButtonByName(AppDriver.readOnEventThread(
+            () -> Actions.CYCLE_MODE_ACTION.getCurrentAction().getActionCommand()));
         app.robot().click(button);
         app.pause();
     }
 
-    void enableRestMode() {
-        if (!Actions.REST_ACTION.isSelected()) {
+    void enterRestMode() {
+        if (!isSelected(Actions.REST_ACTION)) {
             app.clickToolbarButton(Actions.REST_ACTION);
         }
     }
 
-    void deselectRestMode() {
-        if (Actions.REST_ACTION.isSelected()) {
+    void leaveRestMode() {
+        if (isSelected(Actions.REST_ACTION)) {
             app.clickToolbarButton(Actions.REST_ACTION);
         }
     }
 
-    /** Selects the note with a click in select mode. */
-    void selectNote(int lineIndex, int elementIndex) {
+    void selectNote(ElementLocation location) {
         enterSelectMode();
-        app.clickAt(noteScreenPosition(lineIndex, elementIndex));
+        app.clickAt(elementScreenPoint(location));
     }
 
-    static void deselectSelection() {
+    void deselectAll() {
         GuiActionRunner.execute(() -> Actions.DESELECT_ACTION.actionPerformed(
             new ActionEvent(Actions.DESELECT_ACTION, ActionEvent.ACTION_PERFORMED, "")));
     }
@@ -260,23 +212,32 @@ final class ScoreDriver {
     /**
      * Nothing is selected on the score when this is called, because a duration chosen then goes to
      * the selected elements. The toolbar button of {@code action} is enabled.
-     *
-     * @effects {@code action} is selected, also when it was selected before
      */
     void selectDuration(ElementTypeAction action) {
+        selectWith(app::clickToolbarButton, action);
+    }
+
+    /**
+     * Nothing is selected on the score when this is called, because a barline chosen then goes to
+     * the selected elements. The toolbar button of the barlines is enabled.
+     */
+    void selectBarline(ElementType type) {
+        selectWith(app::clickBarlineButton, actionFor(Actions.BARLINE_ACTIONS, type));
+    }
+
+    private static void selectWith(Consumer<UIAction> click, ElementTypeAction action) {
         // A click on the button of a selected action can turn the action off.
         if (!isSelected(action)) {
-            app.clickToolbarButton(action);
+            click.accept(action);
         }
 
         assertThat(isSelected(action)).as(action.getName() + " is selected").isTrue();
     }
 
-    private static boolean isSelected(ElementTypeAction action) {
-        return Boolean.TRUE.equals(GuiActionRunner.execute(action::isSelected));
+    private static boolean isSelected(SelectableUIAction action) {
+        return AppDriver.readOnEventThread(action::isSelected);
     }
 
-    /** The action in {@code actions} that inserts an element of {@code type}. */
     static ElementTypeAction actionFor(ElementTypeAction[] actions, ElementType type) {
         return Arrays.stream(actions)
             .filter(action -> action.getType() == type)
@@ -284,71 +245,93 @@ final class ScoreDriver {
             .orElseThrow();
     }
 
-    /** Selects {@code durationAction} and inserts notes at the staff positions on line 0. */
-    void buildNotes(ElementTypeAction durationAction, int... staffPositions) {
-        buildNotes(0, durationAction, staffPositions);
+    void buildNotes(ElementTypeAction durationAction, StaffPosition... staffPositions) {
+        buildNotes(FIRST_LINE,durationAction, staffPositions);
     }
 
-    /** Selects {@code durationAction} and inserts notes at the staff positions on a line. */
-    void buildNotes(int lineIndex, ElementTypeAction durationAction, int... staffPositions) {
+    void buildNotes(int lineIndex, ElementTypeAction durationAction, StaffPosition... staffPositions) {
         selectDuration(durationAction);
 
         for (var staffPosition : staffPositions) {
             app.clickAt(insertionPoint(lineIndex, staffPosition));
-            performLayout(lineIndex);
         }
     }
 
     /**
-     * Inserts a quarter rest at the screen point, which lies on the line at {@code lineIndex}. A
-     * click on a duration turns rest mode off, so the duration is chosen first.
+     * The screen point lies on a line. A click on a duration turns rest mode off, so the duration
+     * is chosen first.
      */
-    void insertQuarterRestAt(int lineIndex, Point screenPoint) {
+    void insertQuarterRestAt(Point screenPoint) {
         enterEditMode();
         selectDuration(Actions.QUARTER_NOTE_ACTION);
-        enableRestMode();
+        enterRestMode();
         app.clickAt(screenPoint);
-        performLayout(lineIndex);
-        deselectRestMode();
+        leaveRestMode();
     }
 
-    /** The number of elements of a line, without the final barline that the song maintains. */
+    /** The count excludes the final barline that the song maintains. */
     int elementCount(int lineIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getLine(lineIndex).effectiveElementCount()));
+        return AppDriver.readOnEventThread(() -> song().getLine(lineIndex).effectiveElementCount());
     }
 
-    /** The elements of a line, in order. */
     List<StaffElement> elementsOf(int lineIndex) {
-        return Objects.requireNonNull(
-            GuiActionRunner.execute(() -> List.copyOf(song().getLine(lineIndex).getElements())));
+        return AppDriver.readOnEventThread(() -> List.copyOf(song().getLine(lineIndex).getElements()));
     }
 
     Tempo songTempo() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> song().getTempo()));
+        return AppDriver.readOnEventThread(() -> song().getTempo());
+    }
+
+    /** View pixels are the regime a robot click lands in. */
+    private ViewPx toViewPx(double distanceSs) {
+        return scoreView().getViewScale().toViewPx(new Ss(distanceSs));
+    }
+
+    private int positionViewPx(double distanceSs) {
+        return toViewPx(distanceSs).positionPx();
     }
 
     /**
-     * Converts a distance in staff spaces to a position in view pixels, the regime a robot
-     * click lands in.
+     * It reads a live line component, so call it on the event thread.
+     *
+     * @param x measured from the line's left edge
      */
-    private int positionViewPx(double distanceSs) {
-        return scoreView().getViewScale().toViewPx(new Ss(distanceSs)).positionPx();
+    private Point screenPointOnLine(LineComponent lineComponent, ViewPx x, StaffPosition staffPosition) {
+        var yViewPx = positionViewPx(lineComponent.getMiddleLineYSs() + staffPosition.toSs());
+        var locationOnScreen = lineComponent.getLocationOnScreen();
+
+        return new Point(locationOnScreen.x + x.positionPx(), locationOnScreen.y + yViewPx);
     }
 
-    /** The Y coordinate of a staff position on a line, in view pixels from the top of the line. */
-    private int staffPositionYViewPx(LineComponent lineComponent, int staffPositionSp) {
-        return positionViewPx(lineComponent.getMiddleLineYSs() + staffPositionSp * Staff.HALF_SPACE_SS);
-    }
-
-    /** The screen position of an existing note, where a robot click selects it. */
-    Point noteScreenPosition(int lineIndex, int noteIndex) {
-        var result = GuiActionRunner.execute(() -> {
+    StaffPosition staffPositionAt(int lineIndex, Point screenPoint) {
+        var staffPosition = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(lineIndex);
-            var layoutResult = lineComponent.getLayoutResult();
-            assertThat(layoutResult).isNotNull();
+            var yViewPx = screenPoint.y - lineComponent.getLocationOnScreen().y;
+            var distanceSs = scoreView().getViewScale().toSs(new ViewPx(yViewPx)).value();
 
-            return layoutCenterOnScreen(
-                lineComponent, layoutResult.elementHitRectSs(lineComponent.getLine().getElement(noteIndex)));
+            return StaffPosition.atSs(distanceSs - lineComponent.getMiddleLineYSs());
+        });
+        assertThat(staffPosition).as("the point is within the pitch range of line %d", lineIndex).isNotNull();
+
+        return staffPosition;
+    }
+
+    /**
+     * The position is measured from the line's left edge. It reads a live line component, so call
+     * it on the event thread.
+     */
+    private ViewPx offsetFromElement(LineComponent lineComponent, int elementIndex, int offsetViewPx) {
+        var element = lineComponent.getLine().getElement(elementIndex);
+        var elementXSs = lineComponent.requireLayoutResult().getElementXSs(element);
+
+        return new ViewPx(toViewPx(elementXSs).value() + offsetViewPx);
+    }
+
+    Point elementScreenPoint(ElementLocation location) {
+        var result = GuiActionRunner.execute(() -> {
+            var lineComponent = lineComponentOf(location.lineIndex());
+
+            return layoutCenterOnScreen(lineComponent, elementHitRectSs(lineComponent, location.elementIndex()));
         });
         assertThat(result).isNotNull();
 
@@ -356,8 +339,7 @@ final class ScoreDriver {
     }
 
     /**
-     * Converts a rectangle of a line's layout to the line component's own pixels. Call it on the
-     * event thread.
+     * It reads a live line component, so call it on the event thread.
      *
      * @param rectSs a rectangle in the layout's line-local, midline-relative staff spaces, as
      *     {@link songscribe.layout.LayoutResult#elementHitRectSs} answers one
@@ -373,8 +355,7 @@ final class ScoreDriver {
     }
 
     /**
-     * The screen point at the center of a rectangle of a line's layout, where a robot click or
-     * hover lands on what the rectangle bounds. Call it on the event thread.
+     * It reads a live line component, so call it on the event thread.
      *
      * @param rectSs as {@link #layoutRectInLine} takes it
      */
@@ -386,29 +367,17 @@ final class ScoreDriver {
     }
 
     /**
-     * The screen point for inserting a note at a staff position of a line. It lies past the last
-     * element, or at a fixed offset when the line is empty.
+     * The point lies past the last element, or at a fixed offset when the line is empty.
      */
-    Point insertionPoint(int lineIndex, int staffPositionSp) {
+    Point insertionPoint(int lineIndex, StaffPosition staffPosition) {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(lineIndex);
-            var line = lineComponent.getLine();
+            var elementCount = lineComponent.getLine().effectiveElementCount();
+            var x = elementCount == 0
+                ? new ViewPx(EMPTY_LINE_X_VIEW_PX)
+                : offsetFromElement(lineComponent, elementCount - 1, PAST_LAST_ELEMENT_X_VIEW_PX);
 
-            int xViewPx;
-
-            if (line.effectiveElementCount() == 0) {
-                xViewPx = EMPTY_LINE_X_VIEW_PX;
-            } else {
-                var lastNote = line.getElement(line.effectiveElementCount() - 1);
-                var layoutResult = lineComponent.getLayoutResult();
-                var lastXSs = layoutResult != null ? layoutResult.getElementXSs(lastNote) : 0.0;
-                xViewPx = positionViewPx(lastXSs) + PAST_LAST_ELEMENT_X_VIEW_PX;
-            }
-
-            var yViewPx = staffPositionYViewPx(lineComponent, staffPositionSp);
-            var locationOnScreen = lineComponent.getLocationOnScreen();
-
-            return new Point(locationOnScreen.x + xViewPx, locationOnScreen.y + yViewPx);
+            return screenPointOnLine(lineComponent, x, staffPosition);
         });
         assertThat(result).isNotNull();
 
@@ -416,20 +385,15 @@ final class ScoreDriver {
     }
 
     /**
-     * The screen point inside a line's clef on its middle staff line, where a click in select mode
+     * The point lies inside the line's clef on its middle staff line, where a click in select mode
      * selects the whole line.
      */
     Point staffHeaderPoint(int lineIndex) {
         var result = GuiActionRunner.execute(() -> {
             var lineComponent = lineComponentOf(lineIndex);
-            var layoutResult = lineComponent.getLayoutResult();
-            assertThat(layoutResult).isNotNull();
+            var x = toViewPx(lineComponent.requireLayoutResult().staffHeader().clefXSs() + INTO_CLEF_SS);
 
-            var xViewPx = positionViewPx(layoutResult.staffHeader().clefXSs() + INTO_CLEF_SS);
-            var yViewPx = staffPositionYViewPx(lineComponent, 0);
-            var locationOnScreen = lineComponent.getLocationOnScreen();
-
-            return new Point(locationOnScreen.x + xViewPx, locationOnScreen.y + yViewPx);
+            return screenPointOnLine(lineComponent, x, MIDDLE_STAFF_LINE);
         });
         assertThat(result).isNotNull();
 
@@ -437,34 +401,57 @@ final class ScoreDriver {
     }
 
     /**
-     * The screen point for inserting an element at a staff position just before an element, a few
-     * pixels left of the element's layout position.
+     * The point lies a few pixels left of the element's layout position.
      */
-    Point insertionPointBefore(int lineIndex, int elementIndex, int staffPositionSp) {
+    Point insertionPointBefore(ElementLocation location, StaffPosition staffPosition) {
         var result = GuiActionRunner.execute(() -> {
-            var lineComponent = lineComponentOf(lineIndex);
-            var layoutResult = lineComponent.getLayoutResult();
+            var lineComponent = lineComponentOf(location.lineIndex());
+            var x = offsetFromElement(lineComponent, location.elementIndex(), -BEFORE_ELEMENT_X_VIEW_PX);
 
-            var element = lineComponent.getLine().getElement(elementIndex);
-            var elementXSs = layoutResult != null ? layoutResult.getElementXSs(element) : 0.0;
-            var xViewPx = positionViewPx(elementXSs) - BEFORE_ELEMENT_X_VIEW_PX;
-
-            var yViewPx = staffPositionYViewPx(lineComponent, staffPositionSp);
-            var locationOnScreen = lineComponent.getLocationOnScreen();
-
-            return new Point(locationOnScreen.x + xViewPx, locationOnScreen.y + yViewPx);
+            return screenPointOnLine(lineComponent, x, staffPosition);
         });
         assertThat(result).isNotNull();
 
         return result;
     }
 
-    /** The screen midpoint between two elements of a line. */
-    Point midpoint(int lineIndex, int index1, int index2) {
-        var first = noteScreenPosition(lineIndex, index1);
-        var second = noteScreenPosition(lineIndex, index2);
+    /**
+     * The point lies a few pixels right of the element's right edge.
+     */
+    Point insertionPointAfter(ElementLocation location, StaffPosition staffPosition) {
+        var result = GuiActionRunner.execute(() -> {
+            var lineComponent = lineComponentOf(location.lineIndex());
+            var element = lineComponent.getLine().getElement(location.elementIndex());
+            var column = Objects.requireNonNull(lineComponent.requireLayoutResult().getElementColumn(element));
+            var x = new ViewPx(toViewPx(column.getRightEdgeXSs()).value() + AFTER_ELEMENT_X_VIEW_PX);
 
-        return new Point((first.x + second.x) / 2, (first.y + second.y) / 2);
+            return screenPointOnLine(lineComponent, x, staffPosition);
+        });
+        assertThat(result).isNotNull();
+
+        return result;
+    }
+
+    /** Null when no line shows the preview element. */
+    @Nullable PreviewHover previewHover() {
+        return GuiActionRunner.execute(PreviewElementManager::hover);
+    }
+
+    /** Whether a placement, such as a paste, waits for a click on its insertion point. */
+    boolean isPlacementPending() {
+        return AppDriver.readOnEventThread(InsertionPointMode::isActive);
+    }
+
+    /** Whether a grace note waits for its host. */
+    boolean isGraceEntryInProgress() {
+        return AppDriver.readOnEventThread(GraceModeManager::isActive);
+    }
+
+    Point midpoint(ElementLocation first, ElementLocation second) {
+        var firstPoint = elementScreenPoint(first);
+        var secondPoint = elementScreenPoint(second);
+
+        return new Point((firstPoint.x + secondPoint.x) / 2, (firstPoint.y + secondPoint.y) / 2);
     }
 
     JViewport viewport() {
@@ -472,7 +459,7 @@ final class ScoreDriver {
     }
 
     Rectangle viewRect() {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> viewport().getViewRect()));
+        return AppDriver.readOnEventThread(() -> viewport().getViewRect());
     }
 
     void scrollViewTo(Point position) {
@@ -480,29 +467,29 @@ final class ScoreDriver {
         app.pause();
     }
 
-    /** The bounds of a line, in the coordinates of the viewport's view. */
+    /** The bounds are in the coordinates of the viewport's view. */
     Rectangle lineBoundsInView(int lineIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
+        return AppDriver.readOnEventThread(() -> {
             var lineComponent = lineComponentOf(lineIndex);
 
             return SwingUtilities.convertRectangle(lineComponent.getParent(), lineComponent.getBounds(), viewport().getView());
-        }));
+        });
     }
 
-    /** The bounds of an element's hit area, in the coordinates of the viewport's view. */
-    Rectangle elementBoundsInView(int lineIndex, int elementIndex) {
-        return Objects.requireNonNull(GuiActionRunner.execute(() -> {
-            var lineComponent = lineComponentOf(lineIndex);
+    /** The bounds are in the coordinates of the viewport's view. */
+    Rectangle elementBoundsInView(ElementLocation location) {
+        return AppDriver.readOnEventThread(() -> {
+            var lineComponent = lineComponentOf(location.lineIndex());
+            var hitRectSs = elementHitRectSs(lineComponent, location.elementIndex());
 
             return SwingUtilities.convertRectangle(
-                lineComponent, layoutRectInLine(lineComponent, elementHitRectSs(lineComponent, elementIndex)), viewport().getView());
-        }));
+                lineComponent, layoutRectInLine(lineComponent, hitRectSs), viewport().getView());
+        });
     }
 
-    /** Call it on the event thread. */
+    /** It reads a live line component, so call it on the event thread. */
     private static Rectangle2D elementHitRectSs(LineComponent lineComponent, int elementIndex) {
-        var layoutResult = Objects.requireNonNull(lineComponent.getLayoutResult());
-
-        return layoutResult.elementHitRectSs(lineComponent.getLine().getElement(elementIndex));
+        return lineComponent.requireLayoutResult()
+            .elementHitRectSs(lineComponent.getLine().getElement(elementIndex));
     }
 }
