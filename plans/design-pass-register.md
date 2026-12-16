@@ -131,10 +131,9 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12b | Credits and dates | `dom`: `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `PartialDate`, `PersonYears`, `MonthNames`, `LyricsSource`, `FileDate` | 🔄 | What the song says about itself: number, title, credits and dates. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12b/`. |
 | 12c | Edit and load recording | `dom`: `ModificationSession`, `EditSession`, `LoadSession`, `NestingCounter`, `EditOutcome`, `EditAnswer`, `DeliveredEdit`, `MutationReplayer`, `ProvisionalInsertion` | ⏳ | The bracket of an edit, what it records, and its replay. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12c/`. |
 | 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | ⏳ | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12d/`. |
-| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes rows `12b` to `12d`, so it is last, and it holds each item that spans two of them. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
+| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes rows `12c` and `12d`, so it is last, and it holds each item that spans two of them. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
@@ -171,26 +170,32 @@ reviewed.
 - Whole packages: `engraving`, `smufl`
 - `font`: `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
   `MusescoreIconFont`, `TextMeasurement`
-- `io`: `MetronomePrint`, `StoredLyric`
+- `binding`: `ObservableView`
+- `io`: `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
+  `OriginalBodyReader`, `StoredLyric`
+- `io/musicxml`: `FontFields`
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
   `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
-  `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `BarAppearance`,
+  `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `Attribution`,
+  `AttributionLines`, `BarAppearance`,
   `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
   `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
-  `Cursor`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
+  `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
   `DottableGlyphAppearance`, `DynamicAttachment`, `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementLocation`, `ElementType`, `Ending`, `EndingSectionRule`,
-  `FermataAttachment`, `GlyphAppearance`, `GraceGlissandoLoadPass`, `GracePairLyrics`,
+  `FermataAttachment`, `FileDate`, `GlyphAppearance`, `GraceGlissandoLoadPass`, `GracePairLyrics`,
   `Hairpin`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
   `Line`, `LineContent`, `LineElement`, `LineRange`, `LineSpans`, `Lyric`, `LyricAt`, `LyricChain`,
-  `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `MarkDamage`, `MetronomeAttachment`,
-  `MetronomeMarks`, `ModificationRule`, `ModificationRules`, `NotatableValue`,
-  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `PendingEnding`, `PendingHairpin`,
-  `PendingSpan`, `PendingTuplet`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
+  `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
+  `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
+  `MonthStyle`, `MusicCredit`, `MusicSource`, `NotatableValue`,
+  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `PartialDate`, `PendingEnding`,
+  `PendingHairpin`, `PendingSpan`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
   `ProjectedEdit`, `ProjectedElements`, `QuarterNotesPerMinute`, `RecordedChange`,
-  `ReportedChange`, `RestElement`, `Size`, `Slide`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
+  `ReportedChange`, `RestElement`, `Size`, `Slide`, `SongMetadata`,
+  `SongNumber`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
   `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StructuralElement`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
   `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `Tie`, `TieLoadPass`, `TieReach`,
@@ -212,6 +217,22 @@ the reason for it is still in hand.
   when the `LeadingBars` moved a key, and `LEADING_BAR` otherwise. It is public, because
   `ScoreViewController.landFragment` calls it from another package. Once it is there, only the
   factories and the two span types build an entry.
+- **→ Pass 12d.** `KeyInheritanceLoadTest` was added by pass 12b and is untriaged: its subject is
+  `KeyInheritance.settleAfterParsing`.
+- **→ Pass 12e.** Items 10, 13, 14, 15, 16 and 18 of step 3, which the `findings-3.md` of rows
+  `12c` to `12e` name, are built. One open item builds on them: `SongLoad.SongBuild.build`
+  (`dom/SongLoad.java`) answers the `PendingMarks` alone, so `SongBuild.Result` of item 17
+  replaces that return type, and no type that a reader extends. `SongMetadata` has four
+  components: the number, the title, the subtitle and the attribution. `unofficialTranslation` is
+  on `Attribution`. `Song.hasTranslation` replaces `Song.showTranslation` and
+  `SongMetadata.creditsTranslation`, which `plans/design-pass-12/findings-1-2.md` still names.
+- **→ Pass 33.** `AttachmentLoadPassTest`, `LeadingBarLoadPassTest`, `SongLoadTest` and
+  `TerminalLoadPassTest` were added or changed by pass 12b and are untriaged: their subject is the
+  load.
+- **→ Pass 33.** The Javadoc of `PlacedLoad.repair` gives nine reasons for the order of its stages.
+  One has no test: the gaps in words are filled before the lyric repairs. Pass 12b read the code
+  and found no valid file that loads differently in the other order, so a test could not fail. Row
+  33 decides whether the order is a real constraint. If it is not, the reason goes.
 - **→ Pass 18.** What is drawn for a grace note today is an ordinary
   `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
   Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
@@ -223,9 +244,7 @@ the reason for it is still in hand.
   `StemmedNotehead.BLACK_SMALL` and `SMuFLGlyph.NOTEHEAD_BLACK_SMALL` are
   deleted, so re-adding them is part of that future change rather than a
   prerequisite for it.
-- **→ Pass 28.** `strings.properties` has `dialog.song.settings.year` above
-  `dialog.converter.converting`, breaking the within-group alphabetical order the
-  strings guide requires.
+- **→ Pass 28.** `util/StringUtilsTest` was changed by pass 12b and is untriaged.
 - **→ Pass 23.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
   file was last touched by `6c849acd`, the pre-2.0 legacy import. Dead through
@@ -342,12 +361,20 @@ the reason for it is still in hand.
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
-- **→ Pass 16.** `HeaderMapper` holds ten `head*` fields and `subtitle` as
-  scratch state: `mapMovement`, `mapIdentification` and `mapCredit` fill them, and
-  `applyHeadMetadata` folds them into one `SongMetadata`. The comment banner over
-  the group and the label comments on single fields (`// Composition date`) are
-  the sign of a missing type: an accumulator for `SongMetadata`'s components that
-  the mapping methods write into and that builds the record once.
+- **→ Pass 16.** `HeaderMapper` (`io/musicxml/HeaderMapper.java:79`) holds eleven `head*`
+  fields and `subtitle` as scratch state: `mapMovement`, `mapIdentification` and
+  `mapCredit` fill them, and `applyHeadMetadata` folds them into one `SongMetadata`.
+  `documentFonts` and `fontFieldTexts` (`:70`, `:73`) are scratch state of the same kind for
+  the fonts. The comment banner over the group is the sign of a missing type: an
+  accumulator that the mapping methods write into and that builds the record once.
+  Build it after row 12e. Items 1 and 17 of `plans/design-pass-12e/findings-3.md` make
+  `DocumentFonts` a value and let the reader answer the line width, the rest length and the
+  attribution offset, so they decide whether the type holds the metadata alone or all that
+  the header gives.
+- **→ Pass 16.** `HeaderRoundTripTest`, `MusicXmlDateReadTest` and `MusicXmlSchemaTest`
+  (`io/musicxml`), and `io/SongNumberReadTest`, which reads both formats, were added or changed
+  by pass 12b and are untriaged: their subject is what a file states about the song, and the
+  schema of what is written.
 - **→ Pass 16.** `SyllabicMapping.forExtendType` (`io/musicxml/SyllabicMapping.java:87`)
   reads a missing `type` as `StoredLyric.Extend.START`, "as for a legacy self-closed
   `<extend/>`". Only SongScribe-authored files are read, and nobody confirmed that a
@@ -357,6 +384,10 @@ the reason for it is still in hand.
   and are untriaged: their subject is `io/LyricNumbers`, which script a lyric number names.
 - **→ Pass 18.** `HorizontalSpacingCalculatorTest` and `LayoutEngineTest` were added by pass 9
   and are untriaged: their subject is the line layout.
+- **→ Pass 18.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
+  subject is the layout of the attribution block.
+- **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
+  the double-click on the attribution block, which opens Song Settings.
 - **→ Pass 31.** `MissingLyricCheckTest`, `LintSongs` and `e2e/PlayBlockedByLintTest` are
   untriaged: their subject is the linter.
 - **→ Pass 32.** `report/ReportRowsTest` is untriaged.

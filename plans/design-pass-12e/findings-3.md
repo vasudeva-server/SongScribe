@@ -2,7 +2,7 @@
 
 Paths are relative to `src/main/java/songscribe/`. Line numbers are those of the tree that step 2 left.
 
-Item numbers are those of the step 3 findings of row 12 before the row was split. An item that this document names and does not hold is in `plans/design-pass-<row>/findings-3.md`: item 9 in `12a`; items 10, 13, 14, 15 and 18 in `12b`; items 5 and 8 in `12c`; items 11, 12b and 12c in `12d`; items 1, 2, 4, 6, 7, 12a, 16 and 17 in `12e`. When that row is closed, the register's *Carry-forward findings* holds its decision. "Step 2" names `plans/design-pass-12/findings-1-2.md`.
+Item numbers are those of the step 3 findings of row 12 before the row was split. An item that this document names and does not hold is in `plans/design-pass-<row>/findings-3.md`: item 9 in `12a`; items 10, 13, 14, 15, 16 and 18 in `12b`; items 5 and 8 in `12c`; items 11, 12b and 12c in `12d`; items 1, 2, 4, 6, 7, 12a and 17 in `12e`. When that row is closed, the register's *Carry-forward findings* holds its decision. "Step 2" names `plans/design-pass-12/findings-1-2.md`.
 
 ## The yield
 
@@ -20,19 +20,6 @@ The guards, by item:
 - **Item 7:** `dom/Song.java:305`.
 
 ## Decisions
-
-### 16. The words of the lyrics, in place of a text that is written and then parsed
-
-The _Take_ button of the song settings dialog makes a title from the first words of the lyrics. The lyrics reach it as a list of words.
-
-The structure:
-
-- `Song.lyricWords(Script)` answers the words of the lyrics, in song order. A word joins its syllables across carriers and line breaks. A compound, such as "self-giving", is one word and keeps its hyphen. `Song` is the owner, because a word can cross a line. The operation reads only the syllables: the end of a syllable states whether its word continues, and a carrier has no text. So it repeats no walk of `LyricChain`.
-- `SongMetadata.titleFromLyricWords(List<String> words, int maxWords)` joins the first `maxWords` words with one space. Each word after the first starts with a capital, and so does each part of a compound after its first part: "self-giving love" gives "self-Giving Love". At the end of the title it drops a comma, a semicolon, a colon, a hyphen, a dash, a period and an ellipsis, also when no more words follow. It keeps "?", "!", a closing quotation mark or bracket, a letter with its accent, and a digit.
-- The second operation is built: it is `SongTitle.fromLyricWords`, and answers a `SongTitle`.
-- `LyricsContext` holds the words, and the _Take_ button is enabled when there is one.
-
-The four private normalizers at the end of `Song` (`dom/Song.java:811`–`:825`) stay. Each has one caller, the setter of its field, and states the rule of that field.
 
 ### 17. Three values that only a load writes
 
@@ -145,8 +132,9 @@ If you refuse item 4, `place()` calls `Song.addLine(int, Line)`.
 
   | Guard | Why no caller reaches it |
   |---|---|
-  | `LineDraft.append` and `place` on a placed draft (`dom/LineDraft.java:51`, `:62`) | `MeasureMapper`, `SongIO` and `LineIO` append before they place, and place once. |
+  | `LineDraft.append` and `place` on a placed draft (`dom/LineDraft.java:51`, `:62`) | `LineIO`, `OriginalBodyReader`, `MeasureMapper` and `NoteMapper` append before `SongIO` or `MeasureMapper` places the draft, and each draft is placed once. `RawLoad.settle` places an empty draft that it makes. |
   | `Song.addLine(LineDraft)`, open for editing (`dom/Song.java:473`) | Both readers place in a load. |
   | `Song.addLine(int, Line)`, a line of another song (`:491`) | Each caller passes a line that this song built. |
   | `Song.locationOf`, an element of another song (`:305`) | `Linter.lint` and `ReportRows.lintRow` pass elements of the song they read. |
+- **The four private normalizers at the end of `Song`** (`dom/Song.java:811`–`:825`) stay. Each has one caller, the setter of its field, and states the rule of that field.
 - **`@Nullable`s that stay.** `Song.indexOfLine`, `firstNonEmptyLineIndex`, `firstElement` and `IndexedList.positionOf`. Each is honestly partial.

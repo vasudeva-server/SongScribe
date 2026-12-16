@@ -82,7 +82,8 @@ to be translated into a filename to be found again.
    **delete the line from the register**. One list owns a finding at a time, so
    neither copy can drift from the other.
 
-   Skip this on a resume; a record that already exists has already claimed.
+   Do this on a resume too, because a pass that closed after the record was made
+   can have tagged an item for this row.
 
    An item you conclude this pass should not act on goes **back** to the register
    with what you learned, retagged to whatever will actually reach the code. It is
