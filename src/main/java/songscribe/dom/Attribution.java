@@ -34,12 +34,14 @@ import songscribe.util.StringUtils.ShortA;
  * Who a song is credited to, where it was composed and when.
  *
  * @param place                 normalized on construction, as {@link #normalizePlace} states
+ * @param words                 its date is empty when it equals the date of {@code music}, so that
+ *                              an empty date means the words have none of their own
  * @param unofficialTranslation whether the translation of the words is by someone other than Sri
  *                              Chinmoy, so that the song does not credit it
  */
 public record Attribution(String place, MusicCredit music, WordsCredit words, boolean unofficialTranslation) {
 
-    /** What a person is credited with, in the order that the score names them. */
+    /** The order of the constants is the order in which the score names the roles of one credit. */
     private enum Role {
         WORDS(Strings.ATTRIBUTION_ROLE_WORDS),
         MUSIC(Strings.ATTRIBUTION_ROLE_MUSIC),
@@ -53,7 +55,6 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
         }
     }
 
-    /** Roles with an equal source are credited together. */
     private record CreditSource(Person person, LyricsSource source) {
 
         private static CreditSource by(Person person) {
@@ -62,8 +63,8 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
     }
 
     /**
-     * A date of the words equal to the date of the music collapses to absent here: the model must
-     * never hold that state, because a credit block built from it would name the same date twice.
+     * The date of the words is dropped when it equals the date of the music, because a credit block
+     * built from both would name the same date twice.
      */
     public Attribution {
         place = normalizePlace(place);
@@ -90,7 +91,22 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
     /**
      * The attribution as the score shows it.
      *
+     * <p>Roles that one person holds under one source of the words share a credit. The credits
+     * follow the order of their first role, and the roles of a credit follow the order Words, Music,
+     * Arrangement, Translation, joined by commas and a last "and", with no comma before it. A credit
+     * puts the name after its heading on one line, except a credit of both Words and Music, which
+     * puts the name on the lines below its heading. The music is always credited "by". Sri Chinmoy
+     * is credited with the Arrangement when the music states it, and with the Translation when
+     * {@code hasTranslation} is true and the translation is not unofficial. Words by Sri Chinmoy are
+     * always credited "by", whatever their source.
+     *
+     * <p>The details are the date line, then the lines of the place. The date line labels each date
+     * "words" or "music" when there are two, labels the date of the words when it stands alone, and
+     * shows the date of the music alone without a label.
+     *
      * @param hasTranslation whether the song has a translation of its words
+     * @invariant {@code credits} is never empty, because the words are always credited
+     * @invariant no line of either list is blank or holds a line break
      */
     public AttributionLines lines(boolean hasTranslation) {
         return new AttributionLines(creditLines(hasTranslation), detailLines());

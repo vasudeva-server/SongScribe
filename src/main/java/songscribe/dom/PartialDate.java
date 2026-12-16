@@ -37,8 +37,8 @@ public sealed interface PartialDate {
     int MAX_YEAR = 9999;
 
     /**
-     * Surrounding whitespace is ignored. Returns {@code null} when the text is not a year of four
-     * digits.
+     * @param text surrounding whitespace is ignored
+     * @return {@code null} when the text is not a year of four digits
      */
     static @Nullable Year parseYear(String text) {
         var stripped = text.strip();
@@ -86,7 +86,9 @@ public sealed interface PartialDate {
         String isoDate();
 
         /**
-         * The date as the score shows it.
+         * The date as the score shows it: the year alone, such as "1975", the month and the year,
+         * such as "May, 1975", or the month, the day and the year, such as "May 4, 1975". The year
+         * is four digits, each 0 to 9 in every locale.
          */
         String displayText();
     }

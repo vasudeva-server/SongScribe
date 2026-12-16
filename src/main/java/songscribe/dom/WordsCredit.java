@@ -24,23 +24,21 @@ import java.util.function.Consumer;
 /**
  * Who the words of a song come from, how, and when.
  *
- * @param date no date when the words have the date of the music
+ * <p>The constructor throws {@link IllegalArgumentException} when the year of {@code date} is out
+ * of the years of {@code lyricist}, so no instance holds such a date.
  */
 public record WordsCredit(Person lyricist, LyricsSource source, PartialDate date) {
 
-    /**
-     * @throws IllegalArgumentException when the year of {@code date} is out of the years of
-     *     {@code lyricist}
-     */
     public WordsCredit {
         lyricist.years().requireContains(date);
     }
 
     /**
-     * The credit that a file states, without its date when the year is out of the years of
-     * {@code lyricist}.
+     * The credit that a file states, with no date when the year of {@code date} is out of the
+     * years of {@code lyricist}.
      *
-     * @effects {@code report} gets what {@link FileDate#dateWithin} reports
+     * @effects {@code report} gets at most one entry: for a date that the file states and the
+     *     credit does not hold
      */
     public static WordsCredit ofFile(
         Person lyricist,

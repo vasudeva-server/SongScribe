@@ -22,8 +22,8 @@ package songscribe.dom;
 /**
  * The number of a song in its collection.
  *
- * @param text has no whitespace around it, which the record removes; empty for a song with no
- *     number, and not always digits, because a file can state any text
+ * @param text has no whitespace around it; empty for a song with no number, and not always digits,
+ *     because a file can state any text
  */
 public record SongNumber(String text) {
 

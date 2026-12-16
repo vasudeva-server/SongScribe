@@ -40,11 +40,6 @@ public enum LyricsSource {
         this.labelKey = labelKey;
     }
 
-    /**
-     * The words that stand before the name of a person in a credit.
-     *
-     * @param roles what the person is credited with, such as "Words and Music"
-     */
     String heading(String roles) {
         return Strings.get(headingKey, roles);
     }

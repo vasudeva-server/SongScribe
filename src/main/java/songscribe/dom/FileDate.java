@@ -33,7 +33,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class FileDate {
 
-    /** The file states no date. */
     public static final FileDate NONE = asStated(PartialDate.EmptyDate.INSTANCE);
 
     private static final Pattern ISO_DATE_PATTERN = Pattern.compile("^(\\d{4})(?:-(\\d{2})(?:-(\\d{2}))?)?$");

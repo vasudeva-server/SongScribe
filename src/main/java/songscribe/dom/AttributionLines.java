@@ -22,9 +22,13 @@ package songscribe.dom;
 import java.util.List;
 
 /**
- * The text of an attribution block, top to bottom. No line is blank, and none holds a line break.
+ * The text of an attribution block, top to bottom.
  *
- * @param credits who the song is credited to; never empty
+ * <p>The block cannot be measured without a credit, and cannot show a blank line or a line break
+ * within a line, so the caller of the constructor owes both: {@code credits} is not empty, and no
+ * line of either list is blank or holds a line break.
+ *
+ * @param credits who the song is credited to
  * @param details when and where the song is from, below the credits; empty when the song states
  *     neither
  */

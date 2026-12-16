@@ -64,15 +64,13 @@ public record Person(String name) {
     }
 
     /**
-     * @return {@code false} for a name that holds Sri Chinmoy and another person
+     * @return {@code true} only for the name of Sri Chinmoy alone, so {@code false} for a name that
+     *     holds him and another person
      */
     public boolean isSriChinmoy() {
         return equals(SRI_CHINMOY);
     }
 
-    /**
-     * The years that a song by this person may be from.
-     */
     public PersonYears years() {
         return isSriChinmoy() ? PersonYears.SRI_CHINMOY : PersonYears.ANYONE_ELSE;
     }

@@ -38,7 +38,7 @@ Tests:
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | `.idea/inspectionProfiles/Project_Default.xml` is changed and is not the pass's work: keep it out of every commit. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -111,3 +111,79 @@ register at step 9, before this file is deleted.
 Every domain promise step 4 wrote without confirmation, grouped by class, in the
 four-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
+
+### `Attribution.lines(boolean)`
+
+  Proposing: roles that one person holds under one source of the words share a credit, in the
+  order Words, Music, Arrangement, Translation. A credit of both Words and Music puts the name
+  below its heading, and any other credit puts it after the heading. Sri Chinmoy is credited with
+  the Arrangement when the music states it, and with the Translation when the song has one and it
+  is not unofficial. The date line labels two dates "words" and "music", labels a words date that
+  stands alone, and shows a music date alone without a label.
+
+  Today: the code does this. The answers to questions A and B of `findings-3.md` (the music is
+  always "by", no comma before the last "and") are in it.
+
+  Also defensible: the arrangement and the translation as lines of their own, and a lone music
+  date labeled "(music)" like the other two forms. I found this in the code and in the answers to
+  A and B, not in a rule of notation.
+
+### `WordsCredit.creditedSource()`
+
+  Proposing: words by Sri Chinmoy alone are always credited "by", whatever source the dialog
+  holds.
+
+  Today: the code does this.
+
+  Also defensible: the source shows as chosen. I found the rule in the code.
+
+### `Person.lyricist(String, Person)`
+
+  Proposing: a blank lyricist is the composer, so the words are credited to whoever wrote the
+  music.
+
+  Today: the code does this.
+
+  Also defensible: a blank lyricist is Sri Chinmoy, as a blank composer is. I found the rule in
+  the code.
+
+### `PersonYears`
+
+  Proposing: a song by Sri Chinmoy alone is from 1940 to 2007, and a song by any other name,
+  including one that holds him and another person, may be from any year from 1000 to 9999.
+
+  Today: the code does this.
+
+  Also defensible: a name that holds him and another person takes his range. I found the rule in
+  the code.
+
+### `PartialDate.Stated.displayText()`
+
+  Proposing: the score shows "1975", "May, 1975" and "May 4, 1975".
+
+  Today: the code does this, with the patterns of `strings.properties` that step 7b has the user
+  approve. The comma after a month with no day is the one to look at.
+
+  Also defensible: "May 1975". I found the rule in the strings.
+
+### `SongTitle.fromLyricWords(List<String>, int)`
+
+  Proposing: a title from lyric words capitalizes each word after the first, and each part of a
+  hyphenated word after its first part, and drops a comma, semicolon, colon, hyphen, dash, period
+  or ellipsis from its end, keeping a question mark, an exclamation mark and a closing quotation
+  mark or bracket.
+
+  Today: the code does this.
+
+  Also defensible: capitalizing the first word as well. I found the rule in the code.
+
+### `FileDate.of(Parts, String)`
+
+  Proposing: a month out of 1 to 12, or a day with no month, leaves the year; a day of zero or
+  less leaves the year and the month; a day past the end of the month becomes the last day, with
+  a report in each case; a year that is not four digits gives no date.
+
+  Today: the code does this.
+
+  Also defensible: dropping the day when it is past the end of the month, as for a day of zero. I
+  found the rule in the code.

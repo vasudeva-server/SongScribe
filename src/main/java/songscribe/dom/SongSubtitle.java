@@ -29,6 +29,7 @@ import songscribe.util.StringUtils.ShortA;
  */
 public record SongSubtitle(String text) {
 
+    /** A subtitle of more lines has them joined into one with single spaces. */
     public static final int MAX_LINES = 1;
 
     /**

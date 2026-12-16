@@ -34,6 +34,7 @@ import songscribe.util.StringUtils.ShortA;
  */
 public record SongTitle(String text) {
 
+    /** A title of more lines has its surplus lines joined onto the last line with single spaces. */
     public static final int MAX_LINES = 2;
 
     /**
@@ -46,8 +47,6 @@ public record SongTitle(String text) {
     private static final Pattern DROPPED_CLOSING_PATTERN = Pattern.compile("[\\s\\p{Pd},;:.…]+$");
 
     /**
-     * A blank last line is dropped.
-     *
      * @param text raw text, as typed or read from storage
      * @invariant {@link #text} holds at most {@value #MAX_LINES} lines
      * @invariant no line of {@link #text} is blank
@@ -89,7 +88,7 @@ public record SongTitle(String text) {
     }
 
     /**
-     * The title as the score shows it, behind the number of the song when it has one.
+     * @return the title alone when {@code number} is empty
      */
     public String numbered(SongNumber number) {
         var numberText = number.text();

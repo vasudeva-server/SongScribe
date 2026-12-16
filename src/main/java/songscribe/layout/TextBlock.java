@@ -145,12 +145,6 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
         double inkXSs,
         double baselineOffsetSs) {}
 
-    /**
-     * Measures the lines of one part of an attribution block and places them at the bottom of
-     * {@code stack}.
-     *
-     * @param font sized in document pixels
-     */
     private static List<MeasuredLine> stackLines(List<String> lines, Font font, LineStack stack) {
         var lineBox = ReferenceInk.of(ATTRIBUTION_BOX_REFERENCE, font);
         var scaledFont = DocumentScale.fontSizedInSs(font);

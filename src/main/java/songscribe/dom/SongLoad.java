@@ -69,8 +69,6 @@ public final class SongLoad {
      *     {@code build} built holds a key change that restates the key already in effect, and a
      *     {@link SpeedOutOfRangeException} when a speed in the song is out of range once the load
      *     stages have removed every mark that the song cannot keep
-     * @effects when {@code build} or a load stage throws, or the song is refused, the exception
-     *     propagates
      */
     public static <X extends Exception, Y extends Exception> LoadedSong run(Ss lineWidth, SongBuild<X, Y> build)
         throws X, Y, RefusedSongException {

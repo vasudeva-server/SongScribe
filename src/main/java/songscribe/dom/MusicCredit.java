@@ -24,23 +24,23 @@ import java.util.function.Consumer;
 /**
  * Who composed the music of a song, and when.
  *
+ * <p>The constructor throws {@link IllegalArgumentException} when the year of {@code date} is out
+ * of the years of {@code composer}, so no instance holds such a date.
+ *
  * @param arrangement whether the song credits Sri Chinmoy with an arrangement of the music
  */
 public record MusicCredit(Person composer, PartialDate date, boolean arrangement) {
 
-    /**
-     * @throws IllegalArgumentException when the year of {@code date} is out of the years of
-     *     {@code composer}
-     */
     public MusicCredit {
         composer.years().requireContains(date);
     }
 
     /**
-     * The credit that a file states, without its date when the year is out of the years of
-     * {@code composer}.
+     * The credit that a file states, with no date when the year of {@code date} is out of the
+     * years of {@code composer}.
      *
-     * @effects {@code report} gets what {@link FileDate#dateWithin} reports
+     * @effects {@code report} gets at most one entry: for a date that the file states and the
+     *     credit does not hold
      */
     public static MusicCredit ofFile(
         Person composer,

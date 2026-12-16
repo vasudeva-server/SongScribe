@@ -60,9 +60,6 @@ public enum PersonYears {
         };
     }
 
-    /**
-     * @throws IllegalArgumentException when the range does not contain {@code date}
-     */
     void requireContains(PartialDate date) {
         if (!contains(date)) {
             throw new IllegalArgumentException("Date out of the years " + this + ": " + date);
