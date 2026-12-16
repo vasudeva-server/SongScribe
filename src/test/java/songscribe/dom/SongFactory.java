@@ -121,6 +121,17 @@ public final class SongFactory {
     }
 
     /**
+     * Runs {@code arrangement} with the song's mutation tracking suspended, for a test outside this
+     * package that sets up state which owes no undo step and which the song's rules would not keep.
+     *
+     * @param song        a song, or a Mockito mock of one stubbed by {@link SongMockStubs}
+     * @param arrangement changes the song
+     */
+    public static void arrange(Song song, Runnable arrangement) {
+        song.withoutMutationTracking(arrangement);
+    }
+
+    /**
      * @param song        the song to resize
      * @param lineWidthSs the line width, in staff spaces
      */

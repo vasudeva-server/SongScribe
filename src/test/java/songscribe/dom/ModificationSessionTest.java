@@ -21,6 +21,8 @@
 package songscribe.dom;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
@@ -34,8 +36,8 @@ import static songscribe.dom.SongFactory.compactSong;
 
 /**
  * The gate {@link ModificationSession} puts on every modification rule: what a rule changes joins
- * the edit's batch, so one undo restores both; no rule runs while an edit is undone or redone; and none
- * judges an edit that throws, whose batch is still delivered.
+ * the edit's batch, so one undo restores both and one redo repeats both; no rule runs while an edit
+ * is undone or redone; and none judges an edit that throws, whose batch is still delivered.
  *
  * <p>The tie rule is the probe: moving one note of a tied pair to another pitch is an edit it
  * removes the tie for.
@@ -56,7 +58,7 @@ class ModificationSessionTest extends UnitTest {
     private static final String TIED_PAIR = TIED + " ~ " + TIED + " " + OTHER;
 
     @Test
-    void testOneUndoRestoresTheEditAndWhatARuleRemovedForIt() {
+    void testOneUndoRestoresTheEditAndWhatARuleRemovedForItAndOneRedoRepeatsBoth() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
@@ -68,10 +70,16 @@ class ModificationSessionTest extends UnitTest {
 
             assertThat(anchor.isTiedToNext()).as("the fixture reaches the case only if the edit removes the tie").isFalse();
 
-            recorder.edits().getFirst().undo();
+            var edit = recorder.edits().getFirst();
+            edit.undo();
 
             assertThat(end.getStaffPosition().value()).isEqualTo(TIED);
             assertThat(anchor.isTiedTo(end)).isTrue();
+
+            edit.redo();
+
+            assertThat(end.getStaffPosition().value()).isEqualTo(OTHER);
+            assertThat(anchor.isTiedToNext()).isFalse();
         } finally {
             recorder.dispose();
         }
@@ -107,21 +115,51 @@ class ModificationSessionTest extends UnitTest {
         }
     }
 
-    @Test
-    void testAnUndoDeliversTheInverseOfAChangeToANote() {
+    /**
+     * What the edit moved the note from and to, and which of them an undo or a redo delivers
+     * before and after.
+     */
+    private enum Direction {
+        UNDO(OTHER, TIED),
+        REDO(TIED, OTHER);
+
+        private final int staffPositionBefore;
+        private final int staffPositionAfter;
+
+        Direction(int staffPositionBefore, int staffPositionAfter) {
+            this.staffPositionBefore = staffPositionBefore;
+            this.staffPositionAfter = staffPositionAfter;
+        }
+
+        void run(DeliveredEdit edit) {
+            switch (this) {
+                case UNDO -> edit.undo();
+                case REDO -> {
+                    edit.undo();
+                    edit.redo();
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Direction.class)
+    void testAnUndoAndARedoEachDeliverTheChangesTheyMake(Direction direction) {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED + " " + OTHER);
         var line = song.getLine(FIRST_LINE);
         var recorder = new BatchRecorder();
 
         try {
             song.withModification(() -> move(line, ANCHOR, OTHER));
-            recorder.edits().getFirst().undo();
+            direction.run(recorder.edits().getFirst());
 
             assertThat(recorder.batches().getLast()).singleElement().isInstanceOfSatisfying(
                 ElementModification.class,
                 change -> {
-                    assertThat(staffPositionOf(change.beforeElement())).as("before the undo").isEqualTo(OTHER);
-                    assertThat(staffPositionOf(change.afterElement())).as("after the undo").isEqualTo(TIED);
+                    assertThat(staffPositionOf(change.beforeElement())).as("before the replay")
+                        .isEqualTo(direction.staffPositionBefore);
+                    assertThat(staffPositionOf(change.afterElement())).as("after the replay")
+                        .isEqualTo(direction.staffPositionAfter);
                 });
         } finally {
             recorder.dispose();

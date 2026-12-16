@@ -200,8 +200,7 @@ public abstract class UnitTest {
         }).when(songMock).edit(any(), any());
         doAnswer(invocation -> new EditAnswer.Accepted<>(invocation.<Supplier<?>>getArgument(1).get()))
             .when(songMock).editForResult(any(), any());
-        doAnswer(answerVoid(Runnable::run))
-            .when(songMock).withoutMutationTracking(any(Runnable.class));
+        SongMockStubs.runUntrackedBodies(songMock);
         SongMockStubs.runEveryChange(songMock);
         SongMockStubs.installTerminal(songMock);
         return songMock;
@@ -236,7 +235,7 @@ public abstract class UnitTest {
      * that establishes no key of its own is in the key in effect at the end of the line before
      * it. Says nothing about line 0.
      *
-     * <p>This half is what holds under {@link Song#withoutMutationTracking(Runnable)}, where the
+     * <p>This half is what holds while mutation tracking is suspended, where the
      * line-0 clause is deliberately deferred: a reader adds lines one at a time, so line 0 is
      * briefly the only line and the key the document ends up in is not yet known. The reader
      * settles it with {@link KeyInheritance#rebuildAfterParsing()} at the end of the load, and

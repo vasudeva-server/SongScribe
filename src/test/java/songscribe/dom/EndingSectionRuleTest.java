@@ -25,12 +25,10 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -45,10 +43,9 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * The section rule of {@link Ending}, run when the outermost modification bracket closes: an
- * ending whose split an edit leaves closing no open repeat section is removed and reported, and
- * the removal is undone with the edit that caused it. The rule reads the song across lines, so an
- * opening repeat on an earlier line keeps an ending, and deleting the line that holds one removes
- * it.
+ * ending whose split an edit leaves closing no open repeat section is removed and reported. The
+ * rule reads the song across lines, so an opening repeat on an earlier line keeps an ending, and
+ * deleting the line that holds one removes it.
  *
  * <p>Every fixture ends in the ending under test, on the song's last line, and opens with a note
  * and a closing repeat: a song's start opens a section by itself, so an ending is only broken by an
@@ -183,35 +180,5 @@ class EndingSectionRuleTest extends UnitTest {
 
     private static Consumer<Song> replaceOpener() {
         return song -> song.getLine(FIRST_LINE).setElement(OPENER_INDEX, singleBarline());
-    }
-
-    @Test
-    void testUndoRestoresTheEndingAndRedoRemovesItAgain() {
-        var fixture = fixtureOf(ONE_LINE_ANCHOR_INDEX, ONE_LINE);
-        var song = fixture.song();
-        var line = fixture.endingLine();
-        var range = fixture.ending().range();
-        var recorder = new BatchRecorder();
-
-        try {
-            song.withModification(() -> replaceOpener().accept(song));
-            var edit = recorder.edits().getFirst();
-
-            assertThat(line.spanRegistry().findEndings())
-                .as("the fixture reaches the case only if the edit removes the ending")
-                .isEmpty();
-
-            edit.undo();
-
-            assertThat(line.getElement(OPENER_INDEX).getType()).isEqualTo(ElementType.REPEAT_LEFT);
-            assertThat(line.spanRegistry().findEndings()).singleElement()
-                .satisfies(restored -> assertThat(restored.range()).isEqualTo(range));
-
-            edit.redo();
-
-            assertThat(line.spanRegistry().findEndings()).isEmpty();
-        } finally {
-            recorder.dispose();
-        }
     }
 }

@@ -612,7 +612,7 @@ public final class Song {
      *
      * @effects in a song open for editing, a {@link #report} made inside {@code body} is dropped
      */
-    public void withoutMutationTracking(Runnable body) {
+    void withoutMutationTracking(Runnable body) {
         modifications.withoutMutationTracking(body);
     }
 

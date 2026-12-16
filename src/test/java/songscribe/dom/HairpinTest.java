@@ -30,7 +30,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -302,40 +301,29 @@ class HairpinTest extends UnitTest {
 
     @ParameterizedTest(name = "{1} of {0}")
     @MethodSource("structuralBarEdits")
-    void testAnEditThatBringsAStructuralBarInsideAHairpinRemovesItReportedAndUndoRestoresIt(
+    void testAnEditThatBringsAStructuralBarInsideAHairpinRemovesItReported(
         ElementType barType, BarEdit edit
     ) {
         var song = compactSong(Key.NO_ACCIDENTALS, LINE_OF_NOTES);
         var line = song.getLine(0);
         addWithoutTracking(song, () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, EDITED));
 
-        var batches = new BatchRecorder();
-
-        try {
-            ReportRecorder.whileRecording(reports -> {
-                song.withModification(() -> {
-                    switch (edit) {
-                        case INSERTION -> line.addElement(EDITED_INTERIOR, bar(barType));
-                        case REPLACEMENT -> line.setElement(EDITED_INTERIOR, bar(barType));
-                    }
-                });
-
-                assertThat(line.spanRegistry().findSpans(Hairpin.class)).isEmpty();
-                assertThat(reports.reports()).singleElement().satisfies(entries ->
-                    assertThat(entries).singleElement().satisfies(entry -> {
-                        assertThat(entry.heading()).isEqualTo(ChangeHeading.HAIRPINS_REMOVED);
-                        assertThat(entry.reason())
-                            .isEqualTo(ChangeReason.General.HAIRPIN_NON_SINGLE_BAR);
-                    }));
+        ReportRecorder.whileRecording(reports -> {
+            song.withModification(() -> {
+                switch (edit) {
+                    case INSERTION -> line.addElement(EDITED_INTERIOR, bar(barType));
+                    case REPLACEMENT -> line.setElement(EDITED_INTERIOR, bar(barType));
+                }
             });
 
-            batches.edits().getFirst().undo();
-
-            assertThat(line.spanRegistry().findSpans(Hairpin.class)).extracting(Hairpin::range)
-                .containsExactly(EDITED);
-        } finally {
-            batches.dispose();
-        }
+            assertThat(line.spanRegistry().findSpans(Hairpin.class)).isEmpty();
+            assertThat(reports.reports()).singleElement().satisfies(entries ->
+                assertThat(entries).singleElement().satisfies(entry -> {
+                    assertThat(entry.heading()).isEqualTo(ChangeHeading.HAIRPINS_REMOVED);
+                    assertThat(entry.reason())
+                        .isEqualTo(ChangeReason.General.HAIRPIN_NON_SINGLE_BAR);
+                }));
+        });
     }
 
     /**

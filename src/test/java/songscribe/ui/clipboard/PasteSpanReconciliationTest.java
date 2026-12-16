@@ -59,6 +59,7 @@ import songscribe.message.notification.SongWasEditedNotification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
@@ -390,7 +391,7 @@ class PasteSpanReconciliationTest extends UnitTest {
     private static Line quaversWithTempoChangeAt(int length, int markedIndex) {
         var line = lineOfNotation(String.join(" ", Collections.nCopies(length, QUAVER_TOKEN)));
 
-        line.getSong().withoutMutationTracking(() ->
+        arrange(line.getSong(), () ->
             line.getElement(markedIndex).putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO)));
 
         return line;

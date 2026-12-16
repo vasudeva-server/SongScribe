@@ -44,6 +44,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.endingOver;
@@ -225,7 +226,7 @@ class MovedMarkHeightTest extends UnitTest {
         var line = lineAfterTheFirst(FOUR_NOTES);
         var attachment = new AnnotationAttachment(
             Annotation.of("dolce", Annotation.Alignment.LEFT, Direction.UP));
-        line.getSong().withoutMutationTracking(() -> line.getElement(0).putAttachment(attachment));
+        arrange(line.getSong(), () -> line.getElement(0).putAttachment(attachment));
 
         return MovableMark.of(line, attachment);
     }

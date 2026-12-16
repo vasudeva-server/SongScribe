@@ -258,34 +258,21 @@ class EditRefusalTest extends UnitTest {
     }
 
     @Test
-    void testAnAcceptedEditRunsItsFollowUpBeforeTheSongDidChangeNotification() {
+    void testAnAcceptedEditRunsItsFollowUpsInTheOrderOfTheCallsBeforeTheSongDidChangeNotification() {
         var song = fastSong();
 
         EventRecorder.whileRecording(events -> {
             var outcome = song.edit(null, () -> {
                 // Out of range until the outer bracket ends: only the outermost bracket judges.
                 song.withModification(() -> setTempo(song, SLOWEST_BPM));
-                song.whenAccepted(() -> events.add(FOLLOW_UP));
+                song.whenAccepted(() -> events.add(FIRST_FOLLOW_UP));
                 setTempo(song, SLIGHTLY_FASTER_BPM);
+                song.whenAccepted(() -> events.add(SECOND_FOLLOW_UP));
             });
 
             assertThat(outcome).isEqualTo(EditOutcome.ACCEPTED);
-            assertThat(events).containsExactly(FOLLOW_UP, SONG_DID_CHANGE);
+            assertThat(events).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, SONG_DID_CHANGE);
         });
-    }
-
-    @Test
-    void testSeveralFollowUpsRunInTheOrderOfTheCalls() {
-        var song = fastSong();
-        var ran = new ArrayList<String>();
-
-        song.edit(null, () -> {
-            song.whenAccepted(() -> ran.add(FIRST_FOLLOW_UP));
-            setTempo(song, SLIGHTLY_FASTER_BPM);
-            song.whenAccepted(() -> ran.add(SECOND_FOLLOW_UP));
-        });
-
-        assertThat(ran).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP);
     }
 
     @Test

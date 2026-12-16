@@ -45,7 +45,7 @@ import static songscribe.dom.SongFactory.songOfLines;
  * {@link ProvisionalInsertion#abort} at once, and {@link ProvisionalInsertion#commit} once its
  * bracket is undone. That covers the accidental states the landing decided, and the lyric chain and
  * the glissando the landing broke. And before either end, a grace note answers whether it sounds
- * the pitch of a host, one already after it or one still to land there.
+ * the pitch of the note after it, one already there or one still to land there.
  */
 class ProvisionalInsertionTest extends UnitTest {
 
@@ -80,7 +80,7 @@ class ProvisionalInsertionTest extends UnitTest {
 
     /**
      * A grace note inserted provisionally into a one-line song in {@link Key#NO_ACCIDENTALS}, and
-     * whether it sounds the pitch of a host.
+     * whether it sounds the pitch of the note after it.
      *
      * @param description the case, as the test's display name
      * @param notation    the line's compact notation before the grace note lands
@@ -105,7 +105,7 @@ class ProvisionalInsertionTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("pairingCases")
-    void testAGraceNoteSoundsThePitchOfAHostAsTheChainWalkDecidesIt(PairingCase testCase) {
+    void testAGraceNoteSoundsThePitchOfTheNoteAfterItAsTheChainWalkDecidesIt(PairingCase testCase) {
         var line = compactSong(Key.NO_ACCIDENTALS, testCase.notation()).getLine(0);
         var grace = (NoteElement) compactElement(testCase.graceToken());
         var insertion = line.insertProvisionally(testCase.graceIndex(), grace);

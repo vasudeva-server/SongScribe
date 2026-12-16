@@ -47,6 +47,7 @@ import songscribe.dom.Tuplet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.endingOver;
@@ -240,7 +241,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
         var placed = place.apply(song.getLine(0));
 
         axis.setOffset.accept(placed, offsetSs);
-        song.withoutMutationTracking(() -> placed.addTo());
+        arrange(song, () -> placed.addTo());
 
         var read = roundTrip(song).getLine(0).spanRegistry().findSpans(kind);
 

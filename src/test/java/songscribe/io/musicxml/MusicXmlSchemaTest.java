@@ -77,6 +77,7 @@ import songscribe.dom.TupletNormalTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.compactTokens;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
@@ -256,7 +257,7 @@ class MusicXmlSchemaTest extends UnitTest {
 
         var song = songOfLines(lines);
 
-        song.withoutMutationTracking(() -> {
+        arrange(song, () -> {
             for (var i = 0; i < markedLines.size(); i++) {
                 markedLines.get(i).addMarkTo(song.getLine(i));
             }

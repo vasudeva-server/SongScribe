@@ -16,8 +16,22 @@
     <miscellaneous>
       <miscellaneous-field name="lyrics-source">LYRICIST</miscellaneous-field>
       <miscellaneous-field name="music-source">PERSON</miscellaneous-field>
+      <miscellaneous-field name="title-font">SourceSans3SongScribe-SemiBold</miscellaneous-field>
+      <miscellaneous-field name="title-font-size">32</miscellaneous-field>
+      <miscellaneous-field name="subtitle-font">SourceSans3SongScribe-Medium</miscellaneous-field>
+      <miscellaneous-field name="subtitle-font-size">24</miscellaneous-field>
+      <miscellaneous-field name="lyrics-font">SourceSans3SongScribe-Medium</miscellaneous-field>
+      <miscellaneous-field name="lyrics-font-size">18</miscellaneous-field>
+      <miscellaneous-field name="attribution-font">SourceSans3SongScribe-Medium</miscellaneous-field>
+      <miscellaneous-field name="attribution-font-size">16</miscellaneous-field>
       <miscellaneous-field name="sub-attribution-font">SourceSans3SongScribe-MediumItalic</miscellaneous-field>
       <miscellaneous-field name="sub-attribution-font-size">15</miscellaneous-field>
+      <miscellaneous-field name="annotation-font">SourceSans3SongScribe-Medium</miscellaneous-field>
+      <miscellaneous-field name="annotation-font-size">16</miscellaneous-field>
+      <miscellaneous-field name="bangla-font">TiroBangla</miscellaneous-field>
+      <miscellaneous-field name="bangla-font-size">18</miscellaneous-field>
+      <miscellaneous-field name="footnote-font">SourceSans3SongScribe-Medium</miscellaneous-field>
+      <miscellaneous-field name="footnote-font-size">14</miscellaneous-field>
     </miscellaneous>
   </identification>
   <defaults>

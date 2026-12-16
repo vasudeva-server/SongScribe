@@ -47,6 +47,17 @@ public final class SongMockStubs {
     }
 
     /**
+     * Makes {@code songMock} run a body that is run with mutation tracking suspended. An unstubbed
+     * mock would swallow the body.
+     *
+     * @param songMock a Mockito mock of {@link Song}
+     */
+    public static void runUntrackedBodies(Song songMock) {
+        doAnswer(answerVoid((Runnable body) -> body.run()))
+            .when(songMock).withoutMutationTracking(any(Runnable.class));
+    }
+
+    /**
      * Gives {@code songMock} the terminal that a line asks on every change of its elements. Its
      * policy rejects nothing, because an unstubbed mock does not repair itself.
      *

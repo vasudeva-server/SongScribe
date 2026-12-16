@@ -53,6 +53,7 @@ import songscribe.midi.MidiSequences.NoteSpeed;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.byLessThan;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.note;
@@ -360,7 +361,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
         if (ending != null) {
             var placed = endingOver(song.getLine(FIRST_LINE), ending);
 
-            song.withoutMutationTracking(() -> placed.addTo());
+            arrange(song, () -> placed.addTo());
         }
 
         return song;

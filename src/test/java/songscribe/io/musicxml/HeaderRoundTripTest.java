@@ -35,6 +35,7 @@ import songscribe.font.FontKey;
 import songscribe.font.InstalledFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
@@ -64,7 +65,7 @@ class HeaderRoundTripTest extends UnitTest {
     @Test
     void testTheFontsOfTheRolesWithNoTextSurviveASaveAndAReopen() throws Exception {
         var song = fullSong(EnumSet.of(FontKey.SUBTITLE, FontKey.BANGLA, FontKey.FOOTNOTE));
-        song.withoutMutationTracking(() -> {
+        arrange(song, () -> {
             song.setBanglaLyrics("");
             song.setFootnotes("");
             var metadata = song.getMetadata();
@@ -109,7 +110,7 @@ class HeaderRoundTripTest extends UnitTest {
     private static Song fullSong(Set<FontKey> rolesWithOwnFont) {
         var song = SongFactory.buildSong(line -> line.append(crotchet()));
 
-        song.withoutMutationTracking(() -> {
+        arrange(song, () -> {
             song.setMetadata(fullMetadata());
             song.setBanglaLyrics("bangla");
             song.setFootnotes("footnote");

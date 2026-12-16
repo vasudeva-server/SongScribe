@@ -30,13 +30,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Key;
-import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.NoteElement;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.note;
@@ -126,7 +126,7 @@ class MidiRepeatTest extends UnitTest {
             // line is in the song.
             var placed = endingOver(song.getLine(FIRST_LINE), ending);
 
-            song.withoutMutationTracking(() -> placed.addTo());
+            arrange(song, () -> placed.addTo());
         }
 
         var sequence = playbackOf(song, testCase.settings());

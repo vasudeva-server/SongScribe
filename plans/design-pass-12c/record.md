@@ -30,7 +30,7 @@ Tests:
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -69,7 +69,9 @@ to be. Deleted from the register when claimed.
   promise again for one rule each: `EndingSectionRuleTest.testUndoRestoresTheEndingAndRedoRemovesItAgain`,
   `SongStartRuleTest.testDeletingTheFirstNoteBeforeABarlineRemovesTheBarlineMovesItsKeyAndUndoRestoresBoth`
   and `HairpinTest.testAnEditThatBringsAStructuralBarInsideAHairpinRemovesItReportedAndUndoRestoresIt`.
-  Triage the undo half of each as a duplicate.
+  Triage the undo half of each as a duplicate. Step 5 discarded the undo half of each (the redo half
+  of the ending test went with it) and made the shared test in `ModificationSessionTest` pin undo and
+  redo.
 
 ## Findings raised
 
@@ -78,8 +80,8 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `Song.withoutMutationTracking` now promises that a `report` made inside its body is dropped in a song open for editing. `Song.report` promises a bracket is required (an `IllegalStateException` otherwise), that a suspension drops the change, and that a load keeps it. Check that a test pins each, or that no caller needs it.
-- **→ Step 5.** `ProvisionalInsertionTest` calls `soundsPitchOfNextNote` and `soundsPitchOfHostToInsert`. Their Javadocs now state only that a true answer means the note may not be the host (`SamePitchRule`).
+- **→ Step 7b.** `src/test/resources/fixtures/volta-alignments.musicxml` was regenerated, because `b9ec2b48` made the writer store every font of a song. Only font entries changed. `VoltaAlignmentFixtureTest` requires a look at the fixture in the application after each regeneration, so the checklist names it.
+- **→ Pass 12d.** `SamePitchRuleTest.testAnEditThatBringsTwoNotesOntoOnePitchKeepsTheSamePitchRuleAndUndoRestoresTheLine` pins the undo promise that `ModificationSessionTest` pins for every rule. Triage its undo half as a duplicate.
 
 ## Domain promises decided
 

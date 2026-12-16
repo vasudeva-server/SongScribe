@@ -44,6 +44,7 @@ import songscribe.io.musicxml.MusicXmlWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
@@ -160,7 +161,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
 
         // An ending is judged against the song's repeat sections, so it is added once every
         // line is in the song.
-        song.withoutMutationTracking(() -> {
+        arrange(song, () -> {
             for (var i = 0; i < cases.size(); i++) {
                 var line = song.getLine(i);
                 var voltaCase = cases.get(i);
@@ -171,7 +172,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
             }
         });
 
-        song.withoutMutationTracking(() -> song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), SONG_TITLE)));
+        arrange(song, () -> song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), SONG_TITLE)));
 
         var out = new StringWriter();
 
