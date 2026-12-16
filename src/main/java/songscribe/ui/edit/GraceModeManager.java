@@ -47,6 +47,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
+import songscribe.ui.component.score.AcceptedInsertion;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -80,7 +81,11 @@ public final class GraceModeManager {
     private State state = State.INACTIVE;
 
     /** Present whenever {@link #state} is not {@link State#INACTIVE}. */
-    private record ActiveGrace(ProvisionalInsertion insertion, NoteElement note, LineComponent component) {
+    private record ActiveGrace(ProvisionalInsertion insertion, LineComponent component) {
+
+        NoteElement note() {
+            return insertion.note();
+        }
 
         Line line() {
             return insertion.line();
@@ -422,17 +427,13 @@ public final class GraceModeManager {
 
         // A lone grace note is not undoable: it becomes part of an undo step only once it is
         // paired with a host note, whose bracket commits the provisional insertion.
-        var provisional = accepted.landProvisionally();
+        var provisional = AcceptedInsertion.landProvisionally(accepted);
 
         // No SongDidChangeNotification fires for a provisional insertion, so invalidate
         // the line's layout directly to lay out and render the new grace note.
         lineComponent.invalidateLayout();
 
-        if (!(provisional.element() instanceof NoteElement insertedGraceNote)) {
-            throw new IllegalStateException("grace insertion landed a non-note: " + provisional.element());
-        }
-
-        activeGrace = new ActiveGrace(provisional, insertedGraceNote, lineComponent);
+        activeGrace = new ActiveGrace(provisional, lineComponent);
 
         // Deselect all embellishment actions. This must precede the duration selection
         // below: that selection synchronously rebuilds the preview element, decorating it

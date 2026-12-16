@@ -188,16 +188,19 @@ final class PreviewElementInserter {
      * Nothing is inserted here; the caller lands the result.
      *
      * @return {@code null} when the insertion may not go ahead: the preview owns no click on
-     *     {@code lc}, the slot is refused, or {@link #accept} refused it for want of room
+     *     {@code lc} or is not a note, the slot is refused, or {@link #accept} refused it for want
+     *     of room
      */
-    static @Nullable AcceptedInsertion acceptForGraceMode(LineComponent lc) {
+    static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(LineComponent lc) {
         var click = resolveClick(lc);
 
-        if (click == null || !click.line().canInsertElementAt(click.insertionIndex())) {
+        if (click == null
+            || !(click.previewElement() instanceof NoteElement previewNote)
+            || !click.line().canInsertElementAt(click.insertionIndex())) {
             return null;
         }
 
-        return accept(lc, click.line(), click.insertionIndex(), click.previewElement());
+        return accept(lc, click.line(), click.insertionIndex(), previewNote);
     }
 
     /**
@@ -205,14 +208,14 @@ final class PreviewElementInserter {
      *
      * @return {@code null} when the edited line or another line the walk widens has no room
      */
-    private static @Nullable AcceptedInsertion accept(
-        LineComponent lc, Line line, int index, StaffElement element) {
+    private static <E extends StaffElement> @Nullable AcceptedInsertion<E> accept(
+        LineComponent lc, Line line, int index, E element) {
 
         if (!walkAndCalculateInsertion(lc, line, element, index)) {
             return null;
         }
 
-        return new AcceptedInsertion(line, index, element);
+        return new AcceptedInsertion<>(line, index, element);
     }
 
     /**

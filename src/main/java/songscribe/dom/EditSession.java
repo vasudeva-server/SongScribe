@@ -47,6 +47,8 @@ final class EditSession extends ModificationSession {
 
     private final Song song;
 
+    private final MutationReplayer replayer;
+
     // While on, mutations apply but nothing is recorded: applyChange runs the mutator without
     // requiring an open bracket, and report records nothing. Test setup and grace mode hold it
     // to populate lines without recording undo history.
@@ -86,6 +88,7 @@ final class EditSession extends ModificationSession {
 
     EditSession(Song song) {
         this.song = song;
+        this.replayer = new MutationReplayer(song);
     }
 
     @Override
@@ -128,11 +131,11 @@ final class EditSession extends ModificationSession {
     }
 
     void undo(DeliveredEdit edit) {
-        replay(() -> MutationReplayer.undoBatch(song, edit.mutations()));
+        replay(() -> replayer.undo(edit.mutations()));
     }
 
     void redo(DeliveredEdit edit) {
-        replay(() -> MutationReplayer.redoBatch(song, edit.mutations()));
+        replay(() -> replayer.redo(edit.mutations()));
     }
 
     private OpenEdit beginModification(@Nullable String label) {
@@ -179,7 +182,7 @@ final class EditSession extends ModificationSession {
     private void refuse(OpenEdit edit) {
         // A copy: the reversal is appended to the live batch.
         var recorded = List.copyOf(edit.batch);
-        replay(() -> MutationReplayer.undoBatch(song, recorded));
+        replay(() -> replayer.undo(recorded));
         edit.outcome = EditOutcome.REFUSED;
     }
 

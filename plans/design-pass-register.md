@@ -131,7 +131,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12c | Edit and load recording | `dom`: `ModificationSession`, `EditSession`, `LoadSession`, `NestingCounter`, `EditOutcome`, `EditAnswer`, `DeliveredEdit`, `MutationReplayer`, `ProvisionalInsertion` | ⏳ | The bracket of an edit, what it records, and its replay. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12c/`. |
+| 12c | Edit and load recording | `dom`: `ModificationSession`, `EditSession`, `LoadSession`, `NestingCounter`, `EditOutcome`, `EditAnswer`, `DeliveredEdit`, `MutationReplayer`, `ProvisionalInsertion` | 🔄 | The bracket of an edit, what it records, and its replay. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12c/`. |
 | 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | ⏳ | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12d/`. |
 | 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes rows `12c` and `12d`, so it is last, and it holds each item that spans two of them. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
@@ -408,7 +408,9 @@ the reason for it is still in hand.
   value as `@Nullable Object`, and its constructor checks each type at runtime through
   `FieldTypeValidator`. A reader of a tempo change must therefore cast to `Tempo`. The correct
   structure gives each metadata field a change with typed values, so a tempo change holds two
-  `Tempo`s.
+  `Tempo`s. `LayoutChange` and `LineLayoutChange` have the same form and take the same structure.
+  `MutationReplayer.cast` (`dom/MutationReplayer.java`), which throws on a null value that no
+  caller records, goes with it.
 - **→ Pass 23.** `TempoSectionTest` tests the wiring of a widget in a unit test: when the checkbox
   is enabled, and when the (none) row can be chosen. `guides/conventions/dialogs.md` puts tests on
   the controller, and wiring belongs in an e2e test.

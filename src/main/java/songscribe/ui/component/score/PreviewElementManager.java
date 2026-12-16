@@ -589,7 +589,7 @@ public final class PreviewElementManager {
     /**
      * @return {@code null} when the insertion may not go ahead
      */
-    public static @Nullable AcceptedInsertion acceptForGraceMode(LineComponent lc) {
+    public static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(LineComponent lc) {
         var accepted = PreviewElementInserter.acceptForGraceMode(lc);
 
         if (accepted != null) {

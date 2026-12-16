@@ -107,7 +107,8 @@ class ProvisionalInsertionTest extends UnitTest {
     @MethodSource("pairingCases")
     void testAGraceNoteSoundsThePitchOfAHostAsTheChainWalkDecidesIt(PairingCase testCase) {
         var line = compactSong(Key.NO_ACCIDENTALS, testCase.notation()).getLine(0);
-        var insertion = line.insertProvisionally(testCase.graceIndex(), compactElement(testCase.graceToken()));
+        var grace = (NoteElement) compactElement(testCase.graceToken());
+        var insertion = line.insertProvisionally(testCase.graceIndex(), grace);
 
         assertThat(testCase.query().test(insertion)).isEqualTo(testCase.expected());
     }
@@ -154,7 +155,7 @@ class ProvisionalInsertionTest extends UnitTest {
         var recorder = new BatchRecorder();
 
         try {
-            var insertion = line.insertProvisionally(INSERTION_INDEX, compactElement("g3n"));
+            var insertion = line.insertProvisionally(INSERTION_INDEX, (NoteElement) compactElement("g3n"));
 
             assertThat(melismaStop.chainedAccidental())
                 .as("the grace note's natural reaches the last note before the exit")

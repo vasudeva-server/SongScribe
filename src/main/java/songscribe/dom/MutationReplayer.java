@@ -49,7 +49,7 @@ import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 
 /**
- * Replays a recorded batch of {@link Mutation}s, undoing or redoing it.
+ * Replays a recorded batch of {@link Mutation}s on one song, undoing or redoing it.
  *
  * <p>It repairs nothing: the batch already holds every repair the edit made, as records of its
  * own. Valid only in replay mode and inside a modification bracket.
@@ -59,38 +59,37 @@ import songscribe.message.mutation.TieRemoval;
  */
 final class MutationReplayer {
 
-    private MutationReplayer() {
+    private final Song song;
+
+    MutationReplayer(Song song) {
+        this.song = song;
     }
 
     /**
-     * Restores {@code song} to the state it held immediately before the edit that recorded
+     * Restores the song to the state it held immediately before the edit that recorded
      * {@code mutations}.
      *
-     * @param song      the song the batch was recorded against
      * @param mutations the whole batch of one edit, whose effect is the song's most recent
      *                  unreplayed change
      */
-    static void undoBatch(Song song, List<Mutation> mutations) {
+    void undo(List<Mutation> mutations) {
         for (var i = mutations.size() - 1; i >= 0; i--) {
-            applyUndo(song, mutations.get(i));
+            applyUndo(mutations.get(i));
         }
     }
 
     /**
-     * Restores {@code song} to the state it held immediately after the edit that recorded
+     * Restores the song to the state it held immediately after the edit that recorded
      * {@code mutations}.
      *
-     * @param song      the song the batch was recorded against
      * @param mutations the whole batch of one edit, whose effect is the song's next
      *                  unreplayed change
      */
-    static void redoBatch(Song song, List<Mutation> mutations) {
-        for (var mutation : mutations) {
-            applyRedo(song, mutation);
-        }
+    void redo(List<Mutation> mutations) {
+        mutations.forEach(this::applyRedo);
     }
 
-    private static void applyUndo(Song song, Mutation mutation) {
+    private void applyUndo(Mutation mutation) {
         switch (mutation) {
             case ElementInsertion(var line, var index, var _) ->
                 line.removeRange(ElementRange.single(index));
@@ -112,14 +111,14 @@ final class MutationReplayer {
             case SpanRemoval(var line, var span) -> span.addTo();
             case TieAddition(var line, var anchor) -> line.removeTie(anchor);
             case TieRemoval(var line, var anchor) -> line.addTie(anchor);
-            case MetadataChange(var field, var oldValue, var _) -> applyMetadataField(song, field, oldValue);
-            case LayoutChange(var field, var oldValue, var _) -> applyLayoutField(song, field, oldValue);
-            case LyricsChange(var field, var oldText, var _) -> applyLyricsField(song, field, oldText);
+            case MetadataChange(var field, var oldValue, var _) -> applyMetadataField(field, oldValue);
+            case LayoutChange(var field, var oldValue, var _) -> applyLayoutField(field, oldValue);
+            case LyricsChange(var field, var oldText, var _) -> applyLyricsField(field, oldText);
             case FontChange(var oldFonts, var _) -> song.setFonts(oldFonts);
         }
     }
 
-    private static void applyRedo(Song song, Mutation mutation) {
+    private void applyRedo(Mutation mutation) {
         switch (mutation) {
             case ElementInsertion(var line, var index, var element) -> line.addElement(index, element);
             case ElementDeletion(var line, var range, var _) -> line.removeRange(range);
@@ -136,9 +135,9 @@ final class MutationReplayer {
             case SpanRemoval(var line, var span) -> span.removeFrom();
             case TieAddition(var line, var anchor) -> line.addTie(anchor);
             case TieRemoval(var line, var anchor) -> line.removeTie(anchor);
-            case MetadataChange(var field, var _, var newValue) -> applyMetadataField(song, field, newValue);
-            case LayoutChange(var field, var _, var newValue) -> applyLayoutField(song, field, newValue);
-            case LyricsChange(var field, var _, var newText) -> applyLyricsField(song, field, newText);
+            case MetadataChange(var field, var _, var newValue) -> applyMetadataField(field, newValue);
+            case LayoutChange(var field, var _, var newValue) -> applyLayoutField(field, newValue);
+            case LyricsChange(var field, var _, var newText) -> applyLyricsField(field, newText);
             case FontChange(var _, var newFonts) -> song.setFonts(newFonts);
         }
     }
@@ -160,7 +159,7 @@ final class MutationReplayer {
         action.run();
     }
 
-    private static void applyMetadataField(Song song, MetadataField field, @Nullable Object value) {
+    private void applyMetadataField(MetadataField field, @Nullable Object value) {
         switch (field) {
             case SONG_METADATA -> song.setMetadata(cast(value, SongMetadata.class));
             case TEMPO -> song.setTempo(cast(value, Tempo.class));
@@ -168,13 +167,13 @@ final class MutationReplayer {
         }
     }
 
-    private static void applyLayoutField(Song song, LayoutField field, @Nullable Object value) {
+    private void applyLayoutField(LayoutField field, @Nullable Object value) {
         switch (field) {
             case ROW_HEIGHT_ADJUSTMENT_SS -> song.setRowHeightAdjustmentSs(cast(value, Double.class));
         }
     }
 
-    private static void applyLyricsField(Song song, LyricsField field, String text) {
+    private void applyLyricsField(LyricsField field, String text) {
         switch (field) {
             case UNDER -> song.setUnderLyrics(text);
             case BANGLA -> song.setBanglaLyrics(text);
@@ -182,7 +181,6 @@ final class MutationReplayer {
         }
     }
 
-    /** Replayed field values are validated non-null at mutation construction. */
     private static <T> T cast(@Nullable Object value, Class<T> type) {
         if (value == null) {
             throw RuntimeError.exit("Replayed mutation value is null, expected " + type.getSimpleName());

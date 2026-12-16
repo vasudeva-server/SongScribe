@@ -23,6 +23,7 @@ package songscribe.ui.component.score;
 import java.util.List;
 
 import songscribe.dom.Line;
+import songscribe.dom.NoteElement;
 import songscribe.dom.ProvisionalInsertion;
 import songscribe.dom.StaffElement;
 import songscribe.ui.edit.EditModeManager;
@@ -35,13 +36,13 @@ import songscribe.ui.edit.EditModeManager;
  * proof the insertion may go ahead. It is valid until an element is next inserted into or removed
  * from the line; landing it after that inserts at an index the gate did not judge.
  */
-public final class AcceptedInsertion {
+public final class AcceptedInsertion<E extends StaffElement> {
 
     private final Line line;
     private final int index;
-    private final StaffElement element;
+    private final E element;
 
-    AcceptedInsertion(Line line, int index, StaffElement element) {
+    AcceptedInsertion(Line line, int index, E element) {
         this.line = line;
         this.index = index;
         this.element = element;
@@ -50,21 +51,21 @@ public final class AcceptedInsertion {
     /**
      * The caller must hold a modification bracket.
      */
-    public StaffElement land() {
+    public E land() {
         line.insertRun(index, List.of(element));
         return landed();
     }
 
     /**
-     * Lands the element with no undo record and no repairs, which the returned insertion owes.
+     * Lands the note with no undo record and no repairs, which the returned insertion owes.
      */
-    public ProvisionalInsertion landProvisionally() {
-        var provisional = line.insertProvisionally(index, element);
-        landed();
+    public static ProvisionalInsertion landProvisionally(AcceptedInsertion<NoteElement> accepted) {
+        var provisional = accepted.line.insertProvisionally(accepted.index, accepted.element);
+        accepted.landed();
         return provisional;
     }
 
-    private StaffElement landed() {
+    private E landed() {
         EditModeManager.previewElementDidChange(line, index);
         return element;
     }

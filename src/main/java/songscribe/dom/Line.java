@@ -638,16 +638,16 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * The element is on the line at once, but no undo step records it and nothing around it is
+     * The note is on the line at once, but no undo step records it and nothing around it is
      * repaired until the returned insertion is committed. The caller ends it in exactly one of
      * {@link ProvisionalInsertion#commit} and {@link ProvisionalInsertion#abort}.
      *
-     * @param index the position {@code element} will occupy, {@code 0..}{@link #elementCount()}
-     * @param element an element that interrupts lyric chains
+     * @param index the position {@code note} will occupy, {@code 0..}{@link #elementCount()}
+     * @param note a note that interrupts lyric chains
      *     ({@link ElementType#interruptsLyricChain()})
      */
-    public ProvisionalInsertion insertProvisionally(int index, StaffElement element) {
-        return new ProvisionalInsertion(this, index, element);
+    public ProvisionalInsertion insertProvisionally(int index, NoteElement note) {
+        return new ProvisionalInsertion(this, index, note);
     }
 
     /**

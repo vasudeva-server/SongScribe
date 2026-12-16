@@ -16,6 +16,8 @@ None.
 
 ## Confirmations
 
+**Decision:** confirmed as written.
+
 ### 5. `MutationReplayer` is an instance of its session
 
 `MutationReplayer` has static methods over a `Song` and a batch (`dom/MutationReplayer.java:72`, `:86`). `EditSession` passes its own song in all three calls. The contract says "the song the batch was recorded against", and nothing keeps it.
@@ -36,5 +38,7 @@ That the insertion ends in exactly one of `commit` and `abort` stays a precondit
 
 ### What stays, and the defects
 
-- **A guard that stays.** `EditSession.edit` inside an open bracket (`dom/EditSession.java:257`), and `requireOpenEdit` (`:235`). Whether a bracket is open depends on the action that runs, so no type at the call site can state it. Without the check, the caller gets no answer about a refusal, or the change has no undo step.
-- **`@Nullable`s that stay.** The label of `Song.edit` is null when the caller gives none. `EditSession.openEdit` is null exactly while no bracket is open, and it is the one storage of that fact.
+- **Guards that stay.** `EditSession.edit` inside an open bracket (`dom/EditSession.java:257`), and `requireOpenEdit` (`:235`). Whether a bracket is open depends on the action that runs, so no type at the call site can state it. Without the check, the caller gets no answer about a refusal, or the change has no undo step.
+- **`@Nullable`s that stay.** The label of `Song.edit` and `editForResult`, and so `OpenEdit.label`, is null when the caller gives none. The undo step then takes the name of the action that runs, or of its main change (`undo/UndoHistory.java:166`). `EditSession.openEdit` is null exactly while no bracket is open, and it is the one storage of that fact.
+- **A guard and its `@Nullable`s that stay for row 13.** `MutationReplayer.cast` (`dom/MutationReplayer.java:186`) and the nullable value parameters that reach it. No caller records a null value, but `MetadataChange`, `LayoutChange` and `LineLayoutChange` hold `@Nullable Object`, and `FieldTypeValidator` accepts null. Only a change of those records retires the check, and the register gives all three to row 13.
+- **A defect.** The Javadoc of `MutationReplayer.cast` says that the records reject null. That is false, so it is deleted.
