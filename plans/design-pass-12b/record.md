@@ -46,7 +46,7 @@ Tests:
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Adversarial review | 🔄 | n/a | — | complete only when the user says it passed. The domain promises are accepted, and the user's review is not done. Step 7b added code that steps 2 to 6 did not see, and the review reads it too: `CreditForm`, `MusicSource`, `MonthStyle`, the two `withFileDate` methods that replace `ofFile` of item 13, `HeaderMapper.musicSource` and `MusicSourceReadTest`. |
+| 8 Adversarial review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | Carry to the register, tagged `→ Pass 12e`: the decision of item 14 (item 16 puts `fromLyricWords` on `SongTitle`), and the decision of item 10 (item 17 decides what `SongBuild.build` answers). |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
