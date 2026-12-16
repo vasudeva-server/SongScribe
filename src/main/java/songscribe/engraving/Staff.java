@@ -29,9 +29,17 @@ public final class Staff {
     public static final double STAFF_HEIGHT_SS = 4.0;
     public static final double STAFF_HALF_SS = STAFF_HEIGHT_SS / 2.0;
     public static final double HALF_SPACE_SS = 0.5;
+
+    /** How far from its center a staff position reaches: {@link StaffPosition#atSs} snaps to the nearest. */
+    private static final double POSITION_REACH_SS = HALF_SPACE_SS / 2;
+
+    /** Reaches the outer edge of {@link StaffPosition#MIN}, not its center. */
     public static final double MIN_ABOVE_STAFF_SS =
-        Math.abs(StaffPosition.MIN.value()) * HALF_SPACE_SS - STAFF_HALF_SS;
-    public static final double MIN_BELOW_STAFF_SS = StaffPosition.MAX.value() * HALF_SPACE_SS - STAFF_HALF_SS;
+        POSITION_REACH_SS - StaffPosition.MIN.toSs() - STAFF_HALF_SS;
+
+    /** Reaches the outer edge of {@link StaffPosition#MAX}, not its center. */
+    public static final double MIN_BELOW_STAFF_SS =
+        StaffPosition.MAX.toSs() + POSITION_REACH_SS - STAFF_HALF_SS;
 
     private Staff() {}
 

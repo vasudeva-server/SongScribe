@@ -206,6 +206,9 @@ enum SongFixture {
         Place.FIRST_NOTE, onFirstLine(0),
         Place.MARKED_NOTE, onFirstLine(1))),
 
+    /** Three lines with no element, so nothing but the minimum distance keeps the staves apart. */
+    THREE_EMPTY_LINES("three-empty-lines", Map.of()),
+
     /** Three notes and no more, for a test that needs only notes. */
     THREE_NOTES("three-notes", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),

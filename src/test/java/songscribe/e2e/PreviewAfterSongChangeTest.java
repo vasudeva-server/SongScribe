@@ -48,13 +48,6 @@ class PreviewAfterSongChangeTest extends E2ETest {
     /** How far right of the usual insertion point a click lands, so that the new note is not under it. */
     private static final int CLEAR_OF_NEW_NOTE_X_VIEW_PX = 60;
 
-    /**
-     * How far below the highest staff position a click on the third line lands. That position is the
-     * top pixel of a line with no high note, and the height of the line above, which rounds up, can
-     * cover it. The click still enters a note at the highest position.
-     */
-    private static final int CLEAR_OF_LINE_ABOVE_Y_VIEW_PX = 1;
-
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
     private final UndoDriver undo = new UndoDriver(score);
 
@@ -128,10 +121,7 @@ class PreviewAfterSongChangeTest extends E2ETest {
         var thirdLineCount = score.elementCount(THIRD_LINE);
 
         // The room that this note needs also holds the next one, so the second staff stays in place.
-        score.selectDuration(Actions.QUARTER_NOTE_ACTION);
-        var pointOnThirdLine = score.insertionPoint(THIRD_LINE, StaffPosition.MIN);
-        pointOnThirdLine.translate(0, CLEAR_OF_LINE_ABOVE_Y_VIEW_PX);
-        app.clickAt(pointOnThirdLine);
+        score.buildNotes(THIRD_LINE, Actions.QUARTER_NOTE_ACTION, StaffPosition.MIN);
         assertOneElementEntered(THIRD_LINE, thirdLineCount);
         score.buildNotes(SECOND_LINE, Actions.QUARTER_NOTE_ACTION, StaffPosition.MIN);
 

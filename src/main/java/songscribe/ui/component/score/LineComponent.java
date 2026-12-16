@@ -375,6 +375,15 @@ public class LineComponent extends ScoreComponent
             toViewPx(heightSs).sizePx());
     }
 
+    /**
+     * No minimum height, so that the line shrinks with its panel, which {@link StaffLinesLayout} can
+     * make one pixel lower than the preferred height.
+     */
+    @Override
+    public Dimension getMinimumSize() {
+        return new Dimension(getPreferredSize().width, 0);
+    }
+
     private double calculateMiddleLineYSs() {
         if (needsLayout()) {
             performLayout();

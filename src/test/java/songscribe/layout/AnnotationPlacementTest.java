@@ -93,7 +93,7 @@ class AnnotationPlacementTest extends UnitTest {
     }
 
     @Test
-    void testTheLinesSpacingHoldsNoRoomForTheSquiggle() {
+    void testTheLinesMeasuredContentHoldsNoRoomForTheSquiggle() {
         var note = syllable("na", SyllableEnd.WORD_END);
         var annotation = putBelowStaff(note, Annotation.Alignment.LEFT);
 

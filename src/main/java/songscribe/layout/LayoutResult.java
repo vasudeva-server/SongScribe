@@ -253,8 +253,9 @@ public final class LayoutResult {
     /**
      * The floored counterpart of {@link #aboveMidlineSs}, which drives component bounds and the
      * staff's placement within them. A consumer of a line's geometry uses the painted pair and a
-     * consumer of its spacing uses the measured pair; mixing them puts the staff at a different
-     * offset than the layout manager reserved for it, which draws the line clear of its own bounds.
+     * consumer of the gap between two lines' content uses the measured pair; mixing them puts the
+     * staff at a different offset than the layout manager reserved for it, which draws the line
+     * clear of its own bounds.
      */
     public double paintAboveMidlineSs() {
         return Math.max(aboveMidlineSs(), LineSpacing.MIN_ABOVE_MIDLINE_SS);
@@ -262,8 +263,8 @@ public final class LayoutResult {
 
     /**
      * The floored counterpart of {@link #belowMidlineSs}; see {@link #paintAboveMidlineSs}. It
-     * also holds the {@link AnnotationSquiggle} under the lowest annotation, which the spacing
-     * leaves out, so a lint finding never moves the score and the squiggle is not clipped.
+     * also holds the {@link AnnotationSquiggle} under the lowest annotation, with or without a lint
+     * finding, so a finding never moves the score and the squiggle is not clipped.
      */
     public double paintBelowMidlineSs() {
         return Math.max(Math.max(belowMidlineSs(), lowestSquiggleYSs), LineSpacing.MIN_BELOW_MIDLINE_SS);

@@ -529,7 +529,7 @@ Three things differ from the section:
 - When `restorePreviewElement` finds no place for the ghost, it now clears the preview completely. Without this, the status bar would still show the pitch of a ghost that is gone.
 - `ScoreDriver` also has the new method `insertionPointAfter`, which gives the click point 4 view pixels right of an element, because the conversion to a screen point is private to that driver.
 
-A defect that this fix found is finding 61.
+Fix 61 corrects a defect that this fix found.
 
 ## ✅ Fix 54: Let one gesture enter one note
 
@@ -922,55 +922,18 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
 
 **Result:** `LyricEditor.getActiveLine` returned the line of the open editor, and nothing called it. It is deleted. It had no Javadoc, and no other member was used only by it (the `line` field is still read elsewhere in the class). The file reports no inspection warnings.
 
-## ❓ Finding 61: A line's click area covers the top of the next line
+## ✅ Fix 61: Keep the click areas of two lines apart
 
-**Not approved. This section is not a fix instruction: the user must answer the two questions at its end first.** The figures are calculated from the code. No run has shown the fault. All paths are under `src/main/java/songscribe/`, and 1 staff space is 8 pixels at 100% zoom.
+In a song whose lines hold little, the area that takes the mouse events of a line covered the edge of the next line. The upper line took those events, so the pointer could not reach the highest positions of the lower line.
 
-**Where.** `StaffLinesLayout.computeGeometry` and `layoutContainer`, which place the lines of the score, and `LayoutResult` (259-270), which gives the size of each line.
+- In `StaffLinesLayout.computeGeometry`, the distance between two staves is the larger of two values for the worst pair: the content of both lines plus the gap, or the bounds of both lines.
+- `StaffLinesLayout.layoutContainer` ends a line where the next one starts, because the two roundings can differ by one pixel. `LineComponent.getMinimumSize` permits the smaller height.
+- `Staff.MIN_ABOVE_STAFF_SS` and `Staff.MIN_BELOW_STAFF_SS` reach the outer edge of the highest and the lowest position, not the center, so each position has the same click height.
+- `StaffPanel` does not override `isOptimizedDrawingEnabled`, because no two lines overlap.
 
-**What the code does now.** Two rules decide where a line goes, and they use different sizes:
+**Tests:** `PitchReachTest` points at each position of each line of `SongFixture.THREE_EMPTY_LINES`. `PreviewAfterSongChangeTest.testANoteThatRaisesTheTopOfALowerLineLeavesThePreviewOnIt` clicks at the center of the highest position.
 
-- **The area of a line** is the part of the window that takes its mouse events. It always reserves at least 5 staff spaces above the middle staff line and 6 below it, so that the user can point at each permitted pitch.
-- **The distance between two staves** follows only what the lines hold: the content below the upper staff, plus 3 staff spaces, plus the content above the lower staff (`StaffLinesLayout`:133-140). The largest result in the song applies to every pair of lines. It ignores the reserve for the pitches.
-
-**What is wrong.** When every pair of lines in a song holds little, the staves are closer than the two reserves need, and the areas overlap. A song of empty lines is the plain case. Swing gives the event to the upper line, because it was added first (`StaffPanel`:70-76).
-
-- In edit mode, when the user points at the highest pitch of any line but the first, a low ghost note shows on the line above, and a click enters that low note there.
-- A paste that waits for a click also goes to the line above (`InsertionPointMode`:317-360).
-- By calculation, no lyric or other mark lies in the overlap.
-
-| Lyrics font size | Overlap at 100% zoom | Overlap at 200% zoom |
-| --- | --- | --- |
-| 18 (default) | 3 to 4 pixels | 7 to 8 pixels |
-| 12 | 9 to 10 pixels | 19 to 20 pixels |
-
-A second cause gives an overlap of up to 5 pixels: the area also reserves room for the squiggle that marks a lint finding on an annotation, with or without a finding (`LayoutResult`:88-91, 264-269), and the distance does not.
-
-The Javadocs permit an overlap for drawing only (`StaffLinesLayout`:40-45, `StaffPanel`:53-56, `LineSpacing`:52-55). None mentions the mouse.
-
-**What to do instead.** One sound correction was found, in two parts:
-
-1. `StaffLinesLayout.computeGeometry` keeps the staves at least 11 staff spaces apart, which is the sum of the two reserves.
-2. The area that takes mouse events ends where the next line starts. `StaffLinesLayout.layoutContainer` sets that limit, and an override of `contains` in `LineComponent` applies it. This also covers the squiggle and one pixel of rounding.
-
-**A related gap.** The area of a line ends at the middle of its highest and its lowest pitch (`StaffPosition.atSs`:107). Those two pitches have half the click height of the others, on every line of every song. The correction above does not change that.
-
-**Tests.**
-
-- No test covers the overlap, and no unit test names `StaffLinesLayout`. The correction needs an e2e test that enters the highest pitch on the second line of a song of empty lines.
-- `PreviewAfterSongChangeTest.testANoteThatRaisesTheTopOfALowerLineLeavesThePreviewOnIt` clicks one pixel lower to avoid the line above. Part 2 makes that unnecessary.
-- `BelowStaffAnnotationTest.testABelowStaffAnnotationMovesTheNextLineDown` can fail if its song starts with a distance below 11 staff spaces. That was not checked.
-
-**Question 1: what must happen with the overlap?**
-
-- **Make the correction.** Each pitch can be clicked on each line. Con: the look of a song with little content changes. The distance between its lines grows by about 4 pixels at 100% zoom with the default lyrics font, and by about 10 pixels with size 12. The page grows only when its content no longer fits (`ScoreView`:881-888). Con: it reverses the documented rule that the reserves never change the spacing, so those Javadocs change.
-- **Change the clicks only.** The distance stays, and the overlap is divided between the two lines. Con: at 100% zoom, the lowest pitch of the upper line and the highest pitch of the lower line each keep a click height of less than 1 pixel.
-- **Record it in `plans/design-pass-register.md`.** Con: the fault stays until a later pass corrects it.
-
-**Question 2: must the area include the full height of the two outermost pitches?**
-
-- **Yes.** Each pitch has the same click height. Con: with the correction of question 1, the distance between the lines of a song with little content grows a little more.
-- **No.** Con: the highest and the lowest pitch stay harder to click than the others.
+**Result:** Every position of a line can be pointed at, with the same click height. The lines of a song with little content are a few pixels farther apart. `PitchReachTest` failed on all three lines before the correction and passes after it.
 
 ## ✅ Fix 62: Test that a switch to another application hides a row's tooltip
 
@@ -990,7 +953,7 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
 
 - `ReturnClickTest` checks that the click that brings the application back enters no note, and that the next click at the same point enters one. It uses `AppDriver.returnFromOtherApplicationWithClickAt`, which fails with a message when a Finder window covers the point.
 
-## ✅ Final check
+## ⏳ Final check
 
 **Agent:** opus, medium
 
@@ -1101,7 +1064,7 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
    Quit the application with "Don't Save". Then delete `$check_dir`. When no event arrives, check first that the bundle's `Info.plist` holds `CFBundleDocumentTypes`.
 9. No other manual check is open: step 8 covers the checks in `MainFrame.md`.
 
-**Result:** Steps 1 to 4 are complete. Step 5 is complete, except for the methods of fix 55 that it marks as still open: each other method that it names passed. Steps 6 to 8, fix 62 and finding 61 are open.
+**Result:** Steps 1 to 6 are complete. Steps 7 and 8 are open.
 
 - The import cleanup ran on each changed Java file and changed none of them.
 - `./scripts/test.sh` built the production code and all the tests, the e2e tests included, with no error. It ran the six unit test classes of step 4: 121 tests passed and none failed, so nothing needed a correction.
@@ -1109,4 +1072,4 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
 - The field `line` of `LyricEditor` is still necessary after fix 60. The editor reads it to check that a lyric fits, to commit the lyric, to state its position and to write its log.
 - Step 5 now gives the exact name of each method that it named only by its fix. Each test that the section names is in the code.
 - Step 5 ran in four runs. Three methods failed first, each through a fault in the test code, and passed after the correction: the click on Key Change (fix 24), the kind of extender (fix 33), and a click point that was one pixel wrong (fix 53). `AttachmentNotHeldReportTest.testANoteThatBecomesABarlineLosesItsMarksAndOneUndoRestoresThem` also passed, because it uses the new barline helper of fix 24.
-- The change of `AppDriver.clickToolbarButton` in fix 24 came after the pass of the `GraceEntryTest` and `CommandsAfterPlaybackTest` methods of step 5, of two `LaterClicksOfAGestureTest` methods and of the melisma method of `LyricEditorAcrossLineBreakTest`. Run these again in step 6.
+- The change of `AppDriver.clickToolbarButton` in fix 24 came after the pass of the `GraceEntryTest` and `CommandsAfterPlaybackTest` methods of step 5, of two `LaterClicksOfAGestureTest` methods and of the melisma method of `LyricEditorAcrossLineBreakTest`. They passed again in step 6.

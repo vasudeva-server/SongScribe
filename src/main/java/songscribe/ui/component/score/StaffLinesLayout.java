@@ -39,10 +39,9 @@ import songscribe.layout.LineSpacing;
  * line's staff translates the whole block without widening the spacing.
  * <p>
  * Component <em>bounds</em> are the line's paint extents
- * ({@link LayoutResult#paintAboveMidlineSs} / {@link LayoutResult#paintBelowMidlineSs}), which
- * can exceed its spacing. Two
- * neighbours can therefore have overlapping bounds though their content does not overlap, which is why
- * {@link StaffPanel#isOptimizedDrawingEnabled} reports {@code false}.
+ * ({@link LayoutResult#paintAboveMidlineSs} / {@link LayoutResult#paintBelowMidlineSs}). The
+ * bounds of two lines never overlap, because a line takes the mouse events of its bounds, and a
+ * staff position that another line covers cannot be pointed at.
  */
 public class StaffLinesLayout implements LayoutManager2 {
 
@@ -52,23 +51,14 @@ public class StaffLinesLayout implements LayoutManager2 {
         this.staffPanel = staffPanel;
     }
 
-    /**
-     * {@code aboveMidlineSs} / {@code belowMidlineSs} are the measured content and the only
-     * inputs to {@code spacingSs}; {@code paintAboveMidlineSs} / {@code paintBelowMidlineSs} are
-     * the extents of {@link LayoutResult#paintAboveMidlineSs} / {@link LayoutResult#paintBelowMidlineSs},
-     * used only for component bounds, so Swing clips nothing the line draws. They never reach
-     * {@code spacingSs}.
-     */
     private record Geometry(
-        double[] aboveMidlineSs,
-        double[] belowMidlineSs,
         double[] paintAboveMidlineSs,
         double[] paintBelowMidlineSs,
         double spacingSs
     ) {
 
         int count() {
-            return aboveMidlineSs.length;
+            return paintAboveMidlineSs.length;
         }
 
         double midlineYSs(int index) {
@@ -135,12 +125,12 @@ public class StaffLinesLayout implements LayoutManager2 {
         var interLineGapSs = LineSpacing.interLineGapSs(LineSpacing.DEFAULT_INTER_LINE_GAP_SS);
 
         for (var i = 0; i < count - 1; i++) {
-            var pairSs = belowMidlineSs[i] + interLineGapSs + aboveMidlineSs[i + 1];
-            spacingSs = Math.max(spacingSs, pairSs);
+            var contentPairSs = belowMidlineSs[i] + interLineGapSs + aboveMidlineSs[i + 1];
+            var boundsPairSs = paintBelowMidlineSs[i] + paintAboveMidlineSs[i + 1];
+            spacingSs = Math.max(spacingSs, Math.max(contentPairSs, boundsPairSs));
         }
 
-        return new Geometry(
-            aboveMidlineSs, belowMidlineSs, paintAboveMidlineSs, paintBelowMidlineSs, spacingSs);
+        return new Geometry(paintAboveMidlineSs, paintBelowMidlineSs, spacingSs);
     }
 
     private @Nullable LayoutResult layoutResultOf(Component child) {
@@ -169,6 +159,13 @@ public class StaffLinesLayout implements LayoutManager2 {
                 // sizes round up so no content is clipped at the component edge.
                 var y = viewScale.toViewPx(geometry.topYSs(i)).positionPx();
                 var height = viewScale.toViewPx(geometry.heightSs(i)).sizePx();
+
+                // The two roundings can put the bottom of a line one pixel into the next line.
+                if (i < geometry.count() - 1) {
+                    var nextY = viewScale.toViewPx(geometry.topYSs(i + 1)).positionPx();
+                    height = Math.min(height, nextY - y);
+                }
+
                 parent.getComponent(i).setBounds(insets.left, insets.top + y, width, height);
             }
         }
