@@ -19,7 +19,10 @@
  */
 package songscribe.dom;
 
+import java.time.Month;
 import java.time.Year;
+import java.time.YearMonth;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -32,7 +35,37 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AttributionTest extends UnitTest {
 
+    private static final int WORDS_YEAR = 1975;
+    private static final int MUSIC_YEAR = 1976;
+    private static final int DAY_OF_MONTH = 4;
+
+    private static final Person ALICE = new Person("Alice");
+    private static final Person BOB = new Person("Bob");
+    private static final PartialDate WORDS_DATE = new PartialDate.YearOnly(Year.of(WORDS_YEAR));
+    private static final PartialDate MUSIC_DATE = new PartialDate.YearOnly(Year.of(MUSIC_YEAR));
+
     private record RawTextCase(String description, String raw) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private record CreditCase(
+        String description,
+        Attribution attribution,
+        boolean hasTranslation,
+        List<String> expected
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    private record DetailCase(String description, Attribution attribution, List<String> expected) {
 
         @Override
         public String toString() {
@@ -67,5 +100,124 @@ class AttributionTest extends UnitTest {
             "", new MusicCredit(person, date, false), new WordsCredit(person, LyricsSource.LYRICIST, date), false);
 
         assertThat(attribution.words().date()).isEqualTo(PartialDate.EmptyDate.INSTANCE);
+    }
+
+    private static Attribution credited(
+        Person lyricist,
+        LyricsSource source,
+        Person composer,
+        boolean arrangement,
+        boolean unofficialTranslation
+    ) {
+        return new Attribution(
+            "",
+            new MusicCredit(composer, PartialDate.EmptyDate.INSTANCE, arrangement),
+            new WordsCredit(lyricist, source, PartialDate.EmptyDate.INSTANCE),
+            unofficialTranslation);
+    }
+
+    private static Attribution credited(Person lyricist, LyricsSource source, Person composer) {
+        return credited(lyricist, source, composer, false, false);
+    }
+
+    private static Attribution dated(PartialDate wordsDate, PartialDate musicDate, String place) {
+        return new Attribution(
+            place,
+            new MusicCredit(ALICE, musicDate, false),
+            new WordsCredit(ALICE, LyricsSource.LYRICIST, wordsDate),
+            false);
+    }
+
+    private static Attribution undated(String place) {
+        return dated(PartialDate.EmptyDate.INSTANCE, PartialDate.EmptyDate.INSTANCE, place);
+    }
+
+    static Stream<CreditCase> creditCases() {
+        var sri = Person.SRI_CHINMOY;
+        var twoLines = new Person("Alice\nCarol");
+
+        return Stream.of(
+            new CreditCase("one person for words and music shares a credit",
+                credited(ALICE, LyricsSource.LYRICIST, ALICE), false,
+                List.of("Words and Music by", "Alice")),
+            new CreditCase("two people each have a credit, words first",
+                credited(ALICE, LyricsSource.LYRICIST, BOB), false, List.of("Words by Alice", "Music by Bob")),
+            new CreditCase("a source of text",
+                credited(ALICE, LyricsSource.TEXT, BOB), false, List.of("Words from Alice", "Music by Bob")),
+            new CreditCase("another source",
+                credited(ALICE, LyricsSource.OTHER, BOB), false, List.of("Words: Alice", "Music by Bob")),
+            new CreditCase("one person under a source of text does not share a credit",
+                credited(ALICE, LyricsSource.TEXT, ALICE), false,
+                List.of("Words from Alice", "Music by Alice")),
+            new CreditCase("words by Sri Chinmoy are by, whatever the source",
+                credited(sri, LyricsSource.TEXT, BOB), false, List.of("Words by Sri Chinmoy", "Music by Bob")),
+            new CreditCase("words and music by Sri Chinmoy under any source share a credit",
+                credited(sri, LyricsSource.OTHER, sri), false,
+                List.of("Words and Music by", "Sri Chinmoy")),
+            new CreditCase("an arrangement credits Sri Chinmoy",
+                credited(BOB, LyricsSource.LYRICIST, BOB, true, false), false,
+                List.of("Words and Music by", "Bob", "Arrangement by Sri Chinmoy")),
+            new CreditCase("three roles of one person",
+                credited(sri, LyricsSource.LYRICIST, sri, true, false), false,
+                List.of("Words, Music and Arrangement by", "Sri Chinmoy")),
+            new CreditCase("four roles of one person",
+                credited(sri, LyricsSource.LYRICIST, sri, true, false), true,
+                List.of("Words, Music, Arrangement and Translation by", "Sri Chinmoy")),
+            new CreditCase("a translation credits Sri Chinmoy",
+                credited(ALICE, LyricsSource.LYRICIST, BOB), true,
+                List.of("Words by Alice", "Music by Bob", "Translation by Sri Chinmoy")),
+            new CreditCase("an unofficial translation is not credited",
+                credited(ALICE, LyricsSource.LYRICIST, BOB, false, true), true,
+                List.of("Words by Alice", "Music by Bob")),
+            new CreditCase("a song with no translation credits none",
+                credited(ALICE, LyricsSource.LYRICIST, BOB, false, false), false,
+                List.of("Words by Alice", "Music by Bob")),
+            new CreditCase("the roles of Sri Chinmoy after the words share a credit",
+                credited(BOB, LyricsSource.LYRICIST, sri, true, false), true,
+                List.of("Words by Bob", "Music, Arrangement and Translation by Sri Chinmoy")),
+            new CreditCase("each line of a name is a line of the credit",
+                credited(twoLines, LyricsSource.LYRICIST, BOB), false,
+                List.of("Words by Alice", "Carol", "Music by Bob")),
+            new CreditCase("each line of a shared name is below the heading",
+                credited(twoLines, LyricsSource.LYRICIST, twoLines), false,
+                List.of("Words and Music by", "Alice", "Carol"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("creditCases")
+    void testTheCreditsNameEachRoleOnce(CreditCase testCase) {
+        var lines = testCase.attribution().lines(testCase.hasTranslation());
+
+        assertThat(lines.credits()).isEqualTo(testCase.expected());
+    }
+
+    static Stream<DetailCase> detailCases() {
+        var fullDate = new PartialDate.YearMonthDay(YearMonth.of(WORDS_YEAR, Month.MAY).atDay(DAY_OF_MONTH));
+        var noDate = PartialDate.EmptyDate.INSTANCE;
+
+        return Stream.of(
+            new DetailCase("no date and no place", undated(""), List.of()),
+            new DetailCase("a place of only whitespace", undated(" \n "), List.of()),
+            new DetailCase("a words date alone is labeled", dated(WORDS_DATE, noDate, ""), List.of("1975 (words)")),
+            new DetailCase("a music date alone has no label", dated(noDate, MUSIC_DATE, ""), List.of("1976")),
+            new DetailCase("two dates are labeled",
+                dated(WORDS_DATE, MUSIC_DATE, ""), List.of("1975 (words) / 1976 (music)")),
+            new DetailCase("equal dates are one date of the music",
+                dated(MUSIC_DATE, MUSIC_DATE, ""), List.of("1976")),
+            new DetailCase("a date with a month and a day",
+                dated(fullDate, noDate, ""), List.of("May 4, 1975 (words)")),
+            new DetailCase("a place alone", undated("New York"), List.of("New York")),
+            new DetailCase("the date line is above the place",
+                dated(noDate, MUSIC_DATE, "New York"), List.of("1976", "New York")),
+            new DetailCase("each line of a place is a line, with no blank line",
+                undated("New York\n\n  \nParis"), List.of("New York", "Paris"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("detailCases")
+    void testTheDetailsAreTheDatesThenThePlace(DetailCase testCase) {
+        assertThat(testCase.attribution().lines(false).details()).isEqualTo(testCase.expected());
     }
 }

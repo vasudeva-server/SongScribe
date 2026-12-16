@@ -39,7 +39,7 @@ Tests:
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | `.idea/inspectionProfiles/Project_Default.xml` is changed and is not the pass's work: keep it out of every commit. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -93,10 +93,6 @@ register at step 9, before this file is deleted.
 - **→ Step 7b.** The user checks the year range of the song settings dialog: the warning and the
   cleared date after a change of composer or lyricist, with Tab, Enter and a click on OK, and the
   list of days.
-- **→ Step 5.** No test reaches the text of `Attribution.lines` (which roles share a credit, when a
-  name stands on its own line, the source of the words alone, the list of three and four roles, the
-  translation credit, one date, two dates, the place) or `PartialDate.Stated.displayText`. Item 15a of
-  `findings-3.md` and the answers to questions A and B give the cases.
 - **→ Step 7b.** The user approves the values of these new strings: `attribution.credit.*`,
   `attribution.roles.*`, `date.month.*`, `song.title.numbered` and `translation.header.*`. The user
   also looks at the attribution of a song with the source "Text" whose words and music are by one

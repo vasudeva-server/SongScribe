@@ -20,9 +20,14 @@
 
 package songscribe.dom;
 
+import java.time.LocalDate;
+import java.time.Month;
 import java.time.Year;
+import java.time.YearMonth;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
@@ -35,6 +40,33 @@ class PartialDateTest extends UnitTest {
     @ValueSource(strings = {"1983", "  1983", "1983 ", "\t1983\n"})
     void testParseYearIgnoresTheWhitespaceAroundAYear(String text) {
         assertThat(PartialDate.parseYear(text)).isEqualTo(Year.parse("1983"));
+    }
+
+    private static final int YEAR = 1975;
+    private static final int DAY_OF_MONTH = 4;
+
+    private record DisplayCase(String description, PartialDate.Stated date, String expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<DisplayCase> displayCases() {
+        var day = LocalDate.of(YEAR, Month.MAY, DAY_OF_MONTH);
+
+        return Stream.of(
+            new DisplayCase("a year", new PartialDate.YearOnly(Year.of(YEAR)), "1975"),
+            new DisplayCase("a month", new PartialDate.MonthOfYear(YearMonth.from(day)), "May, 1975"),
+            new DisplayCase("a day", new PartialDate.YearMonthDay(day), "May 4, 1975")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("displayCases")
+    void testDisplayTextIsAsTheScoreShowsIt(DisplayCase testCase) {
+        assertThat(testCase.date().displayText()).isEqualTo(testCase.expected());
     }
 
     @ParameterizedTest(name = "\"{0}\"")
