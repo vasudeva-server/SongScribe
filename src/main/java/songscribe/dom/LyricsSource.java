@@ -28,20 +28,20 @@ import songscribe.Strings;
  * saved file that holds the old name unreadable.
  */
 public enum LyricsSource {
-    LYRICIST(Strings.ATTRIBUTION_CREDIT_LYRICIST, Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
-    TEXT(Strings.ATTRIBUTION_CREDIT_TEXT, Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),
-    OTHER(Strings.ATTRIBUTION_CREDIT_OTHER, Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
+    LYRICIST(CreditForm.BY, Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
+    TEXT(CreditForm.FROM, Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),
+    OTHER(CreditForm.COLON, Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
 
-    private final String headingKey;
+    private final CreditForm creditForm;
     private final String labelKey;
 
-    LyricsSource(String headingKey, String labelKey) {
-        this.headingKey = headingKey;
+    LyricsSource(CreditForm creditForm, String labelKey) {
+        this.creditForm = creditForm;
         this.labelKey = labelKey;
     }
 
-    String heading(String roles) {
-        return Strings.get(headingKey, roles);
+    CreditForm creditForm() {
+        return creditForm;
     }
 
     @Override

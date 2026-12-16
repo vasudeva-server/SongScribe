@@ -37,7 +37,7 @@ import songscribe.binding.Bindings;
 import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
-import songscribe.dom.MonthNames;
+import songscribe.dom.MonthStyle;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 import songscribe.ui.binding.Controls;
@@ -72,7 +72,7 @@ final class SongSettingsDateInputRow {
 
         @Override
         public String toString() {
-            return month == null ? Strings.get(Strings.MONTH_NONE) : MonthNames.nameOf(month);
+            return month == null ? Strings.get(Strings.MONTH_NONE) : MonthStyle.FULL.nameOf(month);
         }
     }
 

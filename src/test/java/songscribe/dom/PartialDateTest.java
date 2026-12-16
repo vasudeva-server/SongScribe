@@ -60,7 +60,7 @@ class PartialDateTest extends UnitTest {
 
         return Stream.of(
             new DisplayCase("a year", new PartialDate.YearOnly(Year.of(YEAR)), "1975"),
-            new DisplayCase("a month", new PartialDate.MonthOfYear(YearMonth.from(day)), "May, 1975"),
+            new DisplayCase("a month", new PartialDate.MonthOfYear(YearMonth.from(day)), "May 1975"),
             new DisplayCase("a day", new PartialDate.YearMonthDay(day), "May 4, 1975")
         );
     }
@@ -68,7 +68,7 @@ class PartialDateTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("displayCases")
     void testDisplayTextIsAsTheScoreShowsIt(DisplayCase testCase) {
-        assertThat(testCase.date().displayText()).isEqualTo(testCase.expected());
+        assertThat(testCase.date().displayText(MonthStyle.FULL)).isEqualTo(testCase.expected());
     }
 
     @Test

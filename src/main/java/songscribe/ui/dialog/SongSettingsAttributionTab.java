@@ -49,6 +49,7 @@ import songscribe.dom.AttributionLines;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
+import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Person;
 import songscribe.dom.PersonYears;
@@ -82,8 +83,10 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final MyJTextField placeField = new MyJTextField(PLACE_FIELD_COLUMNS);
     private final MyJTextField composerField = new MyJTextField(COMPOSER_FIELD_COLUMNS);
     private final MyJTextArea lyricistField = new MyJTextArea(LYRICIST_ROWS, LYRICIST_COLUMNS);
-    private final JComboBox<LyricsSource> sourceCombo =
+    private final JComboBox<LyricsSource> lyricsSourceCombo =
         new JComboBox<>(LyricsSource.values());
+    private final JComboBox<MusicSource> musicSourceCombo =
+        new JComboBox<>(MusicSource.values());
     private final JCheckBox differentDateCheckbox = new JCheckBox(
         Strings.get(Strings.DIALOG_SONG_SETTINGS_DIFFERENT_DATE)
     );
@@ -114,7 +117,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         Controls.text(composerField, Timing.ON_COMMIT, text -> new Person(text).name());
     private final Property<String> lyricist =
         Controls.text(lyricistField, Timing.ON_COMMIT, text -> lyricistNamed(text).name());
-    private final Property<LyricsSource> lyricsSource = Controls.item(sourceCombo);
+    private final Property<LyricsSource> lyricsSource = Controls.item(lyricsSourceCombo);
+    private final Property<MusicSource> musicSource = Controls.item(musicSourceCombo);
     private final Property<Boolean> differentDate = Controls.selected(differentDateCheckbox);
     private final Property<Boolean> unofficialTranslation = Controls.selected(unofficialTranslationCheck);
     private final Property<Boolean> arrangement = Controls.selected(arrangementCheck);
@@ -177,7 +181,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         attributionPreview.setName(SongSettingsDialog.ATTRIBUTION_PREVIEW);
 
-        sourceCombo.setEditable(false);
+        lyricsSourceCombo.setEditable(false);
+        musicSourceCombo.setEditable(false);
+        musicSourceCombo.setName(SongSettingsDialog.MUSIC_SOURCE_COMBO);
         composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Person.SRI_CHINMOY.name());
         lyricistField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Person.SRI_CHINMOY.name());
         lyricistField.setLineWrap(true);
@@ -248,16 +254,24 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         BaseDialog.addLargeSeparator(container);
     }
 
+    private static JPanel createSourceRow(JLabel label, JComboBox<?> combo) {
+        var horizontalGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP);
+        var row = new JPanel(new FlowLayout(FlowLayout.LEFT, horizontalGap, 0));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        label.setLabelFor(combo);
+        row.add(label);
+        row.add(combo);
+
+        return row;
+    }
+
     private JPanel createWordsSection() {
         var section = new BaseDialog.TitledSection(
             Strings.get(Strings.ATTRIBUTION_ROLE_WORDS)
         );
 
-        var horizontalGap = FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_GAP);
-
         var wordsLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_WORDS));
         var sourceLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SOURCE));
-        sourceLabel.setLabelFor(sourceCombo);
 
         BaseDialog.addScrolledFieldRow(section, wordsLabel, lyricistField);
 
@@ -266,10 +280,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
 
         BaseDialog.addSeparator(section);
 
-        var sourceRow = new JPanel(new FlowLayout(FlowLayout.LEFT, horizontalGap, 0));
-        sourceRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sourceRow.add(sourceLabel);
-        sourceRow.add(sourceCombo);
+        var sourceRow = createSourceRow(sourceLabel, lyricsSourceCombo);
         BaseDialog.addLargeSeparator(sourceRow);
         BaseDialog.addLargeSeparator(sourceRow);
         sourceRow.add(differentDateCheckbox);
@@ -306,9 +317,15 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         var composerLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_COMPOSER));
         composerLabel.setLabelFor(composerField);
 
-        // Match the FlowLayout leading gap of the single-field rows below.
-        composerLabel.setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
-        composerPanel.add(composerLabel, BorderLayout.WEST);
+        var sourceLabel = new JLabel(Strings.get(Strings.DIALOG_SONG_SETTINGS_SOURCE));
+        alignLabelWidths(composerLabel, sourceLabel);
+
+        // Match the FlowLayout leading gap of the single-field rows below. The border is on a panel
+        // around the label, because the width of the label is fixed above and leaves no room for it.
+        var composerLabelPanel = new JPanel(new BorderLayout());
+        composerLabelPanel.setBorder(BorderFactory.createEmptyBorder(0, horizontalGap, 0, 0));
+        composerLabelPanel.add(composerLabel, BorderLayout.CENTER);
+        composerPanel.add(composerLabelPanel, BorderLayout.WEST);
         composerPanel.add(composerField, BorderLayout.CENTER);
         composerRow.add(composerPanel, BorderLayout.CENTER);
 
@@ -317,6 +334,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // content vertically.
         composerRow.add(arrangementCheck, BorderLayout.EAST);
         section.add(composerRow);
+        BaseDialog.addSeparator(section);
+        section.add(createSourceRow(sourceLabel, musicSourceCombo));
 
         translationRow.setLayout(new BoxLayout(translationRow, BoxLayout.Y_AXIS));
         translationRow.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -453,7 +472,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     Attribution getAttribution() {
         return new Attribution(
             place.get(),
-            new MusicCredit(getComposer(), musicDate.getDate(), arrangement.get()),
+            new MusicCredit(getComposer(), musicSource.get(), musicDate.getDate(), arrangement.get()),
             new WordsCredit(getLyricist(), lyricsSource.get(), getWordsDate()),
             unofficialTranslation.get()
         );
@@ -493,6 +512,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // person can find the year out of range, and then drops the month and the day.
         musicDate.setDate(music.date());
         lyricsSource.set(words.source());
+        musicSource.set(music.source());
         arrangement.set(music.arrangement());
         unofficialTranslation.set(attribution.unofficialTranslation());
 

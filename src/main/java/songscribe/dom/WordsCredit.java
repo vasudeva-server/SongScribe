@@ -34,30 +34,25 @@ public record WordsCredit(Person lyricist, LyricsSource source, PartialDate date
     }
 
     /**
-     * The credit that a file states, with no date when the year of {@code date} is out of the
-     * years of {@code lyricist}.
-     *
+     * @param fileDate the date that a file states for the words
+     * @return this credit with that date, or with no date when its year is out of the years of
+     *     {@link #lyricist}
      * @effects {@code report} gets at most one entry: for a date that the file states and the
      *     credit does not hold
      */
-    public static WordsCredit ofFile(
-        Person lyricist,
-        LyricsSource source,
-        FileDate date,
-        Consumer<RecordedChange> report
-    ) {
-        return new WordsCredit(
-            lyricist, source, date.dateWithin(lyricist.years(), ChangeReason.DatedPart.WORDS, report));
-    }
-
-    /**
-     * Sri Chinmoy is always credited as a lyricist, whatever {@link #source} says.
-     */
-    LyricsSource creditedSource() {
-        return lyricist.isSriChinmoy() ? LyricsSource.LYRICIST : source;
+    public WordsCredit withFileDate(FileDate fileDate, Consumer<RecordedChange> report) {
+        return withDate(fileDate.dateWithin(lyricist.years(), ChangeReason.DatedPart.WORDS, report));
     }
 
     WordsCredit withoutDate() {
-        return new WordsCredit(lyricist, source, PartialDate.EmptyDate.INSTANCE);
+        return withDate(PartialDate.EmptyDate.INSTANCE);
+    }
+
+    private WordsCredit withDate(PartialDate newDate) {
+        return new WordsCredit(lyricist, source, newDate);
+    }
+
+    CreditForm creditForm() {
+        return source.creditForm().creditedTo(lyricist);
     }
 }

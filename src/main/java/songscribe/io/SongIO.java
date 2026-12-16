@@ -38,6 +38,7 @@ import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
+import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PendingMarks;
 import songscribe.dom.Person;
@@ -526,7 +527,8 @@ public final class SongIO {
                 new SongSubtitle(subtitle),
                 new Attribution(
                     place,
-                    MusicCredit.ofFile(Person.SRI_CHINMOY, musicDate(), false, song::report),
+                    new MusicCredit(Person.SRI_CHINMOY, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE, false)
+                        .withFileDate(musicDate(), song::report),
                     new WordsCredit(Person.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
                     unofficialTranslation
                 )

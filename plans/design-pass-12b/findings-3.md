@@ -22,7 +22,7 @@ None. Each item below has one sound structure.
 
 ### 13. A person, and one credit for the music and one for the words
 
-**Decision:** Confirmed, with the name `ofFile` for the two factories, because each also reports what the file states and the date does not hold. The source stays on `WordsCredit`, as question A decides.
+**Decision:** Confirmed, with two changes. Each credit holds its own source, as question A decides. `withFileDate(FileDate, Consumer<RecordedChange>)` on each credit replaces the two static factories.
 
 `Attribution` (`dom/Attribution.java:35`) has seven components. `composer` and `lyricist` are adjacent strings, and `musicDate` and `wordsDate` have one type, so a call site can transpose them. The rule "a blank name is Sri Chinmoy" runs in the constructor, and `PersonYears.of` runs it again on a normalized name (`dom/PersonYears.java:47`). "Is it Sri Chinmoy" is a comparison of strings in `PersonYears.of` and in `Attribution.connectorFor`.
 
@@ -112,7 +112,7 @@ The entry "MusicXML attribution export via `AttributionFormatter`" (`TODOS.md:18
 
 ### A. The source of the words and the connector of the music
 
-**Decision:** The music is always "by". `WordsCredit` owns the source alone.
+**Decision:** The music has its own source, Composer or Other, on `MusicCredit`. Other gives a colon, such as "Music: Traditional". The source of the words changes the words only.
 
 `Attribution.connectorFor` (`dom/Attribution.java:190`) gives the source of the *words* to the *music* credit too. With the source "Text" and the composer "Veda", the score shows "Music from Veda". The dialog has the source control in its words section only.
 

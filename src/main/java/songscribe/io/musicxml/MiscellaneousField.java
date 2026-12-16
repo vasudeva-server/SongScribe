@@ -25,6 +25,7 @@ enum MiscellaneousField implements XmlToken {
     LYRICS_DATE("lyrics-date"),
     COMPOSITION_PLACE("composition-place"),
     LYRICS_SOURCE("lyrics-source"),
+    MUSIC_SOURCE("music-source"),
     UNOFFICIAL_TRANSLATION("unofficial-translation"),
     SUB_ATTRIBUTION_FONT("sub-attribution-font"),
     SUB_ATTRIBUTION_FONT_SIZE("sub-attribution-font-size"),

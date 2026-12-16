@@ -158,9 +158,10 @@ final class HeaderBuilder {
     private static Miscellaneous buildMiscellaneous(ObjectFactory factory, Song song) {
         var fields = new LinkedHashMap<MiscellaneousField, String>();
         var attribution = song.getMetadata().attribution();
+        var music = attribution.music();
         var words = attribution.words();
 
-        if (attribution.music().date() instanceof PartialDate.Stated compositionDate) {
+        if (music.date() instanceof PartialDate.Stated compositionDate) {
             fields.put(MiscellaneousField.COMPOSITION_DATE, compositionDate.isoDate());
         }
 
@@ -175,6 +176,7 @@ final class HeaderBuilder {
         }
 
         fields.put(MiscellaneousField.LYRICS_SOURCE, words.source().name());
+        fields.put(MiscellaneousField.MUSIC_SOURCE, music.source().name());
 
         if (attribution.unofficialTranslation()) {
             fields.put(MiscellaneousField.UNOFFICIAL_TRANSLATION, "true");

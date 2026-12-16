@@ -17,35 +17,32 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-
 package songscribe.dom;
-
-import java.time.Month;
 
 import songscribe.Strings;
 
 /**
- * The name of each month, as the user reads it.
+ * How a credit on the score joins what is credited to a name.
  */
-public final class MonthNames {
+enum CreditForm {
+    BY(Strings.ATTRIBUTION_CREDIT_BY),
+    FROM(Strings.ATTRIBUTION_CREDIT_FROM),
+    COLON(Strings.ATTRIBUTION_CREDIT_COLON);
 
-    private MonthNames() {
+    private final String headingKey;
+
+    CreditForm(String headingKey) {
+        this.headingKey = headingKey;
     }
 
-    public static String nameOf(Month month) {
-        return Strings.get(switch (month) {
-            case JANUARY -> Strings.MONTH_JANUARY;
-            case FEBRUARY -> Strings.MONTH_FEBRUARY;
-            case MARCH -> Strings.MONTH_MARCH;
-            case APRIL -> Strings.MONTH_APRIL;
-            case MAY -> Strings.MONTH_MAY;
-            case JUNE -> Strings.MONTH_JUNE;
-            case JULY -> Strings.MONTH_JULY;
-            case AUGUST -> Strings.MONTH_AUGUST;
-            case SEPTEMBER -> Strings.MONTH_SEPTEMBER;
-            case OCTOBER -> Strings.MONTH_OCTOBER;
-            case NOVEMBER -> Strings.MONTH_NOVEMBER;
-            case DECEMBER -> Strings.MONTH_DECEMBER;
-        });
+    /**
+     * Sri Chinmoy is always credited "by", whatever the source of the words or the music is.
+     */
+    CreditForm creditedTo(Person person) {
+        return person.isSriChinmoy() ? BY : this;
+    }
+
+    String heading(String roles) {
+        return Strings.get(headingKey, roles);
     }
 }

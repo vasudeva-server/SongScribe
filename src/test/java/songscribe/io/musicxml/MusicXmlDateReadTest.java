@@ -39,12 +39,9 @@ import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.ATTR_TYPE;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.IDENTIFICATION;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SOFTWARE_ENCODING;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SOFTWARE_IDENTIFICATION;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
 
 /**
  * The fields from which the MusicXML reader takes the date of the music and the date of the words, the
@@ -54,8 +51,6 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBo
 class MusicXmlDateReadTest extends UnitTest {
 
     private static final String CREATOR = "creator";
-    private static final String MISCELLANEOUS = "miscellaneous";
-    private static final String MISCELLANEOUS_FIELD = "miscellaneous-field";
 
     private static final String VALID_DATE = "1984-03-14";
 
@@ -132,20 +127,9 @@ class MusicXmlDateReadTest extends UnitTest {
     }
 
     private static String scoreWithDates(String creators, String music, String words) {
-        var identification =
-            openTag(IDENTIFICATION) +
-            creators +
-            SOFTWARE_ENCODING +
-            openTag(MISCELLANEOUS) +
-            field(MiscellaneousField.COMPOSITION_DATE, music) +
-            field(MiscellaneousField.LYRICS_DATE, words) +
-            closeTag(MISCELLANEOUS) +
-            closeTag(IDENTIFICATION);
-
-        return scoreWithMeasureBody(middleCEighth()).replace(SOFTWARE_IDENTIFICATION, identification);
-    }
-
-    private static String field(MiscellaneousField field, String text) {
-        return openTag(MISCELLANEOUS_FIELD, "name", field.token()) + text + closeTag(MISCELLANEOUS_FIELD);
+        return scoreWithIdentification(
+            creators,
+            miscellaneousField(MiscellaneousField.COMPOSITION_DATE, music)
+                + miscellaneousField(MiscellaneousField.LYRICS_DATE, words));
     }
 }

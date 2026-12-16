@@ -19,8 +19,10 @@ Production:
 - `src/main/java/songscribe/dom/MusicCredit.java`
 - `src/main/java/songscribe/dom/WordsCredit.java`
 - `src/main/java/songscribe/dom/LyricsSource.java`
+- `src/main/java/songscribe/dom/MusicSource.java`
+- `src/main/java/songscribe/dom/CreditForm.java`
 - `src/main/java/songscribe/dom/PartialDate.java`
-- `src/main/java/songscribe/dom/MonthNames.java`
+- `src/main/java/songscribe/dom/MonthStyle.java`
 - `src/main/java/songscribe/dom/FileDate.java`
 
 Tests:
@@ -32,6 +34,7 @@ Tests:
 - `src/test/java/songscribe/dom/PersonYearsTest.java`
 - `src/test/java/songscribe/dom/PartialDateTest.java`
 - `src/test/java/songscribe/dom/FileDateTest.java`
+- `src/test/java/songscribe/io/musicxml/MusicSourceReadTest.java`
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -42,8 +45,8 @@ Tests:
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
-| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 7b Visual gate | ✅ | n/a | — | |
+| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed. Step 7b added code that steps 2 to 6 did not see, and the review reads it too: `CreditForm`, `MusicSource`, `MonthStyle`, the two `withFileDate` methods that replace `ofFile` of item 13, `HeaderMapper.musicSource` and `MusicSourceReadTest`. |
 | 9 Close out | ⏳ | ⏳ | — | Carry to the register, tagged `→ Pass 12e`: the decision of item 14 (item 16 puts `fromLyricWords` on `SongTitle`), and the decision of item 10 (item 17 decides what `SongBuild.build` answers). |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -90,22 +93,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 7b.** The user checks the year range of the song settings dialog: the warning and the
-  cleared date after a change of composer or lyricist, with Tab, Enter and a click on OK, and the
-  list of days.
-- **→ Step 7b.** The user approves the values of these new strings: `attribution.credit.*`,
-  `attribution.roles.*`, `date.month.*`, `song.title.numbered` and `translation.header.*`. The user
-  also looks at these surfaces:
-  - The attribution block on the score (`TextBlock.forAttributionLines`): each line is centered, and
-    the gap above the date is larger than the gap between the credits. A regression is a line off
-    center, or a date that touches the last credit.
-  - The same block with the source "Text", and one person other than Sri Chinmoy for the words and
-    the music: "Words from X" and "Music by X", on two lines.
-  - The preview on the _Attribution_ tab of the song settings dialog: it shows the same lines as the
-    score.
-  - The header of a translation, with _Unofficial translation_ off and on: "Sri Chinmoy’s
-    translation:" with a curly apostrophe, and "Unofficial translation:".
-  - The title with a number, and the subtitle, on the score and in the previews of the _Title_ tab.
 - **→ Pass 18.** `TextBlock.forAttributionLines` and `SongSettingsAttributionTab.PreviewState` each
   take two adjacent `Font`s, which a call site can transpose. When item 1 of
   `plans/design-pass-12e/findings-3.md` makes `DocumentFonts` immutable, both can take a
@@ -119,28 +106,30 @@ adversarial review.
 
 ### `Attribution.lines(boolean)`
 
-  Proposing: roles that one person holds under one source of the words share a credit, in the
-  order Words, Music, Arrangement, Translation. A credit of both Words and Music puts the name
-  below its heading, and any other credit puts it after the heading. Sri Chinmoy is credited with
-  the Arrangement when the music states it, and with the Translation when the song has one and it
-  is not unofficial. The date line labels two dates "words" and "music", labels a words date that
-  stands alone, and shows a music date alone without a label.
+  Proposing: roles that one person holds in one form share a credit, in the order Words, Music,
+  Arrangement, Translation. A credit of both Words and Music puts the name below its heading, and any
+  other credit puts it after the heading. Sri Chinmoy is credited with the Arrangement when the music
+  states it, and with the Translation when the song has one and it is not unofficial. The date line
+  labels two dates "words" and "music", labels a words date that stands alone, and shows a music date
+  alone without a label.
 
-  Today: the code does this. The answers to questions A and B of `findings-3.md` (the music is
-  always "by", no comma before the last "and") are in it.
+  Today: the code does this. The user confirmed these parts: the music has its own source, Person or
+  Other, with a colon for Other; no comma before the last "and"; short month names whenever the score
+  shows two dates, also when one person has both credits.
 
   Also defensible: the arrangement and the translation as lines of their own, and a lone music
-  date labeled "(music)" like the other two forms. I found this in the code and in the answers to
-  A and B, not in a rule of notation.
+  date labeled "(music)" like the other two forms. I found the rest in the code, not in a rule of
+  notation.
 
-### `WordsCredit.creditedSource()`
+### `CreditForm.creditedTo(Person)`
 
-  Proposing: words by Sri Chinmoy alone are always credited "by", whatever source the dialog
-  holds.
+  Proposing: words and music by Sri Chinmoy alone are always credited "by", whatever source the
+  dialog holds.
 
   Today: the code does this.
 
-  Also defensible: the source shows as chosen. I found the rule in the code.
+  Also defensible: the source shows as chosen. I found the rule in the code. The user was told of it
+  twice, and did not object.
 
 ### `Person.lyricist(String, Person)`
 
@@ -164,12 +153,7 @@ adversarial review.
 
 ### `PartialDate.Stated.displayText()`
 
-  Proposing: the score shows "1975", "May, 1975" and "May 4, 1975".
-
-  Today: the code does this, with the patterns of `strings.properties` that step 7b has the user
-  approve. The comma after a month with no day is the one to look at.
-
-  Also defensible: "May 1975". I found the rule in the strings.
+  Confirmed by the user: the score shows "1975", "May 1975" and "May 4, 1975".
 
 ### `SongTitle.fromLyricWords(List<String>, int)`
 

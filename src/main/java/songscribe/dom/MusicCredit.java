@@ -29,26 +29,28 @@ import java.util.function.Consumer;
  *
  * @param arrangement whether the song credits Sri Chinmoy with an arrangement of the music
  */
-public record MusicCredit(Person composer, PartialDate date, boolean arrangement) {
+public record MusicCredit(Person composer, MusicSource source, PartialDate date, boolean arrangement) {
 
     public MusicCredit {
         composer.years().requireContains(date);
     }
 
     /**
-     * The credit that a file states, with no date when the year of {@code date} is out of the
-     * years of {@code composer}.
-     *
+     * @param fileDate the date that a file states for the music
+     * @return this credit with that date, or with no date when its year is out of the years of
+     *     {@link #composer}
      * @effects {@code report} gets at most one entry: for a date that the file states and the
      *     credit does not hold
      */
-    public static MusicCredit ofFile(
-        Person composer,
-        FileDate date,
-        boolean arrangement,
-        Consumer<RecordedChange> report
-    ) {
+    public MusicCredit withFileDate(FileDate fileDate, Consumer<RecordedChange> report) {
         return new MusicCredit(
-            composer, date.dateWithin(composer.years(), ChangeReason.DatedPart.MUSIC, report), arrangement);
+            composer,
+            source,
+            fileDate.dateWithin(composer.years(), ChangeReason.DatedPart.MUSIC, report),
+            arrangement);
+    }
+
+    CreditForm creditForm() {
+        return source.creditForm().creditedTo(composer);
     }
 }

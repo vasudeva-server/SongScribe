@@ -41,6 +41,7 @@ class AttributionTest extends UnitTest {
 
     private static final Person ALICE = new Person("Alice");
     private static final Person BOB = new Person("Bob");
+    private static final Person TRADITIONAL = new Person("Traditional");
     private static final PartialDate WORDS_DATE = new PartialDate.YearOnly(Year.of(WORDS_YEAR));
     private static final PartialDate MUSIC_DATE = new PartialDate.YearOnly(Year.of(MUSIC_YEAR));
 
@@ -97,7 +98,10 @@ class AttributionTest extends UnitTest {
         var date = new PartialDate.YearOnly(Year.of(PersonYears.SRI_CHINMOY.firstYear()));
 
         var attribution = new Attribution(
-            "", new MusicCredit(person, date, false), new WordsCredit(person, LyricsSource.LYRICIST, date), false);
+            "",
+            new MusicCredit(person, MusicSource.PERSON, date, false),
+            new WordsCredit(person, LyricsSource.LYRICIST, date),
+            false);
 
         assertThat(attribution.words().date()).isEqualTo(PartialDate.EmptyDate.INSTANCE);
     }
@@ -111,7 +115,7 @@ class AttributionTest extends UnitTest {
     ) {
         return new Attribution(
             "",
-            new MusicCredit(composer, PartialDate.EmptyDate.INSTANCE, arrangement),
+            new MusicCredit(composer, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE, arrangement),
             new WordsCredit(lyricist, source, PartialDate.EmptyDate.INSTANCE),
             unofficialTranslation);
     }
@@ -120,10 +124,21 @@ class AttributionTest extends UnitTest {
         return credited(lyricist, source, composer, false, false);
     }
 
+    /** The music is from another source than a composer. */
+    private static Attribution withOtherMusic(Person lyricist, LyricsSource source, Person origin) {
+        var noDate = PartialDate.EmptyDate.INSTANCE;
+
+        return new Attribution(
+            "",
+            new MusicCredit(origin, MusicSource.OTHER, noDate, false),
+            new WordsCredit(lyricist, source, noDate),
+            false);
+    }
+
     private static Attribution dated(PartialDate wordsDate, PartialDate musicDate, String place) {
         return new Attribution(
             place,
-            new MusicCredit(ALICE, musicDate, false),
+            new MusicCredit(ALICE, MusicSource.PERSON, musicDate, false),
             new WordsCredit(ALICE, LyricsSource.LYRICIST, wordsDate),
             false);
     }
@@ -149,6 +164,15 @@ class AttributionTest extends UnitTest {
             new CreditCase("one person under a source of text does not share a credit",
                 credited(ALICE, LyricsSource.TEXT, ALICE), false,
                 List.of("Words from Alice", "Music by Alice")),
+            new CreditCase("another source of the music",
+                withOtherMusic(ALICE, LyricsSource.LYRICIST, TRADITIONAL), false,
+                List.of("Words by Alice", "Music: Traditional")),
+            new CreditCase("one name from another source for words and music shares a credit",
+                withOtherMusic(TRADITIONAL, LyricsSource.OTHER, TRADITIONAL), false,
+                List.of("Words and Music:", "Traditional")),
+            new CreditCase("music by Sri Chinmoy is by, whatever the source",
+                withOtherMusic(ALICE, LyricsSource.LYRICIST, sri), false,
+                List.of("Words by Alice", "Music by Sri Chinmoy")),
             new CreditCase("words by Sri Chinmoy are by, whatever the source",
                 credited(sri, LyricsSource.TEXT, BOB), false, List.of("Words by Sri Chinmoy", "Music by Bob")),
             new CreditCase("words and music by Sri Chinmoy under any source share a credit",
@@ -193,7 +217,8 @@ class AttributionTest extends UnitTest {
     }
 
     static Stream<DetailCase> detailCases() {
-        var fullDate = new PartialDate.YearMonthDay(YearMonth.of(WORDS_YEAR, Month.MAY).atDay(DAY_OF_MONTH));
+        var fullDate = new PartialDate.YearMonthDay(YearMonth.of(WORDS_YEAR, Month.SEPTEMBER).atDay(DAY_OF_MONTH));
+        var monthDate = new PartialDate.MonthOfYear(YearMonth.of(MUSIC_YEAR, Month.JANUARY));
         var noDate = PartialDate.EmptyDate.INSTANCE;
 
         return Stream.of(
@@ -205,8 +230,12 @@ class AttributionTest extends UnitTest {
                 dated(WORDS_DATE, MUSIC_DATE, ""), List.of("1975 (words) / 1976 (music)")),
             new DetailCase("equal dates are one date of the music",
                 dated(MUSIC_DATE, MUSIC_DATE, ""), List.of("1976")),
-            new DetailCase("a date with a month and a day",
-                dated(fullDate, noDate, ""), List.of("May 4, 1975 (words)")),
+            new DetailCase("a words date alone has the whole name of its month",
+                dated(fullDate, noDate, ""), List.of("September 4, 1975 (words)")),
+            new DetailCase("a music date alone has the whole name of its month",
+                dated(noDate, monthDate, ""), List.of("January 1976")),
+            new DetailCase("two dates have short names of their months",
+                dated(fullDate, monthDate, ""), List.of("Sep 4, 1975 (words) / Jan 1976 (music)")),
             new DetailCase("a place alone", undated("New York"), List.of("New York")),
             new DetailCase("the date line is above the place",
                 dated(noDate, MUSIC_DATE, "New York"), List.of("1976", "New York")),

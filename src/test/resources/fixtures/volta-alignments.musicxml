@@ -15,6 +15,7 @@
     </encoding>
     <miscellaneous>
       <miscellaneous-field name="lyrics-source">LYRICIST</miscellaneous-field>
+      <miscellaneous-field name="music-source">PERSON</miscellaneous-field>
       <miscellaneous-field name="sub-attribution-font">SourceSans3SongScribe-MediumItalic</miscellaneous-field>
       <miscellaneous-field name="sub-attribution-font-size">15</miscellaneous-field>
     </miscellaneous>

@@ -49,6 +49,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     public static final String LYRICIST_FIELD = "lyricist-field";
     public static final String DIFFERENT_DATE_CHECK = "different-date-check";
     public static final String PLACE_FIELD = "place-field";
+    public static final String MUSIC_SOURCE_COMBO = "music-source-combo";
     public static final String MUSIC_YEAR_FIELD = "music-year-field";
     public static final String MUSIC_MONTH_COMBO = "music-month-combo";
     public static final String MUSIC_DAY_COMBO = "music-day-combo";

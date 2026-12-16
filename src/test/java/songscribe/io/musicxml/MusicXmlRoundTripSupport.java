@@ -152,6 +152,9 @@ final class MusicXmlRoundTripSupport {
         SOFTWARE_ENCODING +
         "  " + closeTag(IDENTIFICATION) + '\n';
 
+    private static final String MISCELLANEOUS = "miscellaneous";
+    private static final String MISCELLANEOUS_FIELD = "miscellaneous-field";
+
     /** The single part these fixtures declare and then fill. */
     private static final String PART_ID = "P1";
 
@@ -196,6 +199,27 @@ final class MusicXmlRoundTripSupport {
             "    " + closeTag(MEASURE) + '\n' +
             "  " + closeTag(PART) + '\n' +
             closeTag(MusicXmlTags.SCORE_PARTWISE) + '\n';
+    }
+
+    /**
+     * A document of one note whose {@code <identification>} holds {@code creators} and the
+     * {@code <miscellaneous-field>}s {@code fields}.
+     */
+    static String scoreWithIdentification(String creators, String fields) {
+        var identification =
+            openTag(IDENTIFICATION) +
+            creators +
+            SOFTWARE_ENCODING +
+            openTag(MISCELLANEOUS) +
+            fields +
+            closeTag(MISCELLANEOUS) +
+            closeTag(IDENTIFICATION);
+
+        return scoreWithMeasureBody(middleCEighth()).replace(SOFTWARE_IDENTIFICATION, identification);
+    }
+
+    static String miscellaneousField(MiscellaneousField field, String text) {
+        return openTag(MISCELLANEOUS_FIELD, "name", field.token()) + text + closeTag(MISCELLANEOUS_FIELD);
     }
 
     /**

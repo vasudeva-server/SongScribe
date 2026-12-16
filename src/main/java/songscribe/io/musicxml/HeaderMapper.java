@@ -33,6 +33,8 @@ import songscribe.dom.Attribution;
 import songscribe.dom.FileDate;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
+import songscribe.dom.MusicSource;
+import songscribe.dom.PartialDate;
 import songscribe.dom.Person;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
@@ -85,6 +87,9 @@ final class HeaderMapper {
 
     private boolean headUnofficialTranslation = false;
     private LyricsSource headLyricsSource = LyricsSource.LYRICIST;
+
+    // Null when the document states no source for the music.
+    private @Nullable MusicSource headMusicSource = null;
 
     private FileDate headMusicDate = FileDate.NONE;
     private FileDate headWordsDate = FileDate.NONE;
@@ -307,7 +312,8 @@ final class HeaderMapper {
             case COMPOSITION_DATE -> headMusicDate = FileDate.ofIsoText(text);
             case LYRICS_DATE -> headWordsDate = FileDate.ofIsoText(text);
             case COMPOSITION_PLACE -> headPlace = text;
-            case LYRICS_SOURCE -> headLyricsSource = lyricsSourceOrThrow(text);
+            case LYRICS_SOURCE -> headLyricsSource = constantOrThrow(LyricsSource.class, field, text);
+            case MUSIC_SOURCE -> headMusicSource = constantOrThrow(MusicSource.class, field, text);
             case UNOFFICIAL_TRANSLATION -> headUnofficialTranslation = Boolean.parseBoolean(text);
 
             // A staff-space delta stored verbatim (the writer omits it when 0).
@@ -361,6 +367,7 @@ final class HeaderMapper {
      */
     private void applyHeadMetadata() {
         var composer = new Person(headComposer);
+        var noDate = PartialDate.EmptyDate.INSTANCE;
 
         song.setMetadata(new SongMetadata(
             new SongNumber(headNumber),
@@ -368,27 +375,42 @@ final class HeaderMapper {
             new SongSubtitle(subtitle),
             new Attribution(
                 headPlace,
-                MusicCredit.ofFile(composer, headMusicDate, headArrangement, song::report),
-                WordsCredit.ofFile(
-                    Person.lyricist(headLyricist, composer), headLyricsSource, headWordsDate, song::report),
+                new MusicCredit(composer, musicSource(), noDate, headArrangement)
+                    .withFileDate(headMusicDate, song::report),
+                new WordsCredit(Person.lyricist(headLyricist, composer), headLyricsSource, noDate)
+                    .withFileDate(headWordsDate, song::report),
                 headUnofficialTranslation
             )
         ));
     }
 
     /**
+     * A file from a SongScribe that gave the music no source of its own states none. That SongScribe
+     * credited the music with a colon when the source of the words was {@link LyricsSource#OTHER}, so
+     * such a song keeps its colon.
+     */
+    private MusicSource musicSource() {
+        if (headMusicSource != null) {
+            return headMusicSource;
+        }
+
+        return headLyricsSource == LyricsSource.OTHER ? MusicSource.OTHER : MusicSource.PERSON;
+    }
+
+    /**
      * Fails rather than defaulting: the writer only emits an enum constant name, so an unknown
      * token means a corrupt document.
      */
-    private static LyricsSource lyricsSourceOrThrow(String token) throws SAXException {
+    private static <E extends Enum<E>> E constantOrThrow(Class<E> type, MiscellaneousField field, String token)
+        throws SAXException {
         try {
-            return LyricsSource.valueOf(token);
+            return Enum.valueOf(type, token);
         } catch (IllegalArgumentException e) {
             // The IllegalArgumentException is not chained, as in DocumentValidation's own
             // parseXxxOrThrow methods: it says only that the constant does not exist, which the
             // message below already reports, with the field.
             throw DocumentValidation.corrupt(
-                LOG, "Corrupt document: malformed <{}> value: '{}'", MiscellaneousField.LYRICS_SOURCE.token(), token);
+                LOG, "Corrupt document: malformed <{}> value: '{}'", field.token(), token);
         }
     }
 

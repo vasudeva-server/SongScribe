@@ -87,10 +87,10 @@ public sealed interface PartialDate {
 
         /**
          * The date as the score shows it: the year alone, such as "1975", the month and the year,
-         * such as "May, 1975", or the month, the day and the year, such as "May 4, 1975". The year
-         * is four digits, each 0 to 9 in every locale.
+         * such as "September 1975", or the month, the day and the year, such as
+         * "September 4, 1975". The year is four digits, each 0 to 9 in every locale.
          */
-        String displayText();
+        String displayText(MonthStyle monthStyle);
     }
 
     record YearOnly(Year year) implements Stated {
@@ -105,7 +105,7 @@ public sealed interface PartialDate {
         }
 
         @Override
-        public String displayText() {
+        public String displayText(MonthStyle monthStyle) {
             return yearText();
         }
     }
@@ -127,8 +127,8 @@ public sealed interface PartialDate {
         }
 
         @Override
-        public String displayText() {
-            return Strings.get(Strings.DATE_MONTH_YEAR, MonthNames.nameOf(yearMonth.getMonth()), yearText());
+        public String displayText(MonthStyle monthStyle) {
+            return Strings.get(Strings.DATE_MONTH_YEAR, monthStyle.nameOf(yearMonth.getMonth()), yearText());
         }
     }
 
@@ -150,9 +150,9 @@ public sealed interface PartialDate {
         }
 
         @Override
-        public String displayText() {
+        public String displayText(MonthStyle monthStyle) {
             return Strings.get(
-                Strings.DATE_MONTH_DAY_YEAR, MonthNames.nameOf(date.getMonth()), date.getDayOfMonth(), yearText());
+                Strings.DATE_MONTH_DAY_YEAR, monthStyle.nameOf(date.getMonth()), date.getDayOfMonth(), yearText());
         }
     }
 }

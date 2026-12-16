@@ -1,0 +1,81 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.io.musicxml;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import songscribe.UnitTest;
+import songscribe.dom.Attribution;
+import songscribe.dom.LyricsSource;
+import songscribe.dom.MusicCredit;
+import songscribe.dom.MusicSource;
+import songscribe.dom.PartialDate;
+import songscribe.dom.Person;
+import songscribe.dom.SongFactory;
+import songscribe.dom.SongMetadata;
+import songscribe.dom.WordsCredit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
+
+/**
+ * The source of the music in a MusicXML file, and what a file that states none gives.
+ */
+class MusicSourceReadTest extends UnitTest {
+
+    private static final Person TRADITIONAL = new Person("Traditional");
+
+    @ParameterizedTest
+    @EnumSource
+    void testTheSourceOfTheMusicSurvivesARoundTripWhateverTheSourceOfTheWords(MusicSource source) throws Exception {
+        var noDate = PartialDate.EmptyDate.INSTANCE;
+        var song = SongFactory.buildSong(line -> line.append(crotchet()));
+        var metadata = song.getMetadata();
+
+        for (var wordsSource : LyricsSource.values()) {
+            var attribution = new Attribution(
+                "",
+                new MusicCredit(TRADITIONAL, source, noDate, false),
+                new WordsCredit(TRADITIONAL, wordsSource, noDate),
+                false);
+            song.setMetadata(
+                new SongMetadata(metadata.number(), metadata.title(), metadata.subtitle(), attribution));
+
+            assertThat(roundTrip(song).getMetadata().attribution()).isEqualTo(attribution);
+        }
+    }
+
+    @ParameterizedTest(name = "words from {0}")
+    @CsvSource({"LYRICIST, PERSON", "TEXT, PERSON", "OTHER, OTHER"})
+    void testAFileWithNoSourceOfTheMusicKeepsTheColonThatTheWordsGaveIt(
+        LyricsSource wordsSource, MusicSource expected
+    ) throws Exception {
+        var xml = scoreWithIdentification(
+            "", miscellaneousField(MiscellaneousField.LYRICS_SOURCE, wordsSource.name()));
+
+        assertThat(parse(xml).getMetadata().attribution().music().source()).isEqualTo(expected);
+    }
+}

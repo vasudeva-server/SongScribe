@@ -55,11 +55,9 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
         }
     }
 
-    private record CreditSource(Person person, LyricsSource source) {
+    private record CreditKey(Person person, CreditForm form) {
 
-        private static CreditSource by(Person person) {
-            return new CreditSource(person, LyricsSource.LYRICIST);
-        }
+        private static final CreditKey BY_SRI_CHINMOY = new CreditKey(Person.SRI_CHINMOY, CreditForm.BY);
     }
 
     /**
@@ -91,18 +89,20 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
     /**
      * The attribution as the score shows it.
      *
-     * <p>Roles that one person holds under one source of the words share a credit. The credits
-     * follow the order of their first role, and the roles of a credit follow the order Words, Music,
-     * Arrangement, Translation, joined by commas and a last "and", with no comma before it. A credit
-     * puts the name after its heading on one line, except a credit of both Words and Music, which
-     * puts the name on the lines below its heading. The music is always credited "by". Sri Chinmoy
-     * is credited with the Arrangement when the music states it, and with the Translation when
-     * {@code hasTranslation} is true and the translation is not unofficial. Words by Sri Chinmoy are
-     * always credited "by", whatever their source.
+     * <p>Roles that one person holds in one form share a credit. The form follows the source: "by" for
+     * words by a lyricist and for music by a person, "from" for words from a text, and a colon for any
+     * other source.
+     * Sri Chinmoy is always credited "by", whatever the source. The credits follow the order of their
+     * first role, and the roles of a credit follow the order Words, Music, Arrangement, Translation,
+     * joined by commas and a last "and", with no comma before it. A credit puts the name after its
+     * heading on one line, except a credit of both Words and Music, which puts the name on the lines
+     * below its heading. Sri Chinmoy is credited with the Arrangement when the music states it, and
+     * with the Translation when {@code hasTranslation} is true and the translation is not unofficial.
      *
      * <p>The details are the date line, then the lines of the place. The date line labels each date
-     * "words" or "music" when there are two, labels the date of the words when it stands alone, and
-     * shows the date of the music alone without a label.
+     * "words" or "music" when there are two, and shortens the names of their months to three letters.
+     * It labels the date of the words when it stands alone, and shows the date of the music alone
+     * without a label, both with the whole name of the month.
      *
      * @param hasTranslation whether the song has a translation of its words
      * @invariant {@code credits} is never empty, because the words are always credited
@@ -113,23 +113,23 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
     }
 
     private List<String> creditLines(boolean hasTranslation) {
-        var rolesBySource = new LinkedHashMap<CreditSource, Set<Role>>();
-        addRole(rolesBySource, new CreditSource(words.lyricist(), words.creditedSource()), Role.WORDS);
-        addRole(rolesBySource, CreditSource.by(music.composer()), Role.MUSIC);
+        var rolesByCredit = new LinkedHashMap<CreditKey, Set<Role>>();
+        addRole(rolesByCredit, new CreditKey(words.lyricist(), words.creditForm()), Role.WORDS);
+        addRole(rolesByCredit, new CreditKey(music.composer(), music.creditForm()), Role.MUSIC);
 
         if (music.arrangement()) {
-            addRole(rolesBySource, CreditSource.by(Person.SRI_CHINMOY), Role.ARRANGEMENT);
+            addRole(rolesByCredit, CreditKey.BY_SRI_CHINMOY, Role.ARRANGEMENT);
         }
 
         if (hasTranslation && !unofficialTranslation) {
-            addRole(rolesBySource, CreditSource.by(Person.SRI_CHINMOY), Role.TRANSLATION);
+            addRole(rolesByCredit, CreditKey.BY_SRI_CHINMOY, Role.TRANSLATION);
         }
 
         var lines = new ArrayList<String>();
 
-        rolesBySource.forEach((source, roles) -> {
-            var heading = source.source().heading(joined(roles));
-            var name = source.person().name();
+        rolesByCredit.forEach((credit, roles) -> {
+            var heading = credit.form().heading(joined(roles));
+            var name = credit.person().name();
 
             if (roles.contains(Role.WORDS) && roles.contains(Role.MUSIC)) {
                 lines.add(heading);
@@ -142,8 +142,8 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
         return lines;
     }
 
-    private static void addRole(LinkedHashMap<CreditSource, Set<Role>> rolesBySource, CreditSource source, Role role) {
-        rolesBySource.computeIfAbsent(source, _ -> EnumSet.noneOf(Role.class)).add(role);
+    private static void addRole(LinkedHashMap<CreditKey, Set<Role>> rolesByCredit, CreditKey credit, Role role) {
+        rolesByCredit.computeIfAbsent(credit, _ -> EnumSet.noneOf(Role.class)).add(role);
     }
 
     private static String joined(Set<Role> roles) {
@@ -160,12 +160,18 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
     private List<String> detailLines() {
         var lines = new ArrayList<String>();
 
-        if (words.date() instanceof PartialDate.Stated wordsDate) {
-            lines.add(music.date() instanceof PartialDate.Stated musicDate
-                ? Strings.get(Strings.ATTRIBUTION_DATE_BOTH, wordsDate.displayText(), musicDate.displayText())
-                : Strings.get(Strings.ATTRIBUTION_DATE_WORDS, wordsDate.displayText()));
-        } else if (music.date() instanceof PartialDate.Stated musicDate) {
-            lines.add(musicDate.displayText());
+        var wordsDate = words.date();
+        var musicDate = music.date();
+
+        if (wordsDate instanceof PartialDate.Stated ofWords && musicDate instanceof PartialDate.Stated ofMusic) {
+            lines.add(Strings.get(
+                Strings.ATTRIBUTION_DATE_BOTH,
+                ofWords.displayText(MonthStyle.SHORT),
+                ofMusic.displayText(MonthStyle.SHORT)));
+        } else if (wordsDate instanceof PartialDate.Stated ofWords) {
+            lines.add(Strings.get(Strings.ATTRIBUTION_DATE_WORDS, ofWords.displayText(MonthStyle.FULL)));
+        } else if (musicDate instanceof PartialDate.Stated ofMusic) {
+            lines.add(ofMusic.displayText(MonthStyle.FULL));
         }
 
         addLinesOf(place, lines);

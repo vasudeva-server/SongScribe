@@ -44,6 +44,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.Strings;
 import songscribe.dom.Attribution;
+import songscribe.dom.LyricsSource;
+import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Person;
 import songscribe.dom.PersonYears;
@@ -62,10 +64,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The Song Settings dialog's paths: the Title tab's live previews, its normalization on leaving a
- * field and its font Choose and Reset; the Attribution tab's date row, and the years that it takes
- * from the composer and the lyricist; OK and Cancel over both tabs; a title font in the score through
- * OK, Undo and File &gt; New; the guard on a blank title; what a reopening shows and where; and the
- * double-click on a title that opens the dialog on that title's field.
+ * field and its font Choose and Reset; the Attribution tab's date row, the years that it takes
+ * from the composer and the lyricist, and the source of the music; OK and Cancel over both tabs; a
+ * title font in the score through OK, Undo and File &gt; New; the guard on a blank title; what a
+ * reopening shows and where; and the double-click on a title that opens the dialog on that title's
+ * field.
  */
 class SongSettingsDialogTest extends E2ETest {
 
@@ -334,6 +337,33 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(PixelCapture.samePixels(scoreTitle, PixelCapture.capture(titleComponent())))
             .as("the score shows the committed title")
             .isFalse();
+    }
+
+    @Test
+    void testTheSourceOfTheMusicChangesThePreviewAndOkCommitsIt() {
+        score.newSong();
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, ANOTHER_PERSON);
+        clickOn(dialog, SongSettingsDialog.PLACE_FIELD);
+        var preview = capturePreview(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW);
+
+        dialog.comboBox(SongSettingsDialog.MUSIC_SOURCE_COMBO).selectItem(MusicSource.OTHER.toString());
+        app.pause();
+        requirePreviewChanged(dialog, SongSettingsDialog.ATTRIBUTION_PREVIEW, preview, "after the source of the music");
+
+        ok(dialog);
+
+        var attribution = metadata().attribution();
+        assertThat(attribution.music().source()).as("OK commits the source of the music").isEqualTo(MusicSource.OTHER);
+        assertThat(attribution.words().source())
+            .as("the source of the words stays").isEqualTo(LyricsSource.LYRICIST);
+
+        dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        dialog.comboBox(SongSettingsDialog.MUSIC_SOURCE_COMBO).requireSelection(MusicSource.OTHER.toString());
+
+        cancel(dialog);
     }
 
     @Test

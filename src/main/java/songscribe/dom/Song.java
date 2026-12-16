@@ -69,7 +69,7 @@ public final class Song {
         new SongSubtitle(""),
         new Attribution(
             "",
-            new MusicCredit(Person.SRI_CHINMOY, PartialDate.EmptyDate.INSTANCE, false),
+            new MusicCredit(Person.SRI_CHINMOY, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE, false),
             new WordsCredit(Person.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
             false
         )
