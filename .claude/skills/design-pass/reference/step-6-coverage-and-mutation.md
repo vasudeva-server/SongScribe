@@ -6,7 +6,7 @@ the answer can amend it.
 
 **Runs in one fresh agent**, as *Delegated steps* in `SKILL.md` states. Each
 region it leaves alone goes into its report with the reason, for the main
-session to give to the user.
+session to judge.
 
 **This step runs before the suite gate of step 7**, because it can amend a
 contract and its tests, and the gate has to see the tree those amendments left.
@@ -23,7 +23,7 @@ Of **each** unexecuted region, ask exactly one question:
 
 The first answer amends the contract and its tests, and an amendment that is a
 domain promise goes on the record's *Domain promises decided* like any other.
-The second leaves it alone, **and the user is told why**. If nothing can reach
+The second leaves it alone, and the report says why. If nothing can reach
 a region at all, that is a dead-code finding against production.
 
 **You never write a test to turn a region green.**

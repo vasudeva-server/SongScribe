@@ -32,6 +32,9 @@ review of step 8 reads everything the pass made.
 Decides* in `~/.claude/rules/base.md` states. Every question of structure is
 settled in the pass. *The advisor* in this skill is the one that file defines.
 
+**Between steps, tell the user only what they must act on**, as *Messages to the
+user* states.
+
 Paths in this file are relative to `.claude/skills/design-pass/`.
 
 ### The yardstick
@@ -217,7 +220,8 @@ are not, so that a session that stops here resumes at the next one. Delete the
 note when all are checked.
 
 **If the advisor is not available**, settle the items yourself by *How to decide*
-in `~/.claude/rules/base.md`, and tell the user in the next message you send.
+in `~/.claude/rules/base.md`, and write that into the step's *Notes* for the
+report of step 9.
 
 ### Every step leaves the pass resumable
 
@@ -236,6 +240,25 @@ the conversation. It is in one of four places:
 **A step that stops before it ends leaves its row 🔄** and states where it
 stands: the first phase its plan does not mark ✅, or, with no plan, a *Notes*
 entry that names what is done and what is left. A resume starts there.
+
+### Messages to the user
+
+**The end of a step gets no summary.** Do not say what the step changed, found,
+fixed, recorded, committed or left alone. This overrides every rule elsewhere
+that asks for such a report. The commits and the record hold those facts, and the
+report of step 9 gives what the user needs from the whole pass.
+
+**Before step 9, a message holds only what the user must act on:**
+
+- a question about how the app must act or look, or about music;
+- a decision about the UI or the design that you made and are not completely sure
+  of, stated so that the user can confirm it or change it;
+- a run, a check or a review that only the user can start;
+- a stop: a failure or a state of the tree that only the user can settle.
+
+**When there is none, go on to the next step without a message.** When a turn must
+end because an agent or a command is still at work, the message is one line that
+names the step in progress. A recap that a tool requires is the same line.
 
 ### Delegated steps
 
@@ -275,12 +298,11 @@ session can too. The prompt gives:
 **When the agent returns, check its work before you start the next one.** Its
 report is a claim, not proof. Confirm that the record's row and lists hold what
 the report says, and that the diff since the last commit — `git status` and
-`git diff HEAD` — is the step's work and nothing else. Relay to the user what the
-step itself says the user must hear — the coverage step's reasons for a region
-it left alone, for example. A fault you find is fixed by sending the same agent
-the correction with `SendMessage`, so the fix is made with the step's own
-context. Settle each question that the agent raised, by *Who Decides* in
-`~/.claude/rules/base.md`, and send the answer to the same agent. A promise about
+`git diff HEAD` — is the step's work and nothing else. Judge each reason the
+agent gives for something it left alone. Do not relay the report to the user. A
+fault you find is fixed by sending the same agent the correction with
+`SendMessage`, so the fix is made with the step's own context. Settle each
+question that the agent raised, by *Who Decides* in `~/.claude/rules/base.md`, and send the answer to the same agent. A promise about
 music waits for step 8. When the check finds nothing left to fix, commit the step.
 
 ### Doctrine — read before step 2, do not paraphrase

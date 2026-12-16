@@ -12,8 +12,8 @@ a failure the target's own tests already show.
 **Then ask the user to run the whole suite, and wait.** A contract or type
 change here can break a caller in another package, which is what the whole
 suite is for — and the whole suite is the user's to start.
-State that the pass is at its gate, name what changed and which packages the
-change can reach, and let the user decide when to spend the run. Never attempt
+State that the pass is at its gate and which packages the change can reach, and
+let the user decide when to spend the run. Never attempt
 the suite yourself, in any form — not by naming many classes at once, not
 through Gradle, not by any other spelling.
 
@@ -36,8 +36,9 @@ inside the bracket, not clipped at its right edge", not "check rendering". A lin
 a person cannot act on without reading the diff is not on the list.
 
 **Ask the user to run it, and wait** — the application is never launched without
-their permission. If the pass reached nothing a person can see, say so plainly
-instead of emitting a checklist of things it cannot have broken.
+their permission. If the pass reached nothing a person can see, mark 7b ✅ with
+that reason and go on, instead of emitting a checklist of things it cannot have
+broken.
 
 **Commit after each gate**, and mark 7a and 7b separately. The visual gate can
 sit open for a long time — it needs a person at the application — so a resume has
