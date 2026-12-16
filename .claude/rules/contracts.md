@@ -75,7 +75,8 @@ A constant is part of the contract only if a Javadoc names it, with `{@value}` o
 ## Writing order
 
 Write a clause from the domain, never from the body. A change to an existing clause
-needs the user's agreement and is its own change.
+needs the user's agreement only when it changes how the app acts, or a judgment about
+music. Decide every other change yourself.
 
 For a clause of type 5 or a full contract that encodes a judgment about music —
 tuplets, beaming, ties, melisma placement, key changes — propose the promise

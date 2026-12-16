@@ -88,9 +88,8 @@ Then write the findings in this order, each with a number of its own:
   part when there are none.
 
 Where a symptom's only standalone fix would be a workaround around a design
-flaw you reported, say so where you list it. The reader needs to know which
-fixes become pointless if they approve the structural change, and which of
-them add debt if they don't.
+flaw you reported, say so where you list it. The main session needs to know which
+fixes become pointless once the structural change is made.
 
 **Write every finding in your own words**, per `check-findings.md`. The reports
 are written for other agents; you write for a person who has not read the code or
@@ -100,10 +99,20 @@ finding that says what you could not establish.
 
 ### Open questions
 
-Ask a question where the intent of the code is not clear, where a promise turns
-on a musical or domain judgment, or where a finding has more than one sound fix.
+Write a question only where one of these is true:
 
-- Check every question against *Never offer a menu of workarounds* in
+- **how the app must act or look** is not obvious from the code, the guides and the
+  contracts, or a promise turns on a musical or domain judgment. A finding whose
+  fix changes what the user of the app sees or hears needs this question, unless
+  the answer is obvious. Mark it **For the user**. Give the circumstance, what the
+  app does now, and what the user sees or hears with each answer;
+- **every sound fix of a finding has a real downside**. Mark it **For the
+  advisor**.
+
+Where one fix has no real downside, write that fix into the finding and ask
+nothing. These rules apply to every question:
+
+- Check it against *Never offer a menu of workarounds* in
   `design-flaws.md`. If no option leaves the code in a state you would defend,
   do not ask. Work out the design and write a finding. A question of the form
   "which of these two places should own X" is the shape this fails in most
@@ -134,8 +143,8 @@ question. Rewrite the file as instructions, per `~/.claude/guides/documents.md`.
 - Set **Status** to `Approved`. Keep the other opening lines.
 - Remove the open questions, the **Decision:** lines and every declined finding.
   Fold each answer into the fix that it affects.
-- Where a declined design finding leaves a fix undone, or leaves a production bug
-  with only a workaround, state that as a constraint on the fix.
+- Where a declined design finding leaves a production bug with only a workaround,
+  state that as a constraint on the fix.
 
 **Write one section for each fix.** One agent makes each fix, and it reads only
 the opening lines and its own section. An approved finding is one fix. A design
@@ -152,7 +161,7 @@ findings are one fix only when neither can be made without the other.
   number, and name the others in the first sentence.
 - Choose the model and the effort by `~/.claude/skills/make-plan/model-effort.md`.
 - State the fix so that a reader who did not see the discussion can make it: the
-  place, what is wrong, the change that the user agreed to, and the tests to add,
+  place, what is wrong, the change that was decided, and the tests to add,
   change or delete. Name each place by its symbol, because line numbers move.
 - State each contract change in the words that the contract must hold.
 - Name the guides that the fix needs, from the table in `CLAUDE.md`.

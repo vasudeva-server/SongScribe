@@ -19,10 +19,11 @@ why under *The record is working memory*. Two things leave the record first:
    promised to a later one. Structure goes nowhere: the Serena tools give it.
 
 Both go into `plans/design-pass-<pass>/findings-9.md` first, each item a
-confirmation, or a decision where the owning row is in doubt. **Then the review gate: stop,
-advisor check in a new session, open, review, resolve.** Deletion is
-the one step nothing recovers from, and a carry-forward item is written for a
-reader who will never be able to ask what it meant.
+confirmation, or a decision where the owning row is in doubt. **Then the gate**, as
+*Running the gate* in `SKILL.md` states. Here every item goes to the advisor, with
+the pass's documents, and the advisor also says what the harvest left out. The
+deletion ends the working memory of the pass, and a carry-forward item is written
+for a reader who will never be able to ask what it meant.
 
 Then move the names in the row's *Where* column, and each type the pass added,
 to the register's *Reviewed* list, leaving out a type that no longer exists, and
@@ -34,5 +35,5 @@ change, and step 9's commit holds them.
 
 Then report: what the types now carry that runtime checks used to — with step 3's
 two counts as they actually landed — what the contracts turned out to promise,
-what the reviews changed about what you proposed, and anything you surfaced that
-is not yours to decide.
+what the advisor and the review changed about what you proposed, and anything you
+carried forward.

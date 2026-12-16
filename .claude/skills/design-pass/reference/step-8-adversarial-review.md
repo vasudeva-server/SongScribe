@@ -23,9 +23,10 @@ nothing else in the tree moves while it runs.
 **Every finding gets an answer, and the answer lands here.** A finding against
 the pass's own work is fixed in this step, while the reason for the design is
 still in hand — never carried forward to the register, never left for close out,
-never recorded as something a later pass owns. A finding you judge wrong is
-answered with why, and the user settles it; you do not dismiss one on your own
-reading, which is the reading the review exists to check. A finding that lands
+never recorded as something a later pass owns. A finding you judge wrong goes to
+the advisor with your reason, and the advisor settles it; you do not dismiss one
+on your own reading, which is the reading the review exists to check. Tell the
+user which findings were refused, and why. A finding that lands
 outside the target is still a finding, on the terms in *Things that stay true
 throughout*.
 

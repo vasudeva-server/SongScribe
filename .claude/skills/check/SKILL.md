@@ -40,8 +40,9 @@ talks with the user, and runs e2e tests.
   it the absolute working directory. Never use a fork: a fork ignores `model` and
   carries this whole conversation.
 - **Wait for the completion notification.** Never poll.
-- **If an agent cannot start on its model**, tell the user and ask how to
-  proceed. Never substitute another model silently.
+- **If an agent cannot start on its model**, tell the user and stop. Never
+  substitute another model. The advisor is the exception: without it, decide as
+  *The advisor* in `~/.claude/rules/base.md` states.
 
 These files hold the rules. Read one only when this file tells you to. Paths here
 are relative to `.claude/skills/check/`.
@@ -51,8 +52,8 @@ are relative to `.claude/skills/check/`.
 | `reference/axes.md` | collectors, the diagnosis agent and the confirming agent |
 | `reference/confirm.md` | the confirming agent |
 | `reference/fix.md` | the fix agents |
-| `reference/check-findings.md` | all of them, and you before you ask the user anything |
-| `reference/design-flaws.md` | all of them, and you before you ask the user anything |
+| `reference/check-findings.md` | all of them, and you before Phase 3 |
+| `reference/design-flaws.md` | all of them, the advisor, and you before Phase 3 |
 
 ### Continue an earlier review, or refuse to start over it
 
@@ -63,13 +64,14 @@ Before anything else, check whether `$ARGUMENTS` is `continue`, and whether
 not exist, say so and stop. Otherwise skip Phases 1 and 2, read the file, and go
 on by its **Status** line:
 
-- **Open questions** — start at *Settle the questions* in Phase 3. A finding that
-  has an **Answer:** or a **Decision:** line is settled already.
-- **Approved** — start at Phase 4. Every fix in the file is approved, so do not
-  ask for approval again.
+- **Open questions** — start at Step 1 of Phase 3. A finding that has an
+  **Answer:** or a **Decision:** line is settled already.
+- **Approved** — start at Phase 4. Every fix in the file is settled.
 - **Fixed** — tell the user that every fix in the file is made, and stop.
 
-If the file has no Status line, ask the user which of the three applies.
+If the file has no Status line, take the status from its sections: `Open
+questions` when no heading is marked ⏳ or ✅, `Fixed` when every one is marked ✅,
+and `Approved` otherwise. Write the line.
 
 **Any other arguments, or none**, start a new review. If the file exists,
 **stop**: resolve no scope, and launch no agent. Tell the user that the file
@@ -294,74 +296,57 @@ uncovered regions is a to-do list, and it produces the green-chasing that the
 contract regime exists to remove. See **Diagnostics: coverage and mutation** in
 `guides/conventions/testing-common.md`.
 
-## Phase 3: Settle and Approve
+## Phase 3: Settle
 
-Change no code in this phase.
+Change no code in this phase. Read `plans/check-findings.md`,
+`reference/design-flaws.md` and `reference/check-findings.md` first.
 
-### The two stops
+**The user decides only the two kinds of question that *Who Decides* in
+`~/.claude/rules/base.md` names**: how the app must act or look, and a musical
+question. A finding or a fix that turns on one waits for the answer, unless the
+answer is obvious. Every other confirmed finding is fixed with no approval.
 
-This phase stops twice: when the findings are written, and when the approved
-fixes are written. At each stop, tell the user what `plans/check-findings.md`
-now holds, and ask with AskUserQuestion where to continue. Offer two options:
-**in this session**, and **in a new session**. Do nothing from the next step until
-the user answers.
+**Never stop between steps or phases to ask whether to go on.** The findings file
+holds the state, so a review that is interrupted continues with `/check continue`.
 
-- **In this session** — go to the next step.
-- **In a new session** — tell the user to type `/check continue` in a new session
-  in this working directory, give that command in a fenced `text` block, and end
-  the turn. Never start the session yourself.
+### Step 1: Settle the questions and the findings
 
-A new session has only the findings file and the code, because the run directory
-is in this session's scratchpad. So before each stop, make sure that the Status
-line is correct.
+Sort every open question, and every finding whose fix changes what the app does or
+what a contract promises:
 
-### Step 1: The first stop
-
-Read `plans/check-findings.md`. Tell the user that the findings are ready there,
-and how many questions are open. Do not paste the findings into chat. Then ask
-whether to settle them in this session or in a new one. Stop here even when no
-question is open, because the approval still is.
-
-### Step 2: Settle the questions
-
-Read `reference/design-flaws.md` and `reference/check-findings.md`, which govern
-how you may frame a question. Then ask, with AskUserQuestion:
-
-- **Each open question.** Give the background in the question text: what the code
-  or test does, what looked off, and what each answer would cause a fix to do.
-  The options must be understandable without looking at the code. If no option
-  leaves the code in a state you would defend, do not send the question. Tell the
+- **How the app must act or look, or a musical or domain judgment** (tuplets, beaming,
+  ties, melisma placement, key signatures) — ask the user, per *When you ask the
+  user*.
+- **Everything else** — settle it by *How to decide* in `~/.claude/rules/base.md`.
+  The agent that wrote the question verified its cons in the code and cites the
+  lines. If no option leaves the code in a state you would defend, tell the
   confirming agent why, and ask it for the design.
-- **Each questionable finding.** Say plainly why the agent thinks it is wrong, and
-  ask whether the user wants it fixed anyway. Do not silently skip one.
+
+**The advisor settles these**, in one prompt that names `plans/check-findings.md`,
+`.claude/skills/check/reference/design-flaws.md`, and the number of each item:
+
+- each question where every option has a real downside;
+- each questionable finding: whether the finding is right. A finding that the
+  advisor calls right is fixed, and one that it calls wrong is declined.
+
+Launch a fresh advisor. Never use the diagnosis agent for this, because it would
+judge its own findings. Keep the same advisor for the rest of the review.
 
 **Record each answer when you get it**, as an **Answer:** line under its finding
 or question, with `Edit`. An answer that exists only in the conversation is lost
 to a new session and to the agent that writes the fixes.
 
-### Every question names the finding it comes from
+Then write a **Decision:** line under every finding: approved, or declined with
+the reason. A confirmed finding is declined only when the user's answer makes it
+pointless. Size, age, and a place outside the review target are never reasons.
 
-**Open the question text with the finding's number**, e.g. "Finding 3". Do not
-restate the finding in the question. This applies to every AskUserQuestion of
-Phases 3 and 4. Where a question covers more than one finding, name them all. The
-question at each of *The two stops* names no finding.
+### When you ask the user
 
-### Do not ask when one option has no real downside
-
-Before every AskUserQuestion, apply the exception in `~/.claude/rules/base.md`:
-when exactly one option has no real downside, and the advisor agrees, take it
-instead of asking. All of that rule's conditions hold here, including its test
-for what counts as a con. The agent that wrote the question verified its cons in
-the code and cites the lines.
-
-- **It covers how to fix a finding**: the shape of a fix, where extracted code
-  goes, which of two corrections to apply.
-- **It never covers whether to act.** The approval of step 3, a musical or domain
-  judgment, a questionable finding, and the question at each of *The two stops*
-  are always the user's decision.
-
-For each option taken this way, write it as the **Answer:**, and tell the user
-which one, and the con that ruled out each other option, in the approval list.
+Use AskUserQuestion, and put the open questions into one round. The user does not
+read the findings file, so each question is complete in itself, per *When you do
+ask the user* in `~/.claude/rules/base.md`. Do not give the number of the finding.
+Say what the user of the app sees or hears now, what looked wrong, and what they
+would see or hear with each answer.
 
 ### Questions about the code
 
@@ -376,37 +361,14 @@ launch a new confirming agent, with the model and effort that Phase 2 sets. Its
 prompt gives the absolute working directory,
 *"Read `.claude/skills/check/reference/confirm.md` and do Job 2"*, and the
 question. Write its ID into the **Confirming agent** line, and use it for every
-later question and for step 4.
+later question and for step 2.
 
 Give the answer to the user yourself. The agent can correct the findings file, so
 read the finding again before you edit it.
 
-### Step 3: Approval
+### Step 2: Write the fixes
 
-Once all questions are settled, use AskUserQuestion to present the list of issues
-to fix and ask for approval. Describe each item in one plain sentence naming the
-actual change, not a category label. Findings in code outside the review target
-belong in this list on equal footing with the rest.
-
-**Each design finding is its own decision**, per *Approval* in `design-flaws.md`,
-not one line item among the small fixes. To bury one in a list of tidy-ups is a
-way of discouraging it. Present the flaw, the corrected design, what the change
-touches, what it costs to leave alone, and which tests it simplifies or removes.
-State enough in the question that the choice can be made without opening a file.
-
-To write or change a contract is an ordinary fix — unless the promise is a
-musical or domain judgment (tuplets, beaming, ties, melisma placement, key
-signatures), in which case propose it and get it confirmed.
-
-If the user declines a design fix, a production bug that it explains is fixed
-anyway, even where the only fix left is a workaround.
-
-Write a **Decision:** line under every finding: approved or declined, with any
-condition that the user set.
-
-### Step 4: Write the fixes, then the second stop
-
-If the user approved nothing, say so and end here.
+If every finding is declined, say why in one sentence for each, and end here.
 
 Otherwise send the confirming agent *"Do Job 3 in
 `.claude/skills/check/reference/confirm.md`."*, or launch a new one per *Questions
@@ -415,10 +377,7 @@ findings and answers in view, because the agent removes those lines from the fil
 
 When it returns, read the file and check it against that list: every approved
 finding has a fix, every answer is in the fix it affects, and no declined finding
-is there. Send a fault back to the agent.
-
-Then ask whether to make the fixes in this session or in a new one, per *The two
-stops*.
+is there. Send a fault back to the agent. Then go on to Phase 4.
 
 ## Phase 4: Fix
 
@@ -437,7 +396,7 @@ can use what an earlier one left in the tree, so two agents never run together.
      Then snapshot the work with the command in *Safety* in
      `~/.claude/rules/development.md`, say nothing to the user, and launch the
      next agent.
-   - **`DECISION`** — settle it with the user, by the rules of Phase 3. Write the
+   - **`DECISION`** — settle it by the rules of Phase 3. Write the
      answer into the section, and send it to the same agent with `SendMessage`.
      If the agent does not answer, launch a fresh one for the same section.
    - **`FAILED`**, or anything else — stop the run. Leave the section ⏳, and tell
@@ -446,10 +405,10 @@ can use what an earlier one left in the tree, so two agents never run together.
 Before the final check, read the file, and settle the **Found:** paragraphs that
 the fix agents wrote into their sections. Each one is a defect that its section
 did not name. Skip one that another fix already corrected. Have the confirming agent
-check each of the others against the code, per Job 2. Give the user the confirmed
-ones, and ask which to fix. Have the confirming agent write a section for each
-approved one, before *Final check* and in the form of Job 3, and delete the
-**Found:** paragraphs that are settled. Then run the new sections the same way.
+check each of the others against the code, per Job 2, and write a section for each
+confirmed one, before *Final check* and in the form of Job 3. Settle its open
+questions by the rules of Phase 3. Then have the agent delete the **Found:**
+paragraphs that are settled. Then run the new sections the same way.
 Do the same for a **Found:** paragraph that the final check leaves.
 
 ### The final check
@@ -463,12 +422,16 @@ Write each result into the section. A `/check continue` that finds every section
 ✅ and no e2e result starts here.
 Send a failure to the agent of the final check with `SendMessage`: the name of the
 test and the path of its result file, not the output. When it returns, run again
-only what those rules allow.
+only what those rules allow. Each correction is a revision under *Stop on an e2e
+test after two failed revisions* in the same file. Write the count for each test
+into the section, and stop as that rule states.
 
 ### Close the review
 
 Set the Status line to `Fixed`. Read the **Result:** paragraphs, and summarize what
 changed, design and contract changes first. For each fix, say what the code or
 test did before, what it does now, and what that means in practice, in the plain
-language that `reference/check-findings.md` asks for. Say which fixes are workarounds because
-the user declined the design fix, and that the flaw remains.
+language that `reference/check-findings.md` asks for. Name each decision that the
+advisor made, with its reason in one sentence, and each declined finding. Where a
+fix is a workaround, say that the flaw remains. This report is needed, because the
+user has not seen the findings.

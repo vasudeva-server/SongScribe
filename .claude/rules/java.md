@@ -19,8 +19,8 @@ var dx = lineComponent.getXSs();
 ```
 
 These abbreviations are recognized and may be used as-is: `midi`, `abc`, `pdf`,
-`svg`, `dpi`, `pos`, `str`, `msg`, `min`, `max`, `len`, `err`. Ask before
-introducing any other abbreviation.
+`svg`, `dpi`, `pos`, `str`, `msg`, `min`, `max`, `len`, `err`. Write every
+other word in full.
 
 ## Braces
 

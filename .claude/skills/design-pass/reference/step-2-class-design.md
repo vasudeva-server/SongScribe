@@ -3,7 +3,7 @@
 **One fresh agent on the Fable model writes the class design.** Start it with
 the `Agent` tool, `subagent_type: "general-purpose"` and `model: "fable"`, never
 as a fork: the agent reads the system itself, and the main session reads none of
-it, so the conversation that later resolves the review stays short.
+it, so the conversation that builds the design stays short.
 
 The prompt gives:
 
@@ -19,8 +19,8 @@ The prompt gives:
   `guides/` file that covers the subsystem;
 - *"Read `.claude/rules/ide.md` and follow it for all Java exploration and
   refactoring."*, with Serena's `jet_brains_*` tools named explicitly;
-- the output: `plans/design-pass-<pass>/findings-2.md`, with *Decisions* and
-  *Confirmations* and nothing else — and no other file changed;
+- the output: `plans/design-pass-<pass>/findings-2.md`, with the parts that *What
+  a findings document holds* names and nothing else — and no other file changed;
 - that a finding on a later step's axis goes into its report, not into the
   document;
 - that more than eight decisions means the system is still more than one: the
@@ -28,16 +28,10 @@ The prompt gives:
 - an instruction to report and stop, not to widen the search, when something is
   not in the named places.
 
-**Exactly one agent, and its design is not reworked before the review**, except
-for what the advisor check corrects. When it returns, write its ID into the
-step's *Notes*, write each later-axis finding of its report into the record's
-*Findings raised*, and end the session as *The advisor check* in `SKILL.md`
-states. Do not read the target to test the document: the check session reads the
-code each item names, and it is the one that has room to.
-
-**A design you disagree with is added to its item** during the advisor check,
-with your structure beside the agent's, so the advisor tests both and the user
-decides where both are sound.
+**Exactly one agent writes the design, and only the advisor check corrects it.**
+When it returns, write its ID into the step's *Notes*, write each later-axis
+finding of its report into the record's *Findings raised*, and run the gate. The
+advisor of the check is a different agent from the one that wrote the design.
 
 The agent reads every type of the system, and answers three questions:
 
@@ -48,7 +42,7 @@ The agent reads every type of the system, and answers three questions:
    to it.
 2. **What varies?** That is what a hierarchy or interface is shaped around. What
    was deliberately *not* abstracted is a confirmation — an absence cannot be
-   approved unless it is named.
+   checked unless it is named.
 3. **Which type owns each invariant that no type carries today?** A validated
    record whose domain is a known finite set, a primitive that could be
    transposed with a sibling, a mode-selecting boolean, a constructor that can
@@ -64,18 +58,16 @@ with no production caller — as a confirmation, with the query that shows it.
 structure is sound, with what each buys and costs. Each fork is a decision. A
 fork where only one structure has no real downside is not a fork: it is a
 confirmation that states that structure, and the con that rules out each other
-one. Never invent a fork to give the user something to choose. Each item is
-decided on its own, so the user can still refuse or change any of them. The
-decision is theirs, and every step below is derived from the answer — so a change
-here is made before step 3 begins, not alongside it.
+one. Never invent a fork. Each item is decided on its own, and every step below is
+derived from the answer — so a change here is made before step 3 begins, not
+alongside it.
 
-**Then the review gate: stop, advisor check in a new session, open, review,
-resolve.** No type is created, split, dissolved or renamed until it is through.
+**Then the gate**, as *Running the gate* in `SKILL.md` states. No type is created,
+split, dissolved or renamed until it is through.
 
-**You resolve the review and you build what it approved.** A mark that asks why
-the design is what it is goes to the same agent with `SendMessage`, by the ID in
+**You build what the gate settled.** A question of the user about why the design
+is what it is goes to the agent that wrote it, with `SendMessage`, by the ID in
 the step's *Notes*, so the answer comes from the reasoning that produced the item
-and not from your reconstruction of it; you give that answer in the terminal.
-Where the agent does not answer, take the answer from the item and the code, and
-tell the user that it comes from there. The agent changes no production file at
-any point.
+and not from your reconstruction of it. Where the agent does not answer, take the
+answer from the item and the code, and tell the user that it comes from there. The
+agent changes no production file at any point.
