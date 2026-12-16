@@ -547,14 +547,6 @@ public class MainFrame extends JFrame {
             desktop.setOpenFileHandler(event -> openFirstOf(event.getFiles()));
         }
 
-        if (desktop.isSupported(Desktop.Action.APP_PRINT_FILE)) {
-            desktop.setPrintFileHandler(event -> {
-                if (openFirstOf(event.getFiles()) == OpenOutcome.OPENED) {
-                    Actions.PRINT_ACTION.perform(this);
-                }
-            });
-        }
-
         if (desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
             desktop.setQuitHandler((_, response) -> {
                 Shutdown.now();
@@ -945,18 +937,20 @@ public class MainFrame extends JFrame {
         Shutdown.registerEDTTask("disable-main-frame", () -> setEnabled(false));
     }
 
-    private OpenOutcome openFirstOf(List<File> files) {
-        var outcome = handleOpenFile(files.getFirst());
+    private void openFirstOf(List<File> files) {
+        if (!showSaveDialog()) {
+            return;
+        }
 
-        if (files.size() > 1 && outcome != OpenOutcome.CANCELED) {
+        openFileAndUpdateRecents(files.getFirst());
+
+        if (files.size() > 1) {
             OptionDialogs.showInfoMessage(
                 this,
                 Strings.ALERT_TITLE_FILES_NOT_OPENED,
                 new LocalizedMessage(Strings.ALERT_FILES_NOT_OPENED)
             );
         }
-
-        return outcome;
     }
 
     @Handler
@@ -995,29 +989,8 @@ public class MainFrame extends JFrame {
         }
     }
 
-    /** How an attempt to open a file ended. */
-    public enum OpenOutcome {
-        OPENED,
-
-        /**
-         * The file was not read, because the user canceled, or because the song that is open
-         * could not be saved or its lyric does not fit. The score still shows that song.
-         */
-        CANCELED,
-
-        /**
-         * The user has seen the reason in an alert. The score still shows the song that it
-         * showed before.
-         */
-        FAILED
-    }
-
-    public OpenOutcome handleOpenFile(File file) {
-        if (!showSaveDialog()) {
-            return OpenOutcome.CANCELED;
-        }
-
-        return openFileAndUpdateRecents(file) ? OpenOutcome.OPENED : OpenOutcome.FAILED;
+    public void handleOpenFile(File file) {
+        openFirstOf(List.of(file));
     }
 
     @Handler
@@ -1043,17 +1016,14 @@ public class MainFrame extends JFrame {
         openFileAndUpdateRecents(file);
     }
 
-    private boolean openFileAndUpdateRecents(File file) {
+    private void openFileAndUpdateRecents(File file) {
         var path = file.toPath().toAbsolutePath();
-        var opened = scoreView.openFile(file);
 
-        if (opened) {
+        if (scoreView.openFile(file)) {
             RecentDocumentsManager.add(path);
         } else {
             RecentDocumentsManager.remove(path);
         }
-
-        return opened;
     }
 
     @Handler
