@@ -64,15 +64,10 @@ public final class Song {
     private Tempo tempo = Tempo.DEFAULT;
 
     private SongMetadata metadata = new SongMetadata(
-        new SongNumber(Strings.get(Strings.SONG_DEFAULT_NUMBER)),
+        SongNumber.NoNumber.INSTANCE,
         new SongTitle(Strings.get(Strings.DOCUMENT_UNTITLED)),
         new SongSubtitle(""),
-        new Attribution(
-            "",
-            new MusicCredit(Person.SRI_CHINMOY, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE, false),
-            new WordsCredit(Person.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
-            false
-        )
+        Attribution.DEFAULT
     );
 
     private String underLyrics = "";
@@ -195,6 +190,10 @@ public final class Song {
 
     public String getTranslatedLyrics() {
         return translatedLyrics;
+    }
+
+    public boolean hasTranslation() {
+        return !translatedLyrics.isEmpty();
     }
 
     public String getFootnotes() {
@@ -776,7 +775,7 @@ public final class Song {
     }
 
     private static String normalizeBanglaLyrics(String text) {
-        return StringUtils.removeUnstorableCharacters(text).trim();
+        return StringUtils.removeUnstorableCharacters(text).strip();
     }
 
     private static String normalizeTranslatedLyrics(String text) {

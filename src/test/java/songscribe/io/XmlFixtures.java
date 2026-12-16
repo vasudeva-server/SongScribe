@@ -19,8 +19,14 @@
  */
 package songscribe.io;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
+import songscribe.dom.Song;
+import songscribe.io.musicxml.MusicXmlWriter;
+
 /**
- * Builds XML tag text for hand-written test fixtures.
+ * Builds the XML text of test fixtures.
  *
  * <p>Fixtures that spell their tags out as literals drift silently: rename an
  * element in the codec's vocabulary and the fixture keeps its old spelling, the
@@ -78,6 +84,69 @@ public final class XmlFixtures {
               <view/>
             </composition>
             """.formatted(headerTags, String.join("", lines));
+    }
+
+    /**
+     * A version 1.0 document: one run of notes for the whole song, then its tempo changes, and
+     * the key of no accidentals.
+     *
+     * @param headerTags   tags of the song, in front of its notes; a tag that the frame states too
+     *                     replaces the value of the frame
+     * @param notes        the run of notes, each from {@link #originalNote} or {@link #originalNewline}
+     * @param tempoChanges each from {@link #originalTempoChange}
+     */
+    public static String originalDocument(String headerTags, String notes, String... tempoChanges) {
+        var frame = element(LineIO.XML_KEYS, "0")
+            + element(LineIO.XML_KEYTYPE, "FLATS")
+            + element(SongIO.XML_TITLE, "Untitled");
+
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            + openTag("composition", "version", "1.0")
+            + frame
+            + headerTags
+            + element("notes", notes)
+            + element("tempochanges", String.join("", tempoChanges))
+            + closeTag("composition");
+    }
+
+    /** A crotchet of a version 1.0 document, at {@code staffPosition}. */
+    public static String originalNote(int staffPosition) {
+        return openTag("note", "type", "CROTCHET")
+            + element("staffposition", String.valueOf(staffPosition))
+            + closeTag("note");
+    }
+
+    /** The element of a version 1.0 document that ends a line. */
+    public static String originalNewline() {
+        return emptyTag("note", "type", "NEWLINE");
+    }
+
+    /**
+     * A tempo change of a version 1.0 document, in crotchets.
+     *
+     * @param position the number of elements in front of it in the run of notes; a line end counts
+     * @param speed    in beats per minute
+     */
+    public static String originalTempoChange(int position, int speed) {
+        return element(
+            TempoIO.XML_TEMPO_CHANGE,
+            element(TempoIO.XML_POS, String.valueOf(position))
+                + element(TempoIO.XML_VISIBLE_TEMPO, String.valueOf(speed))
+                + element(TempoIO.XML_TEMPO_TYPE, "CROTCHET")
+                + element(TempoIO.XML_TEMPO_DESCRIPTION, ""));
+    }
+
+    /**
+     * The document that the MusicXML writer makes of {@code song}.
+     */
+    public static String musicXmlDocument(Song song) {
+        var text = new StringWriter();
+        var writer = new PrintWriter(text);
+
+        MusicXmlWriter.writeSong(song, writer);
+        writer.flush();
+
+        return text.toString();
     }
 
     /**

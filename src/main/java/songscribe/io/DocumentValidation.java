@@ -62,6 +62,16 @@ public final class DocumentValidation {
         }
     }
 
+    /**
+     * For a flag that the writers state only when it is set, and always as {@code true}: any
+     * other text is a damaged value, not a flag that is off.
+     */
+    public static void requireTrue(Logger log, String tag, String raw) throws SAXException {
+        if (!"true".equals(raw)) {
+            throw corrupt(log, "Corrupt document: malformed {} value: '{}'", tag, raw);
+        }
+    }
+
     public static int parseIntOrThrow(Logger log, String tag, String raw) throws SAXException {
         try {
             return Integer.parseInt(raw);

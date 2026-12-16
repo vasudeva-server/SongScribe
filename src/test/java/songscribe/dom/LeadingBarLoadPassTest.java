@@ -24,21 +24,24 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.addCompactElements;
 import static songscribe.dom.SongFactory.loadCompactSong;
+import static songscribe.dom.SongFactory.loadCompactSongWithEnding;
 import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 
 /**
  * {@link LeadingBarLoadPass#run}, as {@link SongLoad#run} runs it: a barline that stands first in a
  * freshly parsed song is removed and reported on the line it stood on, with the key change behind
- * it; the song's terminal is never removed.
+ * it, before any span that its removal takes; the song's terminal is never removed.
  */
 class LeadingBarLoadPassTest extends UnitTest {
 
@@ -163,5 +166,20 @@ class LeadingBarLoadPassTest extends UnitTest {
                 FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
                 List.of())
         );
+    }
+
+    /** A leading barline, two notes, a right repeat and two notes. */
+    private static final String ENDING_ON_LEADING_BAR = "| 3 3 :| 3 3";
+
+    /** From the leading barline of {@link #ENDING_ON_LEADING_BAR} to its last note. */
+    private static final ElementRange ENDING = new ElementRange(0, 5);
+
+    @Test
+    void testTheEntryForARemovedLeadingBarLinePrecedesTheEntryForTheEndingItsRemovalTakes()
+        throws RefusedSongException {
+        var loaded = loadCompactSongWithEnding(ENDING, Key.NO_ACCIDENTALS, ENDING_ON_LEADING_BAR);
+
+        assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
+            .containsExactly(ChangeHeading.LEADING_BARS_REMOVED, ChangeHeading.ENDINGS_REMOVED);
     }
 }

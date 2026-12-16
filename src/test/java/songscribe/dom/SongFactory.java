@@ -30,6 +30,7 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.StaffPosition;
 import songscribe.io.ReaderChanges;
 
@@ -289,7 +290,7 @@ public final class SongFactory {
      */
     public static SongLoad.LoadedSong loadSong(LineBuilder... builders)
         throws RefusedSongException {
-        return loadSongWithMarks(song -> noMarks(), builders);
+        return loadSongWithMarks(song -> PendingMarks.NONE, builders);
     }
 
     /**
@@ -318,7 +319,7 @@ public final class SongFactory {
      */
     public static SongLoad.LoadedSong loadCompactSong(Key startingKey, String... notations)
         throws RefusedSongException {
-        return loadCompactSong(song -> noMarks(), startingKey, notations);
+        return loadCompactSong(song -> PendingMarks.NONE, startingKey, notations);
     }
 
     /**
@@ -336,6 +337,34 @@ public final class SongFactory {
         Function<Song, PendingMarks> marksOf, Key startingKey, String... notations
     ) throws RefusedSongException {
         return loadSongWithMarks(marksOf, compactBuilders(startingKey, notations));
+    }
+
+    /**
+     * Loads the song {@link #compactSong} would build, through {@link SongLoad#run}, with one pending
+     * ending as its only mark.
+     *
+     * @param ending      the first and last element of the ending, on the first line as {@code notations}
+     *                    writes it
+     * @param startingKey the key the first line establishes
+     * @param notations   one compact notation per line, in song order
+     * @return the loaded song and its report
+     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
+     *     leaves a speed out of range
+     */
+    public static SongLoad.LoadedSong loadCompactSongWithEnding(
+        ElementRange ending, Key startingKey, String... notations
+    ) throws RefusedSongException {
+        return loadCompactSong(
+            song -> {
+                var line = song.getLine(0);
+
+                return new PendingMarks(
+                    List.of(),
+                    List.of(new PendingEnding(
+                        line.getElement(ending.begin()), line.getElement(ending.end()), UserOffset.NONE)),
+                    List.of(), List.of(), List.of(), List.of());
+            },
+            startingKey, notations);
     }
 
     /**
@@ -357,7 +386,7 @@ public final class SongFactory {
                 recording.accept(song, changes);
                 changes.reportTo(song);
 
-                return noMarks();
+                return PendingMarks.NONE;
             },
             builders);
     }
@@ -389,11 +418,6 @@ public final class SongFactory {
             builder.build(draft);
             song.addLine(draft);
         }
-    }
-
-    /** Marks of every kind, none of them present. */
-    public static PendingMarks noMarks() {
-        return new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     /**

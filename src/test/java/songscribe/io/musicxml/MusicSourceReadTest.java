@@ -20,19 +20,18 @@
 package songscribe.io.musicxml;
 
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Attribution;
+import songscribe.dom.Credit;
+import songscribe.dom.CreditedName;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
-import songscribe.dom.Person;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadata;
-import songscribe.dom.WordsCredit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -46,7 +45,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentific
  */
 class MusicSourceReadTest extends UnitTest {
 
-    private static final Person TRADITIONAL = new Person("Traditional");
+    private static final CreditedName TRADITIONAL = new CreditedName("Traditional");
 
     @ParameterizedTest
     @EnumSource
@@ -58,8 +57,8 @@ class MusicSourceReadTest extends UnitTest {
         for (var wordsSource : LyricsSource.values()) {
             var attribution = new Attribution(
                 "",
-                new MusicCredit(TRADITIONAL, source, noDate, false),
-                new WordsCredit(TRADITIONAL, wordsSource, noDate),
+                new MusicCredit(new Credit<>(TRADITIONAL, source, noDate), false),
+                new Credit<>(TRADITIONAL, wordsSource, noDate),
                 false);
             song.setMetadata(
                 new SongMetadata(metadata.number(), metadata.title(), metadata.subtitle(), attribution));
@@ -69,13 +68,14 @@ class MusicSourceReadTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "words from {0}")
-    @CsvSource({"LYRICIST, PERSON", "TEXT, PERSON", "OTHER, OTHER"})
-    void testAFileWithNoSourceOfTheMusicKeepsTheColonThatTheWordsGaveIt(
-        LyricsSource wordsSource, MusicSource expected
+    @EnumSource(LyricsSource.class)
+    void testAFileWithNoSourceOfTheMusicGivesTheMusicTheColonOnlyWhenTheWordsHaveIt(
+        LyricsSource wordsSource
     ) throws Exception {
+        var expected = wordsSource == LyricsSource.OTHER ? MusicSource.OTHER : MusicSource.PERSON;
         var xml = scoreWithIdentification(
             "", miscellaneousField(MiscellaneousField.LYRICS_SOURCE, wordsSource.name()));
 
-        assertThat(parse(xml).getMetadata().attribution().music().source()).isEqualTo(expected);
+        assertThat(parse(xml).getMetadata().attribution().music().credit().source()).isEqualTo(expected);
     }
 }

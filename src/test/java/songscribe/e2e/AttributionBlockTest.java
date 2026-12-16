@@ -20,7 +20,8 @@
 
 package songscribe.e2e;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.Strings;
 import songscribe.hit.HitTarget;
@@ -36,18 +37,15 @@ class AttributionBlockTest extends E2ETest {
     private final DialogDriver dialogs = new DialogDriver(app);
     private final HitRegionDriver hitRegions = new HitRegionDriver(score);
 
-    @Test
-    void testADoubleClickOnTheBlockOpensTheAttributionTab() {
-        score.newSong();
-        score.enterSelectMode();
-
-        assertADoubleClickOnTheBlockOpensTheAttributionTab();
-    }
-
-    @Test
-    void testInEditModeADoubleClickOnTheBlockOpensTheAttributionTab() {
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(EditorMode.class)
+    void testADoubleClickOnTheBlockOpensTheAttributionTab(EditorMode mode) {
         score.loadFixture(SongFixture.THREE_NOTES);
-        score.enterEditMode();
+
+        switch (mode) {
+            case SELECT -> score.enterSelectMode();
+            case EDIT -> score.enterEditMode();
+        }
 
         assertADoubleClickOnTheBlockOpensTheAttributionTab();
     }
@@ -59,5 +57,10 @@ class AttributionBlockTest extends E2ETest {
         dialog.list(BaseDialog.TAB_LIST)
             .requireSelection(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
         dialogs.pressButton(dialog, Strings.get(Strings.DIALOG_BUTTON_CANCEL));
+    }
+
+    private enum EditorMode {
+        SELECT,
+        EDIT
     }
 }

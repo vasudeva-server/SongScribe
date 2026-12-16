@@ -88,7 +88,7 @@ public sealed interface PartialDate {
         /**
          * The date as the score shows it: the year alone, such as "1975", the month and the year,
          * such as "September 1975", or the month, the day and the year, such as
-         * "September 4, 1975". The year is four digits, each 0 to 9 in every locale.
+         * "September 4, 1975". Every digit of the date is 0 to 9 in every locale.
          */
         String displayText(MonthStyle monthStyle);
     }
@@ -151,8 +151,11 @@ public sealed interface PartialDate {
 
         @Override
         public String displayText(MonthStyle monthStyle) {
-            return Strings.get(
-                Strings.DATE_MONTH_DAY_YEAR, monthStyle.nameOf(date.getMonth()), date.getDayOfMonth(), yearText());
+            // The day goes to the pattern as text: MessageFormat writes a number with the digits of the
+            // default locale, which would mix them with the 0 to 9 of the year.
+            var dayText = String.format(Locale.ROOT, "%d", date.getDayOfMonth());
+
+            return Strings.get(Strings.DATE_MONTH_DAY_YEAR, monthStyle.nameOf(date.getMonth()), dayText, yearText());
         }
     }
 }

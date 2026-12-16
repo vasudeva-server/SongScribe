@@ -46,14 +46,14 @@ import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
 import songscribe.dom.Attribution;
 import songscribe.dom.AttributionLines;
+import songscribe.dom.Credit;
+import songscribe.dom.CreditedName;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
-import songscribe.dom.Person;
 import songscribe.dom.PersonYears;
-import songscribe.dom.WordsCredit;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
@@ -103,7 +103,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final JCheckBox arrangementCheck = new JCheckBox(
         Strings.get(Strings.DIALOG_SONG_SETTINGS_ARRANGEMENT)
     );
-    private final AttributionPreviewWidget attributionPreview = new AttributionPreviewWidget();
+    private final AttributionPreviewWidget attributionPreview;
 
     // The controls stay fields because the layout code adds them; everything read or
     // written after the build goes through the property over each one.
@@ -114,9 +114,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final Property<String> place =
         Controls.text(placeField, Timing.ON_COMMIT, Attribution::normalizePlace);
     private final Property<String> composer =
-        Controls.text(composerField, Timing.ON_COMMIT, text -> new Person(text).name());
+        Controls.text(composerField, Timing.ON_COMMIT, text -> new CreditedName(text).text());
     private final Property<String> lyricist =
-        Controls.text(lyricistField, Timing.ON_COMMIT, text -> lyricistNamed(text).name());
+        Controls.text(lyricistField, Timing.ON_COMMIT, text -> lyricistNamed(text).text());
     private final Property<LyricsSource> lyricsSource = Controls.item(lyricsSourceCombo);
     private final Property<MusicSource> musicSource = Controls.item(musicSourceCombo);
     private final Property<Boolean> differentDate = Controls.selected(differentDateCheckbox);
@@ -162,14 +162,10 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     // translation credit. Set by populate on every opening.
     private final ValueProperty<Boolean> hasTranslation = new ValueProperty<>(false);
 
-    // What the preview shows. A ValueProperty notifies only on a real change, so the
-    // effect over it re-packs the dialog when the preview's height can actually have
-    // moved, and on no other notification a dependency makes. Assigned in the constructor,
-    // which is the first point at which the derivation it is seeded from can run.
-    private final ValueProperty<AttributionPreviewWidget.PreviewState> previewState;
-
     SongSettingsAttributionTab(SongSettingsDialog dialog) {
         dialog.super(Strings.get(Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION));
+        var initialPreviewState = buildPreviewState();
+        attributionPreview = new AttributionPreviewWidget(initialPreviewState);
         placeField.setName(SongSettingsDialog.PLACE_FIELD);
         composerField.setName(SongSettingsDialog.COMPOSER_FIELD);
         lyricistField.setName(SongSettingsDialog.LYRICIST_FIELD);
@@ -184,8 +180,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         lyricsSourceCombo.setEditable(false);
         musicSourceCombo.setEditable(false);
         musicSourceCombo.setName(SongSettingsDialog.MUSIC_SOURCE_COMBO);
-        composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Person.SRI_CHINMOY.name());
-        lyricistField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Person.SRI_CHINMOY.name());
+        composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, CreditedName.SRI_CHINMOY.text());
+        lyricistField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, CreditedName.SRI_CHINMOY.text());
         lyricistField.setLineWrap(true);
         lyricistField.setWrapStyleWord(true);
         attributionPreview.setOpaque(true);
@@ -218,7 +214,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // than on every notification a dependency makes. Seeding the property from the
         // same derivation makes the binding's settling write an equal one, which is
         // silent.
-        previewState = new ValueProperty<>(buildPreviewState());
+        var previewState = new ValueProperty<>(initialPreviewState);
         WritableValue<AttributionPreviewWidget.PreviewState> preview = attributionPreview::setPreviewState;
         dialogBindings.bind(previewState, dialogBindings.computed(this::buildPreviewState));
         dialogBindings.bind(preview, previewState);
@@ -444,16 +440,16 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         }
     }
 
-    private Person getComposer() {
-        return new Person(composer.get());
+    private CreditedName getComposer() {
+        return new CreditedName(composer.get());
     }
 
-    private Person getLyricist() {
+    private CreditedName getLyricist() {
         return lyricistNamed(lyricist.get());
     }
 
-    private Person lyricistNamed(String text) {
-        return Person.lyricist(text, getComposer());
+    private CreditedName lyricistNamed(String text) {
+        return CreditedName.forWords(text, getComposer());
     }
 
     /**
@@ -472,8 +468,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     Attribution getAttribution() {
         return new Attribution(
             place.get(),
-            new MusicCredit(getComposer(), musicSource.get(), musicDate.getDate(), arrangement.get()),
-            new WordsCredit(getLyricist(), lyricsSource.get(), getWordsDate()),
+            new MusicCredit(
+                new Credit<>(getComposer(), musicSource.get(), musicDate.getDate()), arrangement.get()),
+            new Credit<>(getLyricist(), lyricsSource.get(), getWordsDate()),
             unofficialTranslation.get()
         );
     }
@@ -498,25 +495,26 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     void populate(SongSettingsInput input) {
         var attribution = input.metadata().attribution();
         var music = attribution.music();
-        var words = attribution.words();
+        var musicCredit = music.credit();
+        var wordsCredit = attribution.words();
         var fonts = input.fonts();
 
         hasTranslation.set(input.lyrics().hasTranslation());
         attributionFont.set(fonts.getFont(FontKey.ATTRIBUTION));
         subAttributionFont.set(fonts.getFont(FontKey.SUB_ATTRIBUTION));
         place.set(attribution.place());
-        composer.set(music.composer().name());
-        lyricist.set(words.lyricist().name());
+        composer.set(musicCredit.name().text());
+        lyricist.set(wordsCredit.name().text());
 
         // After the composer and the lyricist, because a date row that holds the years of another
         // person can find the year out of range, and then drops the month and the day.
-        musicDate.setDate(music.date());
-        lyricsSource.set(words.source());
-        musicSource.set(music.source());
+        musicDate.setDate(musicCredit.date());
+        lyricsSource.set(wordsCredit.source());
+        musicSource.set(musicCredit.source());
         arrangement.set(music.arrangement());
         unofficialTranslation.set(attribution.unofficialTranslation());
 
-        var storedWordsDate = words.date();
+        var storedWordsDate = wordsCredit.date();
         wordsDate.setDate(storedWordsDate);
         differentDate.set(storedWordsDate != PartialDate.EmptyDate.INSTANCE);
     }
@@ -577,10 +575,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      */
     private static final class AttributionPreviewWidget extends JComponent {
 
-        // Null until the first write, which the owning tab's binding makes while it is
-        // being constructed — before this widget is ever laid out or painted.
-        @Nullable
-        private TextBlock content = null;
+        private TextBlock content;
 
         /**
          * One value, so the binding can compare against what it last wrote and the tab's re-pack
@@ -588,46 +583,41 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          */
         record PreviewState(Font attributionFont, Font subAttributionFont, AttributionLines lines) {}
 
+        AttributionPreviewWidget(PreviewState initialState) {
+            content = contentOf(initialState);
+        }
+
+        private static TextBlock contentOf(PreviewState state) {
+            return TextBlock.forAttributionLines(
+                state.lines(), state.attributionFont(), state.subAttributionFont());
+        }
+
         /**
          * Batched so a refresh triggers one {@code revalidate}/{@code repaint}.
          */
         void setPreviewState(PreviewState state) {
-            content = TextBlock.forAttributionLines(
-                state.lines(), state.attributionFont(), state.subAttributionFont());
+            content = contentOf(state);
             revalidate();
             repaint();
         }
 
         @Override
         public Dimension getPreferredSize() {
-            var previewContent = content;
-
-            if (previewContent == null) {
-                return new Dimension(0, 0);
-            }
-
             return new Dimension(
-                DocumentScale.ssToPx(previewContent.widthSs()).sizePx(),
-                DocumentScale.ssToPx(previewContent.heightSs()).sizePx());
+                DocumentScale.ssToPx(content.widthSs()).sizePx(),
+                DocumentScale.ssToPx(content.heightSs()).sizePx());
         }
 
         @Override
         public Dimension getMaximumSize() {
             // Track the preferred size so the BoxLayout never stretches the
-            // preview vertically. Computed dynamically because the preferred
-            // size is zero until the first refresh writes the fonts.
+            // preview vertically.
             return getPreferredSize();
         }
 
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
-
-            var previewContent = content;
-
-            if (previewContent == null) {
-                return;
-            }
 
             var g2 = (Graphics2D) g;
             GraphicUtils.setRenderingHints(g2);
@@ -640,7 +630,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
                 var pixelsPerStaffSpace =
                     DocumentScale.PIXELS_PER_STAFF_SPACE * ViewScale.IDENTITY.factor();
                 g2.scale(pixelsPerStaffSpace, pixelsPerStaffSpace);
-                AttributionRenderer.getInstance().renderAtOrigin(g2, previewContent);
+                AttributionRenderer.getInstance().renderAtOrigin(g2, content);
             }
         }
     }

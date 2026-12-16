@@ -24,7 +24,7 @@ import songscribe.Strings;
 /**
  * How a credit on the score joins what is credited to a name.
  */
-enum CreditForm {
+public enum CreditForm {
     BY(Strings.ATTRIBUTION_CREDIT_BY),
     FROM(Strings.ATTRIBUTION_CREDIT_FROM),
     COLON(Strings.ATTRIBUTION_CREDIT_COLON);
@@ -38,8 +38,8 @@ enum CreditForm {
     /**
      * Sri Chinmoy is always credited "by", whatever the source of the words or the music is.
      */
-    CreditForm creditedTo(Person person) {
-        return person.isSriChinmoy() ? BY : this;
+    CreditForm creditedTo(CreditedName name) {
+        return name.isSriChinmoy() ? BY : this;
     }
 
     String heading(String roles) {

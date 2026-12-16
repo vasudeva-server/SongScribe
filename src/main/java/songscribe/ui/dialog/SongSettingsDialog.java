@@ -72,8 +72,8 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
 
     /**
      * Names a part of the song rather than a tab: {@link #TITLE} and {@link #SUBTITLE} share one
-     * tab but land on different fields. {@link #show(Section)} owns the mapping; the constant
-     * order carries no meaning.
+     * tab but land on different fields. The constant order carries no
+     * meaning.
      */
     public enum Section {
         TITLE,
@@ -97,9 +97,6 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         contentPanel.add(BorderLayout.CENTER, tabbedContent);
     }
 
-    /**
-     * One switch maps each section to both its tab and its control, so they cannot disagree.
-     */
     public void show(Section section) {
         switch (section) {
             case TITLE -> showTab(titleTab, titleTab.getTitleField());

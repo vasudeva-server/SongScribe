@@ -21,12 +21,11 @@
 package songscribe.io;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -34,7 +33,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.SongFactory;
-import songscribe.io.musicxml.MusicXmlWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -46,7 +44,8 @@ import static songscribe.io.XmlFixtures.legacyNote;
 
 /**
  * {@link SongFileLoader#load}: a document of either format that holds a key change restating the
- * key already in effect is refused as a stranded key change on its line, whichever reader read it.
+ * key already in effect is refused as a stranded key change on its line, whichever reader read it;
+ * a MusicXML document with a damaged unofficial-translation flag is a parse error.
  */
 class SongFileLoaderTest extends UnitTest {
 
@@ -76,6 +75,20 @@ class SongFileLoaderTest extends UnitTest {
                 assertThat(refused.cause().lineNumber()).isEqualTo(STRANDED_LINE_NUMBER));
     }
 
+    @Test
+    void testAMusicXmlFileWithADamagedUnofficialTranslationFlagIsAParseError(@TempDir Path directory)
+        throws IOException {
+        var file = directory.resolve("damaged.musicxml");
+        var field = "<miscellaneous-field name=\"music-source\">";
+        var damagedFlag = "<miscellaneous-field name=\"unofficial-translation\">tru</miscellaneous-field>";
+        var document = musicXmlDocument().replace(field, damagedFlag + field);
+        Files.writeString(file, document);
+
+        assertThat(document).contains(damagedFlag);
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+            .isInstanceOf(SongLoadResult.ParseError.class);
+    }
+
     static Stream<StrandedFileCase> strandedFileCases() {
         return Stream.of(
             new StrandedFileCase("a legacy document", "stranded.mssw", LEGACY_DOCUMENT),
@@ -92,17 +105,10 @@ class SongFileLoaderTest extends UnitTest {
         legacyNote("FINAL_DOUBLE_BARLINE")));
 
     private static String musicXmlDocument() {
-        var song = buildSong(line -> {
+        return XmlFixtures.musicXmlDocument(buildSong(line -> {
             line.line().setKey(DOCUMENT_KEY);
             notesAroundKeyChange(line, DOCUMENT_KEY);
             line.append(crotchet());
-        });
-        var text = new StringWriter();
-        var writer = new PrintWriter(text);
-
-        MusicXmlWriter.writeSong(song, writer);
-        writer.flush();
-
-        return text.toString();
+        }));
     }
 }

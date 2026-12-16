@@ -88,7 +88,8 @@ public record SongTitle(String text) {
     }
 
     /**
-     * @return the title alone when {@code number} is empty
+     * @return the number, a period, a space and the title, such as "12. Aspiration", or the title alone
+     *     when {@code number} is no number
      */
     public String numbered(SongNumber number) {
         var numberText = number.text();

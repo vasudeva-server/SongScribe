@@ -41,9 +41,6 @@ public record SongSettingsInput(
     LyricsContext lyrics
 ) implements Copyable<SongSettingsInput> {
 
-    /**
-     * {@link DocumentFonts} is the one mutable component, so it is the one that is rebuilt.
-     */
     @Override
     public SongSettingsInput copy() {
         return new SongSettingsInput(metadata, new DocumentFonts(fonts), lineWidthSs, lyrics);

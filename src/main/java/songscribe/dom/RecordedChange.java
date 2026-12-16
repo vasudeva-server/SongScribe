@@ -147,6 +147,16 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
+    /**
+     * @param stated the text that the file states as the number, which is not a song number
+     */
+    static RecordedChange songNumberRemoved(String stated) {
+        return new RecordedChange(
+            ChangeHeading.SONG_NUMBER_REMOVED,
+            new ChangeReason.NotASongNumber(stated),
+            null);
+    }
+
     static RecordedChange attachmentRemoved(Line line, Attachment attachment, ChangeReason reason) {
         var heading = switch (attachment) {
             case AnnotationAttachment ignored -> ChangeHeading.ANNOTATIONS_REMOVED;

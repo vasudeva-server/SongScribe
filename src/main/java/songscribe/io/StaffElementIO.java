@@ -197,7 +197,11 @@ public final class StaffElementIO {
 
     // Shared by startElement10 and startElement11 so an unknown token is rejected identically on
     // both.
-    private static ElementType resolveElementType(String name) throws SAXException {
+    private static ElementType resolveElementType(@Nullable String name) throws SAXException {
+        if (name == null) {
+            throw DocumentValidation.corrupt(LOG, "Corrupt document: element type missing");
+        }
+
         var elementType = LEGACY_ELEMENT_TYPE_NAMES.get(name);
 
         if (elementType == null) {
@@ -325,7 +329,7 @@ public final class StaffElementIO {
                 stemUp = false;
                 var type = attributes.getValue(XML_TYPE);
 
-                if (type.equals("NEWLINE")) {
+                if ("NEWLINE".equals(type)) {
                     where = null;
                     return true;
                 }
@@ -362,13 +366,7 @@ public final class StaffElementIO {
                 stemForced = false;
                 stemUp = false;
 
-                var type = attributes.getValue(XML_TYPE);
-
-                try {
-                    element = resolveElementType(type).newInstance();
-                } catch (NullPointerException e) {
-                    throw DocumentValidation.corrupt(LOG, "Corrupt document: unknown element type: '{}'", type);
-                }
+                element = resolveElementType(attributes.getValue(XML_TYPE)).newInstance();
             } else if (qName.equals(TempoIO.XML_TEMPO)) {
                 where = Where.TEMPO_CHANGE;
                 tempoReader = new TempoIO.TempoReader();
@@ -382,7 +380,9 @@ public final class StaffElementIO {
                     case XML_LYRIC -> {
                         where = Where.LYRIC;
                         var numberStr = attributes.getValue(XML_LYRIC_NUMBER);
-                        lyricNumber = numberStr != null ? Integer.parseInt(numberStr) : 1;
+                        lyricNumber = numberStr != null
+                            ? DocumentValidation.parseIntOrThrow(LOG, XML_LYRIC_NUMBER, numberStr)
+                            : 1;
                         lyricSyllabic = "";
                         lyricText = "";
                         lyricExtend = StoredLyric.Extend.NONE;

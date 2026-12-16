@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -33,34 +34,60 @@ import songscribe.UnitTest;
 import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.io.XmlFixtures.closeTag;
+import static songscribe.io.XmlFixtures.legacyDocument;
+import static songscribe.io.XmlFixtures.legacyLine;
+import static songscribe.io.XmlFixtures.legacyNote;
+import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.XmlFixtures.originalDocument;
 
 /**
- * {@link LegacySongLoader#load}: a {@code .mssw} document that is not a song is a parse error, not a
- * crash and not an empty song.
+ * {@link LegacySongLoader#load}: a {@code .mssw} file that cannot be read gives the result that
+ * names its fault, never a crash and never an empty song.
  */
 class LegacySongLoaderTest extends UnitTest {
 
     /**
-     * A document that is well-formed XML and is not a song.
+     * A document that cannot be read.
      *
      * @param description the case, as the test's display name
      * @param document    the document's text
+     * @param expected    the result type that names its fault
      */
-    private record NotASongCase(String description, String document) {}
+    private record UnreadableCase(String description, String document, Class<? extends SongLoadResult> expected) {}
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("notASongCases")
-    void testADocumentWithNoSongOrNoVersionIsAParseError(NotASongCase testCase, @TempDir Path directory)
+    @MethodSource("unreadableCases")
+    void testEachDocumentThatCannotBeReadGivesTheResultThatNamesItsFault(UnreadableCase testCase, @TempDir Path directory)
         throws IOException {
-        var file = directory.resolve("not-a-song.mssw");
+        var file = directory.resolve("unreadable.mssw");
         Files.writeString(file, testCase.document());
 
-        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(SongLoadResult.ParseError.class);
+        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
     }
 
-    static Stream<NotASongCase> notASongCases() {
+    @Test
+    void testAFileThatDoesNotExistIsAnIoError(@TempDir Path directory) {
+        var file = directory.resolve("missing.mssw");
+
+        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(SongLoadResult.IoError.class);
+    }
+
+    static Stream<UnreadableCase> unreadableCases() {
         return Stream.of(
-            new NotASongCase("a document with no song element", "<?xml version=\"1.0\"?><other/>"),
-            new NotASongCase("a song element with no version attribute", "<?xml version=\"1.0\"?><song/>"));
+            new UnreadableCase("a document with no song element", "<?xml version=\"1.0\"?><other/>", SongLoadResult.ParseError.class),
+            new UnreadableCase("a song element with no version attribute", "<?xml version=\"1.0\"?><song/>", SongLoadResult.ParseError.class),
+            new UnreadableCase("a version with no period", songWithVersion("2"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a version that is not numbers", songWithVersion("a.b"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a version older than the first", songWithVersion("0.9"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a damaged unofficial-translation flag", legacyDocument("<unofficialTranslation>tru</unofficialTranslation>"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a lyric number that is no number", legacyDocument("", legacyLine("", legacyNote("NOTE", openTag("lyric", "number", "x") + closeTag("lyric")))), SongLoadResult.ParseError.class),
+            new UnreadableCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), SongLoadResult.ParseError.class),
+            new UnreadableCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), SongLoadResult.ParseError.class),
+            new UnreadableCase("a version newer than the program reads", songWithVersion("99.0"), SongLoadResult.NewerVersion.class));
+    }
+
+    private static String songWithVersion(String version) {
+        return "<?xml version=\"1.0\"?><song version=\"" + version + "\"/>";
     }
 }

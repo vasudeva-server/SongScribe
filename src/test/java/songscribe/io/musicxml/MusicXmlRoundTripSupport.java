@@ -41,6 +41,7 @@ import static songscribe.UnitTest.FIXED_CLOCK;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
+import static songscribe.io.XmlFixtures.musicXmlDocument;
 import static songscribe.io.XmlFixtures.openTag;
 
 /**
@@ -264,10 +265,7 @@ final class MusicXmlRoundTripSupport {
     }
 
     static String writeToString(Song song) throws Exception {
-        var sw = new StringWriter();
-        var pw = new PrintWriter(sw);
-        MusicXmlWriter.writeSong(song, pw);
-        return sw.toString();
+        return musicXmlDocument(song);
     }
 
     static Song parse(String xml) throws Exception {

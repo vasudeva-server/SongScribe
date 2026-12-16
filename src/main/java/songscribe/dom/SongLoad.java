@@ -23,9 +23,6 @@ package songscribe.dom;
 /**
  * The one runner of a load: the whole of turning what a file reader builds into a song open for
  * editing, with the report of every change the load made to what the file said.
- *
- * <p>A reader builds the raw song and its pending marks and checks nothing. Every structural check
- * and repair is a load stage, so each holds for a song whichever reader built it.
  */
 public final class SongLoad {
 

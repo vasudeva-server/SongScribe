@@ -22,37 +22,39 @@ package songscribe.dom;
 import java.util.function.Consumer;
 
 /**
- * Who the words of a song come from, how, and when.
+ * Who the music or the words of a song come from, how, and when.
  *
  * <p>The constructor throws {@link IllegalArgumentException} when the year of {@code date} is out
- * of the years of {@code lyricist}, so no instance holds such a date.
+ * of the years of {@code name}, so no instance holds such a date.
+ *
+ * @param <S> decides which part of the song this credits
  */
-public record WordsCredit(Person lyricist, LyricsSource source, PartialDate date) {
+public record Credit<S extends CreditSource>(CreditedName name, S source, PartialDate date) {
 
-    public WordsCredit {
-        lyricist.years().requireContains(date);
+    public Credit {
+        name.years().requireContains(date);
     }
 
     /**
-     * @param fileDate the date that a file states for the words
+     * @param fileDate the date that a file states for the part of the song that this credits
      * @return this credit with that date, or with no date when its year is out of the years of
-     *     {@link #lyricist}
+     *     {@link #name}
      * @effects {@code report} gets at most one entry: for a date that the file states and the
      *     credit does not hold
      */
-    public WordsCredit withFileDate(FileDate fileDate, Consumer<RecordedChange> report) {
-        return withDate(fileDate.dateWithin(lyricist.years(), ChangeReason.DatedPart.WORDS, report));
+    public Credit<S> withFileDate(FileDate fileDate, Consumer<RecordedChange> report) {
+        return withDate(fileDate.dateWithin(name.years(), source.datedPart(), report));
     }
 
-    WordsCredit withoutDate() {
+    Credit<S> withoutDate() {
         return withDate(PartialDate.EmptyDate.INSTANCE);
     }
 
-    private WordsCredit withDate(PartialDate newDate) {
-        return new WordsCredit(lyricist, source, newDate);
+    private Credit<S> withDate(PartialDate newDate) {
+        return new Credit<>(name, source, newDate);
     }
 
     CreditForm creditForm() {
-        return source.creditForm().creditedTo(lyricist);
+        return source.creditForm().creditedTo(name);
     }
 }

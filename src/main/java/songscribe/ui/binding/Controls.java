@@ -40,6 +40,8 @@ import javax.swing.text.JTextComponent;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.binding.ObservableValue;
+import songscribe.binding.ObservableView;
 import songscribe.binding.Property;
 import songscribe.binding.ViewProperty;
 import songscribe.binding.ViewProperty.WriteNotification;
@@ -60,14 +62,17 @@ import songscribe.ui.component.TickSlider;
  * so an {@code ON_COMMIT} text property over one goes stale on a programmatic write; bind it
  * {@code WHILE_TYPING} or write through the property.
  *
+ * <p>A text control has at most one property, because a {@code setText} is routed into one only.
+ * Code that needs the text at another time than its property reports it reads {@link #typedText}.
+ *
  * <p>Every adapter names, in its own contract, the Swing route it observes and whether that
  * route fires on a programmatic write, because the wrong route loses writes and nothing
  * reports the loss.
  *
  * <h2>Lifecycle</h2>
  *
- * <p>Each factory registers a listener on the control and never removes it: the property lives
- * as long as the control, and both die with the dialog that built them. Do not build a property
+ * <p>Each factory registers a listener on the control and never removes it: the view lives
+ * as long as the control, and both die with the dialog that built them. Do not build a view
  * over a control that outlives the dialog holding the bindings.
  *
  * <p><b>Threading:</b> EDT-only, like everything in this package.
@@ -106,6 +111,18 @@ public final class Controls {
      */
     public static Property<String> text(JTextComponent field, Timing timing, UnaryOperator<String> normalizer) {
         return textProperty(field, timing, normalizer);
+    }
+
+    /**
+     * Observes the document, so it notifies at each edit the user makes, and also on a write from
+     * the program. One replacement of the text can notify twice, the first time with the field
+     * empty.
+     */
+    public static ObservableValue<String> typedText(JTextComponent field) {
+        var view = new ObservableView<String>(field::getText);
+        notifyOnDocumentChange(field, view);
+
+        return view;
     }
 
     /**
@@ -284,23 +301,7 @@ public final class Controls {
         BoundText.associate(field, property);
 
         if (timing == Timing.WHILE_TYPING) {
-            field.getDocument().addDocumentListener(new DocumentListener() {
-
-                @Override
-                public void insertUpdate(DocumentEvent event) {
-                    property.notifyObservers();
-                }
-
-                @Override
-                public void removeUpdate(DocumentEvent event) {
-                    property.notifyObservers();
-                }
-
-                @Override
-                public void changedUpdate(DocumentEvent event) {
-                    property.notifyObservers();
-                }
-            });
+            notifyOnDocumentChange(field, property);
         }
 
         if (normalizer != null || timing == Timing.ON_COMMIT) {
@@ -333,6 +334,26 @@ public final class Controls {
         }
 
         return property;
+    }
+
+    private static void notifyOnDocumentChange(JTextComponent field, ObservableView<String> view) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+
+            @Override
+            public void insertUpdate(DocumentEvent event) {
+                view.notifyObservers();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) {
+                view.notifyObservers();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {
+                view.notifyObservers();
+            }
+        });
     }
 
     private static <E> E selectedItem(JComboBox<E> combo) {

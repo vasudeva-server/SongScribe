@@ -34,6 +34,10 @@ public record PendingMarks(
     List<PendingTie> ties
 ) {
 
+    /** A file that states no mark of any kind. */
+    public static final PendingMarks NONE =
+        new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+
     public PendingMarks {
         tuplets = List.copyOf(tuplets);
         endings = List.copyOf(endings);

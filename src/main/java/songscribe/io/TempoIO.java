@@ -35,8 +35,8 @@ public final class TempoIO {
     // version 1.1
     static final String XML_TEMPO = "tempo";
     // version 1.0
-    private static final String XML_TEMPO_CHANGE = "tempochange";
-    private static final String XML_POS = "position";
+    static final String XML_TEMPO_CHANGE = "tempochange";
+    static final String XML_POS = "position";
     static final String XML_VISIBLE_TEMPO = "visibletempo";
     static final String XML_TEMPO_TYPE = "tempotype";
     static final String XML_TEMPO_DESCRIPTION = "tempodescription";

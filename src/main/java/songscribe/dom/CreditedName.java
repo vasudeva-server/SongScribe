@@ -25,47 +25,48 @@ import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
 
 /**
- * Who a song credits with its music or its words. The name can hold several people, on one line or
- * more.
+ * The name that a song credits with its music or its words. It can be that of a person, of several
+ * people, on one line or more, or of a source that is no person, such as a tradition or a book.
  *
  * <p>The record normalizes the name, so a caller may pass raw text, as typed or read from storage.
  */
-public record Person(String name) {
+public record CreditedName(String text) {
 
     private static final String SRI_CHINMOY_NAME = "Sri Chinmoy";
 
     private static final Pattern BLANK_LINE_RUN = Pattern.compile("(\\s*\\n){2,}");
 
     /** Sri Chinmoy alone, whom a blank name credits. */
-    public static final Person SRI_CHINMOY = new Person(SRI_CHINMOY_NAME);
+    public static final CreditedName SRI_CHINMOY = new CreditedName(SRI_CHINMOY_NAME);
 
     /**
-     * @param name raw text
-     * @invariant {@link #name} has no whitespace around it, no blank line, each run of spaces after
+     * @param text raw text
+     * @invariant {@link #text} has no whitespace around it, no blank line, each run of spaces after
      *     other text as one space, and its quotes, dashes and dots typographic; a short A stays
-     * @invariant {@link #name} is that of {@link #SRI_CHINMOY} when the raw text carries no other
+     * @invariant {@link #text} is that of {@link #SRI_CHINMOY} when the raw text carries no other
      *     content
-     * @invariant idempotent: {@code new Person(person.name())} equals {@code person}
+     * @invariant idempotent: {@code new CreditedName(name.text())} equals {@code name}
      */
-    public Person {
-        var cleaned = StringUtils.processText(name, ShortA.KEEP);
+    public CreditedName {
+        var cleaned = StringUtils.processText(text, ShortA.KEEP);
         var collapsed = BLANK_LINE_RUN.matcher(cleaned).replaceAll("\n");
-        name = collapsed.isEmpty() ? SRI_CHINMOY_NAME : collapsed;
+        text = collapsed.isEmpty() ? SRI_CHINMOY_NAME : collapsed;
     }
 
     /**
-     * Whoever wrote the music is credited with the words too, unless the text names someone else.
+     * The name that is credited with the music is credited with the words too, unless the text gives
+     * another.
      *
      * @param text raw text
-     * @return {@code composer} when {@code text} is empty or only whitespace
+     * @return {@code nameForMusic} when {@code text} is empty or only whitespace
      */
-    public static Person lyricist(String text, Person composer) {
-        return text.trim().isEmpty() ? composer : new Person(text);
+    public static CreditedName forWords(String text, CreditedName nameForMusic) {
+        return text.isBlank() ? nameForMusic : new CreditedName(text);
     }
 
     /**
      * @return {@code true} only for the name of Sri Chinmoy alone, so {@code false} for a name that
-     *     holds him and another person
+     *     holds his and another
      */
     public boolean isSriChinmoy() {
         return equals(SRI_CHINMOY);

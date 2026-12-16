@@ -23,15 +23,14 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class PersonTest extends UnitTest {
+class CreditedNameTest extends UnitTest {
 
-    private static final Person COMPOSER = new Person("Composer");
+    private static final CreditedName NAME_FOR_MUSIC = new CreditedName("Composer");
 
     private record NameCase(String description, String raw, String expected) {
 
@@ -42,7 +41,7 @@ class PersonTest extends UnitTest {
     }
 
     static Stream<NameCase> nameCases() {
-        var sriChinmoy = Person.SRI_CHINMOY.name();
+        var sriChinmoy = CreditedName.SRI_CHINMOY.text();
 
         return Stream.of(
             new NameCase("a plain name stays", sriChinmoy, sriChinmoy),
@@ -62,21 +61,37 @@ class PersonTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("nameCases")
     void testTheNameIsNormalized(NameCase testCase) {
-        assertThat(new Person(testCase.raw()).name()).isEqualTo(testCase.expected());
+        assertThat(new CreditedName(testCase.raw()).text()).isEqualTo(testCase.expected());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("nameCases")
-    void testAPersonOfTheNameOfAPersonIsThatPerson(NameCase testCase) {
-        var once = new Person(testCase.raw());
+    void testNormalizingANormalizedNameChangesNothing(NameCase testCase) {
+        var once = new CreditedName(testCase.raw());
 
-        assertThat(new Person(once.name())).isEqualTo(once);
+        assertThat(new CreditedName(once.text())).isEqualTo(once);
     }
 
-    @ParameterizedTest(name = "\"{0}\"")
-    @ValueSource(strings = {"", " \n\t "})
-    void testABlankLyricistIsTheComposer(String text) {
-        assertThat(Person.lyricist(text, COMPOSER)).isEqualTo(COMPOSER);
+    private record WordsCase(String description, String text, CreditedName expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<WordsCase> wordsCases() {
+        return Stream.of(
+            new WordsCase("empty text is the name of the music", "", NAME_FOR_MUSIC),
+            new WordsCase("text of only whitespace is the name of the music", " \n\t ", NAME_FOR_MUSIC),
+            new WordsCase("a named lyricist is kept", "Lyricist", new CreditedName("Lyricist"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("wordsCases")
+    void testTheNameForTheWordsIsTheLyricistOrElseTheComposer(WordsCase testCase) {
+        assertThat(CreditedName.forWords(testCase.text(), NAME_FOR_MUSIC)).isEqualTo(testCase.expected());
     }
 
     private record YearsCase(String description, String name, PersonYears expected) {
@@ -88,7 +103,7 @@ class PersonTest extends UnitTest {
     }
 
     static Stream<YearsCase> yearsCases() {
-        var sriChinmoy = Person.SRI_CHINMOY.name();
+        var sriChinmoy = CreditedName.SRI_CHINMOY.text();
 
         return Stream.of(
             new YearsCase("Sri Chinmoy", sriChinmoy, PersonYears.SRI_CHINMOY),
@@ -101,6 +116,6 @@ class PersonTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("yearsCases")
     void testTheNameDecidesTheYears(YearsCase testCase) {
-        assertThat(new Person(testCase.name()).years()).isEqualTo(testCase.expected());
+        assertThat(new CreditedName(testCase.name()).years()).isEqualTo(testCase.expected());
     }
 }

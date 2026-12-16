@@ -65,6 +65,8 @@ The correct structure:
 - `FontKey` holds the two preference keys of its default font, in place of the array `FONT_PREFS_KEYS` (`:39`). `defaultFonts()` fills each `FontKey`, so a set with a missing role cannot exist, and a new role does not compile without its default.
 - `HeaderMapper`, `ViewIO.ViewReader.getDocumentFonts` and `SongSettingsController.commit` build their fonts with `withFont`.
 - `SongSettingsInput.copy` answers itself, as `Copyable` states for an immutable type. `DialogOps` requires the interface of the dialog input.
+- The Song Settings dialog answers with a `DocumentFonts`: the one it was given, with the edited roles replaced through `withFont`. `SongSettingsOutput.EditedFonts`, its `ROLES` and both of its checks go, with `editedFontsOf` in `SongSettingsControllerTest`.
+- `TextBlock.forAttributionLines` and the preview state of `SongSettingsAttributionTab` take a `DocumentFonts` in place of two `Font`s.
 
 A defensive copy in `Song.getFonts` and `Song.setFonts` is ruled out: the two values of a `FontChange` stay mutable, so a holder of a `SongDidChangeNotification` can still change what an undo restores.
 

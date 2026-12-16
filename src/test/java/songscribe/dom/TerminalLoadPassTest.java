@@ -28,14 +28,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.loadCompactSong;
+import static songscribe.dom.SongFactory.loadCompactSongWithEnding;
 
 /**
  * {@link TerminalLoadPass#run}, as {@link SongLoad#run} runs it: a final double barline stands
- * only as the song's last element, each one that does not is removed and reported on its line, and
- * the song's last element is a valid terminal afterwards.
+ * only as the song's last element, each one that does not is removed and reported on its line,
+ * before any span that its removal takes, and the song's last element is a valid terminal
+ * afterwards.
  */
 class TerminalLoadPassTest extends UnitTest {
 
@@ -93,18 +96,8 @@ class TerminalLoadPassTest extends UnitTest {
 
     @Test
     void testABarLineEndingTheSongBecomesItsFinalBarLineAndAnEndingOnItStays() throws RefusedSongException {
-        var loaded = loadCompactSong(
-            song -> {
-                var line = song.getLine(0);
-
-                return new PendingMarks(
-                    List.of(),
-                    List.of(new PendingEnding(
-                        line.getElement(ENDING_ANCHOR_INDEX), line.getElement(CLOSING_BAR_INDEX),
-                        UserOffset.NONE)),
-                    List.of(), List.of(), List.of(), List.of());
-            },
-            STARTING_KEY, ENDING_ON_CLOSING_BAR);
+        var loaded = loadCompactSongWithEnding(
+            new ElementRange(ENDING_ANCHOR_INDEX, CLOSING_BAR_INDEX), STARTING_KEY, ENDING_ON_CLOSING_BAR);
         var line = loaded.song().getLine(0);
 
         assertThat(line.elementCount()).as("the barline is replaced, not followed by a terminal")
@@ -124,4 +117,17 @@ class TerminalLoadPassTest extends UnitTest {
     /** The closing barline of {@link #ENDING_ON_CLOSING_BAR}, the song's last element. */
     private static final int CLOSING_BAR_INDEX = 8;
 
+    @Test
+    void testTheEntryForARemovedFinalBarLinePrecedesTheEntryForTheEndingItsRemovalTakes()
+        throws RefusedSongException {
+        var loaded = loadCompactSongWithEnding(
+            new ElementRange(ENDING_ANCHOR_INDEX, CLOSING_BAR_INDEX),
+            STARTING_KEY, ENDING_ON_REMOVED_FINAL_BAR, "3 3");
+
+        assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
+            .containsExactly(ChangeHeading.FINAL_BARLINES_REMOVED, ChangeHeading.ENDINGS_REMOVED);
+    }
+
+    /** {@link #ENDING_ON_CLOSING_BAR} with a final double barline as its closing barline. */
+    private static final String ENDING_ON_REMOVED_FINAL_BAR = "3 3 | 3 3 :| 3 3 F";
 }

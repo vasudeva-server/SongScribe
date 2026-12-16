@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <movement-number>7</movement-number>
+  <movement-title>Morning light</movement-title>
+  <identification>
+    <creator type="composer">Traditional</creator>
+    <creator type="lyricist">Rabindranath Tagore</creator>
+    <creator type="arranger">Sri Chinmoy</creator>
+    <rights>Copyright © 2026 Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0</rights>
+    <encoding>
+      <software>SongScribe 2.0.0</software>
+      <encoding-date>2026-01-01</encoding-date>
+      <supports type="yes" element="accidental"/>
+      <supports type="yes" element="beam"/>
+      <supports type="yes" element="stem"/>
+      <supports type="yes" element="note" attribute="relative-x"/>
+    </encoding>
+    <miscellaneous>
+      <miscellaneous-field name="composition-date">2008-03-14</miscellaneous-field>
+      <miscellaneous-field name="lyrics-date">2005-06-02</miscellaneous-field>
+      <miscellaneous-field name="composition-place">Annam Brahma, Queens</miscellaneous-field>
+      <miscellaneous-field name="lyrics-source">TEXT</miscellaneous-field>
+      <miscellaneous-field name="music-source">OTHER</miscellaneous-field>
+      <miscellaneous-field name="unofficial-translation">true</miscellaneous-field>
+      <miscellaneous-field name="sub-attribution-font">SourceSans3SongScribe-MediumItalic</miscellaneous-field>
+      <miscellaneous-field name="sub-attribution-font-size">15</miscellaneous-field>
+    </miscellaneous>
+  </identification>
+  <defaults>
+    <scaling>
+      <millimeters>7</millimeters>
+      <tenths>40</tenths>
+    </scaling>
+    <page-layout>
+      <page-height>1596</page-height>
+      <page-width>900.00</page-width>
+    </page-layout>
+    <staff-layout>
+      <staff-distance>0</staff-distance>
+    </staff-layout>
+    <music-font font-family="Bravura" font-size="32"/>
+    <word-font font-family="SourceSans3SongScribe-Medium" font-size="16"/>
+    <lyric-font font-family="SourceSans3SongScribe-Medium" font-size="18"/>
+    <lyric-language xml:lang="en"/>
+  </defaults>
+  <credit>
+    <credit-type>title</credit-type>
+    <credit-words justify="center" font-family="SourceSans3SongScribe-SemiBold" font-style="normal" font-size="32" font-weight="normal">7. Morning light</credit-words>
+  </credit>
+  <credit>
+    <credit-type>subtitle</credit-type>
+    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="24" font-weight="normal">A song of dawn</credit-words>
+  </credit>
+  <credit>
+    <credit-type>composer</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Traditional</credit-words>
+  </credit>
+  <credit>
+    <credit-type>lyricist</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Rabindranath Tagore</credit-words>
+  </credit>
+  <credit>
+    <credit-type>arranger</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Sri Chinmoy</credit-words>
+  </credit>
+  <credit>
+    <credit-type>composition date</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">2008-03-14</credit-words>
+  </credit>
+  <credit>
+    <credit-type>lyrics date</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">2005-06-02</credit-words>
+  </credit>
+  <credit>
+    <credit-type>rights</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Copyright © 2026 Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0</credit-words>
+  </credit>
+  <credit>
+    <credit-type>place</credit-type>
+    <credit-words relative-y="0.00" font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="16" font-weight="normal">Annam Brahma, Queens</credit-words>
+  </credit>
+  <credit>
+    <credit-type>translation</credit-type>
+    <credit-words font-family="SourceSans3SongScribe-Medium" font-style="normal" font-size="18" font-weight="normal">A translation</credit-words>
+  </credit>
+  <part-list>
+    <score-part id="P1">
+      <part-name/>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <direction>
+        <direction-type>
+          <metronome>
+            <beat-unit>quarter</beat-unit>
+            <per-minute>120</per-minute>
+          </metronome>
+        </direction-type>
+        <direction-type>
+          <words>Moderate</words>
+        </direction-type>
+        <sound tempo="120"/>
+      </direction>
+      <print new-system="yes"/>
+      <attributes>
+        <divisions>13440</divisions>
+        <key>
+          <fifths>-5</fifths>
+          <mode>major</mode>
+        </key>
+        <time print-object="no">
+          <senza-misura/>
+        </time>
+        <clef>
+          <sign>G</sign>
+          <line>2</line>
+        </clef>
+      </attributes>
+      <note>
+        <pitch>
+          <step>B</step>
+          <alter>-1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>13440</duration>
+        <type>quarter</type>
+      </note>
+      <note>
+        <pitch>
+          <step>B</step>
+          <alter>-1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>13440</duration>
+        <type>quarter</type>
+      </note>
+      <note>
+        <pitch>
+          <step>B</step>
+          <alter>-1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>13440</duration>
+        <type>quarter</type>
+      </note>
+      <barline location="right">
+        <bar-style>none</bar-style>
+      </barline>
+    </measure>
+  </part>
+</score-partwise>

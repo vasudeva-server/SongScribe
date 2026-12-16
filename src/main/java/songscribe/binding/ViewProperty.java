@@ -22,16 +22,14 @@ package songscribe.binding;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+
 import org.jspecify.annotations.Nullable;
 
 /**
- * A {@link Property} that views storage owned by something else, never a second copy of it.
- *
- * <p>Registering whatever calls {@link #notifyObservers}, and undoing it, is the adapter's
- * job. A view over process-global storage must outlive the dialogs that bind it rather than
- * being created per dialog.
+ * An {@link ObservableView} that also writes the storage it views. The promises of
+ * {@link ObservableView} apply unchanged.
  */
-public final class ViewProperty<T extends @Nullable Object> implements Property<T> {
+public final class ViewProperty<T extends @Nullable Object> extends ObservableView<T> implements Property<T> {
 
     public enum WriteNotification {
         /** The storage reports a write on its own, so notifying here too would notify twice. */
@@ -41,22 +39,13 @@ public final class ViewProperty<T extends @Nullable Object> implements Property<
         FROM_WRITE
     }
 
-    private final Observers observers = new Observers();
-    private final Supplier<T> reader;
     private final Consumer<T> writer;
     private final WriteNotification writeNotification;
 
     public ViewProperty(Supplier<T> reader, Consumer<T> writer, WriteNotification writeNotification) {
-        this.reader = reader;
+        super(reader);
         this.writer = writer;
         this.writeNotification = writeNotification;
-    }
-
-    @Override
-    public T get() {
-        DependencyTracker.track(this);
-
-        return reader.get();
     }
 
     @Override
@@ -64,16 +53,7 @@ public final class ViewProperty<T extends @Nullable Object> implements Property<
         writer.accept(value);
 
         if (writeNotification == WriteNotification.FROM_WRITE) {
-            observers.notifyObservers();
+            notifyObservers();
         }
-    }
-
-    @Override
-    public Subscription observe(Runnable onNotify) {
-        return observers.add(onNotify);
-    }
-
-    public void notifyObservers() {
-        observers.notifyObservers();
     }
 }

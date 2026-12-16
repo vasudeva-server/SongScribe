@@ -27,7 +27,7 @@ import songscribe.Strings;
  * <p>The names of the constants are written to MusicXML files. A new name for a constant makes each
  * saved file that holds the old name unreadable.
  */
-public enum LyricsSource {
+public enum LyricsSource implements CreditSource {
     LYRICIST(CreditForm.BY, Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
     TEXT(CreditForm.FROM, Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),
     OTHER(CreditForm.COLON, Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
@@ -40,8 +40,14 @@ public enum LyricsSource {
         this.labelKey = labelKey;
     }
 
-    CreditForm creditForm() {
+    @Override
+    public CreditForm creditForm() {
         return creditForm;
+    }
+
+    @Override
+    public ChangeReason.DatedPart datedPart() {
+        return ChangeReason.DatedPart.WORDS;
     }
 
     @Override

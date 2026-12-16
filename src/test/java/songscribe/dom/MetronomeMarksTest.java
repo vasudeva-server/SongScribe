@@ -39,6 +39,7 @@ import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactElement;
+import static songscribe.dom.SongFactory.loadSongOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
@@ -53,10 +54,10 @@ import static songscribe.dom.TempoSongs.tempo;
 import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
- * {@link MetronomeMarks#settle} as it holds when an edit's modification bracket closes: an edit
- * that makes a tempo change or a beat change redundant removes that mark, and an edit that leaves a
- * mark on the song's first element removes that mark. Each removal is reported under the heading of
- * its kind on its line, and one undo restores the marks and the edit together.
+ * {@link MetronomeMarks#settle} as it holds when an edit's modification bracket closes and when a
+ * load ends: a redundant tempo change or beat change is removed, and so is a mark on the song's
+ * first element. Each removal is reported under the heading of its kind on its line, and one undo
+ * of an edit restores the marks and the edit together.
  *
  * <p>Every song starts at {@link Tempo#DEFAULT}, and its marks are {@link TempoSongs}'.
  */
@@ -255,6 +256,47 @@ class MetronomeMarksTest extends UnitTest {
                     ChangeReason.General.MARK_FIRST_ELEMENT,
                     new LineRange(FIRST_LINE, FIRST_LINE)));
         });
+    }
+
+    @Test
+    void testALoadRemovesARedundantTempoChangeAndARedundantBeatChangeAndReportsBothOnTheirLines()
+        throws RefusedSongException {
+        var loaded = loadSongOfLines(List.of(
+            List.of(crotchet(), marked(crotchet(), tempoChange(SONG_TEMPO.beat(), SONG_BPM))),
+            List.of(
+                marked(crotchet(), beatChange(BeatUnit.CROTCHET, BeatUnit.CROTCHET)),
+                marked(crotchet(), tempoChange(SONG_TEMPO.beat(), SLOWER_BPM)))));
+        var song = loaded.song();
+
+        assertThat(song.getLine(FIRST_LINE).getElement(1).findAttachment(AttachmentKind.METRONOME)).isNull();
+        assertThat(song.getLine(SECOND_LINE).getElement(0).findAttachment(AttachmentKind.METRONOME)).isNull();
+        assertThat(song.getLine(SECOND_LINE).getElement(1).findAttachment(AttachmentKind.METRONOME))
+            .as("a mark that changes the tempo stays")
+            .isNotNull();
+        assertThat(loaded.report().changes()).containsExactly(
+            new ReportedChange(
+                ChangeHeading.TEMPO_CHANGES_REMOVED,
+                ChangeReason.General.TEMPO_CHANGE_REDUNDANT,
+                new LineRange(FIRST_LINE, FIRST_LINE)),
+            new ReportedChange(
+                ChangeHeading.BEAT_CHANGES_REMOVED,
+                ChangeReason.General.BEAT_CHANGE_REDUNDANT,
+                new LineRange(SECOND_LINE, SECOND_LINE)));
+    }
+
+    @Test
+    void testALoadRemovesAndReportsAMarkOnTheFirstElementAndTheSongsTempoDoesNotChange()
+        throws RefusedSongException {
+        var loaded = loadSongOfLines(List.of(List.of(
+            marked(crotchet(), tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)), crotchet())));
+        var song = loaded.song();
+
+        assertThat(song.getLine(FIRST_LINE).getElement(0).findAttachment(AttachmentKind.METRONOME)).isNull();
+        assertThat(song.getTempo()).isEqualTo(SONG_TEMPO);
+        assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
+            ChangeHeading.TEMPO_CHANGES_REMOVED,
+            ChangeReason.General.MARK_FIRST_ELEMENT,
+            new LineRange(FIRST_LINE, FIRST_LINE)));
     }
 
     private static void removeMark(Song song, ElementLocation location) {

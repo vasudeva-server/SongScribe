@@ -26,10 +26,12 @@ import java.time.Year;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -49,10 +51,10 @@ class FileDateTest extends UnitTest {
     /** Years that contain each date here, so no case is out of range. */
     private static final PersonYears YEARS = PersonYears.ANYONE_ELSE;
 
-    private static final int FEBRUARY =Month.FEBRUARY.getValue();
+    private static final int FEBRUARY = Month.FEBRUARY.getValue();
     private static final int DAY_IN_FEBRUARY = 14;
 
-    private static final String PARTS_TEXT = "the parts as text";
+    private final Locale originalLocale = Locale.getDefault();
 
     /**
      * @param reason the reason for one part of the song, or {@code null} for a date with no change
@@ -87,17 +89,17 @@ class FileDateTest extends UnitTest {
             text("1984-02-31", day("1984-02-29"), dayChanged("1984-02-31", "1984-02-29")),
             text("1983-04-31", day("1983-04-30"), dayChanged("1983-04-31", "1983-04-30")),
             text("1983-02-00", month("1983-02"), partKept("1983-02-00")),
-            parts("no part", new FileDate.Parts("", null, null), "", NO_DATE, null),
-            parts("a year with spaces around it",
-                new FileDate.Parts(" 1983 ", null, null), PARTS_TEXT, year("1983"), null),
+            parts("no part", new FileDate.Parts("", null, null), NO_DATE, null),
+            parts("a year of only spaces", new FileDate.Parts("  ", null, null), NO_DATE, null),
+            parts("a year with spaces around it", new FileDate.Parts(" 1983 ", null, null), year("1983"), null),
             parts("a month and a day with no year",
-                new FileDate.Parts("", FEBRUARY, DAY_IN_FEBRUARY), PARTS_TEXT, NO_DATE, notADate(PARTS_TEXT)),
+                new FileDate.Parts("", FEBRUARY, DAY_IN_FEBRUARY), NO_DATE, notADate("?-2-14")),
             parts("a year that is not four digits, with a month",
-                new FileDate.Parts("83", FEBRUARY, null), PARTS_TEXT, NO_DATE, notADate(PARTS_TEXT)),
+                new FileDate.Parts("83", FEBRUARY, null), NO_DATE, notADate("83-2")),
             parts("a day with no month",
-                new FileDate.Parts("1983", null, DAY_IN_FEBRUARY), PARTS_TEXT, year("1983"), partKept(PARTS_TEXT)),
+                new FileDate.Parts("1983", null, DAY_IN_FEBRUARY), year("1983"), partKept("1983-?-14")),
             parts("a negative day",
-                new FileDate.Parts("1983", FEBRUARY, -1), PARTS_TEXT, month("1983-02"), partKept(PARTS_TEXT))
+                new FileDate.Parts("1983", FEBRUARY, -1), month("1983-02"), partKept("1983-2--1"))
         );
     }
 
@@ -136,6 +138,19 @@ class FileDateTest extends UnitTest {
         assertThat(changes).isEmpty();
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("statedDates")
+    void testOfIsoTextIsTheInverseOfIsoDateInALocaleWithItsOwnDigits(PartialDate.Stated date) {
+        Locale.setDefault(Locale.forLanguageTag(PartialDateTest.LOCALE_WITH_OWN_DIGITS));
+
+        testOfIsoTextIsTheInverseOfIsoDate(date);
+    }
+
+    @AfterEach
+    void restoreDefaultLocale() {
+        Locale.setDefault(originalLocale);
+    }
+
     private static DateCase text(
         String stated, PartialDate expected, @Nullable Function<DatedPart, ChangeReason> reason
     ) {
@@ -145,11 +160,10 @@ class FileDateTest extends UnitTest {
     private static DateCase parts(
         String description,
         FileDate.Parts parts,
-        String stated,
         PartialDate expected,
         @Nullable Function<DatedPart, ChangeReason> reason
     ) {
-        return new DateCase("parts: " + description, FileDate.of(parts, stated), expected, reason);
+        return new DateCase("parts: " + description, FileDate.of(parts), expected, reason);
     }
 
     private static PartialDate.YearOnly year(String year) {

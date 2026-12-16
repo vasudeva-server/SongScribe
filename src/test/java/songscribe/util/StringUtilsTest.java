@@ -316,6 +316,18 @@ class StringUtilsTest extends UnitTest {
                 "  \t  ",
                 "",
                 ""
+            ),
+            new ProcessTextCase(
+                "an ideographic space at either end is trimmed",
+                "　Hă　",
+                "Hă",
+                "Ha"
+            ),
+            new ProcessTextCase(
+                "text of only an ideographic space becomes empty",
+                "　",
+                "",
+                ""
             )
         );
     }

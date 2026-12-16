@@ -55,11 +55,12 @@ public class TranslationComponent extends ScoreComponent {
 
     public double getTextWidth(Graphics2D g2) {
         var song = getSong();
-        var translation = song.getTranslatedLyrics();
 
-        if (translation.isEmpty()) {
+        if (!song.hasTranslation()) {
             return 0;
         }
+
+        var translation = song.getTranslatedLyrics();
 
         var lyricsFont = zoomedFont(getFont());
 
@@ -82,11 +83,12 @@ public class TranslationComponent extends ScoreComponent {
     @Override
     protected void render(Graphics2D g2) {
         var song = getSong();
-        var translation = song.getTranslatedLyrics();
 
-        if (translation.isEmpty()) {
+        if (!song.hasTranslation()) {
             return;
         }
+
+        var translation = song.getTranslatedLyrics();
 
         try (var _ = GraphicsState.save(
             g2,
@@ -118,11 +120,12 @@ public class TranslationComponent extends ScoreComponent {
     @Override
     public Dimension getPreferredSize() {
         var song = getSong();
-        var translation = song.getTranslatedLyrics();
 
-        if (translation.isEmpty()) {
+        if (!song.hasTranslation()) {
             return new Dimension(0, 0);
         }
+
+        var translation = song.getTranslatedLyrics();
 
         var lyricsFont = zoomedFont(getFont());
 

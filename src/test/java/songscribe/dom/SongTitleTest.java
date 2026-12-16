@@ -22,7 +22,6 @@ package songscribe.dom;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -163,14 +162,28 @@ class SongTitleTest extends UnitTest {
         assertThat(titleOf(List.of("my", "Lov" + end), 2)).isEqualTo("my Lov" + end);
     }
 
-    @Test
-    void testNumberedIsTheTitleAloneWhenTheNumberIsEmpty() {
-        assertThat(new SongTitle("Aspiration").numbered(new SongNumber("  "))).isEqualTo("Aspiration");
+    /** A song number and the text that {@link SongTitle#numbered} promises for it. */
+    private record NumberedCase(String description, SongNumber number, String expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
     }
 
-    @Test
-    void testNumberedPutsTheNumberBeforeTheTitle() {
-        assertThat(new SongTitle("Aspiration").numbered(new SongNumber("12"))).isEqualTo("12. Aspiration");
+    static Stream<NumberedCase> numberedCases() {
+        return Stream.of(
+            new NumberedCase("a song with no number is its title alone",
+                SongNumber.NoNumber.INSTANCE, "Aspiration"),
+            new NumberedCase("a number comes before the title, after a period and a space",
+                new SongNumber.Numbered(12), "12. Aspiration")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("numberedCases")
+    void testNumberedHasTheFormOfTheNumberAndTheTitle(NumberedCase testCase) {
+        assertThat(new SongTitle("Aspiration").numbered(testCase.number())).isEqualTo(testCase.expected());
     }
 
     private static String titleOf(List<String> words, int maxWords) {

@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,8 +46,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import songscribe.dom.CreditedName;
 import songscribe.dom.PartialDate;
-import songscribe.dom.Person;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
 
@@ -88,9 +89,6 @@ final class HeaderBuilder {
         scorePartwise.setMovementTitle(metadata.title().text());
     }
 
-    /**
-     * The {@code <encoding>} block is dated from {@code headerText} so tests can pin a fixed date.
-     */
     static void buildIdentification(
             BuildContext context, ScorePartwise scorePartwise, HeaderText headerText) {
         var song = context.song();
@@ -100,11 +98,11 @@ final class HeaderBuilder {
         var identification = factory.createIdentification();
         var creators = identification.getCreator();
         var music = attribution.music();
-        creators.add(newCreator(factory, music.composer(), CreatorType.COMPOSER));
-        creators.add(newCreator(factory, attribution.words().lyricist(), CreatorType.LYRICIST));
+        creators.add(newCreator(factory, music.credit().name(), CreatorType.COMPOSER));
+        creators.add(newCreator(factory, attribution.words().name(), CreatorType.LYRICIST));
 
         if (music.arrangement()) {
-            creators.add(newCreator(factory, Person.SRI_CHINMOY, CreatorType.ARRANGER));
+            creators.add(newCreator(factory, CreditedName.SRI_CHINMOY, CreatorType.ARRANGER));
         }
 
         var rights = factory.createTypedText();
@@ -117,9 +115,9 @@ final class HeaderBuilder {
         scorePartwise.setIdentification(identification);
     }
 
-    private static TypedText newCreator(ObjectFactory factory, Person person, CreatorType type) {
+    private static TypedText newCreator(ObjectFactory factory, CreditedName name, CreatorType type) {
         var creator = factory.createTypedText();
-        creator.setValue(person.name());
+        creator.setValue(name.text());
         creator.setType(type.token());
         return creator;
     }
@@ -158,7 +156,7 @@ final class HeaderBuilder {
     private static Miscellaneous buildMiscellaneous(ObjectFactory factory, Song song) {
         var fields = new LinkedHashMap<MiscellaneousField, String>();
         var attribution = song.getMetadata().attribution();
-        var music = attribution.music();
+        var music = attribution.music().credit();
         var words = attribution.words();
 
         if (music.date() instanceof PartialDate.Stated compositionDate) {
@@ -182,9 +180,14 @@ final class HeaderBuilder {
             fields.put(MiscellaneousField.UNOFFICIAL_TRANSLATION, "true");
         }
 
-        var subAttributionFont = song.getFonts().getFont(FontKey.SUB_ATTRIBUTION);
-        fields.put(MiscellaneousField.SUB_ATTRIBUTION_FONT, subAttributionFont.getPSName());
-        fields.put(MiscellaneousField.SUB_ATTRIBUTION_FONT_SIZE, String.valueOf(subAttributionFont.getSize()));
+        var fonts = song.getFonts();
+
+        for (var fontKey : FontKey.values()) {
+            var font = fonts.getFont(fontKey);
+            var fontFields = FontFields.of(fontKey);
+            fields.put(fontFields.name(), font.getPSName());
+            fields.put(fontFields.size(), String.valueOf(font.getSize()));
+        }
 
         var rowHeightAdjustmentSs = song.getRowHeightAdjustmentSs();
 
@@ -211,9 +214,9 @@ final class HeaderBuilder {
     }
 
     /**
-     * {@code <scaling>}, {@code <page-height>}, and {@code <music-font>} are write-forward
-     * (fixed) and ignored on read; {@code <page-width>}, {@code <word-font>}, and
-     * {@code <lyric-font>} round-trip.
+     * {@code <page-width>} is the only place that states the line width. {@code <word-font>} and
+     * {@code <lyric-font>} are read only from a file that has no {@link FontFields} for their roles.
+     * The rest is for other programs, and is never read.
      */
     static void buildDefaults(BuildContext context, ScorePartwise scorePartwise) {
         var song = context.song();
@@ -283,44 +286,51 @@ final class HeaderBuilder {
         var metadata = song.getMetadata();
         var attribution = metadata.attribution();
         var music = attribution.music();
-        var words = attribution.words();
-        var credits = scorePartwise.getCredit();
-
-        addCredit(context, credits, CreditType.TITLE, metadata.numberedTitle(), CreditStyle.centered());
-        addCredit(context, credits, CreditType.SUBTITLE, metadata.subtitle().text(), CreditStyle.plain());
-
+        var musicCredit = music.credit();
+        var wordsCredit = attribution.words();
         var attributionRelativeYSs = song.getAttributionUserYOffsetSs();
+        var entries = new ArrayList<CreditEntry>();
 
-        addAttributionCredit(context, credits, CreditType.COMPOSER,
-            music.composer().name(), attributionRelativeYSs);
-        addAttributionCredit(context, credits, CreditType.LYRICIST,
-            words.lyricist().name(), attributionRelativeYSs);
+        entries.add(new CreditEntry(CreditType.TITLE, metadata.numberedTitle(), CreditStyle.centered()));
+        entries.add(new CreditEntry(CreditType.SUBTITLE, metadata.subtitle().text(), CreditStyle.plain()));
+        entries.add(CreditEntry.attribution(CreditType.COMPOSER, musicCredit.name().text(), attributionRelativeYSs));
+        entries.add(CreditEntry.attribution(CreditType.LYRICIST, wordsCredit.name().text(), attributionRelativeYSs));
 
         if (music.arrangement()) {
-            addAttributionCredit(context, credits, CreditType.ARRANGER,
-                Person.SRI_CHINMOY.name(), attributionRelativeYSs);
+            entries.add(CreditEntry.attribution(
+                CreditType.ARRANGER, CreditedName.SRI_CHINMOY.text(), attributionRelativeYSs));
         }
 
-        if (music.date() instanceof PartialDate.Stated compositionDate) {
-            addAttributionCredit(context, credits, CreditType.COMPOSITION_DATE,
-                compositionDate.isoDate(), attributionRelativeYSs);
+        if (musicCredit.date() instanceof PartialDate.Stated compositionDate) {
+            entries.add(CreditEntry.attribution(
+                CreditType.COMPOSITION_DATE, compositionDate.isoDate(), attributionRelativeYSs));
         }
 
-        if (words.date() instanceof PartialDate.Stated lyricsDate) {
-            addAttributionCredit(context, credits, CreditType.LYRICS_DATE,
-                lyricsDate.isoDate(), attributionRelativeYSs);
+        if (wordsCredit.date() instanceof PartialDate.Stated lyricsDate) {
+            entries.add(CreditEntry.attribution(
+                CreditType.LYRICS_DATE, lyricsDate.isoDate(), attributionRelativeYSs));
         }
 
-        addAttributionCredit(context, credits, CreditType.RIGHTS,
-            headerText.rights(), attributionRelativeYSs);
-        addAttributionCredit(context, credits, CreditType.PLACE,
-            attribution.place(), attributionRelativeYSs);
+        entries.add(CreditEntry.attribution(CreditType.RIGHTS, headerText.rights(), attributionRelativeYSs));
+        entries.add(CreditEntry.attribution(CreditType.PLACE, attribution.place(), attributionRelativeYSs));
+        entries.add(new CreditEntry(CreditType.UNDERLYRICS, song.getUnderLyrics(), CreditStyle.plain()));
+        entries.add(new CreditEntry(CreditType.BANGLA_LYRICS, song.getBanglaLyrics(),
+            CreditStyle.inLanguage(MusicXmlTags.CREDIT_LANGUAGE_BANGLA)));
+        entries.add(new CreditEntry(CreditType.TRANSLATION, song.getTranslatedLyrics(), CreditStyle.plain()));
+        entries.add(new CreditEntry(CreditType.FOOTNOTES, song.getFootnotes(), CreditStyle.plain()));
 
-        addCredit(context, credits, CreditType.UNDERLYRICS, song.getUnderLyrics(), CreditStyle.plain());
-        addCredit(context, credits, CreditType.BANGLA_LYRICS,
-            song.getBanglaLyrics(), CreditStyle.inLanguage(MusicXmlTags.CREDIT_LANGUAGE_BANGLA));
-        addCredit(context, credits, CreditType.TRANSLATION, song.getTranslatedLyrics(), CreditStyle.plain());
-        addCredit(context, credits, CreditType.FOOTNOTES, song.getFootnotes(), CreditStyle.plain());
+        var credits = scorePartwise.getCredit();
+
+        for (var entry : entries) {
+            addCredit(context, credits, entry);
+        }
+    }
+
+    private record CreditEntry(CreditType creditType, String text, CreditStyle style) {
+
+        static CreditEntry attribution(CreditType creditType, String text, double relativeYSs) {
+            return new CreditEntry(creditType, text, CreditStyle.atOffset(relativeYSs));
+        }
     }
 
     private record CreditStyle(
@@ -351,20 +361,14 @@ final class HeaderBuilder {
         }
     }
 
-    private static void addAttributionCredit(
-            BuildContext context, List<Credit> credits, CreditType creditType, String text, double relativeYSs) {
-        addCredit(context, credits, creditType, text, CreditStyle.atOffset(relativeYSs));
-    }
-
     /**
      * {@code default-x}/{@code default-y} are never set here.
      */
-    private static void addCredit(
-            BuildContext context,
-            List<Credit> credits,
-            CreditType creditType,
-            String text,
-            CreditStyle style) {
+    private static void addCredit(BuildContext context, List<Credit> credits, CreditEntry entry) {
+        var creditType = entry.creditType();
+        var text = entry.text();
+        var style = entry.style();
+
         if (text.isBlank()) {
             return;
         }

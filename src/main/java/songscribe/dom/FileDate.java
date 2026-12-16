@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.time.temporal.ChronoField;
+import java.util.ArrayList;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -46,7 +47,26 @@ public final class FileDate {
      */
     public record Parts(String year, @Nullable Integer month, @Nullable Integer day) {
 
-        private static final Parts UNREADABLE = new Parts("", null, null);
+        /** The place of a year or a month that the file does not state, in the text of a date. */
+        public static final String UNSTATED_PART = "?";
+
+        private String text() {
+            var statedYear = year.strip();
+
+            if (month == null && day == null) {
+                return statedYear;
+            }
+
+            var texts = new ArrayList<String>();
+            texts.add(statedYear.isEmpty() ? UNSTATED_PART : statedYear);
+            texts.add(month == null ? UNSTATED_PART : month.toString());
+
+            if (day != null) {
+                texts.add(day.toString());
+            }
+
+            return String.join("-", texts);
+        }
     }
 
     private final PartialDate date;
@@ -65,14 +85,16 @@ public final class FileDate {
         return new FileDate(kept, part -> new ChangeReason.DatePartKept(part, stated));
     }
 
+    private static FileDate notADate(String stated) {
+        return new FileDate(PartialDate.EmptyDate.INSTANCE, part -> new ChangeReason.NoDate(part, stated));
+    }
+
     /**
-     * Converts the parts of a date, where {@code stated} alone decides whether the file states a
-     * date at all.
-     *
      * <ul>
-     *     <li>Blank {@code stated} gives no date, and no change to report.
-     *     <li>A year that is not four digits gives no date, and the report that the text is not a
-     *         date. Whitespace around the year is ignored.
+     *     <li>Parts with no year, no month and no day give no date, and no change to report. A year
+     *         of only whitespace counts as no year.
+     *     <li>A month or a day with no year, or a year that is not four digits, gives no date, and the
+     *         report that the text is not a date. Whitespace around the year is ignored.
      *     <li>A month that is not 1 to 12, or a day with no month, gives the year alone, and the
      *         report that a part was kept.
      *     <li>A day of zero or less gives the year and the month, and the report that a part was
@@ -82,19 +104,26 @@ public final class FileDate {
      *     <li>All other parts give the date they name, and no change to report.
      * </ul>
      *
-     * <p>The years of a person are not judged.
+     * <p>A report quotes the stated parts joined by hyphens, with {@value Parts#UNSTATED_PART} for a
+     * year or a month that is not stated before a part that is.
      *
+     * <p>The years of a person are not judged.
+     */
+    public static FileDate of(Parts parts) {
+        var stated = parts.text();
+
+        return stated.isEmpty() ? NONE : of(parts, stated);
+    }
+
+    /**
+     * @param parts  states at least one part
      * @param stated the whole date as the user is told about it
      */
-    public static FileDate of(Parts parts, String stated) {
-        if (stated.isBlank()) {
-            return NONE;
-        }
-
+    private static FileDate of(Parts parts, String stated) {
         var year = PartialDate.parseYear(parts.year());
 
         if (year == null) {
-            return new FileDate(PartialDate.EmptyDate.INSTANCE, part -> new ChangeReason.NoDate(part, stated));
+            return notADate(stated);
         }
 
         var month = parts.month();
@@ -128,19 +157,24 @@ public final class FileDate {
     }
 
     /**
-     * Converts text of the form {@code YYYY}, {@code YYYY-MM} or {@code YYYY-MM-DD} as {@link #of}
-     * converts its parts. Text of any other form, unless it is blank, states no readable year, so it
-     * gives no date and the report that it is not a date.
+     * Converts text of the form {@code YYYY}, {@code YYYY-MM} or {@code YYYY-MM-DD} as
+     * {@link #of(Parts)} converts its parts, but a report quotes the text itself. Blank text gives no
+     * date, and no change to report. Text of any other form gives no date, and the report that it is
+     * not a date.
      *
      * @param stated the whole text, as the file states it
      * @invariant for every {@link PartialDate.Stated} date in the years of a person,
      *     {@code ofIsoText(date.isoDate())} gives that date, and no change to report
      */
     public static FileDate ofIsoText(String stated) {
+        if (stated.isBlank()) {
+            return NONE;
+        }
+
         var matcher = ISO_DATE_PATTERN.matcher(stated);
 
         if (!matcher.matches()) {
-            return of(Parts.UNREADABLE, stated);
+            return notADate(stated);
         }
 
         return of(new Parts(matcher.group(1), numberOf(matcher.group(2)), numberOf(matcher.group(3))), stated);

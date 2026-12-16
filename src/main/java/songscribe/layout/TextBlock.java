@@ -86,7 +86,7 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
 
     public static TextBlock forAttribution(Song song) {
         var fonts = song.getFonts();
-        var hasTranslation = !song.getTranslatedLyrics().isEmpty();
+        var hasTranslation = song.hasTranslation();
 
         return forAttributionLines(
             song.getMetadata().attribution().lines(hasTranslation),

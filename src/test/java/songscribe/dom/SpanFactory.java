@@ -75,8 +75,12 @@ public final class SpanFactory {
         return tupletOver(line, range, TupletGrade.DUPLET, ratioOf(DUPLET_NORMAL_NOTES, value));
     }
 
-    /** The tuplet of {@code grade} with the stated {@code ratio} over {@code range}, not yet added. */
-    private static Tuplet tupletOver(Line line, ElementRange range, TupletGrade grade, TupletNormalTime ratio) {
+    /**
+     * A tuplet of {@code grade} over {@code range} of {@code line}, not yet added to it.
+     *
+     * @throws AssertionError if {@link Tuplet#spanningStated} refuses the range
+     */
+    public static Tuplet tupletOver(Line line, ElementRange range, TupletGrade grade, TupletNormalTime ratio) {
         var site = Tuplet.Site.at(line, range);
 
         return switch (Tuplet.spanningStated(site, grade, ratio, TupletValidator.Strictness.LENIENT)) {

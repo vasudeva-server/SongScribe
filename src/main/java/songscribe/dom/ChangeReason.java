@@ -27,8 +27,8 @@ import songscribe.Strings;
  * <p>A reason holds values only, because a finished {@link ChangeReport} holds no model object.
  */
 public sealed interface ChangeReason
-    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.OfDate, ChangeReason.RatioDerived,
-    MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
+    permits ChangeReason.General, ChangeReason.HairpinEndpoint, ChangeReason.NotASongNumber, ChangeReason.OfDate,
+    ChangeReason.RatioDerived, MarkDamage, Tie.Judgment.Reason, TupletValidator.Reason {
 
     /**
      * The text is plain, not markup.
@@ -106,6 +106,19 @@ public sealed interface ChangeReason
         }
     }
 
+    /**
+     * The file states a number of the song that is no song number.
+     *
+     * @param stated the number, as the file states it
+     */
+    record NotASongNumber(String stated) implements ChangeReason {
+
+        @Override
+        public String text() {
+            return Strings.get(Strings.REPORT_REASON_SONG_NUMBER, stated);
+        }
+    }
+
     /** What a date of the song is the date of. */
     enum DatedPart {
         MUSIC,
@@ -134,7 +147,8 @@ public sealed interface ChangeReason
     }
 
     /**
-     * The file states a date that is no date, and its year was kept.
+     * The file states a date that is no date, and the part of it that is a date was
+     * kept: the year, or the year and the month.
      *
      * @param stated the whole date, as the file states it
      */

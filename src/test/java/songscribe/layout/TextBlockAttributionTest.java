@@ -36,9 +36,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * The centering is stated in staff spaces while every font is sized in document pixels, so each
- * measurement crosses a conversion. A conversion dropped or applied twice leaves a block that
- * still looks like a block.
+ * The ink of each attribution line sits centered in the block, and the block is as wide as the
+ * widest ink. The ink is measured here in document pixels and converted to staff spaces, so each
+ * position is checked as a relation between the margins on either side of the ink rather than
+ * recomputed with the production formula.
  */
 class TextBlockAttributionTest extends UnitTest {
 
@@ -57,12 +58,13 @@ class TextBlockAttributionTest extends UnitTest {
     private static final Font SUB_ATTRIBUTION_FONT =
         new Font(Font.SANS_SERIF, Font.ITALIC, SUB_ATTRIBUTION_FONT_SIZE_PX);
 
-    /** Leading "W" so at least one line carries a negative left bearing. */
     private static final List<String> CREDITS = List.of("Words: Sri Chinmoy", "Music: Sri Chinmoy");
 
     private static final List<String> DETAILS = List.of("New York, 5 May 1974");
 
-    private static final Offset<Double> TOLERANCE = within(1.0e-9);
+    private static final double TOLERANCE_SS = 1.0e-9;
+
+    private static final Offset<Double> TOLERANCE = within(TOLERANCE_SS);
 
     private record SourceLine(String text, Font font) {}
 
@@ -78,19 +80,33 @@ class TextBlockAttributionTest extends UnitTest {
 
         assertThat(typesetLines).hasSameSizeAs(sourceLines);
 
+        var leftBearingsSs = sourceLines.stream()
+            .map(line -> DocumentScale.pxToSs(
+                TextMeasurement.requireVisualBounds(line.text(), line.font()).getX()))
+            .toList();
+
+        assertThat(leftBearingsSs)
+            .describedAs("at least one line needs a left bearing, or the test cannot tell the"
+                + " ink's edge from the drawing origin")
+            .anyMatch(bearingSs -> Math.abs(bearingSs) > TOLERANCE_SS);
+
         var maxInkWidthSs = 0.0;
 
         for (var i = 0; i < sourceLines.size(); i++) {
             var sourceLine = sourceLines.get(i);
+            var typesetLine = typesetLines.get(i);
             var inkPx = TextMeasurement.requireVisualBounds(sourceLine.text(), sourceLine.font());
             var inkWidthSs = DocumentScale.pxToSs(inkPx.getWidth());
-            var leftBearingSs = DocumentScale.pxToSs(inkPx.getX());
+            var inkLeftSs = typesetLine.xSs() + DocumentScale.pxToSs(inkPx.getX());
+            var spaceRightSs = block.widthSs() - (inkLeftSs + inkWidthSs);
 
             maxInkWidthSs = Math.max(maxInkWidthSs, inkWidthSs);
 
-            assertThat(typesetLines.get(i).xSs())
+            assertThat(typesetLine.text()).isEqualTo(sourceLine.text());
+            assertThat(typesetLine.scaledFont())
                 .describedAs(sourceLine.text())
-                .isCloseTo((block.widthSs() - inkWidthSs) / 2.0 - leftBearingSs, TOLERANCE);
+                .isEqualTo(DocumentScale.fontSizedInSs(sourceLine.font()));
+            assertThat(inkLeftSs).describedAs(sourceLine.text()).isCloseTo(spaceRightSs, TOLERANCE);
         }
 
         assertThat(block.widthSs()).isCloseTo(maxInkWidthSs, TOLERANCE);

@@ -429,7 +429,9 @@ public final class StringUtils {
 
     /**
      * Cleans the text of one field: removes the characters that
-     * {@link #removeUnstorableCharacters} removes, trims it, collapses each run of spaces after a
+     * {@link #removeUnstorableCharacters} removes, strips the whitespace at both ends of it (as
+     * {@link String#strip()} defines whitespace, so an ideographic space counts and a no-break space
+     * does not), collapses each run of spaces after a
      * character that is not whitespace to one space, makes it typographic as {@link #toTypographic}
      * does, and under {@link ShortA#STRIP} replaces each {@code ă} with {@code a} and each {@code Ă}
      * with {@code A}.
@@ -441,7 +443,7 @@ public final class StringUtils {
      * @invariant under {@link ShortA#STRIP} the result holds no {@code ă} and no {@code Ă}
      */
     public static String processText(String text, ShortA shortA) {
-        var trimmed = removeUnstorableCharacters(text).trim();
+        var trimmed = removeUnstorableCharacters(text).strip();
 
         if (trimmed.isEmpty()) {
             return trimmed;

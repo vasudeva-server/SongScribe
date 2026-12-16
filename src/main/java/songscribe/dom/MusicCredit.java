@@ -19,38 +19,9 @@
  */
 package songscribe.dom;
 
-import java.util.function.Consumer;
-
 /**
- * Who composed the music of a song, and when.
- *
- * <p>The constructor throws {@link IllegalArgumentException} when the year of {@code date} is out
- * of the years of {@code composer}, so no instance holds such a date.
+ * Who the music of a song is credited to, its arrangement included.
  *
  * @param arrangement whether the song credits Sri Chinmoy with an arrangement of the music
  */
-public record MusicCredit(Person composer, MusicSource source, PartialDate date, boolean arrangement) {
-
-    public MusicCredit {
-        composer.years().requireContains(date);
-    }
-
-    /**
-     * @param fileDate the date that a file states for the music
-     * @return this credit with that date, or with no date when its year is out of the years of
-     *     {@link #composer}
-     * @effects {@code report} gets at most one entry: for a date that the file states and the
-     *     credit does not hold
-     */
-    public MusicCredit withFileDate(FileDate fileDate, Consumer<RecordedChange> report) {
-        return new MusicCredit(
-            composer,
-            source,
-            fileDate.dateWithin(composer.years(), ChangeReason.DatedPart.MUSIC, report),
-            arrangement);
-    }
-
-    CreditForm creditForm() {
-        return source.creditForm().creditedTo(composer);
-    }
-}
+public record MusicCredit(Credit<MusicSource> credit, boolean arrangement) {}

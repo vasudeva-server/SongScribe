@@ -19,15 +19,83 @@
  */
 package songscribe.dom;
 
-/**
- * The number of a song in its collection.
- *
- * @param text has no whitespace around it; empty for a song with no number, and not always digits,
- *     because a file can state any text
- */
-public record SongNumber(String text) {
+import java.util.function.Consumer;
 
-    public SongNumber {
-        text = text.trim();
+/**
+ * The number of a song in its collection: nothing, or a whole number from {@value #MIN} to
+ * {@value #MAX}.
+ */
+public sealed interface SongNumber {
+
+    int MIN = 1;
+    int MAX = 1000;
+
+    /**
+     * The digits 0 to 9 with no leading zero in every locale, or {@code ""} for no number.
+     */
+    String text();
+
+    /**
+     * Gives the number that the digits 0 to 9 of {@code text} name. Whitespace around them and zeros
+     * in front of them are ignored.
+     *
+     * @return no number when {@code text} holds anything other than digits, or a value that is not
+     *     from {@value #MIN} to {@value #MAX}
+     */
+    static SongNumber of(String text) {
+        var stripped = text.strip();
+
+        // Nine digits after the zeros always fit in an int, and ten may not.
+        if (!stripped.matches("0*\\d{1,9}")) {
+            return NoNumber.INSTANCE;
+        }
+
+        var value = Integer.parseInt(stripped);
+
+        return isInRange(value) ? new Numbered(value) : NoNumber.INSTANCE;
+    }
+
+    /**
+     * Converts as {@link #of} does.
+     *
+     * @param stated the whole text, as the file states it
+     * @effects {@code report} gets one entry, which quotes {@code stated}, when {@code stated} is not
+     *     blank and gives no number, and nothing otherwise
+     */
+    static SongNumber ofFileText(String stated, Consumer<RecordedChange> report) {
+        var number = of(stated);
+
+        if (number instanceof NoNumber && !stated.isBlank()) {
+            report.accept(RecordedChange.songNumberRemoved(stated));
+        }
+
+        return number;
+    }
+
+    private static boolean isInRange(int value) {
+        return value >= MIN && value <= MAX;
+    }
+
+    enum NoNumber implements SongNumber {
+        INSTANCE;
+
+        @Override
+        public String text() {
+            return "";
+        }
+    }
+
+    record Numbered(int value) implements SongNumber {
+
+        public Numbered {
+            if (!isInRange(value)) {
+                throw new IllegalArgumentException("Song number out of range: " + value);
+            }
+        }
+
+        @Override
+        public String text() {
+            return Integer.toString(value);
+        }
     }
 }

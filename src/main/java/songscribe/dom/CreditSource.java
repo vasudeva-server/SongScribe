@@ -17,15 +17,19 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-
-package songscribe.io;
+package songscribe.dom;
 
 /**
- * The format version a {@code .mssw} document declares.
+ * Where one part of a song, its music or its words, comes from.
  */
-record FormatVersion(int major, int minor) {
+public sealed interface CreditSource permits LyricsSource, MusicSource {
 
-    boolean isBefore(FormatVersion other) {
-        return major < other.major || (major == other.major && minor < other.minor);
-    }
+    /**
+     * The form for any name but that of Sri Chinmoy, whom {@link CreditForm#creditedTo} treats
+     * apart.
+     */
+    CreditForm creditForm();
+
+    /** The part of the song that comes from this source. */
+    ChangeReason.DatedPart datedPart();
 }

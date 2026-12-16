@@ -93,11 +93,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Pass 18.** `TextBlock.forAttributionLines` and `SongSettingsAttributionTab.PreviewState` each
-  take two adjacent `Font`s, which a call site can transpose. When item 1 of
-  `plans/design-pass-12e/findings-3.md` makes `DocumentFonts` immutable, both can take a
-  `DocumentFonts`, which names each font by its `FontKey`.
-
 ## Domain promises decided
 
 Every domain promise step 4 wrote without confirmation, grouped by class, in the

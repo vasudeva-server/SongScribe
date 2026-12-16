@@ -32,6 +32,7 @@ import java.awt.Window;
 import java.awt.event.MouseWheelEvent;
 import java.io.File;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -59,6 +60,7 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.SongNumber;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.error.RuntimeError;
@@ -712,22 +714,11 @@ public final class ScoreView
         // A title may hold one line break, and a filename may not, so the break
         // becomes a space here.
         var title = StringUtils.stripLinefeeds(metadata.title().text());
-        var numberStr = metadata.number().text();
-        var stringBuilder = new StringBuilder(title.length() + 10);
+        var titleInFileName = StringUtils.stripDiacritics(title);
 
-        try {
-            var number = Integer.parseInt(numberStr);
-            stringBuilder.append(String.format("%03d", number));
-        } catch (NumberFormatException nfe) {
-            stringBuilder.append(numberStr);
-        }
-
-        if (!numberStr.isEmpty()) {
-            stringBuilder.append(' ');
-        }
-
-        stringBuilder.append(StringUtils.stripDiacritics(title));
-        return stringBuilder.toString();
+        return metadata.number() instanceof SongNumber.Numbered numbered
+            ? String.format(Locale.ROOT, "%03d %s", numbered.value(), titleInFileName)
+            : titleInFileName;
     }
 
     /**

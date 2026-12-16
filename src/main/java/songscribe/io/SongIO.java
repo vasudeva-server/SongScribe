@@ -19,7 +19,6 @@
  */
 package songscribe.io;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -36,34 +35,15 @@ import songscribe.dom.FileDate;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
-import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
-import songscribe.dom.MusicSource;
-import songscribe.dom.PartialDate;
 import songscribe.dom.PendingMarks;
-import songscribe.dom.Person;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
-import songscribe.dom.Tempo;
-import songscribe.dom.TempoChangeAttachment;
-import songscribe.dom.WordsCredit;
 
 public final class SongIO {
-
-    /**
-     * Revision 1 is parsed by different readers from every later revision.
-     */
-    private static final int ORIGINAL_MAJOR_VERSION = 1;
-    private static final int ORIGINAL_MINOR_VERSION = 0;
-
-    /**
-     * Raise these when the reader learns a new revision.
-     */
-    private static final int MAX_READABLE_MAJOR_VERSION = 2;
-    private static final int MAX_READABLE_MINOR_VERSION = 10;
 
     // version 1.0
     private static final String XML_SONG = "song";
@@ -71,16 +51,12 @@ public final class SongIO {
     private static final String XML_VERSION = "version";
     private static final String XML_KEYS = "keys";
     private static final String XML_KEYTYPE = "keytype";
-    private static final String XML_NUMBER = "number";
-    private static final String XML_TITLE = "songtitle";
+    static final String XML_NUMBER = "number";
+    static final String XML_TITLE = "songtitle";
     private static final String XML_LYRICS = "lyrics";
     private static final String XML_FOOTNOTES = "footnotes";
-    private static final String XML_NOTES = "notes";
-    private static final String XML_TEMPO_CHANGES = "tempochanges";
 
     // version 1.1
-    private static final String XML_LINES = "lines";
-    private static final String XML_VIEW = "view";
     private static final String XML_UNDERLYRICS = "underlyrics";
     private static final String XML_TRANSLATED_LYRICS = "translatedlyrics";
     private static final String XML_BANGLA_LYRICS = "banglalyrics";
@@ -109,26 +85,19 @@ public final class SongIO {
     public static class DocumentReader extends DefaultHandler {
 
         private static final Logger LOG = LoggerFactory.getLogger(DocumentReader.class);
-        private static final String UNSTATED_PART = "?";
-
-        @Nullable
-        private Where where = null;
 
         private final LeafTagText leaf = new LeafTagText();
 
-        private StaffElementIO.@Nullable StaffElementReader noteReader = null;
-        private TempoIO.@Nullable TempoReader tempoReader = null;
-        private LineIO.@Nullable LineReader lineReader = null;
-        private ViewIO.@Nullable ViewReader viewReader = null;
-        private int majorVersion = 0, minorVersion = 0;
+        /**
+         * {@code null} until the {@code <song>} or {@code <composition>} element opens.
+         */
+        private @Nullable LegacyBodyReader body = null;
 
         private final Song song;
 
         private final ReaderChanges changes = new ReaderChanges();
 
-        @Nullable
-        private Tempo tempo = null;
-        private String number = Strings.get(Strings.SONG_DEFAULT_NUMBER);
+        private String number = "";
         private String title = Strings.get(Strings.DOCUMENT_UNTITLED);
         private String place = "";
         private String year = "";
@@ -152,7 +121,6 @@ public final class SongIO {
         // drift apart from it.
         private int documentKeyAccidentalCount = Key.DEFAULT.accidentalCount();
         private LegacyKeyType documentKeyType = LegacyKeyType.forKey(Key.DEFAULT);
-        private final List<LineDraft> parsedLines = new ArrayList<>();
 
         /**
          * @param song empty, and in a load
@@ -190,407 +158,133 @@ public final class SongIO {
             String localName,
             String qName,
             Attributes attributes
-        ) throws SAXException, NewerVersionException {
+        ) throws SAXException {
             leaf.reset();
 
-            if (where == null) {
+            if (body == null) {
                 if (qName.equals(XML_SONG) || qName.equals(XML_COMPOSITION_LEGACY)) {
-                    var version = attributes.getValue(XML_VERSION);
+                    var versionText = attributes.getValue(XML_VERSION);
 
-                    if (version == null) {
+                    if (versionText == null) {
                         throw new SAXException("The <" + qName + "> element has no version attribute.");
                     }
 
-                    try {
-                        var dotIndex = version.indexOf('.');
-                        majorVersion = Integer.parseInt(
-                            version.substring(0, dotIndex)
-                        );
-                        minorVersion = Integer.parseInt(
-                            version.substring(dotIndex + 1)
-                        );
-                        where = Where.SONG;
-
-                        if (majorVersion == ORIGINAL_MAJOR_VERSION && minorVersion == ORIGINAL_MINOR_VERSION) {
-                            noteReader = new StaffElementIO.StaffElementReader(changes);
-                            tempoReader = new TempoIO.TempoReader();
-                        } else if (
-                            (majorVersion == ORIGINAL_MAJOR_VERSION && minorVersion > ORIGINAL_MINOR_VERSION) ||
-                            (majorVersion == MAX_READABLE_MAJOR_VERSION && minorVersion <= MAX_READABLE_MINOR_VERSION)
-                        ) {
-                            lineReader = new LineIO.LineReader(song, changes);
-                            viewReader = new ViewIO.ViewReader();
-                        } else {
-                            throw new NewerVersionException();
-                        }
-                    } catch (NumberFormatException e) {
-                        throw new SAXException(
-                            "SongScribe version is not a number.",
-                            e
-                        );
-                    }
+                    body = LegacyBodyReader.forVersion(LegacyVersion.parse(versionText), song, changes);
                 }
-            } else {
-                if ((majorVersion == 1) && (minorVersion == 0)) {
-                    startElement10(uri, localName, qName, attributes);
-                } else {
-                    startElement11(uri, localName, qName, attributes);
-                }
-            }
-        }
-
-        public void startElement10(
-            String uri,
-            String localName,
-            String qName,
-            Attributes attributes
-        ) throws SAXException {
-            if (where == Where.NOTES) {
-                if (noteReader == null) {
-                    return;
-                }
-
-                if (noteReader.startElement10(qName, attributes)) {
-                    parsedLines.add(new LineDraft(song));
-                }
-            } else if (where == Where.TEMPO_CHANGE) {
-                if (tempoReader == null) {
-                    return;
-                }
-
-                tempoReader.startElement10(qName);
-            } else if (where == Where.SONG) {
-                if (qName.equals(XML_NOTES)) {
-                    where = Where.NOTES;
-                } else if (qName.equals(XML_TEMPO_CHANGES)) {
-                    where = Where.TEMPO_CHANGE;
-                } else {
-                    leaf.open(qName);
-                }
-            }
-        }
-
-        public void startElement11(
-            String uri,
-            String localName,
-            String qName,
-            Attributes attributes
-        ) throws SAXException {
-            if (where == Where.LINES) {
-                if (lineReader == null) {
-                    return;
-                }
-
-                lineReader.startElement11(qName, attributes);
-            } else if (where == Where.VIEW) {
-                if (viewReader == null) {
-                    return;
-                }
-
-                viewReader.startElement11(qName);
-            } else if (where == Where.TEMPO) {
-                if (tempoReader == null) {
-                    return;
-                }
-
-                tempoReader.startElement11(qName);
-            } else if (where == Where.SONG) {
-                switch (qName) {
-                    case XML_LINES -> where = Where.LINES;
-                    case XML_VIEW -> where = Where.VIEW;
-                    case TempoIO.XML_TEMPO -> {
-                        where = Where.TEMPO;
-                        tempoReader = new TempoIO.TempoReader();
-                        tempoReader.startElement11(qName);
-                    }
-                    default -> leaf.open(qName);
-                }
+            } else if (!body.startElement(qName, attributes)) {
+                leaf.open(qName);
             }
         }
 
         @Override
         public void endElement(String uri, String localName, String qName)
                 throws SAXException {
+            // An element outside the song holds nothing to read. finishBuild refuses a document
+            // that has no song.
+            if (body == null) {
+                return;
+            }
+
             try {
-                if ((majorVersion == 1) && (minorVersion == 0)) {
-                    endElement10(qName);
-                } else {
-                    endElement12(qName);
+                if (!body.endElement(qName)) {
+                    leaf.close(qName, this::readSongTag);
                 }
             } catch (RuntimeException e) {
                 throw new SAXException(e.getMessage(), e);
             }
         }
 
-        public void endElement10(String qName) throws SAXException {
-            if (qName.equals(XML_NOTES)) {
-                where = Where.SONG;
-            } else if (qName.equals(XML_TEMPO_CHANGES)) {
-                where = Where.SONG;
-            } else if (where == Where.NOTES) {
-                if (noteReader == null) {
-                    return;
-                }
-
-                var note = noteReader.endElement10(qName);
-
-                if (note != null) {
-                    if (parsedLines.isEmpty()) {
-                        // v1.0 carries no per-line key; the auto-created line takes the document
-                        // key at the end of the load, with every other keyless first line.
-                        parsedLines.add(new LineDraft(song));
-                    }
-
-                    parsedLines.getLast().append(note);
-                }
-            } else if (where == Where.TEMPO_CHANGE) {
-                if (tempoReader == null) {
-                    return;
-                }
-
-                var tc = tempoReader.endElement10(qName);
-
-                if (tc != null) {
-                    if (tempoReader.getPos10() == 0) {
-                        tempo = tc;
-
-                        if (tempoReader.shownHiddenMetronome()) {
-                            changes.songTempoShown();
-                        }
-                    } else {
-                        var firstElementInLine = 0;
-
-                        for (var draft : parsedLines) {
-                            var line = draft.line();
-
-                            if (
-                                tempoReader.getPos10() <
-                                    (firstElementInLine + line.elementCount())
-                            ) {
-                                var idx = tempoReader.getPos10() - firstElementInLine;
-
-                                if (!line.hasIndex(idx)) {
-                                    throw DocumentValidation.corrupt(LOG, "Corrupt document: legacy tempo position index out of range: {}, element count: {}", idx, line.elementCount());
-                                }
-
-                                var element = line.getElement(idx);
-                                DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(tc));
-
-                                if (tempoReader.shownHiddenMetronome()) {
-                                    changes.hiddenTempoShown(line);
-                                }
-
-                                break;
-                            }
-
-                            firstElementInLine += line.elementCount() + 1;
-                        }
-                    }
-                }
-            } else if (where == Where.SONG) {
-                leaf.close(qName, (tag, str) -> {
-                    switch (tag) {
-                        case XML_KEYS -> documentKeyAccidentalCount =
-                            DocumentValidation.parseIntOrThrow(LOG, XML_KEYS, str);
-                        case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(LOG, str);
-                        case XML_NUMBER -> number = str;
-                        case XML_TITLE -> title =
-                            str.isEmpty() ? Strings.get(Strings.DOCUMENT_UNTITLED) : str;
-                        case XML_LYRICS -> lyrics = str;
-                        case XML_FOOTNOTES -> footnotes = str;
-                    }
-                });
-            }
-
-            leaf.reset();
-        }
-
-        public void endElement12(String qName) throws SAXException {
-            if (qName.equals(XML_LINES)) {
-                where = Where.SONG;
-            } else if (qName.equals(XML_VIEW)) {
-                where = Where.SONG;
-            } else if (where == Where.LINES) {
-                if (lineReader == null) {
-                    return;
-                }
-
-                var l = lineReader.endElement11(qName);
-
-                if (l != null) {
-                    parsedLines.add(l);
-                }
-            } else if (where == Where.TEMPO) {
-                if (tempoReader == null) {
-                    return;
-                }
-
-                var t = tempoReader.endElement11(qName);
-
-                if (t != null) {
-                    tempo = t;
-                    where = Where.SONG;
-
-                    if (tempoReader.shownHiddenMetronome()) {
-                        changes.songTempoShown();
-                    }
-                }
-            } else if (where == Where.SONG) {
-                leaf.close(qName, (tag, str) -> {
-                    switch (tag) {
-                        case XML_KEYS ->
-                            documentKeyAccidentalCount = DocumentValidation.parseIntOrThrow(LOG, XML_KEYS, str);
-                        case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(LOG, str);
-                        case XML_NUMBER -> number = str;
-                        case XML_TITLE -> title =
-                            str.isEmpty() ? Strings.get(Strings.DOCUMENT_UNTITLED) : str;
-                        case XML_SUBTITLE -> subtitle = str;
-                        case XML_PLACE -> place = str;
-                        case XML_YEAR -> year = str;
-                        case XML_MONTH -> month = DocumentValidation.parseIntOrThrow(LOG, XML_MONTH, str);
-                        case XML_DAY -> day = DocumentValidation.parseIntOrThrow(LOG, XML_DAY, str);
-                        case XML_LYRICS -> lyrics = str;
-                        case XML_UNDERLYRICS -> underLyrics = str;
-                        case XML_BANGLA_LYRICS -> banglaLyrics = str;
-                        case XML_TRANSLATED_LYRICS -> translatedLyrics = str;
-                        case XML_UNOFFICIAL_TRANSLATION -> unofficialTranslation =
-                            Boolean.parseBoolean(str);
-                        case XML_FOOTNOTES -> footnotes = str;
-                    }
-                });
-            } else if (where == Where.VIEW) {
-                if (viewReader == null) {
-                    return;
-                }
-
-                viewReader.endElement11(qName);
-            }
-
-            leaf.reset();
-        }
-
         @Override
         public void characters(char[] ch, int start, int length) {
-            if (where == Where.LINES) {
-                if (lineReader != null) {
-                    lineReader.characters(ch, start, length);
-                }
-            } else if (where == Where.VIEW) {
-                if (viewReader != null) {
-                    viewReader.characters(ch, start, length);
-                }
-            } else if (where == Where.NOTES) {
-                if (noteReader != null) {
-                    noteReader.characters(ch, start, length);
-                }
-            } else if (where == Where.TEMPO_CHANGE) {
-                if (tempoReader != null) {
-                    tempoReader.characters(ch, start, length);
-                }
-            } else if (where == Where.TEMPO) {
-                if (tempoReader != null) {
-                    tempoReader.characters(ch, start, length);
-                }
-            } else if (where == Where.SONG) {
+            if (body != null && !body.characters(ch, start, length)) {
                 leaf.append(ch, start, length);
             }
         }
 
+        private void readSongTag(String tag, String str) throws SAXException {
+            switch (tag) {
+                case XML_KEYS -> documentKeyAccidentalCount =
+                    DocumentValidation.parseIntOrThrow(LOG, XML_KEYS, str);
+                case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(LOG, str);
+                case XML_NUMBER -> number = str;
+                case XML_TITLE -> title =
+                    str.isEmpty() ? Strings.get(Strings.DOCUMENT_UNTITLED) : str;
+                case XML_SUBTITLE -> subtitle = str;
+                case XML_PLACE -> place = str;
+                case XML_YEAR -> year = str;
+                case XML_MONTH -> month = DocumentValidation.parseIntOrThrow(LOG, XML_MONTH, str);
+                case XML_DAY -> day = DocumentValidation.parseIntOrThrow(LOG, XML_DAY, str);
+                case XML_LYRICS -> lyrics = str;
+                case XML_UNDERLYRICS -> underLyrics = str;
+                case XML_BANGLA_LYRICS -> banglaLyrics = str;
+                case XML_TRANSLATED_LYRICS -> translatedLyrics = str;
+                case XML_UNOFFICIAL_TRANSLATION -> {
+                    DocumentValidation.requireTrue(LOG, XML_UNOFFICIAL_TRANSLATION, str);
+                    unofficialTranslation = true;
+                }
+                case XML_FOOTNOTES -> footnotes = str;
+            }
+        }
 
         /**
          * Must be called once, after the parse. A lyric whose number names no script is dropped
          * rather than refusing the document.
          */
         PendingMarks finishBuild() throws SAXException {
-            if (noteReader == null && lineReader == null) {
+            if (body == null) {
                 throw new SAXException("The document has no <song> or <composition> element.");
             }
 
+            var readLines = body.lines();
+
             // The key of the document belongs to the first line, so a file with no line needs one
             // here, and not only after the build.
-            if (parsedLines.isEmpty()) {
-                parsedLines.add(new LineDraft(song));
-            }
+            var drafts = readLines.isEmpty() ? List.of(new LineDraft(song)) : readLines;
 
-            var ctx = new MigrationContext(song, changes);
-            ctx.lines = parsedLines.stream().map(LineDraft::line).toList();
-            ctx.majorVersion = majorVersion;
-            ctx.minorVersion = minorVersion;
+            var ctx = new MigrationContext(song, changes, body.version());
+            ctx.lines = drafts.stream().map(LineDraft::line).toList();
             ctx.lyrics = lyrics;
 
             MigrationPipeline.runPreAssembly(ctx);
             applyDocumentKeyToFirstLine(ctx.lines);
 
             song.setMetadata(new SongMetadata(
-                new SongNumber(number),
+                SongNumber.ofFileText(number, song::report),
                 new SongTitle(title),
                 new SongSubtitle(subtitle),
                 new Attribution(
                     place,
-                    new MusicCredit(Person.SRI_CHINMOY, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE, false)
-                        .withFileDate(musicDate(), song::report),
-                    new WordsCredit(Person.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
+                    new MusicCredit(
+                        Attribution.DEFAULT.music().credit().withFileDate(musicDate(), song::report),
+                        Attribution.DEFAULT.music().arrangement()),
+                    Attribution.DEFAULT.words(),
                     unofficialTranslation
                 )
             ));
 
-            if (tempo != null) {
-                song.setTempo(tempo);
+            var songTempo = body.songTempo();
+
+            if (songTempo != null) {
+                song.setTempo(songTempo);
             }
 
             song.setUnderLyrics(underLyrics);
             song.setBanglaLyrics(banglaLyrics);
             song.setTranslatedLyrics(translatedLyrics);
             song.setFootnotes(footnotes);
+            song.setFonts(body.fonts());
 
-            if (viewReader != null) {
-                song.setFonts(viewReader.getDocumentFonts());
-            }
-
-            parsedLines.forEach(song::addLine);
+            drafts.forEach(song::addLine);
 
             MigrationPipeline.runPostAssembly(ctx);
 
             changes.reportTo(song);
 
-            // Only a lineReader reads line-level marks: a v1.0 document carries none.
-            return lineReader == null
-                ? new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
-                : lineReader.pendingMarks();
+            return body.pendingMarks();
         }
 
         private FileDate musicDate() {
-            return FileDate.of(new FileDate.Parts(year, month, day), statedMusicDate());
-        }
-
-        /**
-         * {@code ""} when the file states no part of a date.
-         */
-        private String statedMusicDate() {
-            var statedYear = year.strip();
-
-            if (month == null && day == null) {
-                return statedYear;
-            }
-
-            var parts = new ArrayList<String>();
-            parts.add(statedYear.isEmpty() ? UNSTATED_PART : statedYear);
-            parts.add(month == null ? UNSTATED_PART : month.toString());
-
-            if (day != null) {
-                parts.add(day.toString());
-            }
-
-            return String.join("-", parts);
-        }
-
-        private enum Where {
-            SONG,
-            LINES,
-            VIEW,
-            NOTES,
-            TEMPO,
-            TEMPO_CHANGE,
+            return FileDate.of(new FileDate.Parts(year, month, day));
         }
     }
 }

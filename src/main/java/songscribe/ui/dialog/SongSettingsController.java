@@ -65,7 +65,7 @@ public final class SongSettingsController extends DocumentDialogController<SongS
             song.getMetadata(),
             song.getFonts(),
             song.getLineWidthSs(),
-            new LyricsContext(song.lyricWords(getScoreView().getActiveScript()), !song.getTranslatedLyrics().isEmpty())
+            new LyricsContext(song.lyricWords(getScoreView().getActiveScript()), song.hasTranslation())
         );
     }
 
@@ -91,8 +91,8 @@ public final class SongSettingsController extends DocumentDialogController<SongS
     }
 
     /**
-     * Two writes, one bracket, one undo step named for the dialog. Each write is a no-op when
-     * nothing about it changed, so an OK that changed nothing leaves the document clean.
+     * An OK is one undo step. An OK that changes nothing adds none, and leaves the document
+     * clean.
      */
     @Override
     protected AfterCommit commit(SongSettingsOutput values) {

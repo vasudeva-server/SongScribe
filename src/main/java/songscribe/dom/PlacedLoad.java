@@ -38,7 +38,8 @@ record PlacedLoad(Song song) {
      *       removes or replaces an element takes its attachments with it and does not report
      *       them.</li>
      *   <li>The word gaps are filled next and unreported, because a file stores no lyric on a note
-     *       inside a word, and every repair after them reads a word by its carriers.</li>
+     *       inside a word, and each repair after them then starts from lyrics that hold the rule
+     *       that {@link LyricChain} states for the notes of a word.</li>
      *   <li>The grace-note glissando stage precedes the terminal stage, which can add a barline
      *       after the last line's last element, because the grace-note repairs after it read the
      *       host of every paired grace note.</li>
@@ -54,9 +55,8 @@ record PlacedLoad(Song song) {
      *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
      *       first is removed and can leave a barline first.</li>
      *   <li>The metronome marks are settled after every stage that removes an element, because a
-     *       removed element can hold a mark, and its removal can leave a mark on the song's first
-     *       element. The speeds are judged there and not before, because a mark that a repair
-     *       removes is no reason to refuse the file.</li>
+     *       removal can leave a mark on the song's first element. The speeds are judged there and
+     *       not before, because a mark that a repair removes is no reason to refuse the file.</li>
      *   <li>The final accidental stamp is last, because every removal changes what the chain walk
      *       reads.</li>
      * </ul>

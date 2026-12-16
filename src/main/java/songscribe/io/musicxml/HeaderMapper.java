@@ -19,30 +19,32 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
-import org.audiveris.proxymusic.Credit;
 import org.audiveris.proxymusic.FormattedText;
 import org.audiveris.proxymusic.ScorePartwise;
+import org.audiveris.proxymusic.TypedText;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Attribution;
+import songscribe.dom.Credit;
+import songscribe.dom.CreditedName;
 import songscribe.dom.FileDate;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
-import songscribe.dom.Person;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
-import songscribe.dom.WordsCredit;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.io.DocumentValidation;
@@ -53,7 +55,7 @@ import songscribe.io.DocumentValidation;
  * the {@code <credit>} blocks — onto a {@link Song}.
  * The inverse of {@link HeaderBuilder}.
  *
- * <p><b>Credit routing.</b> The writer emits composer, dates and place in both the head
+ * <p><b>Credit routing.</b> The writer emits composer, dates, place and fonts in both the head
  * (canonical) and a {@code <credit>} (display-only). The head value wins, so a hand-edited file
  * cannot corrupt the model through a credit.
  */
@@ -63,30 +65,31 @@ final class HeaderMapper {
 
     private final Song song;
 
-    // The document fonts recovered from <defaults> (<word-font> → ANNOTATION,
-    // <lyric-font> → LYRICS), the title/subtitle credits, and the <miscellaneous>
-    // sub-attribution-font/-size fields (→ SUB_ATTRIBUTION).
+    // A role takes its font from its FontFields. A file that has none for the role can state the
+    // font in <defaults> or on a credit.
     private final DocumentFonts documentFonts = DocumentFonts.defaultFonts();
+
+    // The texts of the FontFields that the document has.
+    private final Map<MiscellaneousField, String> fontFieldTexts = new EnumMap<>(MiscellaneousField.class);
 
     // The head-metadata fields below are accumulated from <movement-*>, <identification> and the
     // subtitle credit, then assembled into one SongMetadata at the end of the mapping (see
-    // applyHeadMetadata). Their defaults mirror the SongMetadata defaults so an absent element
-    // leaves a field at the value a blank document would carry.
+    // applyHeadMetadata).
 
     private String headTitle = "";
     private String headNumber = "";
     private String headPlace = "";
 
-    // Empty for a document with no <creator>: Person turns an empty composer into Sri Chinmoy and
-    // an empty lyricist into the composer.
+    // Empty for a document with no <creator>: CreditedName turns an empty composer into Sri Chinmoy
+    // and an empty lyricist into the composer.
     private String headComposer = "";
     private String headLyricist = "";
 
     // The arranger <creator>'s text is always Sri Chinmoy, so its presence is the only information.
-    private boolean headArrangement = false;
+    private boolean headArrangement = Attribution.DEFAULT.music().arrangement();
 
-    private boolean headUnofficialTranslation = false;
-    private LyricsSource headLyricsSource = LyricsSource.LYRICIST;
+    private boolean headUnofficialTranslation = Attribution.DEFAULT.unofficialTranslation();
+    private LyricsSource headLyricsSource = Attribution.DEFAULT.words().source();
 
     // Null when the document states no source for the music.
     private @Nullable MusicSource headMusicSource = null;
@@ -103,14 +106,6 @@ final class HeaderMapper {
     // True once the attribution Y offset has been recovered. The writer emits the
     // same relative-y on every attribution credit, so only the first is read.
     private boolean attributionOffsetRead = false;
-
-    // The sub-attribution font arrives as two separate <miscellaneous-field>s
-    // (family, then size); both must be present before the role can be resolved.
-    @Nullable
-    private String subAttributionFontFamily = null;
-
-    @Nullable
-    private Integer subAttributionFontSize = null;
 
     private HeaderMapper(Song song) {
         this.song = song;
@@ -142,6 +137,9 @@ final class HeaderMapper {
         }
 
         applyHeadMetadata();
+
+        // After <defaults> and the credits, because the FontFields win over both.
+        applyFontFields();
         song.setFonts(documentFonts);
     }
 
@@ -158,14 +156,14 @@ final class HeaderMapper {
         }
 
         for (var creator : identification.getCreator()) {
-            applyCreator(creator.getType(), orEmpty(creator.getValue()));
+            applyCreator(creator);
         }
 
         var miscellaneous = identification.getMiscellaneous();
 
         if (miscellaneous != null) {
             for (var field : miscellaneous.getMiscellaneousField()) {
-                applyMiscField(field.getName(), orEmpty(field.getValue()));
+                applyMiscField(field);
             }
         }
     }
@@ -197,18 +195,18 @@ final class HeaderMapper {
         var wordFont = defaults.getWordFont();
 
         if (wordFont != null) {
-            applyFont(FontKey.ANNOTATION, wordFont.getFontFamily(), wordFont.getFontSize());
+            applyFont(FontKey.ANNOTATION, new FontAttributes(wordFont.getFontFamily(), wordFont.getFontSize()));
         }
 
         var lyricFonts = defaults.getLyricFont();
 
         if (!lyricFonts.isEmpty()) {
             var lyricFont = lyricFonts.getFirst();
-            applyFont(FontKey.LYRICS, lyricFont.getFontFamily(), lyricFont.getFontSize());
+            applyFont(FontKey.LYRICS, new FontAttributes(lyricFont.getFontFamily(), lyricFont.getFontSize()));
         }
     }
 
-    private void mapCredit(Credit credit) throws SAXException {
+    private void mapCredit(org.audiveris.proxymusic.Credit credit) throws SAXException {
         var parts = credit.getCreditTypeOrLinkOrBookmark();
         var creditTypes = ProxyMusicAccess.jaxbValues(parts, MusicXmlTags.CREDIT_TYPE, String.class);
         var creditWordsList = ProxyMusicAccess.jaxbValues(parts, MusicXmlTags.CREDIT_WORDS, FormattedText.class);
@@ -228,14 +226,15 @@ final class HeaderMapper {
         var creditWords = lastCreditWords(creditWordsList);
         var text = creditWords == null ? "" : orEmpty(creditWords.getValue());
 
+        if (creditWords != null) {
+            applyFont(creditType.fontKey, new FontAttributes(creditWords.getFontFamily(), creditWords.getFontSize()));
+        }
+
         switch (creditType) {
             // Canonical — the subtitle has no <movement-*> equivalent, so the credit
             // is its source of truth. Folded into SongMetadata with the rest of the
             // head (there is no setSubtitle mutator).
-            case SUBTITLE -> {
-                subtitle = text;
-                applyCreditFont(creditType.fontKey, creditWords);
-            }
+            case SUBTITLE -> subtitle = text;
 
             // Canonical — the four score-below text blocks are standalone Song
             // fields with direct setters.
@@ -255,9 +254,8 @@ final class HeaderMapper {
                  RIGHTS,
                  PLACE -> readAttributionOffsetOnce(creditWords);
 
-            // Display-only text, canonical font — the title text is re-derived from
-            // <movement-*>, but the credit is still the font's source of truth.
-            case TITLE -> applyCreditFont(creditType.fontKey, creditWords);
+            // Display-only — the title text is re-derived from <movement-*>.
+            case TITLE -> {}
         }
     }
 
@@ -285,10 +283,11 @@ final class HeaderMapper {
     }
 
     /**
-     * The arranger's text is always {@link Person#SRI_CHINMOY}, so only its presence matters.
+     * The arranger's text is always {@link CreditedName#SRI_CHINMOY}, so only its presence matters.
      */
-    private void applyCreator(@Nullable String creatorToken, String text) {
-        var creatorType = XmlToken.forToken(CreatorType.class, creatorToken);
+    private void applyCreator(TypedText creator) {
+        var creatorType = XmlToken.forToken(CreatorType.class, creator.getType());
+        var text = orEmpty(creator.getValue());
 
         if (creatorType == null) {
             return;
@@ -301,8 +300,9 @@ final class HeaderMapper {
         }
     }
 
-    private void applyMiscField(@Nullable String name, String text) throws SAXException {
-        var field = XmlToken.forToken(MiscellaneousField.class, name);
+    private void applyMiscField(org.audiveris.proxymusic.MiscellaneousField element) throws SAXException {
+        var field = XmlToken.forToken(MiscellaneousField.class, element.getName());
+        var text = orEmpty(element.getValue());
 
         if (field == null) {
             return;
@@ -314,7 +314,10 @@ final class HeaderMapper {
             case COMPOSITION_PLACE -> headPlace = text;
             case LYRICS_SOURCE -> headLyricsSource = constantOrThrow(LyricsSource.class, field, text);
             case MUSIC_SOURCE -> headMusicSource = constantOrThrow(MusicSource.class, field, text);
-            case UNOFFICIAL_TRANSLATION -> headUnofficialTranslation = Boolean.parseBoolean(text);
+            case UNOFFICIAL_TRANSLATION -> {
+                DocumentValidation.requireTrue(LOG, field.token(), text);
+                headUnofficialTranslation = true;
+            }
 
             // A staff-space delta stored verbatim (the writer omits it when 0).
             case ROW_HEIGHT_ADJUSTMENT ->
@@ -326,39 +329,54 @@ final class HeaderMapper {
             case DEFAULT_REST_LENGTH ->
                 song.setDefaultRestLengthSs(MusicXmlUnits.parseDoubleOrThrow(field.token(), text));
 
-            case SUB_ATTRIBUTION_FONT -> {
-                subAttributionFontFamily = text;
-                applySubAttributionFont();
-            }
-            case SUB_ATTRIBUTION_FONT_SIZE -> {
-                subAttributionFontSize = MusicXmlUnits.parseIntOrThrow(field.token(), text);
-                applySubAttributionFont();
-            }
+            case TITLE_FONT,
+                 TITLE_FONT_SIZE,
+                 SUBTITLE_FONT,
+                 SUBTITLE_FONT_SIZE,
+                 LYRICS_FONT,
+                 LYRICS_FONT_SIZE,
+                 ATTRIBUTION_FONT,
+                 ATTRIBUTION_FONT_SIZE,
+                 SUB_ATTRIBUTION_FONT,
+                 SUB_ATTRIBUTION_FONT_SIZE,
+                 ANNOTATION_FONT,
+                 ANNOTATION_FONT_SIZE,
+                 BANGLA_FONT,
+                 BANGLA_FONT_SIZE,
+                 FOOTNOTE_FONT,
+                 FOOTNOTE_FONT_SIZE -> fontFieldTexts.put(field, text);
         }
     }
 
-    private void applyCreditFont(FontKey key, @Nullable FormattedText creditWords) throws SAXException {
-        if (creditWords != null) {
-            applyFont(key, creditWords.getFontFamily(), creditWords.getFontSize());
-        }
-    }
+    /** The {@code font-family} and {@code font-size} attributes of one element. */
+    private record FontAttributes(@Nullable String family, @Nullable String size) {}
 
     /**
-     * Weight/style are write-forward (not emitted, not read).
+     * The weight and the style are not read, because the name of the font states them.
      */
-    private void applyFont(FontKey key, @Nullable String family, @Nullable String sizeRaw) throws SAXException {
-        if (family == null || sizeRaw == null) {
+    private void applyFont(FontKey key, FontAttributes attributes) throws SAXException {
+        var family = attributes.family();
+        var sizeText = attributes.size();
+
+        if (family == null || sizeText == null) {
             return;
         }
 
         // font-size is a schema decimal; the writer emits an integer point size.
-        var size = (int) Math.round(MusicXmlUnits.parseDoubleOrThrow(MusicXmlTags.ATTR_FONT_SIZE, sizeRaw));
+        var size = (int) Math.round(MusicXmlUnits.parseDoubleOrThrow(MusicXmlTags.ATTR_FONT_SIZE, sizeText));
         documentFonts.setFont(key, family, size);
     }
 
-    private void applySubAttributionFont() {
-        if (subAttributionFontFamily != null && subAttributionFontSize != null) {
-            documentFonts.setFont(FontKey.SUB_ATTRIBUTION, subAttributionFontFamily, subAttributionFontSize);
+    private void applyFontFields() throws SAXException {
+        for (var fontKey : FontKey.values()) {
+            var fontFields = FontFields.of(fontKey);
+            var name = fontFieldTexts.get(fontFields.name());
+            var sizeField = fontFields.size();
+            var sizeText = fontFieldTexts.get(sizeField);
+
+            if (name != null && sizeText != null) {
+                documentFonts.setFont(fontKey, name, MusicXmlUnits.parseIntOrThrow(sizeField.token(), sizeText));
+            }
         }
     }
 
@@ -366,18 +384,19 @@ final class HeaderMapper {
      * Builds the record once, so the subtitle credit's following the head cannot matter.
      */
     private void applyHeadMetadata() {
-        var composer = new Person(headComposer);
+        var composer = new CreditedName(headComposer);
         var noDate = PartialDate.EmptyDate.INSTANCE;
 
         song.setMetadata(new SongMetadata(
-            new SongNumber(headNumber),
+            SongNumber.ofFileText(headNumber, song::report),
             new SongTitle(headTitle),
             new SongSubtitle(subtitle),
             new Attribution(
                 headPlace,
-                new MusicCredit(composer, musicSource(), noDate, headArrangement)
-                    .withFileDate(headMusicDate, song::report),
-                new WordsCredit(Person.lyricist(headLyricist, composer), headLyricsSource, noDate)
+                new MusicCredit(
+                    new Credit<>(composer, musicSource(), noDate).withFileDate(headMusicDate, song::report),
+                    headArrangement),
+                new Credit<>(CreditedName.forWords(headLyricist, composer), headLyricsSource, noDate)
                     .withFileDate(headWordsDate, song::report),
                 headUnofficialTranslation
             )
@@ -394,7 +413,7 @@ final class HeaderMapper {
             return headMusicSource;
         }
 
-        return headLyricsSource == LyricsSource.OTHER ? MusicSource.OTHER : MusicSource.PERSON;
+        return headLyricsSource == LyricsSource.OTHER ? MusicSource.OTHER : Attribution.DEFAULT.music().credit().source();
     }
 
     /**

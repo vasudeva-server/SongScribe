@@ -75,6 +75,14 @@ enum SongFixture {
         Place.DYNAMIC_NOTE, onFirstLine(3))),
 
     /**
+     * Three notes. The song is number 7, titled "Morning light", with the subtitle "A song of
+     * dawn". The music is "Traditional", with an arrangement; the words are from a text by
+     * Rabindranath Tagore, dated June 2, 2005; the music is dated March 14, 2008; the place is set;
+     * the song has a translation, which is unofficial.
+     */
+    EVERY_HEADER_PART("every-header-part", Map.of()),
+
+    /**
      * Three notes in a song whose tempo is eighth note = {@value BeatsPerMinute#MIN}. The second
      * has a tempo change that doubles the speed, and the third a beat change that halves it.
      */

@@ -44,12 +44,13 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.Strings;
 import songscribe.dom.Attribution;
+import songscribe.dom.CreditedName;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
-import songscribe.dom.Person;
 import songscribe.dom.PersonYears;
 import songscribe.dom.SongMetadata;
+import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.font.DocumentFonts;
@@ -332,7 +333,7 @@ class SongSettingsDialogTest extends E2ETest {
         assertThat(metadata.number().text()).as("OK commits the number").isEqualTo(TYPED_NUMBER);
         assertThat(metadata.subtitle().text()).as("OK commits the subtitle").isEqualTo(new SongSubtitle(TYPED_SUBTITLE).text());
         assertThat(metadata.attribution().place()).as("OK commits the place").isEqualTo(Attribution.normalizePlace(TYPED_PLACE));
-        assertThat(metadata.attribution().music().date()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
+        assertThat(metadata.attribution().music().credit().date()).as("OK commits the date").isEqualTo(new PartialDate.YearMonthDay(
             LocalDate.of(Integer.parseInt(TYPED_YEAR), MONTH, DAY)));
         assertThat(PixelCapture.samePixels(scoreTitle, PixelCapture.capture(titleComponent())))
             .as("the score shows the committed title")
@@ -355,7 +356,7 @@ class SongSettingsDialogTest extends E2ETest {
         ok(dialog);
 
         var attribution = metadata().attribution();
-        assertThat(attribution.music().source()).as("OK commits the source of the music").isEqualTo(MusicSource.OTHER);
+        assertThat(attribution.music().credit().source()).as("OK commits the source of the music").isEqualTo(MusicSource.OTHER);
         assertThat(attribution.words().source())
             .as("the source of the words stays").isEqualTo(LyricsSource.LYRICIST);
 
@@ -506,6 +507,31 @@ class SongSettingsDialogTest extends E2ETest {
             .isEqualTo(DocumentFonts.defaultFonts().getTitleFont());
     }
 
+    @Test
+    void testOkOnASongWithEveryPartOfItsHeaderOtherThanTheDefaultChangesNothing() {
+        score.loadFixture(SongFixture.EVERY_HEADER_PART);
+        var before = metadata();
+        assertThat(before.number()).as("the fixture has a number").isInstanceOf(SongNumber.Numbered.class);
+        assertThat(before.title().text()).as("the fixture has a title of its own").isEqualTo("Morning light");
+        assertThat(before.subtitle().text()).as("the fixture has a subtitle").isEqualTo("A song of dawn");
+        var attribution = before.attribution();
+        assertThat(attribution).as("the fixture states every part of the attribution").isNotEqualTo(Attribution.DEFAULT);
+        assertThat(attribution.words().date()).as("the words have a date of their own")
+            .isInstanceOf(PartialDate.YearMonthDay.class);
+        assertThat(attribution.words().source()).isEqualTo(LyricsSource.TEXT);
+        assertThat(attribution.music().credit().source()).isEqualTo(MusicSource.OTHER);
+        assertThat(attribution.music().arrangement()).isTrue();
+        assertThat(attribution.unofficialTranslation()).isTrue();
+
+        var dialog = dialogs.openSongSettings();
+        dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
+        ok(dialog);
+        app.robot().waitForIdle();
+        app.pause();
+
+        assertThat(metadata()).as("OK keeps every value of the Attribution tab").isEqualTo(before);
+    }
+
     private enum OkGesture {
         CLICK,
         ENTER
@@ -516,7 +542,7 @@ class SongSettingsDialogTest extends E2ETest {
     void testOkOnAComposerWhoseYearsExcludeTheDateClearsItWithAWarningAndTheNextOkCommits(OkGesture gesture) {
         score.loadFixture(SongFixture.DATE_AFTER_2007);
         var dialog = openOnASongByAnotherPerson();
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Person.SRI_CHINMOY.name());
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
 
         switch (gesture) {
             case CLICK -> {
@@ -536,9 +562,9 @@ class SongSettingsDialogTest extends E2ETest {
         ok(dialog);
 
         assertThat(dialog.target().isShowing()).as("the next OK closes the dialog").isFalse();
-        var attribution = metadata().attribution();
-        assertThat(attribution.music().composer()).as("it commits the composer").isEqualTo(Person.SRI_CHINMOY);
-        assertThat(attribution.music().date()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
+        var credit =metadata().attribution().music().credit();
+        assertThat(credit.name()).as("it commits the composer").isEqualTo(CreditedName.SRI_CHINMOY);
+        assertThat(credit.date()).as("it commits no date").isEqualTo(PartialDate.EmptyDate.INSTANCE);
     }
 
     @Test
@@ -589,7 +615,7 @@ class SongSettingsDialogTest extends E2ETest {
         dialog.textBox(SongSettingsDialog.WORDS_YEAR_FIELD).requireEmpty();
         assertThat(dialog.textBox(SongSettingsDialog.LYRICIST_FIELD).text())
             .as("a blank lyricist takes the composer")
-            .isEqualTo(Person.SRI_CHINMOY.name());
+            .isEqualTo(CreditedName.SRI_CHINMOY.text());
         awaitFocusOn(SongSettingsDialog.PLACE_FIELD);
 
         cancel(dialog);
@@ -600,7 +626,7 @@ class SongSettingsDialogTest extends E2ETest {
         score.loadFixture(SongFixture.DATE_AFTER_2007);
         var before = metadata();
         var dialog = openOnASongByAnotherPerson();
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Person.SRI_CHINMOY.name());
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
 
         cancel(dialog);
 
@@ -626,8 +652,8 @@ class SongSettingsDialogTest extends E2ETest {
     @Test
     void testATypedYearOutsideTheYearsOfTheComposerWarnsAndKeepsTheFocus() {
         score.newSong();
-        assertThat(metadata().attribution().music().composer()).as("a new song is by Sri Chinmoy")
-            .isEqualTo(Person.SRI_CHINMOY);
+        assertThat(metadata().attribution().music().credit().name()).as("a new song is by Sri Chinmoy")
+            .isEqualTo(CreditedName.SRI_CHINMOY);
         var dialog = dialogs.openSongSettings();
         dialogs.selectTab(dialog, Strings.DIALOG_SONG_SETTINGS_SECTION_ATTRIBUTION);
 
@@ -658,7 +684,7 @@ class SongSettingsDialogTest extends E2ETest {
     }
 
     private int yearOfTheMusicDate() {
-        var date = (PartialDate.YearMonthDay) metadata().attribution().music().date();
+        var date = (PartialDate.YearMonthDay) metadata().attribution().music().credit().date();
 
         return date.date().getYear();
     }
@@ -672,7 +698,7 @@ class SongSettingsDialogTest extends E2ETest {
     private JTextComponent changeComposerToSriChinmoyAndTabAway(DialogFixture dialog) {
         var composer = dialog.textBox(SongSettingsDialog.COMPOSER_FIELD).target();
 
-        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, Person.SRI_CHINMOY.name());
+        enterText(dialog, SongSettingsDialog.COMPOSER_FIELD, CreditedName.SRI_CHINMOY.text());
         dialogs.awaitAlert(() -> dialogs.dispatchKey(composer, KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
         dismissDateClearedWarning();
 

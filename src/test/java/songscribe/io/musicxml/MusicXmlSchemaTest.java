@@ -1,0 +1,458 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.io.musicxml;
+
+import java.io.StringReader;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
+import javax.xml.XMLConstants;
+import javax.xml.transform.sax.SAXResult;
+import javax.xml.transform.sax.SAXSource;
+import javax.xml.validation.SchemaFactory;
+
+import org.junit.jupiter.api.Test;
+import org.xml.sax.Attributes;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXParseException;
+import org.xml.sax.helpers.DefaultHandler;
+
+import songscribe.UnitTest;
+import songscribe.dom.Accidental;
+import songscribe.dom.Annotation;
+import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.Articulation;
+import songscribe.dom.ArticulationType;
+import songscribe.dom.Attachment;
+import songscribe.dom.BeatChange;
+import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.BeatUnit;
+import songscribe.dom.Direction;
+import songscribe.dom.Dots;
+import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementType;
+import songscribe.dom.FermataAttachment;
+import songscribe.dom.Hairpin;
+import songscribe.dom.Key;
+import songscribe.dom.Line;
+import songscribe.dom.Lyric;
+import songscribe.dom.NotatableValue;
+import songscribe.dom.NoteElement;
+import songscribe.dom.NoteValue;
+import songscribe.dom.Script;
+import songscribe.dom.Slide;
+import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
+import songscribe.dom.Span;
+import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.Stem;
+import songscribe.dom.SyllableEnd;
+import songscribe.dom.Tempo;
+import songscribe.dom.TempoChangeAttachment;
+import songscribe.dom.TempoMarking;
+import songscribe.dom.TupletGrade;
+import songscribe.dom.TupletNormalTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.pairedGrace;
+import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.SongFactory.compactTokens;
+import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.SongMetadataFactory.fullMetadata;
+import static songscribe.dom.SpanFactory.TRIPLET_NORMAL_NOTES;
+import static songscribe.dom.SpanFactory.beamOver;
+import static songscribe.dom.SpanFactory.endingOver;
+import static songscribe.dom.SpanFactory.hairpinOver;
+import static songscribe.dom.SpanFactory.trillOver;
+import static songscribe.dom.SpanFactory.tripletOver;
+import static songscribe.dom.SpanFactory.tupletOver;
+import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.breathMark;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.demiSemiquaver;
+import static songscribe.dom.StaffElementFactory.dottedQuaver;
+import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.StaffElementFactory.noteOf;
+import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.StaffElementFactory.restOf;
+import static songscribe.dom.StaffElementFactory.semiquaver;
+import static songscribe.dom.StaffElementFactory.singleBarline;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
+
+/**
+ * That a written document is valid against the MusicXML 4.0 schema. A round trip cannot show this:
+ * the generated classes write documents that the schema refuses, and the reader accepts them.
+ *
+ * <p>The full song holds each construct that the writer can emit:
+ * <ul>
+ *   <li>a header with every text, credit, date, font and setting;</li>
+ *   <li>a note and a rest of every {@link NoteValue} with every number of {@link Dots};</li>
+ *   <li>every {@link Accidental}, both forced stems, and a note moved sideways;</li>
+ *   <li>every {@link ArticulationType} and {@link DynamicAttachment.DynamicType}, a fermata, a breath
+ *       mark, a fall, and a glissando from a note and from a grace note;</li>
+ *   <li>a tie, beams of every level with a hook on each side, tuplets with a plain and a dotted
+ *       normal note, a trill, both kinds of hairpin, and endings that start on a note or a barline
+ *       and end open, closed or on a repeat, each span moved by hand;</li>
+ *   <li>every bar, with an annotation on it, and key changes with and without a cancellation;</li>
+ *   <li>a tempo change with and without a description and with a description alone, and a beat
+ *       change, on every {@link BeatUnit};</li>
+ *   <li>an annotation of every alignment and placement;</li>
+ *   <li>every {@link SyllableEnd} and {@link Lyric.Carrier.Kind} in every {@link Script};</li>
+ *   <li>a line with no elements.</li>
+ * </ul>
+ */
+class MusicXmlSchemaTest extends UnitTest {
+
+    private static final Path SCHEMA = Path.of("reference", "musicxml-4.0-schema", "musicxml.xsd");
+
+    private static final String LOCAL_FILES_ONLY = "file";
+
+    private static final String NO_ACCESS = "";
+
+    private static final double OFFSET_SS = 0.25;
+
+    /** The elements, and the attributes as {@code element@attribute}, that the writer emits only for some songs. */
+    private static final String[] OPTIONAL_CONSTRUCTS = """
+        movement-number miscellaneous-field credit-words@justify credit-words@relative-y credit-words@xml:lang
+        cancel repeat ending ending@relative-y
+        metronome@print-object beat-unit-dot metronome-note metronome-dot metronome-relation
+        words words@halign words@justify words@relative-y direction@placement
+        wedge wedge@relative-x wedge@relative-y
+        note@relative-x grace pitch alter rest duration dot accidental
+        time-modification normal-type normal-dot stem stem@default-y beam
+        tie tied tied@orientation slide tuplet tuplet@relative-y
+        trill-mark wavy-line wavy-line@relative-y
+        accent staccato falloff breath-mark fermata
+        dynamics@placement pp p mp mf f ff
+        lyric@number syllabic text extend@type
+        """.strip().split("\\s+");
+
+    @Test
+    void testASongWithEveryConstructIsWrittenAsAValidDocument() throws Exception {
+        var document = validated(writeToString(fullSong()));
+
+        assertThat(document.violations).isEmpty();
+        assertThat(document.constructs).contains(OPTIONAL_CONSTRUCTS);
+        assertThat(document.constructs).filteredOn("accidental"::equals).hasSameSizeAs(Accidental.values());
+    }
+
+    @Test
+    void testANewSongIsWrittenAsAValidDocument() throws Exception {
+        var document = validated(writeToString(new Song(SongFactory.TEST_LINE_WIDTH)));
+
+        assertThat(document.violations).isEmpty();
+    }
+
+    /** What the schema says about a document, and the names that the document holds. */
+    private static final class ValidatedDocument extends DefaultHandler {
+
+        private final List<String> violations = new ArrayList<>();
+
+        private final List<String> constructs = new ArrayList<>();
+
+        @Override
+        public void startElement(String uri, String localName, String qName, Attributes attributes) {
+            constructs.add(qName);
+
+            for (var i = 0; i < attributes.getLength(); i++) {
+                constructs.add(qName + '@' + attributes.getQName(i));
+            }
+        }
+
+        @Override
+        public void warning(SAXParseException e) {
+            record(e);
+        }
+
+        @Override
+        public void error(SAXParseException e) {
+            record(e);
+        }
+
+        @Override
+        public void fatalError(SAXParseException e) {
+            record(e);
+        }
+
+        private void record(SAXParseException e) {
+            violations.add("line " + e.getLineNumber() + ": " + e.getMessage());
+        }
+    }
+
+    private static ValidatedDocument validated(String xml) throws Exception {
+        var schemaFactory = SchemaFactory.newDefaultInstance();
+        schemaFactory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, LOCAL_FILES_ONLY);
+        schemaFactory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, NO_ACCESS);
+
+        var document = new ValidatedDocument();
+        var validator = schemaFactory.newSchema(SCHEMA.toFile()).newValidator();
+        validator.setErrorHandler(document);
+        validator.validate(new SAXSource(new InputSource(new StringReader(xml))), new SAXResult(document));
+
+        return document;
+    }
+
+    /**
+     * A line and the one mark on it, which is added once the line is in the song.
+     *
+     * @param before  the elements in front of the mark
+     * @param covered the elements from the first to the last that the mark is on
+     * @param addMark adds the mark over the range of {@code covered}
+     */
+    private record MarkedLine(
+        List<StaffElement> before, List<StaffElement> covered, BiConsumer<Line, ElementRange> addMark
+    ) {
+
+        static MarkedLine of(List<StaffElement> covered, BiConsumer<Line, ElementRange> addMark) {
+            return new MarkedLine(List.of(), covered, addMark);
+        }
+
+        /** An ending over {@code covered}, in a repeated section that opens in front of it. */
+        static MarkedLine ending(String covered) {
+            return new MarkedLine(
+                compact("|: N"), compact(covered), (line, range) -> addMoved(endingOver(line, range)));
+        }
+
+        List<StaffElement> elements() {
+            return Stream.concat(before.stream(), covered.stream()).toList();
+        }
+
+        void addMarkTo(Line line) {
+            addMark.accept(line, new ElementRange(before.size(), before.size() + covered.size() - 1));
+        }
+    }
+
+    private static Song fullSong() {
+        var markedLines = markedLines();
+        var lines = new ArrayList<List<StaffElement>>();
+        markedLines.forEach(line -> lines.add(line.elements()));
+        // The last marked line opens a repeated section, which the first of these closes.
+        lines.add(compact("N :|"));
+        lines.addAll(List.of(
+            durations(), pitchesAndKeys(), noteMarks(), bars(), metronomeMarks(), annotations(), lyrics(),
+            List.of(), compact("N F")));
+
+        var song = songOfLines(lines);
+
+        song.withoutMutationTracking(() -> {
+            for (var i = 0; i < markedLines.size(); i++) {
+                markedLines.get(i).addMarkTo(song.getLine(i));
+            }
+
+            song.setMetadata(fullMetadata());
+            song.setUnderLyrics("under\nlyrics");
+            song.setBanglaLyrics("bangla");
+            song.setTranslatedLyrics("translation");
+            song.setFootnotes("footnote");
+            song.setAttributionUserYOffsetSs(OFFSET_SS);
+            song.setRowHeightAdjustmentSs(OFFSET_SS);
+            song.setDefaultRestLengthSs(Song.DEFAULT_REST_LENGTH_SS + OFFSET_SS);
+        });
+
+        return song;
+    }
+
+    private static List<MarkedLine> markedLines() {
+        return List.of(
+            MarkedLine.of(
+                List.of(crotchet(), crotchet()),
+                (line, range) -> line.addTie((NoteElement) line.getElement(range.begin()))),
+            MarkedLine.of(
+                List.of(demiSemiquaver(), demiSemiquaver(), demiSemiquaver()),
+                (line, range) -> addMoved(beamOver(line, range))),
+            MarkedLine.of(
+                List.of(dottedQuaver(), semiquaver()), (line, range) -> addMoved(beamOver(line, range))),
+            MarkedLine.of(
+                List.of(semiquaver(), dottedQuaver()), (line, range) -> addMoved(beamOver(line, range))),
+            MarkedLine.of(
+                List.of(quaver(), quaver(), quaver()),
+                (line, range) -> addMoved(tripletOver(line, range, NoteValue.EIGHTH))),
+            MarkedLine.of(
+                List.of(dottedQuaver(), dottedQuaver(), dottedQuaver()),
+                (line, range) -> addMoved(tupletOver(
+                    line, range, TupletGrade.TRIPLET,
+                    new TupletNormalTime(
+                        TRIPLET_NORMAL_NOTES, new NotatableValue(NoteValue.EIGHTH, Dots.ONE))))),
+            MarkedLine.of(
+                List.of(crotchet(), crotchet()), (line, range) -> addMoved(trillOver(line, range))),
+            MarkedLine.of(
+                List.of(crotchet(), crotchet()),
+                (line, range) -> addMoved(hairpinOver(line, Hairpin.Kind.CRESCENDO, range))),
+            MarkedLine.of(
+                List.of(crotchet(), crotchet()),
+                (line, range) -> addMoved(hairpinOver(line, Hairpin.Kind.DIMINUENDO, range))),
+            MarkedLine.ending("| N :| N ||"),
+            MarkedLine.ending("N :| N"),
+            MarkedLine.ending("N :| N |:"));
+    }
+
+    private static void addMoved(Span<?> span) {
+        span.setUserXOffsetSs(OFFSET_SS);
+        span.setUserYOffsetSs(OFFSET_SS);
+        span.addTo();
+    }
+
+    private static List<StaffElement> compact(String notation) {
+        return compactTokens(notation).stream().map(SongFactory::compactElement).toList();
+    }
+
+    private static List<StaffElement> durations() {
+        var elements = new ArrayList<StaffElement>();
+
+        for (var value : NoteValue.values()) {
+            for (var dots : Dots.values()) {
+                elements.add(noteOf(value, dots));
+                elements.add(restOf(value, dots));
+            }
+        }
+
+        return elements;
+    }
+
+    /**
+     * Every accidental at one staff position, in a key that flattens it. Each differs from what is in
+     * force where it stands, so each is drawn.
+     */
+    private static List<StaffElement> pitchesAndKeys() {
+        var elements = new ArrayList<StaffElement>(
+            List.of(crotchet(), singleBarline(), keyChange(Key.ONE_FLAT)));
+
+        for (var accidental : Accidental.values()) {
+            elements.add(note(0, accidental));
+        }
+
+        elements.addAll(List.of(
+            singleBarline(), keyChange(Key.NO_ACCIDENTALS), crotchet(),
+            singleBarline(), keyChange(Key.ONE_SHARP), crotchet()));
+
+        return elements;
+    }
+
+    private static List<StaffElement> noteMarks() {
+        var elements = new ArrayList<StaffElement>();
+
+        for (var direction : Direction.values()) {
+            elements.add(note(0, new Stem.Forced(direction)));
+        }
+
+        var moved = crotchet();
+        moved.setUserXOffsetSs(OFFSET_SS);
+        elements.add(moved);
+
+        for (var dynamicType : DynamicAttachment.DynamicType.values()) {
+            elements.add(crotchetWith(new DynamicAttachment(dynamicType)));
+        }
+
+        var decorated = crotchetWith(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
+        decorated.putAttachment(new FermataAttachment());
+        decorated.setSlide(Slide.FALL);
+
+        for (var articulationType : ArticulationType.values()) {
+            decorated.putArticulation(new Articulation(articulationType));
+        }
+
+        var glissando = crotchet();
+        glissando.setSlide(Slide.GLISSANDO);
+
+        elements.addAll(List.of(
+            decorated, breathMark(), crotchet(), breathMark(), glissando, crotchet(), pairedGrace(null), crotchet()));
+
+        return elements;
+    }
+
+    private static List<StaffElement> bars() {
+        var elements = new ArrayList<StaffElement>();
+
+        for (var type : ElementType.values()) {
+            if (type.isBar()) {
+                var bar = bar(type);
+                bar.putAttachment(new AnnotationAttachment(Annotation.of("Fine")));
+                elements.addAll(List.of(crotchet(), bar));
+            }
+        }
+
+        return elements;
+    }
+
+    private static List<StaffElement> metronomeMarks() {
+        var elements = new ArrayList<StaffElement>();
+        var markings = List.of(
+            new TempoMarking.Metronome(""), new TempoMarking.Metronome("Slow"), new TempoMarking.TextOnly("Freely"));
+
+        for (var beat : BeatUnit.values()) {
+            for (var marking : markings) {
+                elements.add(crotchetWith(
+                    new TempoChangeAttachment(new Tempo(beat, Tempo.DEFAULT.beatsPerMinute(), marking))));
+            }
+
+            elements.add(crotchetWith(new BeatChangeAttachment(new BeatChange(beat, beat))));
+        }
+
+        return elements;
+    }
+
+    private static List<StaffElement> annotations() {
+        var elements = new ArrayList<StaffElement>();
+
+        for (var alignment : Annotation.Alignment.values()) {
+            for (var placement : Direction.values()) {
+                var attachment = new AnnotationAttachment(Annotation.of("dolce\ncantabile", alignment, placement));
+                attachment.setUserYOffsetSs(OFFSET_SS);
+                elements.add(crotchetWith(attachment));
+            }
+        }
+
+        return elements;
+    }
+
+    private static List<StaffElement> lyrics() {
+        var lyrics = List.of(
+            new Lyric.Syllable(text("as"), SyllableEnd.CONTINUES),
+            new Lyric.Carrier(Lyric.Carrier.Kind.HYPHEN),
+            new Lyric.Syllable(text("pi"), SyllableEnd.CONTINUES),
+            new Lyric.Syllable(text("ring"), SyllableEnd.WORD_END),
+            new Lyric.Syllable(text("heart"), SyllableEnd.CONTINUES_COMPOUND),
+            new Lyric.Carrier(Lyric.Carrier.Kind.COMPOUND),
+            new Lyric.Syllable(text("home"), SyllableEnd.MELISMA),
+            new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA),
+            new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
+
+        return lyrics.stream().map(MusicXmlSchemaTest::crotchetInEveryScript).toList();
+    }
+
+    private static StaffElement crotchetInEveryScript(Lyric lyric) {
+        var note = crotchet();
+        Arrays.stream(Script.values()).forEach(script -> note.putLyric(script, lyric));
+
+        return note;
+    }
+
+    private static NoteElement crotchetWith(Attachment attachment) {
+        var note = crotchet();
+        note.putAttachment(attachment);
+
+        return note;
+    }
+}

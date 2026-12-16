@@ -98,6 +98,20 @@ public final class StaffElementFactory {
         return placed(graceQuaver(), staffPosition);
     }
 
+    public static NoteElement noteOf(NoteValue value, Dots dots) {
+        var note = (NoteElement) value.note().newInstance();
+        note.setDots(dots);
+
+        return note;
+    }
+
+    public static RestElement restOf(NoteValue value, Dots dots) {
+        var rest = (RestElement) value.rest().newInstance();
+        rest.setDots(dots);
+
+        return rest;
+    }
+
     private static NoteElement placed(NoteElement note, int staffPosition) {
         note.setStaffPosition(new StaffPosition(staffPosition));
         return note;

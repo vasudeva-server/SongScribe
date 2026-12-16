@@ -57,8 +57,7 @@ public final class BoundText {
 
     /**
      * Called by the factory that creates the property, once, immediately after creating it. A
-     * second call replaces the association: the last property created is the one a stray write
-     * belongs to.
+     * field has at most one property, because a stray write is routed into one only.
      */
     public static void associate(JTextComponent field, Property<String> property) {
         field.putClientProperty(ASSOCIATION_KEY, new Association(property));

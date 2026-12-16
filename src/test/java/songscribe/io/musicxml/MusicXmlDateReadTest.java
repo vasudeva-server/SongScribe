@@ -21,6 +21,7 @@
 package songscribe.io.musicxml;
 
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -31,6 +32,7 @@ import songscribe.UnitTest;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReason.DatedPart;
+import songscribe.dom.CreditedName;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 
@@ -57,6 +59,8 @@ class MusicXmlDateReadTest extends UnitTest {
     private static final String IMPOSSIBLE_DAY = "1983-02-31";
 
     private static final String IMPOSSIBLE_DAY_OUT_OF_RANGE = "2015-02-31";
+
+    private static final String VIVEKANANDA = "Swami Vivekananda";
 
     /**
      * @param reasons the reason of each entry that the load reports of a date
@@ -94,6 +98,57 @@ class MusicXmlDateReadTest extends UnitTest {
         );
     }
 
+    /**
+     * @param music the year of the music
+     * @param words the year of the words, or {@code ""} for a file that states none
+     * @param reasons the reason of each entry that the load reports of a date
+     */
+    private record PersonDateCase(
+        String description,
+        String composer,
+        String music,
+        String lyricist,
+        String words,
+        PartialDate expectedMusic,
+        PartialDate expectedWords,
+        List<ChangeReason> reasons
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<PersonDateCase> personDateCases() {
+        var none = PartialDate.EmptyDate.INSTANCE;
+        var musicFrom2015 = outOfSriChinmoysYears(DatedPart.MUSIC, "2015");
+
+        return Stream.of(
+            new PersonDateCase(
+                "music by Sri Chinmoy from 2015",
+                CreditedName.SRI_CHINMOY.text(), "2015", VIVEKANANDA, "", none, none, musicFrom2015),
+            new PersonDateCase(
+                "words with no lyricist from 1895, music by Sri Chinmoy from 1997",
+                CreditedName.SRI_CHINMOY.text(), "1997", "", "1895", year("1997"), none,
+                outOfSriChinmoysYears(DatedPart.WORDS, "1895")),
+            new PersonDateCase(
+                "words by Swami Vivekananda and music by Sri Chinmoy, both from 2015",
+                CreditedName.SRI_CHINMOY.text(), "2015", VIVEKANANDA, "2015", none, year("2015"), musicFrom2015),
+            new PersonDateCase(
+                "words by Swami Vivekananda from 1895, music by Sri Chinmoy from 1997",
+                CreditedName.SRI_CHINMOY.text(), "1997", VIVEKANANDA, "1895", year("1997"), year("1895"), List.of())
+        );
+    }
+
+    private static PartialDate.YearOnly year(String year) {
+        return new PartialDate.YearOnly(Year.parse(year));
+    }
+
+    private static List<ChangeReason> outOfSriChinmoysYears(DatedPart part, String stated) {
+        return List.of(new ChangeReason.DateOutOfRange(part, year(stated), PersonYears.SRI_CHINMOY));
+    }
+
     private static PartialDate.YearMonthDay day(String date) {
         return new PartialDate.YearMonthDay(LocalDate.parse(date));
     }
@@ -104,20 +159,21 @@ class MusicXmlDateReadTest extends UnitTest {
         var success = parseResult(scoreWithDates("", testCase.music(), testCase.words()));
         var attribution = success.song().getMetadata().attribution();
 
-        assertThat(attribution.music().date()).isEqualTo(testCase.expectedMusic());
+        assertThat(attribution.music().credit().date()).isEqualTo(testCase.expectedMusic());
         assertThat(attribution.words().date()).isEqualTo(testCase.expectedWords());
         assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("songscribe.io.musicxml.PersonDateCase#all")
-    void testADateOutOfTheYearsOfItsPersonIsDroppedAndReported(PersonDateCase testCase) throws Exception {
+    @MethodSource("personDateCases")
+    void testEachDateIsJudgedByTheYearsOfItsOwnNameAndOneOutOfThemIsDroppedAndReported(PersonDateCase testCase)
+        throws Exception {
         var creators =
             creator(CreatorType.COMPOSER, testCase.composer()) + creator(CreatorType.LYRICIST, testCase.lyricist());
         var success = parseResult(scoreWithDates(creators, testCase.music(), testCase.words()));
         var attribution = success.song().getMetadata().attribution();
 
-        assertThat(attribution.music().date()).isEqualTo(testCase.expectedMusic());
+        assertThat(attribution.music().credit().date()).isEqualTo(testCase.expectedMusic());
         assertThat(attribution.words().date()).isEqualTo(testCase.expectedWords());
         assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
     }

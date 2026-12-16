@@ -1,0 +1,141 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.io.musicxml;
+
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.Test;
+
+import songscribe.UnitTest;
+import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
+import songscribe.dom.SongMetadata;
+import songscribe.dom.SongSubtitle;
+import songscribe.font.DocumentFonts;
+import songscribe.font.FontKey;
+import songscribe.font.InstalledFonts;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongMetadataFactory.fullMetadata;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
+
+/**
+ * What the head of a song keeps through a write and a read: the number, the title, the subtitle,
+ * the credits, the place, the dates, and the fonts of the eight roles.
+ */
+class HeaderRoundTripTest extends UnitTest {
+
+    private static final int FIRST_NON_DEFAULT_SIZE = 31;
+
+    private static final Set<FontKey> ALL_ROLES = EnumSet.allOf(FontKey.class);
+
+    @Test
+    void testAFullHeaderSurvivesASaveAndAReopen() throws Exception {
+        var song = fullSong(ALL_ROLES);
+
+        var reopened = roundTrip(song);
+
+        assertThat(reopened.getMetadata()).isEqualTo(song.getMetadata());
+        assertThat(reopened.getFonts()).isEqualTo(song.getFonts());
+    }
+
+    @Test
+    void testTheFontsOfTheRolesWithNoTextSurviveASaveAndAReopen() throws Exception {
+        var song = fullSong(EnumSet.of(FontKey.SUBTITLE, FontKey.BANGLA, FontKey.FOOTNOTE));
+        song.withoutMutationTracking(() -> {
+            song.setBanglaLyrics("");
+            song.setFootnotes("");
+            var metadata = song.getMetadata();
+            song.setMetadata(new SongMetadata(
+                metadata.number(), metadata.title(), new SongSubtitle(""), metadata.attribution()));
+        });
+
+        var reopened = roundTrip(song);
+
+        assertThat(reopened.getFonts()).isEqualTo(song.getFonts());
+        assertThat(reopened.getFonts().getSubtitleFont()).isNotEqualTo(DocumentFonts.defaultFonts().getSubtitleFont());
+    }
+
+    @Test
+    void testAFileWithNoFontFieldsTakesTheFontsThatItsCreditsState() throws Exception {
+        var roles = EnumSet.complementOf(EnumSet.of(FontKey.SUB_ATTRIBUTION));
+        var song = fullSong(roles);
+
+        var reopened = parse(withoutFontFields(writeToString(song)));
+
+        assertThat(reopened.getFonts()).isEqualTo(song.getFonts());
+    }
+
+    private static String withoutFontFields(String xml) {
+        var result = xml;
+
+        for (var fontKey : FontKey.values()) {
+            var fontFields = FontFields.of(fontKey);
+
+            for (var field : new MiscellaneousField[] {fontFields.name(), fontFields.size()}) {
+                var element = Pattern.compile(
+                    "<miscellaneous-field name=\"" + Pattern.quote(field.token()) + "\">[^<]*</miscellaneous-field>");
+                var stripped = element.matcher(result).replaceAll("");
+                assertThat(stripped).isNotEqualTo(result);
+                result = stripped;
+            }
+        }
+
+        return result;
+    }
+
+    private static Song fullSong(Set<FontKey> rolesWithOwnFont) {
+        var song = SongFactory.buildSong(line -> line.append(crotchet()));
+
+        song.withoutMutationTracking(() -> {
+            song.setMetadata(fullMetadata());
+            song.setBanglaLyrics("bangla");
+            song.setFootnotes("footnote");
+            song.setUnderLyrics("under");
+            song.setFonts(fontsOwnedBy(rolesWithOwnFont));
+        });
+
+        return song;
+    }
+
+    /**
+     * Each role in {@code roles} gets a face and a size of its own, found among the faces of this
+     * machine so that {@link InstalledFonts#createFont} resolves the name to that face. Every other
+     * role keeps its default.
+     */
+    private static DocumentFonts fontsOwnedBy(Set<FontKey> roles) {
+        var defaults = DocumentFonts.defaultFonts();
+        var fonts = DocumentFonts.defaultFonts();
+        var faces = InstalledFonts.getAllFonts();
+
+        for (var role : roles) {
+            var face = faces.get(role.ordinal() % faces.size());
+            fonts.setFont(role, face.getPSName(), FIRST_NON_DEFAULT_SIZE + role.ordinal());
+            assertThat(fonts.getFont(role)).isNotEqualTo(defaults.getFont(role));
+        }
+
+        return fonts;
+    }
+}

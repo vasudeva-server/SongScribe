@@ -39,7 +39,7 @@ import songscribe.util.StringUtils.ShortA;
  * @param unofficialTranslation whether the translation of the words is by someone other than Sri
  *                              Chinmoy, so that the song does not credit it
  */
-public record Attribution(String place, MusicCredit music, WordsCredit words, boolean unofficialTranslation) {
+public record Attribution(String place, MusicCredit music, Credit<LyricsSource> words, boolean unofficialTranslation) {
 
     /** The order of the constants is the order in which the score names the roles of one credit. */
     private enum Role {
@@ -55,9 +55,24 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
         }
     }
 
-    private record CreditKey(Person person, CreditForm form) {
+    /**
+     * What a song that states no credit carries: words by a lyricist and music by a person, both
+     * Sri Chinmoy, with no date, no arrangement, no place and an official translation.
+     */
+    public static final Attribution DEFAULT = new Attribution(
+        "",
+        new MusicCredit(
+            new Credit<>(CreditedName.SRI_CHINMOY, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE), false),
+        new Credit<>(CreditedName.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
+        false);
 
-        private static final CreditKey BY_SRI_CHINMOY = new CreditKey(Person.SRI_CHINMOY, CreditForm.BY);
+    private record CreditKey(CreditedName name, CreditForm form) {
+
+        private static final CreditKey BY_SRI_CHINMOY = new CreditKey(CreditedName.SRI_CHINMOY, CreditForm.BY);
+
+        private static CreditKey of(Credit<?> credit) {
+            return new CreditKey(credit.name(), credit.creditForm());
+        }
     }
 
     /**
@@ -67,7 +82,7 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
     public Attribution {
         place = normalizePlace(place);
 
-        if (words.date().equals(music.date())) {
+        if (words.date().equals(music.credit().date())) {
             words = words.withoutDate();
         }
     }
@@ -87,12 +102,9 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
     }
 
     /**
-     * The attribution as the score shows it.
-     *
-     * <p>Roles that one person holds in one form share a credit. The form follows the source: "by" for
-     * words by a lyricist and for music by a person, "from" for words from a text, and a colon for any
-     * other source.
-     * Sri Chinmoy is always credited "by", whatever the source. The credits follow the order of their
+     * Roles that are credited to one name in one form share a credit. The form follows the source:
+     * "by" for words by a lyricist and for music by a person, "from" for words from a text, and a
+     * colon for any other source. Sri Chinmoy is always credited "by", whatever the source. The credits follow the order of their
      * first role, and the roles of a credit follow the order Words, Music, Arrangement, Translation,
      * joined by commas and a last "and", with no comma before it. A credit puts the name after its
      * heading on one line, except a credit of both Words and Music, which puts the name on the lines
@@ -114,8 +126,8 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
 
     private List<String> creditLines(boolean hasTranslation) {
         var rolesByCredit = new LinkedHashMap<CreditKey, Set<Role>>();
-        addRole(rolesByCredit, new CreditKey(words.lyricist(), words.creditForm()), Role.WORDS);
-        addRole(rolesByCredit, new CreditKey(music.composer(), music.creditForm()), Role.MUSIC);
+        addRole(rolesByCredit, CreditKey.of(words), Role.WORDS);
+        addRole(rolesByCredit, CreditKey.of(music.credit()), Role.MUSIC);
 
         if (music.arrangement()) {
             addRole(rolesByCredit, CreditKey.BY_SRI_CHINMOY, Role.ARRANGEMENT);
@@ -129,7 +141,7 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
 
         rolesByCredit.forEach((credit, roles) -> {
             var heading = credit.form().heading(joined(roles));
-            var name = credit.person().name();
+            var name = credit.name().text();
 
             if (roles.contains(Role.WORDS) && roles.contains(Role.MUSIC)) {
                 lines.add(heading);
@@ -161,7 +173,7 @@ public record Attribution(String place, MusicCredit music, WordsCredit words, bo
         var lines = new ArrayList<String>();
 
         var wordsDate = words.date();
-        var musicDate = music.date();
+        var musicDate = music.credit().date();
 
         if (wordsDate instanceof PartialDate.Stated ofWords && musicDate instanceof PartialDate.Stated ofMusic) {
             lines.add(Strings.get(

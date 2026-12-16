@@ -35,20 +35,19 @@ final class MigrationContext {
 
     final Song song;
     final ReaderChanges changes;
+    private final LegacyVersion version;
 
     List<Line> lines = new ArrayList<>();
 
-    int majorVersion;
-    int minorVersion;
-
     String lyrics = "";
 
-    MigrationContext(Song song, ReaderChanges changes) {
+    MigrationContext(Song song, ReaderChanges changes, LegacyVersion version) {
         this.song = song;
         this.changes = changes;
+        this.version = version;
     }
 
     boolean isBefore(int major, int minor) {
-        return new FormatVersion(majorVersion, minorVersion).isBefore(new FormatVersion(major, minor));
+        return version.isBefore(new LegacyVersion(major, minor));
     }
 }

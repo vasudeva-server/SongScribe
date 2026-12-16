@@ -63,14 +63,12 @@ import songscribe.util.UIUtils;
 
 final class SongSettingsTitleTab extends BaseDialog.Tab {
 
-    private static final int SONG_NUMBER_MIN = 1;
-    private static final int SONG_NUMBER_MAX = 1000;
     private static final int NUMBER_FIELD_COLUMNS = 3;
 
     // A song need not be numbered, so an empty field stands.
     private static final NumericRange SONG_NUMBER_RANGE =
         new NumericRange(
-            new NumericRange.Bounds(SONG_NUMBER_MIN, SONG_NUMBER_MAX), NumericRange.Blank.ACCEPTED);
+            new NumericRange.Bounds(SongNumber.MIN, SongNumber.MAX), NumericRange.Blank.ACCEPTED);
     private static final int TITLE_FIELD_COLUMNS = 47;
     private static final int TAKE_FIRST_WORDS_DEFAULT = 4;
     private static final int TAKE_FIRST_WORDS_MIN = 1;
@@ -356,7 +354,6 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     /**
-     * {@link SongSettingsDialog#show} hands this straight to {@code showTab} as the caret target.
      * The control is the text area itself, not the scroll pane: a viewport takes no caret and no
      * focus.
      */
@@ -397,7 +394,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     SongNumber getSongNumber() {
-        return new SongNumber(number.get());
+        return SongNumber.of(number.get());
     }
 
     /**

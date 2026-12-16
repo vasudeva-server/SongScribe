@@ -20,10 +20,36 @@
 
 package songscribe.dom;
 
+import java.time.LocalDate;
+import java.time.Year;
+
 /** Shared factory methods for {@link SongMetadata} used across test classes. */
 public final class SongMetadataFactory {
 
+    private static final int SONG_NUMBER = 12;
+
+    private static final LocalDate MUSIC_DATE = LocalDate.of(1850, 3, 4);
+
+    private static final Year WORDS_YEAR = Year.of(1900);
+
     private SongMetadataFactory() {}
+
+    /**
+     * Metadata with a value other than the default in every part, and a different name, source and
+     * date for the music and the words.
+     */
+    public static SongMetadata fullMetadata() {
+        var music = new Credit<>(
+            new CreditedName("Traditional"), MusicSource.OTHER, new PartialDate.YearMonthDay(MUSIC_DATE));
+        var words = new Credit<>(
+            new CreditedName("Anonymous"), LyricsSource.OTHER, new PartialDate.YearOnly(WORDS_YEAR));
+
+        return new SongMetadata(
+            new SongNumber.Numbered(SONG_NUMBER),
+            new SongTitle("A Title"),
+            new SongSubtitle("A Subtitle"),
+            new Attribution("Zurich, Switzerland", new MusicCredit(music, true), words, true));
+    }
 
     /**
      * @return {@code metadata} with its title replaced by {@code title}

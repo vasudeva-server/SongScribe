@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.binding.Bindings;
+import songscribe.binding.ObservableValue;
 import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
@@ -99,10 +100,7 @@ final class SongSettingsDateInputRow {
         new NumericTextField(YEAR_FIELD_COLUMNS, this::yearRange, MAX_YEAR_CHARS);
     private final JComboBox<MonthChoice> monthCombo = uneditableCombo(MonthChoice.all());
     private final JComboBox<DayChoice> dayCombo = uneditableCombo(DayChoice.upTo(DAYS_IN_LONGEST_MONTH));
-
-    // Before year, because a write to the field from code goes to the last property made for it, and
-    // the rest of the row follows year.
-    private final Property<String> typedYear = Controls.text(yearField, Timing.WHILE_TYPING);
+    private final ObservableValue<String> typedYear = Controls.typedText(yearField);
     private final Property<String> year = Controls.text(yearField, Timing.ON_COMMIT);
     private final Property<MonthChoice> month = Controls.item(monthCombo);
     private final Property<DayChoice> day = Controls.item(dayCombo);

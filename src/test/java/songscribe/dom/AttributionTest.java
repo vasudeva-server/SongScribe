@@ -39,13 +39,13 @@ class AttributionTest extends UnitTest {
     private static final int MUSIC_YEAR = 1976;
     private static final int DAY_OF_MONTH = 4;
 
-    private static final Person ALICE = new Person("Alice");
-    private static final Person BOB = new Person("Bob");
-    private static final Person TRADITIONAL = new Person("Traditional");
+    private static final CreditedName ALICE = new CreditedName("Alice");
+    private static final CreditedName BOB = new CreditedName("Bob");
+    private static final CreditedName TRADITIONAL = new CreditedName("Traditional");
     private static final PartialDate WORDS_DATE = new PartialDate.YearOnly(Year.of(WORDS_YEAR));
     private static final PartialDate MUSIC_DATE = new PartialDate.YearOnly(Year.of(MUSIC_YEAR));
 
-    private record RawTextCase(String description, String raw) {
+    private record RawTextCase(String description, String raw, String expected) {
 
         @Override
         public String toString() {
@@ -76,70 +76,76 @@ class AttributionTest extends UnitTest {
 
     static Stream<RawTextCase> rawTextCases() {
         return Stream.of(
-            new RawTextCase("padding and a run of spaces", "  New   York  "),
-            new RawTextCase("straight quotes, a double hyphen and dots", "\"Place\" -- it's ..."),
-            new RawTextCase("a short A", "Brahmă"),
-            new RawTextCase("empty text", ""),
-            new RawTextCase("text of only whitespace", " \n\t ")
+            new RawTextCase("padding and a run of spaces", "  New   York  ", "New York"),
+            new RawTextCase(
+                "straight quotes, a double hyphen and dots",
+                "\"Place\" -- it's ...",
+                "“Place” — it’s …"
+            ),
+            new RawTextCase("a short A", "Brahmă", "Brahmă"),
+            new RawTextCase("empty text", "", ""),
+            new RawTextCase("text of only whitespace", " \n\t ", "")
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rawTextCases")
-    void testNormalizePlaceIsIdempotent(RawTextCase testCase) {
+    void testNormalizePlaceCleansTheTextAndIsIdempotent(RawTextCase testCase) {
         var once = Attribution.normalizePlace(testCase.raw());
 
+        assertThat(once).isEqualTo(testCase.expected());
         assertThat(Attribution.normalizePlace(once)).isEqualTo(once);
     }
 
     @Test
     void testAWordsDateThatEqualsTheMusicDateIsAbsent() {
-        var person = Person.SRI_CHINMOY;
+        var name = CreditedName.SRI_CHINMOY;
         var date = new PartialDate.YearOnly(Year.of(PersonYears.SRI_CHINMOY.firstYear()));
 
         var attribution = new Attribution(
             "",
-            new MusicCredit(person, MusicSource.PERSON, date, false),
-            new WordsCredit(person, LyricsSource.LYRICIST, date),
+            new MusicCredit(new Credit<>(name, MusicSource.PERSON, date), false),
+            new Credit<>(name,LyricsSource.LYRICIST, date),
             false);
 
         assertThat(attribution.words().date()).isEqualTo(PartialDate.EmptyDate.INSTANCE);
     }
 
     private static Attribution credited(
-        Person lyricist,
+        CreditedName lyricist,
         LyricsSource source,
-        Person composer,
+        CreditedName composer,
         boolean arrangement,
         boolean unofficialTranslation
     ) {
         return new Attribution(
             "",
-            new MusicCredit(composer, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE, arrangement),
-            new WordsCredit(lyricist, source, PartialDate.EmptyDate.INSTANCE),
+            new MusicCredit(
+                new Credit<>(composer, MusicSource.PERSON, PartialDate.EmptyDate.INSTANCE), arrangement),
+            new Credit<>(lyricist, source, PartialDate.EmptyDate.INSTANCE),
             unofficialTranslation);
     }
 
-    private static Attribution credited(Person lyricist, LyricsSource source, Person composer) {
+    private static Attribution credited(CreditedName lyricist, LyricsSource source, CreditedName composer) {
         return credited(lyricist, source, composer, false, false);
     }
 
     /** The music is from another source than a composer. */
-    private static Attribution withOtherMusic(Person lyricist, LyricsSource source, Person origin) {
+    private static Attribution withOtherMusic(CreditedName lyricist, LyricsSource source, CreditedName origin) {
         var noDate = PartialDate.EmptyDate.INSTANCE;
 
         return new Attribution(
             "",
-            new MusicCredit(origin, MusicSource.OTHER, noDate, false),
-            new WordsCredit(lyricist, source, noDate),
+            new MusicCredit(new Credit<>(origin, MusicSource.OTHER, noDate), false),
+            new Credit<>(lyricist, source, noDate),
             false);
     }
 
     private static Attribution dated(PartialDate wordsDate, PartialDate musicDate, String place) {
         return new Attribution(
             place,
-            new MusicCredit(ALICE, MusicSource.PERSON, musicDate, false),
-            new WordsCredit(ALICE, LyricsSource.LYRICIST, wordsDate),
+            new MusicCredit(new Credit<>(ALICE, MusicSource.PERSON, musicDate), false),
+            new Credit<>(ALICE, LyricsSource.LYRICIST, wordsDate),
             false);
     }
 
@@ -147,14 +153,10 @@ class AttributionTest extends UnitTest {
         return dated(PartialDate.EmptyDate.INSTANCE, PartialDate.EmptyDate.INSTANCE, place);
     }
 
-    static Stream<CreditCase> creditCases() {
-        var sri = Person.SRI_CHINMOY;
-        var twoLines = new Person("Alice\nCarol");
+    static Stream<CreditCase> wordingCases() {
+        var sri = CreditedName.SRI_CHINMOY;
 
         return Stream.of(
-            new CreditCase("one person for words and music shares a credit",
-                credited(ALICE, LyricsSource.LYRICIST, ALICE), false,
-                List.of("Words and Music by", "Alice")),
             new CreditCase("two people each have a credit, words first",
                 credited(ALICE, LyricsSource.LYRICIST, BOB), false, List.of("Words by Alice", "Music by Bob")),
             new CreditCase("a source of text",
@@ -167,17 +169,36 @@ class AttributionTest extends UnitTest {
             new CreditCase("another source of the music",
                 withOtherMusic(ALICE, LyricsSource.LYRICIST, TRADITIONAL), false,
                 List.of("Words by Alice", "Music: Traditional")),
-            new CreditCase("one name from another source for words and music shares a credit",
-                withOtherMusic(TRADITIONAL, LyricsSource.OTHER, TRADITIONAL), false,
-                List.of("Words and Music:", "Traditional")),
             new CreditCase("music by Sri Chinmoy is by, whatever the source",
                 withOtherMusic(ALICE, LyricsSource.LYRICIST, sri), false,
                 List.of("Words by Alice", "Music by Sri Chinmoy")),
             new CreditCase("words by Sri Chinmoy are by, whatever the source",
                 credited(sri, LyricsSource.TEXT, BOB), false, List.of("Words by Sri Chinmoy", "Music by Bob")),
-            new CreditCase("words and music by Sri Chinmoy under any source share a credit",
+            new CreditCase("words and music by Sri Chinmoy under any source are by",
                 credited(sri, LyricsSource.OTHER, sri), false,
-                List.of("Words and Music by", "Sri Chinmoy")),
+                List.of("Words and Music by", "Sri Chinmoy"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("wordingCases")
+    void testTheWordingOfACreditFollowsItsSourceAndSriChinmoyIsAlwaysBy(CreditCase testCase) {
+        var lines = testCase.attribution().lines(testCase.hasTranslation());
+
+        assertThat(lines.credits()).isEqualTo(testCase.expected());
+    }
+
+    static Stream<CreditCase> sharedCreditCases() {
+        var sri = CreditedName.SRI_CHINMOY;
+        var twoLines = new CreditedName("Alice\nCarol");
+
+        return Stream.of(
+            new CreditCase("one person for words and music shares a credit",
+                credited(ALICE, LyricsSource.LYRICIST, ALICE), false,
+                List.of("Words and Music by", "Alice")),
+            new CreditCase("one name from another source for words and music shares a credit",
+                withOtherMusic(TRADITIONAL, LyricsSource.OTHER, TRADITIONAL), false,
+                List.of("Words and Music:", "Traditional")),
             new CreditCase("an arrangement credits Sri Chinmoy",
                 credited(BOB, LyricsSource.LYRICIST, BOB, true, false), false,
                 List.of("Words and Music by", "Bob", "Arrangement by Sri Chinmoy")),
@@ -190,11 +211,11 @@ class AttributionTest extends UnitTest {
             new CreditCase("a translation credits Sri Chinmoy",
                 credited(ALICE, LyricsSource.LYRICIST, BOB), true,
                 List.of("Words by Alice", "Music by Bob", "Translation by Sri Chinmoy")),
+            new CreditCase("roles of one person that are not neighbors share a credit",
+                credited(sri, LyricsSource.LYRICIST, BOB), true,
+                List.of("Words and Translation by Sri Chinmoy", "Music by Bob")),
             new CreditCase("an unofficial translation is not credited",
                 credited(ALICE, LyricsSource.LYRICIST, BOB, false, true), true,
-                List.of("Words by Alice", "Music by Bob")),
-            new CreditCase("a song with no translation credits none",
-                credited(ALICE, LyricsSource.LYRICIST, BOB, false, false), false,
                 List.of("Words by Alice", "Music by Bob")),
             new CreditCase("the roles of Sri Chinmoy after the words share a credit",
                 credited(BOB, LyricsSource.LYRICIST, sri, true, false), true,
@@ -209,8 +230,8 @@ class AttributionTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("creditCases")
-    void testTheCreditsNameEachRoleOnce(CreditCase testCase) {
+    @MethodSource("sharedCreditCases")
+    void testTheRolesOfOneNameShareACreditInRoleOrderAndTheNameStandsBelow(CreditCase testCase) {
         var lines = testCase.attribution().lines(testCase.hasTranslation());
 
         assertThat(lines.credits()).isEqualTo(testCase.expected());
