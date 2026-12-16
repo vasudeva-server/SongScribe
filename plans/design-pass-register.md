@@ -131,11 +131,10 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12a | Change report entries | `dom`: `ChangeHeading`, `RecordedChange`, `ChangeLines`, `LineRange` | 🔄 | The entries that a rule, an edit or a load reports. Rows `12b` to `12e` build them, so it is first. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12a/`. |
 | 12b | Credits and dates | `dom`: `SongMetadata`, `Attribution`, `AttributionFormatter`, `AttributionLine`, `PartialDate`, `PersonYears`, `MonthNames`, `LyricsSource`, `FileDate` | ⏳ | What the song says about itself: number, title, credits and dates. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12b/`. |
 | 12c | Edit and load recording | `dom`: `ModificationSession`, `EditSession`, `LoadSession`, `NestingCounter`, `EditOutcome`, `EditAnswer`, `DeliveredEdit`, `MutationReplayer`, `ProvisionalInsertion` | ⏳ | The bracket of an edit, what it records, and its replay. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12c/`. |
 | 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | ⏳ | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12d/`. |
-| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes rows `12a` to `12d`, so it is last, and it holds each item that spans two of them. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
+| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes rows `12b` to `12d`, so it is last, and it holds each item that spans two of them. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
@@ -178,20 +177,20 @@ reviewed.
   `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `BarAppearance`,
   `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
-  `ChainedAccidental`, `ChangeReason`, `ChangeReport`, `Cursor`, `DetachedRun`, `DiatonicPitch`,
-  `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
+  `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
+  `Cursor`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
   `DottableGlyphAppearance`, `DynamicAttachment`, `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementLocation`, `ElementType`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `GlyphAppearance`, `GraceGlissandoLoadPass`, `GracePairLyrics`,
   `Hairpin`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
-  `Line`, `LineContent`, `LineElement`, `LineSpans`, `Lyric`, `LyricAt`, `LyricChain`,
+  `Line`, `LineContent`, `LineElement`, `LineRange`, `LineSpans`, `Lyric`, `LyricAt`, `LyricChain`,
   `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `MarkDamage`, `MetronomeAttachment`,
   `MetronomeMarks`, `ModificationRule`, `ModificationRules`, `NotatableValue`,
   `NoteElement`, `NoteValue`, `NoteheadAppearance`, `PendingEnding`, `PendingHairpin`,
   `PendingSpan`, `PendingTuplet`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
-  `ProjectedEdit`, `ProjectedElements`, `QuarterNotesPerMinute`, `ReportedChange`,
-  `RestElement`, `Size`, `Slide`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
+  `ProjectedEdit`, `ProjectedElements`, `QuarterNotesPerMinute`, `RecordedChange`,
+  `ReportedChange`, `RestElement`, `Size`, `Slide`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
   `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StructuralElement`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
   `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `Tie`, `TieLoadPass`, `TieReach`,
@@ -205,6 +204,22 @@ speculative belongs here, and nothing that the *current* pass could fix belongs
 here either — a finding inside a pass's own reach is fixed in that pass, while
 the reason for it is still in hand.
 
+- **→ Pass 12d.** Item 9 of step 3, which item 11 of `plans/design-pass-12d/findings-3.md` names,
+  is built: a `RecordedChange` holds a `ChangeReason` and no text, and its constructor is
+  package-private. `SongStart.removedEntry` (`dom/SongStart.java:136`) is the one caller of that
+  constructor outside `RecordedChange`, `Span` and `Spanning`. The factory
+  `RecordedChange.leadingBarsRemoved` that replaces it gives `ChangeReason.General.LEADING_BAR_KEY`
+  when the `LeadingBars` moved a key, and `LEADING_BAR` otherwise. It is public, because
+  `ScoreViewController.landFragment` calls it from another package. Once it is there, only the
+  factories and the two span types build an entry.
+- **→ Pass 12b.** Item 9 of step 3, which the findings of row 12b build on, is built: a reason for a
+  changed date is a `ChangeReason.OfDate`, and `RecordedChange.dateChanged` is the one factory that
+  takes it. The factory is package-private, so the code that judges a date stays in `dom`, and a
+  reader passes a `Consumer<RecordedChange>`. The two factories of item 13, on `MusicCredit` and
+  `WordsCredit`, replace `Attribution.dateInRange` as its caller, and each one gives its own
+  `ChangeReason.DatedPart`. A reason holds values only, because a finished `ChangeReport` holds no
+  model object: `ChangeReason.DateOutOfRange` takes the `PersonYears`, and not the `Person` of
+  item 13.
 - **→ Pass 18.** What is drawn for a grace note today is an ordinary
   `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
   Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
@@ -328,7 +343,8 @@ the reason for it is still in hand.
   `VerticalStackingCalculator.calculate` reads, once, after the note-attached and structural
   stackers and before `SystemStacker`.
   The note-attached stacker owns the value, so it reports it itself and
-  `StackingContext` holds only the read-only inputs: columns, line and builder.- **→ Pass 24.** `Actions` holds about 70 `public static` non-final fields that
+  `StackingContext` holds only the read-only inputs: columns, line and builder.
+- **→ Pass 24.** `Actions` holds about 70 `public static` non-final fields that
   `Actions.initialize(MainFrame)` fills, under four suppressions: `NullAway.Init`,
   `StaticVariableMayNotBeInitialized`, `StaticNonFinalField` and
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`

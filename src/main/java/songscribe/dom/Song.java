@@ -771,7 +771,9 @@ public final class Song {
     }
 
     /**
-     * @param change names lines of this song that the same edit or load does not remove
+     * @param change names lines of this song that the same edit or load does not remove:
+     *     {@link ChangeReport.Builder#build} throws for a removed line, and the edit then gets no
+     *     undo step
      */
     public void report(RecordedChange change) {
         modifications.report(change);
