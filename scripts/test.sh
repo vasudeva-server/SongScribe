@@ -311,6 +311,32 @@ end if
 APPLESCRIPT
 }
 
+# The time at which the last e2e run that started with nobody at the Mac ended, in epoch seconds.
+readonly UNATTENDED_RUN_END_FILE="$PROJECT_DIR/build/e2e-unattended-run-end"
+
+record_unattended_run_end() {
+  mkdir -p "$(dirname "$UNATTENDED_RUN_END_FILE")"
+  date +%s >"$UNATTENDED_RUN_END_FILE"
+}
+
+# macOS counts the clicks and keys of the e2e tests as input, so user_is_away answers no for
+# minutes after a run. Succeed when there was no input after the last unattended run ended: that
+# input was the run's own, and the user is still away.
+no_input_since_unattended_run() {
+  # Both times are in whole seconds, so their difference can be one second too large.
+  local rounding_seconds=1
+  local run_end
+  local last_input
+
+  if [[ ! -f "$UNATTENDED_RUN_END_FILE" ]]; then
+    return 1
+  fi
+
+  run_end="$(<"$UNATTENDED_RUN_END_FILE")"
+  last_input=$(( $(date +%s) - $(idle_seconds) ))
+  (( last_input <= run_end + rounding_seconds ))
+}
+
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --debug)     GRADLE_PROPS+=("-Pe2eDebug"); DEBUG_REQUESTED=true ;;
@@ -424,8 +450,12 @@ fi
 
 # With nobody at the Mac, nobody can close the alert. This comes before caffeinate, which wakes the
 # display and so makes the user seem present.
-if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null && ! user_is_away; then
-  warn_if_time_out_is_running
+if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null; then
+  if user_is_away || no_input_since_unattended_run; then
+    trap record_unattended_run_end EXIT
+  else
+    warn_if_time_out_is_running
+  fi
 fi
 
 # The e2e tests click in real windows, and a click does not land while the display is asleep.
