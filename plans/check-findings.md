@@ -402,7 +402,7 @@ Each action that the tests still pass to `clickToolbarButton` has its own toolba
 
 **Result:** Before, only a failed test method stopped an e2e run. When the application did not start, or the setup or cleanup of a class failed, the run continued and met the same failure in every class that followed. Now each of these failures counts as a failure too, so the classes that follow are skipped. The run still continues when the user turns off the stop after a failure.
 
-A failed test method counts once. The documentation of JUnit, the test framework, says that the class context holds only failures of the setup and cleanup methods of the class and of class-level extensions, and its source agrees. When the test object cannot be created, JUnit calls neither `beforeAll` nor `afterAll`. The status window can be missing in `afterAll` in one other case, when `beforeAll` itself fails to create it, and `afterAll` now accepts that. The reason that a skipped test shows now says "a previous test or class failed". No run has confirmed this yet: step 7 of the final check does.
+A failed test method counts once. The documentation of JUnit, the test framework, says that the class context holds only failures of the setup and cleanup methods of the class and of class-level extensions, and its source agrees. When the test object cannot be created, JUnit calls neither `beforeAll` nor `afterAll`. The status window can be missing in `afterAll` in one other case, when `beforeAll` itself fails to create it, and `afterAll` now accepts that. The reason that a skipped test shows now says "a previous test or class failed".
 
 ## ✅ Fix 31: Place the progress window of a run by the edges of the score
 
@@ -814,51 +814,30 @@ Read `guides/subsystems/lyrics.md`, `guides/conventions/messages.md`, `guides/co
 - `AppDriver.selectApplicationMenuItem` now brings the application to the front first. `focusOwner` moved from `DialogDriver` to `AppDriver`, because the focus is not only a matter of dialogs.
 - The production code and all the tests compile. The e2e tests were not run; the main session does that.
 
-## ✅ Fix 56: Print a file from the Finder only when it opened
+## ✅ Fix 56: Do not print a file from the Finder
 
 **Agent:** sonnet, medium
 
-In `MainFrame.installDesktopHandlers`, the print handler calls `handleOpenFile` and then always performs `Actions.PRINT_ACTION`. When the user cancels at the save question, or the file cannot be opened, the print command acts on the song that was already open.
+The application does not support a request from macOS to print a file. `MainFrame.installDesktopHandlers` installs no print handler.
 
-- Add a public enum `OpenOutcome` inside `MainFrame`, with the constants `OPENED`, `CANCELED` and `FAILED`.
-- `MainFrame.openFileAndUpdateRecents` returns the boolean answer of `ScoreView.openFile`, which it now discards. `handleRevertToSaved` ignores it.
-- `MainFrame.handleOpenFile(File)` returns `CANCELED` when `showSaveDialog` answers false. Otherwise it returns `OPENED` or `FAILED`, by the answer of `openFileAndUpdateRecents`. The `@Handler` overload stays void. These callers ignore the outcome: that overload, `handleShowOpenDialog`, the open handler, `MainFrame.main` and `AppDriver.openFile`. Fix 57 changes the open handler and `main`.
-- The print handler performs `PRINT_ACTION` only on `OPENED`.
-
-**Contract change.** The type has this Javadoc: "How an attempt to open a file ended." Two constants have one:
-
-- `CANCELED`: "The file was not read, because the user canceled, or because the song that is open could not be saved or its lyric does not fit. The score still shows that song."
-- `FAILED`: "The user has seen the reason in an alert. The score still shows the song that it showed before."
-
-`OPENED` and `handleOpenFile(File)` need no Javadoc.
-
-Add no e2e test. macOS gives an event to open or print files only to a process whose application bundle declares a type for those files. The JVM of an e2e test and that of `scripts/run.sh` have no such bundle. Step 8 of the final check sends the real events to a temporary bundle.
-
-Create the manual checklist `src/test/manual/songscribe/ui/component/MainFrame.md`, with an `Exercises:` header that names `MainFrame` and `PrintAction`, and a heading for files that come from the Finder. Add two checks:
-
-- With an unsaved change, printing a song file from the Finder and choosing Cancel at the save question keeps the song and shows no print alert.
-- Printing a damaged song file from the Finder shows the alert about the file and no print alert.
-
-Read `.claude/rules/contracts.md`, `guides/conventions/testing-common.md` and `guides/conventions/testing-manual.md`.
-
-**Result:** Before, printing a file from the Finder always sent the print command, even when the user canceled at the save question or the file was damaged, so the song that was already open got printed. Now `MainFrame.handleOpenFile(File)` returns the new `MainFrame.OpenOutcome` (`OPENED`, `CANCELED`, `FAILED`), and the print handler prints only on `OPENED`. The manual checklist `src/test/manual/songscribe/ui/component/MainFrame.md` holds the two checks.
+**Result:** Before, a request to print a file always sent the print command, even when the user canceled at the save question or the file was damaged, so the song that was already open got printed. Now `MainFrame.installDesktopHandlers` installs no print handler.
 
 ## ✅ Fix 57: Say that only the first of several files was opened
 
 **Agent:** sonnet, medium
 
-This fix uses `MainFrame.OpenOutcome` from fix 56. In `MainFrame.installDesktopHandlers`, the open handler and the print handler both take `event.getFiles().getFirst()`, and `MainFrame.main` takes only `args[0]`. When the Finder or the command line gives several files, the others are ignored with no message.
+In `MainFrame.installDesktopHandlers`, the open handler takes `event.getFiles().getFirst()`, and `MainFrame.main` takes only `args[0]`. When the Finder or the command line gives several files, the others are ignored with no message.
 
 Add one private method to `MainFrame` that takes the list of files, which is not empty:
 
-1. It opens the first file with `handleOpenFile`.
-2. When the list holds more than one file, it then shows the alert below, unless the outcome is `CANCELED`. On `FAILED`, the alert comes after the alert about the first file.
-3. It returns the outcome of `handleOpenFile`.
+1. It asks the save question with `showSaveDialog`. When that answers false, it does nothing more.
+2. It opens the first file with `openFileAndUpdateRecents`.
+3. When the list holds more than one file, it then shows the alert below. When the first file cannot be opened, this alert comes after the alert about that file.
 
 Use it in three places:
 
 - The open handler.
-- The print handler, which prints only on `OPENED`. The print command comes after the alert.
+- `MainFrame.handleOpenFile(File)`, which passes a list of its one file.
 - `MainFrame.main`. Make a list of the arguments that name an existing file, in their order, because `scripts/run.sh` can pass other arguments after the file. When the list is not empty, `pendingStartupAction` calls the new method with it. When it is empty, nothing opens, as now when `args[0]` does not exist. Do not call the method in `main` itself: no window shows yet. `reveal` runs `pendingStartupAction` last, when the splash is gone and the main window shows, so the alert can show then. No save question can come before it, because the new song has no change.
 
 Show the alert with `OptionDialogs.showInfoMessage`, with the main window as its parent. Add two strings to `src/main/resources/songscribe/strings.properties`, each in alphabetical position in the `alert` group:
@@ -870,17 +849,18 @@ alert.title.files.not.opened = Files Not Opened
 
 The constants are `Strings.ALERT_FILES_NOT_OPENED` and `Strings.ALERT_TITLE_FILES_NOT_OPENED`. Do not edit the generated `Strings` file. The user approved both values, so do not change them.
 
-Add no e2e test: an e2e test cannot receive the events, for the reason that fix 56 gives, and it does not run `MainFrame.main`. Step 8 of the final check sends the real events and starts the application with two files. Add these checks to `src/test/manual/songscribe/ui/component/MainFrame.md`, which fix 56 creates. The last one goes under a heading for the command line:
+Add no e2e test. macOS gives an event to open files only to a process whose application bundle declares a type for those files. The JVM of an e2e test and that of `scripts/run.sh` have no such bundle, and an e2e test does not run `MainFrame.main`. Step 8 of the final check sends the real events to a temporary bundle and starts the application with two files.
+
+Create the manual checklist `src/test/manual/songscribe/ui/component/MainFrame.md`, with an `Exercises:` header that names `MainFrame`, and a heading for files that come from the Finder. Add these checks. The last one goes under a heading for the command line:
 
 - Opening two song files together from the Finder shows the first song, and then one alert that the other files were not opened.
-- Printing two song files together from the Finder shows the first song, then that alert, and then the print alert.
 - Opening a damaged song file and a good one together from the Finder, with the damaged one first, keeps the song, and shows the alert about the file and then that alert.
 - Opening two song files together with an unsaved change, and choosing Cancel at the save question, keeps the song and shows no other alert.
 - Starting the application with the names of two song files shows the main window with the first song, and then that alert.
 
 Read `guides/conventions/strings.md`, `guides/conventions/option-dialogs.md` and `guides/conventions/testing-manual.md`.
 
-**Result:** Before, opening or printing several files from the Finder, or starting the application with several file names, silently opened only the first. Now a private `MainFrame.openFirstOf(List<File>)` opens the first file and, when more were given and the user did not cancel, shows an information alert that the other files were not opened. The open handler, the print handler (prints only on `OPENED`, after the alert) and `main` (passes every existing argument file through `pendingStartupAction`) use it. The two strings and the five manual checks are added.
+**Result:** Before, opening several files from the Finder, or starting the application with several file names, silently opened only the first. Now a private `MainFrame.openFirstOf(List<File>)` opens the first file and, when more were given and the user did not cancel, shows an information alert that the other files were not opened. The open handler, `handleOpenFile(File)` and `main` (passes every existing argument file through `pendingStartupAction`) use it. The two strings and the four manual checks are added.
 
 ## ✅ Fix 59: Declare `.musicxml` as a file type of the application
 
@@ -888,7 +868,7 @@ Read `guides/conventions/strings.md`, `guides/conventions/option-dialogs.md` and
 
 `src/main/plist/writer.Info.plist` declares only the extension `mssw`, the old format that SongScribe can read but not write. macOS gives a file to an application only when the application declares its type, so an application built with this file could not open a song that SongScribe saved.
 
-In `CFBundleDocumentTypes`, the one entry is named "SongScribe Writer Document", with the icon `document.icns` and the role `Editor`. Add `<string>musicxml</string>` to the `CFBundleTypeExtensions` of that entry, before `mssw`. Both formats then have the same name, icon and role. Change nothing else in the file, and do not change the three other files in `src/main/plist/`, which belong to other applications.
+In `CFBundleDocumentTypes`, the one entry is named "SongScribe Document", with the icon `document.icns` and the role `Editor`. Add `<string>musicxml</string>` to the `CFBundleTypeExtensions` of that entry, before `mssw`. Both formats then have the same name, icon and role. Change nothing else in the file, and do not change the three other files in `src/main/plist/`, which belong to other applications.
 
 Check the file with `plutil -lint src/main/plist/writer.Info.plist`. Nothing in the project builds an application bundle from this file today, so no build shows the result. Step 8 of the final check puts the entry into its temporary bundle.
 
@@ -953,7 +933,7 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
 
 - `ReturnClickTest` checks that the click that brings the application back enters no note, and that the next click at the same point enters one. It uses `AppDriver.returnFromOtherApplicationWithClickAt`, which fails with a message when a Finder window covers the point.
 
-## ⏳ Final check
+## ✅ Final check
 
 **Agent:** opus, medium
 
@@ -983,9 +963,9 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
    - `CommandsAfterPlaybackTest`, every method (fixes 5 and 23).
 6. Then every e2e method that did not run in step 5. The reason is *new or changed*: each one calls `AppDriver`, and almost all call `ScoreDriver` and `loadFixture` or `newSong`, which fixes 2, 4, 5, 10 and 14 change. Fixes 53 and 54 also change what each click and each Undo in edit mode does. This is the whole suite, so ask the user before the run.
 7. For fix 25, ask the user before this check: add a temporary failure to the setup method of one e2e class, run that class and one other, and confirm that the second does not run. Then do the same with a failure in a field of the class. Remove the temporary code.
-8. For fixes 56, 57 and 59, the main session sends real open and print events to a temporary application bundle. Ask the user before you start the application, because the user enters a note and closes the alerts. Run the commands in one `bash` session, from the project directory, after the compile of step 2.
+8. For fixes 57 and 59, the main session sends real open events to a temporary application bundle. Ask the user before you start the application, because the user enters a note and closes the alerts. Run the commands in one `bash` session, from the project directory, after the compile of step 2.
 
-   Build the bundle outside the project. `./gradlew -q printClasspath` is the command that `scripts/run.sh` uses. The bundle has preferences of its own, so it does not touch the user's recent files. It takes its file types from `writer.Info.plist`, so the events arrive only when fix 59 is correct.
+   Build the bundle outside the project. `./gradlew -q printClasspath` is the command that `scripts/run.sh` uses. The bundle has preferences of its own, so it does not touch the user's recent files. Its identifier is `org.songscribe.check`, not the one in `writer.Info.plist`, so macOS does not connect the real application with a bundle that this step deletes. It takes its file types from `writer.Info.plist`, so the events arrive only when fix 59 is correct.
 
    ```bash
    source scripts/set-java-home.sh
@@ -1028,14 +1008,14 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
      return text.split('').reduce((value, letter) => value * 256 + letter.charCodeAt(0), 0);
    }
 
-   // Arguments: the process id, "odoc" (open) or "pdoc" (print), and the absolute file paths.
-   function run([pid, eventId, ...paths]) {
+   // Arguments: the process id and the absolute file paths.
+   function run([pid, ...paths]) {
      const Descriptor = $.NSAppleEventDescriptor;
      const files = Descriptor.listDescriptor;
      paths.forEach((path, index) => files.insertDescriptorAtIndex(
        Descriptor.descriptorWithFileURL($.NSURL.fileURLWithPath($(path))), index + 1));
      const event = Descriptor.appleEventWithEventClassEventIDTargetDescriptorReturnIDTransactionID(
-       code('aevt'), code(eventId), Descriptor.descriptorWithProcessIdentifier(Number(pid)), -1, 0);
+       code('aevt'), code('odoc'), Descriptor.descriptorWithProcessIdentifier(Number(pid)), -1, 0);
      event.setParamDescriptorForKeyword(files, code('----'));
      // 0x1: do not wait for a reply.
      event.sendEventWithOptionsTimeoutError(0x1, 5, $());
@@ -1047,25 +1027,24 @@ Read `guides/conventions/testing-common.md`, `guides/conventions/testing-e2e.md`
    ```bash
    "$app/Contents/MacOS/SongScribeCheck" "$check_dir/grace-pair.musicxml" "$check_dir/three-notes.musicxml" &
    pid=$!
-   send() { osascript -l JavaScript "$check_dir/send.js" "$pid" "$@"; }
+   send_open() { osascript -l JavaScript "$check_dir/send.js" "$pid" "$@"; }
    ```
 
-   The splash goes, and the main window shows `grace-pair`. Then one alert says that the other files were not opened. Close it. Then send each event below, and close every alert before the next one. "The print alert" is "Printing is not yet implemented.", or the alert that the song has errors.
+   The splash goes, and the main window shows `grace-pair`. Then one alert says that the other files were not opened. Close it. Then send each event below, and close every alert before the next one.
 
    | Command | Expected result |
    | --- | --- |
-   | `send odoc "$check_dir/three-notes.musicxml" "$check_dir/grace-pair.musicxml"` | `three-notes` shows, then one alert that the other files were not opened. |
-   | `send pdoc "$check_dir/grace-pair.musicxml" "$check_dir/three-notes.musicxml"` | `grace-pair` shows, then the alert about the other files, then the print alert. |
-   | `send pdoc "$check_dir/damaged.musicxml"` | An alert about the file shows. `grace-pair` stays, and no print alert shows. |
-   | `send odoc "$check_dir/damaged.musicxml" "$check_dir/three-notes.musicxml"` | An alert about the file shows, then the alert about the other files. `grace-pair` stays. |
-   | The user enters a note. Then `send pdoc "$check_dir/three-notes.musicxml"`, and Cancel at the save question. | `grace-pair` stays with the new note, and no print alert shows. |
-   | `send odoc "$check_dir/three-notes.musicxml" "$check_dir/damaged.musicxml"`, and Cancel at the save question. | `grace-pair` stays with the new note, and no other alert shows. |
+   | `send_open "$check_dir/three-notes.musicxml" "$check_dir/grace-pair.musicxml"` | `three-notes` shows, then one alert that the other files were not opened. |
+   | `send_open "$check_dir/damaged.musicxml" "$check_dir/grace-pair.musicxml"` | An alert about the file shows, then the alert about the other files. `three-notes` stays. |
+   | The user enters a note. Then `send_open "$check_dir/grace-pair.musicxml" "$check_dir/damaged.musicxml"`, and Cancel at the save question. | `three-notes` stays with the new note, and no other alert shows. |
 
    Quit the application with "Don't Save". Then delete `$check_dir`. When no event arrives, check first that the bundle's `Info.plist` holds `CFBundleDocumentTypes`.
 9. No other manual check is open: step 8 covers the checks in `MainFrame.md`.
 
-**Result:** Steps 1 to 6 are complete. Steps 7 and 8 are open.
+**Result:** All steps are complete.
 
+- In step 7, a failure in the setup method of `AboutDialogTest` and one in a field of it each stopped the run: `ReturnClickTest` was skipped both times. The temporary code is removed.
+- In step 8, the application received each open event, and the start with two files and the three events gave the expected results.
 - The import cleanup ran on each changed Java file and changed none of them.
 - `./scripts/test.sh` built the production code and all the tests, the e2e tests included, with no error. It ran the six unit test classes of step 4: 121 tests passed and none failed, so nothing needed a correction.
 - No guide, manual checklist or e2e comment uses a name that a fix deleted or renamed.
