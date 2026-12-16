@@ -34,7 +34,8 @@ import songscribe.ui.edit.EditModeManager;
  * <p>
  * Only {@link PreviewElementInserter} creates one, and only after the gate, so holding one is
  * proof the insertion may go ahead. It is valid until an element is next inserted into or removed
- * from the line; landing it after that inserts at an index the gate did not judge.
+ * from the line; landing it after that inserts at an index the gate did not judge. It lands at
+ * most once.
  */
 public final class AcceptedInsertion<E extends StaffElement> {
 

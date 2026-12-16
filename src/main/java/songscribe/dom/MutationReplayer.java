@@ -66,9 +66,6 @@ final class MutationReplayer {
     }
 
     /**
-     * Restores the song to the state it held immediately before the edit that recorded
-     * {@code mutations}.
-     *
      * @param mutations the whole batch of one edit, whose effect is the song's most recent
      *                  unreplayed change
      */
@@ -79,9 +76,6 @@ final class MutationReplayer {
     }
 
     /**
-     * Restores the song to the state it held immediately after the edit that recorded
-     * {@code mutations}.
-     *
      * @param mutations the whole batch of one edit, whose effect is the song's next
      *                  unreplayed change
      */

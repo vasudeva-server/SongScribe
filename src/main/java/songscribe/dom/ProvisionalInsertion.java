@@ -47,9 +47,6 @@ public final class ProvisionalInsertion {
 
     private final List<SavedState> savedStates = new ArrayList<>();
 
-    /**
-     * @param index the position {@code note} will occupy, {@code 0..}{@link Line#elementCount()}
-     */
     ProvisionalInsertion(Line line, int index, NoteElement note) {
         this.line = line;
         this.index = index;
@@ -82,18 +79,17 @@ public final class ProvisionalInsertion {
     }
 
     /**
-     * Whether the note sounds the same pitch as the note after it on the line,
-     * as {@link NoteElement#soundsSamePitchAs} defines it: a host it may not be paired with,
-     * because the song deletes a grace note on its host's pitch ({@link SamePitchRule}).
+     * True when the note sounds the same pitch as the note after it on the line, as
+     * {@link NoteElement#soundsSamePitchAs} defines it. That note may not be its host, because the
+     * song deletes a grace note on its host's pitch ({@link SamePitchRule}).
      */
     public boolean soundsPitchOfNextNote() {
         return line.isSamePitchAsFollower(index);
     }
 
     /**
-     * Whether the note would sound the same pitch as {@code host} once {@code host} lands directly
-     * after it, pitched as the chain walk will decide it there: a host it may not be paired with,
-     * because the song deletes a grace note on its host's pitch ({@link SamePitchRule}).
+     * As {@link #soundsPitchOfNextNote}, for {@code host} landing directly after the note, pitched
+     * as the chain walk will decide it there.
      *
      * @param host a note in no line
      */

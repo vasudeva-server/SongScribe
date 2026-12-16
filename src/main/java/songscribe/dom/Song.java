@@ -588,17 +588,14 @@ public final class Song {
         terminal.replaceTerminal(incomingType);
     }
 
-    public boolean isModifying() {
-        return modifications.isModifying();
-    }
-
     public boolean recordsChanges() {
         return modifications.recordsChanges();
     }
 
     /**
      * {@code false} in an undo and in a redo, which record their changes, because the edit that they
-     * replay already holds each repair.
+     * replay already holds each repair. Also {@code false} where nothing is recorded: in a load and
+     * under a suspension.
      */
     boolean repairsItself() {
         return modifications.repairsItself();
@@ -612,18 +609,18 @@ public final class Song {
      * The caller is asserting that this run owes no undo entry of its own: it is not a user
      * edit, or the entry for it is recorded elsewhere, or it must leave none. An edit that owes
      * its own entry goes through {@link #withModification(Runnable)}.
+     *
+     * @effects in a song open for editing, a {@link #report} made inside {@code body} is dropped
      */
     public void withoutMutationTracking(Runnable body) {
         modifications.withoutMutationTracking(body);
     }
 
     /**
-     * During an edit, executes {@code body} inside a modification bracket, then posts a single
-     * {@link SongDidChangeNotification} with all accumulated mutations. The bracket is
-     * closed even if {@code body} throws, without running the modification rules over the
-     * half-applied edit. Brackets nest; the notification fires only when the outermost one
-     * closes. During a load, {@code body} runs with no bracket, and nothing is recorded or
-     * posted.
+     * Brackets nest: one {@link SongDidChangeNotification} carries all the changes, and it is
+     * posted only when the outermost bracket closes. A {@code body} that throws closes the bracket
+     * without running the modification rules over the half-applied edit. During a load,
+     * {@code body} runs with no bracket, and nothing is recorded or posted.
      *
      * <p>Every state change {@code body} makes must be recorded as a {@link Mutation} in this
      * bracket's batch, through {@link #applyChange} or a {@code Line} helper wrapping it. Undo
@@ -638,8 +635,6 @@ public final class Song {
      * outermost bracket with {@link #edit} or {@link #editForResult}. A change that {@code body}
      * makes to state outside the song goes through {@link #whenAccepted}.
      *
-     * @invariant during an edit, every state change made inside the bracket is recorded as a
-     *     mutation in its batch
      * @effects a refused edit leaves the song as it was before the outermost bracket opened, posts
      *     no {@link SongDidChangeNotification}, and posts one
      *     {@link songscribe.message.notification.EditWasRefusedNotification}
@@ -661,15 +656,16 @@ public final class Song {
     }
 
     /**
-     * Makes one whole edit, for a caller that acts on whether the song kept it. No modification
-     * bracket is open, because only the outermost bracket can refuse.
+     * For a caller that acts on whether the song kept the edit. No modification bracket may be
+     * open, because only the outermost bracket can refuse.
      *
      * <p>{@code body} carries the obligation stated on {@link #withModification(Runnable)}: it
      * records every change to the song. A refusal has the effects stated there: the song is as it
      * was before the edit, with the same element objects, so a selected mark is still found by its
      * element.
      *
-     * @param label the name of the undo step, or {@code null} when the caller gives none
+     * @param label the name of the undo step; when {@code null}, the step takes the name of the
+     *     action that runs, or of its main change
      * @return whether the song kept the edit; during a load, always {@link EditOutcome#ACCEPTED}
      * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
      */
@@ -678,10 +674,10 @@ public final class Song {
     }
 
     /**
-     * Makes one whole edit, as {@link #edit} does and under the same obligations, for a caller
-     * that also needs a value from {@code body}. No modification bracket is open.
+     * As {@link #edit}, under the same obligations and with the same refusal, for a caller that
+     * also needs a value from {@code body}.
      *
-     * @param label the name of the undo step, or {@code null} when the caller gives none
+     * @param label as for {@link #edit}
      * @return the value of {@code body}, or that the song refused the edit; during a load, always
      *     the value
      * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
@@ -691,13 +687,13 @@ public final class Song {
     }
 
     /**
-     * Makes a change to state outside the song that belongs to the edit in progress, such as the
+     * For a change to state outside the song that belongs to the edit in progress, such as the
      * selection or the clipboard. A refused edit restores the song and nothing else, so such a
      * change made directly inside a modification bracket stays after the refusal.
      *
      * @effects {@code followUp} runs after the outermost bracket closes and before its
      *     {@link SongDidChangeNotification}, in the order of the calls; it never runs when the
-     *     edit is refused. With no bracket open it runs at once
+     *     edit is refused. With no bracket open, or in a load, it runs at once
      * @effects {@code followUp} also runs when the body of the edit throws after this call, because
      *     the changes made before the throw stay in the song
      */
@@ -706,23 +702,21 @@ public final class Song {
     }
 
     /**
-     * Applies a single mutation within an open modification bracket: runs {@code mutator},
-     * then records {@code mutation} in the accumulated batch. During a load or under a
-     * suspension the mutator runs and nothing is recorded.
+     * {@code mutation} is what undo replays, never {@code mutator}, so it must describe the song's
+     * change in full.
      *
      * <p>Every change that can move a key goes through this method, because it alone brings the
      * {@link KeyInheritance key invariant} up to date. A change made elsewhere leaves wrong pitches
      * on every line after it, with no error and nothing visible to notice.
      *
-     * <p>Every recorded change is then followed by the chain walk ({@link AccidentalChain#walk}
-     * over {@link ChainEdit#of the edit the mutation made}), so no edit decides accidental
-     * states and none can skip it: each restamp the walk returns is recorded here as an
-     * {@link ElementField#ACCIDENTAL} modification of its note, inside the same bracket. The
-     * walk runs after the key invariant because it reads the keys the invariant maintains. It
-     * does not run on a replay of undo or redo, which applies the restamps the batch already
-     * recorded, nor during a load or under a suspension, where nothing is recorded, which leaves
-     * a file reader's notes for the load stages and makes grace mode's untracked insertion walk
-     * itself.
+     * <p>Every recorded change is followed by the chain walk ({@link AccidentalChain#walk} over
+     * {@link ChainEdit#of the edit the mutation made}), so no edit decides accidental states and
+     * none can skip it. Each restamp joins the same bracket's batch as an
+     * {@link ElementField#ACCIDENTAL} modification of its note, so undo restores it. The walk runs
+     * after the key invariant because it reads the keys the invariant maintains. It does not run
+     * on a replay of undo or redo, which applies the restamps the batch already recorded, nor in a
+     * load or under a suspension, where nothing is recorded. A load leaves a file reader's notes
+     * to the load stages, and grace mode's untracked insertion walks itself.
      *
      * @throws IllegalStateException if mutation tracking is on and no modification bracket is
      *     open; during a load or under a suspension no bracket is required
@@ -762,6 +756,9 @@ public final class Song {
     }
 
     /**
+     * Must be called inside a modification bracket in a song open for editing; the change is
+     * dropped under a suspension, and in a load it joins the load's report.
+     *
      * @param change names lines of this song that the same edit or load does not remove:
      *     {@link ChangeReport.Builder#build} throws for a removed line, and the edit then gets no
      *     undo step

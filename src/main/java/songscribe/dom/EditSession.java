@@ -49,18 +49,10 @@ final class EditSession extends ModificationSession {
 
     private final MutationReplayer replayer;
 
-    // While on, mutations apply but nothing is recorded: applyChange runs the mutator without
-    // requiring an open bracket, and report records nothing. Test setup and grace mode hold it
-    // to populate lines without recording undo history.
     private final NestingCounter suspension = new NestingCounter();
 
-    // While on, undo/redo is mechanically re-applying a recorded mutation batch: mutations are
-    // still recorded into the open bracket, but companion side-work (auto-maintenance, span
-    // invalidation, merging) is suppressed and the Line terminal guards are bypassed, because
-    // the recorded batch already contains every change.
     private final NestingCounter replayMode = new NestingCounter();
 
-    // Non-null exactly while a bracket is open.
     private @Nullable OpenEdit openEdit = null;
 
     private final ModificationRules rules = new ModificationRules();
@@ -91,8 +83,7 @@ final class EditSession extends ModificationSession {
         this.replayer = new MutationReplayer(song);
     }
 
-    @Override
-    boolean isModifying() {
+    private boolean isModifying() {
         return openEdit != null;
     }
 
@@ -306,8 +297,6 @@ final class EditSession extends ModificationSession {
 
     @Override
     void applyChange(Mutation mutation, Runnable mutator) {
-        // Suspended tracking: the state change applies but nothing is recorded, so no
-        // notification is posted. Suspension also lifts the bracket requirement below.
         if (!recordsChanges()) {
             mutator.run();
             return;

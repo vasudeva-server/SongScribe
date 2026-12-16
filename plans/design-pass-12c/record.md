@@ -29,7 +29,7 @@ Tests:
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -78,8 +78,13 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
+- **→ Step 5.** `Song.withoutMutationTracking` now promises that a `report` made inside its body is dropped in a song open for editing. `Song.report` promises a bracket is required (an `IllegalStateException` otherwise), that a suspension drops the change, and that a load keeps it. Check that a test pins each, or that no caller needs it.
+- **→ Step 5.** `ProvisionalInsertionTest` calls `soundsPitchOfNextNote` and `soundsPitchOfHostToInsert`. Their Javadocs now state only that a true answer means the note may not be the host (`SamePitchRule`).
+
 ## Domain promises decided
 
 Every domain promise step 4 wrote without confirmation, grouped by class, in the
 four-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
+
+None. Every clause written or kept in step 4 rests on the type system, an existing rule (`SamePitchRule`, the undo guide) or the code's recording mechanics, and none asserts a fact about music.

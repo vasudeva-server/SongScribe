@@ -44,8 +44,6 @@ import songscribe.message.mutation.Mutation;
  */
 sealed abstract class ModificationSession permits EditSession, LoadSession {
 
-    abstract boolean isModifying();
-
     abstract boolean isReplaying();
 
     abstract boolean recordsChanges();

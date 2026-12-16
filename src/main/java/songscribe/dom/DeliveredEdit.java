@@ -51,8 +51,7 @@ public final class DeliveredEdit {
      * Restores the song to the state it held immediately before this edit. The effect of this edit
      * is the song's most recent change that is not undone, and no modification bracket is open.
      *
-     * <p>Exactly inverts {@link #redo}: applying one and then the other, in either order, leaves
-     * the song as it was.
+     * <p>Exactly inverts {@link #redo}.
      *
      * @effects posts one {@link songscribe.message.notification.EditWasReplayedNotification},
      *     carrying the inverse changes

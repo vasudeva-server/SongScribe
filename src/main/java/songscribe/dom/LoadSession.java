@@ -53,11 +53,6 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    boolean isModifying() {
-        return false;
-    }
-
-    @Override
     boolean isReplaying() {
         return false;
     }
