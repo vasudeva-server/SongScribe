@@ -26,6 +26,7 @@ import java.time.Year;
 import java.time.YearMonth;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -44,6 +45,7 @@ class PartialDateTest extends UnitTest {
 
     private static final int YEAR = 1975;
     private static final int DAY_OF_MONTH = 4;
+    private static final int DAY_PAST_THE_END_OF_APRIL = 31;
 
     private record DisplayCase(String description, PartialDate.Stated date, String expected) {
 
@@ -67,6 +69,22 @@ class PartialDateTest extends UnitTest {
     @MethodSource("displayCases")
     void testDisplayTextIsAsTheScoreShowsIt(DisplayCase testCase) {
         assertThat(testCase.date().displayText()).isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testOfDayInMonthKeepsADayThatTheMonthHas() {
+        var yearMonth = YearMonth.of(YEAR, Month.APRIL);
+
+        assertThat(PartialDate.ofDayInMonth(yearMonth, DAY_OF_MONTH))
+            .isEqualTo(new PartialDate.YearMonthDay(LocalDate.of(YEAR, Month.APRIL, DAY_OF_MONTH)));
+    }
+
+    @Test
+    void testOfDayInMonthDropsADayThatTheMonthDoesNotHave() {
+        var yearMonth = YearMonth.of(YEAR, Month.APRIL);
+
+        assertThat(PartialDate.ofDayInMonth(yearMonth, DAY_PAST_THE_END_OF_APRIL))
+            .isEqualTo(new PartialDate.MonthOfYear(yearMonth));
     }
 
     @ParameterizedTest(name = "\"{0}\"")

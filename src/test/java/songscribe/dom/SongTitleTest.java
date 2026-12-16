@@ -22,6 +22,7 @@ package songscribe.dom;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -160,6 +161,16 @@ class SongTitleTest extends UnitTest {
     @ValueSource(strings = {"e", "é", "é", "7", "?", "!", "”", "’", ")", "]", ".”"})
     void testFromLyricWordsKeepsAnyOtherEndOfTheLastWord(String end) {
         assertThat(titleOf(List.of("my", "Lov" + end), 2)).isEqualTo("my Lov" + end);
+    }
+
+    @Test
+    void testNumberedIsTheTitleAloneWhenTheNumberIsEmpty() {
+        assertThat(new SongTitle("Aspiration").numbered(new SongNumber("  "))).isEqualTo("Aspiration");
+    }
+
+    @Test
+    void testNumberedPutsTheNumberBeforeTheTitle() {
+        assertThat(new SongTitle("Aspiration").numbered(new SongNumber("12"))).isEqualTo("12. Aspiration");
     }
 
     private static String titleOf(List<String> words, int maxWords) {
