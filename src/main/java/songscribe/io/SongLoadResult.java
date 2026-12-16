@@ -40,7 +40,7 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
      */
     record Success(Song song, ChangeReport report) implements SongLoadResult {
 
-        public static Success loaded(SongLoad.LoadedSong<? extends ReaderBuild> loaded) {
+        public static Success loaded(SongLoad.LoadedSong loaded) {
             return new Success(loaded.song(), loaded.report());
         }
     }

@@ -45,8 +45,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.dom.Attribution;
 import songscribe.dom.PartialDate;
+import songscribe.dom.Person;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
 
@@ -79,13 +79,13 @@ final class HeaderBuilder {
 
     static void buildMovementInfo(BuildContext context, ScorePartwise scorePartwise) {
         var metadata = context.song().getMetadata();
-        var number = metadata.number();
+        var number = metadata.number().text();
 
         if (!number.isEmpty()) {
             scorePartwise.setMovementNumber(number);
         }
 
-        scorePartwise.setMovementTitle(metadata.title());
+        scorePartwise.setMovementTitle(metadata.title().text());
     }
 
     /**
@@ -99,11 +99,12 @@ final class HeaderBuilder {
 
         var identification = factory.createIdentification();
         var creators = identification.getCreator();
-        creators.add(newCreator(factory, attribution.composer(), CreatorType.COMPOSER));
-        creators.add(newCreator(factory, attribution.lyricist(), CreatorType.LYRICIST));
+        var music = attribution.music();
+        creators.add(newCreator(factory, music.composer(), CreatorType.COMPOSER));
+        creators.add(newCreator(factory, attribution.words().lyricist(), CreatorType.LYRICIST));
 
-        if (attribution.arrangement()) {
-            creators.add(newCreator(factory, Attribution.SRI_CHINMOY, CreatorType.ARRANGER));
+        if (music.arrangement()) {
+            creators.add(newCreator(factory, Person.SRI_CHINMOY, CreatorType.ARRANGER));
         }
 
         var rights = factory.createTypedText();
@@ -116,9 +117,9 @@ final class HeaderBuilder {
         scorePartwise.setIdentification(identification);
     }
 
-    private static TypedText newCreator(ObjectFactory factory, String name, CreatorType type) {
+    private static TypedText newCreator(ObjectFactory factory, Person person, CreatorType type) {
         var creator = factory.createTypedText();
-        creator.setValue(name);
+        creator.setValue(person.name());
         creator.setType(type.token());
         return creator;
     }
@@ -156,14 +157,14 @@ final class HeaderBuilder {
 
     private static Miscellaneous buildMiscellaneous(ObjectFactory factory, Song song) {
         var fields = new LinkedHashMap<MiscellaneousField, String>();
-        var metadata = song.getMetadata();
-        var attribution = metadata.attribution();
+        var attribution = song.getMetadata().attribution();
+        var words = attribution.words();
 
-        if (attribution.musicDate() instanceof PartialDate.Stated compositionDate) {
+        if (attribution.music().date() instanceof PartialDate.Stated compositionDate) {
             fields.put(MiscellaneousField.COMPOSITION_DATE, compositionDate.isoDate());
         }
 
-        if (attribution.wordsDate() instanceof PartialDate.Stated lyricsDate) {
+        if (words.date() instanceof PartialDate.Stated lyricsDate) {
             fields.put(MiscellaneousField.LYRICS_DATE, lyricsDate.isoDate());
         }
 
@@ -173,9 +174,9 @@ final class HeaderBuilder {
             fields.put(MiscellaneousField.COMPOSITION_PLACE, place);
         }
 
-        fields.put(MiscellaneousField.LYRICS_SOURCE, attribution.lyricsSource().name());
+        fields.put(MiscellaneousField.LYRICS_SOURCE, words.source().name());
 
-        if (metadata.unofficialTranslation()) {
+        if (attribution.unofficialTranslation()) {
             fields.put(MiscellaneousField.UNOFFICIAL_TRANSLATION, "true");
         }
 
@@ -279,29 +280,31 @@ final class HeaderBuilder {
         var song = context.song();
         var metadata = song.getMetadata();
         var attribution = metadata.attribution();
+        var music = attribution.music();
+        var words = attribution.words();
         var credits = scorePartwise.getCredit();
 
         addCredit(context, credits, CreditType.TITLE, metadata.numberedTitle(), CreditStyle.centered());
-        addCredit(context, credits, CreditType.SUBTITLE, metadata.subtitle(), CreditStyle.plain());
+        addCredit(context, credits, CreditType.SUBTITLE, metadata.subtitle().text(), CreditStyle.plain());
 
         var attributionRelativeYSs = song.getAttributionUserYOffsetSs();
 
         addAttributionCredit(context, credits, CreditType.COMPOSER,
-            attribution.composer(), attributionRelativeYSs);
+            music.composer().name(), attributionRelativeYSs);
         addAttributionCredit(context, credits, CreditType.LYRICIST,
-            attribution.lyricist(), attributionRelativeYSs);
+            words.lyricist().name(), attributionRelativeYSs);
 
-        if (attribution.arrangement()) {
+        if (music.arrangement()) {
             addAttributionCredit(context, credits, CreditType.ARRANGER,
-                Attribution.SRI_CHINMOY, attributionRelativeYSs);
+                Person.SRI_CHINMOY.name(), attributionRelativeYSs);
         }
 
-        if (attribution.musicDate() instanceof PartialDate.Stated compositionDate) {
+        if (music.date() instanceof PartialDate.Stated compositionDate) {
             addAttributionCredit(context, credits, CreditType.COMPOSITION_DATE,
                 compositionDate.isoDate(), attributionRelativeYSs);
         }
 
-        if (attribution.wordsDate() instanceof PartialDate.Stated lyricsDate) {
+        if (words.date() instanceof PartialDate.Stated lyricsDate) {
             addAttributionCredit(context, credits, CreditType.LYRICS_DATE,
                 lyricsDate.isoDate(), attributionRelativeYSs);
         }

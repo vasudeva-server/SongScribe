@@ -23,9 +23,9 @@ import java.time.Year;
 import java.util.List;
 import java.util.stream.Stream;
 
-import songscribe.dom.Attribution;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.PartialDate;
+import songscribe.dom.Person;
 import songscribe.dom.PersonYears;
 
 /**
@@ -61,17 +61,17 @@ record PersonDateCase(
         return Stream.of(
             new PersonDateCase(
                 "music by Sri Chinmoy from 2015",
-                Attribution.SRI_CHINMOY, "2015", VIVEKANANDA, "", none, none, musicFrom2015),
+                Person.SRI_CHINMOY.name(), "2015", VIVEKANANDA, "", none, none, musicFrom2015),
             new PersonDateCase(
                 "words with no lyricist from 1895, music by Sri Chinmoy from 1997",
-                Attribution.SRI_CHINMOY, "1997", "", "1895", year("1997"), none,
+                Person.SRI_CHINMOY.name(), "1997", "", "1895", year("1997"), none,
                 outOfSriChinmoysYears(ChangeReason.DatedPart.WORDS, "1895")),
             new PersonDateCase(
                 "words by Swami Vivekananda and music by Sri Chinmoy, both from 2015",
-                Attribution.SRI_CHINMOY, "2015", VIVEKANANDA, "2015", none, year("2015"), musicFrom2015),
+                Person.SRI_CHINMOY.name(), "2015", VIVEKANANDA, "2015", none, year("2015"), musicFrom2015),
             new PersonDateCase(
                 "words by Swami Vivekananda from 1895, music by Sri Chinmoy from 1997",
-                Attribution.SRI_CHINMOY, "1997", VIVEKANANDA, "1895", year("1997"), year("1895"), List.of())
+                Person.SRI_CHINMOY.name(), "1997", VIVEKANANDA, "1895", year("1997"), year("1895"), List.of())
         );
     }
 

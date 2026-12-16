@@ -23,7 +23,8 @@ package songscribe.ui.component.score;
 import java.util.function.Function;
 
 import songscribe.dom.Song;
-import songscribe.dom.SongMetadata;
+import songscribe.dom.SongSubtitle;
+import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
@@ -36,18 +37,22 @@ import songscribe.ui.dialog.SongSettingsDialog;
  */
 public enum TitleKind {
 
-    /** Wraps to at most {@value SongMetadata#MAX_TITLE_LINES} lines. */
+    /** Wraps to at most {@value SongTitle#MAX_LINES} lines. */
     TITLE(
-        SongMetadata.MAX_TITLE_LINES,
+        SongTitle.MAX_LINES,
         song -> song.getMetadata().numberedTitle(),
         SongSettingsDialog.Section.TITLE
     ),
 
     /**
-     * Draws {@value SongMetadata#MAX_SUBTITLE_LINES} line. A subtitle too wide for it is not
+     * Draws {@value SongSubtitle#MAX_LINES} line. A subtitle too wide for it is not
      * wrapped onto a second: the first line draws and the rest does not.
      */
-    SUBTITLE(SongMetadata.MAX_SUBTITLE_LINES, song -> song.getMetadata().subtitle(), SongSettingsDialog.Section.SUBTITLE);
+    SUBTITLE(
+        SongSubtitle.MAX_LINES,
+        song -> song.getMetadata().subtitle().text(),
+        SongSettingsDialog.Section.SUBTITLE
+    );
 
     private final int maxRenderedLines;
 

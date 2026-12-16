@@ -26,6 +26,7 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 
+import songscribe.Strings;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
 import songscribe.dom.ViewPx;
@@ -39,10 +40,6 @@ import songscribe.util.GraphicsState;
 public class TranslationComponent extends ScoreComponent {
 
     private static final Ss TRANSLATION_TOP_MARGIN_SS = new Ss(2.0);
-
-    private static final String TRANSLATION_HEADER_OFFICIAL = "Sri Chinmoy's translation:";
-
-    private static final String TRANSLATION_HEADER_UNOFFICIAL = "Unofficial translation:";
 
     private static final float HEADER_GAP_FONT_SIZE_DIVISOR = 4f;
 
@@ -144,9 +141,9 @@ public class TranslationComponent extends ScoreComponent {
     }
 
     private static String headerText(Song song) {
-        return song.getMetadata().unofficialTranslation()
-            ? TRANSLATION_HEADER_UNOFFICIAL
-            : TRANSLATION_HEADER_OFFICIAL;
+        return Strings.get(song.getMetadata().attribution().unofficialTranslation()
+            ? Strings.TRANSLATION_HEADER_UNOFFICIAL
+            : Strings.TRANSLATION_HEADER_OFFICIAL);
     }
 
     private static float headerGap(Font lyricsFont) {

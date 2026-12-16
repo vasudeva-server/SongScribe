@@ -141,7 +141,7 @@ class HairpinLoadPassTest extends UnitTest {
      * Loads a song whose {@link #LINE} is {@code notation}, behind a line of one note, with the
      * hairpins {@code hairpinsOn} names over that line as the only marks the reader found.
      */
-    private static SongLoad.LoadedSong<SongFactory.LoadBuild> load(
+    private static SongLoad.LoadedSong load(
         String notation, Function<Line, List<PendingHairpin>> hairpinsOn
     ) throws RefusedSongException {
         return loadCompactSong(

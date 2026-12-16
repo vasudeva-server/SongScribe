@@ -138,7 +138,7 @@ class TupletLoadPassTest extends UnitTest {
      * Loads a song whose {@link #LINE} holds {@link #THREE_NOTES}, behind a line of one note, with
      * one pending tuplet over {@link #SPAN} as the only mark the reader found.
      */
-    private static SongLoad.LoadedSong<SongFactory.LoadBuild> loadWithTuplet(@Nullable TupletNormalTime statedRatio)
+    private static SongLoad.LoadedSong loadWithTuplet(@Nullable TupletNormalTime statedRatio)
         throws RefusedSongException {
         return loadCompactSong(
             song -> new PendingMarks(

@@ -64,19 +64,15 @@ public final class Song {
     private Tempo tempo = Tempo.DEFAULT;
 
     private SongMetadata metadata = new SongMetadata(
-        Strings.get(Strings.SONG_DEFAULT_NUMBER), // number
-        Strings.get(Strings.DOCUMENT_UNTITLED),   // title
-        "",                                       // subtitle
+        new SongNumber(Strings.get(Strings.SONG_DEFAULT_NUMBER)),
+        new SongTitle(Strings.get(Strings.DOCUMENT_UNTITLED)),
+        new SongSubtitle(""),
         new Attribution(
-            "",                              // place
-            PartialDate.EmptyDate.INSTANCE,  // date
-            Attribution.SRI_CHINMOY,     // composer
-            Attribution.SRI_CHINMOY,     // lyricist
-            LyricsSource.LYRICIST,           // lyricsSource
-            false,                           // arrangement
-            PartialDate.EmptyDate.INSTANCE   // wordsDate
-        ),
-        false                                     // unofficialTranslation
+            "",
+            new MusicCredit(Person.SRI_CHINMOY, PartialDate.EmptyDate.INSTANCE, false),
+            new WordsCredit(Person.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
+            false
+        )
     );
 
     private String underLyrics = "";
@@ -210,10 +206,6 @@ public final class Song {
      */
     public DocumentFonts getFonts() {
         return fonts;
-    }
-
-    public boolean showTranslation() {
-        return SongMetadata.creditsTranslation(metadata.unofficialTranslation(), !translatedLyrics.isEmpty());
     }
 
     /** Positive downward, from the position that layout gives the attribution block. */

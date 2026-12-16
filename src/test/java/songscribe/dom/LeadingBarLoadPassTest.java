@@ -55,7 +55,7 @@ class LeadingBarLoadPassTest extends UnitTest {
     /** Loads a case's song. */
     @FunctionalInterface
     private interface SongSource {
-        SongLoad.LoadedSong<SongFactory.LoadBuild> load() throws RefusedSongException;
+        SongLoad.LoadedSong load() throws RefusedSongException;
     }
 
     /**

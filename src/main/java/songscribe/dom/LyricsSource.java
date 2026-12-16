@@ -28,20 +28,25 @@ import songscribe.Strings;
  * saved file that holds the old name unreadable.
  */
 public enum LyricsSource {
-    LYRICIST(" by ", Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
-    TEXT(" from ", Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),
-    OTHER(": ", Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
+    LYRICIST(Strings.ATTRIBUTION_CREDIT_LYRICIST, Strings.DIALOG_SONG_SETTINGS_SOURCE_LYRICIST),
+    TEXT(Strings.ATTRIBUTION_CREDIT_TEXT, Strings.DIALOG_SONG_SETTINGS_SOURCE_TEXT),
+    OTHER(Strings.ATTRIBUTION_CREDIT_OTHER, Strings.DIALOG_SONG_SETTINGS_SOURCE_OTHER);
 
-    private final String connector;
+    private final String headingKey;
     private final String labelKey;
 
-    LyricsSource(String connector, String labelKey) {
-        this.connector = connector;
+    LyricsSource(String headingKey, String labelKey) {
+        this.headingKey = headingKey;
         this.labelKey = labelKey;
     }
 
-    public String getConnector() {
-        return connector;
+    /**
+     * The words that stand before the name of a person in a credit.
+     *
+     * @param roles what the person is credited with, such as "Words and Music"
+     */
+    String heading(String roles) {
+        return Strings.get(headingKey, roles);
     }
 
     @Override

@@ -37,11 +37,18 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.LyricsSource;
+import songscribe.dom.MusicCredit;
+import songscribe.dom.PartialDate;
 import songscribe.dom.PendingMarks;
+import songscribe.dom.Person;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
+import songscribe.dom.SongNumber;
+import songscribe.dom.SongSubtitle;
+import songscribe.dom.SongTitle;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.dom.WordsCredit;
 
 public final class SongIO {
 
@@ -493,7 +500,7 @@ public final class SongIO {
          * Must be called once, after the parse. A lyric whose number names no script is dropped
          * rather than refusing the document.
          */
-        LegacyBuild finishBuild() throws SAXException {
+        PendingMarks finishBuild() throws SAXException {
             if (noteReader == null && lineReader == null) {
                 throw new SAXException("The document has no <song> or <composition> element.");
             }
@@ -514,20 +521,15 @@ public final class SongIO {
             applyDocumentKeyToFirstLine(ctx.lines);
 
             song.setMetadata(new SongMetadata(
-                number,
-                title,
-                subtitle,
-                Attribution.ofFile(
+                new SongNumber(number),
+                new SongTitle(title),
+                new SongSubtitle(subtitle),
+                new Attribution(
                     place,
-                    musicDate(),
-                    "",
-                    "",
-                    LyricsSource.LYRICIST,
-                    false,
-                    FileDate.NONE,
-                    song::report
-                ),
-                unofficialTranslation
+                    MusicCredit.ofFile(Person.SRI_CHINMOY, musicDate(), false, song::report),
+                    new WordsCredit(Person.SRI_CHINMOY, LyricsSource.LYRICIST, PartialDate.EmptyDate.INSTANCE),
+                    unofficialTranslation
+                )
             ));
 
             if (tempo != null) {
@@ -549,14 +551,10 @@ public final class SongIO {
 
             changes.reportTo(song);
 
-            var marks = new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
-
             // Only a lineReader reads line-level marks: a v1.0 document carries none.
-            if (lineReader != null) {
-                marks = lineReader.pendingMarks();
-            }
-
-            return new LegacyBuild(marks);
+            return lineReader == null
+                ? new PendingMarks(List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
+                : lineReader.pendingMarks();
         }
 
         private FileDate musicDate() {

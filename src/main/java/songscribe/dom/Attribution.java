@@ -19,123 +19,57 @@
  */
 package songscribe.dom;
 
-import java.util.function.Consumer;
-import java.util.regex.Pattern;
+import java.text.ListFormat;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Set;
 
+import songscribe.Strings;
 import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
 
 /**
- * Who a song is credited to, where it was composed and when — exactly the input
- * {@link AttributionFormatter} reads.
+ * Who a song is credited to, where it was composed and when.
  *
- * <p>The record normalizes on construction, so a producer may pass raw text straight from a text
- * field.
+ * @param place                 normalized on construction, as {@link #normalizePlace} states
+ * @param unofficialTranslation whether the translation of the words is by someone other than Sri
+ *                              Chinmoy, so that the song does not credit it
  */
-public record Attribution(
-    String place,
-    PartialDate musicDate,
-    String composer,
-    String lyricist,
-    LyricsSource lyricsSource,
-    boolean arrangement,
-    PartialDate wordsDate
-) {
+public record Attribution(String place, MusicCredit music, WordsCredit words, boolean unofficialTranslation) {
 
-    public static final String SRI_CHINMOY = "Sri Chinmoy";
+    /** What a person is credited with, in the order that the score names them. */
+    private enum Role {
+        WORDS(Strings.ATTRIBUTION_ROLE_WORDS),
+        MUSIC(Strings.ATTRIBUTION_ROLE_MUSIC),
+        ARRANGEMENT(Strings.ATTRIBUTION_ROLE_ARRANGEMENT),
+        TRANSLATION(Strings.ATTRIBUTION_ROLE_TRANSLATION);
 
-    private static final Pattern BLANK_LINE_RUN = Pattern.compile("(\\s*\\n){2,}");
+        private final String labelKey;
+
+        Role(String labelKey) {
+            this.labelKey = labelKey;
+        }
+    }
+
+    /** Roles with an equal source are credited together. */
+    private record CreditSource(Person person, LyricsSource source) {
+
+        private static CreditSource by(Person person) {
+            return new CreditSource(person, LyricsSource.LYRICIST);
+        }
+    }
 
     /**
-     * A words-date equal to the composition date collapses to absent here: the model must never
-     * hold that state, because a credit block built from it would name the same date twice.
-     *
-     * <p>A blank lyricist takes the composer credit, as {@link #resolveLyricist} states.
-     *
-     * @throws IllegalArgumentException when the year of {@code musicDate} is out of the
-     *     {@link PersonYears} of the composer, or the year of {@code wordsDate} is out of those of
-     *     the resolved lyricist, also when the two dates are equal
+     * A date of the words equal to the date of the music collapses to absent here: the model must
+     * never hold that state, because a credit block built from it would name the same date twice.
      */
     public Attribution {
-        requireInRange(musicDate, PersonYears.of(composer));
-        lyricist = resolveLyricist(lyricist, composer);
-        requireInRange(wordsDate, PersonYears.of(lyricist));
-
         place = normalizePlace(place);
-        composer = normalizePerson(composer);
 
-        if (wordsDate.equals(musicDate)) {
-            wordsDate = PartialDate.EmptyDate.INSTANCE;
-        }
-    }
-
-    /**
-     * The attribution of a song that a file states.
-     *
-     * <p>A date whose year is out of the {@link PersonYears} of its person is absent in the result.
-     * The person of the date of the music is the composer, and the person of the date of the words is
-     * the resolved lyricist. Each date is judged by its own person, also when the two dates are
-     * equal, so the date of the words can stay when the date of the music goes.
-     *
-     * @param place the raw place
-     * @param musicDate the date of the music
-     * @param composer the raw name; blank credits {@link #SRI_CHINMOY}
-     * @param lyricist the raw name; blank credits the composer
-     * @param wordsDate the date of the words
-     * @effects {@code report} gets at most one entry for each date, the music first: the entry that
-     *     the year is out of range when it is, and otherwise the entry for what the file states and
-     *     the date does not hold, if there is one
-     */
-    public static Attribution ofFile(
-        String place,
-        FileDate musicDate,
-        String composer,
-        String lyricist,
-        LyricsSource lyricsSource,
-        boolean arrangement,
-        FileDate wordsDate,
-        Consumer<RecordedChange> report
-    ) {
-        var musicYears = PersonYears.of(composer);
-        var wordsYears = PersonYears.of(resolveLyricist(lyricist, composer));
-
-        return new Attribution(
-            place,
-            dateInRange(ChangeReason.DatedPart.MUSIC, musicDate, musicYears, report),
-            composer,
-            lyricist,
-            lyricsSource,
-            arrangement,
-            dateInRange(ChangeReason.DatedPart.WORDS, wordsDate, wordsYears, report)
-        );
-    }
-
-    private static PartialDate dateInRange(
-        ChangeReason.DatedPart part,
-        FileDate fileDate,
-        PersonYears years,
-        Consumer<RecordedChange> report
-    ) {
-        var date = fileDate.date();
-
-        if (date instanceof PartialDate.Stated stated && !years.contains(stated)) {
-            report.accept(RecordedChange.dateChanged(new ChangeReason.DateOutOfRange(part, stated, years)));
-
-            return PartialDate.EmptyDate.INSTANCE;
-        }
-
-        var change = fileDate.changeFor(part);
-
-        if (change != null) {
-            report.accept(change);
-        }
-
-        return date;
-    }
-
-    private static void requireInRange(PartialDate date, PersonYears years) {
-        if (!years.contains(date)) {
-            throw new IllegalArgumentException("Date out of the years " + years + ": " + date);
+        if (words.date().equals(music.date())) {
+            words = words.withoutDate();
         }
     }
 
@@ -154,44 +88,76 @@ public record Attribution(
     }
 
     /**
-     * Public for the same reason as {@link #normalizePlace}.
+     * The attribution as the score shows it.
      *
-     * @param text the raw name, as typed or read from storage
-     * @return {@code text} as {@link #normalizePlace} gives it, with every run of blank lines
-     *     collapsed to a single line break;
-     *     {@link #SRI_CHINMOY} when {@code text} carries no other content
-     * @invariant idempotent: {@code normalizePerson(normalizePerson(text))} equals
-     *     {@code normalizePerson(text)}, so the dialog shows what the record stores
+     * @param hasTranslation whether the song has a translation of its words
      */
-    public static String normalizePerson(String text) {
-        var cleaned = StringUtils.processText(text, ShortA.KEEP);
-        var collapsed = BLANK_LINE_RUN.matcher(cleaned).replaceAll("\n");
-        return collapsed.isEmpty() ? SRI_CHINMOY : collapsed;
+    public AttributionLines lines(boolean hasTranslation) {
+        return new AttributionLines(creditLines(hasTranslation), detailLines());
     }
 
-    /**
-     * Whoever wrote the music is credited with the words too, unless the entry names someone
-     * else. Public for the same reason as {@link #normalizePlace}.
-     *
-     * @param lyricist the raw lyricist, as typed or read from storage
-     * @param composer the raw composer, as typed or read from storage
-     * @return {@code normalizePerson(composer)} when {@code lyricist} is empty or only
-     *     whitespace; {@code normalizePerson(lyricist)} otherwise
-     * @invariant idempotent in {@code lyricist}: {@code resolveLyricist(resolveLyricist(lyricist,
-     *     composer), composer)} equals {@code resolveLyricist(lyricist, composer)}
-     */
-    public static String resolveLyricist(String lyricist, String composer) {
-        return normalizePerson(lyricist.trim().isEmpty() ? composer : lyricist);
-    }
+    private List<String> creditLines(boolean hasTranslation) {
+        var rolesBySource = new LinkedHashMap<CreditSource, Set<Role>>();
+        addRole(rolesBySource, new CreditSource(words.lyricist(), words.creditedSource()), Role.WORDS);
+        addRole(rolesBySource, CreditSource.by(music.composer()), Role.MUSIC);
 
-    /**
-     * Sri Chinmoy is always connected as a lyricist, whatever {@link #lyricsSource} says.
-     */
-    public String connectorFor(String person) {
-        if (person.equals(SRI_CHINMOY)) {
-            return LyricsSource.LYRICIST.getConnector();
+        if (music.arrangement()) {
+            addRole(rolesBySource, CreditSource.by(Person.SRI_CHINMOY), Role.ARRANGEMENT);
         }
 
-        return lyricsSource.getConnector();
+        if (hasTranslation && !unofficialTranslation) {
+            addRole(rolesBySource, CreditSource.by(Person.SRI_CHINMOY), Role.TRANSLATION);
+        }
+
+        var lines = new ArrayList<String>();
+
+        rolesBySource.forEach((source, roles) -> {
+            var heading = source.source().heading(joined(roles));
+            var name = source.person().name();
+
+            if (roles.contains(Role.WORDS) && roles.contains(Role.MUSIC)) {
+                lines.add(heading);
+                addLinesOf(name, lines);
+            } else {
+                addLinesOf(Strings.get(Strings.ATTRIBUTION_CREDIT_LINE, heading, name), lines);
+            }
+        });
+
+        return lines;
+    }
+
+    private static void addRole(LinkedHashMap<CreditSource, Set<Role>> rolesBySource, CreditSource source, Role role) {
+        rolesBySource.computeIfAbsent(source, _ -> EnumSet.noneOf(Role.class)).add(role);
+    }
+
+    private static String joined(Set<Role> roles) {
+        var next = Strings.get(Strings.ATTRIBUTION_ROLES_NEXT);
+        var last = Strings.get(Strings.ATTRIBUTION_ROLES_LAST);
+
+        // The start, the middle and the end of a list, then a list of two. The empty pattern gives a
+        // list of three no pattern of its own.
+        var format = ListFormat.getInstance(new String[] {next, next, last, last, ""});
+
+        return format.format(roles.stream().map(role -> Strings.get(role.labelKey)).toList());
+    }
+
+    private List<String> detailLines() {
+        var lines = new ArrayList<String>();
+
+        if (words.date() instanceof PartialDate.Stated wordsDate) {
+            lines.add(music.date() instanceof PartialDate.Stated musicDate
+                ? Strings.get(Strings.ATTRIBUTION_DATE_BOTH, wordsDate.displayText(), musicDate.displayText())
+                : Strings.get(Strings.ATTRIBUTION_DATE_WORDS, wordsDate.displayText()));
+        } else if (music.date() instanceof PartialDate.Stated musicDate) {
+            lines.add(musicDate.displayText());
+        }
+
+        addLinesOf(place, lines);
+
+        return lines;
+    }
+
+    private static void addLinesOf(String text, List<String> lines) {
+        text.lines().filter(line -> !line.isBlank()).forEach(lines::add);
     }
 }

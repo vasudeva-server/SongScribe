@@ -37,16 +37,6 @@ public enum PersonYears {
         this.lastYear = lastYear;
     }
 
-    /**
-     * @param person a name, which may be raw text, as typed or read from storage
-     * @return {@link #SRI_CHINMOY} for his name alone and for a blank name, which credits him;
-     *     {@link #ANYONE_ELSE} for every other name, a name that holds Sri Chinmoy and another person
-     *     included
-     */
-    public static PersonYears of(String person) {
-        return Attribution.normalizePerson(person).equals(Attribution.SRI_CHINMOY) ? SRI_CHINMOY : ANYONE_ELSE;
-    }
-
     public int firstYear() {
         return firstYear;
     }
@@ -68,5 +58,14 @@ public enum PersonYears {
                 yield year >= firstYear && year <= lastYear;
             }
         };
+    }
+
+    /**
+     * @throws IllegalArgumentException when the range does not contain {@code date}
+     */
+    void requireContains(PartialDate date) {
+        if (!contains(date)) {
+            throw new IllegalArgumentException("Date out of the years " + this + ": " + date);
+        }
     }
 }

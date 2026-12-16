@@ -23,15 +23,10 @@ import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Annotation;
-import songscribe.dom.AttributionFormatter;
-import songscribe.dom.AttributionLine;
+import songscribe.dom.AttributionLines;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Song;
-import songscribe.error.RuntimeError;
-import songscribe.font.FontKey;
 import songscribe.font.ReferenceInk;
 import songscribe.font.TextMeasurement;
 
@@ -91,9 +86,10 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
 
     public static TextBlock forAttribution(Song song) {
         var fonts = song.getFonts();
+        var hasTranslation = !song.getTranslatedLyrics().isEmpty();
 
         return forAttributionLines(
-            AttributionFormatter.lines(song.getMetadata().attribution(), song.showTranslation()),
+            song.getMetadata().attribution().lines(hasTranslation),
             fonts.getAttributionFont(),
             fonts.getSubAttributionFont());
     }
@@ -102,61 +98,24 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
      * Each line's ink is centered in the block, and the width is the widest line's ink width,
      * never zero.
      *
-     * @param lines              the lines to typeset, in order; never empty, no line blank, and
-     *                           every credit line precedes every sub-attribution line
-     * @param attributionFont    the font for {@link FontKey#ATTRIBUTION} lines, sized in document
-     *                           pixels
-     * @param subAttributionFont the font for {@link FontKey#SUB_ATTRIBUTION} lines, sized in
-     *                           document pixels
+     * @param attributionFont    the font for the credits, sized in document pixels
+     * @param subAttributionFont the font for the details, sized in document pixels
      */
     public static TextBlock forAttributionLines(
-        List<AttributionLine> lines,
+        AttributionLines lines,
         Font attributionFont,
         Font subAttributionFont) {
 
-        var attributionBox = ReferenceInk.of(ATTRIBUTION_BOX_REFERENCE, attributionFont);
-        var subAttributionBox = ReferenceInk.of(ATTRIBUTION_BOX_REFERENCE, subAttributionFont);
-        var scaledAttributionFont = DocumentScale.fontSizedInSs(attributionFont);
-        var scaledSubAttributionFont = DocumentScale.fontSizedInSs(subAttributionFont);
-        var firstSubAttributionIndex = firstSubAttributionIndex(lines);
-
-        var measured = new ArrayList<MeasuredLine>(lines.size());
-        var widthSs = 0.0;
         var stack = new LineStack();
-        var lastIndex = lines.size() - 1;
+        var measured = new ArrayList<>(stackLines(lines.credits(), attributionFont, stack));
+        var details = lines.details();
 
-        for (var i = 0; i <= lastIndex; i++) {
-            var line = lines.get(i);
-            var isAttribution = line.font() == FontKey.ATTRIBUTION;
-            var font = isAttribution ? attributionFont : subAttributionFont;
-            var lineBox = isAttribution ? attributionBox : subAttributionBox;
-
-            if (firstSubAttributionIndex != null && i == firstSubAttributionIndex) {
-                stack.addGap(SUB_ATTRIBUTION_GAP_SS);
-            }
-
-            // The ink rather than the advance: centering measures ink so a negative left bearing
-            // (the "W" in "Words") does not overhang the box.
-            var inkPx = TextMeasurement.visualBounds(line.text(), font);
-
-            if (inkPx == null) {
-                throw RuntimeError.exit("attribution line has no ink: \"" + line.text() + "\"");
-            }
-
-            var inkWidthSs = DocumentScale.pxToSs(inkPx.getWidth());
-            widthSs = Math.max(widthSs, inkWidthSs);
-            measured.add(new MeasuredLine(
-                line.text(),
-                isAttribution ? scaledAttributionFont : scaledSubAttributionFont,
-                inkWidthSs,
-                DocumentScale.pxToSs(inkPx.getX()),
-                stack.addLine(lineBox)));
-
-            if (i < lastIndex) {
-                stack.addGap(ATTRIBUTION_LEADING_SS);
-            }
+        if (!details.isEmpty()) {
+            stack.addGap(ATTRIBUTION_LEADING_SS + SUB_ATTRIBUTION_GAP_SS);
+            measured.addAll(stackLines(details, subAttributionFont, stack));
         }
 
+        var widthSs = measured.stream().mapToDouble(MeasuredLine::inkWidthSs).max().orElseThrow();
         var items = new ArrayList<TextItem>(measured.size());
 
         for (var line : measured) {
@@ -186,13 +145,34 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
         double inkXSs,
         double baselineOffsetSs) {}
 
-    private static @Nullable Integer firstSubAttributionIndex(List<AttributionLine> lines) {
-        for (var i = 0; i < lines.size(); i++) {
-            if (lines.get(i).font() != FontKey.ATTRIBUTION) {
-                return i;
+    /**
+     * Measures the lines of one part of an attribution block and places them at the bottom of
+     * {@code stack}.
+     *
+     * @param font sized in document pixels
+     */
+    private static List<MeasuredLine> stackLines(List<String> lines, Font font, LineStack stack) {
+        var lineBox = ReferenceInk.of(ATTRIBUTION_BOX_REFERENCE, font);
+        var scaledFont = DocumentScale.fontSizedInSs(font);
+        var measured = new ArrayList<MeasuredLine>(lines.size());
+
+        for (var line : lines) {
+            if (!measured.isEmpty()) {
+                stack.addGap(ATTRIBUTION_LEADING_SS);
             }
+
+            // The ink rather than the advance: centering measures ink so a negative left bearing
+            // (the "W" in "Words") does not overhang the box.
+            var inkPx = TextMeasurement.requireVisualBounds(line, font);
+
+            measured.add(new MeasuredLine(
+                line,
+                scaledFont,
+                DocumentScale.pxToSs(inkPx.getWidth()),
+                DocumentScale.pxToSs(inkPx.getX()),
+                stack.addLine(lineBox)));
         }
 
-        return null;
+        return measured;
     }
 }

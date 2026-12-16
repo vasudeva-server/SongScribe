@@ -22,14 +22,14 @@ package songscribe.layout;
 
 import java.awt.Font;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.AttributionLine;
+import songscribe.dom.AttributionLines;
 import songscribe.dom.DocumentScale;
-import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,25 +58,22 @@ class TextBlockAttributionTest extends UnitTest {
         new Font(Font.SANS_SERIF, Font.ITALIC, SUB_ATTRIBUTION_FONT_SIZE_PX);
 
     /** Leading "W" so at least one line carries a negative left bearing. */
-    private static final AttributionLine WORDS =
-        new AttributionLine("Words: Sri Chinmoy", FontKey.ATTRIBUTION);
+    private static final List<String> CREDITS = List.of("Words: Sri Chinmoy", "Music: Sri Chinmoy");
 
-    private static final AttributionLine MUSIC =
-        new AttributionLine("Music: Sri Chinmoy", FontKey.ATTRIBUTION);
-
-    private static final AttributionLine PLACE =
-        new AttributionLine("New York, 5 May 1974", FontKey.SUB_ATTRIBUTION);
+    private static final List<String> DETAILS = List.of("New York, 5 May 1974");
 
     private static final Offset<Double> TOLERANCE = within(1.0e-9);
 
-    private static TextBlock contentOf(AttributionLine... lines) {
-        return TextBlock.forAttributionLines(List.of(lines), ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
-    }
+    private record SourceLine(String text, Font font) {}
 
     @Test
     void testEachLineCentersItsInkWithinTheBlockWidth() {
-        var sourceLines = List.of(WORDS, MUSIC, PLACE);
-        var block = contentOf(WORDS, MUSIC, PLACE);
+        var sourceLines = Stream.concat(
+            CREDITS.stream().map(text -> new SourceLine(text, ATTRIBUTION_FONT)),
+            DETAILS.stream().map(text -> new SourceLine(text, SUB_ATTRIBUTION_FONT))
+        ).toList();
+        var block = TextBlock.forAttributionLines(
+            new AttributionLines(CREDITS, DETAILS), ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
         var typesetLines = block.lines();
 
         assertThat(typesetLines).hasSameSizeAs(sourceLines);
@@ -85,10 +82,7 @@ class TextBlockAttributionTest extends UnitTest {
 
         for (var i = 0; i < sourceLines.size(); i++) {
             var sourceLine = sourceLines.get(i);
-            var font = sourceLine.font() == FontKey.ATTRIBUTION
-                ? ATTRIBUTION_FONT
-                : SUB_ATTRIBUTION_FONT;
-            var inkPx = TextMeasurement.requireVisualBounds(sourceLine.text(), font);
+            var inkPx = TextMeasurement.requireVisualBounds(sourceLine.text(), sourceLine.font());
             var inkWidthSs = DocumentScale.pxToSs(inkPx.getWidth());
             var leftBearingSs = DocumentScale.pxToSs(inkPx.getX());
 

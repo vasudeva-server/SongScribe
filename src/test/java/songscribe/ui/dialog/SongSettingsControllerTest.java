@@ -153,7 +153,7 @@ class SongSettingsControllerTest extends UnitTest {
                 editedFontsOf(fontsWithLyrics(WIDER_LYRICS_FONT))));
 
             assertThat(undo.edits()).as("the edits").hasSize(1);
-            assertThat(song.getMetadata().title()).as("the title after the OK").isEqualTo(OTHER_TITLE);
+            assertThat(song.getMetadata().title().text()).as("the title after the OK").isEqualTo(OTHER_TITLE);
             assertThat(song.getFonts()).as("the fonts after the OK").isEqualTo(fontsWithLyrics(WIDER_LYRICS_FONT));
 
             undo.history().undo();

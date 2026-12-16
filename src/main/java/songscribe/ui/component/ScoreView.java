@@ -708,11 +708,11 @@ public final class ScoreView
     }
 
     public String getSuggestedFileName() {
-        var theSong = getSong();
+        var metadata = getSong().getMetadata();
         // A title may hold one line break, and a filename may not, so the break
         // becomes a space here.
-        var title = StringUtils.stripLinefeeds(theSong.getMetadata().title());
-        var numberStr = theSong.getMetadata().number();
+        var title = StringUtils.stripLinefeeds(metadata.title().text());
+        var numberStr = metadata.number().text();
         var stringBuilder = new StringBuilder(title.length() + 10);
 
         try {

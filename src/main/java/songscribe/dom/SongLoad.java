@@ -32,37 +32,23 @@ public final class SongLoad {
     /**
      * What a reader does in a load: build the raw song from its file.
      *
-     * @param <R> what the reader hands back, carrying the pending marks
      * @param <X> a checked exception the reader throws on a file it cannot read
      * @param <Y> a second checked exception the reader throws on a file it cannot read
      */
     @FunctionalInterface
-    public interface SongBuild<
-        R extends SongBuild.Built, X extends Exception, Y extends Exception
-    > {
+    public interface SongBuild<X extends Exception, Y extends Exception> {
 
         /**
          * @param song empty, and in a load
+         * @return each mark on a line of {@code song}
          */
-        R build(Song song) throws X, Y;
-
-        /**
-         * What a reader's build hands back to the load.
-         */
-        interface Built {
-
-            /**
-             * @return each mark on a line of the song the build was given
-             */
-            PendingMarks marks();
-        }
+        PendingMarks build(Song song) throws X, Y;
     }
 
     /**
-     * A loaded song, open for editing, with the report of what the load changed and what the
-     * reader handed back.
+     * A loaded song, open for editing, with the report of what the load changed.
      */
-    public record LoadedSong<R extends SongBuild.Built>(Song song, ChangeReport report, R built) {
+    public record LoadedSong(Song song, ChangeReport report) {
     }
 
     private SongLoad() {
@@ -86,20 +72,17 @@ public final class SongLoad {
      * @effects when {@code build} or a load stage throws, or the song is refused, the exception
      *     propagates
      */
-    public static <R extends SongBuild.Built, X extends Exception, Y extends Exception>
-        LoadedSong<R> run(Ss lineWidth, SongBuild<R, X, Y> build)
+    public static <X extends Exception, Y extends Exception> LoadedSong run(Ss lineWidth, SongBuild<X, Y> build)
         throws X, Y, RefusedSongException {
         var load = Song.newInLoad(lineWidth);
         var song = load.song();
-        R built;
 
         try {
-            built = build.build(song);
-            new RawLoad(song, built.marks()).settle().stamp().place().repair();
+            new RawLoad(song, build.build(song)).settle().stamp().place().repair();
         } finally {
             song.openForEditing();
         }
 
-        return new LoadedSong<>(song, load.buildReport(), built);
+        return new LoadedSong(song, load.buildReport());
     }
 }

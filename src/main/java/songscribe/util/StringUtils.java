@@ -144,7 +144,7 @@ public final class StringUtils {
      * room for it.</strong> Pressing Enter at the end of a line leaves the text ending in a
      * break, and that empty last row is the one the caret is now sitting on. Dropping it
      * would delete the break the instant it was typed and make the next line unreachable.
-     * Committing that text is what drops it; see {@link songscribe.dom.SongMetadata}.
+     * Committing that text is what drops it; see {@link songscribe.dom.SongTitle}.
      *
      * @param text     the text to fold
      * @param maxLines the number of lines the result may occupy; at least 1

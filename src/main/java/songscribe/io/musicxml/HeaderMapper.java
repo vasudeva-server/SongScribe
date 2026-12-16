@@ -32,9 +32,15 @@ import org.xml.sax.SAXException;
 import songscribe.dom.Attribution;
 import songscribe.dom.FileDate;
 import songscribe.dom.LyricsSource;
+import songscribe.dom.MusicCredit;
+import songscribe.dom.Person;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
+import songscribe.dom.SongNumber;
+import songscribe.dom.SongSubtitle;
+import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
+import songscribe.dom.WordsCredit;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.io.DocumentValidation;
@@ -69,13 +75,12 @@ final class HeaderMapper {
     private String headNumber = "";
     private String headPlace = "";
 
-    // Composer/lyricist default to empty; Attribution turns an empty composer into
-    // SRI_CHINMOY and an empty lyricist into the composer, matching the value a document
-    // with no <creator> would carry.
+    // Empty for a document with no <creator>: Person turns an empty composer into Sri Chinmoy and
+    // an empty lyricist into the composer.
     private String headComposer = "";
     private String headLyricist = "";
 
-    // The arranger <creator>'s text is always SRI_CHINMOY, so its presence is the only information.
+    // The arranger <creator>'s text is always Sri Chinmoy, so its presence is the only information.
     private boolean headArrangement = false;
 
     private boolean headUnofficialTranslation = false;
@@ -275,7 +280,7 @@ final class HeaderMapper {
     }
 
     /**
-     * The arranger's text is always {@code SRI_CHINMOY}, so only its presence matters.
+     * The arranger's text is always {@link Person#SRI_CHINMOY}, so only its presence matters.
      */
     private void applyCreator(@Nullable String creatorToken, String text) {
         var creatorType = XmlToken.forToken(CreatorType.class, creatorToken);
@@ -355,21 +360,19 @@ final class HeaderMapper {
      * Builds the record once, so the subtitle credit's following the head cannot matter.
      */
     private void applyHeadMetadata() {
+        var composer = new Person(headComposer);
+
         song.setMetadata(new SongMetadata(
-            headNumber,
-            headTitle,
-            subtitle,
-            Attribution.ofFile(
+            new SongNumber(headNumber),
+            new SongTitle(headTitle),
+            new SongSubtitle(subtitle),
+            new Attribution(
                 headPlace,
-                headMusicDate,
-                headComposer,
-                headLyricist,
-                headLyricsSource,
-                headArrangement,
-                headWordsDate,
-                song::report
-            ),
-            headUnofficialTranslation
+                MusicCredit.ofFile(composer, headMusicDate, headArrangement, song::report),
+                WordsCredit.ofFile(
+                    Person.lyricist(headLyricist, composer), headLyricsSource, headWordsDate, song::report),
+                headUnofficialTranslation
+            )
         ));
     }
 

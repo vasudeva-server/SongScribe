@@ -41,7 +41,9 @@ import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
 import songscribe.dom.DocumentScale;
-import songscribe.dom.SongMetadata;
+import songscribe.dom.SongNumber;
+import songscribe.dom.SongSubtitle;
+import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
@@ -80,10 +82,10 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     private final NumericTextField numberField =
         new NumericTextField(NUMBER_FIELD_COLUMNS, SONG_NUMBER_RANGE);
     private final NonBlankTextArea titleField =
-        new NonBlankTextArea(SongMetadata.MAX_TITLE_LINES, TITLE_FIELD_COLUMNS);
+        new NonBlankTextArea(SongTitle.MAX_LINES, TITLE_FIELD_COLUMNS);
     private final Property<String> number = Controls.text(numberField, Timing.WHILE_TYPING);
     private final Property<String> title =
-        Controls.text(titleField, Timing.WHILE_TYPING, SongMetadata::normalizeTitle);
+        Controls.text(titleField, Timing.WHILE_TYPING, text -> new SongTitle(text).text());
 
     // The title-font chooser's description label. The title font is this tab's own
     // context — no Swing component holds it — so titleFont is where it lives, and
@@ -97,7 +99,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
 
     private final MyJTextField subtitleField = new MyJTextField(TITLE_FIELD_COLUMNS);
     private final Property<String> subtitle =
-        Controls.text(subtitleField, Timing.WHILE_TYPING, SongMetadata::normalizeSubtitle);
+        Controls.text(subtitleField, Timing.WHILE_TYPING, text -> new SongSubtitle(text).text());
     private final FontSettingRow.DescriptionLabel subtitleFontLabel = FontSettingRow.createFontDescriptionLabel();
     private final TitlePreview subtitlePreview = new TitlePreview(TitleKind.SUBTITLE);
 
@@ -142,7 +144,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // logical lines: the notator sees where the break they typed actually falls,
         // where a wrapped row would look like a break they did not take. The filter is
         // what holds the area to that many lines.
-        InputUtils.addMaxLinesFilter(titleField, SongMetadata.MAX_TITLE_LINES);
+        InputUtils.addMaxLinesFilter(titleField, SongTitle.MAX_LINES);
 
         // Seeded because FontSettingRow.create captures titleFont::get during initContents();
         // populate replaces both on every opening.
@@ -158,17 +160,16 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // Each preview sizes itself to its text and is centered in a PreviewRow, which carries
         // the page colour and is one score line wide.
 
-        // Both previews normalize the field text themselves rather than reading what the
-        // property answers: the property normalizes on focus loss, so a preview reading it
-        // raw would show straight quotes while the user types where the score renders curly
-        // ones.
+        // Both previews read the title and the subtitle as the song would hold them, and not what
+        // the property answers: the property normalizes on focus loss, so a preview reading it raw
+        // would show straight quotes while the user types where the score renders curly ones.
         var dialogBindings = bindings();
         dialogBindings.bind(Widgets.preview(titlePreview), dialogBindings.computed(() -> new TitlePreview.Content(
-            SongMetadata.numberedTitle(number.get(), SongMetadata.normalizeTitle(title.get())),
+            getSongTitle().numbered(getSongNumber()),
             wrapWidthSs.get()
         )));
         dialogBindings.bind(Widgets.preview(subtitlePreview), dialogBindings.computed(() -> new TitlePreview.Content(
-            normalizedSubtitle(),
+            getSongSubtitle().text(),
             wrapWidthSs.get()
         )));
 
@@ -176,7 +177,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // non-empty. The dialog is packed to a fixed height at show time, so re-pack
         // when it crosses that line. Registering the effect after the binding keeps
         // the binding's settling write from re-packing a dialog that is not yet shown.
-        dialogBindings.bind(subtitleEmpty, dialogBindings.computed(() -> normalizedSubtitle().isEmpty()));
+        dialogBindings.bind(subtitleEmpty, dialogBindings.computed(() -> getSongSubtitle().text().isEmpty()));
         dialogBindings.onNotify(subtitleEmpty, this::repackToContent);
 
         // Both rows are as wide as the line the previews wrap at, so the wrap the user
@@ -350,16 +351,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         return subtitleFont.get();
     }
 
-    String getSubtitleText() {
-        return subtitle.get();
-    }
-
-    /**
-     * The one name for the subtitle as the score renders it, so the preview and the collapse test
-     * cannot normalize it differently.
-     */
-    private String normalizedSubtitle() {
-        return SongMetadata.normalizeSubtitle(subtitle.get());
+    SongSubtitle getSongSubtitle() {
+        return new SongSubtitle(subtitle.get());
     }
 
     /**
@@ -399,12 +392,12 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         return panel;
     }
 
-    String getTitleText() {
-        return title.get();
+    SongTitle getSongTitle() {
+        return new SongTitle(title.get());
     }
 
-    String getNumberText() {
-        return number.get();
+    SongNumber getSongNumber() {
+        return new SongNumber(number.get());
     }
 
     /**
@@ -419,17 +412,17 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         wrapWidthSs.set(input.lineWidthSs());
         titleFont.set(fonts.getFont(FontKey.TITLE));
         subtitleFont.set(fonts.getFont(FontKey.SUBTITLE));
-        number.set(metadata.number());
-        title.set(metadata.title());
+        number.set(metadata.number().text());
+        title.set(metadata.title().text());
         titleField.rememberCurrentText();
-        subtitle.set(metadata.subtitle());
+        subtitle.set(metadata.subtitle().text());
         // The button takes its words from the lyrics, so it is meaningless without them.
         takeButton.setEnabled(!lyricWords.isEmpty());
     }
 
     private void takeTitleFromLyrics() {
         var maxWords = ((Number) takeFirstWordsSpinnerModel.getValue()).intValue();
-        title.set(SongMetadata.titleFromLyricWords(lyricWords, maxWords));
+        title.set(SongTitle.fromLyricWords(lyricWords, maxWords).text());
 
         // Words that hold only punctuation, such as "…", can give an empty title, which the guard
         // ignores — so the title the button failed to improve on is still what comes back if the

@@ -29,7 +29,7 @@ The structure:
 
 - `Song.lyricWords(Script)` answers the words of the lyrics, in song order. A word joins its syllables across carriers and line breaks. A compound, such as "self-giving", is one word and keeps its hyphen. `Song` is the owner, because a word can cross a line. The operation reads only the syllables: the end of a syllable states whether its word continues, and a carrier has no text. So it repeats no walk of `LyricChain`.
 - `SongMetadata.titleFromLyricWords(List<String> words, int maxWords)` joins the first `maxWords` words with one space. Each word after the first starts with a capital, and so does each part of a compound after its first part: "self-giving love" gives "self-Giving Love". At the end of the title it drops a comma, a semicolon, a colon, a hyphen, a dash, a period and an ellipsis, also when no more words follow. It keeps "?", "!", a closing quotation mark or bracket, a letter with its accent, and a digit.
-- `SongMetadata` is the owner of the second operation until item 14 adds `SongTitle`. Then it becomes `SongTitle.fromLyricWords`.
+- The second operation is built: it is `SongTitle.fromLyricWords`, and answers a `SongTitle`.
 - `LyricsContext` holds the words, and the _Take_ button is enabled when there is one.
 
 The four private normalizers at the end of `Song` (`dom/Song.java:811`–`:825`) stay. Each has one caller, the setter of its field, and states the rule of that field.

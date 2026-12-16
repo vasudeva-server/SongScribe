@@ -279,22 +279,15 @@ public final class SongFactory {
     }
 
     /**
-     * What a test's build hands {@link SongLoad#run}: the pending marks over the lines it built.
-     *
-     * @param marks the marks the load stages place
-     */
-    public record LoadBuild(PendingMarks marks) implements SongLoad.SongBuild.Built {}
-
-    /**
      * Loads a song of the lines {@code builders} populate through {@link SongLoad#run}, with no
      * pending marks, so the load stages run over the raw song as a reader leaves it.
      *
      * @param builders one per line, in song order
-     * @return the loaded song, its report, and the build
+     * @return the loaded song and its report
      * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
      *     leaves a speed out of range
      */
-    public static SongLoad.LoadedSong<LoadBuild> loadSong(LineBuilder... builders)
+    public static SongLoad.LoadedSong loadSong(LineBuilder... builders)
         throws RefusedSongException {
         return loadSongWithMarks(song -> noMarks(), builders);
     }
@@ -304,11 +297,11 @@ public final class SongFactory {
      * pending marks.
      *
      * @param lines the elements of each line, in song order
-     * @return the loaded song, its report, and the build
+     * @return the loaded song and its report
      * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
      *     leaves a speed out of range
      */
-    public static SongLoad.LoadedSong<LoadBuild> loadSongOfLines(List<? extends List<? extends StaffElement>> lines)
+    public static SongLoad.LoadedSong loadSongOfLines(List<? extends List<? extends StaffElement>> lines)
         throws RefusedSongException {
         return loadSong(buildersOf(lines));
     }
@@ -319,11 +312,11 @@ public final class SongFactory {
      *
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
-     * @return the loaded song, its report, and the build
+     * @return the loaded song and its report
      * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
      *     leaves a speed out of range
      */
-    public static SongLoad.LoadedSong<LoadBuild> loadCompactSong(Key startingKey, String... notations)
+    public static SongLoad.LoadedSong loadCompactSong(Key startingKey, String... notations)
         throws RefusedSongException {
         return loadCompactSong(song -> noMarks(), startingKey, notations);
     }
@@ -335,11 +328,11 @@ public final class SongFactory {
      * @param marksOf     names the marks over the lines, which exist once it is called
      * @param startingKey the key the first line establishes
      * @param notations   one compact notation per line, in song order
-     * @return the loaded song, its report, and the build
+     * @return the loaded song and its report
      * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
      *     leaves a speed out of range
      */
-    public static SongLoad.LoadedSong<LoadBuild> loadCompactSong(
+    public static SongLoad.LoadedSong loadCompactSong(
         Function<Song, PendingMarks> marksOf, Key startingKey, String... notations
     ) throws RefusedSongException {
         return loadSongWithMarks(marksOf, compactBuilders(startingKey, notations));
@@ -351,11 +344,11 @@ public final class SongFactory {
      *
      * @param recording records changes on the lines, which exist once it is called
      * @param builders  one per line, in song order
-     * @return the loaded song, its report, and the build
+     * @return the loaded song and its report
      * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
      *     leaves a speed out of range
      */
-    public static SongLoad.LoadedSong<LoadBuild> loadSongWithRecordedChanges(
+    public static SongLoad.LoadedSong loadSongWithRecordedChanges(
         BiConsumer<Song, ReaderChanges> recording, LineBuilder... builders
     ) throws RefusedSongException {
         return loadSongWithMarks(
@@ -372,13 +365,13 @@ public final class SongFactory {
     /**
      * @param marksOf names the marks over the lines, which exist once it is called
      */
-    private static SongLoad.LoadedSong<LoadBuild> loadSongWithMarks(
+    private static SongLoad.LoadedSong loadSongWithMarks(
         Function<Song, PendingMarks> marksOf, LineBuilder... builders
     ) throws RefusedSongException {
-        return SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(TEST_LINE_WIDTH, song -> {
+        return SongLoad.<RuntimeException, RuntimeException>run(TEST_LINE_WIDTH, song -> {
             addLines(song, builders);
 
-            return new LoadBuild(marksOf.apply(song));
+            return marksOf.apply(song);
         });
     }
 

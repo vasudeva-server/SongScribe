@@ -22,11 +22,9 @@ package songscribe.io.musicxml;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.xml.sax.SAXException;
 
-import songscribe.dom.PendingMarks;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
-import songscribe.io.ReaderBuild;
 import songscribe.util.Utils;
 
 /**
@@ -37,13 +35,10 @@ import songscribe.util.Utils;
  */
 final class SongMapper {
 
-    private record Build(PendingMarks marks) implements ReaderBuild {
-    }
-
     private SongMapper() {
     }
 
-    static SongLoad.LoadedSong<? extends ReaderBuild> map(
+    static SongLoad.LoadedSong map(
         MusicXmlSerializer.ParsedDocument document, Ss lineWidth
     ) throws SAXException, RefusedSongException {
         checkFormat(document);
@@ -58,9 +53,8 @@ final class SongMapper {
 
         return SongLoad.run(lineWidth, song -> {
             HeaderMapper.map(score, song);
-            var marks = MeasureMapper.map(score, song, SupportedFeature.declaredIn(score));
 
-            return new Build(marks);
+            return MeasureMapper.map(score, song, SupportedFeature.declaredIn(score));
         });
     }
 

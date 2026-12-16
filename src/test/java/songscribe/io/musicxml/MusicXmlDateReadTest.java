@@ -109,8 +109,8 @@ class MusicXmlDateReadTest extends UnitTest {
         var success = parseResult(scoreWithDates("", testCase.music(), testCase.words()));
         var attribution = success.song().getMetadata().attribution();
 
-        assertThat(attribution.musicDate()).isEqualTo(testCase.expectedMusic());
-        assertThat(attribution.wordsDate()).isEqualTo(testCase.expectedWords());
+        assertThat(attribution.music().date()).isEqualTo(testCase.expectedMusic());
+        assertThat(attribution.words().date()).isEqualTo(testCase.expectedWords());
         assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
     }
 
@@ -122,8 +122,8 @@ class MusicXmlDateReadTest extends UnitTest {
         var success = parseResult(scoreWithDates(creators, testCase.music(), testCase.words()));
         var attribution = success.song().getMetadata().attribution();
 
-        assertThat(attribution.musicDate()).isEqualTo(testCase.expectedMusic());
-        assertThat(attribution.wordsDate()).isEqualTo(testCase.expectedWords());
+        assertThat(attribution.music().date()).isEqualTo(testCase.expectedMusic());
+        assertThat(attribution.words().date()).isEqualTo(testCase.expectedWords());
         assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
     }
 

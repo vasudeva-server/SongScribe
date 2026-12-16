@@ -26,7 +26,6 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.InputVerifier;
@@ -46,13 +45,14 @@ import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
 import songscribe.dom.Attribution;
-import songscribe.dom.AttributionFormatter;
-import songscribe.dom.AttributionLine;
+import songscribe.dom.AttributionLines;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.LyricsSource;
+import songscribe.dom.MusicCredit;
 import songscribe.dom.PartialDate;
+import songscribe.dom.Person;
 import songscribe.dom.PersonYears;
-import songscribe.dom.SongMetadata;
+import songscribe.dom.WordsCredit;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
@@ -111,9 +111,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     private final Property<String> place =
         Controls.text(placeField, Timing.ON_COMMIT, Attribution::normalizePlace);
     private final Property<String> composer =
-        Controls.text(composerField, Timing.ON_COMMIT, Attribution::normalizePerson);
+        Controls.text(composerField, Timing.ON_COMMIT, text -> new Person(text).name());
     private final Property<String> lyricist =
-        Controls.text(lyricistField, Timing.ON_COMMIT, this::normalizeLyricist);
+        Controls.text(lyricistField, Timing.ON_COMMIT, text -> lyricistNamed(text).name());
     private final Property<LyricsSource> lyricsSource = Controls.item(sourceCombo);
     private final Property<Boolean> differentDate = Controls.selected(differentDateCheckbox);
     private final Property<Boolean> unofficialTranslation = Controls.selected(unofficialTranslationCheck);
@@ -129,7 +129,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             SongSettingsDialog.MUSIC_MONTH_COMBO,
             SongSettingsDialog.MUSIC_DAY_COMBO
         ),
-        this::composerYears
+        () -> getComposer().years()
     );
     private final SongSettingsDateInputRow wordsDate = new SongSettingsDateInputRow(
         bindings(),
@@ -138,7 +138,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
             SongSettingsDialog.WORDS_MONTH_COMBO,
             SongSettingsDialog.WORDS_DAY_COMBO
         ),
-        this::lyricistYears
+        () -> getLyricist().years()
     );
 
     // The attribution and sub-attribution fonts are this tab's own context: no Swing
@@ -178,8 +178,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         attributionPreview.setName(SongSettingsDialog.ATTRIBUTION_PREVIEW);
 
         sourceCombo.setEditable(false);
-        composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Attribution.SRI_CHINMOY);
-        lyricistField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Attribution.SRI_CHINMOY);
+        composerField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Person.SRI_CHINMOY.name());
+        lyricistField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, Person.SRI_CHINMOY.name());
         lyricistField.setLineWrap(true);
         lyricistField.setWrapStyleWord(true);
         attributionPreview.setOpaque(true);
@@ -425,8 +425,16 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         }
     }
 
-    private String normalizeLyricist(String text) {
-        return Attribution.resolveLyricist(text, composer.get());
+    private Person getComposer() {
+        return new Person(composer.get());
+    }
+
+    private Person getLyricist() {
+        return lyricistNamed(lyricist.get());
+    }
+
+    private Person lyricistNamed(String text) {
+        return Person.lyricist(text, getComposer());
     }
 
     /**
@@ -435,29 +443,20 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      * to the framework and the preview would answer stale.
      */
     private AttributionPreviewWidget.PreviewState buildPreviewState() {
-        var showTranslation = SongMetadata.creditsTranslation(unofficialTranslation.get(), hasTranslation.get());
-
         return new AttributionPreviewWidget.PreviewState(
             attributionFont.get(),
             subAttributionFont.get(),
-            AttributionFormatter.lines(getAttribution(), showTranslation)
+            getAttribution().lines(hasTranslation.get())
         );
     }
 
     Attribution getAttribution() {
         return new Attribution(
             place.get(),
-            musicDate.getDate(),
-            composer.get(),
-            lyricist.get(),
-            lyricsSource.get(),
-            arrangement.get(),
-            getWordsDate()
+            new MusicCredit(getComposer(), musicDate.getDate(), arrangement.get()),
+            new WordsCredit(getLyricist(), lyricsSource.get(), getWordsDate()),
+            unofficialTranslation.get()
         );
-    }
-
-    boolean isUnofficialTranslation() {
-        return unofficialTranslation.get();
     }
 
     /**
@@ -478,38 +477,28 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      * stores it that way.
      */
     void populate(SongSettingsInput input) {
-        var metadata = input.metadata();
-        var attribution = metadata.attribution();
+        var attribution = input.metadata().attribution();
+        var music = attribution.music();
+        var words = attribution.words();
         var fonts = input.fonts();
 
         hasTranslation.set(input.lyrics().hasTranslation());
         attributionFont.set(fonts.getFont(FontKey.ATTRIBUTION));
         subAttributionFont.set(fonts.getFont(FontKey.SUB_ATTRIBUTION));
         place.set(attribution.place());
-        composer.set(attribution.composer());
-        lyricist.set(attribution.lyricist());
+        composer.set(music.composer().name());
+        lyricist.set(words.lyricist().name());
 
         // After the composer and the lyricist, because a date row that holds the years of another
         // person can find the year out of range, and then drops the month and the day.
-        musicDate.setDate(attribution.musicDate());
-        lyricsSource.set(attribution.lyricsSource());
-        arrangement.set(attribution.arrangement());
-        unofficialTranslation.set(metadata.unofficialTranslation());
+        musicDate.setDate(music.date());
+        lyricsSource.set(words.source());
+        arrangement.set(music.arrangement());
+        unofficialTranslation.set(attribution.unofficialTranslation());
 
-        var storedWordsDate = attribution.wordsDate();
+        var storedWordsDate = words.date();
         wordsDate.setDate(storedWordsDate);
         differentDate.set(storedWordsDate != PartialDate.EmptyDate.INSTANCE);
-    }
-
-    // The constructor of Attribution finds the person of each date in the same way. If these two
-    // find another person, a row can give a date that the constructor refuses.
-
-    private PersonYears composerYears() {
-        return PersonYears.of(composer.get());
-    }
-
-    private PersonYears lyricistYears() {
-        return PersonYears.of(normalizeLyricist(lyricist.get()));
     }
 
     /**
@@ -549,13 +538,13 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          */
         private @Nullable PersonYears clearDateOutOfRange() {
             if (musicDate.clearDateOutOfRange()) {
-                return composerYears();
+                return getComposer().years();
             }
 
             if (wordsDate.clearDateOutOfRange()) {
                 // An unchecked "different date" box hides this row, and the song does not take its
                 // date, so a warning about it would name a date that the user cannot see.
-                return differentDate.get() ? lyricistYears() : null;
+                return differentDate.get() ? getLyricist().years() : null;
             }
 
             return null;
@@ -577,7 +566,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          * One value, so the binding can compare against what it last wrote and the tab's re-pack
          * effect fires only on a change to what is drawn.
          */
-        record PreviewState(Font attributionFont, Font subAttributionFont, List<AttributionLine> lines) {}
+        record PreviewState(Font attributionFont, Font subAttributionFont, AttributionLines lines) {}
 
         /**
          * Batched so a refresh triggers one {@code revalidate}/{@code repaint}.

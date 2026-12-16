@@ -32,7 +32,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
-import songscribe.dom.SongFactory.LoadBuild;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -121,13 +120,13 @@ class SongLoadTest extends UnitTest {
     /** Loads a case's song. */
     @FunctionalInterface
     interface SongSource {
-        SongLoad.LoadedSong<LoadBuild> load() throws RefusedSongException;
+        SongLoad.LoadedSong load() throws RefusedSongException;
     }
 
     /** Asserts what a case's load must have done. */
     @FunctionalInterface
     interface Verification {
-        void verify(SongLoad.LoadedSong<LoadBuild> loaded);
+        void verify(SongLoad.LoadedSong loaded);
     }
 
     @Test
@@ -136,7 +135,7 @@ class SongLoadTest extends UnitTest {
         var grade = TupletGrade.TRIPLET;
         var sameCount = ratioOf(grade.number(), NoteValue.QUARTER);
 
-        var loaded = SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
+        var loaded = SongLoad.<RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
             addLines(song,
                 leadingLine -> leadingLine.append(crotchet()),
                 line -> {
@@ -153,7 +152,7 @@ class SongLoadTest extends UnitTest {
 
             var elements = song.getLine(REPORTED_LINE_INDEX).getElements();
 
-            return new LoadBuild(new PendingMarks(
+            return new PendingMarks(
                 List.of(pendingTuplet(elements, DERIVED_TUPLET, grade, null),
                     pendingTuplet(elements, DROPPED_TUPLET, grade, sameCount)),
                 List.of(new PendingEnding(
@@ -162,7 +161,7 @@ class SongLoadTest extends UnitTest {
                 List.of(new PendingHairpin(
                     Hairpin.Kind.CRESCENDO, elements.get(DROPPED_HAIRPIN.begin()),
                     elements.get(DROPPED_HAIRPIN.end()), UserOffset.NONE)),
-                List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of());
         });
 
         assertThat(loaded.report().changes()).containsExactly(
@@ -533,11 +532,11 @@ class SongLoadTest extends UnitTest {
     void testALoadWhoseRepairTakesTheMarkThatKeptALaterBeatChangeInRangeIsRefused(RefusedLoadCase testCase) {
         var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
 
-        assertThatThrownBy(() -> SongLoad.<LoadBuild, RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
+        assertThatThrownBy(() -> SongLoad.<RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
             song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
             addLines(song, builder);
 
-            return new LoadBuild(SongFactory.noMarks());
+            return SongFactory.noMarks();
         })).isInstanceOfSatisfying(SpeedOutOfRangeException.class, thrown ->
             assertThat(thrown.location()).isEqualTo(testCase.offender()));
     }

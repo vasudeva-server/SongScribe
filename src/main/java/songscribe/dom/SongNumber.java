@@ -17,12 +17,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.io;
-
-import songscribe.dom.PendingMarks;
+package songscribe.dom;
 
 /**
- * What the legacy {@code .mssw} reader hands back to the load.
+ * The number of a song in its collection.
+ *
+ * @param text has no whitespace around it, which the record removes; empty for a song with no
+ *     number, and not always digits, because a file can state any text
  */
-record LegacyBuild(PendingMarks marks) implements ReaderBuild {
+public record SongNumber(String text) {
+
+    public SongNumber {
+        text = text.trim();
+    }
 }

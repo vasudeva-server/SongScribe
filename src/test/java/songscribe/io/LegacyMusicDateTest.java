@@ -87,7 +87,7 @@ class LegacyMusicDateTest extends UnitTest {
 
         assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
-                assertThat(success.song().getMetadata().attribution().musicDate()).isEqualTo(testCase.expected());
+                assertThat(success.song().getMetadata().attribution().music().date()).isEqualTo(testCase.expected());
                 assertThat(reasonsReportedUnder(success.report(), ChangeHeading.DATES_CHANGED))
                     .isEqualTo(testCase.reasons());
             });

@@ -123,14 +123,12 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         return new SongSettingsOutput(gatherMetadata(), gatherFonts());
     }
 
-    /** Every field goes in raw: the constructor of {@link SongMetadata} normalizes each one. */
     private SongMetadata gatherMetadata() {
         return new SongMetadata(
-            titleTab.getNumberText(),
-            titleTab.getTitleText(),
-            titleTab.getSubtitleText(),
-            attributionTab.getAttribution(),
-            attributionTab.isUnofficialTranslation()
+            titleTab.getSongNumber(),
+            titleTab.getSongTitle(),
+            titleTab.getSongSubtitle(),
+            attributionTab.getAttribution()
         );
     }
 

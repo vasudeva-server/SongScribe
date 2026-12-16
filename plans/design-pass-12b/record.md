@@ -9,28 +9,35 @@ Run by `/design-pass 12b` — register row `12b`, *Credits and dates*.
 Production:
 
 - `src/main/java/songscribe/dom/SongMetadata.java`
+- `src/main/java/songscribe/dom/SongNumber.java`
+- `src/main/java/songscribe/dom/SongTitle.java`
+- `src/main/java/songscribe/dom/SongSubtitle.java`
 - `src/main/java/songscribe/dom/Attribution.java`
-- `src/main/java/songscribe/dom/AttributionFormatter.java`
-- `src/main/java/songscribe/dom/AttributionLine.java`
-- `src/main/java/songscribe/dom/PartialDate.java`
+- `src/main/java/songscribe/dom/AttributionLines.java`
+- `src/main/java/songscribe/dom/Person.java`
 - `src/main/java/songscribe/dom/PersonYears.java`
-- `src/main/java/songscribe/dom/MonthNames.java`
+- `src/main/java/songscribe/dom/MusicCredit.java`
+- `src/main/java/songscribe/dom/WordsCredit.java`
 - `src/main/java/songscribe/dom/LyricsSource.java`
+- `src/main/java/songscribe/dom/PartialDate.java`
+- `src/main/java/songscribe/dom/MonthNames.java`
 - `src/main/java/songscribe/dom/FileDate.java`
 
 Tests:
 
+- `src/test/java/songscribe/dom/SongTitleTest.java`
+- `src/test/java/songscribe/dom/SongSubtitleTest.java`
 - `src/test/java/songscribe/dom/AttributionTest.java`
-- `src/test/java/songscribe/dom/PartialDateTest.java`
+- `src/test/java/songscribe/dom/PersonTest.java`
 - `src/test/java/songscribe/dom/PersonYearsTest.java`
-- `src/test/java/songscribe/dom/SongMetadataTest.java`
+- `src/test/java/songscribe/dom/PartialDateTest.java`
 - `src/test/java/songscribe/dom/FileDateTest.java`
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | `.idea/inspectionProfiles/Project_Default.xml` is changed and is not the pass's work: keep it out of every commit. |
-| 3 Unrepresentable states and placement | 🔄 | 📝 | — | The advisor check of `findings-3.md` is in progress. Checked: item 10. Left: items 13, 14, 15 and 18, the defect, the guard that stays and the `@Nullable`s that stay. Each item that is left was corrected after an answer of the advisor, and the advisor did not see the corrected text. |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -67,7 +74,14 @@ to be. Deleted from the register when claimed.
   the setter that it inherits from `LineElement` still stores a value. So `Attribution` is a
   `LineElement` that refuses part of what a `LineElement` promises. Pass 11 removed the same fault
   from the song's tempo mark: it deleted the element type, and `DecorationLayouts` holds the mark
-  outside the table that user offsets shift.
+  outside the table that user offsets shift. **Fixed by step 2**: `Attribution` is a record of the
+  credits, and no line element has that name.
+- Item 9 of step 3 is built: a reason for a changed date is a `ChangeReason.OfDate`, and
+  `RecordedChange.dateChanged` is the one factory that takes it. The factory is package-private, so
+  the code that judges a date stays in `dom`, and a reader passes a `Consumer<RecordedChange>`. A
+  reason holds values only, because a finished `ChangeReport` holds no model object:
+  `ChangeReason.DateOutOfRange` takes the `PersonYears`, and not a `Person`. **Items 13 and 19 of
+  `findings-3.md` build on it.**
 
 ## Findings raised
 
@@ -79,6 +93,18 @@ register at step 9, before this file is deleted.
 - **→ Step 7b.** The user checks the year range of the song settings dialog: the warning and the
   cleared date after a change of composer or lyricist, with Tab, Enter and a click on OK, and the
   list of days.
+- **→ Step 5.** No test reaches the text of `Attribution.lines` (which roles share a credit, when a
+  name stands on its own line, the source of the words alone, the list of three and four roles, the
+  translation credit, one date, two dates, the place) or `PartialDate.Stated.displayText`. Item 15a of
+  `findings-3.md` and the answers to questions A and B give the cases.
+- **→ Step 7b.** The user approves the values of these new strings: `attribution.credit.*`,
+  `attribution.roles.*`, `date.month.*`, `song.title.numbered` and `translation.header.*`. The user
+  also looks at the attribution of a song with the source "Text" whose words and music are by one
+  person other than Sri Chinmoy, and at the curly apostrophe in "Sri Chinmoy’s translation:".
+- **→ Pass 18.** `TextBlock.forAttributionLines` and `SongSettingsAttributionTab.PreviewState` each
+  take two adjacent `Font`s, which a call site can transpose. When item 1 of
+  `plans/design-pass-12e/findings-3.md` makes `DocumentFonts` immutable, both can take a
+  `DocumentFonts`, which names each font by its `FontKey`.
 
 ## Domain promises decided
 

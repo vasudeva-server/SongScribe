@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.time.temporal.ChronoField;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -133,8 +134,8 @@ public final class FileDate {
      * gives no date and the report that it is not a date.
      *
      * @param stated the whole text, as the file states it
-     * @invariant for every {@link PartialDate.Stated} date, {@code ofIsoText(date.isoDate())} gives
-     *     that date, and no change to report
+     * @invariant for every {@link PartialDate.Stated} date in the years of a person,
+     *     {@code ofIsoText(date.isoDate())} gives that date, and no change to report
      */
     public static FileDate ofIsoText(String stated) {
         var matcher = ISO_DATE_PATTERN.matcher(stated);
@@ -150,14 +151,24 @@ public final class FileDate {
         return digits == null ? null : Integer.valueOf(digits);
     }
 
-    PartialDate date() {
-        return date;
-    }
-
     /**
-     * @return {@code null} when {@link #date} holds all that the file states
+     * @param years those of the person whom the song credits with {@code part}
+     * @param part  what the date is the date of
+     * @return no date when the year is out of {@code years}
+     * @effects {@code report} gets at most one entry: that the year is out of range when it is, and
+     *     otherwise the entry for what the file states and the date does not hold, if there is one
      */
-    @Nullable RecordedChange changeFor(ChangeReason.DatedPart part) {
-        return reason == null ? null : RecordedChange.dateChanged(reason.apply(part));
+    PartialDate dateWithin(PersonYears years, ChangeReason.DatedPart part, Consumer<RecordedChange> report) {
+        if (date instanceof PartialDate.Stated stated && !years.contains(stated)) {
+            report.accept(RecordedChange.dateChanged(new ChangeReason.DateOutOfRange(part, stated, years)));
+
+            return PartialDate.EmptyDate.INSTANCE;
+        }
+
+        if (reason != null) {
+            report.accept(RecordedChange.dateChanged(reason.apply(part)));
+        }
+
+        return date;
     }
 }

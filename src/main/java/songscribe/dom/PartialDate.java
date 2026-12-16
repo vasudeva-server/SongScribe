@@ -27,6 +27,8 @@ import java.util.Locale;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.Strings;
+
 /**
  * A date known to some precision: nothing, a year, a year and month, or a full day.
  */
@@ -82,6 +84,11 @@ public sealed interface PartialDate {
          * {@link FileDate#ofIsoText} is the inverse.
          */
         String isoDate();
+
+        /**
+         * The date as the score shows it.
+         */
+        String displayText();
     }
 
     record YearOnly(Year year) implements Stated {
@@ -92,6 +99,11 @@ public sealed interface PartialDate {
 
         @Override
         public String isoDate() {
+            return yearText();
+        }
+
+        @Override
+        public String displayText() {
             return yearText();
         }
     }
@@ -111,6 +123,11 @@ public sealed interface PartialDate {
         public String isoDate() {
             return String.format(Locale.ROOT, "%s-%02d", yearText(), yearMonth.getMonthValue());
         }
+
+        @Override
+        public String displayText() {
+            return Strings.get(Strings.DATE_MONTH_YEAR, MonthNames.nameOf(yearMonth.getMonth()), yearText());
+        }
     }
 
     record YearMonthDay(LocalDate date) implements Stated {
@@ -128,6 +145,12 @@ public sealed interface PartialDate {
         public String isoDate() {
             return String.format(
                 Locale.ROOT, "%s-%02d-%02d", yearText(), date.getMonthValue(), date.getDayOfMonth());
+        }
+
+        @Override
+        public String displayText() {
+            return Strings.get(
+                Strings.DATE_MONTH_DAY_YEAR, MonthNames.nameOf(date.getMonth()), date.getDayOfMonth(), yearText());
         }
     }
 }

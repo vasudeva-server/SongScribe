@@ -24,7 +24,8 @@ import java.time.LocalDate;
 import java.time.Month;
 import java.time.Year;
 import java.time.YearMonth;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -45,7 +46,10 @@ class FileDateTest extends UnitTest {
 
     private static final PartialDate NO_DATE = PartialDate.EmptyDate.INSTANCE;
 
-    private static final int FEBRUARY = Month.FEBRUARY.getValue();
+    /** Years that contain each date here, so no case is out of range. */
+    private static final PersonYears YEARS = PersonYears.ANYONE_ELSE;
+
+    private static final int FEBRUARY =Month.FEBRUARY.getValue();
     private static final int DAY_IN_FEBRUARY = 14;
 
     private static final String PARTS_TEXT = "the parts as text";
@@ -103,24 +107,18 @@ class FileDateTest extends UnitTest {
         var fileDate = testCase.fileDate();
         var reason = testCase.reason();
 
-        assertThat(fileDate.date()).isEqualTo(testCase.expected());
-
         for (var part : DatedPart.values()) {
-            var change = fileDate.changeFor(part);
+            var changes = new ArrayList<RecordedChange>();
 
-            if (reason == null) {
-                assertThat(change).isNull();
-            } else {
-                assertThat(change).isNotNull();
-                assertThat(change.reason()).isEqualTo(reason.apply(part));
-            }
+            assertThat(fileDate.dateWithin(YEARS, part, changes::add)).isEqualTo(testCase.expected());
+            assertThat(changes).extracting(RecordedChange::reason)
+                .isEqualTo(reason == null ? List.of() : List.of(reason.apply(part)));
         }
     }
 
     static Stream<PartialDate.Stated> statedDates() {
         return Stream.of(
             year("1983"),
-            year("0983"),
             month("1983-02"),
             day("1983-02-28"),
             day("1984-02-29")
@@ -132,8 +130,10 @@ class FileDateTest extends UnitTest {
     void testOfIsoTextIsTheInverseOfIsoDate(PartialDate.Stated date) {
         var fileDate = FileDate.ofIsoText(date.isoDate());
 
-        assertThat(fileDate.date()).isEqualTo(date);
-        assertThat(Arrays.stream(DatedPart.values()).map(fileDate::changeFor)).containsOnlyNulls();
+        var changes = new ArrayList<RecordedChange>();
+
+        assertThat(fileDate.dateWithin(YEARS, DatedPart.MUSIC, changes::add)).isEqualTo(date);
+        assertThat(changes).isEmpty();
     }
 
     private static DateCase text(

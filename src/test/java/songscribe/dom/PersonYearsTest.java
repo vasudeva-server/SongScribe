@@ -33,35 +33,9 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The range of years that follows the name of a person, at the years on each side of its two ends.
+ * The range of years of a person, at the years on each side of its two ends.
  */
 class PersonYearsTest extends UnitTest {
-
-    private record NameCase(String description, String name, PersonYears expected) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<NameCase> nameCases() {
-        return Stream.of(
-            new NameCase("Sri Chinmoy", Attribution.SRI_CHINMOY, PersonYears.SRI_CHINMOY),
-            new NameCase(
-                "Sri Chinmoy with spaces around", "  " + Attribution.SRI_CHINMOY + " ", PersonYears.SRI_CHINMOY),
-            new NameCase("a blank name", " \n ", PersonYears.SRI_CHINMOY),
-            new NameCase("another person", "Swami Vivekananda", PersonYears.ANYONE_ELSE),
-            new NameCase("two names on one line", Attribution.SRI_CHINMOY + " and Tagore", PersonYears.ANYONE_ELSE),
-            new NameCase("two names on two lines", Attribution.SRI_CHINMOY + "\nTagore", PersonYears.ANYONE_ELSE)
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("nameCases")
-    void testTheNameDecidesTheYears(NameCase testCase) {
-        assertThat(PersonYears.of(testCase.name())).isEqualTo(testCase.expected());
-    }
 
     private record DateCase(PersonYears years, PartialDate date, boolean contained) {}
 

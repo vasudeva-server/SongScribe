@@ -185,31 +185,6 @@ ship, and `MutationReplayer.applyMetadataField` handles the coarse
 `MetadataChange(SONG_METADATA, …)` record swap correctly. Only the line
 insert/delete question above remains open.
 
-## MusicXML attribution export via `AttributionFormatter`
-
-**What:** Wire attribution text into MusicXML export using `AttributionFormatter`
-+ `SongMetadata`, mirroring how `SongIO.writeSong` already formats attribution.
-
-**Why:** The attribution refactor deliberately moved formatting into a
-UI-free `AttributionFormatter` in `songscribe.dom` so IO and MusicXML
-could both format from `SongMetadata` without a Swing/pane dependency.
-`.mssw` IO is wired; MusicXML is the one consumer the design anticipated but
-left unbuilt (target architecture note: "(later) MusicXML"). Until it is wired,
-the no-pane-dependency design sits partially unused for the MusicXML path.
-
-**Context:** `AttributionFormatter` entry points to call:
-`text(SongMetadata, boolean showTranslation)` for multi-line attribution and
-`singleLineText(SongMetadata, boolean)` for a single-line rendering; derive the
-`showTranslation` flag from `Song.showTranslation()`. This is separate from the
-existing "MusicXML export/import implementation" TODO above, which covers
-lyrics; this entry is specifically the title/composer/lyricist/date attribution
-block. Place the credit text in the MusicXML `<credit>` / `<identification>`
-elements as appropriate.
-
-**Depends on / blocked by:** MusicXML export path existing (see the lyrics
-MusicXML TODO above); `AttributionFormatter` + `SongMetadata` shipped by this
-refactor.
-
 ## Automated guard: no action path may reach `MainFrame.getInstance()`
 
 **What:** Add a test (ArchUnit-style, or a focused reflection/source scan test)

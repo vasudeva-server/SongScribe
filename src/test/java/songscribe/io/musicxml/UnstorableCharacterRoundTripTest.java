@@ -74,7 +74,7 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
                     song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), text));
                     return song;
                 },
-                song -> song.getMetadata().title()),
+                song -> song.getMetadata().title().text()),
             new TextCase("the Bengali lyrics",
                 text -> {
                     var song = oneNoteSong();

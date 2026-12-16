@@ -80,7 +80,7 @@ public final class LegacySongLoader {
             throw new SAXException("Failed to create SAX parser", e);
         }
 
-        var loaded = SongLoad.<LegacyBuild, SAXException, IOException>run(lineWidth, song -> {
+        var loaded = SongLoad.<SAXException, IOException>run(lineWidth, song -> {
             var reader = new SongIO.DocumentReader(song);
             parser.parse(source, reader);
 
