@@ -50,6 +50,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # runs on, and a daemon differing from the one compile.sh warmed is a second
 # daemon rather than a shared one.
 source "$SCRIPT_DIR/set-java-home.sh"
+source "$SCRIPT_DIR/user-is-away.sh"
 TEST_SRC_DIR="$PROJECT_DIR/src/test/java"
 E2E_SRC_DIR="$TEST_SRC_DIR/songscribe/e2e"
 
@@ -421,15 +422,17 @@ if ! "$PROJECT_DIR/gradlew" -q testClasses --project-dir "$PROJECT_DIR"; then
   exit 1
 fi
 
+# With nobody at the Mac, nobody can close the alert. This comes before caffeinate, which wakes the
+# display and so makes the user seem present.
+if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null && ! user_is_away; then
+  warn_if_time_out_is_running
+fi
+
 # The e2e tests click in real windows, and a click does not land while the display is asleep.
 # `-u` wakes the display but holds it for seconds only, so `-d` keeps it on. `-w` releases both
 # when this script exits, however it exits. caffeinate is absent outside macOS.
 if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v caffeinate >/dev/null; then
   caffeinate -d -u -w "$$" >/dev/null 2>&1 &
-fi
-
-if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null; then
-  warn_if_time_out_is_running
 fi
 
 echo -n "Running tests..."
