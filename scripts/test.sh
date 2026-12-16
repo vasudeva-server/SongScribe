@@ -294,47 +294,28 @@ collect_refusals() {
   done
 }
 
+readonly MAX_ALERT_SECONDS=120
+
 # Time Out is an app that covers the screen for a break, and the clicks of the e2e tests then
-# land on its cover. The alert holds the run until the user closes it.
-warn_if_time_out_is_running() {
-  osascript >/dev/null <<'APPLESCRIPT'
-set isRunning to false
+# land on its cover. The alert holds the run until the user closes it, or until it closes itself.
+# Succeed only when it closed itself, which shows that nobody is at the Mac.
+time_out_alert_was_ignored() {
+  [[ "$(osascript - "$MAX_ALERT_SECONDS" <<'APPLESCRIPT'
+on run arguments
+	set isRunning to false
 
-tell application "System Events"
-	set isRunning to (count of (processes whose name is "Time Out")) > 0
-end tell
+	tell application "System Events"
+		set isRunning to (count of (processes whose name is "Time Out")) > 0
+	end tell
 
-if isRunning then
+	if not isRunning then return false
+
 	beep
-	display alert "Be sure that nothing (like Time Out) will interfere with the tests!"
-end if
+	set reply to display alert "Be sure that nothing (like Time Out) will interfere with the tests!" giving up after ((item 1 of arguments) as integer)
+	return gave up of reply
+end run
 APPLESCRIPT
-}
-
-# The time at which the last e2e run that started with nobody at the Mac ended, in epoch seconds.
-readonly UNATTENDED_RUN_END_FILE="$PROJECT_DIR/build/e2e-unattended-run-end"
-
-record_unattended_run_end() {
-  mkdir -p "$(dirname "$UNATTENDED_RUN_END_FILE")"
-  date +%s >"$UNATTENDED_RUN_END_FILE"
-}
-
-# macOS counts the clicks and keys of the e2e tests as input, so user_is_away answers no for
-# minutes after a run. Succeed when there was no input after the last unattended run ended: that
-# input was the run's own, and the user is still away.
-no_input_since_unattended_run() {
-  # Both times are in whole seconds, so their difference can be one second too large.
-  local rounding_seconds=1
-  local run_end
-  local last_input
-
-  if [[ ! -f "$UNATTENDED_RUN_END_FILE" ]]; then
-    return 1
-  fi
-
-  run_end="$(<"$UNATTENDED_RUN_END_FILE")"
-  last_input=$(( $(date +%s) - $(idle_seconds) ))
-  (( last_input <= run_end + rounding_seconds ))
+  )" == true ]]
 }
 
 while [[ "${1:-}" == --* ]]; do
@@ -448,13 +429,11 @@ if ! "$PROJECT_DIR/gradlew" -q testClasses --project-dir "$PROJECT_DIR"; then
   exit 1
 fi
 
-# With nobody at the Mac, nobody can close the alert. This comes before caffeinate, which wakes the
+# The alert shows only when the user seems present. This comes before caffeinate, which wakes the
 # display and so makes the user seem present.
 if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null; then
-  if user_is_away || no_input_since_unattended_run; then
+  if user_is_away || no_input_since_unattended_run || time_out_alert_was_ignored; then
     trap record_unattended_run_end EXIT
-  else
-    warn_if_time_out_is_running
   fi
 fi
 
