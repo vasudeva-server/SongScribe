@@ -41,7 +41,7 @@ Tests:
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
-| 7a Suite gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | Carry to the register, tagged `→ Pass 12e`: the decision of item 14 (item 16 puts `fromLyricWords` on `SongTitle`), and the decision of item 10 (item 17 decides what `SongBuild.build` answers). |
@@ -95,8 +95,17 @@ register at step 9, before this file is deleted.
   list of days.
 - **→ Step 7b.** The user approves the values of these new strings: `attribution.credit.*`,
   `attribution.roles.*`, `date.month.*`, `song.title.numbered` and `translation.header.*`. The user
-  also looks at the attribution of a song with the source "Text" whose words and music are by one
-  person other than Sri Chinmoy, and at the curly apostrophe in "Sri Chinmoy’s translation:".
+  also looks at these surfaces:
+  - The attribution block on the score (`TextBlock.forAttributionLines`): each line is centered, and
+    the gap above the date is larger than the gap between the credits. A regression is a line off
+    center, or a date that touches the last credit.
+  - The same block with the source "Text", and one person other than Sri Chinmoy for the words and
+    the music: "Words from X" and "Music by X", on two lines.
+  - The preview on the _Attribution_ tab of the song settings dialog: it shows the same lines as the
+    score.
+  - The header of a translation, with _Unofficial translation_ off and on: "Sri Chinmoy’s
+    translation:" with a curly apostrophe, and "Unofficial translation:".
+  - The title with a number, and the subtitle, on the score and in the previews of the _Title_ tab.
 - **→ Pass 18.** `TextBlock.forAttributionLines` and `SongSettingsAttributionTab.PreviewState` each
   take two adjacent `Font`s, which a call site can transpose. When item 1 of
   `plans/design-pass-12e/findings-3.md` makes `DocumentFonts` immutable, both can take a

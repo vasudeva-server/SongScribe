@@ -14,7 +14,7 @@
 #   ./scripts/test.sh SMuFLMetadataTest.testNoteHeadWidthSsIsPositiveAndPlausible
 #   ./scripts/test.sh 'OuterTest$NestedClass'      # Nested class, placeholder names (single quotes prevent $ expansion)
 #   ./scripts/test.sh 'OuterTest$NestedClass.method'
-#   ./scripts/test.sh SMuFLMetadataTest SongMetadataTest       # Multiple classes
+#   ./scripts/test.sh SMuFLMetadataTest SongTitleTest          # Multiple classes
 #   ./scripts/test.sh --generate-fixtures VoltaAlignmentFixtureTest  # Rewrite the class's golden fixture
 #
 # --generate-fixtures sets the songscribe.updateFixtures system property in the test JVM. A
