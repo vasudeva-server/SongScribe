@@ -50,11 +50,12 @@ public final class LineSpacing {
     public static final double EMPTY_BELOW_STAFF_LYRIC_INSET_SS = 0.5;  // 4px
 
     /**
-     * Floors a line's <em>bounds</em> only; kept out of the inter-line spacing computation, which
-     * follows measured content.
+     * The least room a line has above its midline, so that the pointer reaches every staff position
+     * on it.
      */
     public static final double MIN_ABOVE_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_ABOVE_STAFF_SS;
 
+    /** The counterpart of {@link #MIN_ABOVE_MIDLINE_SS} below the midline. */
     public static final double MIN_BELOW_MIDLINE_SS = Staff.STAFF_HALF_SS + Staff.MIN_BELOW_STAFF_SS;
 
     /**

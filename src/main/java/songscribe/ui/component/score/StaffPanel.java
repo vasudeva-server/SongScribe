@@ -50,15 +50,6 @@ public class StaffPanel extends JPanel {
         return scoreView.getViewScale();
     }
 
-    /**
-     * {@link StaffLinesLayout} floors each line's bounds at the minimum staff surround, so two
-     * sparse neighbours can have overlapping bounds, though their ink never overlaps.
-     */
-    @Override
-    public boolean isOptimizedDrawingEnabled() {
-        return false;
-    }
-
     /** Builds one line panel for each line of the score view's current song. */
     public void rebuildLayout() {
         removeAll();
