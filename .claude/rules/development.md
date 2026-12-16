@@ -36,6 +36,14 @@ Bash stays correct to run the project's scripts, to use git, to move or delete a
   - Run new and changed e2e tests first, in a run of their own, because they fail most often and the first failure stops the run. Run the *affected* ones after those pass.
   - Run e2e tests only in the main session, never in a subagent. A subagent may write and compile them.
   - Failures: read output for error info/location. Do not rerun with flags. Never assume a failure is pre-existing, and do not stash to check. Fix it before new changes.
+  - **Stop on an e2e test after two failed revisions.** An e2e test method gets its first run and two revisions. When it fails after the second revision, make no third one, and start no other e2e run. Stop, tell the user what the test tries to do, and ask whether to run it in debug mode.
+    - A revision is a change made to get the test to pass, in the test, a helper or production code, by the main session or a subagent. It counts also when the test then fails at a different step or for a different reason.
+    - Count for each method. A new session or a new agent does not start the count again, so when work can pass to one, write the count where that work records its state.
+    - Tell the user what the test tries to do, step by step, as a person at the app would do it and see it. Then give the step that fails, what the test expected there, what happened, and what each revision changed and why it was expected to work. Do not point to the code or the output for any of this.
+    - **If the user says yes**, tell them first what to watch for at the step that fails, and that a dialog holds the test until they click: **OK** starts it, **Slow On** before OK puts a second between the actions, and **Stop** ends the run. Then run that method alone, in the background because it waits for the user: `./scripts/test.sh --debug e2e SomeTest.testFoo`. When it ends, ask the user to report what they saw, and wait for the report.
+    - Make one revision from the report, and run the test once, not in debug mode. If it fails, stop and ask in the same way again.
+    - **If the user says no**, stop there.
+    - Leave the test failing. Never weaken, disable or delete it, and never report the work as complete.
 
 ## Unused Imports
 

@@ -33,7 +33,7 @@ finds it in the tree it reads. A fact noted here is stale by then.
 ### One system, and no question
 
 Write the three answers into the step's *Notes* in one line, mark the step and
-its *Gate* ✅, and go on to step 2. There is no document and no review.
+its *Gate* ✅, and go on to step 2. There is no document and no check.
 
 ### More than one system, or a question
 
@@ -45,9 +45,9 @@ document holds* in `SKILL.md` states:
 - **Confirmations** — the systems, each with its types and tests, and their
   order, with the dependency that fixes each position.
 
-**Then the review gate: stop, advisor check in a new session, open, review,
-resolve.** The boundaries are the first decision of every pass the row becomes,
-so nothing is split before the review settles them.
+**Then the gate**, as *Running the gate* in `SKILL.md` states. The boundaries are
+the first decision of every pass the row becomes, so nothing is split before the
+gate settles them.
 
 ### After the gate: split the row
 

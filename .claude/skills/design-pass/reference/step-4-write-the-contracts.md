@@ -6,7 +6,7 @@ everything downstream then tests against it. *Domain promises decided* is what
 tells the two apart, so the agent lists every such promise there without
 exception.
 
-**No review gate and no findings document.** The step decides and writes, and
+**No gate and no findings document.** The step decides and writes, and
 the adversarial review of step 8 reads the result. That puts the whole weight on
 the rules: **read `.claude/rules/contracts.md` in full, carefully, before
 the first Javadoc line, and hold every clause to it scrupulously.** No reviewer

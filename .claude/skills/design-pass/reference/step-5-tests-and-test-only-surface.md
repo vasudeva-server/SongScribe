@@ -6,7 +6,7 @@ surface can write a contract: for a renamed internal API, or for a setter's
 restore obligation.
 
 **Runs in one fresh agent**, as *Delegated steps* in `SKILL.md` states. **No
-review gate and no findings document**, for the triage and for the surface
+gate and no findings document**, for the triage and for the surface
 alike. Each *Findings raised* item tagged `**→ Step 5.**` is part of this step's
 work.
 

@@ -23,12 +23,14 @@ file and the code say.
   stopped. Look for it first, and do not do correct work again.
 - Never commit, stage, stash, reset, check out a file, or run a `clean` build.
 - Never run an e2e test. Only the main session runs one.
-- You cannot ask the user. Make routine choices yourself. Stop and return
-  `DECISION` before you do any of these:
-  - make a design choice that the section does not settle;
+- You cannot ask the user. Decide how the fix is made yourself, by *How to decide*
+  in `~/.claude/rules/base.md`. Stop and return `DECISION` before you do any of
+  these, when the section does not settle it:
+  - make a design choice where every option has a real downside;
+  - decide how the app must act or look, when that is not obvious;
   - decide what a musical or domain promise is.
-- When a fix can only be made as a workaround, and the section does not say that
-  the user accepted one, return `DECISION`. See *Never propose a fix that
+- When a fix can only be made as a workaround, and the section does not accept
+  one, return `DECISION`. See *Never propose a fix that
   preserves the flaw* in `.claude/skills/check/reference/design-flaws.md`.
 - When you find a defect that your section does not name, do not fix it. Add a
   **Found:** paragraph to the end of your section: the file and line, what is
@@ -74,7 +76,7 @@ The main session reads your reply. Do not summarize the work in it, because the
 **Result:** paragraph holds the summary.
 
 - `DONE` — the work is complete and the section is marked `✅`.
-- `DECISION` — then the question with its background, each option with its pros
+- `DECISION` — then which kind of decision it is, the question with its background, each option with its pros
   and cons by the rules of `~/.claude/rules/base.md`, and the work that is on
   disk. Cite the file and line that show each con. Recommend no option.
 - `FAILED` — then what prevents the work, and what is on disk.

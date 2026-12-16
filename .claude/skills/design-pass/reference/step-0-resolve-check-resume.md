@@ -6,8 +6,8 @@ target: the register decides what a pass covers and in what order, so work that
 is not on it gets a row before it gets a pass.
 
 **A number whose row has been split is not a target.** If `14` now reads `14a`,
-`14b`, `14c`, say so and ask which; taking one on the user's behalf picks a
-system for them.
+`14b`, `14c`, take the first of them in table order that is 🔄, or otherwise the
+first that is ⏳. The table order is a dependency fact, so it decides.
 
 **A number below the register's next free number that has no row is a completed
 pass.** Say so and stop.
@@ -15,8 +15,8 @@ pass.** Say so and stop.
 **With no argument, take the work already open**, in this order:
 
 1. **A row marked 🔄 resumes.** Its record holds the state; open it and continue
-   at the first step not marked ✅. Where more than one row is 🔄, ask which —
-   two passes open at once is a split the register does not intend.
+   at the first step not marked ✅. Where more than one row is 🔄, take the first
+   in table order.
 2. **Otherwise the first ⏳ row in table order starts.** The ordering is a
    dependency fact, not a preference, so nothing further down is ready before it.
    Suffixed rows sort inside their number — `14a`, `14b`, then `15`.
@@ -61,10 +61,10 @@ to be translated into a filename to be found again.
    **The *Gate* column decides where a resume lands.** A step marked 📝 has a
    document that the advisor did not finish checking: do the rest of this step,
    then start with *The advisor check* in `SKILL.md`, at the first item the
-   step's *Notes* does not name as checked. A step marked 📖 stopped
-   at its review: open `plans/design-pass-<pass>/findings-<step>.md`, read what
-   came back, and resolve it — the step has changed nothing in the tree, so
-   there is nothing there to infer its state from.
+   step's *Notes* does not name as checked. A step marked 📖 waits for an answer
+   of the user: read `plans/design-pass-<pass>/findings-<step>.md`, and ask each
+   item of *Questions for the user* that has no **Decision:** line. The step has changed nothing in the
+   tree, so there is nothing there to infer its state from.
 
    **Otherwise resume inside the step, not at the top of it.** A step's row
    carries a *Plan* link once the step has one (see *Steps decompose; the record links
@@ -86,7 +86,7 @@ to be translated into a filename to be found again.
 
    An item you conclude this pass should not act on goes **back** to the register
    with what you learned, retagged to whatever will actually reach the code. It is
-   never dropped, and whether to act is the user's call, not yours.
+   never dropped.
 3. **Confirm the tree holds nothing that is not the pass's.** Between its
    commits, the pass's work is uncommitted, so anything else in the tree
    becomes indistinguishable from it; stop and say so.

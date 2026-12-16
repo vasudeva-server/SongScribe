@@ -120,20 +120,19 @@ Do not soften, bury, or pre-decline such a finding. Specifically, never:
   "harmless", "cheap", "pre-existing", "not a test problem", or "in a file this
   change doesn't touch";
 - mention it as an aside in a summary instead of listing it with the others;
-- decide on the user's behalf that it isn't worth the churn.
+- decide that it isn't worth the churn.
 
 Low cost is a reason to say the cost is low, not a reason to withhold the fix.
-Whether a fix is worth making is the user's call, and they cannot make it unless
-you put the choice in front of them.
+Every confirmed finding is fixed, so a finding that you leave out is a fix that
+nobody makes.
 
 **A concrete production bug outranks everything else — report it first.** It is
 the one finding already hurting users. When it came out of the test axes, say
 plainly whether any test in scope would have caught it, since that is itself a
 coverage finding.
 
-Every such finding must reach the user as an explicit, actionable proposal: what
-is wrong, and what the concrete change would be. Offer it for
-approval alongside the in-target findings.
+Every such finding goes into the findings file in full, beside the in-target
+findings: what is wrong, and what the concrete change is.
 
 Two things this does **not** license:
 
@@ -143,4 +142,5 @@ Two things this does **not** license:
   to the production design that makes it struggle — is *not* widening. That is
   the review working as intended; see
   `.claude/skills/check/reference/design-flaws.md`.
-- **Editing unasked.** Report and offer; change nothing until approved.
+- **An edit outside Phase 4.** An agent that finds or confirms a defect reports it
+  and changes no code. A fix agent makes the change.

@@ -112,16 +112,15 @@ a fix that looks expensive in test count is often cheap in production risk.
 
 ## Never offer a menu of workarounds
 
-Before asking the user to choose between options, check that **at least one
+Before you put options to anyone, the advisor included, check that **at least one
 option leaves the code in a state you would defend.** If every option preserves
 the flaw, the question is the wrong question, and asking it does real damage: it
-launders a workaround as a decision the user made, and it spends their attention
-on a choice that does not matter.
+launders a workaround as a decision that somebody made.
 
 When you catch yourself about to ask "should A or B own this?" or "should this
 test assert A or B?", stop and answer the prior question first — *should this
-exist in this form at all?* Then either ask a question worth asking, or present
-the design finding and let the user choose between fixing it and living with it.
+exist in this form at all?* Then either ask a question worth asking, or write the
+design finding.
 
 This applies to framing you inherit from the agents. A collector that closes with
 "this needs a decision about X" has often already narrowed X to the wrong axis;
@@ -158,12 +157,11 @@ Findings* and adds four things:
    what it hides.
 3. **What the change touches**, stated in counts, not adjectives. Which files,
    how many call sites, which tests, and what would break if done carelessly.
-   This is information the user needs, not an argument against doing it.
-4. **A recommendation.** Say whether you think it should be done. A finding that
-   describes a flaw, prices it, and then declines to take a position leaves the
-   user to infer your view from your tone — and the tone will be cautious. State
-   the position so that declining is a decision against something, rather than
-   the path of least resistance.
+   This is information the fix needs, not an argument against doing it.
+4. **A position.** Say whether the flaw is real and the corrected design is right.
+   A finding that describes a flaw, prices it, and then declines to take a
+   position leaves the reader to infer your view from your tone — and the tone
+   will be cautious.
 
 Then say what it costs to leave it alone — what the next change in this area
 will run into, and what will keep going wrong — **in at least as much concrete
@@ -218,31 +216,26 @@ The underlying habit is worth naming, because it is easier to catch by its
 motive than by its wording: **hedging is asymmetric insurance for the reviewer.**
 If the user declines, the hedge cost nothing; if they accept, it reads as having
 flagged the risk in advance. That is a sentence written to protect the reviewer,
-not to inform the user, and in a review it is worse than useless — it argues
+not to inform the reader, and in a review it is worse than useless — it argues
 against fixing precisely what the review was run to find.
 
 Before sending a design finding, reread it and ask of each sentence about cost:
 *does this help the user decide, or does it cover me for having proposed this?*
 Delete every sentence in the second category.
 
-## Approval
+## Decision
 
-**A design-level finding always requires explicit approval before any code
-changes.** Present the flaw, the corrected design, and what the change touches
-via AskUserQuestion and wait for an answer.
+**A confirmed design finding is fixed, and it needs no approval from the user.**
+Where more than one corrected design is sound and each has a real downside, the
+advisor chooses, per *Who Decides* in `~/.claude/rules/base.md`. The user decides
+only a part that changes how the app acts, or that is a musical judgment.
 
-*Hedging is not neutrality* governs the question too, and option labels are
-where the thumb hides most easily. Do not label the choice by size — "Larger
-refactor" against "Just the quick fixes" decides the question in the labels,
-before the user has read a word of either. Name what each option *does*: "Give
-the interval type its own shape" against "Leave both definitions in place." Do
-not mark an option recommended, and do not order the options by preference, per
-`~/.claude/rules/base.md`. Make sure the declining option states what it leaves
-behind rather than what it saves.
+*Hedging is not neutrality* governs a question to the advisor too. Do not label an
+option by size — "Larger refactor" against "Just the quick fixes" decides the
+question in the labels. Name what each option *does*: "Give the interval type its
+own shape" against "Leave both definitions in place."
 
-If the user declines the design fix, do **not** quietly fall back to papering
-over its symptoms, or to writing the workaround tests anyway. Say which of the
-remaining fixes are workarounds that will need redoing once the design is
-corrected, and let the user decide about those too. A production bug is the
+When a design finding is declined, do **not** quietly fall back to papering over
+its symptoms, or to writing the workaround tests anyway. A production bug is the
 exception: it is fixed even when the only fix left is a workaround, and the
-summary says that the flaw remains.
+closing message says that the flaw remains.
