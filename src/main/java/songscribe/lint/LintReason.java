@@ -59,18 +59,18 @@ public enum LintReason {
         this.markOn = markOn;
     }
 
-    public LintRule rule() {
+    LintRule rule() {
         return rule;
     }
 
-    public LintHeading heading() {
+    LintHeading heading() {
         return heading;
     }
 
     /**
      * @return plain text; a line break in it is {@code \n}
      */
-    public String description() {
+    String description() {
         return Strings.get(descriptionKey);
     }
 

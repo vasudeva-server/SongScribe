@@ -20,7 +20,7 @@ Tests, under `src/test/java/songscribe/lint/`: `BalancedRepeatsCheckTest.java`,
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | An incremental compile can fail with a NullAway error at `ScoreViewController.java:1056`, where the parameter is `@Nullable`. `./scripts/compile.sh clean --test` passes. This holds for each later step. |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | 7a must run `MessagesPanelMarksTest.testOpeningAFileWithFindingsShowsTheHiddenPanel` (now reads the report through `Linter`). |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -52,7 +52,17 @@ Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
 - `MissingLyricCheckTest`, `LintSongs` and `e2e/PlayBlockedByLintTest` are untriaged: their
-  subject is the linter. **→ Step 5.**
+  subject is the linter. **→ Step 5.** Triaged: all three kept. `MissingLyricCheckTest` is one
+  parameterized table of 17 contract cases; `LintSongs` is the shared notation helper of the
+  check tests; `PlayBlockedByLintTest` is the one wiring path of play-blocking (e2e). Added to
+  `LintReportTest`: one mark for two findings on one element, and which rule blocks playback
+  (rows asserted to cover `LintRule.values()`). Test-only surface, kind "genuinely
+  test-only" (a visibility relaxed for tests): `LintReport.of` was `public`, and its only callers
+  outside the package were `MessagesPanelMarksTest`, `ReportStatusTest` and `ReportRowsTest`. It is
+  now package-private and those tests read the report through `new Linter(song).getReport(...)`.
+  `LintFinding.rule()`, `LintReason.rule()`, `heading()` and `description()` had no caller outside
+  the package, tests included, and are now package-private. Every other public member of the
+  target has a production caller outside the package.
 
 ## Findings raised
 

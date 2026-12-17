@@ -40,6 +40,7 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintReport;
+import songscribe.lint.Linter;
 import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
 
@@ -179,7 +180,7 @@ class ReportRowsTest extends UnitTest {
     }
 
     private static LintReport lintReportOf(Song song) {
-        return LintReport.of(song, Script.LATIN);
+        return new Linter(song).getReport(Script.LATIN);
     }
 
     private static List<ReportRow> rowsWithNoFindings(ChangeReport changes) {

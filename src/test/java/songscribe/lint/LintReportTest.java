@@ -21,8 +21,11 @@
 package songscribe.lint;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Script;
@@ -31,8 +34,9 @@ import songscribe.dom.Song;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The order of {@link LintReport#findings()}: song order across rules, and the declaration order
- * of the rules for findings on one element.
+ * What {@link LintReport} promises across its rules: the order of {@link LintReport#findings()}, one
+ * mark for findings on one element that draw the same mark, and which findings block playback with
+ * repeats.
  */
 class LintReportTest extends UnitTest {
 
@@ -62,6 +66,44 @@ class LintReportTest extends UnitTest {
             new Placed(LintRule.BALANCED_REPEATS, 2),
             new Placed(LintRule.UNBALANCED_FINE, 2),
             new Placed(LintRule.MISSING_LYRIC, 3));
+    }
+
+    @Test
+    void testTwoFindingsOnOneElementWithTheSameMarkGiveOneMark() {
+        // The Fine on a note is not on a bar and is not referenced: two findings, one annotation mark.
+        var song = LintSongs.song("N@Fine | N |");
+        var report = LintReport.of(song, Script.LATIN);
+        var note = song.getLine(0).getElement(0);
+        var mark = new LintMark.FlaggedAnnotation(note);
+
+        assertThat(report.marksOn(note)).contains(mark).doesNotHaveDuplicates();
+        assertThat(report.findingsAt(mark)).extracting(LintFinding::reason)
+            .containsExactly(LintReason.FINE_NOT_ON_BAR, LintReason.FINE_NOT_REFERENCED);
+    }
+
+    private record BlockCase(LintRule rule, boolean blocks, String notation) {
+    }
+
+    static Stream<BlockCase> blockCases() {
+        return Stream.of(
+            new BlockCase(LintRule.BALANCED_REPEATS, true, "|: N"),
+            new BlockCase(LintRule.MISSING_LYRIC, false, "N"),
+            new BlockCase(LintRule.UNBALANCED_FINE, false, "N |@Fine N |"));
+    }
+
+    @Test
+    void testBlockCasesCoverEveryRule() {
+        assertThat(blockCases().map(BlockCase::rule)).containsExactlyInAnyOrder(LintRule.values());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("blockCases")
+    void testOnlyAFindingOfTheRepeatRuleBlocksPlaybackWithRepeats(BlockCase testCase) {
+        var report = LintReport.of(LintSongs.song(testCase.notation()), Script.LATIN);
+
+        assertThat(report.findings()).as("the song reaches the rule")
+            .anyMatch(finding -> finding.rule() == testCase.rule());
+        assertThat(report.blocksPlaybackWithRepeats()).isEqualTo(testCase.blocks());
     }
 
     private static List<Placed> placedFindings(Song song) {

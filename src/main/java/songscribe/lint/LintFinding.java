@@ -31,7 +31,7 @@ public record LintFinding(LintReason reason, StaffElement element) {
         return reason.markOn(element);
     }
 
-    public LintRule rule() {
+    LintRule rule() {
         return reason.rule();
     }
 
