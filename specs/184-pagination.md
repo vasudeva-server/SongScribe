@@ -1,7 +1,7 @@
 # Pagination Support
 Introduce real pages: on-screen pagination with separate page surfaces, true multi-page printing, page numbers, and a bottom-of-last-page copyright line.
 
-Page geometry stays exactly as it is today — paper size from `PrefsKey.PAGE_SIZE`, fixed 0.5″ vertical margins, horizontal margins centered on the stored `Song.lineWidthSs`. Making margins authoritative and adding a Page Setup dialog is a separate issue: see `specs/184b-page-setup.md`.
+Page geometry stays exactly as it is today — paper size from `PrefsKey.PAGE_SIZE`, fixed 0.5″ vertical margins, horizontal margins centered on the stored line width (`Song.getLineWidthSs()`). Making margins authoritative and adding a Page Setup dialog is a separate issue: see `specs/184b-page-setup.md`.
 
 **Issue:** vasudeva-server/SongScribe#184
 
@@ -77,7 +77,7 @@ The third constrains `Paginator`'s input type (§2).
 - `getContentHeightPx()` — page height minus top and bottom margins, in `DocPx`. This is the pagination unit of measure.
   
 
-Nothing else in `PageModel` changes. Paper size still comes from `PrefsKey.PAGE_SIZE`, vertical margins are still fixed at `VERTICAL_MARGIN_INCHES`, horizontal margins are still centered on `Song.lineWidthSs`, and `Song.lineWidthSs` remains stored and user-settable through `SongSettingsDialog`'s Music tab.
+Nothing else in `PageModel` changes. Paper size still comes from `PrefsKey.PAGE_SIZE`, vertical margins are still fixed at `VERTICAL_MARGIN_INCHES`, horizontal margins are still centered on `Song.getLineWidthSs()`, and the line width remains a stored value of the song that no edit changes.
 ### 2. Pagination engine
 New class `Paginator` in `songscribe.layout`. **Pure arithmetic — it must not import** `songscribe.ui`**.**
 
@@ -306,11 +306,11 @@ Do **not** allow-list "mutation types that affect content heights". Such a list 
 ### 9. What is not changed
 Explicitly out of scope for this issue, to keep the diff bounded:
 
-- `Song.lineWidthSs` — still stored, still mutation-tracked via `LayoutField.LINE_WIDTH_SS`, still written by `SongSettingsDialog`'s Line Width section through `ScoreView.updatePageLayout(int)`.
+- The line width of the song — still stored in its `StoredLayout`, and no edit changes it.
   
 - All MusicXML read/write paths.
   
-- `LayoutField`, `LayoutChange`, `MutationReplayer`, `LayoutDidChangeNotification`.
+- `LayoutField`, `LayoutChange`, `MutationReplayer`.
   
 - `PageModel.Size`, `MIN_LINE_WIDTH_INCHES`, `MAX_LINE_WIDTH_INCHES`, `getHorizontalMarginPx`.
   

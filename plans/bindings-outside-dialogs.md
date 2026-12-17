@@ -1,8 +1,9 @@
 # Bindings Outside Dialogs
 
-Makes `songscribe.binding` the state layer for `Song`, `ScoreView` and the action
-constants, replacing three mirrors, five hand-rolled derived-value caches and the
-notification fan-in that keeps action enablement current.
+Makes `songscribe.binding` the state layer for the modified state of the shown
+document, `ScoreView` and the action constants, replacing the mirror of the mode, the
+derived-value caches of the selection and the notification fan-in that keeps action
+enablement current.
 
 Each phase compiles only at its end. Snapshot with
 `git add -A && git stash store -m "Finished phase N" "$(git stash create)"` at each
@@ -10,7 +11,7 @@ phase boundary.
 
 ## Open decisions
 
-Four answers are still needed. Each phase below is written to the recommendation;
+Three answers are still needed. Each phase below is written to the recommendation;
 when an answer differs, rewrite that phase to state it and delete the entry here.
 
 1. **Storage form.** Recommendation: `ValueProperty` — the field is deleted and the
@@ -23,33 +24,26 @@ when an answer differs, rewrite that phase to state it and delete the entry here
    they do. Their remaining subscribers are effects, and converting them means giving
    four more classes an owner and a `Bindings` for no gain. `Prefs` already runs a
    property channel and a notification channel side by side.
-3. **`Tempo`.** Recommendation: leave it a plain field (Phase 2, task 5). Converting
-   it to a record makes it bindable and consistent with `SongMetadata`, but touches
-   every tempo mutation site; that count has not been taken.
-4. **Whether Phase 5 lands in this pass.** It is the largest item and deletes the most
+3. **Whether Phase 5 lands in this pass.** It is the largest item and deletes the most
    code. Phases 1–4 stand on their own if it waits.
 
 ## Phase 1 — Owners
 
 `Bindings` gains owners other than dialogs. Its code is unchanged; what changes is
-who holds one and what the contract says. All three owners already have the lifetime
+who holds one and what the contract says. Both owners already have the lifetime
 they need:
 
 | Owner | Disposal point | Carries |
 |---|---|---|
-| `Song` | `Song.dispose()`, called by `ScoreView.setDocument` on the outgoing document | `modified`, `metadata`, `activeVerse`, `lineWidthSs` |
-| `Actions` | `deinitialize()`, called by `initialize()` on re-init | per-action enabled state, mode, rest mode |
-| `ScoreView` | none — every instance is process-lifetime | mode, zoom, selection, `documentFonts` and everything derived from it |
+| `Actions` | none — `initialize()` runs once per process | per-action enabled state, mode, rest mode |
+| `ScoreView` | none — every instance is process-lifetime | mode, zoom, selection |
 
-1. `Song` — add `private final Bindings bindings = new Bindings();` and cancel it in
-   `Song.dispose()`.
-2. `Actions` — add a static `Bindings`, created in `initialize` and disposed in
-   `deinitialize`, so a retired generation's bindings go with its actions.
-3. `ScoreView` — add `private final Bindings bindings = new Bindings();` and **no**
-   `dispose()`. `MainFrame.java:535` is the only site that builds a `ScoreView`, and the
-   instance it builds lives for the process, so a `dispose()` now would be unreachable.
-   Add a `Lifecycle` clause to `ScoreView`'s Javadoc stating that.
-4. Rewrite the ownership clause in `Bindings`'s class Javadoc, `WriteGuard`'s Javadoc,
+1. `Actions` — add a static `Bindings`, created in `initialize`.
+2. `ScoreView` holds its `Bindings` already. Add **no** `dispose()`. The `MainFrame`
+   constructor is the only site that builds a `ScoreView`, and the instance it builds
+   lives for the process, so a `dispose()` would be unreachable. Add a `Lifecycle`
+   clause to `ScoreView`'s Javadoc stating that.
+3. Rewrite the ownership clause in `Bindings`'s class Javadoc, `WriteGuard`'s Javadoc,
    `guides/conventions/bindings.md` and `guides/conventions/lifecycle.md` to read *one owner with a
    disposal point* rather than *one dialog*. State in `Bindings`'s Javadoc why an
    owner's field rather than a global registry: a registry entry is a key, not an
@@ -58,26 +52,20 @@ they need:
    binding set — and everything its transforms and effects captured — for the run.
    What needs to be globally reachable is the value, not the binding set.
 
-## Phase 2 — Song state
+## Phase 2 — The modified state
 
-A field that anything outside `Song` needs to follow becomes a `ValueProperty`, which
-*is* the storage; the field is deleted rather than mirrored. `ValueProperty` notifies
-only on a real transition, so a repeated write of the same value notifies once.
+`UndoHistory.isModified()` derives the modified state from its undo stack and its clean
+position. Each `SongDocument` has its own `UndoHistory`, and `ScoreView` replaces the
+document.
 
-1. `modified` → `ValueProperty<Boolean>`. `isModified()` and `setModified()` delegate;
-   publish `ObservableValue<Boolean> modified()` — not `Property`, because no caller
-   outside `Song` writes it.
-2. Route the two writes that bypass the setter — `Song.java:353` (`documentWasSaved`)
-   and `Song.java:421` (load) — through `setModified`. Assigning the field leaves
-   every observer unnotified.
-3. `metadata` → `ValueProperty<SongMetadata>`; publish `ObservableValue<SongMetadata>`.
-4. `activeVerse` → `ValueProperty<Integer>`; `lineWidthSs` → `ValueProperty<Double>`.
-5. `tempo` stays a plain field. `Tempo` is a mutable class, so a property over it would
-   notify nobody when it is edited in place. State that in `Song.tempo`'s contract.
-6. `MainFrame.updateTitle` becomes one binding on `MainFrame`'s own state plus
-   `song.modified()`. Delete `documentDidLoad`, `documentWasSaved` and
-   `undoStateDidChange` from `MainFrame`. The `updateUI` override still repaints
-   the title from `UIManager` colours, which no property carries; keep that call.
+1. Publish the modified state of the shown document as one `ObservableValue<Boolean>`
+   that notifies when the document is replaced and when its history changes. Store no
+   second copy of the flag.
+2. `MainFrame.updateTitle` becomes one binding on the display name plus that value.
+   Delete `documentDidLoad`, `documentWasSaved` and `undoStateDidChange` from
+   `MainFrame`. The `updateUI` override still repaints the title from `UIManager`
+   colors, which no property carries; keep that call.
+3. `Song.metadata`, `tempo` and `fonts` stay plain fields. `Song` holds no `Bindings`.
 
 ## Phase 3 — Delete the mode mirror
 
@@ -97,12 +85,8 @@ Mode has two stores today: the `SELECT`/`EDIT` `ModeAction` pair's selected stat
 
 ## Phase 4 — Derived values
 
-1. `documentFonts` → `ValueProperty<DocumentFonts>`. It is immutable with a real
-   `equals`, so it satisfies replace-never-mutate.
-2. `SelectionCoordinator`'s content cache (`contentCacheSelection`, `hasDurations`,
-   `hasRests`) and applicability cache (`applicabilityCacheSelection`,
-   `applicabilityCache`) → `computed`s over a `ValueProperty<@Nullable Selection>`.
-   `Selection` is a sealed interface of two records.
+`SelectionCoordinator`'s `contentCache` and `applicabilityCache` become `computed`s over
+a `ValueProperty<@Nullable Selection>`. `Selection` is a sealed interface of two records.
 
 ## Phase 5 — Action enablement
 
@@ -130,12 +114,11 @@ which no notification handler can express.
 
 ## Phase 6 — Tests
 
-Two tests, pending the user's veto; nothing here is written until that is given.
+One test, pending the user's veto; it is not written until that is given.
 
 | Test | Kind | What would make it unnecessary |
 |---|---|---|
 | An action whose flags exclude playback acquires no dependency on playback state | invariant spanning several calls | nothing — per-action dependency sets are the point of Phase 5 and no type carries them |
-| `setModified(false)` twice notifies once | invariant spanning several calls | nothing, though `BindingsTest` may already assert this of `ValueProperty`; check before adding |
 
 Two further tests are deliberately absent, and the design is why. Do not add them:
 

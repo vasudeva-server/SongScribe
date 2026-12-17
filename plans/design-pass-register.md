@@ -132,9 +132,8 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | 🔄 | The large model, less key state, which is reviewed. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
-| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
-| 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
+| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, and the readers of row 16 consume it. |
+| 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
@@ -146,7 +145,7 @@ table, never up the numbers.
 | 20 | Selection | `ui/selection` | ⏳ | |
 | 21 | Clipboard | `ui/clipboard` | ⏳ | |
 | 22 | Edit modes | `ui/edit` | ⏳ | |
-| 29 | Bindings | `binding`, `ui/binding` | ⏳ | Consumers today: `ui/dialog` (13 files), `ui/component` (2: `ScoreView`, which already owns a `Bindings`, and `ZoomStatusBarPanel`), `prefs` (1). `plans/bindings-outside-dialogs.md` makes `Song` a binding owner too, so if that plan's Phase 1 lands first, `dom` becomes a consumer and this row moves above row 12e. |
+| 29 | Bindings | `binding`, `ui/binding` | ⏳ | Consumers today: `ui/dialog` (13 files), `ui/component` (2: `ScoreView`, which already owns a `Bindings`, and `ZoomStatusBarPanel`), `prefs` (1). `plans/bindings-outside-dialogs.md` adds `Actions` as an owner; `dom` is no consumer. |
 | 23 | Dialogs | `ui/dialog`, `ui/dialog/fontchooser` | ⏳ | *(undecomposed)* — `ui/dialog/fontchooser` has three subpackages: `listeners`, `model`, `panes`. |
 | 24 | Actions | `ui/action` | ⏳ | *(undecomposed)* — 60 files. |
 | 25 | Score components | `ui/component`, `ui/component/score`, `ui/component/toolbar` | ⏳ | *(undecomposed)* |
@@ -167,8 +166,9 @@ reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
 - Whole packages: `engraving`, `smufl`
-- `font`: `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
+- `font`: `AttributionFonts`, `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
   `MusescoreIconFont`, `TextMeasurement`
+- `ui/component`: `SplitWordPrompt`
 - `binding`: `ObservableView`
 - `io`: `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`
@@ -185,9 +185,9 @@ reviewed.
   `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
-  `Hairpin`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
+  `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
-  `Line`, `LineContent`, `LineElement`, `LineRange`, `LineSpans`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
+  `Line`, `LineContent`, `LineDraft`, `LineElement`, `LineRange`, `LineRest`, `LineSpans`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
   `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
   `ModificationSession`, `MonthStyle`, `MusicCredit`, `MusicSource`, `MutationReplayer`,
@@ -196,9 +196,9 @@ reviewed.
   `PendingHairpin`, `PendingSpan`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
   `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`,
   `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RepeatSections`,
-  `ReportedChange`, `RestElement`, `SamePitchRule`, `Size`, `Slide`, `SongMetadata`,
+  `ReportedChange`, `RestElement`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongMetadata`,
   `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
-  `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StructuralElement`,
+  `SplitWords`, `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StoredLayout`, `StructuralElement`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
   `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalMaintainer`, `TerminalType`, `Tie`, `TieLoadPass`, `TieReach`,
   `TieRule`, `Trill`, `Tuplet`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
@@ -383,11 +383,17 @@ the reason for it is still in hand.
   the document with the fixture).
 - **→ Pass 18.** `layout/AccidentalFitGateTest` and `layout/KeyEditFitCalculatorTest` were changed by
   pass 12d and are untriaged: their subject is whether an edit fits on a line.
+- **→ Pass 18.** `layout/MovedMarkHeightTest` was changed by pass 12e and is untriaged: its subject is
+  the height of a line whose marks stand away from their natural place.
 - **→ Pass 21.** `ui/clipboard/FragmentTest` (the glissando of a copied note, and the bar in front of
   a key change that restates the key) and `ui/clipboard/PasteSpanReconciliationTest` (one test of
   an accepted span in place of two) were changed by pass 12c and are untriaged. Pass 12d also
   changed `FragmentTest`, for the leading barline that a reduced fragment drops.
-- **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d and is untriaged.
+- **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d, and
+  `ui/dialog/SongSettingsControllerTest` by pass 12e. Both are untriaged.
+- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:702`) has no caller, so
+  nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
+  changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
   click of `PreviewElementInserter`.
 - **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
@@ -424,6 +430,12 @@ the reason for it is still in hand.
   - The part of `dom/DeliveredEditTest` that tells the metadata and layout fields apart changes,
     because one record type then stands for one value.
   - `LyricsChange` holds typed text, so it keeps its field.
+- **→ Pass 13.** No edit makes a `LyricsChange`, a `LayoutChange` or a `MetadataChange` of the
+  footnotes. In production, only a load and `MutationReplayer` call `Song.setUnderLyrics`,
+  `setBanglaLyrics`, `setTranslatedLyrics`, `setFootnotes` and `setRowHeightAdjustmentSs`. The
+  records and the setters are not dead: the user plans an editor for the three lyric texts
+  (`TODOS.md`), for the footnotes and for the row height adjustment. The typed records of the
+  `MetadataChange` item keep one for the footnotes and one for the row height adjustment.
 - **→ Pass 23.** `TempoSectionTest` tests the wiring of a widget in a unit test: when the checkbox
   is enabled, and when the (none) row can be chosen. `guides/conventions/dialogs.md` puts tests on
   the controller, and wiring belongs in an e2e test.
@@ -474,15 +486,27 @@ when the user changes the decision.
 
 - The space between two neighboring elements is at least one staff space. A file with a smaller value
   is refused as damaged.
+- A file whose line width is not positive, or that holds a number that is not finite, is refused as
+  damaged.
+
+**Fonts**
+
+- A new song starts with the built-in fonts. The user has no preference for them.
 
 **Credits and dates**
 
 - Roles that one person holds in one form share a credit, in the order Words, Music, Arrangement,
   Translation. The Javadoc of `Attribution` and `CreditForm` states the layout of the credits.
 - Words and music by Sri Chinmoy alone are always credited "by".
-- A blank lyricist is the composer.
+- A blank composer is Sri Chinmoy, and a blank lyricist is the composer.
+- No edit moves the credits. Only a file gives them an offset, and no drag of the credits is planned.
 - A song by Sri Chinmoy alone is from 1940 to 2007. A song by any other name, one that holds him and
   another person included, is from 1000 to 9999.
+- When a composer or a lyricist becomes Sri Chinmoy, and the year of that person's date is then out of
+  range, Song Settings warns the user and clears the date. The dialog stays open. The same holds when
+  a blank lyricist takes the composer. A words date that the dialog hides is cleared with no warning.
+- A load drops a date whose year is out of the range of its person, and the change report names it. An
+  old `.mssw` file names no person, so the range is that of Sri Chinmoy.
 - The score shows "1975", "May 1975" and "May 4, 1975".
 - A damaged date in a file keeps each part that is valid, and the change report names the change. A day
   past the end of the month becomes the last day. A year that is not four digits gives no date.
