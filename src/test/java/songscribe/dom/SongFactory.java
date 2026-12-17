@@ -146,6 +146,11 @@ public final class SongFactory {
      * the key in effect is refused, because no load or edit leaves a song in that state. A builder
      * that sets no key leaves its line in the key the line before it ends in.
      *
+     * <p>Do not run {@link SongLoad#run} here. A load repairs the state that a test of an edit-time
+     * rule needs as its input: it appends the song's terminal, removes leading bars, ends chains at
+     * repeats and at the song's end, and fills the gaps in words. {@link #loadSong} gives a loaded
+     * song.
+     *
      * <p>Every note is then stamped by {@link Song#stampAccidentalsAfterParsing()}, as the load
      * pass leaves a file's notes: a note on a line is never {@link AccidentalState.Chosen Chosen} or
      * {@link AccidentalState.Adopting Adopting} outside a load, so a song a test edits or writes out

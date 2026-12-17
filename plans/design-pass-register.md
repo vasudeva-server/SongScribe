@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 33 | Load | `dom`: `SongLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException`, `ElementInLine`, `MarkEnds`, `LyricLoadPass`, `LineJudgedPendingSpan`, `ConflictingHostSyllableException` | 🔄 | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
@@ -170,39 +169,40 @@ reviewed.
   `MusescoreIconFont`, `TextMeasurement`
 - `ui/component`: `SplitWordPrompt`
 - `binding`: `ObservableView`
-- `io`: `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
+- `io`: `FileInputSource`, `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`
 - `io/musicxml`: `FontFields`
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
   `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
-  `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `Attribution`,
+  `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `AttachmentLoadPass`, `Attribution`,
   `AttributionLines`, `BarAppearance`,
   `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
   `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
-  `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
+  `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
   `DottableGlyphAppearance`, `DynamicAttachment`, `EditAnswer`, `EditOutcome`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
-  `ElementChange`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `Ending`, `EndingSectionRule`,
+  `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
-  `Line`, `LineContent`, `LineDraft`, `LineRange`, `LineRest`, `LineSpans`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
-  `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
+  `Line`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
+  `LyricEdit`, `LyricLoadPass`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
+  `MarkEnds`,
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
   `ModificationSession`, `MonthStyle`, `MusicCredit`, `MusicSource`, `MutationReplayer`,
   `NestingCounter`, `NotatableValue`,
-  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `PartialDate`, `PendingEnding`,
-  `PendingHairpin`, `PendingSpan`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
+  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `PartialDate`, `PendingBeam`, `PendingEnding`,
+  `PendingHairpin`, `PendingMarks`, `PendingSpan`, `PendingTie`, `PendingTrill`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
   `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`,
-  `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RepeatSections`,
-  `ReportedChange`, `RestElement`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongMetadata`,
+  `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RefusedSongException`, `RepeatSections`,
+  `ReportedChange`, `RestElement`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongLoad`, `SongMetadata`,
   `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
-  `SplitWords`, `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StoredLayout`, `StructuralElement`,
+  `SpeedOutOfRangeException`, `SplitWords`, `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StoredLayout`, `StrandedKeyChangeException`, `StructuralElement`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
-  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalMaintainer`, `TerminalType`, `Tie`, `TieLoadPass`, `TieReach`,
+  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalLoadPass`, `TerminalMaintainer`, `TerminalType`, `Tie`, `TieLoadPass`, `TieReach`,
   `TieRule`, `Trill`, `Tuplet`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
-  `TupletValidator`, `ViewPx`
+  `TupletValidator`, `UserOffset`, `ViewPx`
 
 ## Carry-forward findings
 
@@ -307,7 +307,7 @@ the reason for it is still in hand.
 - **→ Pass 13.** Recording completeness (the Javadoc of `Song.withModification`)
   is a contract on the modification bracket, and no type enforces it. Every setter on a
   live element is public, for example `NoteElement.setStaffPosition`
-  (`NoteElement.java:82`), `choose` (`:332`), `pitchAs` (`:336`) and `adopt` (`:340`).
+  (`NoteElement.java:82`), `choose` (`:331`), `pitchAs` (`:335`) and `adopt` (`:339`).
   A write outside a `Line.modifyElement` mutator (`Line.java:463`, `:490`) is not
   recorded, so undo does not see it, and `Song.applyChange` runs no chain walk for it:
   the note keeps a stale or undecided accidental state, and
@@ -356,7 +356,8 @@ the reason for it is still in hand.
 - **→ Pass 16.** `HeaderRoundTripTest`, `MusicXmlDateReadTest` and `MusicXmlSchemaTest`
   (`io/musicxml`), and `io/SongNumberReadTest`, which reads both formats, were added or changed
   by pass 12b and are untriaged: their subject is what a file states about the song, and the
-  schema of what is written.
+  schema of what is written. Pass 33 also changed `MusicXmlSchemaTest`, which now gives each moved
+  mark both distances.
 - **→ Pass 16.** `SyllabicMapping.forExtendType` (`io/musicxml/SyllabicMapping.java:87`)
   reads a missing `type` as `StoredLyric.Extend.START`, "as for a legacy self-closed
   `<extend/>`". Only SongScribe-authored files are read, and nobody confirmed that a
@@ -369,7 +370,20 @@ the reason for it is still in hand.
 - **→ Pass 18.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
   subject is the layout of the attribution block.
 - **→ Pass 16.** `MusicXmlAnnotationTest` was extended by pass 12c, with an annotation on a bar, and
-  is untriaged.
+  by pass 33, whose offset cases state both distances. It is untriaged.
+- **→ Pass 16.** `MusicXmlPositionStandardTest`, `MovedMarkCase` and `MovedElementCase`
+  (`io/musicxml`) were added by pass 33, and `MusicXmlOffsetRoundTripTest` was rewritten by it. They
+  are untriaged: their subject is where a file holds the position of a mark, and which sign it has.
+  The two `*Case` classes are tables that the tests share.
+- **→ Pass 16.** The reader reads `relative-y` as positive upward, as MusicXML defines it, for every
+  file version and with no `SupportedFeature`. Versions before pass 33 wrote it positive downward,
+  but the user confirmed that their files hold no moved mark. `relative-x` of a `<note>` stays behind
+  `SupportedFeature.NOTE_RELATIVE_X`, because files of version 2.0.0 hold the layout position of the
+  note there.
+- **→ Pass 16.** `io/SongFileLoader` and `io/SongLoadResult` are not legacy code: they open a file of
+  either format, and turn each failure of either reader into the result that the user sees. Row 17
+  skips `io`, so row 16 reviews them with the MusicXML reader. `io/ReadAnnotation` and
+  `io/DocumentValidation`, which both readers use, go with them.
 - **→ Pass 18.** These tests were changed by pass 12c and are untriaged: `AnnotationPlacementTest`
   (an annotation on a bar), `InsertionSpacingCalculatorTest` (a rest in the place of the second
   note of a glissando) and `VoltaAlignmentFixtureTest` (it compares only the `<part>` element of
@@ -384,7 +398,7 @@ the reason for it is still in hand.
   changed `FragmentTest`, for the leading barline that a reduced fragment drops.
 - **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d, and
   `ui/dialog/SongSettingsControllerTest` by pass 12e. Both are untriaged.
-- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:702`) has no caller, so
+- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:703`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
@@ -496,7 +510,8 @@ when the user changes the decision.
   Translation. The Javadoc of `Attribution` and `CreditForm` states the layout of the credits.
 - Words and music by Sri Chinmoy alone are always credited "by".
 - A blank composer is Sri Chinmoy, and a blank lyricist is the composer.
-- No edit moves the credits. Only a file gives them an offset, and no drag of the credits is planned.
+- No edit moves the credits. Only a file gives them an offset, up or down and never sideways, and no
+  drag of the credits is planned.
 - A song by Sri Chinmoy alone is from 1940 to 2007. A song by any other name, one that holds him and
   another person included, is from 1000 to 9999.
 - When a composer or a lyricist becomes Sri Chinmoy, and the year of that person's date is then out of
@@ -515,6 +530,14 @@ when the user changes the decision.
 - Each dynamic sounds at a fixed share of the master velocity of the song.
 - After a repeat, each note plays at the speed written at its own place in the score.
 - Playback ends where the written length of the last note or rest ends.
+
+**Marks moved by hand**
+
+- The user will move marks by hand again. Nothing in the app moves one today.
+- A mark that stands on a note or spans several notes moves sideways, and up or down.
+- A note, a rest, a key change inside a line and a breath mark move sideways only.
+- The tempo at the start of the song cannot be moved.
+- A mark that an old `.mssw` file holds moved up or down appears in its normal place.
 
 ## Blockers
 

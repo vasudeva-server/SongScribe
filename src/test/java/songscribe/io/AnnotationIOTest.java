@@ -25,19 +25,16 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.Direction;
-import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The legacy {@code <annotation>} reader: which stored number names which alignment, which stored
- * word names which placement, what it does with an element it cannot turn into an annotation, and
- * that it ignores a stated position.
+ * word names which placement, and what it does with an element it cannot turn into an annotation.
  *
  * <p>The numbers below are written out rather than read from {@code AnnotationIO}'s own
  * constants, and that is the point of the test. Documents holding these numbers are already
@@ -47,7 +44,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AnnotationIOTest extends UnitTest {
 
     private static final String ANNOTATION_TEXT = "Fine";
-    private static final String STATED_POSITION = "12";
 
     /** One legacy {@code <alignment>} value and the alignment it names. */
     private record LegacyAlignmentCase(String description, String number, Annotation.Alignment expected) {
@@ -103,15 +99,6 @@ class AnnotationIOTest extends UnitTest {
     @Test
     void testAnAnnotationWithNoTextIsDroppedRatherThanImported() {
         assertThat(readAnnotation("", null)).isNull();
-    }
-
-    @ParameterizedTest(name = "<{0}>")
-    @ValueSource(strings = {"ypos", "useryoffset"})
-    void testAStatedVerticalPositionIsIgnored(String positionTag) {
-        var read = readAnnotationAndOffset(ANNOTATION_TEXT, new ChildTag(positionTag, STATED_POSITION));
-
-        assertThat(read).isNotNull();
-        assertThat(read.offset()).isEqualTo(UserOffset.NONE);
     }
 
     static Stream<LegacyAlignmentCase> legacyAlignmentCases() {

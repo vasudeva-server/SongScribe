@@ -38,14 +38,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSongHoldingStrandedKeyChange;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.legacyDocument;
 import static songscribe.io.XmlFixtures.legacyLine;
 import static songscribe.io.XmlFixtures.legacyNote;
+import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.XmlFixtures.originalDocument;
 
 /**
  * {@link SongFileLoader#load}: a document of either format that holds a key change restating the
  * key already in effect is refused as a stranded key change on its line, whichever reader read it;
- * a MusicXML document with a damaged unofficial-translation flag is a parse error.
+ * a MusicXML document with a damaged unofficial-translation flag is a parse error; and a
+ * {@code .mssw} file that cannot be read gives the result that names its fault.
  */
 class SongFileLoaderTest extends UnitTest {
 
@@ -93,6 +97,51 @@ class SongFileLoaderTest extends UnitTest {
         return Stream.of(
             new StrandedFileCase("a legacy document", "stranded.mssw", LEGACY_DOCUMENT),
             new StrandedFileCase("a MusicXML document", "stranded.musicxml", musicXmlDocument()));
+    }
+
+    /**
+     * A legacy document that cannot be read.
+     *
+     * @param description the case, as the test's display name
+     * @param document    the document's text
+     * @param expected    the result type that names its fault
+     */
+    private record UnreadableCase(String description, String document, Class<? extends SongLoadResult> expected) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unreadableCases")
+    void testEachLegacyDocumentThatCannotBeReadGivesTheResultThatNamesItsFault(
+        UnreadableCase testCase, @TempDir Path directory) throws IOException {
+        var file = directory.resolve("unreadable.mssw");
+        Files.writeString(file, testCase.document());
+
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
+    }
+
+    @Test
+    void testALegacyFileThatDoesNotExistIsAnIoError(@TempDir Path directory) {
+        var file = directory.resolve("missing.mssw");
+
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+            .isInstanceOf(SongLoadResult.IoError.class);
+    }
+
+    static Stream<UnreadableCase> unreadableCases() {
+        return Stream.of(
+            new UnreadableCase("a document with no song element", "<?xml version=\"1.0\"?><other/>", SongLoadResult.ParseError.class),
+            new UnreadableCase("a song element with no version attribute", "<?xml version=\"1.0\"?><song/>", SongLoadResult.ParseError.class),
+            new UnreadableCase("a version with no period", songWithVersion("2"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a version that is not numbers", songWithVersion("a.b"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a version older than the first", songWithVersion("0.9"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a damaged unofficial-translation flag", legacyDocument("<unofficialTranslation>tru</unofficialTranslation>"), SongLoadResult.ParseError.class),
+            new UnreadableCase("a lyric number that is no number", legacyDocument("", legacyLine("", legacyNote("NOTE", openTag("lyric", "number", "x") + closeTag("lyric")))), SongLoadResult.ParseError.class),
+            new UnreadableCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), SongLoadResult.ParseError.class),
+            new UnreadableCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), SongLoadResult.ParseError.class),
+            new UnreadableCase("a version newer than the program reads", songWithVersion("99.0"), SongLoadResult.NewerVersion.class));
+    }
+
+    private static String songWithVersion(String version) {
+        return "<?xml version=\"1.0\"?><song version=\"" + version + "\"/>";
     }
 
     /** One line in the document key holding a key change that restates it. */

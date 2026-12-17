@@ -40,6 +40,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Writing or changing a code comment** (`//` or `/* */`): [Comments](guides/conventions/comments.md).
 - **User-facing strings** (new, changed, moved, or referenced): [Strings](guides/conventions/strings.md).
 - **MusicXML** — reading, writing, the `ScorePartwise` object graph, a builder or mapper, or any question about what a MusicXML file may contain: [MusicXML](guides/subsystems/musicxml.md). Note especially that **only SongScribe-authored files are read** — foreign input is rejected at the provenance gate, so no design effort goes into supporting it.
+- **The load** — `SongLoad`, a load stage or load pass, `PendingMarks`, or a refusal of a file (`RefusedSongException`): [Load](guides/subsystems/load.md).
 - **Lyrics or verses** — syllables, hyphen chains, melismas, the lyric editor, or anything indexed by verse: [Lyrics](guides/subsystems/lyrics.md) and [Lyrics concepts](guides/concepts/lyrics.md).
 - **Pixels, staff-spaces, or conversion between them**: [Spatial Units](guides/conventions/spatial-units.md) and [Spatial Unit concepts](guides/concepts/spatial-units.md).
 - **Zoom** — `ViewScale`, `ScoreView`'s zoom-apply path, `ZoomController`, the `Ss`/`DocPx`/`ViewPx` unit types, or the paint-transform scale factor: [Zoom](guides/subsystems/zoom.md).
