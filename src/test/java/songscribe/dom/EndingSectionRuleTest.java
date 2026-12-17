@@ -180,7 +180,7 @@ class EndingSectionRuleTest extends UnitTest {
                 endingOn(FIRST_LINE)),
             new RemovedCase("deleting the line that holds the opening repeat removes the ending",
                 ENDING_LINE_ANCHOR_INDEX, new String[] {"3 :| 3", "|: 3", ENDING_LINE},
-                song -> song.removeLine(OPENER_LINE),
+                song -> song.deleteLine(OPENER_LINE),
                 endingOn(SECOND_LINE))
         );
     }

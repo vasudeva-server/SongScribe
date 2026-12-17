@@ -40,7 +40,7 @@ import static songscribe.dom.SongFactory.compactSong;
  *
  * <p>Each case records one edit through the same public route the UI edits through (an
  * {@code addElement}, {@code removeElement}, {@code setElement}, {@code modifyElement}, {@code setKey},
- * {@code insertLine} or {@code removeLine} inside a modification bracket), which is what makes the
+ * {@code insertLine} or {@code deleteLine} inside a modification bracket), which is what makes the
  * song run the chain walk in the first place; there is no separate call to trigger it.
  */
 class SongAccidentalWalkTest extends UnitTest {
@@ -185,7 +185,7 @@ class SongAccidentalWalkTest extends UnitTest {
 
         return new Fixture(song,
             () -> song.insertEmptyLine(1),
-            () -> song.removeLine(1));
+            () -> song.takeOutLine(1));
     }
 
     /** The line that holds its own key has no elements, and neither has the line the note goes on. */
@@ -211,7 +211,7 @@ class SongAccidentalWalkTest extends UnitTest {
         var removedLine = song.getLine(1);
 
         return new Fixture(song,
-            () -> song.removeLine(1),
+            () -> song.deleteLine(1),
             () -> song.insertLine(1, removedLine));
     }
 
@@ -236,7 +236,7 @@ class SongAccidentalWalkTest extends UnitTest {
         var removedLine = song.getLine(1);
 
         return new Fixture(song,
-            () -> song.removeLine(1),
+            () -> song.deleteLine(1),
             () -> song.insertLine(1, removedLine));
     }
 
@@ -253,7 +253,7 @@ class SongAccidentalWalkTest extends UnitTest {
 
         return new Fixture(song,
             () -> song.insertLine(1, insertedLine),
-            () -> song.removeLine(1));
+            () -> song.takeOutLine(1));
     }
 
     /** The edit replaces a note with a key change, so it routes through {@link ChainEdit#replaced}. */
@@ -295,7 +295,7 @@ class SongAccidentalWalkTest extends UnitTest {
         var removedLine = song.getLine(1);
 
         return new Fixture(song,
-            () -> song.removeLine(1),
+            () -> song.deleteLine(1),
             () -> song.insertLine(1, removedLine));
     }
 }

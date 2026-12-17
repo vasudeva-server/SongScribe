@@ -136,7 +136,7 @@ class DeliveredEditTest extends UnitTest {
                 song -> () -> song.getLine(FIRST_LINE).setElementStructurally(FIRST_ELEMENT, quaver())),
             caseOf("a line inserted", LineInsertion.class,
                 song -> () -> song.insertEmptyLine(PLACE_AFTER_FIRST_LINE)),
-            caseOf("a line deleted", LineDeletion.class, song -> () -> song.removeLine(FIRST_LINE)),
+            caseOf("a line deleted", LineDeletion.class, song -> () -> song.deleteLine(FIRST_LINE)),
             caseOf("a line's key changed", LineKeyChange.class,
                 song -> () -> song.getLine(FIRST_LINE).setKey(Key.ONE_SHARP)),
             caseOf("a span added", SpanAddition.class, song -> () -> beamOverFirstTwo(song).addTo()),

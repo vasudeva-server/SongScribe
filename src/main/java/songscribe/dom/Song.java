@@ -403,21 +403,7 @@ public final class Song {
         applyChange(new LineDeletion(index, lines.get(index)), () -> lineList.remove(index));
     }
 
-    /**
-     * Must be called inside a modification bracket. It repairs no lyric chain: {@link #deleteLine}
-     * is the deletion that a user performs.
-     *
-     * @effects a sole line is replaced by a new line that starts in the key that the sole line
-     *     started in and ends in a final double barline, whatever bar ended the sole line
-     * @effects a line that becomes the first line keeps the key that it ran in
-     * @effects when the last line is removed, the new last line ends in a terminal: a closing repeat
-     *     that ends it stays a closing repeat, so {@code :|:} becomes {@code :|}, and any other
-     *     ending becomes a final double barline, which takes the place of a single or a double
-     *     barline and follows any other element
-     * @effects the last note of the line before is untied, and the change report has no entry for
-     *     that untie
-     */
-    void removeLine(int index) {
+    private void removeLine(int index) {
         var deletedLine = lines.get(index);
         var wasLast = deletedLine.isLast();
 
@@ -451,7 +437,15 @@ public final class Song {
     /**
      * Must be called inside a modification bracket.
      *
-     * @effects each effect of {@link #removeLine}
+     * @effects a sole line is replaced by a new line that starts in the key that the sole line
+     *     started in and ends in a final double barline, whatever bar ended the sole line
+     * @effects a line that becomes the first line keeps the key that it ran in
+     * @effects when the last line is deleted, the new last line ends in a terminal: a closing repeat
+     *     that ends it stays a closing repeat, so {@code :|:} becomes {@code :|}, and any other
+     *     ending becomes a final double barline, which takes the place of a single or a double
+     *     barline and follows any other element
+     * @effects the last note of the line before is untied, and the change report has no entry for
+     *     that untie
      * @effects each key change that the deletion leaves restating the key before it is removed, on
      *     every line that the moved key reaches
      * @effects in each script, the words and melismas on the two sides of the gap stay apart when

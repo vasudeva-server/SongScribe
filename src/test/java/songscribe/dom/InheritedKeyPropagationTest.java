@@ -148,7 +148,7 @@ class InheritedKeyPropagationTest extends UnitTest {
             var line = song.getLine(from);
 
             song.withModification(() -> {
-                song.removeLine(from);
+                song.deleteLine(from);
                 song.insertLine(to, line);
             });
         };
@@ -180,7 +180,7 @@ class InheritedKeyPropagationTest extends UnitTest {
                 "a line leaving hands its place on to the next line and moves nothing past it",
                 () -> songWithKeyMoveOnTheSecondLine(
                     OWN_KEY, inheritingLine(), keyedLine(), inheritingLine()),
-                song -> song.removeLine(SECOND_LINE),
+                song -> song.deleteLine(SECOND_LINE),
                 List.of(DOCUMENT_KEY, DOCUMENT_KEY, FOLLOWER_KEY, FOLLOWER_KEY)),
             new PropagationCase(
                 "a keyed line arriving at index 0 keeps its own key and displaces the line there",
@@ -264,7 +264,7 @@ class InheritedKeyPropagationTest extends UnitTest {
             new RedundancyCase(
                 "the line between two lines in one key deleted",
                 () -> buildSong(lineIn(DOCUMENT_KEY), lineIn(OWN_KEY), lineIn(DOCUMENT_KEY)),
-                song -> song.removeLine(SECOND_LINE)),
+                song -> song.deleteLine(SECOND_LINE)),
             new RedundancyCase(
                 "a line set to the key the next line has",
                 () -> buildSong(lineIn(DOCUMENT_KEY), lineIn(OWN_KEY), lineIn(DOCUMENT_KEY)),

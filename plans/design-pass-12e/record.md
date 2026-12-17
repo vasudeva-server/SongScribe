@@ -18,6 +18,7 @@ Production:
 Tests:
 
 - `src/test/java/songscribe/dom/SongAccidentalWalkTest.java`
+- `src/test/java/songscribe/io/musicxml/MusicXmlDamagedNumberReadTest.java` (step 5 made it)
 
 Tests of other rows that also test members of the target:
 
@@ -33,7 +34,7 @@ Tests of other rows that also test members of the target:
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -97,20 +98,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `Song.removeLine` has no production caller but `Song.deleteLine`, and six test
-  classes call it directly (`SongAccidentalWalkTest`, `LineDeletionTest`, `InheritedKeyPropagationTest`,
-  `EndingSectionRuleTest`, `ChangeReportResolutionTest`, `DeliveredEditTest`). Each such case skips
-  the stranded-key sweep and the lyric repair of `deleteLine`, which a user's deletion always runs.
-- **→ Step 5.** No test states these results of step 3:
-  - A damaged MusicXML number refuses the file: a width that is zero, negative or not finite, a
-    line rest below the minimum or not finite, a row height adjustment that is `NaN`, and a
-    position of a mark out of the range of a `double`.
-  - When the line after a line that ends in `:|` is deleted, the right repeat stays the same
-    element, and the batch has no `ElementReplacement` for it.
-  - When the first line is deleted, the next line keeps the key that it ran in, and one undo
-    restores the song.
-- **→ Step 5.** `SongFactory.atLayout` and `atLineWidth` hold the layout of a test song in a
-  `ThreadLocal` scope, because no production code can change the width of a song.
 - **→ Step 7.** The Song Settings dialog gathers its fonts in a new way: each tab writes its
   chosen fonts into the fonts that the dialog was given. The line insertions and deletions at both
   ends of a song also changed.
@@ -135,28 +122,23 @@ adversarial review.
   Also defensible: an inserted line is a line break like any other, which ends a melisma, as a
   notator who thinks "new line, new phrase" would expect.
 
-`Song.removeLine(int)`
+`Song.deleteLine(int)`
 
   Proposing: a line that becomes first keeps the key it ran in. When the last line goes, a closing
   repeat that ends the new last line stays a closing repeat (`:|:` becomes `:|`), and any other
-  ending becomes a final double barline.
+  ending becomes a final double barline. In each script, the words and melismas on the two sides of
+  the gap stay apart when the deleted line held the end of a word in that script, and join across
+  the gap otherwise.
 
   Today: agrees. The user confirmed the sole-line case (new line, the key of the sole line, final
   double barline). The longer-song terminal sentence was already in the Javadoc and the first-line
-  key was in no Javadoc; both are read from the body.
+  key was in no Javadoc; both are read from the body, and so is the word rule, from
+  `LyricRun.repairChainsAfterDeletion`. The first three clauses were the contract of `removeLine`,
+  which is now private.
 
   Also defensible: `:|:` ends the song with a final double barline, because `:|` at the end of a
-  song has nothing to repeat to.
-
-`Song.deleteLine(int)`
-
-  Proposing: in each script, the words and melismas on the two sides of the gap stay apart when the
-  deleted line held the end of a word in that script, and join across the gap otherwise.
-
-  Today: agrees; read from `LyricRun.repairChainsAfterDeletion`.
-
-  Also defensible: they always stay apart, so a deletion never makes a syllable continue into a
-  syllable that it was not written next to.
+  song has nothing to repeat to. The words always stay apart, so a deletion never makes a syllable
+  continue into a syllable that it was not written next to.
 
 `Song.replaceTerminal(TerminalType)`
 

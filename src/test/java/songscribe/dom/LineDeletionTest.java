@@ -33,6 +33,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
+import songscribe.message.mutation.ElementReplacement;
+import songscribe.message.mutation.LineDeletion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -69,7 +71,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * </ul>
  *
  * <p>A deletion that takes the note a tie ends on, by {@link Line#removeRange} or
- * {@link Song#removeLine}, unties the tie's anchor and reports nothing, so the anchor is never
+ * {@link Song#deleteLine}, unties the tie's anchor and reports nothing, so the anchor is never
  * tied to whatever its walk reaches once the note is gone. Each does so whatever the same edit put
  * in the note's place first.
  */
@@ -385,6 +387,48 @@ class LineDeletionTest extends UnitTest {
                 .containsExactlyElementsOf(testCase.expected()));
     }
 
+    @Test
+    void testDeletingTheLineAfterAClosingRepeatKeepsTheRepeatAndReplacesNothing() {
+        var song = compactSong(LINE_KEY, "3 :|", "3 3");
+        var repeat = song.getLine(0).getElements().getLast();
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> song.deleteLine(1));
+
+            assertThat(song.getLine(0).getElements().getLast()).isSameAs(repeat);
+            assertThat(recorder.batches().getFirst())
+                .noneMatch(ElementReplacement.class::isInstance)
+                .anyMatch(LineDeletion.class::isInstance);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    @Test
+    void testDeletingTheFirstLineLeavesTheNextLineInTheKeyItRanInAndUndoRestoresTheSong() {
+        var song = compactSong(LINE_KEY, "3 | K:" + Key.TWO_SHARPS.name() + " 3", "3 3");
+        var keyBefore = song.getLine(1).getRunningKey();
+        var before = SongReading.of(song);
+        var recorder = new BatchRecorder();
+
+        assertThat(keyBefore).as("the fixture reaches the case only if the line runs in another key")
+            .isEqualTo(Key.TWO_SHARPS);
+
+        try {
+            song.withModification(() -> song.deleteLine(0));
+
+            assertThat(song.lineCount()).isEqualTo(1);
+            assertThat(song.getLine(0).getKey()).isEqualTo(keyBefore);
+
+            recorder.edits().getFirst().undo();
+
+            assertThat(SongReading.of(song)).isEqualTo(before);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
     /**
      * Deletes the last line of {@code song}, runs {@code assertion} on the line that is then last, and
      * asserts that one undo restores the song.
@@ -535,21 +579,21 @@ class LineDeletionTest extends UnitTest {
                 song -> song.getLine(1).removeRange(StaffElementRun.ElementRange.single(0))),
             new DeletedEndCase("removing the line the end is in, which brings up a note at another pitch",
                 new String[] {TIED + " ~", "" + TIED, OTHER + " " + TIED}, firstNote,
-                song -> song.removeLine(1)),
+                song -> song.deleteLine(1)),
             new DeletedEndCase("removing the line the end is in, which brings up a note at the anchor's pitch",
                 new String[] {TIED + " ~", "" + TIED, TIED + " " + OTHER}, firstNote,
-                song -> song.removeLine(1)),
+                song -> song.deleteLine(1)),
             new DeletedEndCase("removing the line the end is in, after the same edit put a rest in the end's place",
                 new String[] {TIED + " ~", "" + TIED, TIED + " " + OTHER}, firstNote,
                 song -> {
                     song.getLine(1).setElement(0, crotchetRest());
-                    song.removeLine(1);
+                    song.deleteLine(1);
                 }),
             new DeletedEndCase("removing the line the end is in, after the same edit left it only a tie separator",
                 new String[] {TIED + " ~", "" + TIED, TIED + " " + OTHER}, firstNote,
                 song -> {
                     song.getLine(1).setElement(0, singleBarline());
-                    song.removeLine(1);
+                    song.deleteLine(1);
                 })
         );
     }
