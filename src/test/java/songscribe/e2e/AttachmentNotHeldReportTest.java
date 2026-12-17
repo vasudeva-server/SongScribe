@@ -20,7 +20,8 @@
 
 package songscribe.e2e;
 
-import org.assertj.core.groups.Tuple;
+import java.util.List;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,10 +34,8 @@ import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.dom.MarkDamage;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.report.ReportRow;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
 
 /**
@@ -69,8 +68,7 @@ class AttachmentNotHeldReportTest extends E2ETest {
         app.clickAt(score.elementScreenPoint(markedNote));
 
         assertThat(typeAt(markedNote)).as("the note becomes a barline").isEqualTo(ElementType.SINGLE_BARLINE);
-        assertThat(messages.changeRows()).extracting(ReportRow::heading, ReportRow::location, ReportRow::description)
-            .containsExactlyInAnyOrder(
+        assertThat(messages.drawnChangeRows()).containsExactlyInAnyOrder(
             firstLineRow(ChangeHeading.FERMATAS_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD),
             firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD));
 
@@ -89,14 +87,13 @@ class AttachmentNotHeldReportTest extends E2ETest {
         app.openFile(Fixtures.legacyFile(SongFixture.ATTACHMENTS_ON_BAR_AND_BREATH_MARK.fileName()));
 
         assertThat(messages.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
-        assertThat(messages.changeRows()).extracting(ReportRow::heading, ReportRow::location, ReportRow::description)
-            .containsExactlyInAnyOrder(
+        assertThat(messages.drawnChangeRows()).containsExactlyInAnyOrder(
             firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.WRONG_ELEMENT),
             firstLineRow(ChangeHeading.FERMATAS_REMOVED, MarkDamage.WRONG_ELEMENT));
     }
 
-    private static Tuple firstLineRow(ChangeHeading heading, ChangeReason reason) {
-        return tuple(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, ScoreDriver.FIRST_LINE + 1),
+    private static List<String> firstLineRow(ChangeHeading heading, ChangeReason reason) {
+        return List.of(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, ScoreDriver.FIRST_LINE + 1),
             reason.text());
     }
 

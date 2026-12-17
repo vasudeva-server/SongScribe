@@ -32,6 +32,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Fixtures;
+import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
@@ -82,6 +83,20 @@ class MessagesPanelMarksTest extends E2ETest {
 
         lyrics.assertEditorOn(note, "a double-click on the \"?\" opens the editor on its note");
         lyrics.closeEditor();
+    }
+
+    @Test
+    void testALintRowShowsTheHeadingThePlaceAndTheDescriptionOfItsFinding() {
+        score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
+        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
+        var row = panel.lintRowOf(MessagesPanelDriver::isMissingLyricMark);
+        var finding = panel.findingOfRow(row);
+        var expected = AppDriver.readOnEventThread(() -> List.of(
+            finding.heading().text(),
+            Strings.get(Strings.REPORT_LOCATION_ELEMENT, note.lineIndex() + 1, note.elementIndex() + 1),
+            finding.description()));
+
+        assertThat(panel.drawnTexts(row)).as("the row draws its finding, counted from 1").isEqualTo(expected);
     }
 
     @Test

@@ -20,8 +20,11 @@
 
 package songscribe.e2e;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +35,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JToolTip;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
+import javax.swing.text.JTextComponent;
 
 import org.assertj.swing.core.GenericTypeMatcher;
 import org.assertj.swing.fixture.JListFixture;
@@ -163,6 +167,48 @@ final class MessagesPanelDriver {
                 .mapToObj(i -> (ReportRow) model.getElementAt(i))
                 .toList();
         });
+    }
+
+    /**
+     * @return the texts the panel draws in the cell of the row at {@code index}, from top to
+     *         bottom: the heading, the place when the row has one, and the description
+     */
+    List<String> drawnTexts(int index) {
+        var list = reportList();
+
+        return AppDriver.readOnEventThread(() -> {
+            var texts = new ArrayList<String>();
+            collectVisibleTexts(cellOf(list, index), texts);
+
+            return texts;
+        });
+    }
+
+    /**
+     * @return the {@link #drawnTexts} of each change row, in list order
+     */
+    List<List<String>> drawnChangeRows() {
+        // The change rows come before every lint row.
+        return IntStream.range(0, changeRowCount()).mapToObj(this::drawnTexts).toList();
+    }
+
+    private static <T> Component cellOf(JList<T> list, int index) {
+        return list.getCellRenderer()
+            .getListCellRendererComponent(list, list.getModel().getElementAt(index), index, false, false);
+    }
+
+    private static void collectVisibleTexts(Component component, List<String> texts) {
+        if (!component.isVisible()) {
+            return;
+        }
+
+        if (component instanceof JTextComponent text) {
+            texts.add(text.getText());
+        } else if (component instanceof Container container) {
+            for (var child : container.getComponents()) {
+                collectVisibleTexts(child, texts);
+            }
+        }
     }
 
     int changeRowCount() {
