@@ -34,8 +34,8 @@ Tests:
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | Left: the user looks at the one surface that the `**→ Step 7b.**` item names. No other surface is on the list, because the pass moved no measurement, geometry or drawing call, and e2e tests cover the steps of grace mode. |
-| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 7b Visual gate | ✅ | n/a | — | The pass reached nothing a person can see. The application draws the volta fixture from before the regeneration and the one after it with the same pixels. |
+| 8 Adversarial review | 🔄 | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -81,7 +81,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 7b.** `src/test/resources/fixtures/volta-alignments.musicxml` was regenerated, because `b9ec2b48` made the writer store every font of a song. Only font entries changed. `VoltaAlignmentFixtureTest` requires a look at the fixture in the application after each regeneration, so the checklist names it.
 - **→ Pass 12d.** `SamePitchRuleTest.testAnEditThatBringsTwoNotesOntoOnePitchKeepsTheSamePitchRuleAndUndoRestoresTheLine` pins the undo promise that `ModificationSessionTest` pins for every rule. Triage its undo half as a duplicate.
 
 ## Domain promises decided
