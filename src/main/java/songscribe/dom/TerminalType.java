@@ -40,6 +40,10 @@ public enum TerminalType {
         return elementType.newInstance();
     }
 
+    /**
+     * Keeps what {@code displaced} carries that a barline of this type can hold, such as an
+     * annotation.
+     */
     StaffElement elementReplacing(StaffElement displaced) {
         return StaffElement.convertedFrom(elementType, displaced);
     }

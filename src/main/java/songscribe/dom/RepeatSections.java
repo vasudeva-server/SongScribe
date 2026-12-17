@@ -80,11 +80,7 @@ public final class RepeatSections {
     }
 
     /**
-     * Builds the repeat sections of {@code song} as it is now.
-     *
-     * @param song the song to read; read only, never changed
-     * @return a new model of the song's repeat sections, which later edits to {@code song} do
-     *     not change
+     * @param song read only, never changed
      */
     public static RepeatSections of(Song song) {
         var walk = new Walk();

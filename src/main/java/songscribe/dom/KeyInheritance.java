@@ -61,8 +61,7 @@ public final class KeyInheritance {
     }
 
     /**
-     * Distinct from {@link Line#getRunningKey()}: {@link Line#setKey}'s no-op normalization needs
-     * the inherited value, not the line's own.
+     * Unlike {@link Line#getRunningKey()}, ignores the line's own key.
      *
      * @return null when nothing precedes it — line 0 or a line not in this song — and for any line
      *         while a load whose line 0 holds no key of its own is still in progress
@@ -110,9 +109,7 @@ public final class KeyInheritance {
     }
 
     /**
-     * The one enumeration of the mutations that can move a key, read by
-     * {@link #maintainInvariant} and {@link #keyMoveReach}; a second would drift out of step
-     * and show as a line rendering the key it was in before the edit.
+     * The one enumeration of the mutations that can move a key.
      *
      * @return {@code null} when {@code mutation} moves no key, including one naming a line no
      *     longer in this song or leaving no line to re-derive from
@@ -212,8 +209,9 @@ public final class KeyInheritance {
     }
 
     /**
-     * A file reader adds its lines one at a time, so a key guessed for the first line during a load
-     * would stand: {@link #rebuildAfterParsing()} leaves a line that has a key alone.
+     * Gives no key during a load, because a file reader adds its lines one at a time and a key
+     * guessed for the first line would stand: {@link #rebuildAfterParsing()} leaves a line that
+     * has a key alone.
      */
     private void settleFirstLine() {
         var lines = song.getLines();
@@ -300,15 +298,10 @@ public final class KeyInheritance {
     }
 
     /**
-     * Returns the inheritance chain after {@code origin}, supposing {@code origin} leaves off in
-     * {@code originEndKey}: every line after it that runs in the key it inherits, each with that
-     * key, and the first line after them that establishes a key of its own.
-     *
-     * <p>This is the stopping rule the whole feature runs on — <em>forward to the first line with
-     * its own key</em> — stated once: that line's running key cannot move, so nothing past it can
-     * either. The line that stops the chain is still reported, because what it inherits is kept
-     * current too: giving that line a key is compared against it, and clearing that line's key
-     * makes it the key the line runs in.
+     * The chain ends at the first line after {@code origin} that establishes a key of its own,
+     * because that line's running key cannot move, so nothing past it can either. That line is
+     * still reported, as the stop, because what it inherits is kept current too: giving it a key
+     * is compared against it, and clearing its key makes it the key the line runs in.
      *
      * <p>Pure: it reads each line's own key and elements and never the inherited keys this song
      * keeps. A caller projecting an edit that has not happened yet therefore gets the chain the
@@ -317,7 +310,7 @@ public final class KeyInheritance {
      * exist.
      *
      * @param origin       the line the chain starts after; one of this song's lines
-     * @param originEndKey the key to suppose {@code origin} leaves off in
+     * @param originEndKey the key {@code origin} is supposed to leave off in
      * @return the chain; with no inheriting lines and no stop when {@code origin} is the last line
      * @invariant the inheriting lines, then the stop, are consecutive, the first being the line
      *     after {@code origin}
@@ -348,10 +341,10 @@ public final class KeyInheritance {
     /**
      * Must be called during a load.
      *
-     * <p>Line 0 has nothing to inherit from, so a document whose first line establishes no key of
-     * its own falls back to {@link Key#DEFAULT}. Every reader is expected to have put the key its
-     * file carried on line 0 before calling this — the fallback is for a file that named no key
-     * anywhere, not the route by which a stated one arrives.
+     * <p>A document whose first line establishes no key of its own falls back to
+     * {@link Key#DEFAULT}, because line 0 has nothing to inherit from. A reader must have put the
+     * key its file carried on line 0 before calling this: the fallback is for a file that named
+     * no key anywhere.
      */
     void rebuildAfterParsing() {
         inheritedKeys.clear();

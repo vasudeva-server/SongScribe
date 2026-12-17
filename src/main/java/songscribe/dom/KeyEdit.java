@@ -29,6 +29,9 @@ import songscribe.message.mutation.ElementField;
  * A key written at a {@link KeyChangeSite}, before it happens: the elements it inserts, the key
  * changes it deletes, and every line it reaches as it will leave that line.
  *
+ * <p>An existing key change that is given the key in front of it is deleted, because it would draw
+ * nothing.
+ *
  * <p>The song must not change between {@link #of} and {@link #apply}.
  */
 public final class KeyEdit {
@@ -209,9 +212,6 @@ public final class KeyEdit {
         }
     }
 
-    /**
-     * A key change that is given the key in front of it would draw nothing, so it goes.
-     */
     private record Removal(Line line, EffectiveRange restating) implements Write {
 
         @Override

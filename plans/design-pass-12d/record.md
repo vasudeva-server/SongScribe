@@ -40,7 +40,7 @@ Tests:
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -105,3 +105,23 @@ register at step 9, before this file is deleted.
 Every domain promise step 4 wrote without confirmation, grouped by class, in the
 four-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
+
+**`KeyEdit`**
+
+```
+`KeyEdit` (class Javadoc)
+
+  Proposing: a key edit that gives an existing key change the key in front of it
+  deletes that key change, because it would draw nothing.
+
+  Today: the same. `KeyEdit.of` builds a `Removal` when the key equals
+  `line.keyBefore(index)`, and the sweep of its stranding deletes the key change.
+  The Javadoc states what the code already does, and the code could violate it.
+
+  Also defensible: keep the key change, and show it as a redundant cautionary
+  key. I favor the deletion because a key that restates the key before it is a
+  stranded key change by the rule of the song.
+
+  Where it came from: the body of `KeyEdit.writeOver`, and the private Javadoc of
+  `Removal` that this sentence replaces.
+```

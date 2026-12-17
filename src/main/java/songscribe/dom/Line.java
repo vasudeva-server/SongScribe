@@ -664,8 +664,8 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Removes the {@link #leadingBars} of this line and adopts their key. The report has one entry
-     * for them, before the entries of the spans that their removal takes.
+     * The report has one entry for the {@link #leadingBars}, before the entries of the spans that
+     * their removal takes.
      *
      * @return how many barlines it removed
      */
@@ -687,9 +687,8 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Gives this line the key that {@code dropped} moves, and reports the drop. Called before the
-     * rest of the run lands, so the stranded key changes are measured against the key this line now
-     * starts in.
+     * Must be called before the rest of the run lands, so the stranded key changes are measured
+     * against the key this line then starts in.
      *
      * @param dropped the barlines dropped from the start of a run that is to land at the start of
      *     the song; they are on no line

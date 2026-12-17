@@ -142,9 +142,6 @@ public final class ProjectedLine implements StaffElementRun {
     }
 
     /**
-     * As {@link StaffElementRun#keyBefore(int, Key)}, with the line starting in
-     * {@link #startKey()}.
-     *
      * @param index an insertion index, {@code 0..elementCount()}
      */
     public Key keyBefore(int index) {

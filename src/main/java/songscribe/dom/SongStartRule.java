@@ -44,15 +44,11 @@ import songscribe.message.mutation.TieRemoval;
  * <p>The song's terminal is exempt. A song with no other element holds only its terminal, and
  * that song is valid.
  *
- * <p>A removed barline's key change moves onto the line: a barline removed from the song start
- * takes the mid-line key change behind it with it, and that key becomes the own key of the line,
- * so every element after the pair sounds in the key it did before.
- *
  * <p>The rule holds when a load settles and when an edit's modification bracket closes; it does
  * not hold between the mutations of an edit, where a deletion can leave a barline first.
  *
- * <p>The rule judges the song across lines, because a deletion that empties the first line, or removes
- * it, passes the start of the song to the next line.
+ * <p>The rule judges the song across lines, because a deletion that empties the first line, or
+ * removes it, passes the start of the song to the next line.
  */
 final class SongStartRule implements ModificationRule {
 

@@ -25,20 +25,17 @@ import songscribe.error.RuntimeError;
 
 /**
  * Owns the song's terminal invariant: the last element of the last line is always a valid
- * terminal (one of {@link TerminalType}), and that element is the one the user may not touch.
+ * terminal (one of {@link TerminalType}).
  *
  * <p>The terminal policy: a {@code FINAL_DOUBLE_BARLINE} exists only in the terminal position,
- * and the auto-maintained terminal may not be removed, only replaced by another valid terminal
- * type (the exemption {@link #replaceTerminal} relies on). The policy is not enforced while this
- * class is maintaining the invariant, nor in a load, a suspension or a replay, because those pass
- * through states that violate the invariant on the way to one that holds.
+ * and the terminal may not be removed, only replaced by another terminal type. The policy is not
+ * enforced while this class is maintaining the invariant, nor in a load, a suspension or a replay,
+ * because those pass through states that violate the invariant on the way to one that holds.
  */
 final class TerminalMaintainer {
 
     private final Song song;
 
-    // While on, the terminal policy does not reject the changes this class makes to transfer or
-    // install the terminal.
     private final NestingCounter maintenance = new NestingCounter();
 
     TerminalMaintainer(Song song) {
@@ -47,6 +44,8 @@ final class TerminalMaintainer {
 
     /**
      * Must be called inside an open modification bracket, or during a load.
+     *
+     * @param previousLastLine null when no earlier last line holds a terminal to move
      */
     void maintainOnLastLineChange(@Nullable Line previousLastLine, Line newLastLine) {
         maintenance.during(() -> moveTerminal(previousLastLine, newLastLine));
@@ -74,11 +73,9 @@ final class TerminalMaintainer {
 
         var lastType = newLastLine.getElement(lastIdx).getType();
 
-        // FINAL_DOUBLE_BARLINE is guard-locked to end-of-last-line, so when it is
-        // already in place and is the type we want to install, no semantic change is
-        // required. A REPEAT_RIGHT already sitting here, by contrast, is an interior
-        // right-repeat being promoted to the terminal — fall through so the
-        // replacement below emits an ElementReplacement for undo.
+        // A FINAL_DOUBLE_BARLINE here is already the terminal. A REPEAT_RIGHT here is an interior
+        // right repeat being promoted, so it falls through to the replacement, which records an
+        // ElementReplacement for undo.
         if (lastType == ElementType.FINAL_DOUBLE_BARLINE
             && typeToInstall == TerminalType.FINAL_DOUBLE_BARLINE) {
             return;
@@ -181,8 +178,6 @@ final class TerminalMaintainer {
         var lastLine = song.getLines().getLast();
         var lastIdx = lastLine.elementCount() - 1;
 
-        // Copied from the outgoing terminal rather than built bare, so an annotation on it
-        // survives the retype — retyping an ordinary barline already preserves attachments.
         var replacement = incomingType.elementReplacing(lastLine.getElement(lastIdx));
 
         song.withModification(() -> lastLine.setElement(lastIdx, replacement));
