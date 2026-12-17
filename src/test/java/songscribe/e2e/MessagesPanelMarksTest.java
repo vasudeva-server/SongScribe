@@ -153,7 +153,7 @@ class MessagesPanelMarksTest extends E2ETest {
         score.loadFixture(SongFixture.NOTE_OPEN_REPEAT_REST);
 
         score.enterEditMode();
-        score.selectDuration(ScoreDriver.actionFor(Actions.REPEAT_ACTIONS, ElementType.REPEAT_LEFT_RIGHT));
+        score.selectRepeat(ElementType.REPEAT_LEFT_RIGHT);
         var repeat = SongFixture.NOTE_OPEN_REPEAT_REST.at(Place.REPEAT);
         app.robot().moveMouse(score.elementScreenPoint(repeat));
         app.pause();

@@ -100,8 +100,8 @@ public final class ProjectedLine implements StaffElementRun {
     }
 
     /**
-     * Without the key changes that restate the key in effect, and the barline each stands behind:
-     * an edit that leaves one removes it.
+     * Without the {@link #restatingKeyChangeRange} of each key change that restates the key in
+     * effect: an edit that leaves one removes it.
      */
     public ProjectedLine withoutRestatedKeyChanges() {
         return withoutRanges(redundantKeyChangeRanges(startKey).stream().map(EffectiveRange::range).toList());

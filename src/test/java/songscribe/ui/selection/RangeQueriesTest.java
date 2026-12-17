@@ -39,7 +39,7 @@ import songscribe.dom.Trill;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -130,7 +130,7 @@ class RangeQueriesTest extends UnitTest {
             var song = compactSong(Key.NO_ACCIDENTALS, notation);
             var line = song.getLine(FIRST_LINE);
 
-            addWithoutTracking(song, () -> beamOver(line, FIRST_TWO));
+            addInEdit(song, () -> beamOver(line, FIRST_TWO));
 
             return song;
         };

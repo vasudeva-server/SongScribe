@@ -30,9 +30,10 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.loadSongOfLines;
+import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * {@link AttachmentLoadPass#run}, as {@link SongLoad#run} runs it: an attachment that its element
@@ -70,12 +71,10 @@ class AttachmentLoadPassTest extends UnitTest {
             removalHeading(attachment), MarkDamage.WRONG_ELEMENT, new LineRange(LINE, LINE)));
     }
 
-    /** A barline holds an annotation and no other attachment; a breath mark holds none. */
+    /** A bar holds an annotation and no other attachment; a breath mark holds none. */
     static Stream<HolderCase> notHeldCases() {
         return Stream.concat(
-            attachments()
-                .filter(attachment -> !(attachment instanceof AnnotationAttachment))
-                .map(attachment -> new HolderCase(singleBarline(), attachment)),
+            barCases().filter(testCase -> !(testCase.attachment() instanceof AnnotationAttachment)),
             attachments().map(attachment -> new HolderCase(breathMark(), attachment)));
     }
 
@@ -90,9 +89,14 @@ class AttachmentLoadPassTest extends UnitTest {
     }
 
     static Stream<HolderCase> heldCases() {
-        return attachments()
-            .filter(AnnotationAttachment.class::isInstance)
-            .map(attachment -> new HolderCase(singleBarline(), attachment));
+        return barCases().filter(testCase -> testCase.attachment() instanceof AnnotationAttachment);
+    }
+
+    /** Every attachment on every bar that can stand between two notes, which a final double barline cannot. */
+    private static Stream<HolderCase> barCases() {
+        return barTypes()
+            .filter(type -> type != ElementType.FINAL_DOUBLE_BARLINE)
+            .flatMap(type -> attachments().map(attachment -> new HolderCase(bar(type), attachment)));
     }
 
     private static Stream<Attachment> attachments() {

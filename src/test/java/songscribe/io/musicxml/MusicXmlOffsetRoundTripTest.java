@@ -47,8 +47,8 @@ import songscribe.dom.Tuplet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
@@ -236,12 +236,12 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
     ) throws Exception {
         var song = fixtureSong();
 
-        // An ending is judged against the song's repeat sections, so the span is placed once the
-        // line is in the song.
-        var placed = place.apply(song.getLine(0));
+        addInEdit(song, () -> {
+            var span = place.apply(song.getLine(0));
+            axis.setOffset.accept(span, offsetSs);
 
-        axis.setOffset.accept(placed, offsetSs);
-        arrange(song, () -> placed.addTo());
+            return span;
+        });
 
         var read = roundTrip(song).getLine(0).spanRegistry().findSpans(kind);
 

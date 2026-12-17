@@ -92,7 +92,7 @@ The correct structure:
 - `Song.insertEmptyLine` is the edit. It inserts the line and, when the line is last, moves the terminal to it. `Song.removeLine` is the edit that unties, keeps one line and keeps the terminal.
 - Two package-private primitives, `insertLine(int, Line)` and `takeOutLine(int)`, record the one change and repair nothing. `MutationReplayer` and item 6 use them.
 - `TerminalMaintainer.maintainOnLastLineChange(@Nullable Line, Line)` becomes two operations:
-  - `moveTerminal(Line from, Line to)`, for `insertEmptyLine`. `to` is empty, because an edit inserts only an empty line.
+  - `moveTerminal(Line from, Line to)`, for `insertEmptyLine`. `to` is empty, because an edit inserts only an empty line. The terminal keeps its annotation and the hand-placed offsets: the new one is built from the outgoing one, as the method does now.
   - `ensureTerminalAtEndOf(Line)`, for `removeLine` and for a load. It does nothing when the line ends in a terminal already.
 
 This retires three mode checks, the null that means "no terminal moves", and the suppressed inspection (`dom/TerminalMaintainer.java:68`).

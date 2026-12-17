@@ -39,6 +39,7 @@ import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -50,7 +51,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * range it accepts, widening the requested range over every same-kind hairpin in reach until it
  * stops growing; and the reason and cause it gives for each range it refuses, judged over that
  * widened range. And the sweep of an edit that brings a repeat or a non-single bar inside a
- * hairpin: the hairpin is removed and reported, and undo puts it back.
+ * hairpin: the hairpin is removed and reported.
  */
 class HairpinTest extends UnitTest {
 
@@ -223,8 +224,8 @@ class HairpinTest extends UnitTest {
     }
 
     static Stream<RefusedCase> refusedCases() {
-        var byNonSingleBar = Stream.of(ElementType.values())
-            .filter(type -> type.isBar() && type != ElementType.SINGLE_BARLINE)
+        var byNonSingleBar = barTypes()
+            .filter(type -> type != ElementType.SINGLE_BARLINE)
             .map(type -> refusedWholeLine("a " + type + " inside it is refused",
                 NON_SINGLE_BAR, quaver(), bar(type), quaver()));
 
@@ -292,9 +293,8 @@ class HairpinTest extends UnitTest {
      * A final double barline is not one: it may only end the song, so nothing follows it.
      */
     static Stream<Arguments> structuralBarEdits() {
-        return Stream.of(ElementType.values())
-            .filter(type -> type.isBar()
-                && type != ElementType.SINGLE_BARLINE
+        return barTypes()
+            .filter(type -> type != ElementType.SINGLE_BARLINE
                 && type != ElementType.FINAL_DOUBLE_BARLINE)
             .flatMap(type -> Stream.of(BarEdit.values()).map(edit -> Arguments.of(type, edit)));
     }

@@ -938,8 +938,8 @@ public class LineComponent extends ScoreComponent
         return EditModeManager.getGraceModeManager().isInProgress();
     }
 
-    /** Only valid when {@link #isGraceModeInProgress()} is true. */
-    double getGraceModeLockedXSs() {
+    /** Null under the conditions of {@link GraceModeManager#getLockedInsertionXSs()}. */
+    @Nullable Double getGraceModeLockedXSs() {
         return getGraceModeManager().getLockedInsertionXSs();
     }
 

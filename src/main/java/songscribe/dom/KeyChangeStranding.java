@@ -28,8 +28,8 @@ import songscribe.dom.StaffElementRun.EffectiveRange;
  * The mid-line key changes an edit that moves a key strands, and the sweep that removes them.
  *
  * <p>A key change that restates the key already in effect draws nothing and is not
- * representable, so the edit that strands one removes it, together with the element it is
- * paired with, in the same undo step as the edit itself. Each
+ * representable, so the edit that strands one removes it in the same undo step as the edit itself.
+ * {@link StaffElementRun#restatingKeyChangeRange} states when the bar in front of it goes too. Each
  * factory is the pure, pre-mutation query that says what an edit will strand; {@link #sweep} and
  * its two deferred forms are the removal, called inside the edit's modification bracket.
  *

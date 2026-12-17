@@ -434,15 +434,15 @@ public final class PreviewElementManager {
 
         var graceModeManager = EditModeManager.getGraceModeManager();
         var inGraceMode = graceModeManager.isInProgress();
-        double mouseXSs;
+
+        // Not a conditional expression: it would unbox the locked x, which can be null.
+        Double mouseXSs;
 
         if (inGraceMode) {
             mouseXSs = graceModeManager.getLockedInsertionXSs();
         } else {
             mouseXSs = viewScale.toSs(new ViewPx(e.getX())).value();
         }
-
-        currentMouseXSs = mouseXSs;
 
         // Distance of the mouse from the middle staff line, the form the pitch grid is
         // addressed in.
@@ -462,12 +462,14 @@ public final class PreviewElementManager {
         var layoutResult = lc.getLayoutResult();
         var line = lc.getLine();
 
-        if (layoutResult == null) {
+        if (layoutResult == null || mouseXSs == null) {
             // Layout is being recalculated (e.g., mid-drag). A stale hover is no hover: drop it
             // so that the next repaint does not show a highlight on the wrong element.
             hover = null;
             return;
         }
+
+        currentMouseXSs = mouseXSs;
 
         // A host note belongs in the slot immediately after its grace note, so in grace mode the
         // index comes from the pairing rather than from the locked x. The two disagree when a
@@ -589,8 +591,9 @@ public final class PreviewElementManager {
     /**
      * @return {@code null} when the insertion may not go ahead
      */
-    public static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(LineComponent lc) {
-        var accepted = PreviewElementInserter.acceptForGraceMode(lc);
+    public static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(
+        LineComponent lc, NoteElement previewNote) {
+        var accepted = PreviewElementInserter.acceptForGraceMode(lc, previewNote);
 
         if (accepted != null) {
             EntryGesture.take();

@@ -19,14 +19,12 @@
  */
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -114,14 +112,11 @@ class MetronomeMarksTest extends UnitTest {
             ChangeReason.General.TEMPO_CHANGE_REDUNDANT);
     }
 
-    /** The state of a song that an undo must restore. */
-    private record Shape(List<List<ElementType>> types, List<@Nullable Object> marks, Tempo tempo) {}
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("redundantEditCases")
     void testAnEditThatMakesAMarkRedundantRemovesAndReportsItAndOneUndoRestoresTheSong(RedundantEditCase testCase) {
         var song = testCase.song().get();
-        var before = shapeOf(song);
+        var before = SongReading.of(song);
         var recorder = new BatchRecorder();
 
         try {
@@ -141,7 +136,7 @@ class MetronomeMarksTest extends UnitTest {
 
             recorder.edits().getFirst().undo();
 
-            assertThat(shapeOf(song)).isEqualTo(before);
+            assertThat(SongReading.of(song)).isEqualTo(before);
         } finally {
             recorder.dispose();
         }
@@ -305,24 +300,5 @@ class MetronomeMarksTest extends UnitTest {
 
         line.modifyElement(
             location.elementIndex(), ElementField.METRONOME, () -> element.removeAttachment(AttachmentKind.METRONOME));
-    }
-
-    private static Shape shapeOf(Song song) {
-        var types = new ArrayList<List<ElementType>>();
-        var marks = new ArrayList<@Nullable Object>();
-
-        for (var line : song.getLines()) {
-            types.add(line.getElements().stream().map(StaffElement::getType).toList());
-
-            for (var element : line.getElements()) {
-                marks.add(switch (element.findAttachment(AttachmentKind.METRONOME)) {
-                    case null -> null;
-                    case TempoChangeAttachment tempoChange -> tempoChange.getTempo();
-                    case BeatChangeAttachment beatChangeAttachment -> beatChangeAttachment.getBeatChange();
-                });
-            }
-        }
-
-        return new Shape(types, marks, song.getTempo());
     }
 }

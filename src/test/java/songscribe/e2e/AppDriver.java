@@ -95,6 +95,8 @@ final class AppDriver {
 
     private static final int APPLICATION_SWITCH_TIMEOUT_MS = 10_000;
 
+    private static final int POPUP_TIMEOUT_MS = 5_000;
+
     /**
      * The test JVM is a plain process with no bundle, so a script finds it by this id:
      * {@code tell application} knows only an application that has a bundle.
@@ -369,9 +371,41 @@ final class AppDriver {
 
     /** @param action one of {@link songscribe.ui.action.Actions#BARLINE_ACTIONS} */
     void clickBarlineButton(UIAction action) {
+        // While another application is in front, the glass pane can take the click, and a popup that
+        // does open closes when the active window changes.
+        if (!isInFront()) {
+            bringToFront();
+            awaitReturn();
+        }
+
         robot.click(robot.finder().findByType(BarlinePopupButton.class));
-        pause();
+        awaitButtonInPopup(action);
         robot.click(requireButtonOf(action));
+        pause();
+    }
+
+    private static boolean isInFront() {
+        return readOnEventThread(() -> MainFrame.getInstance().isActive()) && !isActivationClickSuppressed();
+    }
+
+    /** The robot can return from a click before the popup that the click opens is on the screen. */
+    private void awaitButtonInPopup(UIAction action) {
+        var name = action.getActionCommand();
+
+        Pause.pause(new Condition("the popup shows the button of " + descriptionOf(action)) {
+            @Override
+            public boolean test() {
+                return showingComponentsOf(AbstractButton.class).stream()
+                    .anyMatch(button -> name.equals(button.getName()));
+            }
+
+            @Override
+            protected String descriptionAddendum() {
+                return isInFront()
+                    ? " (the main window is in front and takes clicks)"
+                    : " (the main window is not in front, or its glass pane takes the clicks)";
+            }
+        }, Timeout.timeout(POPUP_TIMEOUT_MS));
         pause();
     }
 

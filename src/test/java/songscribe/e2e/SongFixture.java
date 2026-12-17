@@ -154,6 +154,11 @@ enum SongFixture {
         Place.FIRST_NOTE, onFirstLine(0),
         Place.NOTE_WITHOUT_LYRIC, onFirstLine(1))),
 
+    /** A note, a right repeat, a note, a left repeat with no right repeat, and a note. */
+    NOTE_BETWEEN_REPEATS("note-between-repeats", Map.of(
+        Place.REPEAT, onFirstLine(1),
+        Place.FIRST_NOTE_AFTER_REPEAT, onFirstLine(2))),
+
     /** A note, a left repeat with no right repeat, and a rest. */
     NOTE_OPEN_REPEAT_REST("note-open-repeat-rest", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),

@@ -931,9 +931,6 @@ public final class ScoreViewController {
             case HitTarget.Tuplet(var tuplet) ->
                 line.getSong().edit(OpNames.removeTupletLabel(), () -> tuplet.removeFrom());
 
-            // The explicit label is not optional: the generic SpanRemoval's unlabeled fallback
-            // op-name is the literal text "Ending", so an unlabeled trill removal would make
-            // the undo menu read "Undo Ending".
             case HitTarget.Trill(var trill) ->
                 line.getSong().edit(OpNames.removeTrillLabel(), () -> trill.removeFrom());
 

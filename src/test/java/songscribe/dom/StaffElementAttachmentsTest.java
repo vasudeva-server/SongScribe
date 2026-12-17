@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -34,12 +35,36 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 /**
  * Removing by kind leaves the element's other kinds alone, and restoring an element from a
  * snapshot that holds none of a kind removes that kind, which is how an undo takes away an
- * attachment that an edit added.
+ * attachment that an edit added. A type holds the kinds that a file can keep on it, and a
+ * conversion to the type keeps those.
  *
  * <p>Every concrete attachment class is a row, so a new class fails
  * {@link #testCasesCoverEveryAttachmentClass} rather than going untested.
  */
 class StaffElementAttachmentsTest extends UnitTest {
+
+    @ParameterizedTest
+    @EnumSource(ElementType.class)
+    void testANoteOrRestHoldsEveryKindABarHoldsAnAnnotationOnlyAndAnyOtherTypeHoldsNone(ElementType type) {
+        List<AttachmentKind<?>> expectedKinds;
+
+        if (type.isNote() || type.isRest()) {
+            expectedKinds = kinds().toList();
+        } else if (type.isBar()) {
+            expectedKinds = List.of(AttachmentKind.ANNOTATION);
+        } else {
+            expectedKinds = List.of();
+        }
+
+        assertThat(kinds().filter(type::canHold)).containsExactlyInAnyOrderElementsOf(expectedKinds);
+    }
+
+    /** Every kind, because the cases cover every attachment class. */
+    private static Stream<AttachmentKind<?>> kinds() {
+        return AttachmentCase.cases()
+            .<AttachmentKind<?>>map(each -> each.builder().get().kind())
+            .distinct();
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("songscribe.dom.AttachmentCase#cases")
@@ -62,11 +87,7 @@ class StaffElementAttachmentsTest extends UnitTest {
         var element = lineOf(crotchet()).getElement(0);
         AttachmentCase.cases().forEach(each -> element.putAttachment(each.builder().get()));
         var kind = testCase.builder().get().kind();
-        var otherKinds = AttachmentCase.cases()
-            .<AttachmentKind<?>>map(each -> each.builder().get().kind())
-            .filter(each -> each != kind)
-            .distinct()
-            .toList();
+        var otherKinds = kinds().filter(each -> each != kind).toList();
 
         element.removeAttachment(kind);
         element.removeAttachment(kind);

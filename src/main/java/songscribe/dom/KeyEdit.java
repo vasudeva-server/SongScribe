@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import songscribe.dom.StaffElementRun.EffectiveRange;
-import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.ElementField;
 
 /**
@@ -74,7 +73,7 @@ public final class KeyEdit {
         var strandedOnLine = new ArrayList<EffectiveRange>();
 
         if (deletesBoundKeyChange(site, key)) {
-            strandedOnLine.add(line.effectiveRange(ElementRange.single(index)));
+            strandedOnLine.add(line.restatingKeyChangeRange(index));
         }
 
         // Scanning from past this key change: what stands before it is untouched by this edit.
@@ -168,7 +167,7 @@ public final class KeyEdit {
             case LINE_KEY -> ChainEdit.lineRekeyed(lineIndex);
             case EXISTING_KEY_CHANGE -> {
                 var firstChangedIndex = deletesBoundKeyChange
-                    ? line.effectiveRange(ElementRange.single(index)).range().begin()
+                    ? line.restatingKeyChangeRange(index).range().begin()
                     : index;
                 yield ChainEdit.rekeyingFrom(new Cursor(lineIndex, firstChangedIndex));
             }

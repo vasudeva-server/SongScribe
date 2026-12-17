@@ -91,15 +91,25 @@ public final class SpanFactory {
     }
 
     /**
-     * Builds a span with {@code build} and adds it to its line with the song's mutation tracking
-     * suspended, as a fixture does before a test edits the line.
+     * The line must already be in {@code song}, because an ending is judged against the song's
+     * repeat sections.
      *
-     * @param song  the song the span's line belongs to
      * @param build builds the span, not yet added
-     * @param <S>   the kind of span built
-     * @return the span, now added
      */
-    public static <S extends Span<?>> S addWithoutTracking(Song song, Supplier<S> build) {
+    public static <S extends Span<?>> S addInEdit(Song song, Supplier<S> build) {
+        var span = build.get();
+        song.withModification(span::addTo);
+
+        return span;
+    }
+
+    /**
+     * The song does not judge the span, so it can keep one that an edit would remove. A test that
+     * does not start from such a state uses {@link #addInEdit}.
+     *
+     * @param build builds the span, not yet added
+     */
+    static <S extends Span<?>> S addWithoutTracking(Song song, Supplier<S> build) {
         var span = build.get();
         song.withoutMutationTracking(span::addTo);
 

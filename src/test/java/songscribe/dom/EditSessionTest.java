@@ -32,14 +32,15 @@ import static songscribe.dom.LineEdits.move;
 import static songscribe.dom.SongFactory.compactSong;
 
 /**
- * The gate {@link ModificationSession} puts on every modification rule: what a rule changes joins
+ * The gate {@link EditSession} puts on every modification rule: what a rule changes joins
  * the edit's batch, so one undo restores both and one redo repeats both; no rule runs while an edit
- * is undone or redone; and none judges an edit that throws, whose batch is still delivered.
+ * is undone or redone; and none judges an edit that throws, whose batch is still delivered. Outside
+ * an edit, {@link Line#modifyElement} throws before it changes the element.
  *
  * <p>The tie rule is the probe: moving one note of a tied pair to another pitch is an edit it
  * removes the tie for.
  */
-class ModificationSessionTest extends UnitTest {
+class EditSessionTest extends UnitTest {
 
     /** The staff position every tied note starts at. */
     private static final int TIED = 3;
@@ -53,6 +54,17 @@ class ModificationSessionTest extends UnitTest {
 
     /** A line with a tie from its first note to its second, and a note after them. */
     private static final String TIED_PAIR = TIED + " ~ " + TIED + " " + OTHER;
+
+    @Test
+    void testAChangeToAnElementOutsideAnEditThrowsAndLeavesTheElementAsItWas() {
+        var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
+        var line = song.getLine(FIRST_LINE);
+        var end = (NoteElement) line.getElement(END);
+
+        assertThatThrownBy(() -> move(line, END, OTHER)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(end.getStaffPosition().value()).isEqualTo(TIED);
+    }
 
     @Test
     void testOneUndoRestoresTheEditAndWhatARuleRemovedForItAndOneRedoRepeatsBoth() {

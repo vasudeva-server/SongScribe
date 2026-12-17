@@ -1,0 +1,179 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.dom;
+
+import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.UnitTest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.pairedGrace;
+import static songscribe.dom.ReportedChanges.linesReportedUnder;
+import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
+import static songscribe.dom.SongFactory.loadSong;
+import static songscribe.dom.StaffElementFactory.breathMark;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.singleBarline;
+
+/**
+ * A load removes every glissando that does not lead to a pitched note directly after its first
+ * note, and reports each changed line in line order, as {@link GlissandoLoadPass#run} promises.
+ */
+class GlissandoLoadPassTest extends UnitTest {
+
+    private static final int FIRST_LINE = 0;
+
+    private static final int SECOND_LINE = 1;
+
+    private static final int THIRD_LINE = 2;
+
+    /** Where the note that has the glissando stands, behind one other note. */
+    private static final int OWNER_INDEX = 1;
+
+    /** A kind of note that can have a glissando, and the reason the report gives when it loses it. */
+    private enum Owner {
+        GRACE_NOTE(ChangeReason.General.GRACE_GLISSANDO_HOST) {
+            @Override
+            NoteElement withGlissando() {
+                return pairedGrace(null);
+            }
+        },
+        ORDINARY_NOTE(MarkDamage.UNBOUND) {
+            @Override
+            NoteElement withGlissando() {
+                return crotchetWithGlissando();
+            }
+        };
+
+        private final ChangeReason reason;
+
+        Owner(ChangeReason reason) {
+            this.reason = reason;
+        }
+
+        abstract NoteElement withGlissando();
+    }
+
+    /**
+     * What stands behind the note with the glissando, on its line.
+     *
+     * @param keeps whether the first of {@code elements} is a pitched note
+     */
+    private record Followers(String description, Supplier<List<StaffElement>> elements, boolean keeps) {}
+
+    private record GlissandoCase(Owner owner, Followers followers) {
+
+        @Override
+        public String toString() {
+            return owner + ", " + followers.description();
+        }
+    }
+
+    static Stream<GlissandoCase> glissandoCases() {
+        var followers = List.of(
+            new Followers("nothing after it", List::of, false),
+            new Followers("a pitched note after it", () -> List.of(crotchet()), true),
+            new Followers("a rest after it", () -> List.of(crotchetRest(), crotchet()), false),
+            new Followers("a barline after it", () -> List.of(singleBarline(), crotchet()), false),
+            new Followers("a breath mark after it", () -> List.of(breathMark(), crotchet()), false),
+            new Followers("a grace note after it", () -> List.of(graceQuaver(), crotchet()), false));
+
+        return Stream.of(Owner.values())
+            .flatMap(owner -> followers.stream().map(after -> new GlissandoCase(owner, after)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("glissandoCases")
+    void testOnlyAGlissandoThatLeadsToAPitchedNoteStaysAndARemovalIsReported(GlissandoCase testCase)
+        throws RefusedSongException {
+        var keeps = testCase.followers().keeps();
+        var loaded = loadSong(line -> {
+            line.append(crotchet());
+            line.append(testCase.owner().withGlissando());
+            testCase.followers().elements().get().forEach(line::append);
+        });
+        var owner = (NoteElement) loaded.song().getLine(FIRST_LINE).getElement(OWNER_INDEX);
+        var report = loaded.report();
+
+        assertThat(owner.hasGlissando()).isEqualTo(keeps);
+        assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+            .isEqualTo(keeps ? List.of() : List.of(testCase.owner().reason));
+        assertThat(linesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+            .isEqualTo(keeps ? List.of() : List.of(on(FIRST_LINE)));
+    }
+
+    @Test
+    void testAGraceNoteWithNoGlissandoThatEndsItsLineIsUnreported() throws RefusedSongException {
+        var loaded = loadSong(line -> {
+            line.append(crotchet());
+            line.append(graceQuaver());
+        });
+
+        assertThat(linesReportedUnder(loaded.report(), ChangeHeading.GLISSANDOS_REMOVED)).isEmpty();
+    }
+
+    @Test
+    void testEachChangedLineIsReportedOnceForEachReasonInLineOrder() throws RefusedSongException {
+        var loaded = loadSong(
+            line -> {
+                line.append(crotchetWithGlissando());
+                line.append(crotchetRest());
+                line.append(crotchetWithGlissando());
+                line.append(crotchetRest());
+            },
+            line -> {
+                line.append(pairedGrace(null));
+                line.append(crotchet());
+            },
+            line -> {
+                line.append(crotchetWithGlissando());
+                line.append(crotchetRest());
+                line.append(pairedGrace(null));
+            });
+        var report = loaded.report();
+
+        assertThat(linesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+            .as("line %d keeps its glissando", SECOND_LINE)
+            .containsExactly(on(FIRST_LINE), on(THIRD_LINE), on(THIRD_LINE));
+        assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+            .containsExactly(
+                MarkDamage.UNBOUND, ChangeReason.General.GRACE_GLISSANDO_HOST, MarkDamage.UNBOUND);
+    }
+
+    private static NoteElement crotchetWithGlissando() {
+        var note = crotchet();
+        note.setSlide(Slide.GLISSANDO);
+
+        return note;
+    }
+
+    private static LineRange on(int lineIndex) {
+        return new LineRange(lineIndex, lineIndex);
+    }
+}

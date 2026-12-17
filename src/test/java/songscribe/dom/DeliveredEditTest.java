@@ -21,11 +21,9 @@
 package songscribe.dom;
 
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -38,14 +36,26 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.message.mutation.ElementDeletion;
+import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
+import songscribe.message.mutation.ElementReplacement;
+import songscribe.message.mutation.FontChange;
 import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LayoutField;
+import songscribe.message.mutation.LineDeletion;
+import songscribe.message.mutation.LineInsertion;
+import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.SpanAddition;
+import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TieAddition;
+import songscribe.message.mutation.TieRemoval;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LineEdits.move;
@@ -61,7 +71,7 @@ import static songscribe.dom.StaffElementFactory.quaver;
  * the edit made it.
  *
  * <p>Each row of the table makes one kind of change, or one field of a kind that holds a field, by
- * the song operation an edit uses, and reads the part of the song that the change moves.
+ * the song operation an edit uses.
  */
 class DeliveredEditTest extends UnitTest {
 
@@ -79,10 +89,19 @@ class DeliveredEditTest extends UnitTest {
     private static final String FOOTNOTES = "A footnote";
     private static final String LYRICS = "la la";
 
-    /** The edit, and the reading of the song that the edit changes. */
-    private record Arranged(Runnable edit, Supplier<Object> reading) {}
+    /**
+     * One kind of change, and the field of it for a kind that holds a field. The batch that the
+     * edit delivers must hold a change of that kind and field.
+     *
+     * @param arrange prepares the song, and answers the edit to make on it
+     */
+    private record DeliveryCase(String description, Class<? extends Mutation> kind,
+                                Optional<Enum<?>> field, Function<Song, Runnable> arrange) {
 
-    private record DeliveryCase(String description, Function<Song, Arranged> arrange) {
+        boolean isHeldBy(List<Mutation> batch) {
+            return batch.stream().anyMatch(mutation -> kind.isInstance(mutation)
+                && field.map(expected -> fieldOf(mutation).anyMatch(expected::equals)).orElse(true));
+        }
 
         @Override
         public String toString() {
@@ -90,101 +109,81 @@ class DeliveredEditTest extends UnitTest {
         }
     }
 
-    /** What the reading was at each step, and the batch the edit delivered. */
-    private record Outcome(Object before, Object afterEdit, Object afterUndo, Object afterRedo,
-                           List<Mutation> batch) {}
+    /** The whole song at each step, and the batch the edit delivered. */
+    private record Outcome(SongReading before, SongReading afterEdit, SongReading afterUndo,
+                           SongReading afterRedo, List<Mutation> batch) {}
+
+    private static DeliveryCase caseOf(String description, Class<? extends Mutation> kind,
+                                       Function<Song, Runnable> arrange) {
+        return new DeliveryCase(description, kind, Optional.empty(), arrange);
+    }
+
+    private static DeliveryCase caseOf(String description, Class<? extends Mutation> kind,
+                                       Enum<?> field, Function<Song, Runnable> arrange) {
+        return new DeliveryCase(description, kind, Optional.of(field), arrange);
+    }
 
     private static Stream<DeliveryCase> deliveryCases() {
         return Stream.of(
-            new DeliveryCase("an element inserted", song -> {
-                var line = song.getLine(FIRST_LINE);
-                return new Arranged(() -> line.addElement(SECOND_ELEMENT, quaver()), elementsOf(line));
-            }),
-            new DeliveryCase("an element deleted", song -> {
-                var line = song.getLine(FIRST_LINE);
-                return new Arranged(
-                    () -> line.removeRange(StaffElementRun.ElementRange.single(SECOND_ELEMENT)),
-                    elementsOf(line));
-            }),
-            new DeliveryCase("a note's pitch changed", song -> {
-                var line = song.getLine(FIRST_LINE);
-                return new Arranged(
-                    () -> move(line, FIRST_ELEMENT, OTHER),
-                    () -> ((NoteElement) line.getElement(FIRST_ELEMENT)).getStaffPosition());
-            }),
-            new DeliveryCase("an element replaced", song -> {
-                var line = song.getLine(FIRST_LINE);
-                return new Arranged(
-                    () -> line.setElementStructurally(FIRST_ELEMENT, quaver()), elementsOf(line));
-            }),
-            new DeliveryCase("a line inserted", song -> new Arranged(
-                () -> song.addLine(PLACE_AFTER_FIRST_LINE, new Line(song)), linesOf(song))),
-            new DeliveryCase("a line deleted", song -> new Arranged(
-                () -> song.removeLine(FIRST_LINE), linesOf(song))),
-            new DeliveryCase("a line's key changed", song -> {
-                var line = song.getLine(FIRST_LINE);
-                return new Arranged(() -> line.setKey(Key.ONE_SHARP), line::getKey);
-            }),
-            new DeliveryCase("a span added", song -> {
-                var line = song.getLine(FIRST_LINE);
-                return new Arranged(
-                    () -> beamOver(line, new StaffElementRun.ElementRange(FIRST_ELEMENT, SECOND_ELEMENT)).addTo(),
-                    spansOf(line));
-            }),
-            new DeliveryCase("a span removed", song -> {
-                var line = song.getLine(FIRST_LINE);
-                var beam = beamOver(line, new StaffElementRun.ElementRange(FIRST_ELEMENT, SECOND_ELEMENT));
+            caseOf("an element inserted", ElementInsertion.class,
+                song -> () -> song.getLine(FIRST_LINE).addElement(SECOND_ELEMENT, quaver())),
+            caseOf("an element deleted", ElementDeletion.class,
+                song -> () -> song.getLine(FIRST_LINE)
+                    .removeRange(StaffElementRun.ElementRange.single(SECOND_ELEMENT))),
+            caseOf("a note's pitch changed", ElementModification.class,
+                song -> () -> move(song.getLine(FIRST_LINE), FIRST_ELEMENT, OTHER)),
+            caseOf("an element replaced", ElementReplacement.class,
+                song -> () -> song.getLine(FIRST_LINE).setElementStructurally(FIRST_ELEMENT, quaver())),
+            caseOf("a line inserted", LineInsertion.class,
+                song -> () -> song.addLine(PLACE_AFTER_FIRST_LINE, new Line(song))),
+            caseOf("a line deleted", LineDeletion.class, song -> () -> song.removeLine(FIRST_LINE)),
+            caseOf("a line's key changed", LineKeyChange.class,
+                song -> () -> song.getLine(FIRST_LINE).setKey(Key.ONE_SHARP)),
+            caseOf("a span added", SpanAddition.class, song -> () -> beamOverFirstTwo(song).addTo()),
+            caseOf("a span removed", SpanRemoval.class, song -> {
+                var beam = beamOverFirstTwo(song);
                 song.withoutMutationTracking(beam::addTo);
 
-                return new Arranged(beam::removeFrom, spansOf(line));
+                return beam::removeFrom;
             }),
-            new DeliveryCase("a tie added", song -> {
+            caseOf("a tie added", TieAddition.class, song -> {
                 var line = song.getLine(FIRST_LINE);
-                var anchor = (NoteElement) line.getElement(FIRST_ELEMENT);
-                return new Arranged(() -> line.addTie(anchor), anchor::isTiedToNext);
+
+                return () -> line.addTie(line.noteAt(FIRST_ELEMENT));
             }),
-            new DeliveryCase("a tie removed", song -> {
+            caseOf("a tie removed", TieRemoval.class, song -> {
                 var line = song.getLine(FIRST_LINE);
-                var anchor = (NoteElement) line.getElement(FIRST_ELEMENT);
+                var anchor = line.noteAt(FIRST_ELEMENT);
                 song.withoutMutationTracking(() -> line.addTie(anchor));
 
-                return new Arranged(() -> line.removeTie(anchor), anchor::isTiedToNext);
+                return () -> line.removeTie(anchor);
             }),
-            new DeliveryCase("the song's metadata changed", song -> new Arranged(
-                () -> song.setMetadata(withTitle(song.getMetadata(), NEW_TITLE)), song::getMetadata)),
-            new DeliveryCase("the song's tempo changed", song -> new Arranged(
-                () -> song.setTempo(new Tempo(
-                    song.getTempo().beat(),
-                    new BeatsPerMinute(NEW_BEATS_PER_MINUTE),
-                    song.getTempo().marking())),
-                song::getTempo)),
-            new DeliveryCase("the song's footnotes changed", song -> new Arranged(
-                () -> song.setFootnotes(FOOTNOTES), song::getFootnotes)),
-            new DeliveryCase("the song's fonts changed", song -> new Arranged(
-                () -> song.setFonts(largerTitleFont(song)),
-                () -> song.getFonts().getFont(FontKey.TITLE).getSize())),
-            new DeliveryCase("the song's row height changed", song -> new Arranged(
-                () -> song.setRowHeightAdjustmentSs(song.getRowHeightAdjustmentSs() + SHIFT_SS),
-                song::getRowHeightAdjustmentSs)),
-            new DeliveryCase("the song's under lyrics changed", song -> new Arranged(
-                () -> song.setUnderLyrics(LYRICS), song::getUnderLyrics)),
-            new DeliveryCase("the song's Bangla lyrics changed", song -> new Arranged(
-                () -> song.setBanglaLyrics(LYRICS), song::getBanglaLyrics)),
-            new DeliveryCase("the song's translated lyrics changed", song -> new Arranged(
-                () -> song.setTranslatedLyrics(LYRICS), song::getTranslatedLyrics))
+            caseOf("the song's metadata changed", MetadataChange.class, MetadataField.SONG_METADATA,
+                song -> () -> song.setMetadata(withTitle(song.getMetadata(), NEW_TITLE))),
+            caseOf("the song's tempo changed", MetadataChange.class, MetadataField.TEMPO, song -> {
+                var tempo = song.getTempo();
+
+                return () -> song.setTempo(
+                    new Tempo(tempo.beat(), new BeatsPerMinute(NEW_BEATS_PER_MINUTE), tempo.marking()));
+            }),
+            caseOf("the song's footnotes changed", MetadataChange.class, MetadataField.FOOTNOTES,
+                song -> () -> song.setFootnotes(FOOTNOTES)),
+            caseOf("the song's fonts changed", FontChange.class,
+                song -> () -> song.setFonts(largerTitleFont(song))),
+            caseOf("the song's row height changed", LayoutChange.class, LayoutField.ROW_HEIGHT_ADJUSTMENT_SS,
+                song -> () -> song.setRowHeightAdjustmentSs(song.getRowHeightAdjustmentSs() + SHIFT_SS)),
+            caseOf("the song's under lyrics changed", LyricsChange.class, LyricsField.UNDER,
+                song -> () -> song.setUnderLyrics(LYRICS)),
+            caseOf("the song's Bangla lyrics changed", LyricsChange.class, LyricsField.BANGLA,
+                song -> () -> song.setBanglaLyrics(LYRICS)),
+            caseOf("the song's translated lyrics changed", LyricsChange.class, LyricsField.TRANSLATED,
+                song -> () -> song.setTranslatedLyrics(LYRICS))
         );
     }
 
-    private static Supplier<Object> linesOf(Song song) {
-        return () -> List.copyOf(song.getLines());
-    }
-
-    private static Supplier<Object> elementsOf(Line line) {
-        return () -> List.copyOf(line.getElements());
-    }
-
-    private static Supplier<Object> spansOf(Line line) {
-        return () -> List.copyOf(line.spanRegistry().getSpans());
+    private static Beam beamOverFirstTwo(Song song) {
+        return beamOver(
+            song.getLine(FIRST_LINE), new StaffElementRun.ElementRange(FIRST_ELEMENT, SECOND_ELEMENT));
     }
 
     private static DocumentFonts largerTitleFont(Song song) {
@@ -197,20 +196,20 @@ class DeliveredEditTest extends UnitTest {
 
     private static Outcome deliver(DeliveryCase testCase) {
         var song = lineOfQuavers(QUAVERS).getSong();
-        var arranged = testCase.arrange().apply(song);
+        var edit = testCase.arrange().apply(song);
         var recorder = new BatchRecorder();
 
         try {
-            var before = arranged.reading().get();
-            song.withModification(arranged.edit());
-            var afterEdit = arranged.reading().get();
+            var before = SongReading.of(song);
+            song.withModification(edit);
+            var afterEdit = SongReading.of(song);
 
             var delivered = recorder.edits().getFirst();
             delivered.undo();
-            var afterUndo = arranged.reading().get();
+            var afterUndo = SongReading.of(song);
 
             delivered.redo();
-            var afterRedo = arranged.reading().get();
+            var afterRedo = SongReading.of(song);
 
             return new Outcome(before, afterEdit, afterUndo, afterRedo, delivered.mutations());
         } finally {
@@ -223,35 +222,23 @@ class DeliveredEditTest extends UnitTest {
     void testAnUndoRestoresTheSongAndARedoMakesItWhatTheEditMadeIt(DeliveryCase testCase) {
         var outcome = deliver(testCase);
 
-        assertThat(outcome.afterEdit()).as("the edit changes the reading").isNotEqualTo(outcome.before());
+        assertThat(testCase.isHeldBy(outcome.batch())).as("the batch holds the change the case is about")
+            .isTrue();
+        assertThat(outcome.afterEdit()).as("the edit changes the song").isNotEqualTo(outcome.before());
         assertThat(outcome.afterUndo()).as("after the undo").isEqualTo(outcome.before());
         assertThat(outcome.afterRedo()).as("after the redo").isEqualTo(outcome.afterEdit());
     }
 
     @Test
     void testTheCasesCoverEveryKindOfChangeAndEveryFieldOfAKind() {
-        var delivered = deliveryCases()
-            .flatMap(testCase -> deliver(testCase).batch().stream())
-            .toList();
+        var cases = deliveryCases().toList();
 
-        var kinds = delivered.stream().map(Object::getClass).collect(Collectors.toSet());
-        var fields = delivered.stream().flatMap(DeliveredEditTest::fieldOf).collect(Collectors.toSet());
+        var kinds = cases.stream().<Class<?>>map(DeliveryCase::kind).collect(Collectors.toSet());
+        var fields = cases.stream().flatMap(testCase -> testCase.field().stream())
+            .collect(Collectors.toSet());
 
-        assertThat(kinds).containsExactlyInAnyOrderElementsOf(leavesOf(Mutation.class));
+        assertThat(kinds).containsExactlyInAnyOrderElementsOf(SealedTypes.leavesOf(Mutation.class));
         assertThat(fields).containsExactlyInAnyOrderElementsOf(allFields());
-    }
-
-    private static Set<Class<?>> leavesOf(Class<?> type) {
-        var permitted = type.getPermittedSubclasses();
-
-        if (permitted == null) {
-            return Set.of(type);
-        }
-
-        var leaves = new HashSet<Class<?>>();
-        Arrays.stream(permitted).forEach(subclass -> leaves.addAll(leavesOf(subclass)));
-
-        return leaves;
     }
 
     private static Stream<Enum<?>> fieldOf(Mutation mutation) {
@@ -275,15 +262,18 @@ class DeliveredEditTest extends UnitTest {
      * before and after.
      */
     private enum Direction {
-        UNDO(OTHER, TIED),
-        REDO(TIED, OTHER);
+        UNDO(OTHER, TIED, 1),
+        REDO(TIED, OTHER, 2);
 
         private final int staffPositionBefore;
         private final int staffPositionAfter;
+        /** The batches {@link #run} delivers: one for each undo and each redo it performs. */
+        private final int replayedBatchCount;
 
-        Direction(int staffPositionBefore, int staffPositionAfter) {
+        Direction(int staffPositionBefore, int staffPositionAfter, int replayedBatchCount) {
             this.staffPositionBefore = staffPositionBefore;
             this.staffPositionAfter = staffPositionAfter;
+            this.replayedBatchCount = replayedBatchCount;
         }
 
         void run(DeliveredEdit edit) {
@@ -306,8 +296,12 @@ class DeliveredEditTest extends UnitTest {
 
         try {
             song.withModification(() -> move(line, FIRST_ELEMENT, OTHER));
+            var batchCountBeforeReplay = recorder.batches().size();
             direction.run(recorder.edits().getFirst());
 
+            assertThat(recorder.edits()).as("a replay delivers no new edit").hasSize(1);
+            assertThat(recorder.batches()).as("one batch for each undo and redo")
+                .hasSize(batchCountBeforeReplay + direction.replayedBatchCount);
             assertThat(recorder.batches().getLast()).singleElement().isInstanceOfSatisfying(
                 ElementModification.class,
                 change -> {

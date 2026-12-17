@@ -33,6 +33,7 @@ import songscribe.engraving.BarStroke;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.StaffElementFactory.barTypes;
 
 /**
  * {@link BarAppearance}'s promise that a bar's width and both of its volta bracket anchors are
@@ -73,16 +74,11 @@ class BarAppearanceTest extends UnitTest {
         double expectedClosingAnchorSs
     ) {}
 
-    /** Every type the production code treats as a bar: what this class must cover, in full. */
-    static Stream<ElementType> barAndRepeatTypes() {
-        return Stream.of(ElementType.values()).filter(ElementType::isBar);
-    }
-
     @Test
     void testEveryBarAndRepeatTypeIsMeasured() {
         assertThat(barGeometryCases().map(BarGeometryCase::type))
             .as("a bar type added later is measured rather than skipped")
-            .containsExactlyInAnyOrderElementsOf(barAndRepeatTypes().toList());
+            .containsExactlyInAnyOrderElementsOf(barTypes().toList());
     }
 
     static Stream<BarGeometryCase> barGeometryCases() {

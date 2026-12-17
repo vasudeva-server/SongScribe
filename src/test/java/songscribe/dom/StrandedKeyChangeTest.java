@@ -30,8 +30,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.annotatedBar;
+import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -39,8 +43,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * when it is removed.
  *
  * <p>One question: {@link StaffElementRun#redundantKeyChangeRanges(int, Key)} names each such key
- * change by the range a deletion covers, which is the element it is paired with as well as the key
- * change itself.
+ * change by the range that goes with it, which holds the bar in front of it only when that is a
+ * single barline without an annotation.
  *
  * <p>It is asked here of a {@link DetachedRun} as well as of a {@link Line}, because a
  * clipboard fragment has to answer it too and the rule is one rule.
@@ -127,13 +131,44 @@ class StrandedKeyChangeTest extends UnitTest {
             crotchet(), singleBarline(), keyChange(second));
     }
 
-    /** The range a deletion of the key change at {@code index} covers: it and its barline. */
+    /** The range of the key change at {@code index} and the barline in front of it. */
     private static StaffElementRun.ElementRange pairAt(int index) {
         return new StaffElementRun.ElementRange(index - 1, index);
     }
 
     static Stream<StrandedCase> strandedCases() {
+        return Stream.concat(keyChangePositionCases(), barInFrontCases());
+    }
+
+    /** A restating key change behind each type of bar, with and without an annotation. */
+    private static Stream<StrandedCase> barInFrontCases() {
+        var keyChangeOnly = StaffElementRun.ElementRange.single(FIRST_KEY_CHANGE_INDEX);
+
+        return barTypes().flatMap(type -> Stream.of(
+            barInFrontCase("a bare " + type, bar(type),
+                type == ElementType.SINGLE_BARLINE ? pairAt(FIRST_KEY_CHANGE_INDEX) : keyChangeOnly),
+            barInFrontCase("an annotated " + type, annotatedBar(type), keyChangeOnly)));
+    }
+
+    private static StrandedCase barInFrontCase(
+        String description, BarElement bar, StaffElementRun.ElementRange expected) {
+
+        return new StrandedCase(
+            "a restating key change behind " + description,
+            List.of(crotchet(), bar, keyChange(RUNNING_KEY)), 1, RUNNING_KEY, List.of(expected));
+    }
+
+    private static Stream<StrandedCase> keyChangePositionCases() {
         return Stream.of(
+            new StrandedCase(
+                "each of two restating key changes answers its own range",
+                List.of(
+                    crotchet(), repeatRight(), keyChange(RUNNING_KEY),
+                    crotchet(), singleBarline(), keyChange(RUNNING_KEY)),
+                1, RUNNING_KEY,
+                List.of(
+                    StaffElementRun.ElementRange.single(FIRST_KEY_CHANGE_INDEX),
+                    pairAt(SECOND_KEY_CHANGE_INDEX))),
             new StrandedCase(
                 "a key change that changes the key is not stranded",
                 keyChangeRun(OTHER_KEY), 1, RUNNING_KEY, List.of()),

@@ -20,6 +20,8 @@
 
 package songscribe.dom;
 
+import java.util.stream.Stream;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.engraving.StaffPosition;
@@ -217,6 +219,19 @@ public final class StaffElementFactory {
      */
     public static BarElement bar(ElementType type) {
         return (BarElement) type.newInstance();
+    }
+
+    /** As {@link #bar}, with an annotation on the bar. */
+    public static BarElement annotatedBar(ElementType type) {
+        var bar = bar(type);
+        bar.putAttachment(new AnnotationAttachment(Annotation.of("Fine")));
+
+        return bar;
+    }
+
+    /** Every type that {@link #bar} builds, derived from {@link ElementType}. */
+    public static Stream<ElementType> barTypes() {
+        return Stream.of(ElementType.values()).filter(ElementType::isBar);
     }
 
     /**

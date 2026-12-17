@@ -44,7 +44,6 @@ import songscribe.dom.SongFactory.LineBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.loadSongWithRecordedChanges;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -140,8 +139,7 @@ class LegacyLyricsImporterTest extends UnitTest {
     void testABlobsSyllablesLandWhereThePreTwoProgramPutThem(SlotCase testCase) {
         var song = compactSong(Key.NO_ACCIDENTALS,testCase.notations().toArray(String[]::new));
 
-        arrange(song, () ->
-            LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), new ReaderChanges()));
+        LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), new ReaderChanges());
 
         assertThat(notation(song)).containsExactlyElementsOf(testCase.expected());
     }

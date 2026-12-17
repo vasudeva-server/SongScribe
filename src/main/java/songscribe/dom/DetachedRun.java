@@ -42,6 +42,18 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         }
     }
 
+    /**
+     * Afterwards the last element has no glissando that leads to nothing, so a paste never makes
+     * one into the element it lands in front of.
+     */
+    public void removeGlissandoOutOfEnd() {
+        var last = elements.size() - 1;
+
+        if (hasGlissandoWithoutSecondNote(last)) {
+            removeSlide(last);
+        }
+    }
+
     private List<Script> scripts() {
         var scripts = new LinkedHashSet<Script>();
 

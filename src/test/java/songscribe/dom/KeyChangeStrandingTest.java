@@ -109,7 +109,10 @@ class KeyChangeStrandingTest extends UnitTest {
             line -> line.append(crotchet()));
     }
 
-    /** The range a stranded key change goes with: itself and the barline in front of it. */
+    /**
+     * The range a stranded key change goes with here: itself and the barline in front of it, which
+     * goes too because it is a single barline without an annotation.
+     */
     private List<EffectiveRange> keyChangePairOn(int lineIndex) {
         return List.of(song.getLine(lineIndex)
             .effectiveRange(new ElementRange(BARLINE_INDEX, KEY_CHANGE_INDEX)));

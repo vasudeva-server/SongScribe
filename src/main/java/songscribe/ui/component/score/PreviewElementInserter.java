@@ -21,23 +21,19 @@
 package songscribe.ui.component.score;
 
 import java.util.List;
-import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Dottable;
-import songscribe.dom.ElementChange;
-import songscribe.dom.ElementType;
+import songscribe.dom.ElementSubstitution;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.RecordedChange;
 import songscribe.dom.StaffElement;
-import songscribe.dom.StaffElementRun;
 import songscribe.dom.StartingMark;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.AccidentalFitGate;
-import songscribe.layout.InsertionSpacingCalculator;
+import songscribe.layout.MeasuredLine;
 import songscribe.ui.FitRefusals;
 import songscribe.ui.component.StartingMarkPrompt;
 import songscribe.ui.edit.EditModeManager;
@@ -144,43 +140,56 @@ final class PreviewElementInserter {
         var replacesExisting = !appends && overElementX;
         var opLabel = OpNames.addLabel(previewElement.getType());
 
-        // Every action runs in a modification bracket so the line.add/replace calls inside
-        // accumulate mutations and fire a SongDidChangeNotification, which the
-        // ScoreViewController uses to invalidate the line's cached layout.
         if (replacesExisting) {
             // The replacement is built and gated before the bracket opens, so a refusal leaves
             // nothing recorded and no undo step.
             var existing = line.getElement(insertionIndex);
             var replacement = replacementFor(previewElement, existing, hover.staffPosition());
+            var substitution = new ElementSubstitution(line, insertionIndex, replacement);
+            var edit = substitution.projectedEdit();
 
-            if (!replacementFits(lc, line, insertionIndex, replacement)) {
+            if (!fits(lc, edit, replacement)) {
                 return;
             }
 
-            var startingMarkStep = StartingMarkPrompt.ask(
-                startingMarkAfterReplacement(line, insertionIndex, replacement));
+            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofEdit(edit));
 
             if (startingMarkStep == null) {
                 return;
             }
 
-            song.withModification(opLabel, () -> {
-                modifyExistingElement(lc, insertionIndex, replacement, line);
+            editClearingSelection(lc, opLabel, () -> {
+                EditModeManager.elementWasPlaced(line, substitution.make());
                 startingMarkStep.run();
             });
             return;
         }
 
+        var projectedLine = ProjectedEdit.inserting(line, insertionIndex, List.of(previewElement)).projectedLine();
+        var joinedRepeatIndex = projectedLine.joinedRepeatIndex(insertionIndex);
+
+        if (joinedRepeatIndex != null) {
+            var neighborIndex = line.getElementIndex(projectedLine.getElement(joinedRepeatIndex));
+            editClearingSelection(lc, opLabel, () -> joinRepeatInto(line, neighborIndex));
+            return;
+        }
+
+        var accepted = accept(lc, line, insertionIndex, previewElement);
+
+        if (accepted != null) {
+            editClearingSelection(lc, opLabel, accepted::land);
+        }
+    }
+
+    /**
+     * A refused edit keeps the selection.
+     */
+    private static void editClearingSelection(LineComponent lc, String opLabel, Runnable body) {
+        var song = lc.getLine().getSong();
+
         song.withModification(opLabel, () -> {
-            if (mergedRepeatInstead(line, insertionIndex)) {
-                return;
-            }
-
-            var accepted = accept(lc, line, insertionIndex, previewElement);
-
-            if (accepted != null) {
-                accepted.land();
-            }
+            song.whenAccepted(lc.getScoreView()::clearSelection);
+            body.run();
         });
     }
 
@@ -188,15 +197,13 @@ final class PreviewElementInserter {
      * Nothing is inserted here; the caller lands the result.
      *
      * @return {@code null} when the insertion may not go ahead: the preview owns no click on
-     *     {@code lc} or is not a note, the slot is refused, or {@link #accept} refused it for want
-     *     of room
+     *     {@code lc}, the slot is refused, or {@link #accept} refused it for want of room
+     * @param previewNote the note that is the current preview element
      */
-    static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(LineComponent lc) {
+    static @Nullable AcceptedInsertion<NoteElement> acceptForGraceMode(LineComponent lc, NoteElement previewNote) {
         var click = resolveClick(lc);
 
-        if (click == null
-            || !(click.previewElement() instanceof NoteElement previewNote)
-            || !click.line().canInsertElementAt(click.insertionIndex())) {
+        if (click == null || !click.line().canInsertElementAt(click.insertionIndex())) {
             return null;
         }
 
@@ -211,7 +218,7 @@ final class PreviewElementInserter {
     private static <E extends StaffElement> @Nullable AcceptedInsertion<E> accept(
         LineComponent lc, Line line, int index, E element) {
 
-        if (!walkAndCalculateInsertion(lc, line, element, index)) {
+        if (!fits(lc, ProjectedEdit.inserting(line, index, List.of(element)), element)) {
             return null;
         }
 
@@ -219,18 +226,13 @@ final class PreviewElementInserter {
     }
 
     /**
-     * The element armed is not necessarily the merged one: the {@code REPEAT_LEFT} branch merges
-     * at {@code index - 1}. Harmless: the armed element's predecessor is the merged
-     * {@code REPEAT_LEFT_RIGHT}, which is not beamable, so a beam request is refused.
+     * The caller must hold a modification bracket.
+     *
+     * @param neighborIndex the index of the repeat on the line that the clicked one joins
      */
-    private static boolean mergedRepeatInstead(Line line, int index) {
-        if (!EditModeManager.elementWasModified(line, index)) {
-            return false;
-        }
-
-        var armedIndex = index == line.elementCount() ? index - 1 : index;
-        EditModeManager.previewElementDidChange(line, armedIndex);
-        return true;
+    private static void joinRepeatInto(Line line, int neighborIndex) {
+        line.setElement(neighborIndex, line.joinedRepeatFrom(neighborIndex));
+        EditModeManager.elementWasPlaced(line, neighborIndex);
     }
 
     /**
@@ -269,118 +271,27 @@ final class PreviewElementInserter {
     }
 
     /**
-     * Shows the line-full error when the line does not fit. Mutates no live note; on true,
-     * {@code replacement} is left stamped as the walk decided.
+     * Shows the line-full error when the edited line, or another line that the walk widens, has no
+     * room. Mutates no live note; on true, {@code element} is left stamped as the walk decided, and
+     * the song's own walk stamps the live notes once the bracket closes.
+     *
+     * @param edit    not made yet
+     * @param element the element that the click places, which the error names
      */
-    private static boolean replacementFits(LineComponent lc, Line line, int index, StaffElement replacement) {
-        var edit = ProjectedEdit.replacing(line, StaffElementRun.ElementRange.single(index), List.of(replacement));
+    private static boolean fits(LineComponent lc, ProjectedEdit edit, StaffElement element) {
         var lyricMeasurement = lc.getLyricMeasurement();
 
+        // The line is measured inside the fit gate, with the walk's accidentals stamped, so that
+        // the projection measures the right widths.
         var verdict = AccidentalFitGate.judge(
-            new AccidentalFitGate.Edit(List.of(line), edit.walk(), edit.inserted()), lyricMeasurement,
-            () -> InsertionSpacingCalculator.fitsInPlace(line, Map.of(index, replacement), lyricMeasurement));
+            new AccidentalFitGate.Edit(List.of(edit.line()), edit.walk(), edit.inserted()), lyricMeasurement,
+            () -> MeasuredLine.of(edit, lyricMeasurement).fits());
 
-        return FitRefusals.accepts(verdict, null, () -> showLineFull(replacement));
+        return FitRefusals.accepts(
+            verdict, null, () -> FitRefusals.tellElementDoesNotFit(null, element.getType().kind()));
     }
 
     private static boolean isDirectClickOnTerminal(Line line, int xIndex) {
         return line.isTerminalAt(xIndex);
-    }
-
-    /**
-     * Runs <em>before</em> any mutation, so a rejected insert leaves the line exactly as it was.
-     */
-    private static boolean insertionFits(LineComponent lc, ProjectedEdit edit) {
-        return InsertionSpacingCalculator
-            .calculateInsertion(edit, lc.requireLayoutResult(), lc.getLyricMeasurement())
-            .measuredLine()
-            .fits();
-    }
-
-    private static void showLineFull(StaffElement element) {
-        FitRefusals.tellElementDoesNotFit(null, element.getType().kind());
-    }
-
-    /**
-     * A refused insertion has mutated nothing. An acceptance leaves the preview element stamped
-     * as the walk decided; the song's own walk stamps the live notes once the bracket closes.
-     */
-    private static boolean walkAndCalculateInsertion(
-        LineComponent lc, Line line, StaffElement previewElement, int index) {
-
-        var edit = ProjectedEdit.inserting(line, index, List.of(previewElement));
-
-        // The insertion's own check runs inside the fit gate, with the walk's accidentals stamped
-        // so the projection measures the right widths.
-        var verdict = AccidentalFitGate.judge(
-            new AccidentalFitGate.Edit(List.of(line), edit.walk(), edit.inserted()), lc.getLyricMeasurement(),
-            () -> insertionFits(lc, edit));
-
-        return FitRefusals.accepts(verdict, null, () -> showLineFull(previewElement));
-    }
-
-    /**
-     * A grace note means nothing without a pitched host.
-     */
-    private static boolean takesGraceNoteAlong(Line line, int index, ElementType incoming) {
-        return line.isPairedGraceNoteTarget(index) && !incoming.isPitchedNote();
-    }
-
-    /**
-     * @return {@code null} when the replacement leaves no mark on the song's first element
-     */
-    private static @Nullable StartingMark startingMarkAfterReplacement(
-        Line line, int index, StaffElement replacement) {
-
-        var begin = takesGraceNoteAlong(line, index, replacement.getType()) ? index - 1 : index;
-
-        return StartingMark.ofEdit(ProjectedEdit.replacing(
-            line, new StaffElementRun.ElementRange(begin, index), List.of(replacement)));
-    }
-
-    /**
-     * A breath mark following a non-duration replacement is deleted through {@code deleteRange},
-     * so the deletion's glissando and syllable repairs apply to it.
-     *
-     * @param replacement built by {@link #replacementFor} and already through the fit gate,
-     *     stamped as the fit gate's walk decided
-     */
-    private static void modifyExistingElement(
-        LineComponent lc, int elementIndex, StaffElement replacement, Line line) {
-
-        if (mergedRepeatInstead(line, elementIndex)) {
-            return;
-        }
-
-        var previewType = replacement.getType();
-
-        RecordedChange.attachmentsLostTo(previewType, line, line.getElement(elementIndex))
-            .forEach(line.getSong()::report);
-
-        // line.replace removes, and reports, each span the replacement invalidates, by that
-        // span's own outcomeFor.
-        line.replace(ElementChange.Replacement.single(line, elementIndex, replacement));
-
-        // A breath mark stands only after a duration element, so a replacement by anything else
-        // takes the breath mark after it along. The effective range of a lone breath mark widens
-        // nothing: it hosts no grace note, sits behind no barline, and neither another breath
-        // mark nor a key change can follow it. Inside the caller's bracket, so undo restores the
-        // breath mark before the old element, in reverse order. The grace-note cleanup below
-        // reads elementIndex and elementIndex - 1 only, which this removal at elementIndex + 1
-        // does not move.
-        if (!previewType.isDuration() && line.isBreathMarkAt(elementIndex + 1)) {
-            line.deleteRange(line.effectiveRange(StaffElementRun.ElementRange.single(elementIndex + 1)));
-        }
-
-        // Grace note cleanup: if the preceding element is a paired grace note (grace + connected
-        // glissando to the replaced host), and the replacement is not a pitched note, remove the
-        // grace note. For pitched note replacements the glissando reattaches automatically since
-        // a replacement preserves the element index.
-        if (takesGraceNoteAlong(line, elementIndex, previewType)) {
-            line.deleteRange(line.effectiveRange(StaffElementRun.ElementRange.single(elementIndex - 1)));
-            elementIndex--;
-        }
-
-        EditModeManager.previewElementDidChange(line, elementIndex);
     }
 }

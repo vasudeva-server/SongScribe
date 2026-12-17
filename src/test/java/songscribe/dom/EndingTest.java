@@ -46,6 +46,7 @@ import static songscribe.dom.SongFactory.editableLine;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
@@ -273,8 +274,8 @@ class EndingTest extends UnitTest {
             .map(type -> new AcceptedCase("a note anchor after a " + type + " is accepted",
                 anchoredAfter(NOTE, List.of(() -> bar(type)))));
 
-        var terminalEnds = Stream.of(ElementType.values())
-            .filter(type -> type.isBar() && ENDING_TERMINAL_BARS.contains(type))
+        var terminalEnds = barTypes()
+            .filter(type -> ENDING_TERMINAL_BARS.contains(type))
             .map(type -> new AcceptedCase("a " + type + " end is accepted",
                 lineOfEnding(bar(type)), EndingTest::wholeRangeOf));
 
@@ -311,18 +312,18 @@ class EndingTest extends UnitTest {
     }
 
     static Stream<RefusedCase> refusedCases() {
-        var barAnchors = Stream.of(ElementType.values())
-            .filter(type -> type.isBar() && type != ElementType.SINGLE_BARLINE)
+        var barAnchors = barTypes()
+            .filter(type -> type != ElementType.SINGLE_BARLINE)
             .map(type -> new RefusedCase("a " + type + " anchor is refused",
                 wholeLine(barAnchorFixture(() -> bar(type))), NOT_VALID));
 
-        var barsInFront = Stream.of(ElementType.values())
-            .filter(type -> type.isBar() && type != ElementType.SINGLE_BARLINE)
+        var barsInFront = barTypes()
+            .filter(type -> type != ElementType.SINGLE_BARLINE)
             .map(type -> new RefusedCase("a note anchor after a " + type + " is refused",
                 anchoredAfter(NOTE, List.of(() -> bar(type))), NOT_VALID));
 
-        var interiorBarsInFirstBracket = Stream.of(ElementType.values())
-            .filter(type -> type.isBar() && !type.closesRepeat())
+        var interiorBarsInFirstBracket = barTypes()
+            .filter(type -> !type.closesRepeat())
             .map(type -> new RefusedCase("a " + type + " inside the first bracket is refused",
                 wholeLine(line -> {
                     line.addElement(crotchet());
@@ -333,8 +334,7 @@ class EndingTest extends UnitTest {
                 }),
                 NOT_VALID));
 
-        var interiorBarsInSecondBracket = Stream.of(ElementType.values())
-            .filter(ElementType::isBar)
+        var interiorBarsInSecondBracket = barTypes()
             .map(type -> new RefusedCase("a " + type + " inside the second bracket is refused",
                 wholeLine(line -> {
                     line.addElement(crotchet());
@@ -345,8 +345,8 @@ class EndingTest extends UnitTest {
                 }),
                 NOT_VALID));
 
-        var nonTerminalEnds = Stream.of(ElementType.values())
-            .filter(type -> type.isBar() && !ENDING_TERMINAL_BARS.contains(type))
+        var nonTerminalEnds = barTypes()
+            .filter(type -> !ENDING_TERMINAL_BARS.contains(type))
             .map(type -> new RefusedCase("a " + type + " end is refused",
                 lineOfEnding(bar(type)), EndingTest::wholeRangeOf, NOT_VALID));
 

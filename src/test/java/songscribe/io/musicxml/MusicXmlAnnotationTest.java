@@ -22,16 +22,22 @@ package songscribe.io.musicxml;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
+import songscribe.dom.ElementType;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.lineWithBar;
+import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
 
@@ -46,6 +52,9 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
  * <p>Where the annotation sits is here too, and it is not on the annotation: a hand-placed
  * vertical offset belongs to the attachment, so the writer takes it from there and the reader has
  * to put it back there. Nothing in either type makes those two agree.
+ *
+ * <p>A file states an annotation in front of the element that has it, so an annotation on a bar must
+ * come back on the bar and not on the note beside it.
  *
  * <p>There is no case for a {@code <words>} that carries no {@code halign}. The writer sets the
  * attribute on every annotation it writes, and a document SongScribe did not write is refused
@@ -96,6 +105,24 @@ class MusicXmlAnnotationTest extends UnitTest {
         assertThat(attachmentOf(roundTrip(song)).getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
     }
 
+    @ParameterizedTest
+    @MethodSource("songscribe.dom.StaffElementFactory#barTypes")
+    void testAnAnnotationOnABarIsReadBackOnThatBarAloneWithItsOffset(ElementType barType) throws Exception {
+        var bar = bar(barType);
+        bar.putAttachment(attachmentWith(Annotation.of(ANNOTATION_TEXT), USER_Y_OFFSET_SS));
+
+        var annotated = roundTrip(songOfLines(lineWithBar(bar))).getLine(0).getElements().stream()
+            .filter(element -> element.findAttachment(AttachmentKind.ANNOTATION) != null)
+            .toList();
+
+        assertThat(annotated).extracting(StaffElement::getType).containsExactly(barType);
+
+        var restored = attachmentOf(annotated.getFirst());
+
+        assertThat(restored.getAnnotation().text()).isEqualTo(ANNOTATION_TEXT);
+        assertThat(restored.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+    }
+
     /** A one-line song whose only note carries {@code annotation}, at no offset. */
     private static Song songWith(Annotation annotation) {
         return songWith(annotation, 0);
@@ -110,11 +137,15 @@ class MusicXmlAnnotationTest extends UnitTest {
         return buildSong(line -> {
             var note = crotchet();
             line.append(note);
-
-            var attachment = new AnnotationAttachment(annotation);
-            attachment.setUserYOffsetSs(userYOffsetSs);
-            note.putAttachment(attachment);
+            note.putAttachment(attachmentWith(annotation, userYOffsetSs));
         });
+    }
+
+    private static AnnotationAttachment attachmentWith(Annotation annotation, double userYOffsetSs) {
+        var attachment = new AnnotationAttachment(annotation);
+        attachment.setUserYOffsetSs(userYOffsetSs);
+
+        return attachment;
     }
 
     /**
@@ -122,7 +153,11 @@ class MusicXmlAnnotationTest extends UnitTest {
      * @return the annotation attachment on that song's only note
      */
     private static AnnotationAttachment attachmentOf(Song song) {
-        var attachment = song.getLine(0).getElement(0).findAttachment(AttachmentKind.ANNOTATION);
+        return attachmentOf(song.getLine(0).getElement(0));
+    }
+
+    private static AnnotationAttachment attachmentOf(StaffElement element) {
+        var attachment = element.findAttachment(AttachmentKind.ANNOTATION);
         assertThat(attachment).isNotNull();
 
         return attachment;

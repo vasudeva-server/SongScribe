@@ -61,16 +61,16 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
         }
 
         var domLine = line.getLine();
+        var lockedXSs = line.getGraceModeLockedXSs();
 
-        // getLayoutResult() rather than previewInvariants(): the latter is null under exactly this
-        // condition but builds a full LineInvariants otherwise, which is wasted whenever the
-        // recorded ink is still current. The preview a grace note awaits is its host note, so a
-        // preview element of any other class means there is nothing to connect to.
-        if (!(line.getPreviewElement() instanceof NoteElement previewElement)
-            || line.getLayoutResult() == null) {
+        // The preview a grace note awaits is its host note, so a preview element of any other
+        // class means there is nothing to connect to.
+        if (!(line.getPreviewElement() instanceof NoteElement previewElement) || lockedXSs == null) {
             return null;
         }
 
+        // previewInvariants() builds a full LineInvariants, which is wasted while the recorded ink
+        // is still current.
         if (inkIsStale()) {
             var invariants = line.previewInvariants();
 
@@ -82,7 +82,7 @@ public final class GraceGlissandoPreviewOverlay extends RecordedInkOverlay {
             GraphicUtils.setRenderingHints(recorder);
             SlideRenderer.getInstance().renderPreviewGlissandoToPreviewElement(
                 recorder, graceIndex, domLine, previewElement,
-                line.getGraceModeLockedXSs(), invariants
+                lockedXSs, invariants
             );
             setDisplayList(recorder.displayList());
         }

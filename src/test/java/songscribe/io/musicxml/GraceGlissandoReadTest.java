@@ -49,7 +49,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBo
 /**
  * Each reader loads a document whose glissando runs from a grace note at a line's end to the next
  * line's first note, with no glissando on the grace note and one report entry for its line, as
- * {@code GraceGlissandoLoadPass.run} promises for every load.
+ * {@code GlissandoLoadPass.run} promises for every load.
  */
 class GraceGlissandoReadTest extends UnitTest {
 

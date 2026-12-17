@@ -77,7 +77,6 @@ import songscribe.dom.TupletNormalTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.compactTokens;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
@@ -133,6 +132,9 @@ class MusicXmlSchemaTest extends UnitTest {
     private static final String NO_ACCESS = "";
 
     private static final double OFFSET_SS = 0.25;
+
+    /** Not the position of a new note: an edit removes a glissando between two notes of the same pitch. */
+    private static final int GLISSANDO_END_POSITION = 2;
 
     /** The elements, and the attributes as {@code element@attribute}, that the writer emits only for some songs. */
     private static final String[] OPTIONAL_CONSTRUCTS = """
@@ -257,20 +259,20 @@ class MusicXmlSchemaTest extends UnitTest {
 
         var song = songOfLines(lines);
 
-        arrange(song, () -> {
+        song.withModification(() -> {
             for (var i = 0; i < markedLines.size(); i++) {
                 markedLines.get(i).addMarkTo(song.getLine(i));
             }
-
-            song.setMetadata(fullMetadata());
-            song.setUnderLyrics("under\nlyrics");
-            song.setBanglaLyrics("bangla");
-            song.setTranslatedLyrics("translation");
-            song.setFootnotes("footnote");
-            song.setAttributionUserYOffsetSs(OFFSET_SS);
-            song.setRowHeightAdjustmentSs(OFFSET_SS);
-            song.setDefaultRestLengthSs(Song.DEFAULT_REST_LENGTH_SS + OFFSET_SS);
         });
+
+        song.setMetadata(fullMetadata());
+        song.setUnderLyrics("under\nlyrics");
+        song.setBanglaLyrics("bangla");
+        song.setTranslatedLyrics("translation");
+        song.setFootnotes("footnote");
+        song.setAttributionUserYOffsetSs(OFFSET_SS);
+        song.setRowHeightAdjustmentSs(OFFSET_SS);
+        song.setDefaultRestLengthSs(Song.DEFAULT_REST_LENGTH_SS + OFFSET_SS);
 
         return song;
     }
@@ -378,7 +380,8 @@ class MusicXmlSchemaTest extends UnitTest {
         glissando.setSlide(Slide.GLISSANDO);
 
         elements.addAll(List.of(
-            decorated, breathMark(), crotchet(), breathMark(), glissando, crotchet(), pairedGrace(null), crotchet()));
+            decorated, breathMark(), crotchet(), breathMark(),
+            glissando, note(GLISSANDO_END_POSITION), pairedGrace(null), note(GLISSANDO_END_POSITION)));
 
         return elements;
     }
@@ -397,18 +400,25 @@ class MusicXmlSchemaTest extends UnitTest {
         return elements;
     }
 
+    /** Each mark changes the beat that the mark before it set, because an edit removes a redundant mark. */
     private static List<StaffElement> metronomeMarks() {
         var elements = new ArrayList<StaffElement>();
         var markings = List.of(
             new TempoMarking.Metronome(""), new TempoMarking.Metronome("Slow"), new TempoMarking.TextOnly("Freely"));
+        var beats = List.of(BeatUnit.values());
 
-        for (var beat : BeatUnit.values()) {
-            for (var marking : markings) {
+        for (var marking : markings) {
+            for (var beat : beats) {
                 elements.add(crotchetWith(
                     new TempoChangeAttachment(new Tempo(beat, Tempo.DEFAULT.beatsPerMinute(), marking))));
             }
+        }
 
-            elements.add(crotchetWith(new BeatChangeAttachment(new BeatChange(beat, beat))));
+        var beatBefore = beats.getLast();
+
+        for (var beat : beats) {
+            elements.add(crotchetWith(new BeatChangeAttachment(new BeatChange(beatBefore, beat))));
+            beatBefore = beat;
         }
 
         return elements;

@@ -45,7 +45,6 @@ import songscribe.undo.SongUndo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static songscribe.dom.LyricNotes.syllable;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.SongFactory.setLineWidth;
 
@@ -172,7 +171,7 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     private static SongSettingsController controllerFor(Song song, DocumentFonts fonts) {
-        arrange(song, () -> song.setFonts(fonts));
+        song.setFonts(fonts);
 
         var env = MockEnvHelper.setupMockEnv();
         when(env.score().getSong()).thenReturn(song);

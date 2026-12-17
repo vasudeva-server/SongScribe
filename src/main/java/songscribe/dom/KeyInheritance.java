@@ -20,6 +20,7 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.message.mutation.ElementDeletion;
+import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
@@ -49,8 +51,8 @@ public final class KeyInheritance {
     private final Song song;
 
     /**
-     * State, not a cache: every mutation that can move a key drives {@link #maintainInvariant}
-     * rather than an invalidate-and-recompute path.
+     * State, not a cache: every change that can move a key drives {@link #maintainInvariant} or
+     * {@link #maintainAfterModification} rather than an invalidate-and-recompute path.
      */
     private final Map<Line, Key> inheritedKeys = new IdentityHashMap<>();
 
@@ -86,15 +88,20 @@ public final class KeyInheritance {
             }
         }
 
-        var keyMove = keyMoveOf(mutation);
-
-        if (keyMove != null) {
-            propagateInheritedKeys(keyMove);
-        }
+        propagateInheritedKeys(keyMoveOf(mutation));
     }
 
     /**
-     * @param originIndex    the line {@link #inheritanceFrom} is asked about
+     * For a change to one element of {@code line} in place, which need not have been recorded.
+     *
+     * @param fields every field the change rewrote
+     */
+    void maintainAfterModification(Line line, EnumSet<ElementField> fields) {
+        propagateInheritedKeys(modificationKeyMove(line, fields));
+    }
+
+    /**
+     * @param originIndex   the line {@link #inheritanceFrom} is asked about
      * @param reachFromIndex the first line {@link #keyMoveReach} names, at or before
      *                       {@code originIndex}: a line whose start changes also changes the
      *                       cautionary on the line before it
@@ -124,11 +131,14 @@ public final class KeyInheritance {
             case ElementReplacement replacement -> midLineKeyMove(
                 replacement.line(),
                 changesKey(replacement.oldElement()) || changesKey(replacement.newElement()));
-            case ElementModification modification -> midLineKeyMove(
-                modification.line(),
-                changesKey(modification.beforeElement()) || changesKey(modification.afterElement()));
+            case ElementModification modification ->
+                modificationKeyMove(modification.line(), modification.fields());
             default -> null;
         };
+    }
+
+    private @Nullable KeyMove modificationKeyMove(Line line, EnumSet<ElementField> fields) {
+        return midLineKeyMove(line, fields.contains(ElementField.KEY));
     }
 
     private @Nullable KeyMove lineStartKeyMove(Line line) {
@@ -225,7 +235,14 @@ public final class KeyInheritance {
         firstLine.setKey(inherited != null ? inherited : lines.get(1).getRunningKey());
     }
 
-    private void propagateInheritedKeys(KeyMove keyMove) {
+    /**
+     * @param keyMove null when no key moved
+     */
+    private void propagateInheritedKeys(@Nullable KeyMove keyMove) {
+        if (keyMove == null) {
+            return;
+        }
+
         var lines = song.getLines();
 
         // A document under construction may not have put line 0 in a key yet, and until it does

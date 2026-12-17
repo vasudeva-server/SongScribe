@@ -782,7 +782,9 @@ public final class HorizontalSpacingCalculator {
     }
 
     private static double glissandoReservationFloorSs(ElementColumn prev, ElementColumn curr) {
-        if (!prev.hasGlissando()) {
+        // A projected line still holds the glissando that its edit removes, because the second
+        // note of the glissando is gone.
+        if (!prev.hasGlissando() || !curr.getElement().getType().isPitchedNote()) {
             return 0;
         }
 

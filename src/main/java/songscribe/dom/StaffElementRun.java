@@ -106,10 +106,11 @@ public interface StaffElementRun {
     }
 
     /**
-     * The barline case is a decision, not a symmetry: a barline can outlive its key, but the pair
-     * goes whole so a barline added only to host a key does not linger. A barline the user placed
-     * goes with the key that follows it; the notator is not prompted, because
-     * {@code Selection.Range.contains} widens over the same pairs and already shows both selected.
+     * The barline case is a decision, not a symmetry: a barline can outlive its key, but when the
+     * user deletes a key change, the barline in front of it goes too, also one that the user
+     * placed. The notator is not prompted, because {@code Selection.Range.contains} widens over the
+     * same pairs and already shows both selected. An edit that removes a key change the user did
+     * not select takes {@link #restatingKeyChangeRange} instead.
      *
      * @invariant no deletion of the range this begins leaves a key change at index 0
      */
@@ -148,6 +149,30 @@ public interface StaffElementRun {
             new ElementRange(effectiveBegin(range.begin()), effectiveEnd(range.end())));
     }
 
+    /**
+     * The range that goes when an edit removes a key change because it restates the key in effect:
+     * the key change, and the bar in front of it only when that is a
+     * {@link ElementType#SINGLE_BARLINE} without an annotation.
+     *
+     * <p>The app adds such a barline where a new key change needs one, and it must not stay when
+     * the key change goes. It never adds another type of bar or an annotation, so any other bar is
+     * one that the user wrote, and an edit in another place must not remove it.
+     *
+     * @param index the index of a key change
+     */
+    default EffectiveRange restatingKeyChangeRange(int index) {
+        var keyChangeOnly = ElementRange.single(index);
+
+        return canBeBarlineAddedForKeyChange(index - 1)
+            ? effectiveRange(keyChangeOnly)
+            : new EffectiveRange(keyChangeOnly);
+    }
+
+    private boolean canBeBarlineAddedForKeyChange(int index) {
+        return isTypeAt(index, ElementType.SINGLE_BARLINE)
+            && getElement(index).findAttachment(AttachmentKind.ANNOTATION) == null;
+    }
+
     default @Nullable Integer precedingGraceNoteIndex(int index) {
         var candidateIndex = index - 1;
 
@@ -179,6 +204,36 @@ public interface StaffElementRun {
     }
 
     /**
+     * A closing repeat and an opening repeat directly behind it join into one
+     * {@link ElementType#REPEAT_LEFT_RIGHT}. No other two signs join.
+     *
+     * @param index the index of any element
+     * @return the index of the other repeat of the pair, or {@code null} when the element at
+     *     {@code index} joins nothing
+     */
+    default @Nullable Integer joinedRepeatIndex(int index) {
+        return switch (getElement(index).getType()) {
+            case REPEAT_LEFT -> isTypeAt(index - 1, ElementType.REPEAT_RIGHT) ? index - 1 : null;
+            case REPEAT_RIGHT -> isTypeAt(index + 1, ElementType.REPEAT_LEFT) ? index + 1 : null;
+            default -> null;
+        };
+    }
+
+    private boolean isTypeAt(int index, ElementType type) {
+        return hasIndex(index) && getElement(index).getType() == type;
+    }
+
+    /**
+     * The sign that two joined repeats become.
+     *
+     * @param index the index of the repeat of the pair whose attachments the sign keeps
+     * @return a detached {@code REPEAT_LEFT_RIGHT}, in no line
+     */
+    default StaffElement joinedRepeatFrom(int index) {
+        return StaffElement.convertedFrom(ElementType.REPEAT_LEFT_RIGHT, getElement(index));
+    }
+
+    /**
      * @return {@code null} when the element before {@code index} is not a note with a glissando,
      *     or when there is no element before it
      */
@@ -190,6 +245,20 @@ public interface StaffElementRun {
 
     default boolean hasGlissandoInto(int index) {
         return noteWithGlissandoInto(index) != null;
+    }
+
+    /**
+     * A glissando leads to the pitched note directly after its first note. A barline breaks it,
+     * although a word can run over one.
+     *
+     * @return whether the element at {@code index} is a note with a glissando and no pitched note
+     *     stands directly after it in this run; false when {@code index} is outside the run
+     */
+    default boolean hasGlissandoWithoutSecondNote(int index) {
+        return hasIndex(index)
+            && getElement(index) instanceof NoteElement note
+            && note.hasGlissando()
+            && !(hasIndex(index + 1) && getElement(index + 1).getType().isPitchedNote());
     }
 
     /**
@@ -512,10 +581,9 @@ public interface StaffElementRun {
     }
 
     /**
-     * Returns the {@link EffectiveRange} of every key change at or after {@code fromIndex} that
-     * restates the key already in effect immediately before it — a stranded key change, which
-     * cancels nothing and so draws no signature at all — each widened to the pair it belongs to,
-     * so the barline it sits behind goes with it.
+     * Returns the {@link #restatingKeyChangeRange} of every key change at or after
+     * {@code fromIndex} that restates the key already in effect immediately before it — a stranded
+     * key change, which cancels nothing and so draws no signature at all.
      *
      * <p>{@code keyInEffect} is the key that <em>will</em> be in effect at {@code fromIndex} once
      * the caller's edit commits, not what is in effect now: this query is pure and pre-mutation,
@@ -531,7 +599,7 @@ public interface StaffElementRun {
      *                    caller's edit commits
      * @return the ranges to remove, in ascending order and pairwise disjoint. The first may begin
      *     one index below {@code fromIndex}, when a key change stands at {@code fromIndex} itself
-     *     and the barline it sits behind is taken with it
+     *     and the barline in front of it goes with it
      * @invariant A caller deleting these itself must work from the last range to the first, since
      *     removing an earlier range shifts the indices of every later one.
      *     {@link Line#deleteRanges} discharges that obligation.
@@ -547,7 +615,7 @@ public interface StaffElementRun {
                 // The tracked key never advances past a stranded key change, because it already
                 // equals it, so one forward pass finds every one of them.
                 if (keyChange.getKey() == trackedKey) {
-                    ranges.add(effectiveRange(ElementRange.single(index)));
+                    ranges.add(restatingKeyChangeRange(index));
                 } else {
                     trackedKey = keyChange.getKey();
                 }
@@ -733,12 +801,13 @@ public interface StaffElementRun {
     }
 
     /**
-     * An {@link ElementRange} already widened by {@link #effectiveRange}, with no half of a pair
-     * cut off at either end. The methods that delete take this type, so an unwidened range
-     * cannot reach them.
+     * An {@link ElementRange} whose removal leaves no element without the neighbor that it cannot
+     * stand without. The methods that delete take this type, so a range that nobody checked for
+     * that cannot reach them.
      *
-     * @invariant {@link #range()} is the value {@link #effectiveRange} returned for some raw
-     *     range on the run that produced it, possibly moved along the run by {@link #shiftedBy}
+     * @invariant {@link #range()} is the value that {@link #effectiveRange} or
+     *     {@link #restatingKeyChangeRange} returned on the run that produced it, possibly moved
+     *     along the run by {@link #shiftedBy}
      */
     final class EffectiveRange {
 

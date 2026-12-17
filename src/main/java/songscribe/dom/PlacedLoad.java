@@ -40,9 +40,9 @@ record PlacedLoad(Song song) {
      *   <li>The word gaps are filled next and unreported, because a file stores no lyric on a note
      *       inside a word, and each repair after them then starts from lyrics that hold the rule
      *       that {@link LyricChain} states for the notes of a word.</li>
-     *   <li>The grace-note glissando stage precedes the terminal stage, which can add a barline
-     *       after the last line's last element, because the grace-note repairs after it read the
-     *       host of every paired grace note.</li>
+     *   <li>The glissando stage precedes the terminal stage, because the removal of a final barline
+     *       can put a note behind a glissando that the file leads to the barline. It precedes the
+     *       lyric repairs, because they read the host of every paired grace note.</li>
      *   <li>The terminal stage runs after the placements, so a span on a final barline it removes,
      *       or on a last element it replaces, is judged by the span sweep and reported.</li>
      *   <li>The chain repairs, which end the chains at a repeat and the words and melismas at the
@@ -67,7 +67,7 @@ record PlacedLoad(Song song) {
         var lines = song.getLines();
         lines.forEach(Line::fillWordGaps);
 
-        GraceGlissandoLoadPass.run(song);
+        GlissandoLoadPass.run(song);
         TerminalLoadPass.run(song);
 
         repairLyricsReported(lines, () -> lines.forEach(Line::endChainsAtRepeats), RecordedChange::lyricChainsEnded);

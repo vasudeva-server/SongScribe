@@ -64,15 +64,19 @@ final class TerminalMaintainer {
         var outgoingTerminalType = outgoingTerminalType(previousLastLine, newLastLine);
         var typeToInstall = terminalTypeToInstall(outgoingTerminalType, newLastLine);
 
+        var addedTerminal = newTerminalElement(typeToInstall);
+
         //noinspection ConstantValue
         if (outgoingTerminalType != null && previousLastLine != null) {
-            previousLastLine.removeElement(previousLastLine.elementCount() - 1);
+            var outgoingIdx = previousLastLine.elementCount() - 1;
+            addedTerminal = terminalElementReplacing(typeToInstall, previousLastLine.getElement(outgoingIdx));
+            previousLastLine.removeElement(outgoingIdx);
         }
 
         var lastIdx = newLastLine.elementCount() - 1;
 
         if (lastIdx < 0) {
-            newLastLine.addElement(newTerminalElement(typeToInstall));
+            newLastLine.addElement(addedTerminal);
             return;
         }
 
@@ -93,7 +97,7 @@ final class TerminalMaintainer {
                 lastIdx,
                 terminalElementReplacing(typeToInstall, newLastLine.getElement(lastIdx)));
         } else {
-            newLastLine.addElement(newTerminalElement(typeToInstall));
+            newLastLine.addElement(addedTerminal);
         }
     }
 

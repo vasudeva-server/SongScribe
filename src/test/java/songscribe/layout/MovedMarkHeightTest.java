@@ -44,9 +44,8 @@ import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.SpanFactory.trillOver;
@@ -213,7 +212,7 @@ class MovedMarkHeightTest extends UnitTest {
     private static MovableMark spanOver(String notation, SpanBuilder builder) {
         var line = lineAfterTheFirst(notation);
         var wholeLine = new ElementRange(0, line.elementCount() - 1);
-        var span = addWithoutTracking(line.getSong(), () -> builder.over(line, wholeLine));
+        var span = addInEdit(line.getSong(), () -> builder.over(line, wholeLine));
 
         return MovableMark.of(line, span);
     }
@@ -226,7 +225,7 @@ class MovedMarkHeightTest extends UnitTest {
         var line = lineAfterTheFirst(FOUR_NOTES);
         var attachment = new AnnotationAttachment(
             Annotation.of("dolce", Annotation.Alignment.LEFT, Direction.UP));
-        arrange(line.getSong(), () -> line.getElement(0).putAttachment(attachment));
+        line.getElement(0).putAttachment(attachment);
 
         return MovableMark.of(line, attachment);
     }

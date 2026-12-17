@@ -42,8 +42,6 @@ public interface ScoreActions {
         PrefsKey.PLAYBACK_VOLUME
     );
 
-    void clearSelection();
-
     void repaint();
 
     void setPreviewElement(@Nullable StaffElement element);

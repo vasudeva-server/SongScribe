@@ -28,13 +28,13 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 
-import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay;
 import songscribe.dom.Beam;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
@@ -53,16 +53,13 @@ import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletValidator;
-import songscribe.message.MessageSubscription;
-import songscribe.message.notification.SongWasEditedNotification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.beamOver;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
@@ -131,10 +128,10 @@ class PasteSpanReconciliationTest extends UnitTest {
     private static Straddled reconcileStraddle(StraddleCase testCase) {
         var destination = lineOfNotation(testCase.notation());
         var destinationSpan = testCase.destinationSpan().apply(destination);
-        addWithoutTracking(destination.getSong(), () -> destinationSpan);
+        addInEdit(destination.getSong(), () -> destinationSpan);
 
         var source = lineOfNotation(testCase.notation());
-        addWithoutTracking(source.getSong(), () -> testCase.fragmentSpan().apply(source));
+        addInEdit(source.getSong(), () -> testCase.fragmentSpan().apply(source));
 
         var pasted = Fragment.capture(source, wholeRangeOf(source)).instantiate();
         var fragmentSpan = pasted.spans().getFirst();
@@ -263,24 +260,17 @@ class PasteSpanReconciliationTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("acceptedCases")
-    void testAnAcceptedSpanIsAddedCarryingItsUserOffsetsAndNothingIsReported(AcceptedCase testCase) {
+    void testAnAcceptedSpanIsAddedAsANewSpanCarryingItsUserOffsetsAndNothingIsReported(AcceptedCase testCase) {
         var pasted = pasteOntoEmptyLine(testCase);
 
         assertThat(pasted.reports()).isEmpty();
         assertThat(pasted.spansOnLine()).singleElement()
             .isInstanceOf(testCase.kind())
+            .isNotSameAs(pasted.fragmentSpan())
             .satisfies(span -> {
                 assertThat(span.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
                 assertThat(span.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
             });
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("acceptedCases")
-    void testASpanItsFactoryAcceptsIsAddedAsTheOneTheFactoryBuiltNotTheFragments(AcceptedCase testCase) {
-        var pasted = pasteOntoEmptyLine(testCase);
-
-        assertThat(pasted.spansOnLine()).singleElement().isNotSameAs(pasted.fragmentSpan());
     }
 
     @ParameterizedTest
@@ -320,7 +310,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         var span = testCase.span().apply(source);
         span.setUserXOffsetSs(USER_X_OFFSET_SS);
         span.setUserYOffsetSs(USER_Y_OFFSET_SS);
-        addWithoutTracking(source.getSong(), () -> span);
+        addInEdit(source.getSong(), () -> span);
 
         var destination = lineOfNotation(EMPTY_LINE);
 
@@ -346,7 +336,7 @@ class PasteSpanReconciliationTest extends UnitTest {
     @MethodSource("refusedEndingCases")
     void testAnEndingTheDestinationRefusesIsNotAddedAndIsReportedWithTheRulesReason(RefusedEndingCase testCase) {
         var source = lineOfNotation(ENDING_LINE);
-        addWithoutTracking(source.getSong(), () -> endingOver(source, wholeRangeOf(source)));
+        addInEdit(source.getSong(), () -> endingOver(source, wholeRangeOf(source)));
 
         var elements = testCase.elements().get();
         var destination = buildSong(
@@ -391,14 +381,13 @@ class PasteSpanReconciliationTest extends UnitTest {
     private static Line quaversWithTempoChangeAt(int length, int markedIndex) {
         var line = lineOfNotation(String.join(" ", Collections.nCopies(length, QUAVER_TOKEN)));
 
-        arrange(line.getSong(), () ->
-            line.getElement(markedIndex).putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO)));
+        line.getElement(markedIndex).putAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
 
         return line;
     }
 
     private static void addTriplet(Line source, ElementRange range) {
-        addWithoutTracking(source.getSong(), () -> tripletOver(source, range, NoteValue.EIGHTH));
+        addInEdit(source.getSong(), () -> tripletOver(source, range, NoteValue.EIGHTH));
     }
 
     private static void assertOnlyTheMetronomeMarkIsReported(List<ReportedChange> reports) {
@@ -453,7 +442,7 @@ class PasteSpanReconciliationTest extends UnitTest {
     @MethodSource("strandedCases")
     void testASpanEndingOnARemovedKeyChangeBarlineIsDroppedAndReported(StrandedCase testCase) {
         var source = lineOfNotation(testCase.notation());
-        addWithoutTracking(source.getSong(), () -> testCase.span().apply(source));
+        addInEdit(source.getSong(), () -> testCase.span().apply(source));
 
         var song = compactSong(RUNNING_KEY, EMPTY_LINE, EMPTY_LINE, EMPTY_LINE);
         var destination = song.getLine(FIRST_LINE);
@@ -508,22 +497,21 @@ class PasteSpanReconciliationTest extends UnitTest {
 
     /** Pastes {@code reduction} inside a modification bracket, and returns what the paste reported. */
     private static List<ReportedChange> land(Fragment.Reduction reduction, Line destination, int insertIndex) {
-        var recorder = new ReportRecorder();
+        var entries = new ArrayList<ReportedChange>();
 
-        try {
+        BatchReplay.ReportRecorder.whileRecording(recorder -> {
             destination.getSong().withModification(() -> FragmentPaste.paste(
                 destination, new InsertionTarget.AtIndex(insertIndex), reduction));
-        } finally {
-            recorder.dispose();
-        }
+            recorder.reports().forEach(entries::addAll);
+        });
 
-        return recorder.entries();
+        return entries;
     }
 
     @Test
     void testASpanLeftOutWithAllItsNotesIsReportedOnTheDestinationLine() {
         var source = lineOfNotation(THREE_QUAVERS);
-        var trill = addWithoutTracking(source.getSong(), () -> trillOver(source, wholeRangeOf(source)));
+        var trill = addInEdit(source.getSong(), () -> trillOver(source, wholeRangeOf(source)));
         var reduction = new Fragment.Reduction(new Fragment(List.of(crotchet()), List.of()), List.of(trill));
 
         var reports = land(reduction, lineOfNotation(EMPTY_LINE), 0);
@@ -532,24 +520,5 @@ class PasteSpanReconciliationTest extends UnitTest {
             ChangeHeading.TRILLS_REMOVED,
             ChangeReason.General.ENDPOINT_DELETED,
             new LineRange(FIRST_LINE, FIRST_LINE)));
-    }
-
-    /** Takes the entries of every change report the edit delivers on the class's bus. */
-    static final class ReportRecorder {
-        private final List<ReportedChange> entries = new ArrayList<>();
-        private final MessageSubscription subscription = new MessageSubscription(this);
-
-        @Handler
-        void songWasEdited(SongWasEditedNotification notification) {
-            entries.addAll(notification.getReport().changes());
-        }
-
-        List<ReportedChange> entries() {
-            return entries;
-        }
-
-        void dispose() {
-            subscription.dispose();
-        }
     }
 }

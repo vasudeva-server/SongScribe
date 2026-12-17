@@ -41,7 +41,6 @@ import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
@@ -243,7 +242,7 @@ class MissingLyricCheckTest extends UnitTest {
         var anchor = syllable("la", SyllableEnd.WORD_END);
         var song = songOfLine(anchor, crotchet());
 
-        arrange(song, () -> song.getLine(0).addTie(anchor));
+        song.withModification(() -> song.getLine(0).addTie(anchor));
 
         return new Scenario(song, List.of());
     }

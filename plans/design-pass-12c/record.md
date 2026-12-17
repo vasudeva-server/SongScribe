@@ -22,7 +22,7 @@ Tests:
 
 - `src/test/java/songscribe/dom/DeliveredEditTest.java`
 - `src/test/java/songscribe/dom/EditRefusalTest.java`
-- `src/test/java/songscribe/dom/ModificationSessionTest.java`
+- `src/test/java/songscribe/dom/EditSessionTest.java`
 - `src/test/java/songscribe/dom/ProvisionalInsertionTest.java`
 
 | Step | Status | Gate | Plan | Notes |
@@ -80,8 +80,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
-
-- **→ Pass 12d.** `SamePitchRuleTest.testAnEditThatBringsTwoNotesOntoOnePitchKeepsTheSamePitchRuleAndUndoRestoresTheLine` pins the undo promise that `ModificationSessionTest` pins for every rule. Triage its undo half as a duplicate.
 
 ## Domain promises decided
 

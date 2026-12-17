@@ -21,7 +21,6 @@
 package songscribe.dom;
 
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -30,6 +29,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -37,6 +37,8 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -57,7 +59,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * the element paired with either end, behind every kind of bar a key change can stand behind,
  * and {@link StaffElementRun#beginIncludingKeyChangeBarline} takes the barline half of that
  * widening without the grace-note half. {@link StaffElementRun#keyBefore(int, Key)} reads the key
- * a position is in under a supposed start key.
+ * a position is in under a supposed start key. {@link StaffElementRun#joinedRepeatIndex} joins a
+ * closing repeat and the opening repeat directly behind it, and no other two bars.
  */
 class StaffElementRunTest extends UnitTest {
 
@@ -572,8 +575,7 @@ class StaffElementRunTest extends UnitTest {
     @Test
     void testBarCasesCoverEveryBarType() {
         assertThat(barCases().map(BarCase::type))
-            .containsExactlyInAnyOrderElementsOf(
-                Stream.of(ElementType.values()).filter(ElementType::isBar).toList());
+            .containsExactlyInAnyOrderElementsOf(barTypes().toList());
     }
 
     /**
@@ -701,5 +703,65 @@ class StaffElementRunTest extends UnitTest {
     @MethodSource("runsWithoutLeadingBars")
     void testARunThatDoesNotStartWithABarlineHasNoLeadingBars(String description, Supplier<StaffElementRun> run) {
         assertThat(run.get().leadingBars()).isNull();
+    }
+
+    private static NoteElement noteWith(Slide slide) {
+        var note = crotchet();
+
+        note.setSlide(slide);
+
+        return note;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(ElementType.class)
+    void testAGlissandoHasItsSecondNoteOnlyWhenAPitchedNoteStandsDirectlyAfterIt(ElementType followingType) {
+        var run = new DetachedRun(List.of(noteWith(Slide.GLISSANDO), followingType.newInstance()));
+
+        assertThat(run.hasGlissandoWithoutSecondNote(0)).isEqualTo(!followingType.isPitchedNote());
+    }
+
+    @Test
+    void testAGlissandoAtTheEndOfARunHasNoSecondNote() {
+        var run = new DetachedRun(List.of(crotchet(), noteWith(Slide.GLISSANDO)));
+
+        assertThat(run.hasGlissandoWithoutSecondNote(1)).isTrue();
+    }
+
+    @Test
+    void testAFallANoteWithNoSlideAndAnIndexOutsideTheRunHaveNoGlissandoWithoutASecondNote() {
+        var run = new DetachedRun(List.of(noteWith(Slide.FALL), crotchet(), singleBarline()));
+
+        assertThat(run.hasGlissandoWithoutSecondNote(0)).as("a fall").isFalse();
+        assertThat(run.hasGlissandoWithoutSecondNote(1)).as("a note with no slide").isFalse();
+        assertThat(run.hasGlissandoWithoutSecondNote(2)).as("a barline").isFalse();
+        assertThat(run.hasGlissandoWithoutSecondNote(-1)).as("before the run").isFalse();
+        assertThat(run.hasGlissandoWithoutSecondNote(run.elementCount())).as("past the run").isFalse();
+    }
+
+    /** Two bars, which are the whole run, so each also stands at an end of it. */
+    private record BarPair(ElementType first, ElementType second) {
+
+        boolean joins() {
+            return first == ElementType.REPEAT_RIGHT && second == ElementType.REPEAT_LEFT;
+        }
+
+        @Override
+        public String toString() {
+            return first + " then " + second;
+        }
+    }
+
+    static Stream<BarPair> barPairs() {
+        return barTypes().flatMap(first -> barTypes().map(second -> new BarPair(first, second)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("barPairs")
+    void testAClosingRepeatAndTheOpeningRepeatBehindItJoinEachOtherAndNoOtherTwoBarsJoin(BarPair pair) {
+        var run = new DetachedRun(List.of(bar(pair.first()), bar(pair.second())));
+
+        assertThat(run.joinedRepeatIndex(0)).as("the join of the first bar").isEqualTo(pair.joins() ? 1 : null);
+        assertThat(run.joinedRepeatIndex(1)).as("the join of the second bar").isEqualTo(pair.joins() ? 0 : null);
     }
 }

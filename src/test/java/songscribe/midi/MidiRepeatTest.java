@@ -20,29 +20,29 @@
 
 package songscribe.midi;
 
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Key;
-import songscribe.dom.LineDraft;
-import songscribe.dom.NoteElement;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.arrange;
-import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatLeftRight;
 import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.midi.MidiLetters.A_POSITION;
+import static songscribe.midi.MidiLetters.B_POSITION;
+import static songscribe.midi.MidiLetters.C_POSITION;
+import static songscribe.midi.MidiLetters.ENDING_OVER_B_AND_C;
+import static songscribe.midi.MidiLetters.letterOf;
+import static songscribe.midi.MidiLetters.lineWithoutAccidentals;
+import static songscribe.midi.MidiLetters.song;
 import static songscribe.midi.MidiSequences.PLAIN_PLAYBACK;
 import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
 import static songscribe.midi.MidiSequences.noteOnPitches;
@@ -58,45 +58,14 @@ import static songscribe.midi.MidiSequences.playbackOf;
  */
 class MidiRepeatTest extends UnitTest {
 
-    private static final int FIRST_LINE = 0;
-
-    /** Three staff positions, one per letter a case's notation names. */
-    private static final int A_POSITION = 0;
-    private static final int B_POSITION = 2;
-    private static final int C_POSITION = 4;
-
-    /** The ending over the notes B and C of {@link #endingLines}: from index 2 to index 4. */
-    private static final int ENDING_ANCHOR_INDEX = 2;
-    private static final int ENDING_END_INDEX = 4;
-    private static final ElementRange ENDING_OVER_B_AND_C = new ElementRange(ENDING_ANCHOR_INDEX, ENDING_END_INDEX);
-
-    private int pitchA;
-    private int pitchB;
-    private int pitchC;
-
-    @BeforeAll
-    void computeLetterPitches() {
-        var song = SongFactory.buildSong(line -> {
-            line.line().setKey(Key.NO_ACCIDENTALS);
-            line.append(note(A_POSITION));
-            line.append(note(B_POSITION));
-            line.append(note(C_POSITION));
-        });
-        var line = song.getLine(FIRST_LINE);
-
-        pitchA = ((NoteElement) line.getElement(0)).getPitch();
-        pitchB = ((NoteElement) line.getElement(1)).getPitch();
-        pitchC = ((NoteElement) line.getElement(2)).getPitch();
-    }
-
     /**
      * A song built from one {@link SongFactory.LineBuilder} per line, and the order its notes
      * must sound in.
      *
      * @param description   the case, as the test's display name
      * @param lines         the song's lines, in song order
-     * @param expectedOrder the letters {@link #pitchA}, {@link #pitchB} and {@link #pitchC} name,
-     *                      in the order their note-ons must appear
+     * @param expectedOrder the letters of {@link MidiLetters}, in the order their note-ons must
+     *                      appear
      * @param settings      how the playback sounds the song, repeats taken or not
      * @param ending        the range of the first line's elements an ending covers, or
      *                      {@code null} when the song has none
@@ -118,17 +87,7 @@ class MidiRepeatTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("repeatCases")
     void testPlaybackFollowsTheRepeatMarkers(RepeatCase testCase) throws Exception {
-        var song = SongFactory.buildSong(testCase.lines());
-        var ending = testCase.ending();
-
-        if (ending != null) {
-            // An ending is judged against the song's repeat sections, so it is placed once the
-            // line is in the song.
-            var placed = endingOver(song.getLine(FIRST_LINE), ending);
-
-            arrange(song, () -> placed.addTo());
-        }
-
+        var song = song(testCase.lines(), testCase.ending());
         var sequence = playbackOf(song, testCase.settings());
         var order = new StringBuilder();
 
@@ -137,34 +96,11 @@ class MidiRepeatTest extends UnitTest {
         assertThat(order.toString()).isEqualTo(testCase.expectedOrder());
     }
 
-    private String letterOf(int pitch) {
-        if (pitch == pitchA) {
-            return "A";
-        }
-
-        if (pitch == pitchB) {
-            return "B";
-        }
-
-        if (pitch == pitchC) {
-            return "C";
-        }
-
-        throw new AssertionError("a note-on at an unexpected pitch: " + pitch);
-    }
-
-    private static SongFactory.LineBuilder firstLine(Consumer<LineDraft> populate) {
-        return line -> {
-            line.line().setKey(Key.NO_ACCIDENTALS);
-            populate.accept(line);
-        };
-    }
-
     static Stream<RepeatCase> repeatCases() {
         return Stream.of(
             new RepeatCase("|: A :| B plays A A B",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(repeatLeft());
                         line.append(note(A_POSITION));
                         line.append(repeatRight());
@@ -175,7 +111,7 @@ class MidiRepeatTest extends UnitTest {
 
             new RepeatCase("A :| B plays A A B",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(note(A_POSITION));
                         line.append(repeatRight());
                         line.append(note(B_POSITION));
@@ -185,7 +121,7 @@ class MidiRepeatTest extends UnitTest {
 
             new RepeatCase("A :| B :| plays A A B, the second :| having no open section",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(note(A_POSITION));
                         line.append(repeatRight());
                         line.append(note(B_POSITION));
@@ -196,7 +132,7 @@ class MidiRepeatTest extends UnitTest {
 
             new RepeatCase("A || B :| plays A B, the || having closed the section before the :|",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(note(A_POSITION));
                         line.append(doubleBarline());
                         line.append(note(B_POSITION));
@@ -207,7 +143,7 @@ class MidiRepeatTest extends UnitTest {
 
             new RepeatCase("|: A :|: B :| C plays A A B B C",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(repeatLeft());
                         line.append(note(A_POSITION));
                         line.append(repeatLeftRight());
@@ -220,7 +156,7 @@ class MidiRepeatTest extends UnitTest {
 
             new RepeatCase("|: A on one line, B :| C on the next, plays A B A B C",
                 new SongFactory.LineBuilder[] {
-                    firstLine(line -> {
+                    lineWithoutAccidentals(line -> {
                         line.append(repeatLeft());
                         line.append(note(A_POSITION));
                     }),
@@ -242,11 +178,11 @@ class MidiRepeatTest extends UnitTest {
 
     /**
      * {@code |: A B :| C}: a repeated section whose closing {@code :|} is the split of the ending
-     * {@link #ENDING_OVER_B_AND_C} covers, B being the first bracket and C the second.
+     * {@link MidiLetters#ENDING_OVER_B_AND_C} covers, B being the first bracket and C the second.
      */
     private static SongFactory.LineBuilder[] endingLines() {
         return new SongFactory.LineBuilder[] {
-            firstLine(line -> {
+            lineWithoutAccidentals(line -> {
                 line.append(repeatLeft());
                 line.append(note(A_POSITION));
                 line.append(note(B_POSITION));

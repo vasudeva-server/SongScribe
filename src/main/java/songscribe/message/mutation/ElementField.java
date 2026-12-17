@@ -37,8 +37,9 @@ public enum ElementField {
     LYRIC,
 
     /**
-     * {@code KeyInheritance.maintainInvariant} re-derives what every following line inherits off the
-     * resulting {@link ElementModification}, so a key edit propagates through undo and redo too.
+     * The key of a key change. A modification that rewrites it must name this field, because the
+     * keys that the following lines inherit are brought up to date only for a modification that
+     * does, in an undo and a redo too.
      */
     KEY;
 

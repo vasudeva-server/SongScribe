@@ -189,7 +189,6 @@ public abstract class UnitTest {
         when(songMock.getDefaultRestLengthSs()).thenReturn(Song.DEFAULT_REST_LENGTH_SS);
         when(songMock.getLineWidthSs()).thenReturn(new Ss(UNCONSTRAINED_LINE_WIDTH_SS));
         when(songMock.keyInheritance()).thenReturn(mock(KeyInheritance.class));
-        when(songMock.recordsChanges()).thenReturn(false);
         doAnswer(answerVoid(Runnable::run))
             .when(songMock).withModification(any(Runnable.class));
         doAnswer(answerVoid((String label, Runnable body) -> body.run()))

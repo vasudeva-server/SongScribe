@@ -43,6 +43,7 @@ import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.songOfLines;
@@ -198,17 +199,7 @@ class AttachmentDialogControllerTest extends UnitTest {
     @Test
     void testCasesCoverEveryAttachmentController() {
         assertThat(modificationCases().<Class<?>>map(ModificationCase::controllerType))
-            .containsExactlyInAnyOrderElementsOf(leavesOf(AttachmentDialogController.class).toList());
-    }
-
-    private static Stream<Class<?>> leavesOf(Class<?> type) {
-        var permitted = type.getPermittedSubclasses();
-
-        if (permitted == null) {
-            return Stream.of(type);
-        }
-
-        return Stream.of(permitted).flatMap(AttachmentDialogControllerTest::leavesOf);
+            .containsExactlyInAnyOrderElementsOf(SealedTypes.leavesOf(AttachmentDialogController.class));
     }
 
     /**

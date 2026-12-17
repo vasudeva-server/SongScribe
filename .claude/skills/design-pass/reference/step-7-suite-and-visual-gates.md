@@ -6,16 +6,13 @@ it is two runs in a fixed order.
 
 **First run the target's own classes yourself**:
 `./scripts/test.sh <the target's test classes>`, which builds both trees
-itself. Fix every failure before you go on, so the user's run is not spent on
-a failure the target's own tests already show.
+itself. Fix every failure before you go on, so the whole-suite run is not spent
+on a failure the target's own tests already show.
 
-**Then ask the user to run the whole suite, and wait.** A contract or type
-change here can break a caller in another package, which is what the whole
-suite is for — and the whole suite is the user's to start.
-State that the pass is at its gate and which packages the change can reach, and
-let the user decide when to spend the run. Never attempt
-the suite yourself, in any form — not by naming many classes at once, not
-through Gradle, not by any other spelling.
+**Then run the whole unit suite yourself, without asking**:
+`./scripts/test.sh unit`. A contract or type change here can break a caller in
+another package, which is what the whole suite is for. This gate runs it
+whatever the number of affected tests.
 
 Never rerun a failure with extra flags, and never assume a failure is
 pre-existing. **A failing test means one of three things — code, test, or

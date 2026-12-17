@@ -19,11 +19,14 @@
  */
 package songscribe.dom;
 
+import java.util.EnumSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -101,6 +104,14 @@ final class LoadSession extends ModificationSession {
     @Override
     void applyChange(Mutation mutation, Runnable mutator) {
         mutator.run();
+    }
+
+    @Override
+    @Nullable ElementModification modifyElement(
+        Line line, int index, EnumSet<ElementField> fields, Runnable mutator) {
+
+        mutator.run();
+        return null;
     }
 
     @Override

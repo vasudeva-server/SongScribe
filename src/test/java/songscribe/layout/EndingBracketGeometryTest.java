@@ -42,9 +42,10 @@ import songscribe.smufl.SMuFLMetadata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
-import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.bar;
+import static songscribe.dom.StaffElementFactory.barTypes;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -94,9 +95,7 @@ class EndingBracketGeometryTest extends UnitTest {
     private static final ElementType SPLIT_TYPE = ElementType.REPEAT_RIGHT;
 
     /** Every bar and repeat: what a bracket may run on to. */
-    private static final List<ElementType> BAR_TYPES = Stream.of(ElementType.values())
-        .filter(ElementType::isBar)
-        .toList();
+    private static final List<ElementType> BAR_TYPES = barTypes().toList();
 
     /** The bars the engraving recognizes; a new bar type fails the coverage test until listed. */
     private static final List<ElementType> EXPECTED_BAR_TYPES = List.of(
@@ -390,11 +389,7 @@ class EndingBracketGeometryTest extends UnitTest {
         throw new IllegalArgumentException("the fixture has no element of type " + type);
     }
 
-    /**
-     * A one-line song of {@code elements}, carrying one ending, with a stub column per element.
-     * The ending is placed once the line is in the song, because {@link Ending#spanning} reads the
-     * song's repeat sections.
-     */
+    /** A one-line song of {@code elements}, carrying one ending, with a stub column per element. */
     private static Fixture fixtureOf(List<StaffElement> elements, int anchorIndex, int endIndex) {
         var song = SongFactory.buildSong(line -> {
             for (var element : elements) {
@@ -402,7 +397,7 @@ class EndingBracketGeometryTest extends UnitTest {
             }
         });
         var line = song.getLine(0);
-        var ending = addWithoutTracking(song, () -> endingOver(line, new ElementRange(anchorIndex, endIndex)));
+        var ending = addInEdit(song, () -> endingOver(line, new ElementRange(anchorIndex, endIndex)));
         var columns = new ArrayList<ElementColumn>(elements.size());
 
         for (var index = 0; index < elements.size(); index++) {

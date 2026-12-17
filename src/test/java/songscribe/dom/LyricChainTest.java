@@ -30,6 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
@@ -313,7 +314,7 @@ class LyricChainTest extends UnitTest {
     @Test
     void testTheCommitCasesCoverEveryEdit() {
         assertThat(commitCases().<Class<?>>map(testCase -> testCase.edit().getClass()).distinct())
-            .containsExactlyInAnyOrderElementsOf(sealedLeaves(LyricEdit.class).toList());
+            .containsExactlyInAnyOrderElementsOf(SealedTypes.leavesOf(LyricEdit.class));
     }
 
     /**
@@ -446,13 +447,5 @@ class LyricChainTest extends UnitTest {
         } finally {
             recorder.dispose();
         }
-    }
-
-    private static Stream<Class<?>> sealedLeaves(Class<?> type) {
-        var permitted = type.getPermittedSubclasses();
-
-        return permitted == null || permitted.length == 0
-            ? Stream.of(type)
-            : Stream.of(permitted).flatMap(LyricChainTest::sealedLeaves);
     }
 }

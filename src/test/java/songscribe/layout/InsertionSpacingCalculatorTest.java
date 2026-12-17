@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
@@ -152,12 +153,33 @@ class InsertionSpacingCalculatorTest extends UnitTest {
         var measuredLine = InsertionSpacingCalculator.calculateInsertion(
             ProjectedEdit.inserting(lineBefore, INSERTION_INDEX, List.of(crotchet())),
             layOut(lineBefore), LYRIC_MEASUREMENT).measuredLine();
+
+        assertAcceptedExactlyWhereTheLineLeftFits(measuredLine, lineLeft);
+    }
+
+    @Test
+    void testARestOnTheSecondNoteOfAGlissandoIsAcceptedExactlyWhereTheLineItLeavesFits() {
+        var lineBefore = songWithGlissando().getLine(0);
+        var songLeft = songWithGlissando();
+        var lineLeft = songLeft.getLine(0);
+        songLeft.withModification(restOnSecondNote(lineLeft)::make);
+
+        var measuredLine = MeasuredLine.of(restOnSecondNote(lineBefore).projectedEdit(), LYRIC_MEASUREMENT);
+
+        assertAcceptedExactlyWhereTheLineLeftFits(measuredLine, lineLeft);
+    }
+
+    /**
+     * @param measuredLine the line that the check measures, before the edit
+     * @param lineLeft     an equal line of another song, after the edit
+     */
+    private static void assertAcceptedExactlyWhereTheLineLeftFits(MeasuredLine measuredLine, Line lineLeft) {
         var columnsLeft = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(lineLeft);
 
         var verdicts = fineLineWidths()
             .mapToObj(lineWidthSs -> {
-                setLineWidth(songBefore, lineWidthSs);
-                setLineWidth(songLeft, lineWidthSs);
+                setLineWidth(measuredLine.line().getSong(), lineWidthSs);
+                setLineWidth(lineLeft.getSong(), lineWidthSs);
 
                 return new VerdictAt(
                     lineWidthSs,
@@ -197,8 +219,8 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     }
 
     /**
-     * @param accepted     whether the check accepts the insertion
-     * @param leftLineFits whether the line fits once the note is on it
+     * @param accepted     whether the check accepts the edit
+     * @param leftLineFits whether the line fits once the edit is made
      */
     private record VerdictAt(double lineWidthSs, boolean accepted, boolean leftLineFits) {}
 
@@ -210,6 +232,22 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     private static DoubleStream fineLineWidths() {
         return DoubleStream.iterate(
             0, lineWidthSs -> lineWidthSs <= STAFF_RIGHT_MARGIN_SS, lineWidthSs -> lineWidthSs + FINE_STEP_SS);
+    }
+
+    /** One line of three notes, with a glissando from the first to the second. */
+    private static Song songWithGlissando() {
+        return buildSong(line -> {
+            var first = crotchet();
+            first.setSlide(Slide.GLISSANDO);
+            line.append(first);
+            line.append(note(STAFF_POSITION));
+            line.append(crotchet());
+        });
+    }
+
+    private static ElementSubstitution restOnSecondNote(Line line) {
+        return new ElementSubstitution(
+            line, 1, StaffElement.convertedFrom(ElementType.CROTCHET_REST, line.getElement(1)));
     }
 
     /** One line of notes, each with one word of {@code words}. */

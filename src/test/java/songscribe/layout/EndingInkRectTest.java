@@ -34,7 +34,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 
 /**
@@ -80,7 +80,7 @@ class EndingInkRectTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, notation);
         var line = song.getLine(0);
         var wholeLine = new ElementRange(0, line.elementCount() - 1);
-        var ending = addWithoutTracking(song, () -> endingOver(line, wholeLine));
+        var ending = addInEdit(song, () -> endingOver(line, wholeLine));
         var volta = LineLayouts.layOut(line).decorationLayouts().endings().get(ending);
         assertThat(volta).isNotNull();
 

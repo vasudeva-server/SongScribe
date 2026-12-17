@@ -26,7 +26,6 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import net.engio.mbassy.listener.Handler;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -40,6 +39,7 @@ import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -53,7 +53,7 @@ import static songscribe.dom.TempoSongs.tempoChange;
 
 /**
  * What {@link Song#edit}, {@link Song#editForResult} and {@link Song#whenAccepted} promise about an edit
- * that the song refuses, and about one it accepts.
+ * that the song refuses, about one it accepts, and about one whose body throws.
  */
 class EditRefusalTest extends UnitTest {
 
@@ -72,38 +72,6 @@ class EditRefusalTest extends UnitTest {
     private static final String SECOND_FOLLOW_UP = "second follow-up";
     private static final String SONG_DID_CHANGE = "song did change";
     private static final String EDIT_WAS_REFUSED = "edit was refused";
-
-    /** What a refused edit must leave as it was. */
-    private record SongState(
-        Tempo tempo,
-        List<List<StaffElement>> elements,
-        List<@Nullable Object> marks,
-        List<Boolean> tiedToNext,
-        Object lyrics,
-        List<Key> runningKeys
-    ) {
-
-        static SongState of(Song song) {
-            var elements = song.getLines().stream().map(line -> List.copyOf(line.getElements())).toList();
-            var marks = new ArrayList<@Nullable Object>();
-            var tiedToNext = new ArrayList<Boolean>();
-
-            for (var line : elements) {
-                for (var element : line) {
-                    marks.add(switch (element.findAttachment(AttachmentKind.METRONOME)) {
-                        case null -> null;
-                        case TempoChangeAttachment tempoChange -> tempoChange.getTempo();
-                        case BeatChangeAttachment beatChange -> beatChange.getBeatChange();
-                    });
-                    tiedToNext.add(element instanceof NoteElement note && note.isTiedToNext());
-                }
-            }
-
-            return new SongState(
-                song.getTempo(), elements, marks, tiedToNext, LyricNotes.notation(song),
-                song.getLines().stream().map(Line::getRunningKey).toList());
-        }
-    }
 
     /** Records, in order, what an edit posts and the follow-ups that run. */
     private static final class EventRecorder {
@@ -221,7 +189,7 @@ class EditRefusalTest extends UnitTest {
         var song = testCase.song().get();
         assertThat(TempoMap.of(song).firstOutOfRange()).as("the fixture starts in range").isNull();
 
-        var before = SongState.of(song);
+        var before = SongReading.of(song);
 
         try (var undo = new SongUndo()) {
             EventRecorder.whileRecording(events -> {
@@ -234,7 +202,7 @@ class EditRefusalTest extends UnitTest {
                 assertThat(events).containsExactly(EDIT_WAS_REFUSED);
             });
 
-            assertThat(SongState.of(song)).isEqualTo(before);
+            assertThat(SongReading.of(song)).isEqualTo(before);
             assertThat(undo.history().isModified()).as("the song is modified").isFalse();
         }
     }
@@ -273,6 +241,22 @@ class EditRefusalTest extends UnitTest {
             assertThat(outcome).isEqualTo(EditOutcome.ACCEPTED);
             assertThat(events).containsExactly(FIRST_FOLLOW_UP, SECOND_FOLLOW_UP, SONG_DID_CHANGE);
         });
+    }
+
+    @Test
+    void testAFollowUpRunsOnceWhenTheEditThrowsAfterRegisteringItAndTheChangeStays() {
+        var song = fastSong();
+        var failure = new IllegalStateException("the edit failed");
+        var ran = new ArrayList<String>();
+
+        assertThatThrownBy(() -> song.edit(null, () -> {
+            song.whenAccepted(() -> ran.add(FOLLOW_UP));
+            setTempo(song, SLIGHTLY_FASTER_BPM);
+            throw failure;
+        })).isSameAs(failure);
+
+        assertThat(ran).containsExactly(FOLLOW_UP);
+        assertThat(song.getTempo()).isEqualTo(tempo(BeatUnit.CROTCHET, SLIGHTLY_FASTER_BPM));
     }
 
     @Test

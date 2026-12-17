@@ -335,15 +335,9 @@ public final class Song {
     }
 
     public void setMetadata(SongMetadata newMetadata) {
-        if (metadata.equals(newMetadata)) {
-            return;
-        }
-
-        var oldMetadata = metadata;
-        withModification(() -> applyChange(
-            new MetadataChange(MetadataField.SONG_METADATA, oldMetadata, newMetadata),
-            () -> metadata = newMetadata
-        ));
+        mutateMetadata(
+            MetadataField.SONG_METADATA, metadata, newMetadata, () -> metadata = newMetadata
+        );
     }
 
     public void setUnderLyrics(String text) {
@@ -442,8 +436,8 @@ public final class Song {
     }
 
     /**
-     * The song is not open for editing ({@link #recordsChanges()} is false): during a load
-     * or a suspension of mutation tracking. The placement repairs nothing at the line break in
+     * The song is not open for editing: it is in a load or under a suspension of mutation
+     * tracking. The placement repairs nothing at the line break in
      * front of the line, so in an edit it would leave a word or a melisma that crosses that break
      * unrepaired.
      *
@@ -458,10 +452,11 @@ public final class Song {
     }
 
     /**
-     * When the insertion makes {@code line} the new last line, the terminal invariant transfers to
-     * it, so the last element of the last line is always a valid terminal. The transfer is skipped
-     * during a load or while mutation tracking is suspended, so test setup can install lines with
-     * arbitrary terminals, and while replaying, because the replayed batch already holds it.
+     * When the insertion makes {@code line} the new last line, the terminal moves to it with its
+     * annotation, so the last element of the last line is always a valid terminal. The terminal does
+     * not move during a load, where the last line is not known until every line is added, nor while
+     * mutation tracking is suspended, nor while replaying, because the replayed batch already holds
+     * the move.
      *
      * <p>A tie on the last note of a line ends at the start of the next line, so the insertion can
      * move the end of a tie crossing out of the line before {@code line} or out of {@code line};
@@ -588,7 +583,11 @@ public final class Song {
         terminal.replaceTerminal(incomingType);
     }
 
-    public boolean recordsChanges() {
+    /**
+     * {@code false} in a load and under a suspension of mutation tracking; {@code true} in an undo
+     * and in a redo.
+     */
+    boolean recordsChanges() {
         return modifications.recordsChanges();
     }
 
@@ -623,11 +622,11 @@ public final class Song {
      * {@code body} runs with no bracket, and nothing is recorded or posted.
      *
      * <p>Every state change {@code body} makes must be recorded as a {@link Mutation} in this
-     * bracket's batch, through {@link #applyChange} or a {@code Line} helper wrapping it. Undo
-     * replays the recorded batch mechanically, so a change made outside that route — a raw
-     * {@code spans.removeIf}, a field written directly — is invisible to it and makes the round
-     * trip lossy. The failure is silent: the batch still replays cleanly, with the unrecorded
-     * change simply missing.
+     * bracket's batch, through {@link #applyChange}, {@link #modifyElement} or a {@code Line}
+     * helper wrapping one of them. Undo replays the recorded batch mechanically, so a change made
+     * outside those routes — a raw {@code spans.removeIf}, a field written directly — is invisible
+     * to it and makes the round trip lossy. The failure is silent: the batch still replays cleanly,
+     * with the unrecorded change simply missing.
      *
      * <p>The song refuses an edit that leaves the speed outside the range of
      * {@link QuarterNotesPerMinute} at any element. It judges only when the outermost bracket
@@ -693,7 +692,7 @@ public final class Song {
      *
      * @effects {@code followUp} runs after the outermost bracket closes and before its
      *     {@link SongDidChangeNotification}, in the order of the calls; it never runs when the
-     *     edit is refused. With no bracket open, or in a load, it runs at once
+     *     edit is refused. With no bracket open, it runs at once
      * @effects {@code followUp} also runs when the body of the edit throws after this call, because
      *     the changes made before the throw stay in the song
      */
@@ -705,18 +704,14 @@ public final class Song {
      * {@code mutation} is what undo replays, never {@code mutator}, so it must describe the song's
      * change in full.
      *
-     * <p>Every change that can move a key goes through this method, because it alone brings the
-     * {@link KeyInheritance key invariant} up to date. A change made elsewhere leaves wrong pitches
-     * on every line after it, with no error and nothing visible to notice.
+     * <p>Every change that can move a key goes through this method or {@link #modifyElement},
+     * because only they bring the {@link KeyInheritance key invariant} up to date. A change made
+     * elsewhere leaves wrong pitches on every line after it, with no error and nothing visible to
+     * notice.
      *
-     * <p>Every recorded change is followed by the chain walk ({@link AccidentalChain#walk} over
-     * {@link ChainEdit#of the edit the mutation made}), so no edit decides accidental states and
-     * none can skip it. Each restamp joins the same bracket's batch as an
-     * {@link ElementField#ACCIDENTAL} modification of its note, so undo restores it. The walk runs
-     * after the key invariant because it reads the keys the invariant maintains. It does not run
-     * on a replay of undo or redo, which applies the restamps the batch already recorded, nor in a
-     * load or under a suspension, where nothing is recorded. A load leaves a file reader's notes
-     * to the load stages, and grace mode's untracked insertion walks itself.
+     * <p>After a recorded change, the accidental state of every note that the change affects is
+     * decided, and undo of the edit restores the states from before it. An undo, a redo, a load
+     * and a suspension decide nothing.
      *
      * @throws IllegalStateException if mutation tracking is on and no modification bracket is
      *     open; during a load or under a suspension no bracket is required
@@ -725,7 +720,30 @@ public final class Song {
         modifications.applyChange(mutation, mutator);
 
         keyInheritance.maintainInvariant(mutation);
+        decideAccidentalsAfter(mutation);
+    }
 
+    /**
+     * Changes one element of {@code line} in place. An edit must be open, except in a load or
+     * under a suspension. A recorded change decides accidental states as {@link #applyChange} does.
+     *
+     * @param fields  the spans, the keys and the accidentals are judged by these alone, so a change
+     *                to a field that is not named leaves them wrong
+     * @param mutator it rewrites nothing outside {@code fields}
+     * @throws IllegalStateException if an edit must be open and none is; {@code mutator} does not
+     *     run
+     */
+    void modifyElement(Line line, int index, EnumSet<ElementField> fields, Runnable mutator) {
+        var modification = modifications.modifyElement(line, index, fields, mutator);
+
+        keyInheritance.maintainAfterModification(line, fields);
+
+        if (modification != null) {
+            decideAccidentalsAfter(modification);
+        }
+    }
+
+    private void decideAccidentalsAfter(Mutation mutation) {
         if (!repairsItself()) {
             return;
         }

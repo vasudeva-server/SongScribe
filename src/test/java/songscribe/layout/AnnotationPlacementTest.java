@@ -32,18 +32,20 @@ import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
-import songscribe.dom.NoteElement;
+import songscribe.dom.ElementType;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.lineWithBar;
 import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.StaffElementFactory.bar;
 
 /**
  * An annotation placed below the staff lies below the line's lyric band, clear of the other
  * below-staff annotations of its line, and the line's height reaches it, whatever its number of
- * lines. The line's painted bounds also reach the lint squiggle under it, and its spacing does not.
+ * lines, and on a bar as on a note. The line's painted bounds also reach the lint squiggle under it, and its spacing does not.
  */
 class AnnotationPlacementTest extends UnitTest {
 
@@ -79,6 +81,19 @@ class AnnotationPlacementTest extends UnitTest {
 
         assertThat(result.belowMidlineSs())
             .isGreaterThanOrEqualTo(inkRectOf(result, annotation).getMaxY() - TOLERANCE_SS);
+    }
+
+    @ParameterizedTest
+    @MethodSource("songscribe.dom.StaffElementFactory#barTypes")
+    void testAnAnnotationOnABarHasAPlaceThatTheLineReaches(ElementType barType) {
+        var bar = bar(barType);
+        var annotation = putBelowStaff(bar, Annotation.Alignment.LEFT);
+
+        var result = layOut(lineWithBar(bar));
+
+        var annotationRectSs = inkRectOf(result, annotation);
+        assertThat(annotationRectSs.isEmpty()).isFalse();
+        assertThat(result.belowMidlineSs()).isGreaterThanOrEqualTo(annotationRectSs.getMaxY() - TOLERANCE_SS);
     }
 
     @Test
@@ -123,20 +138,24 @@ class AnnotationPlacementTest extends UnitTest {
         assertThat(firstRectSs.intersects(secondRectSs)).isFalse();
     }
 
-    private static AnnotationAttachment putBelowStaff(NoteElement note, Annotation.Alignment alignment) {
-        return putBelowStaff(note, LONG_TEXT, alignment);
+    private static AnnotationAttachment putBelowStaff(StaffElement holder, Annotation.Alignment alignment) {
+        return putBelowStaff(holder, LONG_TEXT, alignment);
     }
 
     private static AnnotationAttachment putBelowStaff(
-            NoteElement note, String text, Annotation.Alignment alignment) {
+            StaffElement holder, String text, Annotation.Alignment alignment) {
         var attachment = new AnnotationAttachment(Annotation.of(text, alignment, Direction.DOWN));
-        note.putAttachment(attachment);
+        holder.putAttachment(attachment);
 
         return attachment;
     }
 
     private static LayoutResult layOut(StaffElement... elements) {
-        return LineLayouts.layOut(songOfLines(List.of(elements)).getLine(0));
+        return layOut(List.of(elements));
+    }
+
+    private static LayoutResult layOut(List<StaffElement> elements) {
+        return LineLayouts.layOut(songOfLines(elements).getLine(0));
     }
 
     private static Rectangle2D inkRectOf(LayoutResult result, AnnotationAttachment annotation) {

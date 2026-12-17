@@ -119,7 +119,7 @@ public final class RecordedChange {
             ChangeLines.on(line));
     }
 
-    public static RecordedChange glissandoRemoved(Line line) {
+    static RecordedChange graceGlissandoRemoved(Line line) {
         return new RecordedChange(
             ChangeHeading.GLISSANDOS_REMOVED,
             ChangeReason.General.GRACE_GLISSANDO_HOST,
@@ -174,7 +174,7 @@ public final class RecordedChange {
      * @param replacement the type that {@code element} is converted to: a bar, or a type that can
      *     hold every attachment of {@code element} ({@link ElementType#canHold})
      */
-    public static List<RecordedChange> attachmentsLostTo(ElementType replacement, Line line, StaffElement element) {
+    static List<RecordedChange> attachmentsLostTo(ElementType replacement, Line line, StaffElement element) {
         return element.attachmentsNotHeldBy(replacement).stream()
             .map(attachment -> attachmentRemoved(line, attachment, ChangeReason.General.BAR_CANNOT_HOLD))
             .toList();

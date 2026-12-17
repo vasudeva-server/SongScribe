@@ -507,7 +507,6 @@ public final class ScoreView
         repaint();
     }
 
-    @Override
     public void clearSelection() {
         // Callers repaint the line they are acting on, not the one losing its selection,
         // so the outgoing line would keep painting a stale highlight without this.

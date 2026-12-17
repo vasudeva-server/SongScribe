@@ -35,7 +35,6 @@ import songscribe.font.FontKey;
 import songscribe.font.InstalledFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
@@ -65,13 +64,11 @@ class HeaderRoundTripTest extends UnitTest {
     @Test
     void testTheFontsOfTheRolesWithNoTextSurviveASaveAndAReopen() throws Exception {
         var song = fullSong(EnumSet.of(FontKey.SUBTITLE, FontKey.BANGLA, FontKey.FOOTNOTE));
-        arrange(song, () -> {
-            song.setBanglaLyrics("");
-            song.setFootnotes("");
-            var metadata = song.getMetadata();
-            song.setMetadata(new SongMetadata(
-                metadata.number(), metadata.title(), new SongSubtitle(""), metadata.attribution()));
-        });
+        song.setBanglaLyrics("");
+        song.setFootnotes("");
+        var metadata = song.getMetadata();
+        song.setMetadata(new SongMetadata(
+            metadata.number(), metadata.title(), new SongSubtitle(""), metadata.attribution()));
 
         var reopened = roundTrip(song);
 
@@ -110,13 +107,11 @@ class HeaderRoundTripTest extends UnitTest {
     private static Song fullSong(Set<FontKey> rolesWithOwnFont) {
         var song = SongFactory.buildSong(line -> line.append(crotchet()));
 
-        arrange(song, () -> {
-            song.setMetadata(fullMetadata());
-            song.setBanglaLyrics("bangla");
-            song.setFootnotes("footnote");
-            song.setUnderLyrics("under");
-            song.setFonts(fontsOwnedBy(rolesWithOwnFont));
-        });
+        song.setMetadata(fullMetadata());
+        song.setBanglaLyrics("bangla");
+        song.setFootnotes("footnote");
+        song.setUnderLyrics("under");
+        song.setFonts(fontsOwnedBy(rolesWithOwnFont));
 
         return song;
     }

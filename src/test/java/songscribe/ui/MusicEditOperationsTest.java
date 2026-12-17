@@ -38,7 +38,7 @@ import songscribe.ui.selection.RangeQueries.HairpinResolution;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LineSpans.SPAN_ADJACENCY_REACH;
 import static songscribe.dom.SongFactory.lineOfQuavers;
-import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -173,7 +173,7 @@ class MusicEditOperationsTest extends UnitTest {
     /** A line of quavers long enough for {@code extent}, holding a crescendo over {@code crescendo}. */
     private static Line lineWithCrescendo(ElementRange crescendo, ElementRange extent) {
         var line = lineOfQuavers(extent.end() + 1);
-        addWithoutTracking(line.getSong(), () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, crescendo));
+        addInEdit(line.getSong(), () -> hairpinOver(line, Hairpin.Kind.CRESCENDO, crescendo));
         return line;
     }
 }

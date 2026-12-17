@@ -35,7 +35,7 @@ import songscribe.message.notification.SongWasEditedNotification;
  * Records what a test's edits deliver on the class's bus, for a test that undoes or
  * redoes an edit, or reads its batch or its report.
  */
-final class BatchReplay {
+public final class BatchReplay {
 
     private BatchReplay() {
     }
@@ -78,7 +78,7 @@ final class BatchReplay {
      * Takes the change report of each edit that the class's bus delivers, in delivery order. The
      * caller disposes it.
      */
-    static final class ReportRecorder {
+    public static final class ReportRecorder {
         private final List<ChangeReport> allReports = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
 
@@ -88,7 +88,7 @@ final class BatchReplay {
         }
 
         /** The entries of each non-empty report delivered since this recorder was made. */
-        List<List<ReportedChange>> reports() {
+        public List<List<ReportedChange>> reports() {
             return allReports.stream()
                 .filter(report -> !report.isEmpty())
                 .map(ChangeReport::changes)
@@ -111,7 +111,7 @@ final class BatchReplay {
          * @param body the edit and its assertions; reads the reports through the recorder it is
          *             handed
          */
-        static void whileRecording(Consumer<ReportRecorder> body) {
+        public static void whileRecording(Consumer<ReportRecorder> body) {
             var recorder = new ReportRecorder();
 
             try {

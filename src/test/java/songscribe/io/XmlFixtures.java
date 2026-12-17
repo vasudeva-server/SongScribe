@@ -22,6 +22,7 @@ package songscribe.io;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import songscribe.UnitTest;
 import songscribe.dom.Song;
 import songscribe.io.musicxml.MusicXmlWriter;
 
@@ -137,13 +138,14 @@ public final class XmlFixtures {
     }
 
     /**
-     * The document that the MusicXML writer makes of {@code song}.
+     * The document that the MusicXML writer makes of {@code song}, dated from
+     * {@link UnitTest#FIXED_CLOCK}, so the documents of two equal songs are equal.
      */
     public static String musicXmlDocument(Song song) {
         var text = new StringWriter();
         var writer = new PrintWriter(text);
 
-        MusicXmlWriter.writeSong(song, writer);
+        MusicXmlWriter.writeSong(song, writer, UnitTest.FIXED_CLOCK);
         writer.flush();
 
         return text.toString();

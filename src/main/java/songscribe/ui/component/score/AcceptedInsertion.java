@@ -54,7 +54,8 @@ public final class AcceptedInsertion<E extends StaffElement> {
      */
     public E land() {
         line.insertRun(index, List.of(element));
-        return landed();
+        EditModeManager.elementWasPlaced(line, index);
+        return element;
     }
 
     /**
@@ -62,12 +63,7 @@ public final class AcceptedInsertion<E extends StaffElement> {
      */
     public static ProvisionalInsertion landProvisionally(AcceptedInsertion<NoteElement> accepted) {
         var provisional = accepted.line.insertProvisionally(accepted.index, accepted.element);
-        accepted.landed();
+        EditModeManager.elementWasPlacedProvisionally(accepted.line, accepted.index);
         return provisional;
-    }
-
-    private E landed() {
-        EditModeManager.previewElementDidChange(line, index);
-        return element;
     }
 }

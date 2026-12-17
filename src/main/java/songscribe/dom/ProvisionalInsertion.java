@@ -27,8 +27,8 @@ import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
 
 /**
- * A note on a line that no undo step records yet, and whose repairs are not made yet: grace
- * mode's grace note, which becomes part of an undo step only once it is paired with a host.
+ * A note placed on a line ahead of its undo step. Nothing around it is repaired until the caller
+ * commits it.
  *
  * <p>The insertion and the accidental states its chain walk decides are on the song from the
  * moment it lands, so the score shows them. It ends in exactly one of {@link #commit} and

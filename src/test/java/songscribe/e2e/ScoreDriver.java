@@ -225,6 +225,14 @@ final class ScoreDriver {
         selectWith(app::clickBarlineButton, actionFor(Actions.BARLINE_ACTIONS, type));
     }
 
+    /**
+     * Nothing is selected on the score when this is called, because a repeat chosen then goes to
+     * the selected elements. The toolbar button of the repeat is enabled.
+     */
+    void selectRepeat(ElementType type) {
+        selectWith(app::clickToolbarButton, actionFor(Actions.REPEAT_ACTIONS, type));
+    }
+
     private static void selectWith(Consumer<UIAction> click, ElementTypeAction action) {
         // A click on the button of a selected action can turn the action off.
         if (!isSelected(action)) {
@@ -238,7 +246,7 @@ final class ScoreDriver {
         return AppDriver.readOnEventThread(action::isSelected);
     }
 
-    static ElementTypeAction actionFor(ElementTypeAction[] actions, ElementType type) {
+    private static ElementTypeAction actionFor(ElementTypeAction[] actions, ElementType type) {
         return Arrays.stream(actions)
             .filter(action -> action.getType() == type)
             .findFirst()

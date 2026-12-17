@@ -44,7 +44,6 @@ import songscribe.io.musicxml.MusicXmlWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
-import static songscribe.dom.SongFactory.arrange;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
@@ -60,9 +59,9 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * markup {@code MusicXmlWriter} emits for an ending, not where a bracket is drawn: the
  * fixture holds no coordinates a bracket's geometry decides. Bracket geometry is pinned by
  * {@code EndingBracketGeometryTest}. The fixture is the approved output, opened in the
- * application and looked at, and this test holds it against later changes to the writer. The
- * {@code <software>} version string is left out of the comparison, so a version change does not
- * fail it.
+ * application and looked at, and this test holds it against later changes to the writer. Only
+ * the {@code <part>} element, the music, is compared; the header is not, so a change to a
+ * default there does not fail it.
  *
  * <p>The ending's two ends are independent inputs — what the bracket opens on, and what it
  * closes on — so the lines below vary exactly one of the two at a
@@ -87,8 +86,8 @@ class VoltaAlignmentFixtureTest extends UnitTest {
 
     private static final String SONG_TITLE = "Volta bracket alignments";
 
-    /** The writer's {@code <software>} element, whose text is the application version. */
-    private static final Pattern SOFTWARE_ELEMENT = Pattern.compile("<software>[^<]*</software>");
+    /** The {@code <part>} elements of a document, from the first one's start tag to the last one's end tag. */
+    private static final Pattern PART_ELEMENTS = Pattern.compile("<part[\\s>].*</part>", Pattern.DOTALL);
 
     /**
      * Hands out the fixture's notes, walking one staff position further along a repeating
@@ -135,17 +134,21 @@ class VoltaAlignmentFixtureTest extends UnitTest {
 
         var expected = Files.readString(FIXTURE_PATH, StandardCharsets.UTF_8);
 
-        assertThat(withoutSoftwareVersion(written))
+        assertThat(partOf(written))
             .as("the volta alignments as written now, against %s — if the change is intended, "
                 + "regenerate with ./scripts/test.sh --generate-fixtures VoltaAlignmentFixtureTest "
                 + "and look at the result in the application",
                 FIXTURE_PATH)
-            .isEqualTo(withoutSoftwareVersion(expected));
+            .isEqualTo(partOf(expected));
     }
 
-    /** {@code xml} with the {@code <software>} element's text blanked, whatever the version. */
-    private static String withoutSoftwareVersion(String xml) {
-        return SOFTWARE_ELEMENT.matcher(xml).replaceAll("<software></software>");
+    /** The music of {@code xml}: its {@code <part>} element, which fails the test when there is none. */
+    private static String partOf(String xml) {
+        var matcher = PART_ELEMENTS.matcher(xml);
+
+        assertThat(matcher.find()).as("the document has a <part> element").isTrue();
+
+        return matcher.group();
     }
 
     /** The volta-alignment song as the application saves it, dated from the fixed clock. */
@@ -159,9 +162,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
 
         var song = SongFactory.buildSong(builders);
 
-        // An ending is judged against the song's repeat sections, so it is added once every
-        // line is in the song.
-        arrange(song, () -> {
+        song.withModification(() -> {
             for (var i = 0; i < cases.size(); i++) {
                 var line = song.getLine(i);
                 var voltaCase = cases.get(i);
@@ -172,7 +173,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
             }
         });
 
-        arrange(song, () -> song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), SONG_TITLE)));
+        song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), SONG_TITLE));
 
         var out = new StringWriter();
 

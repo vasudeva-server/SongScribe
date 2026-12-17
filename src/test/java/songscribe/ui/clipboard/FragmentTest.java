@@ -48,20 +48,21 @@ import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.dom.SpanFactory.addWithoutTracking;
+import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.trillOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * What a {@link Fragment} holds and does.
  *
  * <p>{@link Fragment#capture} copies a range of a line: a span goes with it only when both its
- * ends are inside, a tie only when the note it ends on is, and a final barline is normalized to a
- * plain double one. {@link Fragment#instantiate} gives fresh objects on every call, so one capture
+ * ends are inside, a tie or a glissando only when the note it leads to is, and a final barline is
+ * normalized to a plain double one. {@link Fragment#instantiate} gives fresh objects on every call, so one capture
  * can be pasted again and again.
  *
  * <p>A fragment carries the key of the line it came from, not the key of the line it is pasted
@@ -95,7 +96,13 @@ class FragmentTest extends UnitTest {
     /** The index of the barline that ends the ending, in front of the key change. */
     private static final int ENDING_END_INDEX = 3;
 
-    /** The index of the key change, which the barline before it travels with. */
+    /** The compact notation of a barline that goes with a key change that restates the key. */
+    private static final String BARE_BARLINE = "|";
+
+    /** The compact notation of a barline that stays when a key change that restates the key goes. */
+    private static final String ANNOTATED_BARLINE = "|a";
+
+    /** The index of the key change, behind the barline that ends the ending. */
     private static final int KEY_CHANGE_INDEX = 4;
 
     /**
@@ -135,7 +142,7 @@ class FragmentTest extends UnitTest {
     private static Line quaversWithTrill() {
         var line = lineOfNotation(FOUR_QUAVERS);
 
-        addWithoutTracking(line.getSong(), () -> trillOver(line, CAPTURED_SPAN));
+        addInEdit(line.getSong(), () -> trillOver(line, CAPTURED_SPAN));
 
         return line;
     }
@@ -143,15 +150,18 @@ class FragmentTest extends UnitTest {
     /**
      * A fragment of {@code note, repeat, note, barline, key change, note}, with an ending over the
      * first four and a trill over the first note. It is what {@link Fragment#capture} produces for
-     * the whole of a line whose key change stands behind the barline that ends the ending.
+     * the whole of a line whose key change, to {@link #FRAGMENT_KEY}, stands behind the barline that
+     * ends the ending.
+     *
+     * @param endBarline the compact notation of the barline that ends the ending
      */
-    private static Fragment endingFragment(Key key) {
+    private static Fragment endingFragment(String endBarline) {
         var song = compactSong(
-            Key.NO_ACCIDENTALS, "6 :| 6 | K:" + key.name() + " 6", EMPTY_LINE, EMPTY_LINE);
+            Key.NO_ACCIDENTALS, "6 :| 6 " + endBarline + " K:" + FRAGMENT_KEY.name() + " 6", EMPTY_LINE, EMPTY_LINE);
         var line = song.getLine(0);
 
-        addWithoutTracking(song, () -> endingOver(line, new ElementRange(ENDING_ANCHOR_INDEX, ENDING_END_INDEX)));
-        addWithoutTracking(song, () -> trillOver(line, ElementRange.single(ENDING_ANCHOR_INDEX)));
+        addInEdit(song, () -> endingOver(line, new ElementRange(ENDING_ANCHOR_INDEX, ENDING_END_INDEX)));
+        addInEdit(song, () -> trillOver(line, ElementRange.single(ENDING_ANCHOR_INDEX)));
 
         return Fragment.capture(line, wholeRangeOf(line));
     }
@@ -231,6 +241,46 @@ class FragmentTest extends UnitTest {
         );
     }
 
+    /**
+     * A range of a line whose first note has a slide, and whether the first note's clone keeps it.
+     *
+     * @param description the case, as the test's display name
+     * @param notation    the line, whose first element is the note that gets the slide
+     * @param slide       the slide of the first note
+     * @param range       the range captured
+     * @param kept        whether the first clone has the slide
+     */
+    private record SlideCase(String description, String notation, Slide slide, ElementRange range, boolean kept) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("slideCases")
+    void testACopiedNoteKeepsItsGlissandoOnlyWhenTheNoteItLeadsToIsCopiedToo(SlideCase testCase) {
+        var line = lineOfNotation(testCase.notation());
+        var source = (NoteElement) line.getElement(0);
+
+        source.setSlide(testCase.slide());
+
+        var fragment = Fragment.capture(line, testCase.range());
+
+        assertThat(fragment.elements().getFirst())
+            .isInstanceOfSatisfying(NoteElement.class, clone ->
+                assertThat(clone.getSlide()).isEqualTo(testCase.kept() ? testCase.slide() : null));
+        assertThat(source.getSlide()).as("the source note").isEqualTo(testCase.slide());
+    }
+
+    static Stream<SlideCase> slideCases() {
+        return Stream.of(
+            new SlideCase("the glissando's second note is copied too",
+                "1 3 5", Slide.GLISSANDO, new ElementRange(0, 1), true),
+            new SlideCase("the glissando's second note is not copied",
+                "1 3 5", Slide.GLISSANDO, new ElementRange(0, 0), false),
+            new SlideCase("a fall leads to no note",
+                "1 3 5", Slide.FALL, new ElementRange(0, 0), true),
+            new SlideCase("a paired grace note is copied with its host",
+                "g1 6 6", Slide.GLISSANDO, new ElementRange(0, 1), true)
+        );
+    }
+
     @Test
     void testACapturedFinalBarlineBecomesAPlainDoubleBarline() {
         var song = buildSong(line -> {
@@ -285,7 +335,7 @@ class FragmentTest extends UnitTest {
 
     @Test
     void testAFragmentStrandingNothingIsReturnedUnchanged() {
-        var fragment = endingFragment(FRAGMENT_KEY);
+        var fragment = endingFragment(BARE_BARLINE);
 
         var reduction = fragment.withoutRedundantKeyChanges(DESTINATION_KEY);
 
@@ -297,7 +347,7 @@ class FragmentTest extends UnitTest {
 
     @Test
     void testAKeyChangeLandingOnTheKeyAlreadyRunningGoesWithItsBarlineAndTheSpansEndingOnThem() {
-        var fragment = endingFragment(FRAGMENT_KEY);
+        var fragment = endingFragment(BARE_BARLINE);
         var elements = fragment.elements();
         var trill = fragment.spans().stream().filter(Trill.class::isInstance).findFirst().orElseThrow();
         var ending = fragment.spans().stream().filter(Ending.class::isInstance).findFirst().orElseThrow();
@@ -323,6 +373,31 @@ class FragmentTest extends UnitTest {
     }
 
     @Test
+    void testAnAnnotatedBarlineStaysWhenItsKeyChangeGoesAndSoDoesTheSpanThatEndsOnIt() {
+        var fragment = endingFragment(ANNOTATED_BARLINE);
+
+        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY);
+
+        var staying = new ArrayList<>(fragment.elements());
+        staying.remove(KEY_CHANGE_INDEX);
+
+        assertThat(reduction.fragment().elements()).containsExactlyElementsOf(staying);
+        assertThat(reduction.fragment().spans()).containsExactlyElementsOf(fragment.spans());
+        assertThat(reduction.strandedSpans()).isEmpty();
+    }
+
+    @Test
+    void testAClosingRepeatStaysWhenItsKeyChangeGoes() {
+        var note = crotchet();
+        var repeat = repeatRight();
+        var fragment = new Fragment(List.of(note, repeat, keyChange(FRAGMENT_KEY)), List.of());
+
+        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY);
+
+        assertThat(reduction.fragment().elements()).containsExactly(note, repeat);
+    }
+
+    @Test
     void testAFragmentThatIsOnlyARedundantKeyChangeWithItsBarlineIsReducedToNothing() {
         var fragment = new Fragment(List.of(singleBarline(), keyChange(FRAGMENT_KEY)), List.of());
 
@@ -338,9 +413,9 @@ class FragmentTest extends UnitTest {
         var line = lineOfNotation(LEADING_BAR_NOTATION);
         var song = line.getSong();
 
-        addWithoutTracking(song, () -> endingOver(line, new ElementRange(LEADING_BAR_INDEX, FIRST_ENDING_END_INDEX)));
-        addWithoutTracking(song, () -> endingOver(line, new ElementRange(SECOND_ENDING_ANCHOR_INDEX, PAIR_BARLINE_INDEX)));
-        addWithoutTracking(song, () -> trillOver(line, ElementRange.single(FIRST_NOTE_INDEX)));
+        addInEdit(song, () -> endingOver(line, new ElementRange(LEADING_BAR_INDEX, FIRST_ENDING_END_INDEX)));
+        addInEdit(song, () -> endingOver(line, new ElementRange(SECOND_ENDING_ANCHOR_INDEX, PAIR_BARLINE_INDEX)));
+        addInEdit(song, () -> trillOver(line, ElementRange.single(FIRST_NOTE_INDEX)));
 
         var fragment = Fragment.capture(line, wholeRangeOf(line));
         var elements = fragment.elements();

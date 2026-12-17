@@ -156,8 +156,8 @@ public final class EditModeManager {
 
     /**
      * For a caller that has already watched an edit commit, so the notification that cleared
-     * the slot has been delivered. Placement goes through {@link #armInsertion} instead, because
-     * it has to name its target from inside the bracket.
+     * the slot has been delivered. Placement goes through {@link #elementWasPlaced} instead,
+     * because it has to name its target from inside the bracket.
      */
     public static void setLastInsertion(Line line, int elementIndex) {
         instance().lastInsertion = new Insertion(line, elementIndex);
@@ -174,10 +174,6 @@ public final class EditModeManager {
     void resetInsertions() {
         pendingInsertion = null;
         lastInsertion = null;
-    }
-
-    public static boolean isPlayInsertedNote() {
-        return instance().playInsertedNote;
     }
 
     public static void setPlayInsertedNote(boolean playInsertedNote) {
@@ -247,67 +243,38 @@ public final class EditModeManager {
         }
     }
 
-    public static boolean elementWasModified(Line line, int elementIndex) {
-        var inst = instance();
+    /**
+     * For a placement that the edit in progress records. One that no edit records goes through
+     * {@link #elementWasPlacedProvisionally}. A refused edit leaves the preview element as it was.
+     *
+     * @param elementIndex the index the placed element has now
+     */
+    public static void elementWasPlaced(Line line, int elementIndex) {
+        var placedElement = line.getElement(elementIndex);
 
-        if (inst.previewElement == null) {
-            return false;
-        }
-
-        line.getSong().whenAccepted(inst.scoreActions::clearSelection);
-
-        if (inst.previewElement.getType() == ElementType.REPEAT_LEFT && (elementIndex - 1) >= 0) {
-            var prevElement = line.getElement(elementIndex - 1);
-
-            if (prevElement.getType() == ElementType.REPEAT_RIGHT) {
-                line.setElement(
-                    elementIndex - 1, StaffElement.convertedFrom(ElementType.REPEAT_LEFT_RIGHT, prevElement));
-                return true;
-            }
-        }
-
-        if (inst.previewElement.getType() == ElementType.REPEAT_RIGHT && elementIndex < line.elementCount()) {
-            var nextElement = line.getElement(elementIndex);
-
-            if (nextElement.getType() == ElementType.REPEAT_LEFT) {
-                line.setElement(
-                    elementIndex, StaffElement.convertedFrom(ElementType.REPEAT_LEFT_RIGHT, nextElement));
-                return true;
-            }
-        }
-
-        return false;
+        line.getSong().whenAccepted(() -> {
+            armInsertion(line, elementIndex);
+            renewPreviewElement(placedElement);
+        });
     }
 
     /**
-     * Inside an edit, the change of preview waits until the song accepts the edit, so a refused
-     * edit leaves the preview element as it was.
+     * For a placement that no edit records. The element does not become the last insertion.
      *
-     * @param elementIndex the index the inserted element has now
+     * @param elementIndex the index the placed element has now
      */
-    public static void previewElementDidChange(Line line, int elementIndex) {
-        var insertedElement = line.getElement(elementIndex);
-
-        line.getSong().whenAccepted(() -> replacePreviewElement(line, elementIndex, insertedElement));
+    public static void elementWasPlacedProvisionally(Line line, int elementIndex) {
+        renewPreviewElement(line.getElement(elementIndex));
     }
 
-    private static void replacePreviewElement(Line line, int elementIndex, StaffElement insertedElement) {
+    private static void renewPreviewElement(StaffElement placedElement) {
         var inst = instance();
 
         if (inst.previewElement == null) {
             return;
         }
 
-        // Arming is only safe when a commit will follow to consume it. Nothing is posted
-        // while mutation tracking is suspended — grace-note placement inserts that way,
-        // since a lone grace note is not undoable — so an arm made here would sit unclaimed
-        // until some later, unrelated edit adopted it, long after the grace note it names
-        // may have been cancelled away.
-        if (line.getSong().recordsChanges()) {
-            armInsertion(line, elementIndex);
-        }
-
-        var playedNote = inst.playInsertedNote && insertedElement instanceof NoteElement note ? note : null;
+        var playedNote = inst.playInsertedNote && placedElement instanceof NoteElement note ? note : null;
 
         var nextElement = inst.previewElement.getType().newInstance();
 

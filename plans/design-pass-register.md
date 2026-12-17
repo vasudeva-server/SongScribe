@@ -184,7 +184,7 @@ reviewed.
   `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
   `DottableGlyphAppearance`, `DynamicAttachment`, `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementLocation`, `ElementType`, `Ending`, `EndingSectionRule`,
-  `FermataAttachment`, `FileDate`, `GlyphAppearance`, `GraceGlissandoLoadPass`, `GracePairLyrics`,
+  `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
   `Line`, `LineContent`, `LineElement`, `LineRange`, `LineSpans`, `Lyric`, `LyricAt`, `LyricChain`,
@@ -411,6 +411,14 @@ the reason for it is still in hand.
   `Tempo`s. `LayoutChange` has the same form and takes the same structure.
   `MutationReplayer.cast` (`dom/MutationReplayer.java`), which throws on a null value that no
   caller records, goes with it.
+  Also in this pass:
+  - `FieldTypeValidator`, `MetadataField` and `LayoutField` go, because the record types carry
+    the value types.
+  - The helpers `mutateMetadata` and `mutateLayout` of `dom/Song.java`, whose parameters are
+    nullable or untyped for these records, take typed values.
+  - The part of `dom/DeliveredEditTest` that tells the metadata and layout fields apart changes,
+    because one record type then stands for one value.
+  - `LyricsChange` holds typed text, so it keeps its field.
 - **→ Pass 23.** `TempoSectionTest` tests the wiring of a widget in a unit test: when the checkbox
   is enabled, and when the (none) row can be chosen. `guides/conventions/dialogs.md` puts tests on
   the controller, and wiring belongs in an e2e test.

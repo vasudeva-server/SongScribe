@@ -30,7 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.message.mutation.ElementField;
 
@@ -44,8 +43,7 @@ import static songscribe.dom.SongFactory.songOfLines;
 /**
  * {@link SamePitchRule}'s promise, kept by every edit: a grace note that an edit brings onto the
  * pitch of the note after it is deleted with the repairs of {@link Line#deleteRange} and reported
- * once, a glissando that an edit brings between two notes of one pitch is removed unreported, and
- * undo of the edit restores both.
+ * once, and a glissando that an edit brings between two notes of one pitch is removed unreported.
  */
 class SamePitchRuleTest extends UnitTest {
 
@@ -91,34 +89,19 @@ class SamePitchRuleTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("samePitchCases")
-    void testAnEditThatBringsTwoNotesOntoOnePitchKeepsTheSamePitchRuleAndUndoRestoresTheLine(
-        SamePitchCase testCase
-    ) {
-        var original = testCase.elements().get();
-        var song = songOfLines(original);
+    void testAnEditThatBringsTwoNotesOntoOnePitchKeepsTheSamePitchRule(SamePitchCase testCase) {
+        var song = songOfLines(testCase.elements().get());
         var line = song.getLine(0);
         var glissandoOwner = (NoteElement) line.getElement(GLISSANDO_OWNER_INDEX);
-        var batches = new BatchRecorder();
 
-        try {
-            ReportRecorder.whileRecording(reports -> {
-                song.withModification(() -> testCase.edit().apply(line));
+        ReportRecorder.whileRecording(reports -> {
+            song.withModification(() -> testCase.edit().apply(line));
 
-                assertThat(notation(line)).containsExactlyElementsOf(testCase.expectedNotation());
-                assertThat(glissandoOwner.getSlide()).isEqualTo(testCase.expectedSlide());
-                assertThat(reports.reports().stream().flatMap(List::stream).map(ReportedChange::heading))
-                    .containsExactlyElementsOf(testCase.expectedHeadings());
-            });
-
-            batches.edits().getFirst().undo();
-
-            assertThat(line.getElements()).hasSameSizeAs(original)
-                .zipSatisfy(original, (actual, expected) -> assertThat(actual).isSameAs(expected));
-            assertThat(notation(line)).as("undo restores the lyrics").containsExactlyElementsOf(THREE_SYLLABLE_WORD);
-            assertThat(glissandoOwner.getSlide()).as("undo restores the glissando").isEqualTo(Slide.GLISSANDO);
-        } finally {
-            batches.dispose();
-        }
+            assertThat(notation(line)).containsExactlyElementsOf(testCase.expectedNotation());
+            assertThat(glissandoOwner.getSlide()).isEqualTo(testCase.expectedSlide());
+            assertThat(reports.reports().stream().flatMap(List::stream).map(ReportedChange::heading))
+                .containsExactlyElementsOf(testCase.expectedHeadings());
+        });
     }
 
     static Stream<SamePitchCase> samePitchCases() {

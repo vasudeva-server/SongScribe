@@ -88,7 +88,13 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             return null;
         }
 
-        elementXSs = calculateElementXSs(line, previewElement);
+        var currentElementXSs = calculateElementXSs(line, previewElement);
+
+        if (currentElementXSs == null) {
+            return null;
+        }
+
+        elementXSs = currentElementXSs;
 
         if (inkIsStale()) {
             setDisplayList(recordPreviewElement(line, previewElement));
@@ -120,8 +126,10 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
      * insertion calculation is fed the manager's last tracked mouse X, not
      * {@code getMousePosition()}, which Swing can return null from during a repaint and would
      * break snap-to-terminal.
+     *
+     * <p>Null when the preview element has no position: no layout, no hover, or no locked X.
      */
-    private static double calculateElementXSs(LineComponent line, StaffElement previewElement) {
+    private static @Nullable Double calculateElementXSs(LineComponent line, StaffElement previewElement) {
         if (line.isGraceModeInProgress()) {
             return line.getGraceModeLockedXSs();
         }
@@ -131,7 +139,7 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
         var hover = PreviewElementManager.hover();
 
         if (layoutResult == null || hover == null) {
-            return 0;
+            return null;
         }
 
         return layoutResult.calculateInsertionXSs(

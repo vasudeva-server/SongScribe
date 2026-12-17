@@ -20,13 +20,11 @@
 package songscribe.midi;
 
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.sound.midi.Sequence;
 import javax.sound.midi.ShortMessage;
 
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -39,11 +37,8 @@ import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ElementLocation;
-import songscribe.dom.Key;
-import songscribe.dom.LineDraft;
 import songscribe.dom.NoteElement;
 import songscribe.dom.QuarterNotesPerMinute;
-import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Tempo;
@@ -53,12 +48,18 @@ import songscribe.midi.MidiSequences.NoteSpeed;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.byLessThan;
-import static songscribe.dom.SongFactory.arrange;
-import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.note;
 import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.midi.MidiLetters.A_POSITION;
+import static songscribe.midi.MidiLetters.B_POSITION;
+import static songscribe.midi.MidiLetters.C_POSITION;
+import static songscribe.midi.MidiLetters.ENDING_OVER_B_AND_C;
+import static songscribe.midi.MidiLetters.FIRST_LINE;
+import static songscribe.midi.MidiLetters.letterOf;
+import static songscribe.midi.MidiLetters.lineWithoutAccidentals;
+import static songscribe.midi.MidiLetters.song;
 import static songscribe.midi.MidiSequences.PLAIN_PLAYBACK;
 import static songscribe.midi.MidiSequences.REPEATED_PLAYBACK;
 import static songscribe.midi.MidiSequences.expectedMicrosecondsPerQuarter;
@@ -73,20 +74,11 @@ import static songscribe.midi.MidiSequences.playbackOf;
  */
 class MidiPlaybackSpeedTest extends UnitTest {
 
-    private static final int FIRST_LINE = 0;
-
-    private static final int A_POSITION = 0;
-    private static final int B_POSITION = 2;
-    private static final int C_POSITION = 4;
-
     private static final int SLOWER_BPM = Tempo.DEFAULT.beatsPerMinute().value() / 2;
 
     private static final int PIANO = 0;
     private static final double WHOLE_PERCENT = 100.0;
     private static final PlaybackNoteDuration SHORT_NOTES = PlaybackNoteDuration.PERCENT_32;
-
-    /** The ending over the notes B and C of {@link #tempoChangeInRepeat}: from index 2 to index 4. */
-    private static final ElementRange ENDING_OVER_B_AND_C = new ElementRange(2, 4);
 
     private static final int C_INDEX_IN_THREE_CROTCHETS = 2;
 
@@ -103,25 +95,6 @@ class MidiPlaybackSpeedTest extends UnitTest {
     private static final BeatChange THREE_AGAINST_TWO = new BeatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET);
 
     private static final QuarterNotesPerMinute SLOWER_SPEED = SLOWER_TEMPO.quarterNotesPerMinute();
-
-    private int pitchA;
-    private int pitchB;
-    private int pitchC;
-
-    @BeforeAll
-    void computeLetterPitches() {
-        var song = SongFactory.buildSong(line -> {
-            line.line().setKey(Key.NO_ACCIDENTALS);
-            line.append(note(A_POSITION));
-            line.append(note(B_POSITION));
-            line.append(note(C_POSITION));
-        });
-        var line = song.getLine(FIRST_LINE);
-
-        pitchA = ((NoteElement) line.getElement(0)).getPitch();
-        pitchB = ((NoteElement) line.getElement(1)).getPitch();
-        pitchC = ((NoteElement) line.getElement(2)).getPitch();
-    }
 
     /**
      * A note that sounds, by letter, at a speed.
@@ -153,7 +126,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
         var actual = noteSpeeds(playbackOf(song, testCase.settings()));
 
-        assertThat(actual).extracting(this::letterOf)
+        assertThat(actual).extracting(note -> letterOf(note.pitch()))
             .containsExactlyElementsOf(testCase.expected().stream().map(Played::letter).toList());
         assertThat(actual).extracting(NoteSpeed::microsecondsPerQuarter)
             .containsExactlyElementsOf(testCase.expected().stream()
@@ -249,7 +222,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
 
         var actual = noteSpeeds(new MidiSequenceBuilder(song, PLAIN_PLAYBACK).buildFromNoteToEnd(fromC));
 
-        assertThat(actual).extracting(NoteSpeed::pitch).containsExactly(pitchC);
+        assertThat(actual).extracting(note -> letterOf(note.pitch())).containsExactly("C");
         assertThat(actual).extracting(NoteSpeed::microsecondsPerQuarter)
             .containsExactly(microseconds(SLOWER_SPEED, PLAIN_PLAYBACK));
     }
@@ -355,48 +328,13 @@ class MidiPlaybackSpeedTest extends UnitTest {
         return lastTick;
     }
 
-    private static Song song(SongFactory.LineBuilder[] lines, @Nullable ElementRange ending) {
-        var song = SongFactory.buildSong(lines);
-
-        if (ending != null) {
-            var placed = endingOver(song.getLine(FIRST_LINE), ending);
-
-            arrange(song, () -> placed.addTo());
-        }
-
-        return song;
-    }
-
     private static NoteElement marked(NoteElement note, Attachment mark) {
         note.putAttachment(mark);
 
         return note;
     }
 
-    private static SongFactory.LineBuilder lineWithoutAccidentals(Consumer<LineDraft> populate) {
-        return line -> {
-            line.line().setKey(Key.NO_ACCIDENTALS);
-            populate.accept(line);
-        };
-    }
-
     private static int microseconds(QuarterNotesPerMinute speed, PlaybackSettings settings) {
         return expectedMicrosecondsPerQuarter(speed, settings.playbackTempo());
-    }
-
-    private String letterOf(NoteSpeed note) {
-        if (note.pitch() == pitchA) {
-            return "A";
-        }
-
-        if (note.pitch() == pitchB) {
-            return "B";
-        }
-
-        if (note.pitch() == pitchC) {
-            return "C";
-        }
-
-        throw new AssertionError("a note-on at an unexpected pitch: " + note.pitch());
     }
 }

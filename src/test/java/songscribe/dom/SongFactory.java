@@ -34,6 +34,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.StaffPosition;
 import songscribe.io.ReaderChanges;
 
+import static songscribe.dom.StaffElementFactory.annotatedBar;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -77,6 +78,16 @@ public final class SongFactory {
         line.append(crotchet());
     }
 
+    /**
+     * The elements of the only line of a song: two notes and {@code bar}, which stands between them,
+     * or after them when it is a final double barline, which can only end a song.
+     */
+    public static List<StaffElement> lineWithBar(BarElement bar) {
+        return bar.getType() == ElementType.FINAL_DOUBLE_BARLINE
+            ? List.of(crotchet(), crotchet(), bar)
+            : List.of(crotchet(), bar, crotchet());
+    }
+
     /** Populates one line of a song under construction. */
     @FunctionalInterface
     public interface LineBuilder {
@@ -118,17 +129,6 @@ public final class SongFactory {
         song.stampAccidentalsAfterParsing();
 
         return song;
-    }
-
-    /**
-     * Runs {@code arrangement} with the song's mutation tracking suspended, for a test outside this
-     * package that sets up state which owes no undo step and which the song's rules would not keep.
-     *
-     * @param song        a song, or a Mockito mock of one stubbed by {@link SongMockStubs}
-     * @param arrangement changes the song
-     */
-    public static void arrange(Song song, Runnable arrangement) {
-        song.withoutMutationTracking(arrangement);
     }
 
     /**
@@ -516,7 +516,8 @@ public final class SongFactory {
      *   <li>{@code ~} — ties the last note added to whatever note follows it, on this line or the
      *       next; a {@code ~} after the song's last note ties it with nothing following</li>
      *   <li>{@code |}, {@code ||}, {@code |:}, {@code :|}, {@code :|:} — a plain barline, a double
-     *       barline, a left repeat, a right repeat, a left-right repeat</li>
+     *       barline, a left repeat, a right repeat, a left-right repeat; {@code |a} — a plain
+     *       barline with an annotation</li>
      *   <li>{@code R} — a crotchet rest; {@code R2} — a minim rest; {@code B} — a breath mark;
      *       {@code Q} — a quaver; {@code N} — a crotchet at the default staff position;
      *       {@code F} — a final double barline</li>
@@ -574,6 +575,7 @@ public final class SongFactory {
     public static StaffElement compactElement(String token) {
         return switch (token) {
             case "|" -> singleBarline();
+            case "|a" -> annotatedBar(ElementType.SINGLE_BARLINE);
             case "||" -> doubleBarline();
             case "|:" -> repeatLeft();
             case ":|" -> repeatRight();

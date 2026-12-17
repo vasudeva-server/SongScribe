@@ -20,8 +20,8 @@ here.
 - Prefix every e2e target with `e2e` when running (`./scripts/test.sh e2e ...`), because a bare class
   name routes to the unit task, silently skips an e2e-only class, and still prints a passing count.
 - Click a toolbar button with `clickToolbarButton` only when the action has a button of its own in a
-  toolbar, choose a barline with `ScoreDriver.selectBarline`, and drive every other action through
-  `clickMenuItem`. An item of a `PopupMenuButton`, such as Key Change, is not a button of its own.
+  toolbar, choose a barline with `ScoreDriver.selectBarline` and a repeat with
+  `ScoreDriver.selectRepeat`, and drive every other action through `clickMenuItem`. An item of a `PopupMenuButton`, such as Key Change, is not a button of its own.
 - Call coordinate lookups, and any assertion that reads a Swing component's model, inside
   `GuiActionRunner.execute()`.
 - Shift-click through `AppDriver.shiftClickAt`.

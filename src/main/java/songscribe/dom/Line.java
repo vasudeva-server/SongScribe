@@ -354,6 +354,8 @@ public final class Line implements LyricRun<Line> {
      * element would. So a repeat that takes the place of a barline ends a word that ran over the
      * barline.
      * <p>
+     * A glissando into a replaced element stays only when the new element is a pitched note.
+     * <p>
      * A span is judged against the line with every pair applied, never against a line with only
      * some of them applied, so no span answers for an intermediate state the edit never shows.
      * Every span whose anchor or end was a replaced element is re-pointed at its replacement.
@@ -363,9 +365,10 @@ public final class Line implements LyricRun<Line> {
      *     ({@link ElementType#bearsSyllableText()}), as {@link StaffElement#convertedFrom} builds it
      */
     public void replace(ElementChange.Replacement replacement) {
+        var newElements = replacement.newElements();
         var scriptsWithWordEndByIndex = new TreeMap<Integer, Set<Script>>();
 
-        replacement.newElements().forEach((index, element) -> {
+        newElements.forEach((index, element) -> {
             if (changesLyricChains(elements.get(index), element)) {
                 scriptsWithWordEndByIndex.put(index, scriptsWithWordEndIn(ElementRange.single(index)));
             }
@@ -373,6 +376,7 @@ public final class Line implements LyricRun<Line> {
 
         replaceStructurally(replacement);
         scriptsWithWordEndByIndex.forEach(this::repairChainsAfterReplacement);
+        newElements.keySet().forEach(index -> settleGlissandoOutOf(index - 1));
     }
 
     private static boolean changesLyricChains(StaffElement replaced, StaffElement replacing) {
@@ -385,7 +389,8 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * The structural replacement beneath {@link #replace}: it repairs no lyric chain.
+     * The structural replacement beneath {@link #replace}: it repairs no lyric chain and no
+     * glissando.
      * <p>
      * A span is judged against the line with every pair applied, never against a line with only
      * some of them applied, so no span answers for an intermediate state the edit never shows.
@@ -442,7 +447,7 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * {@link #setElement} without the lyric repair of {@link #replace}.
+     * {@link #setElement} without the lyric and glissando repairs of {@link #replace}.
      */
     void setElementStructurally(int index, StaffElement element) {
         replaceStructurally(ElementChange.Replacement.single(this, index, element));
@@ -487,17 +492,7 @@ public final class Line implements LyricRun<Line> {
         // element as it stands; only which fields change is what a span reads.
         spans.sweep(new ElementChange.Modification(this, index, fields));
 
-        // Run the mutator up front so the record can carry both the before and
-        // after clones; applyChange then only appends the record. Equivalent
-        // under withoutMutationTracking: the mutator has run, nothing is recorded.
-        var element = elements.get(index);
-        var beforeClone = element.clone();
-        mutator.run();
-        var afterClone = element.clone();
-        applyChange(
-            new ElementModification(this, index, fields, beforeClone, afterClone),
-            () -> {}
-        );
+        song.modifyElement(this, index, fields, mutator);
     }
 
     @Override
@@ -564,30 +559,25 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Must be called from inside a {@link Song#withModification(Runnable)} bracket.
-     *
-     * @param index any value {@link #noteWithGlissandoInto} accepts
+     * Removes the glissando of the note at {@code index} when no pitched note follows it, after an
+     * insertion or a replacement puts the element in front of {@code index + 1}. Must be called
+     * inside a modification bracket.
      */
-    private void removeGlissandoInto(int index) {
-        if (noteWithGlissandoInto(index) != null) {
-            removeSlide(index - 1);
+    private void settleGlissandoOutOf(int index) {
+        if (hasGlissandoWithoutSecondNote(index)) {
+            removeSlide(index);
         }
     }
 
     /**
-     * The glissando is broken by the <em>first</em> element of the run, which is now standing
-     * behind the predecessor. It does not read the rule the lyric chains read: a barline between
-     * a note and its glissando target orphans it however transparent it is to a word.
-     *
-     * <p>Must be called <em>after</em> every {@link #addElement(int, StaffElement)} of the run.
+     * Removes the glissando into {@code index}, whatever follows the first note afterwards: a
+     * deletion takes the second note away although another note can move into its place. Must be
+     * called inside a modification bracket and before the deletion, because an element must stand
+     * at {@code index} when the glissando pairs a grace note ({@link #removeSlide}).
      */
-    private void removeGlissandoOrphanedByInsertion(int firstInsertedIndex) {
-        // A connecting glissando joins a note to the note that immediately follows it.
-        // Inserting another pitched note simply re-targets it, but inserting anything else
-        // (rest, breath mark, grace note, barline, key change) leaves it with no valid
-        // target, so remove it from the preceding note.
-        if (!getElement(firstInsertedIndex).getType().isPitchedNote()) {
-            removeGlissandoInto(firstInsertedIndex);
+    private void removeGlissandoInto(int index) {
+        if (hasGlissandoInto(index)) {
+            removeSlide(index - 1);
         }
     }
 
@@ -596,15 +586,13 @@ public final class Line implements LyricRun<Line> {
      * applied but never recorded; {@link ProvisionalInsertion} defers the repairs to the bracket
      * that makes the grace-host pairing undoable and calls this from there.
      *
-     * <p>The element at {@code insertedIndex} is on the run, and it interrupts lyric chains
-     * ({@link ElementType#interruptsLyricChain()}).
-     *
-     * <p>Must be called inside a modification bracket. The repairs are recorded after the
-     * insertion they belong to, which reverse-order undo needs.
+     * <p>The inserted note is on the run at {@code insertedIndex}. Must be called inside a
+     * modification bracket. The repairs are recorded after the insertion they belong to,
+     * because undo runs in reverse order.
      */
     void repairNeighborsAfterUntrackedInsertion(int insertedIndex) {
         repairChainsAfterUntrackedInsertion(insertedIndex);
-        removeGlissandoOrphanedByInsertion(insertedIndex);
+        settleGlissandoOutOf(insertedIndex - 1);
     }
 
     /**
@@ -625,7 +613,7 @@ public final class Line implements LyricRun<Line> {
             addElement(index + i, run.get(i));
         }
 
-        removeGlissandoOrphanedByInsertion(index);
+        settleGlissandoOutOf(index - 1);
     }
 
     /**
@@ -634,8 +622,6 @@ public final class Line implements LyricRun<Line> {
      * {@link ProvisionalInsertion#commit} and {@link ProvisionalInsertion#abort}.
      *
      * @param index the position {@code note} will occupy, {@code 0..}{@link #elementCount()}
-     * @param note a note that interrupts lyric chains
-     *     ({@link ElementType#interruptsLyricChain()})
      */
     public ProvisionalInsertion insertProvisionally(int index, NoteElement note) {
         return new ProvisionalInsertion(this, index, note);

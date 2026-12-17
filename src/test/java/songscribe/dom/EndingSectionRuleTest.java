@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -107,78 +106,93 @@ class EndingSectionRuleTest extends UnitTest {
     }
 
     /**
-     * One edit to a fixture, and where it leaves the ending's report.
+     * An edit that removes the ending.
      *
      * @param description  the edit, as the test's display name
      * @param anchorIndex  the ending's anchor index in the fixture's last line
      * @param lines        the fixture's lines in compact notation
      * @param edit         makes the edit, inside a modification bracket
      * @param reportedAt   the line the report places the removed ending on, in the song as
-     *                     the edit leaves it; {@code null} when the ending is kept and nothing is reported
+     *                     the edit leaves it
      */
-    private record SectionCase(
-        String description, int anchorIndex, String[] lines, Consumer<Song> edit,
-        @Nullable LineRange reportedAt
+    private record RemovedCase(
+        String description, int anchorIndex, String[] lines, Consumer<Song> edit, LineRange reportedAt
     ) {}
 
+    /**
+     * An edit that keeps the ending.
+     *
+     * @param description  the edit, as the test's display name
+     * @param anchorIndex  the ending's anchor index in the fixture's last line
+     * @param lines        the fixture's lines in compact notation
+     * @param edit         makes the edit, inside a modification bracket
+     */
+    private record KeptCase(String description, int anchorIndex, String[] lines, Consumer<Song> edit) {}
+
     @ParameterizedTest(name = "{0}")
-    @MethodSource("sectionCases")
-    void testAnEditThatLeavesTheSplitNoOpenSectionRemovesAndReportsTheEnding(SectionCase testCase) {
+    @MethodSource("removedCases")
+    void testAnEditThatLeavesTheSplitNoOpenSectionRemovesAndReportsTheEnding(RemovedCase testCase) {
         var fixture = fixtureOf(testCase.anchorIndex(), testCase.lines());
         var song = fixture.song();
 
         ReportRecorder.whileRecording(reports -> {
             song.withModification(() -> testCase.edit().accept(song));
 
-            var endingsAfter = fixture.endingLine().spanRegistry().findEndings();
-
-            if (testCase.reportedAt() != null) {
-                assertThat(endingsAfter).isEmpty();
-                assertThat(reports.reports()).singleElement().isEqualTo(List.of(new ReportedChange(
-                    ChangeHeading.ENDINGS_REMOVED,
-                    ChangeReason.General.ENDING_NO_OPEN_SECTION,
-                    testCase.reportedAt())));
-            } else {
-                assertThat(endingsAfter).singleElement().isSameAs(fixture.ending());
-                assertThat(reports.reports()).isEmpty();
-            }
+            assertThat(fixture.endingLine().spanRegistry().findEndings()).isEmpty();
+            assertThat(reports.reports()).singleElement().isEqualTo(List.of(new ReportedChange(
+                ChangeHeading.ENDINGS_REMOVED,
+                ChangeReason.General.ENDING_NO_OPEN_SECTION,
+                testCase.reportedAt())));
         });
     }
 
-    static Stream<SectionCase> sectionCases() {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("keptCases")
+    void testAnEditThatLeavesTheSplitAnOpenSectionKeepsTheEndingWithoutAReport(KeptCase testCase) {
+        var fixture = fixtureOf(testCase.anchorIndex(), testCase.lines());
+        var song = fixture.song();
+
+        ReportRecorder.whileRecording(reports -> {
+            song.withModification(() -> testCase.edit().accept(song));
+
+            assertThat(fixture.endingLine().spanRegistry().findEndings()).singleElement().isSameAs(fixture.ending());
+            assertThat(reports.reports()).isEmpty();
+        });
+    }
+
+    static Stream<RemovedCase> removedCases() {
         return Stream.of(
-            new SectionCase("deleting the opening repeat removes the ending",
+            new RemovedCase("deleting the opening repeat removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
                 song -> song.getLine(FIRST_LINE).removeRange(ElementRange.single(OPENER_INDEX)),
                 endingOn(FIRST_LINE)),
-            new SectionCase("inserting a closing repeat after the opening repeat removes the ending",
+            new RemovedCase("inserting a closing repeat after the opening repeat removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
                 song -> song.getLine(FIRST_LINE).addElement(OPENER_INDEX + 1, repeatRight()),
                 endingOn(FIRST_LINE)),
-            new SectionCase("inserting a double barline after the opening repeat removes the ending",
+            new RemovedCase("inserting a double barline after the opening repeat removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
                 song -> song.getLine(FIRST_LINE).addElement(OPENER_INDEX + 1, doubleBarline()),
                 endingOn(FIRST_LINE)),
-            new SectionCase("replacing the opening repeat with a single barline removes the ending",
+            new RemovedCase("replacing the opening repeat with a single barline removes the ending",
                 ONE_LINE_ANCHOR_INDEX, new String[] {ONE_LINE},
-                replaceOpener(),
+                song -> song.getLine(FIRST_LINE).setElement(OPENER_INDEX, singleBarline()),
                 endingOn(FIRST_LINE)),
-            new SectionCase("deleting the line that holds the opening repeat removes the ending",
+            new RemovedCase("deleting the line that holds the opening repeat removes the ending",
                 ENDING_LINE_ANCHOR_INDEX, new String[] {"3 :| 3", "|: 3", ENDING_LINE},
                 song -> song.removeLine(OPENER_LINE),
-                endingOn(SECOND_LINE)),
-            new SectionCase("an opening repeat on an earlier line keeps the ending through an edit to its line",
-                ENDING_LINE_ANCHOR_INDEX, new String[] {"3 :| |: 3", ENDING_LINE},
-                song -> song.getLine(SECOND_LINE).addElement(0, crotchet()),
-                null),
-            new SectionCase("a split that is the last :| of |: |: :| :| closes the outer section and keeps the ending",
-                NESTED_ANCHOR_INDEX, new String[] {NESTED_LINE},
-                song -> song.getLine(FIRST_LINE).addElement(0, crotchet()),
-                null)
+                endingOn(SECOND_LINE))
         );
     }
 
-    private static Consumer<Song> replaceOpener() {
-        return song -> song.getLine(FIRST_LINE).setElement(OPENER_INDEX, singleBarline());
+    static Stream<KeptCase> keptCases() {
+        return Stream.of(
+            new KeptCase("an opening repeat on an earlier line keeps the ending through an edit to its line",
+                ENDING_LINE_ANCHOR_INDEX, new String[] {"3 :| |: 3", ENDING_LINE},
+                song -> song.getLine(SECOND_LINE).addElement(0, crotchet())),
+            new KeptCase("a split that is the last :| of |: |: :| :| closes the outer section and keeps the ending",
+                NESTED_ANCHOR_INDEX, new String[] {NESTED_LINE},
+                song -> song.getLine(FIRST_LINE).addElement(0, crotchet()))
+        );
     }
 }

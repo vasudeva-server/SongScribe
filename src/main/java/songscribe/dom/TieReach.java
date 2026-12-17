@@ -56,6 +56,9 @@ public final class TieReach {
      * <p>Asked only after {@code mutation} has landed: each position it names is read in its line
      * as that line is then.
      *
+     * <p>The insertion or deletion of a whole line answers no line, because after one every line
+     * must be laid out again.
+     *
      * @return the lines, in no promised order
      */
     public static List<Line> reach(Mutation mutation) {

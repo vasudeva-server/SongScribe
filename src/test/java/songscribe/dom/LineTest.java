@@ -41,9 +41,12 @@ import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -51,7 +54,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  *
  * <p>{@link Line#insertRun} repairs both of its seams — the successor's against the last element
  * of the run, the predecessor's against the first — and a glissando loses its target to an
- * insertion and to {@link Line#deleteRange} alike. {@link Line#canInsertElementAt} and
+ * insertion, to {@link Line#deleteRange} and to {@link Line#replace} alike.
+ * {@link Line#canInsertElementAt} and
  * {@link Line#canBearSyllableAt} are the two questions every caller asks about a position, and
  * both turn on the closed pairs a line can hold. {@link Line#keyAtEndOfLineAfterRemoving} reads
  * the key the line leaves off in once a range is gone, and an append keeps the
@@ -77,7 +81,7 @@ class LineTest extends UnitTest {
      * @param description      the edit, as part of the test's display name
      * @param edit             performs it on a line holding the note and its follower
      * @param leavesNoteBehind whether a pitched note stands directly after the first note
-     *     afterwards, by way of this edit's insertion
+     *     afterwards, by way of this edit's insertion or replacement
      */
     private record FollowerEdit(String description, Consumer<Line> edit, boolean leavesNoteBehind) {}
 
@@ -105,7 +109,15 @@ class LineTest extends UnitTest {
             new FollowerEdit("its follower deleted",
                 line -> line.deleteRange(
                     line.effectiveRange(new StaffElementRun.ElementRange(RUN_INDEX, RUN_INDEX))),
-                false));
+                false),
+            new FollowerEdit("its follower replaced with a rest",
+                line -> line.setElement(RUN_INDEX, crotchetRest()), false),
+            new FollowerEdit("its follower replaced with a single barline",
+                line -> line.setElement(RUN_INDEX, singleBarline()), false),
+            new FollowerEdit("its follower replaced with a repeat",
+                line -> line.setElement(RUN_INDEX, repeatLeft()), false),
+            new FollowerEdit("its follower replaced with a pitched note",
+                line -> line.setElement(RUN_INDEX, quaver()), true));
     }
 
     /** Every {@link Slide} crossed with every {@link FollowerEdit}. */

@@ -20,27 +20,16 @@
 
 package songscribe.dom;
 
-import java.util.EnumSet;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.engraving.StaffPosition;
-import songscribe.message.mutation.ElementDeletion;
-import songscribe.message.mutation.ElementField;
-import songscribe.message.mutation.ElementInsertion;
-import songscribe.message.mutation.ElementModification;
-import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.Mutation;
-import songscribe.message.mutation.SpanAddition;
-import songscribe.message.mutation.SpanRemoval;
-import songscribe.message.mutation.TieAddition;
-import songscribe.message.mutation.TieRemoval;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
@@ -52,8 +41,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 /** Which neighboring lines an edit at a line's edge reaches ({@link TieReach#reach}). */
 class TieReachTest extends UnitTest {
 
-    private static final int PITCH = 3;
     private static final int OTHER_PITCH = 4;
+    private static final int PITCH = 3;
 
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;
@@ -61,15 +50,29 @@ class TieReachTest extends UnitTest {
     private static final int FIRST_ELEMENT = 0;
     private static final int SECOND_ELEMENT = 1;
 
+    private static final Consumer<Song> NOTHING_FIRST = song -> {};
+
     /**
      * One edit on a song, and the lines it reaches.
      *
      * @param description the edit, as the test's display name
      * @param lines       the song's lines in compact notation
-     * @param mutation    lands the edit on the song, and returns the mutation that records it
-     * @param reached     the indices of the lines {@link TieReach#reach} names, in any order
+     * @param before      puts the song in the state the edit starts from, outside the recorded edit
+     * @param edit        makes the edit, in one modification bracket
+     * @param reached     the indices of the lines {@link TieReach#reach} names over every mutation
+     *                    the edit records, in any order
      */
-    private record ReachCase(String description, String[] lines, Function<Song, Mutation> mutation, List<Integer> reached) {}
+    private record ReachCase(
+        String description,
+        String[] lines,
+        Consumer<Song> before,
+        Consumer<Song> edit,
+        List<Integer> reached
+    ) {
+        ReachCase(String description, String[] lines, Consumer<Song> edit, List<Integer> reached) {
+            this(description, lines, NOTHING_FIRST, edit, reached);
+        }
+    }
 
     /** A middle line whose first non-separator is its second element and whose last is its fourth. */
     private static final String[] SEPARATED_MIDDLE =
@@ -94,8 +97,24 @@ class TieReachTest extends UnitTest {
     void testALandedEditReachesTheLineBesideItOnlyAtALinesEdge(ReachCase testCase) {
         var song = compactSong(Key.NO_ACCIDENTALS, testCase.lines());
 
-        assertThat(TieReach.reach(testCase.mutation().apply(song)))
-            .containsExactlyInAnyOrderElementsOf(testCase.reached().stream().map(song::getLine).toList());
+        testCase.before().accept(song);
+
+        var recorder = new BatchRecorder();
+
+        try {
+            testCase.edit().accept(song);
+
+            var reached = recorder.batches().stream()
+                .flatMap(List::stream)
+                .flatMap(mutation -> TieReach.reach(mutation).stream())
+                .distinct()
+                .toList();
+
+            assertThat(reached)
+                .containsExactlyInAnyOrderElementsOf(testCase.reached().stream().map(song::getLine).toList());
+        } finally {
+            recorder.dispose();
+        }
     }
 
     static Stream<ReachCase> reachCases() {
@@ -123,12 +142,8 @@ class TieReachTest extends UnitTest {
                 SEPARATED_MIDDLE,
                 song -> {
                     var line = song.getLine(SECOND_LINE);
-                    var replaced = line.getElement(SECOND_ELEMENT);
-                    var replacement = crotchet();
 
-                    song.withModification(() -> line.setElement(SECOND_ELEMENT, replacement));
-
-                    return new ElementReplacement(line, SECOND_ELEMENT, replaced, replacement);
+                    song.withModification(() -> line.setElement(SECOND_ELEMENT, crotchet()));
                 },
                 List.of(FIRST_LINE)),
             new ReachCase("a pitch change at the last non-separator reaches the next line",
@@ -140,8 +155,6 @@ class TieReachTest extends UnitTest {
                     var anchor = noteAt(song, new Cursor(SECOND_LINE, LAST_NOTE));
 
                     song.withModification(() -> line.addTie(anchor));
-
-                    return new TieAddition(line, anchor);
                 },
                 List.of(THIRD_LINE)),
             new ReachCase("a tie removal on the first non-separator reaches the previous line",
@@ -151,42 +164,36 @@ class TieReachTest extends UnitTest {
                     var anchor = noteAt(song, new Cursor(SECOND_LINE, SECOND_ELEMENT));
 
                     song.withModification(() -> line.addTie(anchor));
-                    song.withModification(() -> line.removeTie(anchor));
+                },
+                song -> {
+                    var line = song.getLine(SECOND_LINE);
+                    var anchor = noteAt(song, new Cursor(SECOND_LINE, SECOND_ELEMENT));
 
-                    return new TieRemoval(line, anchor);
+                    song.withModification(() -> line.removeTie(anchor));
                 },
                 List.of(FIRST_LINE)),
             new ReachCase("a beam added over the last notes of a line reaches the next line",
                 BEAMABLE_LINE_THEN_NOTE,
                 song -> {
-                    var line = song.getLine(FIRST_LINE);
-                    var beam = beamOver(line, lastTwoQuavers());
+                    var beam = beamOver(song.getLine(FIRST_LINE), lastTwoQuavers());
 
                     song.withModification(beam::addTo);
-
-                    return new SpanAddition(line, beam);
                 },
                 List.of(SECOND_LINE)),
             new ReachCase("a beam removed from the last notes of a line reaches the next line",
                 BEAMABLE_LINE_THEN_NOTE,
+                song -> addWithoutTracking(song, () -> beamOver(song.getLine(FIRST_LINE), lastTwoQuavers())),
                 song -> {
-                    var line = song.getLine(FIRST_LINE);
-                    var beam = addWithoutTracking(song, () -> beamOver(line, lastTwoQuavers()));
+                    var beam = song.getLine(FIRST_LINE).spanRegistry().getSpans().getFirst();
 
                     song.withModification(beam::removeFrom);
-
-                    return new SpanRemoval(line, beam);
                 },
                 List.of(SECOND_LINE)),
             new ReachCase("a pitch change on an inner member of a beam that ends the line reaches the next line",
                 BEAMABLE_LINE_THEN_NOTE,
-                song -> {
-                    var line = song.getLine(FIRST_LINE);
-
-                    addWithoutTracking(song, () -> beamOver(line, new ElementRange(FIRST_ELEMENT, LAST_QUAVER)));
-
-                    return pitchChange(song, new Cursor(FIRST_LINE, SECOND_ELEMENT));
-                },
+                song -> addWithoutTracking(song,
+                    () -> beamOver(song.getLine(FIRST_LINE), new ElementRange(FIRST_ELEMENT, LAST_QUAVER))),
+                song -> pitchChange(song, new Cursor(FIRST_LINE, SECOND_ELEMENT)),
                 List.of(SECOND_LINE))
         );
     }
@@ -195,31 +202,21 @@ class TieReachTest extends UnitTest {
         return new ElementRange(PENULTIMATE_QUAVER, LAST_QUAVER);
     }
 
-    private static Mutation insertion(Song song, int lineIndex, int index) {
+    private static void insertion(Song song, int lineIndex, int index) {
         var line = song.getLine(lineIndex);
-        var inserted = crotchet();
 
-        song.withModification(() -> line.addElement(index, inserted));
-
-        return new ElementInsertion(line, index, inserted);
+        song.withModification(() -> line.addElement(index, crotchet()));
     }
 
-    private static Mutation deletion(Song song, int lineIndex, ElementRange range) {
+    private static void deletion(Song song, int lineIndex, ElementRange range) {
         var line = song.getLine(lineIndex);
-        var deleted = List.copyOf(line.getElements().subList(range.begin(), range.end() + 1));
 
         song.withModification(() -> line.removeRange(range));
-
-        return new ElementDeletion(line, range, deleted);
     }
 
-    private static Mutation pitchChange(Song song, Cursor cursor) {
+    private static void pitchChange(Song song, Cursor cursor) {
         var line = song.getLine(cursor.lineIndex());
-        var note = noteAt(song, cursor);
-        var before = StaffElement.convertedFrom(note.getType(), note);
 
-        song.withModification(() -> note.setStaffPosition(new StaffPosition(OTHER_PITCH)));
-
-        return new ElementModification(line, cursor.index(), EnumSet.of(ElementField.PITCH), before, note);
+        song.withModification(() -> LineEdits.move(line, cursor.index(), OTHER_PITCH));
     }
 }

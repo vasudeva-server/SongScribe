@@ -20,10 +20,14 @@
 
 package songscribe.dom;
 
+import java.util.EnumSet;
+
+import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.Mutation;
 
 import static org.mockito.AdditionalAnswers.answerVoid;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
@@ -44,6 +48,8 @@ public final class SongMockStubs {
     public static void runEveryChange(Song songMock) {
         doAnswer(answerVoid((Mutation mutation, Runnable mutator) -> mutator.run()))
             .when(songMock).applyChange(any(Mutation.class), any(Runnable.class));
+        doAnswer(answerVoid((Line line, Integer index, EnumSet<ElementField> fields, Runnable mutator) -> mutator.run()))
+            .when(songMock).modifyElement(any(Line.class), anyInt(), any(), any(Runnable.class));
     }
 
     /**

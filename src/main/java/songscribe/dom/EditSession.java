@@ -21,6 +21,7 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -28,6 +29,8 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.message.MessageCenter;
+import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.EditWasReplayedNotification;
@@ -108,14 +111,8 @@ final class EditSession extends ModificationSession {
     }
 
     /**
-     * Companion side-work must not re-run, because the replayed batch already carries it, and
-     * the {@link Line} terminal guards must accept the intermediate states a replay passes
-     * through.
-     *
-     * <p>The bracket closes while replay mode is still in force, so no modification rule runs over
-     * the replayed batch, which already carries every removal the rules made when it was first
-     * recorded. Replay mode outside and the bracket inside is what keeps undo and redo from
-     * judging the song a second time.
+     * The bracket closes while replay mode is on, so undo and redo do not judge the song a
+     * second time.
      */
     private void replay(Runnable body) {
         replayMode.during(() -> inBracket(null, body));
@@ -142,12 +139,8 @@ final class EditSession extends ModificationSession {
     }
 
     /**
-     * The one statement of when the modification rules ({@link ModificationRules}) run and the
-     * metronome marks are settled ({@link MetronomeMarks#settle}): once per edit, just before the
-     * outermost bracket closes, so the removals they record undo with the edit. Neither happens on
-     * an empty batch (so never while tracking is suspended), inside a replay, or when the body
-     * threw, because that edit stopped part way. The marks come after the rules, because a rule can
-     * delete an element that holds a mark, or one that stands before it.
+     * The metronome marks are settled after the rules, because a rule can delete an element that
+     * holds a mark, or one that stands before it.
      */
     private EditOutcome endModification(OpenEdit edit) {
         try {
@@ -187,9 +180,8 @@ final class EditSession extends ModificationSession {
     }
 
     /**
-     * The one place an edit is delivered. A non-empty report never comes with an empty batch,
-     * because the report travels with the batch. Runs even when the body or a rule throws, so no
-     * batch or report outlives its bracket.
+     * Runs also when the body or a rule throws, so no change stays in the song without an undo
+     * step.
      */
     private void deliver(OpenEdit edit) {
         if (edit.outcome == EditOutcome.REFUSED) {
@@ -305,6 +297,24 @@ final class EditSession extends ModificationSession {
         var edit = requireOpenEdit("applyChange");
         mutator.run();
         edit.batch.add(mutation);
+    }
+
+    @Override
+    @Nullable ElementModification modifyElement(
+        Line line, int index, EnumSet<ElementField> fields, Runnable mutator) {
+
+        if (!recordsChanges()) {
+            mutator.run();
+            return null;
+        }
+
+        var edit = requireOpenEdit("modifyElement");
+        var element = line.getElement(index);
+        var before = element.clone();
+        mutator.run();
+        var modification = new ElementModification(line, index, fields, before, element.clone());
+        edit.batch.add(modification);
+        return modification;
     }
 
     @Override

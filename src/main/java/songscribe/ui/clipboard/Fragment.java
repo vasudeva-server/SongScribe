@@ -88,7 +88,9 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      * the same way: a copied note keeps its tie only when the note the tie ends on is copied
      * too. A copied note whose tie end was not copied is untied
      * ({@link NoteElement#untieDetached}), so a paste never ties it to whatever it lands in
-     * front of.
+     * front of. A glissando is held the same way: a copied note keeps its glissando only when the
+     * note that it leads to is copied too, so a paste never makes a glissando into the note it lands
+     * in front of.
      *
      * @param line  The line to capture from
      * @param range The elements to capture, as selected — capture widens it itself
@@ -123,11 +125,15 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
 
         untieClippedTies(originalToClone);
 
+        var clones = new DetachedRun(elements);
+
+        clones.removeGlissandoOutOfEnd();
+
         // A lyric chain says "the syllable next to me continues this word" by position, so a
         // chain crossing either end of the capture would, once pasted, say it about whatever
         // element sits there. The clones are a run of their own, and this ends every
         // chain inside it — the same repair an edit runs, applied to the same lyrics.
-        new DetachedRun(elements).endDanglingChains();
+        clones.endDanglingChains();
 
         return new Fragment(elements, cloneSpans(line.spanRegistry().getSpans(), originalToClone));
     }
@@ -220,7 +226,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
 
     /**
      * Returns this fragment with every key change that would land restating the key already
-     * running there removed, each together with the element it is paired with.
+     * running there removed.
      *
      * <p>A fragment carries the key it was copied under, not the key it is pasted into, so the
      * same clipboard content is stranded in one destination and meaningful in another. Removing
@@ -229,9 +235,9 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      * reconciliation all read the element list, and each of them must see the run that actually
      * lands.
      *
-     * <p>A key change goes together with the element that deleting it would also remove, in
-     * practice the barline in front of it, so a pasted pair is resolved by the rule that resolves
-     * a deleted one.
+     * <p>The bar in front of such a key change goes or lands by the rule that an edit of a line
+     * follows, {@link StaffElementRun#restatingKeyChangeRange}, so a copied repeat sign lands
+     * without its key change.
      *
      * <p>A span with an endpoint on a removed element cannot be drawn, so it goes with it. The
      * user did not ask to lose it, so the reduction names it in
@@ -242,7 +248,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      * @param keyAtInsertion the key in effect immediately before the insertion point
      * @return the reduction: this fragment and no stranded span when it strands no key change;
      *     otherwise a reduced fragment — which may hold no elements at all, when the whole
-     *     fragment was one such pair — and every span it left out
+     *     fragment was one such key change and a barline that goes with it — and every span it left out
      * @invariant every one of this fragment's spans is either in the reduced fragment's spans or
      *     in {@link Reduction#strandedSpans}, never both
      */
