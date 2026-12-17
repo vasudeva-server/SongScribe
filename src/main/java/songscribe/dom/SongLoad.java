@@ -97,8 +97,6 @@ public final class SongLoad {
     /**
      * The first phase of a load: the song as its reader built it, with the marks the reader left for
      * the load to place.
-     *
-     * @param marks each mark on a line of {@code song}
      */
     private record RawLoad(Song song, PendingMarks marks) {
 
@@ -108,8 +106,6 @@ public final class SongLoad {
          * line 0 is in G, and the file starts with a barline and a key change to G. If
          * {@link SongStartRule#removeLeadingBars} ran first, it would remove that pair, and the file
          * would be accepted.
-         *
-         * <p>A song whose file has no line has one empty line afterwards.
          */
         KeyedLoad settle() throws StrandedKeyChangeException {
             if (song.lineCount() == 0) {
@@ -123,35 +119,26 @@ public final class SongLoad {
 
     /**
      * The second phase of a load: every inherited key is settled, and the marks are not yet placed.
-     *
-     * @param marks each mark on a line of {@code song}
      */
     private record KeyedLoad(Song song, PendingMarks marks) {
 
-        /**
-         * The accidental stamp precedes the tie placement of {@link StampedLoad#place}, because
-         * {@link Tie#judge} compares the sounding alteration of the two notes, which a bare note has
-         * only once stamped.
-         */
         StampedLoad stamp() {
-            TupletLoadPass.run(song, marks.tuplets());
-            SpanLoadPass.runEndings(song, marks.endings());
-            SpanLoadPass.run(song, marks.hairpins());
             song.stampAccidentalsAfterParsing();
             return new StampedLoad(song, marks);
         }
     }
 
     /**
-     * The third phase of a load: every note holds a stamped accidental, and the ties, beams and
-     * trills are not yet placed.
-     *
-     * @param marks each mark on a line of {@code song}
+     * The third phase of a load: every note holds a stamped accidental, and the marks are not yet
+     * placed.
      */
     private record StampedLoad(Song song, PendingMarks marks) {
 
         /**
-         * The tie placement precedes the beam placement: {@link Beam#spanning} refuses a beam over a
+         * The ties are placed in a phase after the stamp, because {@link Tie#judge} compares the
+         * sounding alteration of the two notes, which a bare note has only once stamped.
+         *
+         * <p>The tie placement precedes the beam placement: {@link Beam#spanning} refuses a beam over a
          * tied pair, so a file that beams two tied notes loses the beam and keeps the tie, as
          * {@link Tie}'s class invariant requires. In the other order nothing removes the beam,
          * because {@link TieRule} runs only when a bracket closes, and a load closes none.
@@ -160,6 +147,9 @@ public final class SongLoad {
          * stages remove and replace elements.
          */
         PlacedLoad place() {
+            TupletLoadPass.run(song, marks.tuplets());
+            SpanLoadPass.runEndings(song, marks.endings());
+            SpanLoadPass.run(song, marks.hairpins());
             TieLoadPass.run(song, marks.ties());
             SpanLoadPass.run(song, marks.beams());
             SpanLoadPass.run(song, marks.trills());

@@ -28,7 +28,8 @@ public sealed interface LineJudgedSpan<S extends Span<?>> extends PendingSpan<S>
     permits PendingBeam, PendingHairpin, PendingTrill {
 
     /**
-     * @return a spanned span carries the user offsets the file gave this span
+     * @return the judgment of this span against its line; a span that it admits already holds
+     *     any user offset that the file gave it
      */
     Spanning<S> spanning();
 }

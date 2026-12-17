@@ -126,8 +126,8 @@ public final class Song {
     }
 
     /**
-     * Must be called once, on a song from {@link #newInLoad}. Afterwards the song is open for
-     * editing.
+     * Must be called on a song from {@link #newInLoad} that is still in its load. Afterwards the
+     * song is open for editing.
      */
     void openForEditing() {
         modifications = new EditSession(this);

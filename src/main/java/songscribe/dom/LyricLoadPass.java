@@ -49,6 +49,32 @@ final class LyricLoadPass {
      *       empty grace note, and because it gives a word-final syllable on a paired grace note its
      *       melisma over the host, which an ended word can need.</li>
      * </ul>
+     *
+     * @param song the song being loaded, with at least one line
+     * @invariant afterwards, in each script, no word or melisma runs across a repeat, and none runs
+     *     on past the end of the song
+     * @invariant afterwards, in each script, a host's syllable stands on its paired grace note when
+     *     the grace note held no lyric or only a word carrier, and every word-final syllable on a
+     *     paired grace note sustains a melisma over its host
+     * @effects gives every note between a syllable and its word's next syllable the word's carrier,
+     *     and records nothing for it; a word that reaches no next syllable gets none
+     * @effects records to the load's report one entry on each line whose lyrics a repair changed,
+     *     in line order, for each of these repairs, in this order:
+     *     <ul>
+     *       <li>{@link ChangeHeading#LYRIC_CHAINS_ENDED} with
+     *           {@link ChangeReason.General#LYRIC_CHAIN_ACROSS_REPEAT}: a word or melisma that ran
+     *           across a repeat is ended;</li>
+     *       <li>{@link ChangeHeading#WORDS_ENDED} with
+     *           {@link ChangeReason.General#WORD_AT_SONG_END}: the word that the song's last
+     *           syllable continued is ended;</li>
+     *       <li>{@link ChangeHeading#MELISMAS_ENDED} with
+     *           {@link ChangeReason.General#MELISMA_AT_SONG_END}: a melisma that no note followed
+     *           is stopped;</li>
+     *       <li>{@link ChangeHeading#MELISMAS_SHORTENED} with
+     *           {@link ChangeReason.General#MELISMA_ON_GRACE_NOTE}: a melisma that stopped on a
+     *           paired grace note stops on the lyric before it.</li>
+     *     </ul>
+     * @effects records nothing for the grace-host repair
      */
     static void repair(Song song) {
         var lines = song.getLines();
@@ -68,9 +94,6 @@ final class LyricLoadPass {
         lines.forEach(LyricLoadPass::normalizeGracePairs);
     }
 
-    /**
-     * A word that reaches no next syllable gets no carrier.
-     */
     private static void fillWordGaps(Line line) {
         for (var script : Script.values()) {
             var chain = line.lyricChain(script);

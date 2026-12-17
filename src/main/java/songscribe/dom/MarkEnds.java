@@ -44,8 +44,7 @@ public final class MarkEnds {
     }
 
     /**
-     * When the two are in one line, {@code end} is at or after {@code anchor}.
-     *
+     * @param end not before {@code anchor} when the two are in one line
      * @return {@code null} when the two are in different lines
      */
     public static @Nullable MarkEnds of(ElementInLine anchor, ElementInLine end) {
@@ -55,7 +54,7 @@ public final class MarkEnds {
     }
 
     /**
-     * The line has an element at each index of {@code range}.
+     * Each index of {@code range} is the index of an element of {@code line}.
      */
     public static MarkEnds in(Line line, ElementRange range) {
         return new MarkEnds(line, line.getElement(range.begin()), line.getElement(range.end()));

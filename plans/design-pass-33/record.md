@@ -19,7 +19,7 @@ Run by `/design-pass 33` — register row `33`, *Load*.
 | 1 Map | ✅ | ✅ | — | One system, the load: the stages, the marks they place, the passes they run and the refusals they throw. No question. |
 | 2 Class design | ✅ | ✅ | — | Design agent: `acb84a82f49aac80f`. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent: `ab0879346158842ab`. |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -66,9 +66,9 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 4.** The Javadoc of `KeyedLoad.stamp`, now nested in `SongLoad`, gives no reason for the placement of tuplets, endings
-  and hairpins before the stamp.
-- **→ Step 4.** The Javadoc of `Song.openForEditing` states "once" as a precondition.
+- **→ Step 5.** `StampedLoad.place` now places all six kinds of mark after the stamp: no tuplet,
+  ending or hairpin judgment reads an accidental, so nothing ordered them before it. `SongLoadTest`
+  should confirm that the order of the report entries is unchanged.
 - **→ Step 5.** `SongLoadTest` builds a `SpeedOutOfRangeException` only to get its message.
 - **→ Step 5.** `SongFactory` (`src/test/java/songscribe/dom/SongFactory.java:183-192`) builds songs
   through `Song.newInLoad`, `stampAccidentalsAfterParsing` and `openForEditing`, a second load route
