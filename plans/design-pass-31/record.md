@@ -21,7 +21,7 @@ Tests, under `src/test/java/songscribe/lint/`: `BalancedRepeatsCheckTest.java`,
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | An incremental compile can fail with a NullAway error at `ScoreViewController.java:1056`, where the parameter is `@Nullable`. `./scripts/compile.sh clean --test` passes. This holds for each later step. |
 | 5 Tests and test-only surface | ✅ | n/a | — | 7a must run `MessagesPanelMarksTest.testOpeningAFileWithFindingsShowsTheHiddenPanel` (now reads the report through `Linter`). |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
