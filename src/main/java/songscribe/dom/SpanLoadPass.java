@@ -47,8 +47,8 @@ final class SpanLoadPass {
      * Adds to {@code song} every pending span that is well formed, and records every one it
      * dropped.
      *
-     * <p>A pending span is well formed when its kind's factory ({@link PendingSpan#spanning})
-     * accepts its range, judged against the spans already added. A hairpin merges with each
+     * <p>A pending span is well formed when its kind's factory ({@link LineJudgedSpan#spanning},
+     * {@link PendingEnding#spanning}) accepts its range, judged against the spans already added. A hairpin merges with each
      * hairpin of its kind already there that it overlaps or touches. Of two pending endings that
      * overlap or sit back to back, and of two pending hairpins of opposite kinds that share more
      * than one element, the pass drops the later. Every pending span's indices are the ones the
@@ -61,7 +61,7 @@ final class SpanLoadPass {
      * the pass rejects it rather than reporting it.
      *
      * @param song         the song being loaded, whose lines hold every anchor and end
-     * @param pendingSpans the endings, hairpins, beams or trills the reader found in {@code song}.
+     * @param pendingSpans the hairpins, beams or trills the reader found in {@code song}.
      *                     Each one's anchor sits in a line of {@code song}, and its end sits in the
      *                     same line at or after the anchor
      * @throws IllegalArgumentException if a pending span's anchor sits in no line of
@@ -70,20 +70,22 @@ final class SpanLoadPass {
      *     the load's report, in the order of {@code pendingSpans}, every pending span the pass
      *     dropped, as {@link Spanning.Refused#entryAt} states it on the span's line
      */
-    static void run(Song song, List<? extends PendingSpan<?>> pendingSpans) {
-        var sections = RepeatSections.of(song);
-
+    static <S extends Span<?>> void run(Song song, List<? extends LineJudgedSpan<S>> pendingSpans) {
         for (var pending : pendingSpans) {
-            if (pending instanceof PendingEnding ending) {
-                place(song, ending, (line, range) -> ending.spanning(line, range, sections));
-            } else {
-                placeAsStated(song, pending);
-            }
+            place(song, pending, pending::spanning);
         }
     }
 
-    private static <S extends Span<?>> void placeAsStated(Song song, PendingSpan<S> pending) {
-        place(song, pending, pending::spanning);
+    /**
+     * As {@link #run}, for the endings the reader found.
+     */
+    static void runEndings(Song song, List<PendingEnding> pendingEndings) {
+        // The placement of an ending changes no element, so one set of sections serves them all.
+        var sections = RepeatSections.of(song);
+
+        for (var pending : pendingEndings) {
+            place(song, pending, (line, range) -> pending.spanning(line, range, sections));
+        }
     }
 
     private static <S extends Span<?>> void place(

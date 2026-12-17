@@ -681,23 +681,22 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * @return how many barlines it removed
+     * @return whether it removed a barline
      */
-    int removeLeadingBars() {
+    boolean removeLeadingBars() {
         var leadingBars = leadingBars();
 
         if (leadingBars == null) {
-            return 0;
+            return false;
         }
 
         // Adopted before the removal, so the elements behind the bars never run in any key but the
         // one they ran in under the key change.
         adoptKeyOfDroppedLeadingBars(leadingBars);
 
-        var ranges = leadingBars.ranges();
-        deleteRanges(ranges);
+        deleteRanges(leadingBars.ranges());
 
-        return ranges.size();
+        return true;
     }
 
     /**

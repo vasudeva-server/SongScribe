@@ -105,8 +105,7 @@ class SpanCopyTest extends UnitTest {
     @MethodSource("kindCases")
     void testACopyCarriesTheUserOffsetsOfItsSource(KindCase testCase) {
         var source = testCase.newSource();
-        source.setUserXOffsetSs(USER_X_OFFSET_SS);
-        source.setUserYOffsetSs(USER_Y_OFFSET_SS);
+        source.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
 
         var copy = copyOver(source, quaver(), quaver());
 

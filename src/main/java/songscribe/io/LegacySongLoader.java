@@ -59,7 +59,7 @@ public final class LegacySongLoader {
      */
     public static SongLoadResult load(File file, Ss lineWidth) {
         try {
-            return read(new InputSource(file.toURI().toString()), lineWidth);
+            return new SongLoadResult.Success(read(new InputSource(file.toURI().toString()), lineWidth));
         } catch (SongIO.NewerVersionException e) {
             return new SongLoadResult.NewerVersion(file, e);
         } catch (SAXException e) {
@@ -71,7 +71,7 @@ public final class LegacySongLoader {
         }
     }
 
-    private static SongLoadResult.Success read(InputSource source, Ss lineWidth)
+    private static SongLoad.LoadedSong read(InputSource source, Ss lineWidth)
         throws SAXException, IOException, RefusedSongException {
         SAXParser parser;
 
@@ -81,13 +81,11 @@ public final class LegacySongLoader {
             throw new SAXException("Failed to create SAX parser", e);
         }
 
-        var loaded = SongLoad.<SAXException, IOException>run(StoredLayout.ofNewSong(lineWidth), song -> {
+        return SongLoad.<SAXException, IOException>run(StoredLayout.ofNewSong(lineWidth), song -> {
             var reader = new SongIO.DocumentReader(song);
             parser.parse(source, reader);
 
             return reader.finishBuild();
         });
-
-        return SongLoadResult.Success.loaded(loaded);
     }
 }

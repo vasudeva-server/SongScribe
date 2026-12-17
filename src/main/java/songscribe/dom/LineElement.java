@@ -26,36 +26,25 @@ package songscribe.dom;
  * {@link Span} joining two columns. What all of them share is the notator's manual offset from
  * wherever layout puts them. An element's position itself lives in the layout result, not on the
  * element.
- *
- * <p><b>The offsets.</b> Where the notator placed the element relative to the position layout
- * gave it, in staff spaces: X positive to the right, Y positive downward, both 0 until adjusted.
- * The drawn position is the calculated position plus the offset.
  */
 public abstract class LineElement {
 
-    private double userXOffsetSs = 0;
+    private UserOffset userOffset = UserOffset.NONE;
 
-    private double userYOffsetSs = 0;
-
-    public double getUserXOffsetSs() {
-        return userXOffsetSs;
+    public UserOffset getUserOffset() {
+        return userOffset;
     }
 
-    public void setUserXOffsetSs(double userXOffsetSs) {
-        this.userXOffsetSs = userXOffsetSs;
+    public void setUserOffset(UserOffset userOffset) {
+        this.userOffset = userOffset;
+    }
+
+    public double getUserXOffsetSs() {
+        return userOffset.xSs();
     }
 
     public double getUserYOffsetSs() {
-        return userYOffsetSs;
-    }
-
-    public void setUserYOffsetSs(double userYOffsetSs) {
-        this.userYOffsetSs = userYOffsetSs;
-    }
-
-    void setUserOffset(UserOffset offset) {
-        setUserXOffsetSs(offset.xSs());
-        setUserYOffsetSs(offset.ySs());
+        return userOffset.ySs();
     }
 
     /**
@@ -63,7 +52,6 @@ public abstract class LineElement {
      * this class is carried by all of them and no route can omit it.
      */
     public final void copyBaseStateFrom(LineElement source) {
-        userXOffsetSs = source.userXOffsetSs;
-        userYOffsetSs = source.userYOffsetSs;
+        userOffset = source.userOffset;
     }
 }

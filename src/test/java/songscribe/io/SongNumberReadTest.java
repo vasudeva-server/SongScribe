@@ -84,8 +84,8 @@ class SongNumberReadTest extends UnitTest {
 
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
-                assertThat(success.song().getMetadata().number()).isEqualTo(SongNumber.NoNumber.INSTANCE);
-                assertThat(reasonsReportedUnder(success.report(), ChangeHeading.SONG_NUMBER_REMOVED))
+                assertThat(success.loaded().song().getMetadata().number()).isEqualTo(SongNumber.NoNumber.INSTANCE);
+                assertThat(reasonsReportedUnder(success.loaded().report(), ChangeHeading.SONG_NUMBER_REMOVED))
                     .containsExactly(new ChangeReason.NotASongNumber(NOT_A_NUMBER));
             });
     }

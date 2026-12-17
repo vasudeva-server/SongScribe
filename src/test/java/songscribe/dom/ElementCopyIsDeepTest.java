@@ -135,11 +135,11 @@ class ElementCopyIsDeepTest extends UnitTest {
 
         var attachment = new AnnotationAttachment(Annotation.of("dolce"));
         note.putAttachment(attachment);
-        attachment.setUserXOffsetSs(PLACED_OFFSET_SS);
+        attachment.setUserOffset(UserOffset.horizontal(PLACED_OFFSET_SS));
 
         var articulation = new Articulation(ArticulationType.STACCATO);
         note.putArticulation(articulation);
-        articulation.setUserXOffsetSs(PLACED_OFFSET_SS);
+        articulation.setUserOffset(UserOffset.horizontal(PLACED_OFFSET_SS));
 
         return note;
     }
@@ -151,7 +151,7 @@ class ElementCopyIsDeepTest extends UnitTest {
         var sourceChild = testCase.children().apply(source).iterator().next();
         var copiedChild = testCase.children().apply(testCase.copy().apply(source)).iterator().next();
 
-        copiedChild.setUserXOffsetSs(MOVED_OFFSET_SS);
+        copiedChild.setUserOffset(UserOffset.horizontal(MOVED_OFFSET_SS));
 
         assertThat(copiedChild).isNotSameAs(sourceChild);
         assertThat(sourceChild.getUserXOffsetSs()).isEqualTo(PLACED_OFFSET_SS);

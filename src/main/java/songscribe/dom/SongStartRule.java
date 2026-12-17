@@ -71,7 +71,6 @@ final class SongStartRule implements ModificationRule {
      * barline or is its terminal, and records what it removed.
      *
      * @param song the song to settle, with an open bracket or a load session to report into
-     * @return how many barlines it removed
      * @invariant afterwards no barline but the song's terminal stands first in {@code song}
      * @invariant the song's terminal is never removed
      * @invariant every element left on the song's lines sounds in the key it sounded in before
@@ -86,24 +85,14 @@ final class SongStartRule implements ModificationRule {
      *     and whether the removal moved a key, in line order, each before the entries of the spans
      *     its removal takes
      */
-    static int removeLeadingBars(Song song) {
-        var removedCount = 0;
+    static void removeLeadingBars(Song song) {
+        var lineIndex = song.firstNonEmptyLineIndex();
 
         // A line left empty passes the start of the song to the next non-empty line, whose own
         // leading barlines then stand first.
-        for (var lineIndex = song.firstNonEmptyLineIndex(); lineIndex != null;
-             lineIndex = song.firstNonEmptyLineIndex()) {
-
-            var removedFromLine = song.getLine(lineIndex).removeLeadingBars();
-
-            if (removedFromLine == 0) {
-                break;
-            }
-
-            removedCount += removedFromLine;
+        while (lineIndex != null && song.getLine(lineIndex).removeLeadingBars()) {
+            lineIndex = song.firstNonEmptyLineIndex();
         }
-
-        return removedCount;
     }
 
     /**

@@ -628,8 +628,7 @@ final class MeasureMapper {
         if (anchor == null || end == null) {
             dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, on(open.line()));
         } else if (pairsOnOneLine(ChangeHeading.ENDINGS_REMOVED, anchor, end)) {
-            // The writer states no horizontal offset for an ending.
-            pendingEndings.add(new PendingEnding(anchor, end, new UserOffset(0, open.yOffsetSs())));
+            pendingEndings.add(new PendingEnding(anchor, end, open.yOffsetSs()));
         }
     }
 

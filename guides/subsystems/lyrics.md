@@ -18,6 +18,7 @@ Read `LyricChain` first.
 - `AtRepeat`
 - `GracePairLyrics`
 - `LyricRun`
+- `LyricLoadPass`
 - `SplitWords`
 - `SplitWordPrompt`
 - `LyricsChange`

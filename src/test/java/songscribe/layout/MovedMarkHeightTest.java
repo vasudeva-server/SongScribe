@@ -42,6 +42,7 @@ import songscribe.dom.NoteValue;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StoredLayout;
+import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -94,7 +95,7 @@ class MovedMarkHeightTest extends UnitTest {
             return new MovableMark(
                 () -> LineLayouts.layOut(line),
                 userYOffsetSs -> {
-                    mark.setUserYOffsetSs(userYOffsetSs);
+                    mark.setUserOffset(UserOffset.vertical(userYOffsetSs));
 
                     return LineLayouts.layOut(line);
                 },

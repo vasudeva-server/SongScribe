@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, and the readers of row 16 consume it. |
+| 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | 🔄 | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
@@ -211,13 +211,6 @@ speculative belongs here, and nothing that the *current* pass could fix belongs
 here either — a finding inside a pass's own reach is fixed in that pass, while
 the reason for it is still in hand.
 
-- **→ Pass 33.** `AttachmentLoadPassTest`, `LeadingBarLoadPassTest`, `SongLoadTest` and
-  `TerminalLoadPassTest` were added or changed by pass 12b and are untriaged: their subject is the
-  load. Pass 12d also changed the last one, for a song that a file ends in `:|:`.
-- **→ Pass 33.** The Javadoc of `PlacedLoad.repair` gives nine reasons for the order of its stages.
-  One has no test: the gaps in words are filled before the lyric repairs. Pass 12b read the code
-  and found no valid file that loads differently in the other order, so a test could not fail. Row
-  33 decides whether the order is a real constraint. If it is not, the reason goes.
 - **→ Pass 18.** What is drawn for a grace note today is an ordinary
   `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
   Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the

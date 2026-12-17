@@ -35,7 +35,7 @@ import songscribe.dom.DocumentScale;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.io.SongLoadResult;
+import songscribe.dom.SongLoad;
 
 import static songscribe.UnitTest.FIXED_CLOCK;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -272,7 +272,7 @@ final class MusicXmlRoundTripSupport {
         return parseResult(xml).song();
     }
 
-    static SongLoadResult.Success parseResult(String xml) throws Exception {
+    static SongLoad.LoadedSong parseResult(String xml) throws Exception {
         return MusicXmlReader.read(new InputSource(new StringReader(xml)), SongFactory.TEST_LINE_WIDTH);
     }
 

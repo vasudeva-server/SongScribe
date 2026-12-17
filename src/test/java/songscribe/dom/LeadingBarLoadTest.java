@@ -39,11 +39,11 @@ import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 
 /**
- * {@link LeadingBarLoadPass#run}, as {@link SongLoad#run} runs it: a barline that stands first in a
- * freshly parsed song is removed and reported on the line it stood on, with the key change behind
+ * {@link SongStartRule#removeLeadingBars}, as {@link SongLoad#run} runs it: a barline that stands
+ * first in a loaded song is removed and reported on the line it stood on, with the key change behind
  * it, before any span that its removal takes; the song's terminal is never removed.
  */
-class LeadingBarLoadPassTest extends UnitTest {
+class LeadingBarLoadTest extends UnitTest {
 
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;

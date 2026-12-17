@@ -28,12 +28,11 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.RefusedSongException;
+import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
-import songscribe.io.SongLoadResult;
 
 /**
- * Reads a MusicXML 4.0 document produced by {@link MusicXmlWriter} back into a
- * {@link SongLoadResult.Success}.
+ * Reads a MusicXML 4.0 document produced by {@link MusicXmlWriter} back into a song.
  *
  * <p>This is not a general MusicXML importer — it only handles SongScribe's own output.
  *
@@ -48,12 +47,12 @@ public final class MusicXmlReader {
      * When the document carries no {@code <defaults>} font block, the song's fonts are
      * {@link songscribe.font.DocumentFonts#defaultFonts()}.
      */
-    public static SongLoadResult.Success read(InputSource source, Ss lineWidth)
+    public static SongLoad.LoadedSong read(InputSource source, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
-        return SongLoadResult.Success.loaded(SongMapper.map(MusicXmlSerializer.unmarshal(source), lineWidth));
+        return SongMapper.map(MusicXmlSerializer.unmarshal(source), lineWidth);
     }
 
-    public static SongLoadResult.Success read(File file, Ss lineWidth)
+    public static SongLoad.LoadedSong read(File file, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
         // Opened here, not left to the parser, which reports a path that is not there as a parse
         // error. The caller gives a missing file and a damaged file different results.

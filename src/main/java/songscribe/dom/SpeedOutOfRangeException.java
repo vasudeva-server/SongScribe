@@ -24,19 +24,12 @@ package songscribe.dom;
  */
 public final class SpeedOutOfRangeException extends RefusedSongException {
 
-    private final ElementLocation location;
-
+    /**
+     * @param location the first element, in song order, whose mark takes the speed out of range
+     */
     SpeedOutOfRangeException(ElementLocation location) {
         super(
             "the speed leaves its range at line " + (location.lineIndex() + 1) +
             ", element " + (location.elementIndex() + 1));
-        this.location = location;
-    }
-
-    /**
-     * @return the first element, in song order, whose mark takes the speed out of range
-     */
-    public ElementLocation location() {
-        return location;
     }
 }

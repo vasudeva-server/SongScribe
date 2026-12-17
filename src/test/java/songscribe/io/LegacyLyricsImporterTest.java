@@ -70,8 +70,8 @@ class LegacyLyricsImporterTest extends UnitTest {
         var result = LegacySongLoader.load(Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH);
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
-        var success = (SongLoadResult.Success) result;
-        var song = success.song();
+        var loaded = ((SongLoadResult.Success) result).loaded();
+        var song = loaded.song();
 
         var expected = List.of(
             List.of("Ja-", "tra", "pa-", "the", "na-", "", "i-", "ba", "pe-", "lam", "to-", "mar", "pra-",
@@ -86,7 +86,7 @@ class LegacyLyricsImporterTest extends UnitTest {
                 "steps", ""));
 
         assertThat(notation(song)).containsExactlyElementsOf(expected);
-        assertThat(success.report().changes())
+        assertThat(loaded.report().changes())
             .as("no syllable is dropped")
             .extracting(ReportedChange::heading)
             .doesNotContain(ChangeHeading.LYRICS_REMOVED);

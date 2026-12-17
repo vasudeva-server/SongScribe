@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.util.stream.Stream;
 
 import songscribe.dom.SongFactory;
+import songscribe.dom.SongLoad;
 import songscribe.io.LegacySongLoader;
 import songscribe.io.SongLoadResult;
 
@@ -42,7 +43,7 @@ record ReaderCase(String description, Read read) {
     /** Reads one document, writing it under {@code directory} where the reader needs a file. */
     @FunctionalInterface
     interface Read {
-        SongLoadResult.Success from(Path directory) throws Exception;
+        SongLoad.LoadedSong from(Path directory) throws Exception;
     }
 
     /** One case for each reader, each of which opens its document. */
@@ -52,7 +53,7 @@ record ReaderCase(String description, Read read) {
             new ReaderCase("the legacy reader", directory -> readLegacy(directory, legacyDocument)));
     }
 
-    private static SongLoadResult.Success readLegacy(Path directory, String document) throws Exception {
+    private static SongLoad.LoadedSong readLegacy(Path directory, String document) throws Exception {
         var file = directory.resolve("legacy.mssw");
         Files.writeString(file, document);
 
@@ -60,7 +61,7 @@ record ReaderCase(String description, Read read) {
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
 
-        return (SongLoadResult.Success) result;
+        return ((SongLoadResult.Success) result).loaded();
     }
 
     @Override

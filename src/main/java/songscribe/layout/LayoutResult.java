@@ -38,6 +38,7 @@ import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
+import songscribe.dom.UserOffset;
 import songscribe.engraving.Staff;
 import songscribe.hit.HitRegistry;
 
@@ -554,7 +555,7 @@ public final class LayoutResult {
          * Each member implements this itself, so a component added to one of them cannot be
          * silently dropped here and make a nudged decoration vanish from the score.
          */
-        DecorationLayout shiftedBy(double dxSs, double dySsShift);
+        DecorationLayout shiftedBy(UserOffset offset);
 
         record Plain(
             double xSs,
@@ -564,8 +565,8 @@ public final class LayoutResult {
             double marginSs) implements DecorationLayout {
 
             @Override
-            public Plain shiftedBy(double dxSs, double dySsShift) {
-                return new Plain(xSs + dxSs, ySs + dySsShift, widthSs, heightSs, marginSs);
+            public Plain shiftedBy(UserOffset offset) {
+                return new Plain(xSs + offset.xSs(), ySs + offset.ySs(), widthSs, heightSs, marginSs);
             }
         }
 
@@ -590,8 +591,9 @@ public final class LayoutResult {
             }
 
             @Override
-            public Typeset<C> shiftedBy(double dxSs, double dySsShift) {
-                return new Typeset<>(xSs + dxSs, ySs + dySsShift, widthSs, heightSs, marginSs, content);
+            public Typeset<C> shiftedBy(UserOffset offset) {
+                return new Typeset<>(
+                    xSs + offset.xSs(), ySs + offset.ySs(), widthSs, heightSs, marginSs, content);
             }
         }
 
@@ -621,8 +623,9 @@ public final class LayoutResult {
             }
 
             @Override
-            public Sloped shiftedBy(double dxSs, double dySsShift) {
-                return new Sloped(xSs + dxSs, ySs + dySsShift, dySs, widthSs, heightSs, marginSs);
+            public Sloped shiftedBy(UserOffset offset) {
+                return new Sloped(
+                    xSs + offset.xSs(), ySs + offset.ySs(), dySs, widthSs, heightSs, marginSs);
             }
         }
 
@@ -658,8 +661,8 @@ public final class LayoutResult {
             }
 
             @Override
-            public Volta shiftedBy(double dxSs, double dySsShift) {
-                return new Volta(ySs + dySsShift, heightSs, marginSs, brackets.shiftedBy(dxSs));
+            public Volta shiftedBy(UserOffset offset) {
+                return new Volta(ySs + offset.ySs(), heightSs, marginSs, brackets.shiftedBy(offset.xSs()));
             }
         }
     }

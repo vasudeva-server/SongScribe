@@ -94,7 +94,7 @@ public final class SongFileLoader {
 
     private static SongLoadResult loadMusicXml(File file, Ss lineWidth) {
         try {
-            return MusicXmlReader.read(file, lineWidth);
+            return new SongLoadResult.Success(MusicXmlReader.read(file, lineWidth));
         } catch (MusicXmlReader.ForeignSoftwareException e) {
             return new SongLoadResult.WrongSoftware(file, e.software());
         } catch (MusicXmlReader.UnsupportedVersionException e) {

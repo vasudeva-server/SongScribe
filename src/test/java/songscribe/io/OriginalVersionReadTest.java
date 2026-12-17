@@ -37,6 +37,7 @@ import songscribe.dom.MarkDamage;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.SongFactory;
+import songscribe.dom.SongLoad;
 import songscribe.dom.SongNumber;
 import songscribe.dom.TempoChangeAttachment;
 
@@ -146,14 +147,14 @@ class OriginalVersionReadTest extends UnitTest {
             new LineRange(SECOND_LINE_INDEX, SECOND_LINE_INDEX)));
     }
 
-    private static SongLoadResult.Success load(Path directory, String document) throws IOException {
+    private static SongLoad.LoadedSong load(Path directory, String document) throws IOException {
         var file = directory.resolve("original.mssw");
         Files.writeString(file, document);
 
         var result = LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
 
         assertThat(result).isInstanceOf(SongLoadResult.Success.class);
-        return (SongLoadResult.Success) result;
+        return ((SongLoadResult.Success) result).loaded();
     }
 
     private static List<Integer> notePositions(Line line) {

@@ -409,7 +409,7 @@ public final class LineIO {
             for (var pair : pendingEndingPairs) {
                 DocumentValidation.requireIndexInRange(LOG, pair[0], pair[1], line.elementCount(), "ending");
 
-                pendingEndingData.add(new PendingEnding(line.getElement(pair[0]), line.getElement(pair[1]), UserOffset.NONE));
+                pendingEndingData.add(new PendingEnding(line.getElement(pair[0]), line.getElement(pair[1]), 0));
             }
 
             pendingEndingPairs.clear();

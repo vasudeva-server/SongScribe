@@ -107,10 +107,10 @@ class LegacyDamagedMarkTest extends UnitTest {
 
         assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
-                assertThat(success.song().getLine(0).spanRegistry().findSpans(Tuplet.class))
+                assertThat(success.loaded().song().getLine(0).spanRegistry().findSpans(Tuplet.class))
                     .extracting(Tuplet::getGrade)
                     .containsExactlyElementsOf(testCase.tuplets());
-                assertThat(success.report().changes())
+                assertThat(success.loaded().report().changes())
                     .filteredOn(change -> !(change.reason() instanceof ChangeReason.RatioDerived))
                     .containsExactlyElementsOf(testCase.reported());
             });
@@ -123,8 +123,8 @@ class LegacyDamagedMarkTest extends UnitTest {
 
         assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
-                assertThat(success.song().getLine(0).getElement(0).findAttachment(AttachmentKind.DYNAMIC)).isNull();
-                assertThat(success.report().changes()).containsExactly(new ReportedChange(
+                assertThat(success.loaded().song().getLine(0).getElement(0).findAttachment(AttachmentKind.DYNAMIC)).isNull();
+                assertThat(success.loaded().report().changes()).containsExactly(new ReportedChange(
                     ChangeHeading.DYNAMICS_REMOVED, MarkDamage.UNREADABLE, FIRST_LINE));
             });
     }

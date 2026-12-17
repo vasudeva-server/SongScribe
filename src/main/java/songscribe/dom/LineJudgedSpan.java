@@ -17,30 +17,20 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
 package songscribe.dom;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import songscribe.dom.StaffElementRun.ElementRange;
 
 /**
- * Removes every barline that stands first in a freshly parsed song, by the rule of {@link SongStartRule}.
+ * A pending span of a kind that is judged from its line alone. An ending is judged against the
+ * repeat sections of the whole song, so {@link PendingEnding} is not one.
  */
-final class LeadingBarLoadPass {
-
-    private static final Logger LOG = LoggerFactory.getLogger(LeadingBarLoadPass.class);
-
-    private LeadingBarLoadPass() {
-    }
+public sealed interface LineJudgedSpan<S extends Span<?>> extends PendingSpan<S>
+    permits PendingBeam, PendingHairpin, PendingTrill {
 
     /**
-     * @param song the song to settle, immediately after parsing and before it is installed
-     * @effects as {@link SongStartRule#removeLeadingBars}, reporting to the load's report
+     * @return a spanned span carries the user offsets the file gave this span
      */
-    static void run(Song song) {
-        var removedCount = SongStartRule.removeLeadingBars(song);
-
-        if (removedCount > 0) {
-            LOG.info("Leading bar load pass: {} removed", removedCount);
-        }
-    }
+    Spanning<S> spanning(Line line, ElementRange range);
 }

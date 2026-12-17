@@ -421,8 +421,8 @@ class SongLoadTest extends UnitTest {
             addLines(song, builder);
 
             return PendingMarks.NONE;
-        })).isInstanceOfSatisfying(SpeedOutOfRangeException.class, thrown ->
-            assertThat(thrown.location()).isEqualTo(testCase.offender()));
+        })).isInstanceOf(SpeedOutOfRangeException.class)
+            .hasMessage(new SpeedOutOfRangeException(testCase.offender()).getMessage());
     }
 
     static Stream<RefusedLoadCase> refusedLoadCases() {
@@ -469,8 +469,7 @@ class SongLoadTest extends UnitTest {
                 List.of(pendingTuplet(elements, DERIVED_TUPLET, REPAIRED_TUPLET_GRADE, null),
                     pendingTuplet(elements, DROPPED_TUPLET, REPAIRED_TUPLET_GRADE, sameCount)),
                 List.of(new PendingEnding(
-                    elements.get(DROPPED_ENDING.begin()), elements.get(DROPPED_ENDING.end()),
-                    UserOffset.NONE)),
+                    elements.get(DROPPED_ENDING.begin()), elements.get(DROPPED_ENDING.end()), NO_OFFSET_SS)),
                 List.of(new PendingHairpin(
                     Hairpin.Kind.CRESCENDO, elements.get(DROPPED_HAIRPIN.begin()),
                     elements.get(DROPPED_HAIRPIN.end()), UserOffset.NONE)),

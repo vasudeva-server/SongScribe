@@ -33,10 +33,10 @@ public record PendingTrill(
     StaffElement anchor,
     StaffElement end,
     double yOffsetSs
-) implements PendingSpan<Trill> {
+) implements LineJudgedSpan<Trill> {
 
     @Override
     public Spanning<Trill> spanning(Line line, ElementRange range) {
-        return Trill.spanning(line, range).adjusting(trill -> trill.setUserYOffsetSs(yOffsetSs));
+        return Trill.spanning(line, range).adjusting(trill -> trill.setUserOffset(UserOffset.vertical(yOffsetSs)));
     }
 }

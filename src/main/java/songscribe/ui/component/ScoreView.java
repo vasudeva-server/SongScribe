@@ -60,6 +60,7 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.SongLoad;
 import songscribe.dom.SongNumber;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
@@ -313,7 +314,7 @@ public final class ScoreView
 
     public boolean openFile(File file) {
         return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidthSs())) {
-            case SongLoadResult.Success(var song, var report) -> {
+            case SongLoadResult.Success(SongLoad.LoadedSong(var song, var report)) -> {
                 var lineWidthInches = DocumentScale.ssToInches(song.getLineWidthSs().value());
 
                 if (lineWidthInches > PageModel.MAX_LINE_WIDTH_INCHES) {

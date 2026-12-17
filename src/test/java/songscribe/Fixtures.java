@@ -30,6 +30,7 @@ import org.xml.sax.SAXException;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.dom.SongLoad;
 import songscribe.io.LegacySongLoader;
 import songscribe.io.SongLoadResult;
 import songscribe.io.musicxml.MusicXmlReader;
@@ -80,7 +81,7 @@ public final class Fixtures {
     /**
      * Reads the {@linkplain #file file} of a fixture, with the change report its load produced.
      */
-    public static SongLoadResult.Success load(String fixtureName) throws URISyntaxException {
+    public static SongLoad.LoadedSong load(String fixtureName) throws URISyntaxException {
         var file = file(fixtureName);
 
         if (file.getName().endsWith(MUSICXML_EXTENSION)) {
@@ -93,8 +94,8 @@ public final class Fixtures {
 
         var result = LegacySongLoader.load(file, SongFactory.TEST_LINE_WIDTH);
 
-        if (result instanceof SongLoadResult.Success success) {
-            return success;
+        if (result instanceof SongLoadResult.Success(var loaded)) {
+            return loaded;
         }
 
         throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load: " + result);

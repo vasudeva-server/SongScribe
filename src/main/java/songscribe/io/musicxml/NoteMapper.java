@@ -58,6 +58,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
+import songscribe.dom.UserOffset;
 import songscribe.engraving.PitchOutOfRangeException;
 import songscribe.io.DocumentValidation;
 import songscribe.io.LegacyAccidentals;
@@ -172,7 +173,7 @@ final class NoteMapper {
             var statedXOffsetSs = MusicXmlUnits.statedSs(MusicXmlTags.ATTR_RELATIVE_X, pmNote.getRelativeX());
 
             if (statedXOffsetSs != null) {
-                element.setUserXOffsetSs(statedXOffsetSs);
+                element.setUserOffset(UserOffset.horizontal(statedXOffsetSs));
             }
         }
 

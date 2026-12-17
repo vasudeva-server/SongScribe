@@ -83,8 +83,7 @@ class KeyedMarksTest extends UnitTest {
             double yOffsetSs) {
         var mark = new Articulation(key);
         marks.put(mark);
-        mark.setUserXOffsetSs(xOffsetSs);
-        mark.setUserYOffsetSs(yOffsetSs);
+        mark.setUserOffset(new UserOffset(xOffsetSs, yOffsetSs));
 
         return mark;
     }

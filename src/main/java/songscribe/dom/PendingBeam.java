@@ -28,7 +28,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * @param anchor in a line of the song being read
  * @param end    in the anchor's line at or after the anchor
  */
-public record PendingBeam(StaffElement anchor, StaffElement end) implements PendingSpan<Beam> {
+public record PendingBeam(StaffElement anchor, StaffElement end) implements LineJudgedSpan<Beam> {
 
     @Override
     public Spanning<Beam> spanning(Line line, ElementRange range) {

@@ -55,8 +55,7 @@ class AttachmentCopyTest extends UnitTest {
     @MethodSource("songscribe.dom.AttachmentCase#cases")
     void testACopyIsASeparateAttachmentOfTheSameKindWithTheOriginalsOffsets(AttachmentCase testCase) {
         var original = testCase.builder().get();
-        original.setUserXOffsetSs(USER_X_OFFSET_SS);
-        original.setUserYOffsetSs(USER_Y_OFFSET_SS);
+        original.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
 
         var copy = original.copy();
 

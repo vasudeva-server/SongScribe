@@ -75,6 +75,7 @@ import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.TempoMarking;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletNormalTime;
+import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.pairedGrace;
@@ -316,8 +317,7 @@ class MusicXmlSchemaTest extends UnitTest {
     }
 
     private static void addMoved(Span<?> span) {
-        span.setUserXOffsetSs(OFFSET_SS);
-        span.setUserYOffsetSs(OFFSET_SS);
+        span.setUserOffset(new UserOffset(OFFSET_SS, OFFSET_SS));
         span.addTo();
     }
 
@@ -365,7 +365,7 @@ class MusicXmlSchemaTest extends UnitTest {
         }
 
         var moved = crotchet();
-        moved.setUserXOffsetSs(OFFSET_SS);
+        moved.setUserOffset(UserOffset.horizontal(OFFSET_SS));
         elements.add(moved);
 
         for (var dynamicType : DynamicAttachment.DynamicType.values()) {
@@ -434,7 +434,7 @@ class MusicXmlSchemaTest extends UnitTest {
         for (var alignment : Annotation.Alignment.values()) {
             for (var placement : Direction.values()) {
                 var attachment = new AnnotationAttachment(Annotation.of("dolce\ncantabile", alignment, placement));
-                attachment.setUserYOffsetSs(OFFSET_SS);
+                attachment.setUserOffset(UserOffset.vertical(OFFSET_SS));
                 elements.add(crotchetWith(attachment));
             }
         }

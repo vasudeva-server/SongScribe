@@ -21,8 +21,8 @@ package songscribe.io.musicxml;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.DoubleFunction;
 import java.util.function.Function;
-import java.util.function.ObjDoubleConsumer;
 import java.util.function.ToDoubleFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -44,6 +44,7 @@ import songscribe.dom.Span;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
+import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -126,15 +127,15 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
 
     /** One of the two directions a span's hand-placed offset moves it. */
     private enum Axis {
-        HORIZONTAL(Span::getUserXOffsetSs, Span::setUserXOffsetSs),
-        VERTICAL(Span::getUserYOffsetSs, Span::setUserYOffsetSs);
+        HORIZONTAL(UserOffset::xSs, UserOffset::horizontal),
+        VERTICAL(UserOffset::ySs, UserOffset::vertical);
 
-        private final ToDoubleFunction<Span<?>> offset;
-        private final ObjDoubleConsumer<Span<?>> setOffset;
+        private final ToDoubleFunction<UserOffset> component;
+        private final DoubleFunction<UserOffset> offsetOf;
 
-        Axis(ToDoubleFunction<Span<?>> offset, ObjDoubleConsumer<Span<?>> setOffset) {
-            this.offset = offset;
-            this.setOffset = setOffset;
+        Axis(ToDoubleFunction<UserOffset> component, DoubleFunction<UserOffset> offsetOf) {
+            this.component = component;
+            this.offsetOf = offsetOf;
         }
     }
 
@@ -238,7 +239,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
 
         addInEdit(song, () -> {
             var span = place.apply(song.getLine(0));
-            axis.setOffset.accept(span, offsetSs);
+            span.setUserOffset(axis.offsetOf.apply(offsetSs));
 
             return span;
         });
@@ -247,14 +248,14 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
 
         assertThat(read).hasSize(1);
 
-        return axis.offset.applyAsDouble(read.getFirst());
+        return axis.component.applyAsDouble(read.getFirst().getUserOffset());
     }
 
     /** A one-line song whose only note carries {@code xOffsetSs} as its hand-placed X nudge. */
     private static Song songWithXOffset(double xOffsetSs) {
         return buildSong(line -> {
             var note = crotchet();
-            note.setUserXOffsetSs(xOffsetSs);
+            note.setUserOffset(UserOffset.horizontal(xOffsetSs));
             line.append(note);
         });
     }

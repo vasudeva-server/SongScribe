@@ -387,7 +387,7 @@ class LineSpansTest extends UnitTest {
         var song = line.getSong();
         addWithoutTracking(song, () -> {
             var first = hairpinOver(line, Hairpin.Kind.CRESCENDO, EXISTING);
-            first.setUserYOffsetSs(FIRST_HAIRPIN_Y_OFFSET_SS);
+            first.setUserOffset(UserOffset.vertical(FIRST_HAIRPIN_Y_OFFSET_SS));
 
             return first;
         });

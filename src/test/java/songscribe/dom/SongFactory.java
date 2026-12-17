@@ -431,7 +431,7 @@ public final class SongFactory {
                 return new PendingMarks(
                     List.of(),
                     List.of(new PendingEnding(
-                        line.getElement(ending.begin()), line.getElement(ending.end()), UserOffset.NONE)),
+                        line.getElement(ending.begin()), line.getElement(ending.end()), 0)),
                     List.of(), List.of(), List.of(), List.of());
             },
             startingKey, notations);

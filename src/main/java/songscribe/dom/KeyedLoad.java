@@ -34,7 +34,7 @@ record KeyedLoad(Song song, PendingMarks marks) {
      */
     StampedLoad stamp() {
         TupletLoadPass.run(song, marks.tuplets());
-        SpanLoadPass.run(song, marks.endings());
+        SpanLoadPass.runEndings(song, marks.endings());
         SpanLoadPass.run(song, marks.hairpins());
         song.stampAccidentalsAfterParsing();
         return new StampedLoad(song, marks);

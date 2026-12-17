@@ -37,8 +37,7 @@ final class AnnotatedTerminals {
 
     static StaffElement annotatedTerminal(TerminalType terminalType) {
         var attachment = new AnnotationAttachment(ANNOTATION);
-        attachment.setUserXOffsetSs(USER_X_OFFSET_SS);
-        attachment.setUserYOffsetSs(USER_Y_OFFSET_SS);
+        attachment.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
 
         var terminal = bar(terminalType.elementType());
         terminal.putAttachment(attachment);

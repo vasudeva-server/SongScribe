@@ -32,6 +32,7 @@ import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
+import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -143,7 +144,7 @@ class MusicXmlAnnotationTest extends UnitTest {
 
     private static AnnotationAttachment attachmentWith(Annotation annotation, double userYOffsetSs) {
         var attachment = new AnnotationAttachment(annotation);
-        attachment.setUserYOffsetSs(userYOffsetSs);
+        attachment.setUserOffset(UserOffset.vertical(userYOffsetSs));
 
         return attachment;
     }

@@ -33,7 +33,7 @@ public record PendingHairpin(
     StaffElement anchor,
     StaffElement end,
     UserOffset offset
-) implements PendingSpan<Hairpin> {
+) implements LineJudgedSpan<Hairpin> {
 
     @Override
     public Spanning<Hairpin> spanning(Line line, ElementRange range) {

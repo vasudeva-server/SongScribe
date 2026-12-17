@@ -53,6 +53,7 @@ import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletValidator;
+import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -308,8 +309,7 @@ class PasteSpanReconciliationTest extends UnitTest {
     private static Pasted pasteOntoEmptyLine(AcceptedCase testCase) {
         var source = lineOfNotation(testCase.notation());
         var span = testCase.span().apply(source);
-        span.setUserXOffsetSs(USER_X_OFFSET_SS);
-        span.setUserYOffsetSs(USER_Y_OFFSET_SS);
+        span.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
         addInEdit(source.getSong(), () -> span);
 
         var destination = lineOfNotation(EMPTY_LINE);

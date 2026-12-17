@@ -26,24 +26,14 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.xml.sax.SAXException;
 
-import songscribe.dom.ChangeReport;
 import songscribe.dom.RefusedSongException;
-import songscribe.dom.Song;
 import songscribe.dom.SongLoad;
 import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.StrandedKeyChangeException;
 
 public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadResult.Failure {
 
-    /**
-     * A successfully loaded song, with what the loader reports about the load.
-     */
-    record Success(Song song, ChangeReport report) implements SongLoadResult {
-
-        public static Success loaded(SongLoad.LoadedSong loaded) {
-            return new Success(loaded.song(), loaded.report());
-        }
-    }
+    record Success(SongLoad.LoadedSong loaded) implements SongLoadResult {}
 
     sealed interface Failure extends SongLoadResult permits
             SongLoadResult.IoError,

@@ -24,12 +24,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ending;
 import songscribe.dom.LineElement;
 import songscribe.dom.Tuplet;
+import songscribe.dom.UserOffset;
 import songscribe.layout.LayoutResult.DecorationLayout;
 import songscribe.layout.LayoutResult.DecorationLayout.Plain;
 import songscribe.layout.LayoutResult.DecorationLayout.Sloped;
@@ -215,7 +217,7 @@ public final class DecorationLayouts {
             shiftByUserOffsets(endings, Volta::shiftedBy);
 
             if (attribution != null) {
-                attribution = attribution.shiftedBy(0, attributionYOffsetSs);
+                attribution = attribution.shiftedBy(UserOffset.vertical(attributionYOffsetSs));
             }
         }
 
@@ -234,16 +236,10 @@ public final class DecorationLayouts {
             return placed;
         }
 
-        @FunctionalInterface
-        private interface Shift<L extends DecorationLayout> {
-            L shiftedBy(L layout, double dxSs, double dySs);
-        }
-
         private static <E extends LineElement, L extends DecorationLayout> void shiftByUserOffsets(
-            Map<E, L> layouts, Shift<L> shift) {
+            Map<E, L> layouts, BiFunction<L, UserOffset, L> shiftedBy) {
 
-            layouts.replaceAll((element, layout) -> shift.shiftedBy(
-                layout, element.getUserXOffsetSs(), element.getUserYOffsetSs()));
+            layouts.replaceAll((element, layout) -> shiftedBy.apply(layout, element.getUserOffset()));
         }
 
         /** Later writes to this builder do not affect the returned table. */

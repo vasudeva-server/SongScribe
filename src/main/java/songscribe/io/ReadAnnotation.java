@@ -28,6 +28,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
 import songscribe.dom.StaffElement;
+import songscribe.dom.UserOffset;
 
 /**
  * An annotation a reader has finished, and where the document placed it.
@@ -61,7 +62,7 @@ public record ReadAnnotation(Annotation annotation, double userYOffsetSs) {
     public void attachTo(StaffElement element) throws SAXException {
         var attachment = new AnnotationAttachment(annotation);
 
-        attachment.setUserYOffsetSs(userYOffsetSs);
+        attachment.setUserOffset(UserOffset.vertical(userYOffsetSs));
         DocumentValidation.attachUnique(LOG, element, attachment);
     }
 }

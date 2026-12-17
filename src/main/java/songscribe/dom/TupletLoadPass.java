@@ -134,7 +134,7 @@ final class TupletLoadPass {
             }
 
             case Spanning.Spanned(var tuplet, _) -> {
-                tuplet.setUserYOffsetSs(pending.yOffsetSs());
+                tuplet.setUserOffset(UserOffset.vertical(pending.yOffsetSs()));
                 tuplet.addTo();
 
                 if (statedRatio != null) {
