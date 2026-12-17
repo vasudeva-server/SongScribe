@@ -49,7 +49,7 @@ public final class StartingMark {
      * The mark that {@code edit} leaves on the song's first element. An edit that empties its line
      * passes the start of the song to the next line that has elements. A barline that the edit
      * leaves first in the song does not count, and neither does the key change behind it, because
-     * the song removes both ({@link SongStart}).
+     * the song removes both ({@link SongStartRule}).
      *
      * <p>A deletion that a modification rule adds to the edit is not foreseen, except that one.
      *

@@ -34,7 +34,6 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.SongStart;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
@@ -316,7 +315,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
 
         /**
          * For a paste that lands at the start of the song, where no barline may stand
-         * ({@link SongStart}).
+         * ({@link songscribe.dom.Line#isSongStartAt}).
          *
          * @return {@code null} when the fragment does not start with a barline, and nothing is
          *     dropped

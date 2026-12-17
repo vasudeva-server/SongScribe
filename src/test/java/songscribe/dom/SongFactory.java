@@ -98,8 +98,7 @@ public final class SongFactory {
      * A song of the lines {@code builders} populate, with the inherited-key chain settled across
      * all of them and every note's accidental state decided.
      *
-     * <p>The default initial line {@link Song#Song(Ss)} installs is replaced by the caller's lines.
-     * Each builder's elements are added before its line is inserted into the song, so no builder
+     * <p>The song is built in a load, as a file's song is. Each builder's elements are added before its line is inserted into the song, so no builder
      * runs with its line as the song's last, and the terminal-slot auto-maintenance does not
      * reorder elements during construction.
      *
@@ -117,16 +116,12 @@ public final class SongFactory {
      * @return the song, every note holding a {@link ChainedAccidental}
      */
     public static Song buildSong(LineBuilder... builders) {
-        var song = new Song(TEST_LINE_WIDTH);
+        var song = Song.newInLoad(TEST_LINE_WIDTH).song();
 
-        song.withoutMutationTracking(() -> {
-            song.removeLine(0);
-
-            addLines(song, builders);
-            song.keyInheritance().rebuildAfterParsing();
-        });
-
+        addLines(song, builders);
+        song.keyInheritance().rebuildAfterParsing();
         song.stampAccidentalsAfterParsing();
+        song.openForEditing();
 
         return song;
     }
@@ -225,6 +220,13 @@ public final class SongFactory {
      */
     public static NoteElement noteAt(Song song, Cursor cursor) {
         return (NoteElement) song.getLine(cursor.lineIndex()).getElement(cursor.index());
+    }
+
+    /**
+     * @param index the index of a key change in {@code line}
+     */
+    public static KeyChangeElement keyChangeAt(Line line, int index) {
+        return (KeyChangeElement) line.getElement(index);
     }
 
     /**

@@ -72,21 +72,12 @@ class InheritanceChainTest extends UnitTest {
     private static final int LAST_LINE = 4;
 
     /**
-     * One expected inheriting line of a chain.
+     * One expected line of a chain: one that inherits, or the one that stops the chain.
      *
      * @param lineIndex    the line's index
      * @param inheritedKey the key it must be reported inheriting
      */
     private record Link(int lineIndex, Key inheritedKey) {}
-
-    /**
-     * The expected line that stops a chain.
-     *
-     * @param lineIndex    the line's index
-     * @param inheritedKey the key it must be reported inheriting
-     * @param ownKey       the key it must be reported establishing
-     */
-    private record StopLink(int lineIndex, Key inheritedKey, Key ownKey) {}
 
     /**
      * One chain query, and the chain it must answer.
@@ -102,7 +93,7 @@ class InheritanceChainTest extends UnitTest {
         int originIndex,
         Key originEndKey,
         List<Link> expectedInheriting,
-        @Nullable StopLink expectedStop) {
+        @Nullable Link expectedStop) {
 
         @Override
         public String toString() {
@@ -154,12 +145,12 @@ class InheritanceChainTest extends UnitTest {
                 "carried through a mid-line key change to the first line with a key of its own",
                 FIRST_LINE, SUPPOSED_KEY,
                 List.of(new Link(SECOND_LINE, SUPPOSED_KEY), new Link(THIRD_LINE, MID_LINE_KEY)),
-                new StopLink(KEYED_LINE, MID_LINE_KEY, OWN_KEY)),
+                new Link(KEYED_LINE, MID_LINE_KEY)),
             new ChainCase(
                 "started from the supposed end key rather than the one the origin leaves off in",
                 THIRD_LINE, SUPPOSED_KEY,
                 List.of(),
-                new StopLink(KEYED_LINE, SUPPOSED_KEY, OWN_KEY)),
+                new Link(KEYED_LINE, SUPPOSED_KEY)),
             new ChainCase(
                 "run to the end of the song when no later line has a key of its own",
                 KEYED_LINE, OWN_KEY,
@@ -221,7 +212,7 @@ class InheritanceChainTest extends UnitTest {
             (expectedStop == null)
                 ? null
                 : new KeyInheritance.InheritanceChain.Stop(
-                    chainSong.getLine(expectedStop.lineIndex()), expectedStop.inheritedKey(), expectedStop.ownKey()));
+                    chainSong.getLine(expectedStop.lineIndex()), expectedStop.inheritedKey()));
 
         assertThat(chain).isEqualTo(expected);
     }

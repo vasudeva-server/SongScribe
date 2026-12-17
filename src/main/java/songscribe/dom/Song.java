@@ -113,7 +113,7 @@ public final class Song {
         withoutMutationTracking(() -> {
             var initialLine = new Line(this);
             initialLine.setKey(Key.DEFAULT);
-            initialLine.addElement(newTerminalElement(TerminalType.FINAL_DOUBLE_BARLINE));
+            initialLine.addElement(TerminalType.FINAL_DOUBLE_BARLINE.newElement());
             lineList.insert(0, initialLine);
         });
     }
@@ -487,9 +487,9 @@ public final class Song {
      * A normally-tracked removal always leaves the song with at least one line: removing the sole
      * line first inserts a fresh one after it, which takes the sole line's own key, and removing
      * the last line installs the terminal on the new last line. A fresh line always ends in a
-     * final double barline. Both are skipped during a load, when mutation tracking is suspended,
-     * or while replaying. A load and a suspension may leave the song with no line; a replay
-     * applies the changes its batch already holds.
+     * final double barline. Both are skipped while replaying, because the batch already holds
+     * their changes. During a load or a suspension of mutation tracking both are skipped too, so
+     * the line must not be the sole one.
      *
      * <p>The removed line keeps its elements, and they keep pointing at it, so undo can put it
      * back unchanged. The last note of the line before is untied, and the change report has no
@@ -551,10 +551,6 @@ public final class Song {
         } else if (lineIndex < lines.size()) {
             lines.get(lineIndex).repairChainsAfterDeletion(0, scriptsWithWordEnd);
         }
-    }
-
-    static StaffElement newTerminalElement(TerminalType type) {
-        return TerminalMaintainer.newTerminalElement(type);
     }
 
     public boolean isTerminal(StaffElement element, Line line) {

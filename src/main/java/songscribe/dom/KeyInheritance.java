@@ -217,11 +217,6 @@ public final class KeyInheritance {
      */
     private void settleFirstLine() {
         var lines = song.getLines();
-
-        if (lines.isEmpty()) {
-            return;
-        }
-
         var firstLine = lines.getFirst();
 
         // No mutation records this entry, so a replay drops it too.
@@ -300,7 +295,7 @@ public final class KeyInheritance {
          * @param inheritedKey the key the line before it leaves off in, which the line runs in the
          *                     moment it gives up its own key
          */
-        public record Stop(Line line, Key inheritedKey, Key ownKey) {
+        public record Stop(Line line, Key inheritedKey) {
         }
     }
 
@@ -337,10 +332,9 @@ public final class KeyInheritance {
 
         for (var lineIndex = origin.index() + 1; lineIndex < lines.size(); lineIndex++) {
             var line = lines.get(lineIndex);
-            var ownKey = line.getKey();
 
-            if (ownKey != null) {
-                return new InheritanceChain(inheriting, new InheritanceChain.Stop(line, inheritedKey, ownKey));
+            if (line.getKey() != null) {
+                return new InheritanceChain(inheriting, new InheritanceChain.Stop(line, inheritedKey));
             }
 
             var inheritance = new Inheritance(line, inheritedKey);

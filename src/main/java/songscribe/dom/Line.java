@@ -664,6 +664,51 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
+     * Removes the {@link #leadingBars} of this line and adopts their key. The report has one entry
+     * for them, before the entries of the spans that their removal takes.
+     *
+     * @return how many barlines it removed
+     */
+    int removeLeadingBars() {
+        var leadingBars = leadingBars();
+
+        if (leadingBars == null) {
+            return 0;
+        }
+
+        // Adopted before the removal, so the elements behind the bars never run in any key but the
+        // one they ran in under the key change.
+        adoptKeyAndReport(leadingBars);
+
+        var ranges = leadingBars.ranges();
+        deleteRanges(ranges);
+
+        return ranges.size();
+    }
+
+    /**
+     * Gives this line the key that {@code dropped} moves, and reports the drop. Called before the
+     * rest of the run lands, so the stranded key changes are measured against the key this line now
+     * starts in.
+     *
+     * @param dropped the barlines dropped from the start of a run that is to land at the start of
+     *     the song; they are on no line
+     */
+    public void adoptDroppedLeadingBars(LeadingBars dropped) {
+        adoptKeyAndReport(dropped);
+    }
+
+    private void adoptKeyAndReport(LeadingBars leadingBars) {
+        var movedKey = leadingBars.movedKey();
+
+        if (movedKey != null) {
+            setKey(movedKey);
+        }
+
+        song.report(RecordedChange.leadingBarsRemoved(this, leadingBars));
+    }
+
+    /**
      * The tie need not hold: this does not judge it.
      *
      * @param anchor a note of this line that can carry a tie ({@link NoteElement#canCarryTie});
@@ -918,11 +963,17 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * @return {@code false} when this line is not one of its song's lines
+     * This line is one of its song's lines.
      */
     @Override
     public boolean isSongStartAt(int index) {
-        return SongStart.isSongStartSlot(this, index);
+        if (index != 0) {
+            return false;
+        }
+
+        var firstNonEmptyLineIndex = song.firstNonEmptyLineIndex();
+
+        return firstNonEmptyLineIndex == null || firstNonEmptyLineIndex >= index();
     }
 
     /**

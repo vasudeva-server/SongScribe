@@ -49,7 +49,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * <p>Every fixture ends in the ending under test, on the song's last line, and opens with a note
  * and a closing repeat: a song's start opens a section by itself, so an ending is only broken by an
  * edit when a closing bar stands before the repeat that opens its section. The note keeps the
- * closing repeat from standing first in the song, where no barline can stand ({@link SongStart}).
+ * closing repeat from standing first in the song, where no barline can stand ({@link SongStartRule}).
  */
 class EndingSectionRuleTest extends UnitTest {
 

@@ -33,6 +33,7 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ProjectedWalks.assertWalkAgreesWithLanding;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 
 /**
@@ -77,43 +78,43 @@ class KeyEditTest extends UnitTest {
         return Stream.of(
             new KeyEditCase("a line key change",
                 () -> compactSong(Key.NO_ACCIDENTALS, "4 3 4 3s", FOLLOWING_LINE),
-                KeyChangeSite::lineKey, Key.ONE_SHARP),
+                KeyChangeSite.LineKey::new, Key.ONE_SHARP),
             new KeyEditCase("a line key change that deletes a later key change on its line",
                 () -> compactSong(Key.NO_ACCIDENTALS, "4 3n | K:ONE_SHARP 4 3s", FOLLOWING_LINE),
-                KeyChangeSite::lineKey, Key.ONE_SHARP),
+                KeyChangeSite.LineKey::new, Key.ONE_SHARP),
             new KeyEditCase("a line key change that deletes a key change on the following line",
                 () -> compactSong(Key.NO_ACCIDENTALS, "4 3n", "4 3n | K:ONE_SHARP 4 3"),
-                KeyChangeSite::lineKey, Key.ONE_SHARP),
+                KeyChangeSite.LineKey::new, Key.ONE_SHARP),
             new KeyEditCase("a line key change that makes the own key of the following line redundant",
                 () -> songWithKeyedSecondLine(Key.ONE_SHARP, "4 3n", "4 3"),
-                KeyChangeSite::lineKey, Key.ONE_SHARP),
+                KeyChangeSite.LineKey::new, Key.ONE_SHARP),
             new KeyEditCase("a key change inserted behind the barline it needs",
                 () -> compactSong(Key.NO_ACCIDENTALS, "3s 4 3n", FOLLOWING_LINE),
-                line -> KeyChangeSite.newPosition(line, AFTER_FIRST_NOTE), Key.ONE_SHARP),
+                line -> new KeyChangeSite.NewPosition(line, AFTER_FIRST_NOTE), Key.ONE_SHARP),
             new KeyEditCase("a key change inserted behind a barline that is there",
                 () -> compactSong(Key.NO_ACCIDENTALS, "3s | 4 3n", FOLLOWING_LINE),
-                line -> KeyChangeSite.newPosition(line, AFTER_FIRST_BARLINE), Key.ONE_SHARP),
+                line -> new KeyChangeSite.NewPosition(line, AFTER_FIRST_BARLINE), Key.ONE_SHARP),
             new KeyEditCase("an inserted key change that deletes a later key change",
                 () -> compactSong(Key.NO_ACCIDENTALS, "3s 4 3n | K:ONE_SHARP 4 3", FOLLOWING_LINE),
-                line -> KeyChangeSite.newPosition(line, AFTER_FIRST_NOTE), Key.ONE_SHARP),
+                line -> new KeyChangeSite.NewPosition(line, AFTER_FIRST_NOTE), Key.ONE_SHARP),
             new KeyEditCase("a key change given another key",
                 () -> compactSong(Key.NO_ACCIDENTALS, "3s | K:ONE_FLAT 4 3n", FOLLOWING_LINE),
-                line -> KeyChangeSite.existingKeyChange(line, AFTER_FIRST_BARLINE), Key.ONE_SHARP),
+                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, AFTER_FIRST_BARLINE)), Key.ONE_SHARP),
             new KeyEditCase("a key change given the key in front of it, which deletes it",
                 () -> compactSong(Key.NO_ACCIDENTALS, "3s | K:ONE_SHARP 4 3", FOLLOWING_LINE),
-                line -> KeyChangeSite.existingKeyChange(line, AFTER_FIRST_BARLINE), Key.NO_ACCIDENTALS),
+                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, AFTER_FIRST_BARLINE)), Key.NO_ACCIDENTALS),
             new KeyEditCase("a key change given the key in front of it, behind a closing repeat that stays",
                 () -> compactSong(Key.NO_ACCIDENTALS, "3s :| K:ONE_SHARP 4 3", FOLLOWING_LINE),
-                line -> KeyChangeSite.existingKeyChange(line, AFTER_FIRST_BARLINE), Key.NO_ACCIDENTALS),
+                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, AFTER_FIRST_BARLINE)), Key.NO_ACCIDENTALS),
             new KeyEditCase("a key change given the key in front of it, behind an annotated barline that stays",
                 () -> compactSong(Key.NO_ACCIDENTALS, "3s |a K:ONE_SHARP 4 3", FOLLOWING_LINE),
-                line -> KeyChangeSite.existingKeyChange(line, AFTER_FIRST_BARLINE), Key.NO_ACCIDENTALS),
+                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, AFTER_FIRST_BARLINE)), Key.NO_ACCIDENTALS),
             new KeyEditCase("a line key change that deletes a later key change behind a closing repeat that stays",
                 () -> compactSong(Key.NO_ACCIDENTALS, "4 3n :| K:ONE_SHARP 4 3s", FOLLOWING_LINE),
-                KeyChangeSite::lineKey, Key.ONE_SHARP),
+                KeyChangeSite.LineKey::new, Key.ONE_SHARP),
             new KeyEditCase("a line key change that deletes a later key change behind an annotated barline that stays",
                 () -> compactSong(Key.NO_ACCIDENTALS, "4 3n |a K:ONE_SHARP 4 3s", FOLLOWING_LINE),
-                KeyChangeSite::lineKey, Key.ONE_SHARP)
+                KeyChangeSite.LineKey::new, Key.ONE_SHARP)
         );
     }
 }

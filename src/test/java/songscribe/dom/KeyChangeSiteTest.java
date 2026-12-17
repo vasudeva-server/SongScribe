@@ -30,6 +30,7 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -46,9 +47,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  * changes nothing, and {@link KeyChangeSite#wouldChangeAnything} is built on this — so a site
  * naming the wrong place would open the dialog on the wrong key <em>and</em> refuse the wrong one.
  *
- * <p>"Each of the three" is kept true by {@link #testCasesCoverEveryBinding}, which pins the case
- * table to {@link KeyChangeSite.Binding}'s constants rather than to three literals that were
- * complete on the day they were written.
+ * <p>"Each of the three" is kept true by {@link #testCasesCoverEveryKindOfSite}, which pins the case
+ * table to the types {@link KeyChangeSite} permits.
  */
 class KeyChangeSiteTest extends UnitTest {
 
@@ -76,32 +76,31 @@ class KeyChangeSiteTest extends UnitTest {
     /**
      * One place a key change can be bound to, and the key in effect there.
      *
-     * @param binding     which of the three places, which pins the table to the enum
+     * @param kind        which of the three places, which pins the table to the permitted types
      * @param site        builds the site for that place against a given line
      * @param keyInEffect the key {@link KeyChangeSite#keyInEffect()} must answer for it
      */
-    private record BindingCase(
-        KeyChangeSite.Binding binding, Function<Line, KeyChangeSite> site, Key keyInEffect
+    private record SiteCase(
+        Class<? extends KeyChangeSite> kind, Function<Line, KeyChangeSite> site, Key keyInEffect
     ) {
 
         @Override
         public String toString() {
-            return binding.toString();
+            return kind.getSimpleName();
         }
     }
 
-    static Stream<BindingCase> bindingCases() {
+    static Stream<SiteCase> siteCases() {
         return Stream.of(
-            new BindingCase(
-                KeyChangeSite.Binding.LINE_KEY, KeyChangeSite::lineKey, LINE_KEY),
-            new BindingCase(
-                KeyChangeSite.Binding.EXISTING_KEY_CHANGE,
-                line -> KeyChangeSite.existingKeyChange(line, LATER_KEY_CHANGE_INDEX),
+            new SiteCase(KeyChangeSite.LineKey.class, KeyChangeSite.LineKey::new, LINE_KEY),
+            new SiteCase(
+                KeyChangeSite.ExistingKeyChange.class,
+                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, LATER_KEY_CHANGE_INDEX)),
                 LATER_KEY_CHANGE
             ),
-            new BindingCase(
-                KeyChangeSite.Binding.NEW_POSITION,
-                line -> KeyChangeSite.newPosition(line, BETWEEN_KEY_CHANGES_INDEX),
+            new SiteCase(
+                KeyChangeSite.NewPosition.class,
+                line -> new KeyChangeSite.NewPosition(line, BETWEEN_KEY_CHANGES_INDEX),
                 EARLIER_KEY_CHANGE
             )
         );
@@ -144,24 +143,24 @@ class KeyChangeSiteTest extends UnitTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("bindingCases")
-    void testEachBindingAnswersTheKeyInEffectWhereItIsBound(BindingCase testCase) {
+    @MethodSource("siteCases")
+    void testEachSiteAnswersTheKeyInEffectThere(SiteCase testCase) {
         var site = testCase.site().apply(keyedLine());
 
         assertThat(site.keyInEffect()).isEqualTo(testCase.keyInEffect());
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("bindingCases")
-    void testWritingTheKeyAlreadyInEffectChangesNothing(BindingCase testCase) {
+    @MethodSource("siteCases")
+    void testWritingTheKeyAlreadyInEffectChangesNothing(SiteCase testCase) {
         var site = testCase.site().apply(keyedLine());
 
         assertThat(site.wouldChangeAnything(testCase.keyInEffect())).isFalse();
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("bindingCases")
-    void testWritingAKeyThatIsNotInEffectChangesSomething(BindingCase testCase) {
+    @MethodSource("siteCases")
+    void testWritingAKeyThatIsNotInEffectChangesSomething(SiteCase testCase) {
         var site = testCase.site().apply(keyedLine());
 
         assertThat(site.wouldChangeAnything(UNUSED_KEY)).isTrue();
@@ -173,15 +172,15 @@ class KeyChangeSiteTest extends UnitTest {
      */
     @Test
     void testWritingTheInheritedKeyToALineThatInheritsItChangesNothing() {
-        var site = KeyChangeSite.lineKey(inheritingLine());
+        var site = new KeyChangeSite.LineKey(inheritingLine());
 
         assertThat(site.keyInEffect()).isEqualTo(INHERITED_KEY);
         assertThat(site.wouldChangeAnything(INHERITED_KEY)).isFalse();
     }
 
     @Test
-    void testCasesCoverEveryBinding() {
-        assertThat(bindingCases().map(BindingCase::binding))
-            .containsExactlyInAnyOrder(KeyChangeSite.Binding.values());
+    void testCasesCoverEveryKindOfSite() {
+        assertThat(siteCases().<Class<?>>map(SiteCase::kind))
+            .containsExactlyInAnyOrder(KeyChangeSite.class.getPermittedSubclasses());
     }
 }

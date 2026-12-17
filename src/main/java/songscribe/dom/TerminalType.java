@@ -35,4 +35,12 @@ public enum TerminalType {
     public ElementType elementType() {
         return elementType;
     }
+
+    StaffElement newElement() {
+        return elementType.newInstance();
+    }
+
+    StaffElement elementReplacing(StaffElement displaced) {
+        return StaffElement.convertedFrom(elementType, displaced);
+    }
 }

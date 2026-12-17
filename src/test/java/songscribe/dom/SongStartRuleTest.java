@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
 
 /**
- * The song-start rule ({@link SongStart}) as {@link SongStartRule} keeps it when an edit's
+ * The song-start rule as {@link SongStartRule} keeps it when an edit's
  * modification bracket closes: deleting the first note before a barline removes the barline too,
  * moves the key change behind it onto the line and reports the removal.
  */

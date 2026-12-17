@@ -45,14 +45,6 @@ final class TerminalMaintainer {
         this.song = song;
     }
 
-    static StaffElement newTerminalElement(TerminalType type) {
-        return type.elementType().newInstance();
-    }
-
-    private static StaffElement terminalElementReplacing(TerminalType type, StaffElement displaced) {
-        return StaffElement.convertedFrom(type.elementType(), displaced);
-    }
-
     /**
      * Must be called inside an open modification bracket, or during a load.
      */
@@ -64,12 +56,12 @@ final class TerminalMaintainer {
         var outgoingTerminalType = outgoingTerminalType(previousLastLine, newLastLine);
         var typeToInstall = terminalTypeToInstall(outgoingTerminalType, newLastLine);
 
-        var addedTerminal = newTerminalElement(typeToInstall);
+        var addedTerminal = typeToInstall.newElement();
 
         //noinspection ConstantValue
         if (outgoingTerminalType != null && previousLastLine != null) {
             var outgoingIdx = previousLastLine.elementCount() - 1;
-            addedTerminal = terminalElementReplacing(typeToInstall, previousLastLine.getElement(outgoingIdx));
+            addedTerminal = typeToInstall.elementReplacing(previousLastLine.getElement(outgoingIdx));
             previousLastLine.removeElement(outgoingIdx);
         }
 
@@ -93,9 +85,7 @@ final class TerminalMaintainer {
         }
 
         if (lastType.isReplaceableByTerminal()) {
-            newLastLine.setElement(
-                lastIdx,
-                terminalElementReplacing(typeToInstall, newLastLine.getElement(lastIdx)));
+            newLastLine.setElement(lastIdx, typeToInstall.elementReplacing(newLastLine.getElement(lastIdx)));
         } else {
             newLastLine.addElement(addedTerminal);
         }
@@ -193,7 +183,7 @@ final class TerminalMaintainer {
 
         // Copied from the outgoing terminal rather than built bare, so an annotation on it
         // survives the retype — retyping an ordinary barline already preserves attachments.
-        var replacement = terminalElementReplacing(incomingType, lastLine.getElement(lastIdx));
+        var replacement = incomingType.elementReplacing(lastLine.getElement(lastIdx));
 
         song.withModification(() -> lastLine.setElement(lastIdx, replacement));
     }

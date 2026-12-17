@@ -318,7 +318,7 @@ public interface StaffElementRun {
      * follows it, and either half of a <b>key change and the barline it sits behind</b>.
      *
      * <p>A <b>barline</b> — an {@code incoming} whose {@link ElementType#isBar()} is true — is
-     * also refused where it would stand first in the song ({@link SongStart}): at the song-start
+     * also refused where it would stand first in the song ({@link SongStartRule}): at the song-start
      * slot, or on the host of a paired grace note at that slot. A replacement by anything but a
      * pitched note takes the paired grace note in front of it along, so the barline would then
      * stand where the grace note stood.
@@ -383,7 +383,7 @@ public interface StaffElementRun {
      * rule {@link #canInsertElementAt} states for a single element, the song-start rule for the
      * run's first element, and the breath-mark placement rule for the run's two ends.
      *
-     * <p><b>No barline stands first in the song</b> ({@link SongStart}), so a run whose first
+     * <p><b>No barline stands first in the song</b> ({@link SongStartRule}), so a run whose first
      * element is a barline — its {@link ElementType#isBar()} is true — is refused at the
      * song-start slot, {@link #isSongStartAt}.
      *
@@ -642,7 +642,7 @@ public interface StaffElementRun {
     }
 
     /**
-     * Returns the barlines that stand first in this run, the ones {@link SongStart} says a song
+     * Returns the barlines that stand first in this run, the ones {@link SongStartRule} says a song
      * may not start with, each widened to the pair it belongs to, so a key change behind one goes
      * with it.
      *

@@ -145,20 +145,23 @@ public final class RepeatSections {
         return sectionStarts.get(location);
     }
 
+    private sealed interface Opener {
+
+        enum SongStart implements Opener { INSTANCE }
+
+        record Bar(ElementLocation location) implements Opener {}
+    }
+
     private static final class OpenSection {
 
-        private final @Nullable ElementLocation opener;
-        private final boolean nested;
+        private final Opener opener;
 
+        // Null until the walk reaches the element after the opener, which an opener that ends the
+        // song does not have.
         private @Nullable ElementLocation start = null;
 
-        OpenSection(@Nullable ElementLocation opener, boolean nested) {
+        OpenSection(Opener opener) {
             this.opener = opener;
-            this.nested = nested;
-        }
-
-        boolean opensAtSongStart() {
-            return opener == null;
         }
     }
 
@@ -171,7 +174,7 @@ public final class RepeatSections {
         private final Map<ElementLocation, ElementLocation> sectionStarts = new HashMap<>();
 
         Walk() {
-            open.push(new OpenSection(null, false));
+            open.push(new OpenSection(Opener.SongStart.INSTANCE));
         }
 
         void visit(ElementType type, ElementLocation location) {
@@ -211,32 +214,26 @@ public final class RepeatSections {
             }
         }
 
-        private void openAt(ElementLocation opener) {
+        private void openAt(ElementLocation location) {
             var innermost = open.peek();
 
-            if (innermost != null && innermost.opensAtSongStart()) {
+            if (innermost != null && innermost.opener instanceof Opener.SongStart) {
                 open.pop();
             }
 
-            var nested = !open.isEmpty();
-
-            if (nested) {
-                nestedOpeners.add(opener);
+            if (!open.isEmpty()) {
+                nestedOpeners.add(location);
             }
 
-            open.push(new OpenSection(opener, nested));
+            open.push(new OpenSection(new Opener.Bar(location)));
         }
 
         void endAll() {
-            var outermostFirst = open.descendingIterator();
+            var outermost = open.peekLast();
 
-            while (outermostFirst.hasNext()) {
-                var section = outermostFirst.next();
-                var opener = section.opener;
-
-                if (opener != null && !section.nested) {
-                    unclosedOpeners.add(opener);
-                }
+            // Every other open section is nested.
+            if (outermost != null && outermost.opener instanceof Opener.Bar(var location)) {
+                unclosedOpeners.add(location);
             }
 
             open.clear();

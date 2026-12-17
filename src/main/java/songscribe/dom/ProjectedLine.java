@@ -40,12 +40,21 @@ public final class ProjectedLine implements StaffElementRun {
 
     private final Line line;
     private final List<Slot> slots;
-    private final Key startKey;
+    private final Start start;
 
-    private ProjectedLine(Line line, List<Slot> slots, Key startKey) {
+    /**
+     * @param isOwn whether the line establishes {@code key}, or inherits it
+     */
+    private record Start(Key key, boolean isOwn) {}
+
+    private ProjectedLine(Line line, List<Slot> slots, Start start) {
         this.line = line;
         this.slots = List.copyOf(slots);
-        this.startKey = startKey;
+        this.start = start;
+    }
+
+    private ProjectedLine withSlots(List<Slot> newSlots) {
+        return new ProjectedLine(line, newSlots, start);
     }
 
     /**
@@ -59,11 +68,21 @@ public final class ProjectedLine implements StaffElementRun {
             slots.add(new Slot(line.getElement(i), i));
         }
 
-        return new ProjectedLine(line, slots, line.getRunningKey());
+        return new ProjectedLine(line, slots, new Start(line.getRunningKey(), line.getKey() != null));
     }
 
-    ProjectedLine startingIn(Key key) {
-        return new ProjectedLine(line, slots, key);
+    /**
+     * The line with {@code key} as its own.
+     */
+    ProjectedLine rekeyedTo(Key key) {
+        return new ProjectedLine(line, slots, new Start(key, true));
+    }
+
+    /**
+     * The line with no key of its own, after a line that ends in {@code key}.
+     */
+    ProjectedLine inheriting(Key key) {
+        return new ProjectedLine(line, slots, new Start(key, false));
     }
 
     /**
@@ -73,7 +92,7 @@ public final class ProjectedLine implements StaffElementRun {
         var projected = new ArrayList<>(slots);
         projected.addAll(index, inserted.stream().map(element -> new Slot(element, null)).toList());
 
-        return new ProjectedLine(line, projected, startKey);
+        return withSlots(projected);
     }
 
     /**
@@ -86,7 +105,7 @@ public final class ProjectedLine implements StaffElementRun {
             projected.subList(range.begin(), range.end() + 1).clear();
         }
 
-        return new ProjectedLine(line, projected, startKey);
+        return withSlots(projected);
     }
 
     /**
@@ -96,7 +115,7 @@ public final class ProjectedLine implements StaffElementRun {
         var projected = new ArrayList<>(slots);
         projected.set(index, new Slot(standIn, projected.get(index).lineIndex()));
 
-        return new ProjectedLine(line, projected, startKey);
+        return withSlots(projected);
     }
 
     /**
@@ -104,7 +123,7 @@ public final class ProjectedLine implements StaffElementRun {
      * effect: an edit that leaves one removes it.
      */
     public ProjectedLine withoutRestatedKeyChanges() {
-        return withoutRanges(redundantKeyChangeRanges(startKey).stream().map(EffectiveRange::range).toList());
+        return withoutRanges(redundantKeyChangeRanges(start.key()).stream().map(EffectiveRange::range).toList());
     }
 
     public Line line() {
@@ -112,7 +131,14 @@ public final class ProjectedLine implements StaffElementRun {
     }
 
     public Key startKey() {
-        return startKey;
+        return start.key();
+    }
+
+    /**
+     * @return null when the line inherits the key it starts in
+     */
+    @Nullable Key ownKey() {
+        return start.isOwn() ? start.key() : null;
     }
 
     /**
@@ -122,7 +148,7 @@ public final class ProjectedLine implements StaffElementRun {
      * @param index an insertion index, {@code 0..elementCount()}
      */
     public Key keyBefore(int index) {
-        return keyBefore(index, startKey);
+        return keyBefore(index, start.key());
     }
 
     public Key keyAtEndOfLine() {

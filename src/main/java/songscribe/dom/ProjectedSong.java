@@ -32,17 +32,13 @@ final class ProjectedSong implements AccidentalScanView {
     private final Song song;
     private final List<ProjectedLine> projectedLines;
     private final int firstProjectedIndex;
-    private final @Nullable Line rekeyedLine;
 
     /**
      * @param projectedLines every line whose elements or starting key the edit changes; consecutive,
      *                       in song order, and not empty
-     * @param rekeyedLine    the line that the edit gives the key it starts in as its own; null when
-     *                       the edit sets no line's own key
      */
-    ProjectedSong(List<ProjectedLine> projectedLines, @Nullable Line rekeyedLine) {
+    ProjectedSong(List<ProjectedLine> projectedLines) {
         this.projectedLines = projectedLines;
-        this.rekeyedLine = rekeyedLine;
 
         var firstLine = projectedLines.getFirst().line();
         song = firstLine.getSong();
@@ -72,8 +68,8 @@ final class ProjectedSong implements AccidentalScanView {
      */
     @Override
     public @Nullable Key ownKey(int lineIndex) {
-        var line = song.getLine(lineIndex);
-        var key = line == rekeyedLine ? startKey(lineIndex) : line.getKey();
+        var projectedLine = findProjectedLine(lineIndex);
+        var key = projectedLine != null ? projectedLine.ownKey() : song.getLine(lineIndex).getKey();
 
         if (key == null || lineIndex == 0) {
             return key;

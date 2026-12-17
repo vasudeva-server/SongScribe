@@ -78,7 +78,7 @@ public final class ProjectedEdit {
      * @return this edit, with its line starting in {@code key}
      */
     public ProjectedEdit movingLineKeyTo(Key key) {
-        return new ProjectedEdit(index, removed, inserted, projectedLine.startingIn(key));
+        return new ProjectedEdit(index, removed, inserted, projectedLine.rekeyedTo(key));
     }
 
     public Line line() {
@@ -135,7 +135,7 @@ public final class ProjectedEdit {
     }
 
     private ProjectedSong projectedSong() {
-        return new ProjectedSong(List.of(projectedLine), movesKey() ? line : null);
+        return new ProjectedSong(List.of(projectedLine));
     }
 
     private boolean movesKey() {

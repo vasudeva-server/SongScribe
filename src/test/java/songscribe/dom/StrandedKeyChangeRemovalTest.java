@@ -36,6 +36,7 @@ import songscribe.ui.clipboard.FragmentPaste;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.singleBarline;
@@ -128,18 +129,18 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
         return Stream.of(
             new EditCase("a line key change strands a key change on its own line",
                 List.of("N BAR K:ONE_SHARP N", EMPTY_LINE), FIRST_LINE,
-                song -> writeKey(KeyChangeSite.lineKey(song.getLine(FIRST_LINE)), Key.ONE_SHARP)),
+                song -> writeKey(new KeyChangeSite.LineKey(song.getLine(FIRST_LINE)), Key.ONE_SHARP)),
             new EditCase("a line key change strands a key change on the next line",
                 List.of("N", "N BAR K:ONE_SHARP N", EMPTY_LINE), SECOND_LINE,
-                song -> writeKey(KeyChangeSite.lineKey(song.getLine(FIRST_LINE)), Key.ONE_SHARP)),
+                song -> writeKey(new KeyChangeSite.LineKey(song.getLine(FIRST_LINE)), Key.ONE_SHARP)),
             new EditCase("an inserted key change strands a later one",
                 List.of("N N BAR K:ONE_SHARP N", EMPTY_LINE), FIRST_LINE,
                 song -> writeKey(
-                    KeyChangeSite.newPosition(song.getLine(FIRST_LINE), AFTER_FIRST_NOTE), Key.ONE_SHARP)),
+                    new KeyChangeSite.NewPosition(song.getLine(FIRST_LINE), AFTER_FIRST_NOTE), Key.ONE_SHARP)),
             new EditCase("a key change is set to the key in front of it",
                 List.of("N BAR K:ONE_SHARP N", EMPTY_LINE), FIRST_LINE,
                 song -> writeKey(
-                    KeyChangeSite.existingKeyChange(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX),
+                    new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX)),
                     Key.NO_ACCIDENTALS)),
             new EditCase("a deleted line strands a key change on the line after it",
                 List.of("N", "N | K:ONE_SHARP N", "N BAR K:NO_ACCIDENTALS N", EMPTY_LINE), THIRD_LINE,

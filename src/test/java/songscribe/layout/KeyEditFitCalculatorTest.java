@@ -45,6 +45,7 @@ import songscribe.dom.SongFactory.LineBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -206,7 +207,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
         setLineWidth(song, lineWidthSs);
 
         return KeyEditFitCalculator.fits(
-            KeyEdit.of(KeyChangeSite.lineKey(song.getLine(FIRST_LINE)), EDITED_KEY), LYRIC_MEASUREMENT);
+            KeyEdit.of(new KeyChangeSite.LineKey(song.getLine(FIRST_LINE)), EDITED_KEY), LYRIC_MEASUREMENT);
     }
 
     /** Whether every line of {@code song} fits, as the committed layout solves it. */
@@ -223,15 +224,15 @@ class KeyEditFitCalculatorTest extends UnitTest {
     }
 
     private static KeyChangeSite lineKeyOf(Song song, int lineIndex) {
-        return KeyChangeSite.lineKey(song.getLine(lineIndex));
+        return new KeyChangeSite.LineKey(song.getLine(lineIndex));
     }
 
     private static KeyChangeSite keyChangeIn(Song song) {
-        return KeyChangeSite.existingKeyChange(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX);
+        return new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX));
     }
 
     private static KeyChangeSite betweenFirstTwoNotesOf(Song song) {
-        return KeyChangeSite.newPosition(song.getLine(FIRST_LINE), INSERTION_INDEX);
+        return new KeyChangeSite.NewPosition(song.getLine(FIRST_LINE), INSERTION_INDEX);
     }
 
     static Stream<KeyEditCase> keyEditCases() {

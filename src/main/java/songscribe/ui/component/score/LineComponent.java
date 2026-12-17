@@ -689,7 +689,7 @@ public class LineComponent extends ScoreComponent
         var midLineKeyChange = layoutResult.hitTestMidLineKeyEdit(mouseXSs, line);
 
         if (midLineKeyChange != null) {
-            KeyChangeDialogController.editKeyChange(mainFrame, line, midLineKeyChange);
+            KeyChangeDialogController.editKeyChange(mainFrame, midLineKeyChange);
             return true;
         }
 

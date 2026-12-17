@@ -33,61 +33,38 @@ import songscribe.message.mutation.ElementField;
  */
 public final class KeyEdit {
 
-    private final KeyChangeSite site;
-    private final Key key;
-    private final List<StaffElement> inserted;
+    private final Write write;
     private final KeyChangeStranding stranding;
-
-    /** A key change given the key in front of it would draw nothing, so the edit deletes it instead. */
-    private final boolean deletesBoundKeyChange;
-
     private final List<ProjectedLine> lines;
 
-    private KeyEdit(
-        KeyChangeSite site, Key key, List<? extends StaffElement> inserted, KeyChangeStranding stranding) {
-
-        this.site = site;
-        this.key = key;
-        this.inserted = List.copyOf(inserted);
-        this.stranding = stranding;
-        deletesBoundKeyChange = deletesBoundKeyChange(site, key);
+    private KeyEdit(Write write) {
+        this.write = write;
+        stranding = write.stranding();
         lines = projectLines();
     }
 
     /**
-     * @param site a {@link KeyChangeSite.Binding#NEW_POSITION} site is at a position that
+     * @param site a {@link KeyChangeSite.NewPosition} is at a position that
      *             {@link Line#canInsertKeyChangeAt} accepts
      */
     public static KeyEdit of(KeyChangeSite site, Key key) {
-        return switch (site.binding()) {
-            case LINE_KEY -> new KeyEdit(
-                site, key, List.of(), KeyChangeStranding.ofLineKeyChange(site.line(), key));
-            case EXISTING_KEY_CHANGE -> changing(site, key);
-            case NEW_POSITION -> inserting(site, key);
-        };
+        return new KeyEdit(switch (site) {
+            case KeyChangeSite.LineKey(var line) -> new LineKey(line, key);
+            case KeyChangeSite.ExistingKeyChange(var keyChange) -> writeOver(keyChange, key);
+            case KeyChangeSite.NewPosition(var line, var index) -> insertionAt(line, index, key);
+        });
     }
 
-    private static KeyEdit changing(KeyChangeSite site, Key key) {
-        var line = site.line();
-        var index = site.elementIndex();
-        var strandedOnLine = new ArrayList<EffectiveRange>();
+    private static Write writeOver(KeyChangeElement keyChange, Key key) {
+        var line = keyChange.requireParentLine();
+        var index = line.getElementIndex(keyChange);
 
-        if (deletesBoundKeyChange(site, key)) {
-            strandedOnLine.add(line.restatingKeyChangeRange(index));
-        }
-
-        // Scanning from past this key change: what stands before it is untouched by this edit.
-        var successorIndex = index + 1;
-        strandedOnLine.addAll(line.redundantKeyChangeRanges(successorIndex, key));
-
-        return new KeyEdit(
-            site, key, List.of(),
-            KeyChangeStranding.ofMidLineEdit(line, strandedOnLine, line.keyAtEndUnder(successorIndex, key)));
+        return key == line.keyBefore(index)
+            ? new Removal(line, line.restatingKeyChangeRange(index))
+            : new Rewrite(keyChange, key);
     }
 
-    private static KeyEdit inserting(KeyChangeSite site, Key key) {
-        var line = site.line();
-        var index = site.elementIndex();
+    private static Write insertionAt(Line line, int index, Key key) {
         var inserted = new ArrayList<StaffElement>();
 
         if (line.needsBarlineBeforeKeyChangeAt(index)) {
@@ -96,19 +73,11 @@ public final class KeyEdit {
 
         inserted.add(new KeyChangeElement(key));
 
-        return new KeyEdit(
-            site, key, inserted,
-            KeyChangeStranding.ofMidLineEdit(
-                line, line.redundantKeyChangeRanges(index, key), line.keyAtEndUnder(index, key)));
-    }
-
-    private static boolean deletesBoundKeyChange(KeyChangeSite site, Key key) {
-        return site.binding() == KeyChangeSite.Binding.EXISTING_KEY_CHANGE
-            && key == site.line().keyBefore(site.elementIndex());
+        return new Insertion(line, index, key, List.copyOf(inserted));
     }
 
     private List<ProjectedLine> projectLines() {
-        var editedLine = site.line();
+        var editedLine = write.line();
         var projected = new ArrayList<ProjectedLine>();
         var previousLine = editedLine.previousLine();
 
@@ -117,26 +86,13 @@ public final class KeyEdit {
         }
 
         for (var stranded : stranding.lines()) {
-            var line = stranded.line();
-            projected.add(line == editedLine
-                ? projectEditedLine(stranded)
-                : afterSweep(stranded).startingIn(projected.getLast().keyAtEndOfLine()));
+            var swept = afterSweep(stranded);
+            projected.add(stranded.line() == editedLine
+                ? write.project(swept)
+                : swept.inheriting(projected.getLast().keyAtEndOfLine()));
         }
 
         return List.copyOf(projected);
-    }
-
-    private ProjectedLine projectEditedLine(KeyChangeStranding.Stranded stranded) {
-        var swept = afterSweep(stranded);
-        var index = site.elementIndex();
-
-        return switch (site.binding()) {
-            case LINE_KEY -> swept.startingIn(key);
-            case EXISTING_KEY_CHANGE -> deletesBoundKeyChange
-                ? swept
-                : swept.withStandIn(index, new KeyChangeElement(key));
-            case NEW_POSITION -> swept.inserting(index, inserted);
-        };
     }
 
     private static ProjectedLine afterSweep(KeyChangeStranding.Stranded stranded) {
@@ -158,45 +114,156 @@ public final class KeyEdit {
      * Touches no note.
      */
     public List<AccidentalChain.Restamp> walk() {
-        var binding = site.binding();
-        var line = site.line();
-        var lineIndex = line.index();
-        var index = site.elementIndex();
-
-        var chainEdit = switch (binding) {
-            case LINE_KEY -> ChainEdit.lineRekeyed(lineIndex);
-            case EXISTING_KEY_CHANGE -> {
-                var firstChangedIndex = deletesBoundKeyChange
-                    ? line.restatingKeyChangeRange(index).range().begin()
-                    : index;
-                yield ChainEdit.rekeyingFrom(new Cursor(lineIndex, firstChangedIndex));
-            }
-            case NEW_POSITION -> ChainEdit.inserted(new Cursor(lineIndex, index), inserted);
-        };
-        var rekeyedLine = binding == KeyChangeSite.Binding.LINE_KEY ? line : null;
-
-        return AccidentalChain.walk(new ProjectedSong(lines, rekeyedLine), chainEdit);
+        return AccidentalChain.walk(new ProjectedSong(lines), write.chainEdit());
     }
 
     /**
      * The song has an open modification bracket or suspended mutation tracking.
      */
     public void apply() {
-        var line = site.line();
-        var index = site.elementIndex();
-
         // Swept first, because the ranges name indices from before the insertion.
         stranding.sweep();
+        write.commit();
+    }
 
-        switch (site.binding()) {
-            case LINE_KEY -> line.setKey(key);
-            case EXISTING_KEY_CHANGE -> {
-                if (!deletesBoundKeyChange) {
-                    var keyChange = site.boundKeyChange();
-                    line.modifyElement(index, ElementField.KEY, () -> keyChange.setKey(key));
-                }
-            }
-            case NEW_POSITION -> line.insertRun(index, inserted);
+    /**
+     * What the edit does on the line it is made on.
+     */
+    private sealed interface Write {
+
+        Line line();
+
+        KeyChangeStranding stranding();
+
+        /**
+         * @param swept the line without the ranges that {@link #stranding} names on it
+         */
+        ProjectedLine project(ProjectedLine swept);
+
+        ChainEdit chainEdit();
+
+        /**
+         * The stranding is swept already.
+         */
+        void commit();
+    }
+
+    private record LineKey(Line line, Key key) implements Write {
+
+        @Override
+        public KeyChangeStranding stranding() {
+            return KeyChangeStranding.ofLineKeyChange(line, key);
+        }
+
+        @Override
+        public ProjectedLine project(ProjectedLine swept) {
+            return swept.rekeyedTo(key);
+        }
+
+        @Override
+        public ChainEdit chainEdit() {
+            return ChainEdit.lineRekeyed(line.index());
+        }
+
+        @Override
+        public void commit() {
+            line.setKey(key);
+        }
+    }
+
+    private record Rewrite(KeyChangeElement keyChange, Key key) implements Write {
+
+        @Override
+        public Line line() {
+            return keyChange.requireParentLine();
+        }
+
+        private int index() {
+            return line().getElementIndex(keyChange);
+        }
+
+        @Override
+        public KeyChangeStranding stranding() {
+            var line = line();
+
+            // What stands before this key change is untouched by this edit.
+            var successorIndex = index() + 1;
+
+            return KeyChangeStranding.ofMidLineEdit(
+                line, line.redundantKeyChangeRanges(successorIndex, key), line.keyAtEndUnder(successorIndex, key));
+        }
+
+        @Override
+        public ProjectedLine project(ProjectedLine swept) {
+            return swept.withStandIn(index(), new KeyChangeElement(key));
+        }
+
+        @Override
+        public ChainEdit chainEdit() {
+            return ChainEdit.rekeyingFrom(new Cursor(line().index(), index()));
+        }
+
+        @Override
+        public void commit() {
+            line().modifyElement(index(), ElementField.KEY, () -> keyChange.setKey(key));
+        }
+    }
+
+    /**
+     * A key change that is given the key in front of it would draw nothing, so it goes.
+     */
+    private record Removal(Line line, EffectiveRange restating) implements Write {
+
+        @Override
+        public KeyChangeStranding stranding() {
+            var removedRange = restating.range();
+            var successorIndex = removedRange.end() + 1;
+            var key = line.keyBefore(removedRange.end());
+
+            var strandedOnLine = new ArrayList<EffectiveRange>();
+            strandedOnLine.add(restating);
+            strandedOnLine.addAll(line.redundantKeyChangeRanges(successorIndex, key));
+
+            return KeyChangeStranding.ofMidLineEdit(line, strandedOnLine, line.keyAtEndUnder(successorIndex, key));
+        }
+
+        @Override
+        public ProjectedLine project(ProjectedLine swept) {
+            return swept;
+        }
+
+        @Override
+        public ChainEdit chainEdit() {
+            return ChainEdit.rekeyingFrom(new Cursor(line.index(), restating.range().begin()));
+        }
+
+        @Override
+        public void commit() {
+            // The key change is in its own stranding, so the sweep removed it.
+        }
+    }
+
+    private record Insertion(Line line, int index, Key key, List<StaffElement> inserted) implements Write {
+
+        @Override
+        public KeyChangeStranding stranding() {
+            return KeyChangeStranding.ofMidLineEdit(
+                line, line.redundantKeyChangeRanges(index, key), line.keyAtEndUnder(index, key));
+        }
+
+        @Override
+        public ProjectedLine project(ProjectedLine swept) {
+            return swept.inserting(index, inserted);
+        }
+
+        @Override
+        public ChainEdit chainEdit() {
+            return ChainEdit.inserted(new Cursor(line.index(), index), inserted);
+        }
+
+        @Override
+        public void commit() {
+            line.insertRun(index, inserted);
         }
     }
 }

@@ -131,7 +131,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | ⏳ | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12d/`. |
+| 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | 🔄 | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12d/`. |
 | 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes row `12d`, so it is last, and it holds each item that spans both rows. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
@@ -210,22 +210,7 @@ speculative belongs here, and nothing that the *current* pass could fix belongs
 here either — a finding inside a pass's own reach is fixed in that pass, while
 the reason for it is still in hand.
 
-- **→ Pass 12d.** Item 9 of step 3, which item 11 of `plans/design-pass-12d/findings-3.md` names,
-  is built: a `RecordedChange` holds a `ChangeReason` and no text, and its constructor is
-  package-private. `SongStart.removedEntry` (`dom/SongStart.java:136`) is the one caller of that
-  constructor outside `RecordedChange`, `Span` and `Spanning`. The factory
-  `RecordedChange.leadingBarsRemoved` that replaces it gives `ChangeReason.General.LEADING_BAR_KEY`
-  when the `LeadingBars` moved a key, and `LEADING_BAR` otherwise. It is public, because
-  `ScoreViewController.landFragment` calls it from another package. Once it is there, only the
-  factories and the two span types build an entry.
-- **→ Pass 12d.** `KeyInheritanceLoadTest` was added by pass 12b and is untriaged: its subject is
-  `KeyInheritance.settleAfterParsing`.
-- **→ Pass 12d.** `TerminalMoveTest` and `StrandedKeyChangeRemovalTest` were added by pass 12c and
-  are untriaged. The subject of the first is the terminal, which moves to a line that is added at
-  the end of the song. The subject of the second is an edit or a paste that removes a key change
-  which then restates the key, through `KeyInheritance` and `KeyEdit`.
-- **→ Pass 12d, → Pass 12e.** Items 5 and 8 of step 3, which the `findings-3.md` of both rows name,
-  are built. An `EditSession` holds one `MutationReplayer`, built with its song, and its `undo` and
+- **→ Pass 12e.** Items 5 and 8 of step 3, which the `findings-3.md` of row 12e names, are built. An `EditSession` holds one `MutationReplayer`, built with its song, and its `undo` and
   `redo` take the batch alone. `MutationReplayer` (`dom/MutationReplayer.java:97`, `:98`, `:119`,
   `:120`) calls `Song.removeLine` and `Song.addLine`, so item 4 of row 12e puts its two primitives
   there. A `ProvisionalInsertion` holds a `NoteElement`.

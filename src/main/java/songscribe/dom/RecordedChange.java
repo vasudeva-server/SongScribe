@@ -199,6 +199,18 @@ public final class RecordedChange {
     }
 
     /**
+     * The one entry for the barlines removed from the start of {@code line}, however many there
+     * are.
+     */
+    static RecordedChange leadingBarsRemoved(Line line, StaffElementRun.LeadingBars removed) {
+        var reason = removed.movedKey() == null
+            ? ChangeReason.General.LEADING_BAR
+            : ChangeReason.General.LEADING_BAR_KEY;
+
+        return new RecordedChange(ChangeHeading.LEADING_BARS_REMOVED, reason, ChangeLines.on(line));
+    }
+
+    /**
      * @param tuplet a tuplet on {@code line} whose ratio the file does not state
      */
     static RecordedChange tupletUpdated(Line line, Tuplet tuplet) {

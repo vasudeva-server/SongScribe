@@ -67,17 +67,14 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * about.
      */
     public static void editLineKey(MainFrame mainFrame, Line line) {
-        open(mainFrame, KeyChangeSite.lineKey(line));
+        open(mainFrame, new KeyChangeSite.LineKey(line));
     }
 
     /**
-     * @param keyChange the key change the notator double-clicked, which must be an element of
-     *                  {@code line}
+     * @param keyChange the key change the notator double-clicked, which is on a line
      */
-    public static void editKeyChange(MainFrame mainFrame, Line line, KeyChangeElement keyChange) {
-        var keyChangeIndex = line.getElementIndex(keyChange);
-
-        open(mainFrame, KeyChangeSite.existingKeyChange(line, keyChangeIndex));
+    public static void editKeyChange(MainFrame mainFrame, KeyChangeElement keyChange) {
+        open(mainFrame, new KeyChangeSite.ExistingKeyChange(keyChange));
     }
 
     /**
@@ -87,7 +84,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * @param insertionIndex the index it will land at, an index the insertion predicate accepted
      */
     public static void addKeyChange(MainFrame mainFrame, Line line, int insertionIndex) {
-        open(mainFrame, KeyChangeSite.newPosition(line, insertionIndex));
+        open(mainFrame, new KeyChangeSite.NewPosition(line, insertionIndex));
     }
 
     private static void open(MainFrame mainFrame, KeyChangeSite site) {
@@ -119,9 +116,9 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
             return ValidationResult.valid();
         }
 
-        var message = switch (site.binding()) {
-            case LINE_KEY -> lineKeyRefusal();
-            case EXISTING_KEY_CHANGE, NEW_POSITION -> midLineKeyRefusal();
+        var message = switch (site) {
+            case KeyChangeSite.LineKey _ -> lineKeyRefusal();
+            case KeyChangeSite.ExistingKeyChange _, KeyChangeSite.NewPosition _ -> midLineKeyRefusal();
         };
 
         return ValidationResult.invalid(new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, message));
@@ -138,10 +135,10 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     private String label() {
-        return switch (site.binding()) {
-            case LINE_KEY -> lineKeyLabel();
-            case EXISTING_KEY_CHANGE -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
-            case NEW_POSITION -> Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY);
+        return switch (site) {
+            case KeyChangeSite.LineKey _ -> lineKeyLabel();
+            case KeyChangeSite.ExistingKeyChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
+            case KeyChangeSite.NewPosition _ -> Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY);
         };
     }
 

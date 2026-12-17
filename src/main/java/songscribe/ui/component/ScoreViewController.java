@@ -41,7 +41,6 @@ import songscribe.dom.Line;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricWrite;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.SongStart;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.dom.StartingMark;
@@ -1035,7 +1034,7 @@ public final class ScoreViewController {
      * No modification bracket is open, so a paste that stops here leaves nothing to reverse.
      *
      * <p>A breath mark stands only immediately after a duration element, and no barline stands
-     * first in the song ({@link SongStart}), so what lands can be less than the clipboard holds.
+     * first in the song, so what lands can be less than the clipboard holds.
      *
      * <p>A line that a moved key leaves overflowing is <b>not</b> fit-gated.
      */
@@ -1176,9 +1175,6 @@ public final class ScoreViewController {
     }
 
     /**
-     * The key is set before the fragment lands, so the stranded key changes are measured against
-     * the key the line now starts in.
-     *
      * @param droppedBars the barlines dropped from the start of the fragment; {@code null} when
      *     the paste dropped none
      */
@@ -1187,12 +1183,7 @@ public final class ScoreViewController {
         StaffElementRun.@Nullable LeadingBars droppedBars
     ) {
         if (droppedBars != null) {
-            var movedKey = droppedBars.movedKey();
-            line.getSong().report(SongStart.removedEntry(line, movedKey));
-
-            if (movedKey != null) {
-                line.setKey(movedKey);
-            }
+            line.adoptDroppedLeadingBars(droppedBars);
         }
 
         FragmentPaste.paste(line, target, reduction);
