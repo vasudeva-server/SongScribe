@@ -408,7 +408,7 @@ the reason for it is still in hand.
   value as `@Nullable Object`, and its constructor checks each type at runtime through
   `FieldTypeValidator`. A reader of a tempo change must therefore cast to `Tempo`. The correct
   structure gives each metadata field a change with typed values, so a tempo change holds two
-  `Tempo`s. `LayoutChange` and `LineLayoutChange` have the same form and take the same structure.
+  `Tempo`s. `LayoutChange` has the same form and takes the same structure.
   `MutationReplayer.cast` (`dom/MutationReplayer.java`), which throws on a null value that no
   caller records, goes with it.
 - **→ Pass 23.** `TempoSectionTest` tests the wiring of a widget in a unit test: when the checkbox

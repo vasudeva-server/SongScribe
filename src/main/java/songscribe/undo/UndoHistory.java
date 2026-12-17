@@ -53,7 +53,6 @@ import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineLayoutChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.MetadataField;
@@ -306,7 +305,7 @@ public final class UndoHistory implements Disposable {
             case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _ ->
                 LabelPrecedence.ELEMENT;
 
-            case MetadataChange _, LayoutChange _, LineKeyChange _, LineLayoutChange _, LyricsChange _,
+            case MetadataChange _, LayoutChange _, LineKeyChange _, LyricsChange _,
                  FontChange _ -> LabelPrecedence.PROPERTY;
 
             case SpanAddition _, SpanRemoval _, TieAddition _, TieRemoval _ -> LabelPrecedence.SPAN_OR_TIE;
@@ -337,7 +336,7 @@ public final class UndoHistory implements Disposable {
             case LineInsertion _ -> Strings.get(Strings.ACTION_EDIT_OP_ADD_LINE);
             case LineDeletion _ -> Strings.get(Strings.ACTION_EDIT_OP_DELETE_LINE);
             case LineKeyChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
-            case LineLayoutChange _, LayoutChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
+            case LayoutChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
             case TieAddition _, TieRemoval _ -> Strings.get(Strings.ACTION_EDIT_OP_TIE);
             case SpanAddition addition -> Strings.get(spanOpNameKey(addition.span()));
             case SpanRemoval removal -> Strings.get(spanOpNameKey(removal.span()));

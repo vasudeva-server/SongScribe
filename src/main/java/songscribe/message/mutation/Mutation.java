@@ -34,7 +34,7 @@ package songscribe.message.mutation;
 public sealed interface Mutation
     permits ElementInsertion, ElementDeletion, ElementModification, ElementReplacement,
             LineInsertion, LineDeletion,
-            LineKeyChange, LineLayoutChange,
+            LineKeyChange,
             SpanAddition,
             SpanRemoval,
             TieAddition, TieRemoval,

@@ -34,7 +34,6 @@ import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineLayoutChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
@@ -92,7 +91,7 @@ public final class TieReach {
             case TieRemoval(var line, var anchor) -> tieAnchorOrigin(line, anchor);
             case SpanAddition(var line, var span) -> beamOrigin(line, span);
             case SpanRemoval(var line, var span) -> beamOrigin(line, span);
-            case LineInsertion _, LineDeletion _, LineKeyChange _, LineLayoutChange _, MetadataChange _,
+            case LineInsertion _, LineDeletion _, LineKeyChange _, MetadataChange _,
                  FontChange _, LayoutChange _, LyricsChange _ -> null;
         };
     }

@@ -38,7 +38,6 @@ import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineLayoutChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
@@ -243,7 +242,7 @@ public final class ChainEdit {
             case LineInsertion insertion -> lineInserted(insertion.line());
             case LineDeletion deletion -> lineRemoved(deletion.lineIndex(), deletion.deletedLine());
             case LineKeyChange keyChange -> lineRekeyed(keyChange.line().index());
-            case LineLayoutChange _, SpanAddition _, SpanRemoval _,
+            case SpanAddition _, SpanRemoval _,
                  TieAddition _, TieRemoval _,
                  MetadataChange _, FontChange _, LayoutChange _, LyricsChange _ -> null;
         };

@@ -35,8 +35,6 @@ import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineLayoutChange;
-import songscribe.message.mutation.LineLayoutField;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
@@ -82,13 +80,6 @@ public final class Line implements LyricRun<Line> {
     private final IndexedList<StaffElement> elementList = new IndexedList<>();
 
     private final List<StaffElement> elements = elementList.view();
-
-    private static final double LYRICS_DEFAULT_Y_SS = 6.25;
-
-    /**
-     * Shared by every script on the line.
-     */
-    private double lyricsYPosSs = LYRICS_DEFAULT_Y_SS;
 
     Line(Song song) {
         this.song = song;
@@ -1007,18 +998,5 @@ public final class Line implements LyricRun<Line> {
         }
 
         return index;
-    }
-
-
-    public double getLyricsYPosSs() {
-        return lyricsYPosSs;
-    }
-
-    public void setLyricsYPosSs(double lyricsYPosSs) {
-        var old = this.lyricsYPosSs;
-        applyChange(
-            new LineLayoutChange(this, LineLayoutField.LYRICS_Y_POS_SS, old, lyricsYPosSs),
-            () -> this.lyricsYPosSs = lyricsYPosSs
-        );
     }
 }

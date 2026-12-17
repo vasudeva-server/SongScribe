@@ -36,8 +36,6 @@ import songscribe.message.mutation.LayoutField;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineLayoutChange;
-import songscribe.message.mutation.LineLayoutField;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.MetadataChange;
@@ -99,8 +97,6 @@ final class MutationReplayer {
             case LineInsertion(var lineIndex, var _) -> song.removeLine(lineIndex);
             case LineDeletion(var lineIndex, var deletedLine) -> song.addLine(lineIndex, deletedLine);
             case LineKeyChange(var line, var oldKey, var _) -> line.writeKey(oldKey);
-            case LineLayoutChange(var line, var field, var oldValue, var _) ->
-                applyLineLayoutField(line, field, oldValue);
             case SpanAddition(var line, var span) -> span.removeFrom();
             case SpanRemoval(var line, var span) -> span.addTo();
             case TieAddition(var line, var anchor) -> line.removeTie(anchor);
@@ -123,8 +119,6 @@ final class MutationReplayer {
             case LineInsertion(var lineIndex, var line) -> song.addLine(lineIndex, line);
             case LineDeletion(var lineIndex, var _) -> song.removeLine(lineIndex);
             case LineKeyChange(var line, var _, var newKey) -> line.writeKey(newKey);
-            case LineLayoutChange(var line, var field, var _, var newValue) ->
-                applyLineLayoutField(line, field, newValue);
             case SpanAddition(var line, var span) -> span.addTo();
             case SpanRemoval(var line, var span) -> span.removeFrom();
             case TieAddition(var line, var anchor) -> line.addTie(anchor);
@@ -143,14 +137,6 @@ final class MutationReplayer {
     private static void restoreElementState(ElementModification modification) {
         var line = modification.line();
         line.applyChange(modification, () -> line.getElement(modification.index()).copyStateFrom(modification.afterElement()));
-    }
-
-    private static void applyLineLayoutField(Line line, LineLayoutField field, @Nullable Object value) {
-        Runnable action = switch (field) {
-            case LYRICS_Y_POS_SS -> () -> line.setLyricsYPosSs(cast(value, Double.class));
-        };
-
-        action.run();
     }
 
     private void applyMetadataField(MetadataField field, @Nullable Object value) {

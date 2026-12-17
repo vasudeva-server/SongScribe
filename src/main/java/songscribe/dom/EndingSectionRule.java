@@ -30,7 +30,6 @@ import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineLayoutChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
@@ -87,7 +86,6 @@ final class EndingSectionRule implements ModificationRule {
             case LineInsertion insertion -> true;
             case LineDeletion deletion -> true;
             case LineKeyChange change -> false;
-            case LineLayoutChange change -> false;
             case SpanAddition addition -> false;
             case SpanRemoval removal -> false;
             case TieAddition addition -> false;

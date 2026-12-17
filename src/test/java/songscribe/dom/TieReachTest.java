@@ -23,34 +23,19 @@ package songscribe.dom;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.StaffPosition;
-import songscribe.font.DocumentFonts;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
-import songscribe.message.mutation.LayoutField;
-import songscribe.message.mutation.LineDeletion;
-import songscribe.message.mutation.LineInsertion;
-import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineLayoutChange;
-import songscribe.message.mutation.LineLayoutField;
-import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.LyricsField;
-import songscribe.message.mutation.MetadataChange;
-import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
@@ -62,10 +47,7 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.noteAt;
 import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.beamOver;
-import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
-import static songscribe.dom.StaffElementFactory.quaver;
-import static songscribe.util.SealedTypes.leavesOf;
 
 /** Which neighboring lines an edit at a line's edge reaches ({@link TieReach#reach}). */
 class TieReachTest extends UnitTest {
