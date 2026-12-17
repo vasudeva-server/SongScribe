@@ -23,8 +23,11 @@ why under *The record is working memory*. Three things leave the record first:
    answer of the user in the record and in the findings documents has its line. A
    decision that is not there is one that a later pass asks again.
 
-All go into `plans/design-pass-<pass>/findings-9.md` first, each item a
-confirmation, or a decision where the owning row is in doubt. **Then the gate**, as
+The findings agent writes all of them into `plans/design-pass-<pass>/findings-9.md`
+first, as *The findings agent* in `SKILL.md` states. Each item is a confirmation, or a
+decision where the owning row is in doubt. Its prompt also names
+`plans/design-pass-register.md` and the commits of the pass. The main session writes
+the register and the guides after the gate. **Then the gate**, as
 *Running the gate* in `SKILL.md` states. Here every item goes to the advisor, with
 the pass's documents, and the advisor also says what the harvest left out. The
 deletion ends the working memory of the pass, and a carry-forward item is written

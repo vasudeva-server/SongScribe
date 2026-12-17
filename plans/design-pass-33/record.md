@@ -79,6 +79,11 @@ register at step 9, before this file is deleted.
   `BreathMarkLoadPass`, exist only for an `info` log that repeats the report.
 - **→ Step 3.** Between `fillWordGaps` and the lyric repairs, only `TerminalLoadPass` changes the
   sequence of elements. So the claimed question is `fillWordGaps` against `TerminalLoadPass`.
+- **→ Step 3.** `GlissandoLoadPass` also runs between `fillWordGaps` and the lyric repairs, and it can
+  change which note takes a syllable. A grace note with a glissando in front of another grace note
+  is a pair for `StaffElement.canBearSyllable`, so `fillWordGaps` skips the second one. The pass then
+  removes the glissando, because `hasGlissandoWithoutSecondNote` wants a pitched note, and the second
+  grace note is left inside a word with no carrier. Not checked: whether a file can hold this.
 - **→ Step 4.** The Javadoc of `KeyedLoad.stamp` gives no reason for the placement of tuplets, endings
   and hairpins before the stamp.
 - **→ Step 5.** `SongFactory` (`src/test/java/songscribe/dom/SongFactory.java:183-192`) builds songs

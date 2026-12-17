@@ -6,14 +6,10 @@ reason to change, as `plans/design-pass-register.md` states under *The unit is a
 system, not a package*. The map is what keeps every later gate to one system, so
 it is written for every row, marked *(undecomposed)* or not.
 
-**Delegatable when the row is a whole package** — one agent, or one per
-subpackage if it is large. **A row naming a handful of types is never delegated**;
-it is small enough to read directly, and a subagent's summary of it costs more
-than the files. A subagent prompt must bound the search surface: absolute working
-directory, repo-relative paths for every directory to examine, Serena's
-`jet_brains_*` tools named explicitly, and an instruction to report and stop
-rather than widen the search. Include *"Read `.claude/rules/ide.md` and follow it
-for all Java exploration and refactoring."*
+**The findings agent makes the map**, as *The findings agent* in `SKILL.md` states,
+whatever the size of the row. Whether the map needs a document is known only after
+the read, so the agent decides it by the two cases below: it writes
+`findings-1.md`, or it writes no file and reports the three answers.
 
 The read answers three questions:
 
@@ -32,13 +28,14 @@ finds it in the tree it reads. A fact noted here is stale by then.
 
 ### One system, and no question
 
-Write the three answers into the step's *Notes* in one line, mark the step and
-its *Gate* ✅, and go on to step 2. There is no document and no check.
+There is no document and no check. The main session writes the three answers of the
+agent's report into the step's *Notes* in one line, marks the step and its *Gate* ✅,
+and goes on to step 2.
 
 ### More than one system, or a question
 
-Write `plans/design-pass-<pass>/findings-1.md`, in the form *What a findings
-document holds* in `SKILL.md` states:
+The agent writes `plans/design-pass-<pass>/findings-1.md`, in the form *What a
+findings document holds* in `SKILL.md` states:
 
 - **Decisions** — each ownership question of the third answer, and each
   boundary between two systems where more than one cut is sound.

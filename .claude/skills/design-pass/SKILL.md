@@ -24,8 +24,8 @@ snapshots to the stash. *Things that stay true throughout* states both rules.
 
 **Four steps are checked before they are executed**: the map (step 1), class
 design (step 2), unrepresentable states and placement (step 3), and close out
-(step 9). Each writes a findings document, and the advisor checks it — see *The
-gate*. Steps 4 through 7 decide and execute with no check, and the adversarial
+(step 9). A fresh agent writes the findings document of each, and the advisor
+checks it — see *The gate*. Steps 4 through 7 decide and execute with no check, and the adversarial
 review of step 8 reads everything the pass made.
 
 **The user is asked only how the app must act or look, or a musical question**, as *Who
@@ -160,9 +160,54 @@ is still not weighed — it is stated, and it is built with everything else when
 the gate opens — but nothing changes ahead of the gate, so the tree the document
 describes is the tree the advisor reads.
 
+#### The findings agent
+
+**One fresh agent reads the code and writes the findings document of a gated
+step.** The main session reads none of the target, so the conversation that builds
+the result stays short. Start the agent with the `Agent` tool,
+`subagent_type: "general-purpose"`, never as a fork. Set `model` only where the
+step's document names one. The prompt gives:
+
+- the absolute working directory;
+- `plans/design-pass-<pass>/record.md`, whose *Target* holds every production and
+  test path, whose *Findings claimed* is work this pass already owns, and whose
+  *Findings raised* holds the facts tagged for this step;
+- each earlier findings document of the pass, whose **Decision:** lines are
+  settled;
+- what to read first: `~/.claude/guides/design.md`,
+  `.claude/skills/design-pass/SKILL.md` from *One system per pass* through *What a
+  findings document holds*, *Settled* in
+  `.claude/skills/design-pass/reference/classification.md`, the step's document under
+  `.claude/skills/design-pass/reference/`, and each `guides/` file that covers the
+  subsystem;
+- *"Read `.claude/rules/ide.md` and follow it for all Java exploration and
+  refactoring."*, with Serena's `jet_brains_*` tools named explicitly;
+- the output: `plans/design-pass-<pass>/findings-<step>.md`, with the parts that
+  *What a findings document holds* names and nothing else — and no other file
+  changed, staged or committed;
+- that the agent does not run the gate, starts no agent and asks nobody: a question
+  for the user goes into the document;
+- that a finding on a later step's axis goes into its report, not into the
+  document;
+- that more than eight decisions means the target is still more than one system:
+  the agent then writes no document, and reports the systems it sees;
+- an instruction to report and stop, not to widen the search, when something is
+  not in the named places.
+
+**Exactly one agent writes the document, and only the advisor check corrects it.**
+When it returns, write its ID into the step's *Notes*, write each later-axis
+finding of its report into the record's *Findings raised*, and run the gate.
+
+**The main session builds what the gate settled**, and reads the code that the
+build needs. A question about why an item is what it is goes to the agent that wrote
+it, with `SendMessage`, by the ID in the step's *Notes*, so the answer comes from the
+reasoning that produced the item. Where the agent does not answer, take the answer
+from the item and the code, and tell the user that it comes from there.
+
 #### Running the gate
 
-1. **Write the document.** Mark the step's *Gate* 📝 in the record, and snapshot.
+1. **Have the findings agent write the document**, as *The findings agent* states.
+   Mark the step's *Gate* 📝 in the record, and snapshot.
 2. **Run the advisor check**, in the same session, as *The advisor check* states.
 3. **Ask the questions for the user inline**, all in one round, with
    AskUserQuestion. The user does not read the findings document, so each question
@@ -188,7 +233,8 @@ step 9 deletes them with it.
 
 ### The advisor check
 
-**One fresh advisor checks the document.** It is never the agent that wrote the
+**One fresh advisor, with `model: "fable"`, checks the document of every gated
+step.** It is never the agent that wrote the
 document, because a fault that survived the writing survives a second read by the
 same reader. Do not read the target to prepare the check: the advisor reads the
 code itself.
@@ -285,8 +331,8 @@ names the step in progress. A recap that a tool requires is the same line.
 **Steps 4, 5 and 6 each run in one fresh agent**, in that order, one at a time.
 Each step reads the tree the one before it left, so two of them never run
 together, and the next one starts only when the one before it has returned.
-Steps 7, 8 and 9 stay in the main session: 7 and 8 wait on the user, and 9 has a
-gate.
+Steps 7 and 8 stay in the main session, because they wait on the user. A gated step
+delegates only its findings document, as *The findings agent* states.
 
 Start the agent with the `Agent` tool, `subagent_type: "general-purpose"`, never
 as a fork: what the step acts on is in the files that *Every step leaves the

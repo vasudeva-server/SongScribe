@@ -1,6 +1,9 @@
 ## Step 3: Make illegal states unrepresentable, and place every operation
 
-**Inline. Before any contract is written**, because every invariant a type
+**The findings agent writes the findings**, as *The findings agent* in `SKILL.md`
+states. The main session runs the gate and builds what it settled.
+
+**This comes before any contract is written**, because every invariant a type
 carries is a contract clause that never has to be written and a test that never
 has to exist.
 
