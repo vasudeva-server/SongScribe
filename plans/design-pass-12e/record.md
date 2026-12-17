@@ -40,8 +40,8 @@ Tests of other rows that also test members of the target:
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | The pass moved no measurement, geometry or drawing call, so it reached nothing a person can see that a test does not read. |
-| 8 Adversarial review | 🔄 | n/a | — | complete only when the user says it passed. The promises are answered and built, and the user approved the text of the confirms. The user runs the review of the code in a new session. |
-| 9 Close out | ⏳ | ⏳ | — | |
+| 8 Adversarial review | ✅ | n/a | — | |
+| 9 Close out | 🔄 | ⏳ | — | `plans/check-findings.md` holds the fixes of the review, for the report. Delete it at the close, as the closes of passes 12c and 12d did. |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
 advisor check is not complete · 📖 checked, and open for review · ✅ resolved ·
@@ -100,9 +100,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 8.** The pass starts after commit `48d481dc`, so `git diff 48d481dc HEAD` is all that it
-  made. `SongFactory.atLayout` and `atLineWidth` are a scope in test code, and stay: no production
-  code reads the scope, and the sweeps build their songs through suppliers that take no parameter.
 - **→ Step 9.** Two defects are corrected, for the report. A number that is not finite passed the
   MusicXML reader, in the header and in the position of a mark (`io/DocumentValidation.java`,
   `io/musicxml/MusicXmlUnits.java`). A line width that is not positive, and a line rest below the
