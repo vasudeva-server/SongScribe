@@ -21,8 +21,8 @@ Run by `/design-pass 33` — register row `33`, *Load*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | The user runs it. `moved-marks.musicxml` in this directory holds the same marks on two lines: unmoved on line 1, and on line 2 the crescendo moved 3 right and 2 down, the triplet, trill and ending moved 3 up, in staff spaces. Step 9 deletes it with this directory. |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 

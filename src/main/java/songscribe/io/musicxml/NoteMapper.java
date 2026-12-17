@@ -185,7 +185,7 @@ final class NoteMapper {
         applyNotationAttachments(notations, element);
         var droppedLyric = putLyrics(pmNote, element);
 
-        return new MappedNote(placed,usedLegacyAccidental, droppedLyric, notations.hasBreathMark());
+        return new MappedNote(placed, usedLegacyAccidental, droppedLyric, notations.hasBreathMark());
     }
 
     /**
