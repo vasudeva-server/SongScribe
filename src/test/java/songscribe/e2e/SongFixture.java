@@ -225,7 +225,8 @@ enum SongFixture {
     /** Three notes and no more, for a test that needs only notes. */
     THREE_NOTES("three-notes", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),
-        Place.BARE_NOTE, onFirstLine(2))),
+        Place.BARE_NOTE, onFirstLine(2),
+        Place.THIRD_NOTE, onFirstLine(2))),
 
     /**
      * The song of {@link #TWO_LINES_OF_TWO_NOTES} with a tie from the last note of the first line

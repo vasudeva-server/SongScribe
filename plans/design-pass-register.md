@@ -426,9 +426,8 @@ the reason for it is still in hand.
   preview note after an insertion through `ScoreActions.replacePreviewElement`, which does not ask
   what is under the pointer, because the layout does not hold the placed element yet. Pass 31
   made this change, and it has no test.
-- **→ Pass 24.** `TrillAction.songDidChange` and `TupletAction.songDidChange` (`ui/action/`)
-  refresh the checked state after an undo or a redo, which leaves the selection intact. Pass 31
-  moved them off `LintInputsDidChangeNotification`. No test covers the checked state after undo.
+- **→ Pass 24.** `e2e/CheckMarkAfterUndoTest` was added by pass 31 and is untriaged: its subject is
+  the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
 - **→ Pass 25.** These e2e tests were promoted from manual checks and are untriaged against the
   design regime: `MessagesPanelDriver` (the driver), `MessagesPanelMarksTest`,
   `MessagesPanelSelectionTest` and `MessagesPanelToggleTest` test the Messages panel;
