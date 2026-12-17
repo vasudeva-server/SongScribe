@@ -20,6 +20,8 @@
 
 package songscribe.lint;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 
@@ -43,14 +45,11 @@ public final class Linter {
 
     private final Song song;
 
-    private Linted linted;
+    /** {@code null} until the first {@link #getReport}. */
+    private @Nullable Linted linted = null;
 
-    /**
-     * @param activeScript the script the score shows
-     */
-    public Linter(Song song, Script activeScript) {
+    public Linter(Song song) {
         this.song = song;
-        linted = Linted.of(song, activeScript);
     }
 
     /**
@@ -60,10 +59,13 @@ public final class Linter {
      * @param activeScript the script the score shows
      */
     public LintReport getReport(Script activeScript) {
-        if (!linted.isCurrent(song, activeScript)) {
-            linted = Linted.of(song, activeScript);
+        var current = linted;
+
+        if (current == null || !current.isCurrent(song, activeScript)) {
+            current = Linted.of(song, activeScript);
+            linted = current;
         }
 
-        return linted.report();
+        return current.report();
     }
 }

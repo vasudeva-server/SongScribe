@@ -135,10 +135,9 @@ final class LintSongs {
     }
 
     /**
-     * A finding as a test reads it: where it sits in song order, its reason, and the kind of mark it
-     * carries.
+     * A finding as a test reads it: where it sits in song order, and its reason.
      */
-    record Found(int position, LintReason reason, Class<? extends LintMark> markType) {
+    record Found(int position, LintReason reason) {
     }
 
     /**
@@ -150,24 +149,20 @@ final class LintSongs {
      */
     static List<Found> found(Song song, List<LintFinding> findings) {
         return findings.stream()
-                       .map(finding -> new Found(
-                           positionOf(song, finding.mark().element()),
-                           finding.reason(),
-                           finding.mark().getClass()))
+                       .map(finding -> new Found(positionOf(song, finding.element()), finding.reason()))
                        .toList();
     }
 
     /**
      * The findings that {@code notations} mark as expected, each with its reason.
      *
-     * @param markType the kind of mark every expected finding carries
      * @param reasons  the reason of each finding, one per mark of {@code notations} and in the same
      *                 order
      * @param notations the notations of {@link #song}, one per line
      * @return one {@link Found} per mark
      * @throws IllegalArgumentException when the marks and the reasons differ in number
      */
-    static List<Found> expected(Class<? extends LintMark> markType, List<LintReason> reasons, String... notations) {
+    static List<Found> expected(List<LintReason> reasons, String... notations) {
         var positions = markedPositions(notations);
 
         if (positions.size() != reasons.size()) {
@@ -179,7 +174,7 @@ final class LintSongs {
         var expected = new ArrayList<Found>();
 
         for (var i = 0; i < positions.size(); i++) {
-            expected.add(new Found(positions.get(i), reasons.get(i), markType));
+            expected.add(new Found(positions.get(i), reasons.get(i)));
         }
 
         return expected;

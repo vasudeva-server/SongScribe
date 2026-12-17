@@ -70,7 +70,7 @@ public final class SongDocument implements Disposable {
         this.loadReport = loadReport;
         this.file = file;
         undoHistory = new UndoHistory(loadReport);
-        linter = new Linter(song, activeScript);
+        linter = new Linter(song);
     }
 
     public static SongDocument blank() {

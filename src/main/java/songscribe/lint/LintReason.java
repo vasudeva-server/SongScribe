@@ -20,38 +20,43 @@
 
 package songscribe.lint;
 
+import java.util.function.Function;
+
 import songscribe.Strings;
+import songscribe.dom.StaffElement;
 
 /**
  * One way to break a {@link LintRule}.
  */
 public enum LintReason {
 
-    REPEAT_NOT_OPENED(
-        LintRule.BALANCED_REPEATS, LintHeading.REPEATS_UNBALANCED, Strings.LINT_REASON_REPEAT_NOT_OPENED),
-    REPEAT_NESTED(
-        LintRule.BALANCED_REPEATS, LintHeading.REPEATS_UNBALANCED, Strings.LINT_REASON_REPEAT_NESTED),
-    REPEAT_NOT_CLOSED(
-        LintRule.BALANCED_REPEATS, LintHeading.REPEATS_UNBALANCED, Strings.LINT_REASON_REPEAT_NOT_CLOSED),
-    LYRIC_MISSING(
-        LintRule.MISSING_LYRIC, LintHeading.LYRIC_MISSING, Strings.LINT_REASON_LYRIC_MISSING),
-    FINE_NOT_ON_BAR(
-        LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED, Strings.LINT_REASON_FINE_NOT_ON_BAR),
-    FINE_ON_LAST_BAR(
-        LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED, Strings.LINT_REASON_FINE_ON_LAST_BAR),
-    FINE_NOT_REFERENCED(
-        LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED, Strings.LINT_REASON_FINE_NOT_REFERENCED),
-    FINE_REFERENCE_WITHOUT_FINE(
-        LintRule.UNBALANCED_FINE, LintHeading.FINE_MISSING, Strings.LINT_REASON_FINE_REFERENCE_WITHOUT_FINE);
+    REPEAT_NOT_OPENED(LintRule.BALANCED_REPEATS, LintHeading.REPEATS_UNBALANCED,
+        Strings.LINT_REASON_REPEAT_NOT_OPENED, LintMark.Flagged::new),
+    REPEAT_NESTED(LintRule.BALANCED_REPEATS, LintHeading.REPEATS_UNBALANCED,
+        Strings.LINT_REASON_REPEAT_NESTED, LintMark.Flagged::new),
+    REPEAT_NOT_CLOSED(LintRule.BALANCED_REPEATS, LintHeading.REPEATS_UNBALANCED,
+        Strings.LINT_REASON_REPEAT_NOT_CLOSED, LintMark.Flagged::new),
+    LYRIC_MISSING(LintRule.MISSING_LYRIC, LintHeading.LYRIC_MISSING,
+        Strings.LINT_REASON_LYRIC_MISSING, LintMark.MissingLyric::new),
+    FINE_NOT_ON_BAR(LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED,
+        Strings.LINT_REASON_FINE_NOT_ON_BAR, LintMark.FlaggedAnnotation::new),
+    FINE_ON_LAST_BAR(LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED,
+        Strings.LINT_REASON_FINE_ON_LAST_BAR, LintMark.FlaggedAnnotation::new),
+    FINE_NOT_REFERENCED(LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED,
+        Strings.LINT_REASON_FINE_NOT_REFERENCED, LintMark.FlaggedAnnotation::new),
+    FINE_REFERENCE_WITHOUT_FINE(LintRule.UNBALANCED_FINE, LintHeading.FINE_MISSING,
+        Strings.LINT_REASON_FINE_REFERENCE_WITHOUT_FINE, LintMark.FlaggedAnnotation::new);
 
     private final LintRule rule;
     private final LintHeading heading;
     private final String descriptionKey;
+    private final Function<StaffElement, LintMark> markOn;
 
-    LintReason(LintRule rule, LintHeading heading, String descriptionKey) {
+    LintReason(LintRule rule, LintHeading heading, String descriptionKey, Function<StaffElement, LintMark> markOn) {
         this.rule = rule;
         this.heading = heading;
         this.descriptionKey = descriptionKey;
+        this.markOn = markOn;
     }
 
     public LintRule rule() {
@@ -67,5 +72,9 @@ public enum LintReason {
      */
     public String description() {
         return Strings.get(descriptionKey);
+    }
+
+    LintMark markOn(StaffElement element) {
+        return markOn.apply(element);
     }
 }

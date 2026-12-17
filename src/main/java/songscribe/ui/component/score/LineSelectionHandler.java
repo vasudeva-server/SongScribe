@@ -50,7 +50,6 @@ import songscribe.ui.Mode;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.MidiController;
 import songscribe.ui.playback.PlayThread;
-import songscribe.ui.renderer.LineInvariants;
 
 // Disambiguates from org.w3c.dom.events.MouseEvent (java.xml module)
 
@@ -163,12 +162,17 @@ class LineSelectionHandler {
 
         for (var element : line.getElements()) {
             for (var mark : report.marksOn(element)) {
-                if (!(mark instanceof LintMark.MissingLyric missingLyric)
-                    || LineInvariants.drawnLyricPlaceholder(missingLyric, layoutResult) == null) {
+                if (!(mark instanceof LintMark.MissingLyric missingLyric)) {
                     continue;
                 }
 
-                var boundsSs = markBoundsSs(missingLyric, layoutResult);
+                var placeholder = layoutResult.getLyricPlaceholder(element);
+
+                if (placeholder == null) {
+                    continue;
+                }
+
+                var boundsSs = layoutResult.lyricBoxRectSs(placeholder);
 
                 if (boundsSs.contains(pointSs)) {
                     return new MissingLyricHit(missingLyric, boundsSs);
@@ -237,7 +241,7 @@ class LineSelectionHandler {
             }
 
             case LintMark.MissingLyric missingLyric -> {
-                var placeholder = LineInvariants.drawnLyricPlaceholder(missingLyric, layoutResult);
+                var placeholder = layoutResult.getLyricPlaceholder(missingLyric.element());
 
                 if (placeholder == null) {
                     throw new IllegalStateException("layout draws no \"?\" for lint mark: " + mark);

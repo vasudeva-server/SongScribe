@@ -52,11 +52,11 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  */
 class MissingLyricCheckTest extends UnitTest {
 
-    /** A song, the active script, and the marks the check must report on the song. */
-    private record Scenario(Song song, Script activeScript, List<LintMark.MissingLyric> expected) {
+    /** A song, the active script, and the slots the check must report on the song. */
+    private record Scenario(Song song, Script activeScript, List<StaffElement> expected) {
 
         /** A scenario with the Latin script active. */
-        Scenario(Song song, List<LintMark.MissingLyric> expected) {
+        Scenario(Song song, List<StaffElement> expected) {
             this(song, Script.LATIN, expected);
         }
     }
@@ -76,14 +76,14 @@ class MissingLyricCheckTest extends UnitTest {
 
         var findings = new MissingLyricCheck().check(scenario.song(), scenario.activeScript());
 
-        assertThat(findings).extracting(LintFinding::mark).containsExactlyInAnyOrderElementsOf(scenario.expected());
+        assertThat(findings).extracting(LintFinding::element).containsExactlyInAnyOrderElementsOf(scenario.expected());
         assertThat(findings).extracting(LintFinding::reason)
             .allSatisfy(reason -> assertThat(reason).isEqualTo(LintReason.LYRIC_MISSING));
     }
 
     static Stream<LyricCase> lyricCases() {
         return Stream.of(
-            new LyricCase("a slot with no lyric and no open chain is flagged with its script",
+            new LyricCase("a slot with no lyric and no open chain is flagged",
                 MissingLyricCheckTest::bareSlotAfterSyllable),
             new LyricCase("the inner notes of a melisma, which hold its carriers, are not flagged",
                 MissingLyricCheckTest::melisma),
@@ -105,7 +105,7 @@ class MissingLyricCheckTest extends UnitTest {
             new LyricCase("rests and barlines are not flagged", MissingLyricCheckTest::restAndBarline),
             new LyricCase("with the Latin script active, a slot only the Bengali script leaves bare is not flagged",
                 MissingLyricCheckTest::secondScriptMissingOnOneNote),
-            new LyricCase("with the Bengali script active, a slot the Bengali lyrics leave bare is flagged for Bengali",
+            new LyricCase("with the Bengali script active, a slot the Bengali lyrics leave bare is flagged",
                 MissingLyricCheckTest::bengaliActiveBengaliBare),
             new LyricCase("with the Bengali script active, a slot only the Latin lyrics leave bare is not flagged",
                 MissingLyricCheckTest::bengaliActiveLatinBare),
@@ -122,7 +122,7 @@ class MissingLyricCheckTest extends UnitTest {
         var onlyLatin = syllable("la", SyllableEnd.WORD_END);
         var song = songOfLine(complete, onlyLatin);
 
-        return new Scenario(song, Script.BENGALI, List.of(new LintMark.MissingLyric(onlyLatin, Script.BENGALI)));
+        return new Scenario(song, Script.BENGALI, List.of(onlyLatin));
     }
 
     private static Scenario bengaliActiveLatinBare() {
@@ -139,18 +139,14 @@ class MissingLyricCheckTest extends UnitTest {
         var first = crotchet();
         var second = crotchet();
 
-        return new Scenario(songOfLine(first, second),
-                            List.of(new LintMark.MissingLyric(first, Script.LATIN),
-                                    new LintMark.MissingLyric(second, Script.LATIN)));
+        return new Scenario(songOfLine(first, second), List.of(first, second));
     }
 
     private static Scenario lyricsOnlyInOtherScript() {
         var first = syllable(Script.BENGALI, "da", SyllableEnd.WORD_END);
         var second = syllable(Script.BENGALI, "de", SyllableEnd.WORD_END);
 
-        return new Scenario(songOfLine(first, second),
-                            List.of(new LintMark.MissingLyric(first, Script.LATIN),
-                                    new LintMark.MissingLyric(second, Script.LATIN)));
+        return new Scenario(songOfLine(first, second), List.of(first, second));
     }
 
     private static Scenario emptyNoteInsideWord() {
@@ -161,7 +157,7 @@ class MissingLyricCheckTest extends UnitTest {
             empty,
             syllable("a", SyllableEnd.WORD_END));
 
-        return new Scenario(song, List.of(new LintMark.MissingLyric(empty, Script.LATIN)));
+        return new Scenario(song, List.of(empty));
     }
 
     private static Scenario emptyNoteInsideMelisma() {
@@ -171,21 +167,21 @@ class MissingLyricCheckTest extends UnitTest {
             empty,
             carrier(Lyric.Carrier.Kind.MELISMA_END));
 
-        return new Scenario(song, List.of(new LintMark.MissingLyric(empty, Script.LATIN)));
+        return new Scenario(song, List.of(empty));
     }
 
     private static Scenario unpairedGraceNote() {
         var grace = graceQuaver();
         var song = songOfLine(grace, syllable("la", SyllableEnd.WORD_END));
 
-        return new Scenario(song, List.of(new LintMark.MissingLyric(grace, Script.LATIN)));
+        return new Scenario(song, List.of(grace));
     }
 
     private static Scenario bareSlotAfterSyllable() {
         var bare = crotchet();
         var song = songOfLine(syllable("la", SyllableEnd.WORD_END), bare);
 
-        return new Scenario(song, List.of(new LintMark.MissingLyric(bare, Script.LATIN)));
+        return new Scenario(song, List.of(bare));
     }
 
     private static Scenario melisma() {
@@ -221,7 +217,7 @@ class MissingLyricCheckTest extends UnitTest {
             carrier(Lyric.Carrier.Kind.HYPHEN), syllable("le", SyllableEnd.WORD_END), bare);
 
         return new Scenario(SongFactory.songOfLines(firstLine, secondLine),
-                            List.of(new LintMark.MissingLyric(bare, Script.LATIN)));
+                            List.of(bare));
     }
 
     private static Scenario pairedGraceNoteHost() {
@@ -232,7 +228,7 @@ class MissingLyricCheckTest extends UnitTest {
         var grace = pairedGrace(null);
         var song = songOfLine(grace, crotchet());
 
-        return new Scenario(song, List.of(new LintMark.MissingLyric(grace, Script.LATIN)));
+        return new Scenario(song, List.of(grace));
     }
 
     private static Scenario tiedNote() {

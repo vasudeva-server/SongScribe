@@ -33,7 +33,7 @@ import songscribe.dom.Song;
  * closed once, by repeats, and no section opens inside another. What opens, closes and nests a
  * section is {@link RepeatSections}' rule.
  *
- * <p>Each finding carries the mark {@link LintMark.Flagged} on the offending bar:
+ * <p>Each finding is on the offending bar:
  *
  * <ul>
  *   <li>{@link LintReason#REPEAT_NOT_OPENED} on each closer with no open section.</li>
@@ -49,7 +49,7 @@ final class BalancedRepeatsCheck implements LintCheck {
      * @param song the song to examine; read only
      * @return the findings
      * @invariant a balanced song, and a song with no repeat, gives no finding
-     * @invariant every finding's mark is a {@link LintMark.Flagged} on a bar for which
+     * @invariant every finding is on a bar for which
      *     {@code ElementType.closesRepeat()} or {@code ElementType.opensRepeatSection()} holds
      */
     @Override
@@ -65,7 +65,7 @@ final class BalancedRepeatsCheck implements LintCheck {
 
     private static void addFindings(List<LintFinding> findings, Song song, List<ElementLocation> locations, LintReason reason) {
         for (var location : locations) {
-            findings.add(new LintFinding(reason, new LintMark.Flagged(song.elementAt(location))));
+            findings.add(new LintFinding(reason, song.elementAt(location)));
         }
     }
 }

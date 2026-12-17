@@ -68,7 +68,7 @@ class LintReportTest extends UnitTest {
         return LintReport.of(song, Script.LATIN)
                          .findings()
                          .stream()
-                         .map(finding -> new Placed(finding.rule(), LintSongs.positionOf(song, finding.mark().element())))
+                         .map(finding -> new Placed(finding.rule(), LintSongs.positionOf(song, finding.element())))
                          .toList();
     }
 }

@@ -18,8 +18,8 @@ Tests, under `src/test/java/songscribe/lint/`: `BalancedRepeatsCheckTest.java`,
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the whole target, and nothing without a clear owner. The types that show findings belong to rows 14, 18 and 25. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
+| 4 Contracts | ⏳ | n/a | — | An incremental compile can fail with a NullAway error at `ScoreViewController.java:1056`, where the parameter is `@Nullable`. `./scripts/compile.sh clean --test` passes. This holds for each later step. |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -63,24 +63,10 @@ register at step 9, before this file is deleted.
 
 Each is a report of the map's read, and the step that takes it confirms it in the tree.
 
-- **→ Step 3.** Each `LintReason` gives one kind of `LintMark`, and `LintFinding` accepts any pair.
-- **→ Step 3.** The order promise of `LintReport.findings()` (findings on one element in the
-  declaration order of their rules) holds only while each check returns reasons of its own rule, and
-  nothing enforces that. The owner is `LintReport.of`.
-- **→ Step 3.** `LintRule.blocksPlaybackWithRepeats()` is a method that one constant overrides. Decide
-  whether that is the right form.
-- **→ Step 3.** `LintCheck` takes `activeScript`, which `BalancedRepeatsCheck` and
-  `UnbalancedFineCheck` ignore.
-- **→ Step 3.** Every `LintMark.MissingLyric` of one report carries the script that the report was
-  linted for, and only an `@invariant` of `MissingLyricCheck` says so (`MissingLyricCheck.java:72`,
-  `LintMark.java:48`). `ui/renderer/LineInvariants.java:257` holds a guard on it. Find out whether a
-  caller can reach that guard.
-- **→ Step 3.** `Linter` takes `activeScript` in its constructor and again in `getReport`.
 - **→ Step 4.** The Javadoc of `UnbalancedFineCheck` describes its mechanism, and the Javadoc of
   `BalancedRepeatsCheck.check` and `UnbalancedFineCheck.check` restates the method.
 - **→ Step 4.** The Javadoc of `LintMark` says that every consumer switches over the kinds with no
-  default. `LintReport.java:68` and `ui/component/score/LineSelectionHandler.java:166` use
-  `instanceof`.
+  default. `LineSelectionHandler.hitTestMissingLyricViewPoint` uses `instanceof`.
 - **→ Pass 24.** `TrillAction.lintInputsDidChange` (`ui/action/TrillAction.java:89`) and the override
   in `TupletAction.java:108` refresh action state from the lint message.
 

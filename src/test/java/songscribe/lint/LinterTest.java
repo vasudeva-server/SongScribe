@@ -48,7 +48,7 @@ class LinterTest extends UnitTest {
 
     @Test
     void testTheReportIsTheSameWhileNothingChanges() {
-        var linter = new Linter(song(), Script.LATIN);
+        var linter = new Linter(song());
 
         assertThat(linter.getReport(Script.LATIN)).isSameAs(linter.getReport(Script.LATIN));
     }
@@ -56,7 +56,7 @@ class LinterTest extends UnitTest {
     @Test
     void testAnEditAndItsUndoEachGiveANewReportOfTheSongAsItThenIs() {
         var song = song();
-        var linter = new Linter(song, Script.LATIN);
+        var linter = new Linter(song);
 
         try (var undo = new SongUndo()) {
             var before = linter.getReport(Script.LATIN);
@@ -76,7 +76,7 @@ class LinterTest extends UnitTest {
 
     @Test
     void testAChangeOfScriptGivesANewReport() {
-        var linter = new Linter(song(), Script.LATIN);
+        var linter = new Linter(song());
         var latin = linter.getReport(Script.LATIN);
 
         assertThat(linter.getReport(Script.BENGALI)).isNotSameAs(latin);

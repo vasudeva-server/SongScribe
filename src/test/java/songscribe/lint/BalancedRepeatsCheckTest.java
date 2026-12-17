@@ -57,7 +57,7 @@ class BalancedRepeatsCheckTest extends UnitTest {
 
         assertThat(LintSongs.found(song, findings))
             .containsExactlyInAnyOrderElementsOf(
-                LintSongs.expected(LintMark.Flagged.class, testCase.reasons(), testCase.notation()));
+                LintSongs.expected(testCase.reasons(), testCase.notation()));
     }
 
     static Stream<RepeatCase> repeatCases() {

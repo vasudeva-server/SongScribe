@@ -45,8 +45,7 @@ import songscribe.dom.Song;
  * song with elements and no lyric in the active script gives a finding for every slot.
  *
  * <p>Each slot sung on no syllable gives one finding, with the reason
- * {@link LintReason#LYRIC_MISSING} and the mark {@link LintMark.MissingLyric} naming the slot and
- * the script.
+ * {@link LintReason#LYRIC_MISSING}.
  */
 final class MissingLyricCheck implements LintCheck {
 
@@ -54,8 +53,6 @@ final class MissingLyricCheck implements LintCheck {
      * @param song         the song to examine; read only
      * @param activeScript the script the score shows
      * @return the findings; empty only when every slot of the song is sung in the active script
-     * @invariant every finding's mark is a {@link LintMark.MissingLyric} whose script is
-     *     {@code activeScript}
      * @invariant a slot gets at most one finding
      */
     @Override
@@ -67,8 +64,7 @@ final class MissingLyricCheck implements LintCheck {
                 var element = line.getElement(index);
 
                 if (element.getLyricForScript(activeScript) == null && isUnsungSlot(line, index)) {
-                    findings.add(new LintFinding(
-                        LintReason.LYRIC_MISSING, new LintMark.MissingLyric(element, activeScript)));
+                    findings.add(new LintFinding(LintReason.LYRIC_MISSING, element));
                 }
             }
         }

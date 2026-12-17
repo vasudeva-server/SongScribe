@@ -63,8 +63,8 @@ class UnbalancedFineCheckTest extends UnitTest {
         var findings = new UnbalancedFineCheck().check(song, Script.LATIN);
 
         assertThat(LintSongs.found(song, findings))
-            .containsExactlyInAnyOrderElementsOf(LintSongs.expected(
-                LintMark.FlaggedAnnotation.class, testCase.reasons(), testCase.notationArray()));
+            .containsExactlyInAnyOrderElementsOf(
+                LintSongs.expected(testCase.reasons(), testCase.notationArray()));
     }
 
     static Stream<FineCase> fineCases() {
@@ -72,17 +72,16 @@ class UnbalancedFineCheckTest extends UnitTest {
             new FineCase("a Fine on a note is flagged",
                 "N@Fine! | N@D.C._al_Fine |",
                 List.of(LintReason.FINE_NOT_ON_BAR)),
-            new FineCase("a Fine on the last barline of the song is flagged, but not as unreferenced",
-                "N | N |@Fine!",
+            new FineCase("a Fine on the final barline is flagged, but not as unreferenced",
+                "N | N F@Fine!",
                 List.of(LintReason.FINE_ON_LAST_BAR)),
-            new FineCase("a Fine on the last bar before a blank line is flagged, but not as unreferenced",
-                List.of("N | N |@Fine!", ""),
+            new FineCase("a Fine on the closing repeat that ends the song is flagged, but not as unreferenced",
+                "|: N :|@Fine!",
                 List.of(LintReason.FINE_ON_LAST_BAR)),
-            new FineCase("a Fine on a last element that is not a bar is only not on a bar",
-                "N | N@Fine!",
-                List.of(LintReason.FINE_NOT_ON_BAR)),
-            new FineCase("a Fine on a note before the last element, with no later reference, "
-                + "is not on a bar and unreferenced",
+            new FineCase("a Fine on the last bar of a line that does not end the song is only unreferenced",
+                List.of("N | N |@Fine!", "N F"),
+                List.of(LintReason.FINE_NOT_REFERENCED)),
+            new FineCase("a Fine on a note, with no later reference, is not on a bar and unreferenced",
                 "N@Fine!! | N |",
                 List.of(LintReason.FINE_NOT_ON_BAR, LintReason.FINE_NOT_REFERENCED)),
             new FineCase("a bare word fine in an annotation is a reference",

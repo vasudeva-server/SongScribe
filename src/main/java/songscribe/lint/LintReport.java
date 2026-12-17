@@ -55,7 +55,7 @@ public final class LintReport {
 
         for (var finding : this.findings) {
             var mark = finding.mark();
-            var marks = marksByElement.computeIfAbsent(mark.element(), _ -> new ArrayList<>());
+            var marks = marksByElement.computeIfAbsent(finding.element(), _ -> new ArrayList<>());
 
             if (!marks.contains(mark)) {
                 marks.add(mark);
@@ -75,9 +75,9 @@ public final class LintReport {
             findings.addAll(rule.check(song, activeScript));
         }
 
-        // List.sort is stable, so findings on one element keep the declaration order of their rules.
-        findings.sort(Comparator.comparing(
-            finding -> finding.mark().element().location(), ElementLocation.SONG_ORDER));
+        findings.sort(
+            Comparator.comparing((LintFinding finding) -> finding.element().location(), ElementLocation.SONG_ORDER)
+                      .thenComparing(LintFinding::rule));
 
         return new LintReport(findings);
     }

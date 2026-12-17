@@ -234,27 +234,11 @@ public final class LineInvariants {
             switch (mark) {
                 case LintMark.Flagged _ -> flagged = true;
                 case LintMark.FlaggedAnnotation _ -> annotationFlagged = true;
-                case LintMark.MissingLyric missingLyric -> {
-                    var placeholder = drawnLyricPlaceholder(missingLyric, layoutResult);
-
-                    if (placeholder != null) {
-                        lyricPlaceholder = placeholder;
-                    }
-                }
+                case LintMark.MissingLyric _ -> lyricPlaceholder = layoutResult.getLyricPlaceholder(element);
             }
         }
 
         return new ElementLint(flagged, annotationFlagged, lyricPlaceholder);
-    }
-
-    /**
-     * A "?" is drawn only for a mark in the script the lyric row shows.
-     *
-     * @param layoutResult the layout of the line that holds the mark's element
-     * @return the placeholder, or {@code null} when no "?" is drawn for the mark
-     */
-    public static @Nullable LyricBoxLayout drawnLyricPlaceholder(LintMark.MissingLyric mark, LayoutResult layoutResult) {
-        return mark.script() == layoutResult.script() ? layoutResult.getLyricPlaceholder(mark.element()) : null;
     }
 
     /**

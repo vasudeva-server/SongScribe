@@ -20,10 +20,16 @@
 
 package songscribe.lint;
 
+import songscribe.dom.StaffElement;
+
 /**
  * One thing that is wrong with the song, and where.
  */
-public record LintFinding(LintReason reason, LintMark mark) {
+public record LintFinding(LintReason reason, StaffElement element) {
+
+    public LintMark mark() {
+        return reason.markOn(element);
+    }
 
     public LintRule rule() {
         return reason.rule();
