@@ -25,9 +25,11 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.lint.LintReport;
-import songscribe.lint.LintRule;
 
-/** A way the song leaves the editor, which {@link LintRule.Flag#BLOCKS_OUTPUT} restricts. */
+/**
+ * A way the song leaves the editor. While the song has a lint finding, a save needs the user's
+ * consent, and every other output is refused.
+ */
 public enum Output {
 
     SAVE {
@@ -74,7 +76,7 @@ public enum Output {
      * refused.
      */
     public boolean confirm(Component parent, LintReport lintReport) {
-        if (!lintReport.hasFlag(LintRule.Flag.BLOCKS_OUTPUT)) {
+        if (lintReport.isEmpty()) {
             return true;
         }
 

@@ -20,21 +20,23 @@
 
 package songscribe.lint;
 
-
 /**
- * A {@link Violation} tied to the rule it breaks. What it blocks comes from its rule's flags.
+ * One thing that is wrong with the song, and where.
  */
-public record LintFinding(LintRule rule, Violation violation) {
+public record LintFinding(LintReason reason, LintMark mark) {
+
+    public LintRule rule() {
+        return reason.rule();
+    }
 
     public LintHeading heading() {
-        return violation.heading();
+        return reason.heading();
     }
 
+    /**
+     * @return display text
+     */
     public String description() {
-        return violation.description();
-    }
-
-    public LintMark mark() {
-        return violation.mark();
+        return reason.description();
     }
 }

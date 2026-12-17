@@ -26,7 +26,6 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
@@ -51,21 +50,20 @@ import songscribe.dom.StaffElement;
  * as a whole word, in any case, is taken to refer to a Fine, whatever else it says. So
  * {@code a fine tone} with no Fine before it is a finding.
  *
- * <p>Each violation carries the mark {@link LintMark.FlaggedAnnotation} on the annotated
- * element, and one element may carry several. The first three are listed under
- * {@link LintHeading#FINE_UNBALANCED}, the last under {@link LintHeading#FINE_MISSING}:
+ * <p>Each finding carries the mark {@link LintMark.FlaggedAnnotation} on the annotated
+ * element, and one element may carry several:
  *
  * <ul>
- *   <li>{@link Strings#LINT_REASON_FINE_NOT_ON_BAR} on a Fine on an element that is not a
+ *   <li>{@link LintReason#FINE_NOT_ON_BAR} on a Fine on an element that is not a
  *       barline or a repeat.</li>
- *   <li>{@link Strings#LINT_REASON_FINE_ON_LAST_BAR} on a Fine on a barline or a repeat that is
+ *   <li>{@link LintReason#FINE_ON_LAST_BAR} on a Fine on a barline or a repeat that is
  *       the last element of the song: the last element of the last line that has elements. The
  *       song ends there anyway. A Fine on a last element that is not a barline or a repeat gets
  *       only the reason above.</li>
- *   <li>{@link Strings#LINT_REASON_FINE_NOT_REFERENCED} on a Fine with no reference after it in
+ *   <li>{@link LintReason#FINE_NOT_REFERENCED} on a Fine with no reference after it in
  *       song order. One reference answers every Fine before it. A Fine on the last element of
  *       the song is never flagged with this reason, because nothing can follow it.</li>
- *   <li>{@link Strings#LINT_REASON_FINE_REFERENCE_WITHOUT_FINE} on a reference with no Fine
+ *   <li>{@link LintReason#FINE_REFERENCE_WITHOUT_FINE} on a reference with no Fine
  *       before it in song order.</li>
  * </ul>
  */
@@ -80,35 +78,20 @@ final class UnbalancedFineCheck implements LintCheck {
      * {@code song}.
      *
      * @param song the song to examine; read only
-     * @return the violations
-     * @invariant a song with no Fine and no reference gives no violation
+     * @return the findings
+     * @invariant a song with no Fine and no reference gives no finding
      * @invariant a Fine on a bar before the last element, followed later by a reference, gives
-     *     no violation, and neither does that reference
+     *     no finding, and neither does that reference
      */
     @Override
-    public List<Violation> check(Song song, Script activeScript) {
+    public List<LintFinding> check(Song song, Script activeScript) {
         return new Pass(lastElementOf(song)).run(song);
-    }
-
-    private enum Problem {
-        NOT_ON_BAR(LintHeading.FINE_UNBALANCED, Strings.LINT_REASON_FINE_NOT_ON_BAR),
-        ON_LAST_BAR(LintHeading.FINE_UNBALANCED, Strings.LINT_REASON_FINE_ON_LAST_BAR),
-        NOT_REFERENCED(LintHeading.FINE_UNBALANCED, Strings.LINT_REASON_FINE_NOT_REFERENCED),
-        REFERENCE_WITHOUT_FINE(LintHeading.FINE_MISSING, Strings.LINT_REASON_FINE_REFERENCE_WITHOUT_FINE);
-
-        private final LintHeading heading;
-        private final String reasonKey;
-
-        Problem(LintHeading heading, String reasonKey) {
-            this.heading = heading;
-            this.reasonKey = reasonKey;
-        }
     }
 
     private static final class Pass {
 
         private final @Nullable StaffElement lastElement;
-        private final List<Violation> found = new ArrayList<>();
+        private final List<LintFinding> findings = new ArrayList<>();
         private final List<StaffElement> unreferencedFines = new ArrayList<>();
         private boolean fineSeen = false;
 
@@ -116,16 +99,16 @@ final class UnbalancedFineCheck implements LintCheck {
             this.lastElement = lastElement;
         }
 
-        List<Violation> run(Song song) {
+        List<LintFinding> run(Song song) {
             for (var line : song.getLines()) {
                 line.getElements().forEach(this::visit);
             }
 
             for (var fine : unreferencedFines) {
-                flag(fine, Problem.NOT_REFERENCED);
+                flag(fine, LintReason.FINE_NOT_REFERENCED);
             }
 
-            return found;
+            return findings;
         }
 
         private void visit(StaffElement element) {
@@ -151,9 +134,9 @@ final class UnbalancedFineCheck implements LintCheck {
             var isLast = element == lastElement;
 
             if (!element.getType().isBar()) {
-                flag(element, Problem.NOT_ON_BAR);
+                flag(element, LintReason.FINE_NOT_ON_BAR);
             } else if (isLast) {
-                flag(element, Problem.ON_LAST_BAR);
+                flag(element, LintReason.FINE_ON_LAST_BAR);
             }
 
             if (!isLast) {
@@ -163,16 +146,14 @@ final class UnbalancedFineCheck implements LintCheck {
 
         private void visitReference(StaffElement element) {
             if (!fineSeen) {
-                flag(element, Problem.REFERENCE_WITHOUT_FINE);
+                flag(element, LintReason.FINE_REFERENCE_WITHOUT_FINE);
             }
 
             unreferencedFines.clear();
         }
 
-        private void flag(StaffElement element, Problem problem) {
-            found.add(new Violation(problem.heading,
-                                    Strings.get(problem.reasonKey),
-                                    new LintMark.FlaggedAnnotation(element)));
+        private void flag(StaffElement element, LintReason reason) {
+            findings.add(new LintFinding(reason, new LintMark.FlaggedAnnotation(element)));
         }
     }
 

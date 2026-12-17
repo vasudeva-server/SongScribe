@@ -20,60 +20,45 @@
 
 package songscribe.lint;
 
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Set;
 
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-
 /**
  * A rule the song as it is now must keep. Every breach is an error: there is no severity, and
- * what a breach blocks comes from the rule's {@link Flag flags}.
+ * every breach restricts the output of the song.
  *
  * <p>A lint rule only reads the song. Declaration order is the order of the findings on one
  * element in a {@link LintReport}.
  */
 public enum LintRule {
 
-    /** Every repeat section is opened and closed exactly once, and none is nested. Blocks playback, which cannot follow broken repeats. */
-    BALANCED_REPEATS(new BalancedRepeatsCheck(), EnumSet.of(Flag.BLOCKS_OUTPUT, Flag.BLOCKS_PLAYBACK)),
+    /** Every repeat section is opened and closed exactly once, and none is nested. */
+    BALANCED_REPEATS(new BalancedRepeatsCheck()) {
+        // Playback cannot follow broken repeats.
+        @Override
+        boolean blocksPlaybackWithRepeats() {
+            return true;
+        }
+    },
 
     /** Every slot carries a lyric in the active script, or an open lyric chain covers it. */
-    MISSING_LYRIC(new MissingLyricCheck(), EnumSet.of(Flag.BLOCKS_OUTPUT)),
+    MISSING_LYRIC(new MissingLyricCheck()),
 
     /** Every Fine stands on a bar, before the end, with a later reference to it, and the reverse. */
-    UNBALANCED_FINE(new UnbalancedFineCheck(), EnumSet.of(Flag.BLOCKS_OUTPUT));
-
-    /** What a finding prevents until it is fixed. */
-    public enum Flag {
-
-        /**
-         * Until the finding is fixed, the song cannot be printed or exported, and a save needs the
-         * user's consent.
-         */
-        BLOCKS_OUTPUT,
-
-        /**
-         * Until the finding is fixed, the song cannot start to play with repeats. A playback that
-         * already runs is not stopped.
-         */
-        BLOCKS_PLAYBACK
-    }
+    UNBALANCED_FINE(new UnbalancedFineCheck());
 
     private final LintCheck check;
-    private final Set<Flag> flags;
 
-    LintRule(LintCheck check, EnumSet<Flag> flags) {
+    LintRule(LintCheck check) {
         this.check = check;
-        this.flags = flags;
     }
 
-    public boolean hasFlag(Flag flag) {
-        return flags.contains(flag);
+    boolean blocksPlaybackWithRepeats() {
+        return false;
     }
 
-    List<Violation> check(Song song, Script activeScript) {
+    List<LintFinding> check(Song song, Script activeScript) {
         return check.check(song, activeScript);
     }
 }

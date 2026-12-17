@@ -23,7 +23,6 @@ package songscribe.lint;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.RepeatSections;
 import songscribe.dom.Script;
@@ -34,13 +33,12 @@ import songscribe.dom.Song;
  * closed once, by repeats, and no section opens inside another. What opens, closes and nests a
  * section is {@link RepeatSections}' rule.
  *
- * <p>Each violation carries the heading {@link LintHeading#REPEATS_UNBALANCED} and the mark
- * {@link LintMark.Flagged} on the offending bar:
+ * <p>Each finding carries the mark {@link LintMark.Flagged} on the offending bar:
  *
  * <ul>
- *   <li>{@link Strings#LINT_REASON_REPEAT_NOT_OPENED} on each closer with no open section.</li>
- *   <li>{@link Strings#LINT_REASON_REPEAT_NESTED} on each opener inside an open section.</li>
- *   <li>{@link Strings#LINT_REASON_REPEAT_NOT_CLOSED} on each opener never closed.</li>
+ *   <li>{@link LintReason#REPEAT_NOT_OPENED} on each closer with no open section.</li>
+ *   <li>{@link LintReason#REPEAT_NESTED} on each opener inside an open section.</li>
+ *   <li>{@link LintReason#REPEAT_NOT_CLOSED} on each opener never closed.</li>
  * </ul>
  */
 final class BalancedRepeatsCheck implements LintCheck {
@@ -49,27 +47,25 @@ final class BalancedRepeatsCheck implements LintCheck {
      * Finds every unbalanced repeat in {@code song}.
      *
      * @param song the song to examine; read only
-     * @return the violations
-     * @invariant a balanced song, and a song with no repeat, gives no violation
-     * @invariant every violation's mark is a {@link LintMark.Flagged} on a bar for which
+     * @return the findings
+     * @invariant a balanced song, and a song with no repeat, gives no finding
+     * @invariant every finding's mark is a {@link LintMark.Flagged} on a bar for which
      *     {@code ElementType.closesRepeat()} or {@code ElementType.opensRepeatSection()} holds
      */
     @Override
-    public List<Violation> check(Song song, Script activeScript) {
+    public List<LintFinding> check(Song song, Script activeScript) {
         var sections = RepeatSections.of(song);
-        var violations = new ArrayList<Violation>();
-        addViolations(violations, song, sections.unopenedClosers(), Strings.LINT_REASON_REPEAT_NOT_OPENED);
-        addViolations(violations, song, sections.nestedOpeners(), Strings.LINT_REASON_REPEAT_NESTED);
-        addViolations(violations, song, sections.unclosedOpeners(), Strings.LINT_REASON_REPEAT_NOT_CLOSED);
+        var findings = new ArrayList<LintFinding>();
+        addFindings(findings, song, sections.unopenedClosers(), LintReason.REPEAT_NOT_OPENED);
+        addFindings(findings, song, sections.nestedOpeners(), LintReason.REPEAT_NESTED);
+        addFindings(findings, song, sections.unclosedOpeners(), LintReason.REPEAT_NOT_CLOSED);
 
-        return violations;
+        return findings;
     }
 
-    private static void addViolations(List<Violation> violations, Song song, List<ElementLocation> locations, String reasonKey) {
+    private static void addFindings(List<LintFinding> findings, Song song, List<ElementLocation> locations, LintReason reason) {
         for (var location : locations) {
-            violations.add(new Violation(LintHeading.REPEATS_UNBALANCED,
-                                         Strings.get(reasonKey),
-                                         new LintMark.Flagged(song.elementAt(location))));
+            findings.add(new LintFinding(reason, new LintMark.Flagged(song.elementAt(location))));
         }
     }
 }

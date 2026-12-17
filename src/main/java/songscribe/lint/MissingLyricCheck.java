@@ -23,7 +23,6 @@ package songscribe.lint;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.Strings;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
@@ -43,38 +42,38 @@ import songscribe.dom.Song;
  * </ul>
  *
  * <p>Only the active script is checked, because the score shows and edits that script only. A
- * song with elements and no lyric in the active script gives a violation for every slot.
+ * song with elements and no lyric in the active script gives a finding for every slot.
  *
- * <p>Each slot sung on no syllable gives one violation, with the heading
- * {@link LintHeading#LYRIC_MISSING}, the text {@link Strings#LINT_REASON_LYRIC_MISSING} and the
- * mark {@link LintMark.MissingLyric} naming the slot and the script.
+ * <p>Each slot sung on no syllable gives one finding, with the reason
+ * {@link LintReason#LYRIC_MISSING} and the mark {@link LintMark.MissingLyric} naming the slot and
+ * the script.
  */
 final class MissingLyricCheck implements LintCheck {
 
     /**
      * @param song         the song to examine; read only
      * @param activeScript the script the score shows
-     * @return the violations; empty only when every slot of the song is sung in the active script
-     * @invariant every violation's mark is a {@link LintMark.MissingLyric} whose script is
+     * @return the findings; empty only when every slot of the song is sung in the active script
+     * @invariant every finding's mark is a {@link LintMark.MissingLyric} whose script is
      *     {@code activeScript}
-     * @invariant a slot gets at most one violation
+     * @invariant a slot gets at most one finding
      */
     @Override
-    public List<Violation> check(Song song, Script activeScript) {
-        var description = Strings.get(Strings.LINT_REASON_LYRIC_MISSING);
-        var found = new ArrayList<Violation>();
+    public List<LintFinding> check(Song song, Script activeScript) {
+        var findings = new ArrayList<LintFinding>();
 
         for (var line : song.getLines()) {
             for (var index = 0; index < line.elementCount(); index++) {
                 var element = line.getElement(index);
 
                 if (element.getLyricForScript(activeScript) == null && isUnsungSlot(line, index)) {
-                    found.add(new Violation(LintHeading.LYRIC_MISSING, description, new LintMark.MissingLyric(element, activeScript)));
+                    findings.add(new LintFinding(
+                        LintReason.LYRIC_MISSING, new LintMark.MissingLyric(element, activeScript)));
                 }
             }
         }
 
-        return found;
+        return findings;
     }
 
     private static boolean isUnsungSlot(Line line, int index) {

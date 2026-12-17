@@ -27,7 +27,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
@@ -75,13 +74,11 @@ class MissingLyricCheckTest extends UnitTest {
     void testReportsExactlyTheSlotsNoSyllableIsSungOn(LyricCase testCase) {
         var scenario = testCase.scenario().get();
 
-        var violations = new MissingLyricCheck().check(scenario.song(), scenario.activeScript());
+        var findings = new MissingLyricCheck().check(scenario.song(), scenario.activeScript());
 
-        assertThat(violations).extracting(Violation::mark).containsExactlyInAnyOrderElementsOf(scenario.expected());
-        assertThat(violations).allSatisfy(violation -> {
-            assertThat(violation.heading()).isEqualTo(LintHeading.LYRIC_MISSING);
-            assertThat(violation.description()).isEqualTo(Strings.get(Strings.LINT_REASON_LYRIC_MISSING));
-        });
+        assertThat(findings).extracting(LintFinding::mark).containsExactlyInAnyOrderElementsOf(scenario.expected());
+        assertThat(findings).extracting(LintFinding::reason)
+            .allSatisfy(reason -> assertThat(reason).isEqualTo(LintReason.LYRIC_MISSING));
     }
 
     static Stream<LyricCase> lyricCases() {

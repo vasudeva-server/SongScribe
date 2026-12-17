@@ -43,7 +43,6 @@ import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.lifecycle.Disposable;
-import songscribe.lint.LintRule;
 import songscribe.message.Message;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.ElementField;
@@ -660,11 +659,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return !hasFlag(Flag.DISABLE_WHEN_PLAYBACK_BLOCKED)
             || PlaybackController.isPlaying()
             || !Prefs.getBoolean(PrefsKey.PLAY_WITH_REPEATS)
-            || !hasPlaybackBlockingFinding();
-    }
-
-    private boolean hasPlaybackBlockingFinding() {
-        return getScoreView().getLintReport().hasFlag(LintRule.Flag.BLOCKS_PLAYBACK);
+            || !getScoreView().getLintReport().blocksPlaybackWithRepeats();
     }
 
     protected boolean enableFromMidiState() {

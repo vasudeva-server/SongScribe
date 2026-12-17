@@ -154,7 +154,7 @@ class LineSelectionHandler {
         var line = lc.getLine();
         var report = lc.getScoreView().getLintReport();
 
-        if (!report.hasMissingLyricMark()) {
+        if (report.isEmpty()) {
             return null;
         }
 

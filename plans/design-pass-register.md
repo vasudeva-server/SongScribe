@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. |
+| 31 | Lint | `lint` | 🔄 | `guides/subsystems/lint.md`. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
@@ -405,8 +405,6 @@ the reason for it is still in hand.
   click of `PreviewElementInserter`.
 - **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
   the double-click on the attribution block, which opens Song Settings.
-- **→ Pass 31.** `MissingLyricCheckTest`, `LintSongs` and `e2e/PlayBlockedByLintTest` are
-  untriaged: their subject is the linter.
 - **→ Pass 32.** `report/ReportRowsTest` is untriaged.
 - **→ Pass 25.** These e2e tests were promoted from manual checks and are untriaged against the
   design regime: `MessagesPanelDriver` (the driver), `MessagesPanelMarksTest`,

@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
@@ -44,7 +43,7 @@ import songscribe.dom.StaffElement;
  *       underscore standing for a space and each {@value #TOKEN_LINE_BREAK} for a line break. An
  *       annotation with a line break is placed below the staff, because one above it has a
  *       single line;</li>
- *   <li>a token ends in one {@value #VIOLATION_MARK} for each violation a check is expected to
+ *   <li>a token ends in one {@value #FINDING_MARK} for each finding a check is expected to
  *       report on it; the mark takes no part in the song (see {@link #markedPositions}).</li>
  * </ul>
  *
@@ -52,7 +51,7 @@ import songscribe.dom.StaffElement;
  */
 final class LintSongs {
 
-    private static final char VIOLATION_MARK = '!';
+    private static final char FINDING_MARK = '!';
 
     private static final String ANNOTATION_SEPARATOR = "@";
 
@@ -110,8 +109,8 @@ final class LintSongs {
     }
 
     /**
-     * The song positions that {@code notations} mark as violating: a token followed by one
-     * {@value #VIOLATION_MARK} per violation it is expected to carry.
+     * The song positions that {@code notations} mark as wrong: a token followed by one
+     * {@value #FINDING_MARK} per finding it is expected to carry.
      *
      * @param notations the notations of {@link #song}, one per line
      * @return one position per mark, in song order
@@ -136,45 +135,39 @@ final class LintSongs {
     }
 
     /**
-     * A violation as a test reads it: where it sits in song order, the heading and the text it
-     * says, and the kind of mark it carries.
+     * A finding as a test reads it: where it sits in song order, its reason, and the kind of mark it
+     * carries.
      */
-    record Found(int position, LintHeading heading, String description, Class<? extends LintMark> markType) {
-    }
-
-    /** What one expected violation says: its heading and the {@code Strings} key of its text. */
-    record Reason(LintHeading heading, String descriptionKey) {
+    record Found(int position, LintReason reason, Class<? extends LintMark> markType) {
     }
 
     /**
-     * The violations as a test reads them.
+     * The findings as a test reads them.
      *
-     * @param song       the song the violations were found in
-     * @param violations the violations of a check
-     * @return one {@link Found} per violation, in the order given
+     * @param song     the song the findings are about
+     * @param findings the findings of a check
+     * @return one {@link Found} per finding, in the order given
      */
-    static List<Found> found(Song song, List<Violation> violations) {
-        return violations.stream()
-                         .map(violation -> new Found(
-                             positionOf(song, violation.mark().element()),
-                             violation.heading(),
-                             violation.description(),
-                             violation.mark().getClass()))
-                         .toList();
+    static List<Found> found(Song song, List<LintFinding> findings) {
+        return findings.stream()
+                       .map(finding -> new Found(
+                           positionOf(song, finding.mark().element()),
+                           finding.reason(),
+                           finding.mark().getClass()))
+                       .toList();
     }
 
     /**
-     * The violations that {@code notations} mark as expected, each with its heading and the text
-     * of its reason.
+     * The findings that {@code notations} mark as expected, each with its reason.
      *
-     * @param markType the kind of mark every expected violation carries
-     * @param reasons  the heading and reason of each violation, one per mark of {@code notations}
-     *                 and in the same order
+     * @param markType the kind of mark every expected finding carries
+     * @param reasons  the reason of each finding, one per mark of {@code notations} and in the same
+     *                 order
      * @param notations the notations of {@link #song}, one per line
      * @return one {@link Found} per mark
      * @throws IllegalArgumentException when the marks and the reasons differ in number
      */
-    static List<Found> expected(Class<? extends LintMark> markType, List<Reason> reasons, String... notations) {
+    static List<Found> expected(Class<? extends LintMark> markType, List<LintReason> reasons, String... notations) {
         var positions = markedPositions(notations);
 
         if (positions.size() != reasons.size()) {
@@ -186,11 +179,7 @@ final class LintSongs {
         var expected = new ArrayList<Found>();
 
         for (var i = 0; i < positions.size(); i++) {
-            var reason = reasons.get(i);
-            expected.add(new Found(positions.get(i),
-                                   reason.heading(),
-                                   Strings.get(reason.descriptionKey()),
-                                   markType));
+            expected.add(new Found(positions.get(i), reasons.get(i), markType));
         }
 
         return expected;
@@ -199,7 +188,7 @@ final class LintSongs {
     private static String stripMarks(String token) {
         var end = token.length();
 
-        while (end > 0 && token.charAt(end - 1) == VIOLATION_MARK) {
+        while (end > 0 && token.charAt(end - 1) == FINDING_MARK) {
             end--;
         }
 

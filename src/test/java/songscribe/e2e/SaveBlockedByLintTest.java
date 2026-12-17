@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.Strings;
-import songscribe.lint.LintRule;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.SaveAction;
 import songscribe.ui.action.SaveAsAction;
@@ -45,8 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The path from an edit to the save confirmation: a real click inserts a note with no lyric, the
  * linter reports it, and Save, Save As and the close of the window then ask before they write.
  * "No" writes nothing, leaves the window's current file as it was and keeps the Messages panel's
- * rows; "Yes" writes the file. The
- * checks are unit-tested; which rule blocks what is a declaration in {@link LintRule}.
+ * rows; "Yes" writes the file. The checks are unit-tested.
  */
 class SaveBlockedByLintTest extends E2ETest {
 
@@ -131,9 +129,9 @@ class SaveBlockedByLintTest extends E2ETest {
 
         score.buildNotes(Actions.QUARTER_NOTE_ACTION, ScoreDriver.MIDDLE_STAFF_LINE);
 
-        assertThat(GuiActionRunner.execute(() -> score.scoreView().getLintReport().hasFlag(LintRule.Flag.BLOCKS_OUTPUT)))
-            .as("the note the click inserted has no lyric")
-            .isTrue();
+        assertThat(GuiActionRunner.execute(() -> score.scoreView().getLintReport().isEmpty()))
+            .as("the note the click inserted has no lyric, so the report is not empty")
+            .isFalse();
 
         return file;
     }
