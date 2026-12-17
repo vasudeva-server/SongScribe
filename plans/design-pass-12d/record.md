@@ -44,8 +44,8 @@ Tests:
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
-| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 7b Visual gate | ✅ | n/a | — | The pass moved no measurement, geometry or drawing call, so it reached nothing a person can see. |
+| 8 Adversarial review | 🔄 | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
