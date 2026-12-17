@@ -22,6 +22,7 @@ package songscribe.ui.dialog;
 
 import java.awt.Font;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -126,17 +127,51 @@ class KeyChangeDialogControllerTest extends UnitTest {
         }
     }
 
-    @Test
-    void testALineKeyChangeRemovesTheKeyChangesItStrandsAndOneUndoTakesAllBack() {
-        var song = compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY);
+    /**
+     * @param notation the one line of a song that starts in {@link #DOCUMENT_KEY}
+     * @param site     builds the site the commit writes at
+     * @param key      the key the commit writes
+     * @param expected the line after the commit
+     */
+    private record StrandingCase(
+        String description, String notation, Function<Line, KeyChangeSite> site, Key key, LineContents expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<StrandingCase> strandingCases() {
+        var onlyNotes = List.<Object>of(ElementType.CROTCHET, ElementType.CROTCHET);
+
+        return Stream.of(
+            new StrandingCase("a line key change strands the key change behind it",
+                KEY_CHANGE_TO_OTHER_KEY, KeyChangeSite.LineKey::new, OTHER_KEY,
+                new LineContents(OTHER_KEY, onlyNotes)),
+            new StrandingCase("a key change set to the key before it",
+                KEY_CHANGE_TO_OTHER_KEY,
+                line -> new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, KEY_CHANGE_INDEX)), DOCUMENT_KEY,
+                new LineContents(DOCUMENT_KEY, onlyNotes)),
+            new StrandingCase("an inserted key change strands a later one",
+                TWO_NOTES_THEN_A_KEY_CHANGE_TO_OTHER_KEY,
+                line -> new KeyChangeSite.NewPosition(line, BETWEEN_TWO_NOTES), OTHER_KEY,
+                new LineContents(DOCUMENT_KEY, List.of(
+                    ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY,
+                    ElementType.CROTCHET, ElementType.CROTCHET))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("strandingCases")
+    void testACommitThatStrandsAKeyChangeRemovesItWithItsBarlineInOneUndoStep(StrandingCase testCase) {
+        var song = compactSong(DOCUMENT_KEY, testCase.notation());
         var line = song.getLine(FIRST_LINE);
         var before = LineContents.of(line);
 
         try (var undo = new SongUndo()) {
-            commit(new KeyChangeSite.LineKey(line), OTHER_KEY);
+            commit(testCase.site().apply(line), testCase.key());
 
-            assertThat(LineContents.of(line)).as("the line after the edit").isEqualTo(
-                new LineContents(OTHER_KEY, List.of(ElementType.CROTCHET, ElementType.CROTCHET)));
+            assertThat(LineContents.of(line)).as("the line after the commit").isEqualTo(testCase.expected());
             assertThat(undo.edits()).as("the edits").hasSize(1);
 
             undo.history().undo();
@@ -169,17 +204,6 @@ class KeyChangeDialogControllerTest extends UnitTest {
         );
     }
 
-    @Test
-    void testAKeyChangeSetToTheKeyBeforeItIsRemovedWithItsBarline() {
-        var song = compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY);
-        var line = song.getLine(FIRST_LINE);
-
-        commit(new KeyChangeSite.ExistingKeyChange(keyChangeAt(line, KEY_CHANGE_INDEX)), DOCUMENT_KEY);
-
-        assertThat(LineContents.of(line)).isEqualTo(
-            new LineContents(DOCUMENT_KEY, List.of(ElementType.CROTCHET, ElementType.CROTCHET)));
-    }
-
     @ParameterizedTest(name = "{0}")
     @MethodSource("insertionCases")
     void testAnInsertionStandsBehindABarlineAndOneUndoTakesItBack(InsertionCase testCase) {
@@ -208,22 +232,6 @@ class KeyChangeDialogControllerTest extends UnitTest {
             new InsertionCase("a position after a barline takes the key change alone",
                 TWO_NOTES_AND_A_BARLINE, BEHIND_THE_BARLINE)
         );
-    }
-
-    @Test
-    void testAnInsertionRemovesALaterKeyChangeItStrandsInTheSameUndoStep() {
-        var song = compactSong(DOCUMENT_KEY, TWO_NOTES_THEN_A_KEY_CHANGE_TO_OTHER_KEY);
-        var line = song.getLine(FIRST_LINE);
-
-        try (var undo = new SongUndo()) {
-            commit(new KeyChangeSite.NewPosition(line, BETWEEN_TWO_NOTES), OTHER_KEY);
-
-            assertThat(LineContents.of(line)).isEqualTo(new LineContents(
-                DOCUMENT_KEY,
-                List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY,
-                        ElementType.CROTCHET, ElementType.CROTCHET)));
-            assertThat(undo.edits()).as("the edits").hasSize(1);
-        }
     }
 
     @Test

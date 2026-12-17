@@ -35,7 +35,7 @@ import songscribe.dom.Key;
 import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.buildSongHoldingStrandedKeyChange;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.XmlFixtures.legacyDocument;
@@ -105,7 +105,7 @@ class SongFileLoaderTest extends UnitTest {
         legacyNote("FINAL_DOUBLE_BARLINE")));
 
     private static String musicXmlDocument() {
-        return XmlFixtures.musicXmlDocument(buildSong(line -> {
+        return XmlFixtures.musicXmlDocument(buildSongHoldingStrandedKeyChange(line -> {
             line.line().setKey(DOCUMENT_KEY);
             notesAroundKeyChange(line, DOCUMENT_KEY);
             line.append(crotchet());

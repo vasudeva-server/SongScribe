@@ -237,7 +237,7 @@ public abstract class UnitTest {
      * <p>This half is what holds while mutation tracking is suspended, where the
      * line-0 clause is deliberately deferred: a reader adds lines one at a time, so line 0 is
      * briefly the only line and the key the document ends up in is not yet known. The reader
-     * settles it with {@link KeyInheritance#rebuildAfterParsing()} at the end of the load, and
+     * settles it with {@link KeyInheritance#settleAfterParsing()} at the end of the load, and
      * only then does the full invariant hold. Use {@link #assertKeyPropagationInvariant} anywhere
      * a modification bracket was open — which is every edit the user can make.
      */

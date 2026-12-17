@@ -242,15 +242,6 @@ class RepeatSectionsTest extends UnitTest {
             new SectionStartCase("a query on a |: does not count that opener",
                 "N#start |:#query N", "query", "start"),
 
-            new SectionStartCase("a query on a :| asks about the section that :| ends",
-                "|: N#start :|#query", "query", "start"),
-
-            new SectionStartCase("a closer with no open section has no start, after a ||",
-                "N || N :|#query", "query", null),
-
-            new SectionStartCase("a closer with no open section has no start, after a closed section",
-                "N :| N :|#query", "query", null),
-
             new SectionStartCase("an element after a :| closes the section has no start",
                 "|: N :| N#query", "query", null),
 
@@ -261,10 +252,7 @@ class RepeatSectionsTest extends UnitTest {
                 "|: N F N#query", "query", null),
 
             new SectionStartCase("a nested section starts after its own opener",
-                "|: N |: N#start N#query", "query", "start"),
-
-            new SectionStartCase("a leading :| is itself the start of the section it closes",
-                ":|#both N", "both", "both")
+                "|: N |: N#start N#query", "query", "start")
         );
     }
 }

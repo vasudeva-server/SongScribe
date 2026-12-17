@@ -31,7 +31,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
  * {@link KeyInheritance#settleAfterParsing}, as {@link SongLoad#run} runs it: a line whose own key
- * equals the key it inherits gives that key up, and the load does not report it.
+ * equals the key it inherits gives that key up, and the load does not report it; a document whose
+ * first line names no key loads in {@link Key#DEFAULT}.
  */
 class KeyInheritanceLoadTest extends UnitTest {
 
@@ -51,6 +52,13 @@ class KeyInheritanceLoadTest extends UnitTest {
         assertThat(song.getLine(SECOND_LINE).getKey()).isNull();
         assertThat(song.getLine(THIRD_LINE).getKey()).isEqualTo(OTHER_KEY);
         assertThat(loaded.report().isEmpty()).isTrue();
+    }
+
+    @Test
+    void testADocumentWhoseFirstLineNamesNoKeyLoadsInTheDefaultKey() throws RefusedSongException {
+        var song = loadSong(line -> line.append(crotchet())).song();
+
+        assertThat(song.getLine(FIRST_LINE).getKey()).isEqualTo(Key.DEFAULT);
     }
 
     private static LineBuilder lineIn(Key key) {

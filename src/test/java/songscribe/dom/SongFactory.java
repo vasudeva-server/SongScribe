@@ -102,10 +102,10 @@ public final class SongFactory {
      * runs with its line as the song's last, and the terminal-slot auto-maintenance does not
      * reorder elements during construction.
      *
-     * <p>Only the inheritance chain is settled, not the whole of {@link KeyInheritance#settleAfterParsing()} —
-     * a caller may deliberately build a line whose key change a later edit is meant to strand, and
-     * the load-time repair would take it away before the test could use it. A builder that sets no
-     * key leaves its line in the key the line before it ends in.
+     * <p>The keys are settled by {@link KeyInheritance#settleAfterParsing()}, as a load settles them:
+     * a line whose own key equals the key it inherits gives it up, and a key change that restates
+     * the key in effect is refused, because no load or edit leaves a song in that state. A builder
+     * that sets no key leaves its line in the key the line before it ends in.
      *
      * <p>Every note is then stamped by {@link Song#stampAccidentalsAfterParsing()}, as the load
      * pass leaves a file's notes: a note on a line is never {@link AccidentalState.Chosen Chosen} or
@@ -114,12 +114,41 @@ public final class SongFactory {
      *
      * @param builders one per line, in song order
      * @return the song, every note holding a {@link ChainedAccidental}
+     * @throws IllegalArgumentException when a line holds a key change that restates the key in effect
      */
     public static Song buildSong(LineBuilder... builders) {
+        var song = songInLoad(builders);
+
+        try {
+            song.keyInheritance().settleAfterParsing();
+        } catch (StrandedKeyChangeException stranded) {
+            throw new IllegalArgumentException("the fixture holds a key change that restates the key in effect", stranded);
+        }
+
+        return openedForEditing(song);
+    }
+
+    /**
+     * The one line {@code builder} populates, as a song that no load or edit leaves: its keys are not
+     * settled, so a key change that restates the key in effect stays. A test writes it to a file to
+     * give a reader that file.
+     *
+     * @param builder the line, which must set its own key
+     * @return the song, every note holding a {@link ChainedAccidental}
+     */
+    public static Song buildSongHoldingStrandedKeyChange(LineBuilder builder) {
+        return openedForEditing(songInLoad(builder));
+    }
+
+    private static Song songInLoad(LineBuilder... builders) {
         var song = Song.newInLoad(TEST_LINE_WIDTH).song();
 
         addLines(song, builders);
-        song.keyInheritance().rebuildAfterParsing();
+
+        return song;
+    }
+
+    private static Song openedForEditing(Song song) {
         song.stampAccidentalsAfterParsing();
         song.openForEditing();
 

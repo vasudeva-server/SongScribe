@@ -41,7 +41,7 @@ Tests:
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -78,12 +78,6 @@ to be. Deleted from the register when claimed.
   `ChangeReason.General.LEADING_BAR_KEY` when the `LeadingBars` moved a key, and `LEADING_BAR`
   otherwise. Then only the factories and the two span types build an entry. Items 11 and 22 of
   `findings-3.md` build it.
-- **→ Step 5.** `KeyInheritanceLoadTest` was added by pass 12b and is untriaged: its subject is
-  `KeyInheritance.settleAfterParsing`.
-- **→ Step 5.** `TerminalMoveTest` and `StrandedKeyChangeRemovalTest` were added by pass 12c and
-  are untriaged. The subject of the first is the terminal, which moves to a line that is added at
-  the end of the song. The subject of the second is an edit or a paste that removes a key change
-  which then restates the key, through `KeyInheritance` and `KeyEdit`.
 - Items 5 and 8 of step 3 of row 12 are built, and nothing in them is this pass's work. The line
   in the register now names row 12e alone.
 
@@ -94,8 +88,9 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `KeyInheritance.rebuildAfterParsing` is package-private only for
-  `SongFactory.buildSong`. Its one production caller is `KeyInheritance.settleAfterParsing`.
+- **→ Pass 12e.** Unit tests pin the terminal only for `Song.insertEmptyLine` at the end of the
+  song (`TerminalMoveTest`). `TerminalMaintainer.maintainOnLastLineChange` for a removed last line
+  has no unit test. Row 12e divides the method, and the tests of its parts belong with that change.
 - **→ Pass 12e.** `KeyInheritance.settleFirstLine` asks `!song.repairsItself()` to tell an edit from
   a replay and a load. With item 4 of row 12e, the two edits `Song.insertEmptyLine` and
   `Song.removeLine` give the first line its key, and the check goes.

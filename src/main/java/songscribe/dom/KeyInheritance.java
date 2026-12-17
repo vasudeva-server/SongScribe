@@ -346,7 +346,7 @@ public final class KeyInheritance {
      * key its file carried on line 0 before calling this: the fallback is for a file that named
      * no key anywhere.
      */
-    void rebuildAfterParsing() {
+    private void rebuildAfterParsing() {
         inheritedKeys.clear();
 
         var lines = song.getLines();
