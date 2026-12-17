@@ -24,8 +24,8 @@ Tests, under `src/test/java/songscribe/lint/`: `BalancedRepeatsCheckTest.java`,
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Adversarial review | 🔄 | n/a | — | The user must run the review. Complete only when the user says it passed. The pass closed 7b with no check by eye: it changed no measurement and no geometry, and e2e tests cover the "?" that it re-pointed. |
-| 9 Close out | ⏳ | ⏳ | — | |
+| 8 Adversarial review | ✅ | n/a | — | |
+| 9 Close out | 🔄 | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
 advisor check is not complete · 📖 checked, and a question for the user is open · ✅ resolved ·
