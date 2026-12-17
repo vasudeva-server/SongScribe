@@ -46,7 +46,8 @@ public final class ReportRows {
     }
 
     /**
-     * @param lintReport the current lint report of the song
+     * @param lintReport the current lint report of the song, so that each finding's element is in a
+     *                   line of the song
      * @param changes the report of the most recent edit, undo, redo or load of the song
      * @return a {@link ChangeRow} for each change in {@code changes} and a {@link LintRow} for each
      *         finding in {@code lintReport}

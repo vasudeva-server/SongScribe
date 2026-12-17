@@ -12,7 +12,7 @@ Run by `/design-pass 32` — register row `32`, *Report*.
 | 1 Map | ✅ | ✅ | — | One system, the report rows: `ReportRow` (`ChangeRow`, `LintRow`), `ReportRows`; test `ReportRowsTest`. After `lint` and `dom`, before `ui/component/ReportPanel` and `ReportStatus`. No ownership question. Findings agent a202c410f1b9a9920. |
 | 2 Class design | ✅ | ✅ | — | Findings agent a3948dbff041dcc71. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent a15509b81928c4f93. |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -65,28 +65,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 2.** `ReportStatus.of` (`ui/component/ReportStatus.java:56,60`) classifies rows with
-  `instanceof`/`isInstance` on the variants of `ReportRow`: a rule about the rows that is kept
-  outside `report`.
-- **→ Step 3.** `LintRow.location` is a non-null `String`, `ChangeRow.location` is nullable, and
-  the interface `ReportRow` declares it `@Nullable`.
-- **→ Step 2.** `ReportRows.of` takes `Song` only to pass it to `lintRow`, and `lintRow` never
-  reads it (`report/ReportRows.java:93-101`).
-- **→ Step 3.** `ChangeRow` and `LintRow` are records nested in a public interface, so their
-  canonical constructors are public. The form that closes step 2's decision on what a row holds is
-  decided here.
-- **→ Step 3.** If `ReportStatus` maps each row to a status, the form of the urgency order of its
-  constants (`ui/component/ReportStatus.java:34-39`).
-- **→ Step 4.** `ReportRows.of` states no precondition that the lint report is current: each
-  finding's element must be in a line of its song, which `StaffElement.location()` needs
-  (`report/ReportRows.java:95`). Only the private `lintRow` Javadoc hints at it.
-- **→ Step 5.** `e2e/AttachmentNotHeldReportTest.java:91-96` builds a `ChangeRow` by hand from three
-  strings. `e2e/MessagesPanelMarksTest.java:99` computes `ReportStatus.of(ReportRows.of(...))`
+- **→ Step 5.** `e2e/AttachmentNotHeldReportTest` builds a `ChangeRow` by hand from a
+  `ReportedChange`. `e2e/MessagesPanelMarksTest.java:99` computes `ReportStatus.of(ReportRows.of(...))`
   itself, and does not read the panel. `e2e/MessagesPanelDriver.java:174-194` and
   `report/ReportRowsTest.java:110-111,128,163` classify rows with `isInstance` and casts.
-- **→ Step 4.** `ReportStatus` needs a type Javadoc that states the urgency order (its
-  declaration order); the comment in `of` moves there. Under step 3's C1 the precondition of
-  `ReportRows.of` is also the precondition of `LintRow.of`.
 - **→ Step 5.** `ReportStatusTest` should pin the urgency order.
 - **→ Step 7a.** Step 2 changed `e2e/AttachmentNotHeldReportTest` (both methods compare
   `ChangeRow`s built from a `ReportedChange`) and `e2e/MessagesPanelMarksTest.testOpeningAFileWithFindingsShowsTheHiddenPanel`.
@@ -97,3 +79,6 @@ register at step 9, before this file is deleted.
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
+
+None. Every promise written in step 4 is about the order and the text of the rows, which the
+code and the earlier decisions state; none asserts a fact about music.

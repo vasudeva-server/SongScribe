@@ -29,6 +29,9 @@ import songscribe.util.GraphicUtils;
 
 /**
  * What the Messages panel lists, named by the most urgent kind of row it holds.
+ * <p>
+ * The constants are declared from the least urgent to the most urgent, and {@link #of(ReportRows)}
+ * compares them by that order.
  */
 public enum ReportStatus {
 
@@ -48,11 +51,9 @@ public enum ReportStatus {
     }
 
     /**
-     * @return {@link #FINDINGS} when {@code rows} holds a {@link ReportRow.LintRow}, else
-     *         {@link #CHANGES} when it holds a {@link ReportRow.ChangeRow}, else {@link #EMPTY}
+     * @return the most urgent status of the kinds of {@code rows}, {@link #EMPTY} for no row
      */
     public static ReportStatus of(ReportRows rows) {
-        // The constants are declared from the least urgent to the most.
         return rows.rows().stream().map(ReportStatus::of).max(Comparator.naturalOrder()).orElse(EMPTY);
     }
 

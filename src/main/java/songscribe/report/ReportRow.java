@@ -50,7 +50,6 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
             return change.heading().text();
         }
 
-        /** {@code null} for a change with no place. */
         @Override
         public @Nullable String location() {
             var where = change.where();
@@ -91,7 +90,9 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
         }
 
         /**
-         * {@code finding} is from the current lint report of its song.
+         * @param finding a finding of the current lint report of its song, so that its element is in a
+         *                line of the song; {@code StaffElement.location()} throws for an element that is
+         *                not
          */
         static LintRow of(LintFinding finding) {
             return new LintRow(finding, finding.element().location());
@@ -113,7 +114,6 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
             return finding.description();
         }
 
-        /** The mark of the finding in the score. */
         public LintMark mark() {
             return finding.mark();
         }
