@@ -30,8 +30,8 @@ import songscribe.dom.TupletGrade;
 import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.command.ToggleTupletCommand;
-import songscribe.message.notification.LintInputsDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
+import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
 public final class TupletAction extends UIAction {
@@ -100,18 +100,16 @@ public final class TupletAction extends UIAction {
     public void musicSelectionDidChange(
         MusicSelectionDidChangeNotification message
     ) {
-        handleChange();
-    }
-
-    @Override
-    @Handler
-    public void lintInputsDidChange(LintInputsDidChangeNotification message) {
-        handleChange();
-    }
-
-    private void handleChange() {
         updateEnabledState();
+        refreshSelectedState();
+    }
 
+    @Handler
+    public void songDidChange(SongDidChangeNotification message) {
+        refreshSelectedState();
+    }
+
+    private void refreshSelectedState() {
         // The existing grade stays checked even when the span could not be turned into that
         // grade again — otherwise a selection that visibly is a tuplet would show nothing checked.
         putValue(SELECTED_KEY, getScoreViewController().canToggleTuplet().existingGrade() == grade);

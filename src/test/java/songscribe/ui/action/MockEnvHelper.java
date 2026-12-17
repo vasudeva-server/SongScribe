@@ -24,8 +24,9 @@ import javax.swing.JRootPane;
 
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
 import songscribe.layout.LineLayouts;
-import songscribe.lint.LintReport;
+import songscribe.lint.Linter;
 import songscribe.ui.Mode;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.MainFrame;
@@ -81,7 +82,8 @@ public final class MockEnvHelper {
         // An action may read the song and its lint report when it computes its enabled state.
         var mockSong = mock(Song.class);
         when(mockScore.getSong()).thenReturn(mockSong);
-        when(mockScore.getLintReport()).thenReturn(LintReport.EMPTY);
+        var emptySong = new Song(SongFactory.TEST_LINE_WIDTH);
+        when(mockScore.getLintReport()).thenReturn(new Linter(emptySong).getReport(Script.LATIN));
         when(mockScore.getDocument()).thenReturn(mock(SongDocument.class));
 
         return new MockEnv(mockFrame, mockScore, mockCoordinator, mockCtrl);

@@ -13,6 +13,7 @@ Read `LintRule` first.
 - `LintMarkWasHoveredNotification`
 - `LintCalloutWasDismissedNotification`
 - `LintToolTipPlacement`
+- `Output`
 
 ## Rules
 

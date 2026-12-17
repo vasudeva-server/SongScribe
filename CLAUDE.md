@@ -47,7 +47,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **MBassador message bus** — posting, subscribing, `@Handler` methods, or reading code that uses them: [Messages](guides/conventions/messages.md).
 - **Undo — `Mutation` records**, modification brackets, `ModificationRule`, or `SongDidChangeNotification`: [Undo](guides/subsystems/undo.md).
 - **The change report** — anything the song changes on its own during an edit or a load (a span or tie removed, a tuplet repaired), `ChangeReport`, `ReportedChange`, `Span.removeReported`, or the Messages panel: [The Change Report](guides/subsystems/change-report.md).
-- **Lint** — a lint rule, the linter, a rule's flags (what a finding blocks), or how the score and the Messages panel show a finding: [Lint](guides/subsystems/lint.md).
+- **Lint** — a lint rule, the linter, what a finding blocks, or how the score and the Messages panel show a finding: [Lint](guides/subsystems/lint.md).
 - **Key changes** — line keys and inheritance, mid-line key changes, cautionary rendering, or the cancellation policy: [Key Changes](guides/subsystems/key-changes.md) and [Key Change concepts](guides/concepts/key-changes.md).
 - **Spans** — beams, hairpins, endings, trills, tuplets, `LineSpans`, `Span.outcomeFor`, a `spanning` factory, or a `ModificationRule`: [Span Invalidation](guides/subsystems/span-invalidation.md).
 - **Hairpins** — `Hairpin`, `PendingHairpin`, `HairpinAction`, or where a hairpin or a dynamic may go: [Hairpin Editing](guides/subsystems/hairpin-editing.md).

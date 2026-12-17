@@ -130,7 +130,7 @@ class LineRenderer {
             editedScript = activeEditor.getActiveScript();
         }
 
-        return LineInvariants.builder(song, score.getViewScale())
+        return LineInvariants.builder(song, score.getViewScale(), score.getLintReport())
             .setCurrentLine(line)
             .setLineIndex(lineIndex)
             .setMiddleLineYSs(lc.getMiddleLineYSs())
@@ -140,7 +140,6 @@ class LineRenderer {
             .setActivelyEditedScript(editedScript)
             .setSelectionProvider(lc.getScoreView())
             .setPlaying(lc.getPlaying())
-            .setLintReport(score.getLintReport())
             .build();
     }
 

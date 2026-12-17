@@ -132,8 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 31 | Lint | `lint` | 🔄 | `guides/subsystems/lint.md`. |
-| 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
+| 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
 | 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
@@ -164,7 +163,7 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `engraving`, `smufl`
+- Whole packages: `engraving`, `lint`, `smufl`
 - `font`: `AttributionFonts`, `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
   `MusescoreIconFont`, `TextMeasurement`
 - `ui/component`: `SplitWordPrompt`
@@ -406,6 +405,30 @@ the reason for it is still in hand.
 - **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
   the double-click on the attribution block, which opens Song Settings.
 - **→ Pass 32.** `report/ReportRowsTest` is untriaged.
+- **→ Pass 32.** What `report` takes from `lint`, which pass 31 finished. `LintFinding` is the
+  public record `(LintReason reason, StaffElement element)`. Its public members are `reason()`,
+  `element()`, `mark()`, `heading()` (a `LintHeading`, text from `text()`) and `description()`
+  (plain text, a line break is `\n`); `rule()` is package-private. A finding holds no heading,
+  string or mark of its own: the reason holds its rule, heading, string key and the kind of mark.
+  `mark()` builds a new record on each call, so compare marks with `equals`, never by identity.
+  `LintMark` is a sealed interface of three kinds, `Flagged`, `FlaggedAnnotation` and
+  `MissingLyric`, each holding only its `element()`. `LintReport.findings()` is in song order,
+  findings on one element in `LintRule` order, and findings of one rule in `LintReason` order
+  (`lint/LintReport.java`); `report/ReportRows.java:72-74` relies on it. `LintReport` has no empty
+  constant: a test takes an empty report from `new Linter(song).getReport(script)`. A finding may
+  name an element that an edit removed.
+- **→ Pass 25.** `e2e/LeadingBarlineReportTest` was added by pass 31 (moved out of
+  `MessagesPanelMarksTest`), and `ui/component/ReportStatusTest` was changed by it. Both are
+  untriaged: their subjects are the change report in the Messages panel and `ReportStatus`.
+- **→ Pass 21.** `Fragment.Reduction.withoutLeadingBreathMark` (`ui/clipboard/Fragment.java`) was
+  added by pass 31 and has no test.
+- **→ Pass 22.** `EditModeManager.renewPreviewElement` (`ui/edit/EditModeManager.java`) renews the
+  preview note after an insertion through `ScoreActions.replacePreviewElement`, which does not ask
+  what is under the pointer, because the layout does not hold the placed element yet. Pass 31
+  made this change, and it has no test.
+- **→ Pass 24.** `TrillAction.songDidChange` and `TupletAction.songDidChange` (`ui/action/`)
+  refresh the checked state after an undo or a redo, which leaves the selection intact. Pass 31
+  moved them off `LintInputsDidChangeNotification`. No test covers the checked state after undo.
 - **→ Pass 25.** These e2e tests were promoted from manual checks and are untriaged against the
   design regime: `MessagesPanelDriver` (the driver), `MessagesPanelMarksTest`,
   `MessagesPanelSelectionTest` and `MessagesPanelToggleTest` test the Messages panel;

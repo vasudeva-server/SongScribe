@@ -704,6 +704,13 @@ public final class ScoreView
         }
 
         document.setActiveScript(activeScript);
+
+        // Before the post: a handler can read a missing-lyric placeholder, and a lint mark does
+        // not say which script it belongs to, so a layout of the old script must not survive it.
+        for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
+            linePanel.getLineComponent().invalidateLayout();
+        }
+
         MessageCenter.post(new ActiveScriptDidChangeNotification(getSong()));
     }
 
@@ -957,15 +964,6 @@ public final class ScoreView
     @Handler(priority = ZoomDidChangeNotification.APPLY_PRIORITY)
     public void zoomDidChangeApplyZoom(ZoomDidChangeNotification message) {
         applyZoomPercent(message.getNewZoomPercent(), message.getAnchorPoint());
-    }
-
-    @Handler
-    public void activeScriptDidChange(ActiveScriptDidChangeNotification message) {
-        for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
-            linePanel.getLineComponent().invalidateLayout();
-        }
-
-        repaint();
     }
 
     @Handler

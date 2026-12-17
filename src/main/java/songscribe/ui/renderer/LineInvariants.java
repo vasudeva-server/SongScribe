@@ -133,8 +133,8 @@ public final class LineInvariants {
         return placement == null ? null : placement.range();
     }
 
-    public static Builder builder(Song song, ViewScale viewScale) {
-        return new Builder(song, viewScale);
+    public static Builder builder(Song song, ViewScale viewScale, LintReport lintReport) {
+        return new Builder(song, viewScale, lintReport);
     }
 
     public Song getSong() {
@@ -506,11 +506,12 @@ public final class LineInvariants {
         private Color selectionColor = ScoreView.getSelectionColor();
         private @Nullable Playing playing;
         private final ViewScale viewScale;
-        private LintReport lintReport = LintReport.EMPTY;
+        private final LintReport lintReport;
 
-        private Builder(Song song, ViewScale viewScale) {
+        private Builder(Song song, ViewScale viewScale, LintReport lintReport) {
             this.song = song;
             this.viewScale = viewScale;
+            this.lintReport = lintReport;
         }
 
         public Builder setCurrentLine(@Nullable Line currentLine) {
@@ -560,11 +561,6 @@ public final class LineInvariants {
 
         public Builder setPlaying(@Nullable Playing playing) {
             this.playing = playing;
-            return this;
-        }
-
-        public Builder setLintReport(LintReport lintReport) {
-            this.lintReport = lintReport;
             return this;
         }
 

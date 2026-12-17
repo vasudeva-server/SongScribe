@@ -41,8 +41,6 @@ import songscribe.dom.StaffElement;
  */
 public final class LintReport {
 
-    public static final LintReport EMPTY = new LintReport(List.of());
-
     private final List<LintFinding> findings;
 
     private final Map<StaffElement, List<LintMark>> marksByElement = new IdentityHashMap<>();

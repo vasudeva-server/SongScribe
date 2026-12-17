@@ -185,7 +185,9 @@ class ReportRowsTest extends UnitTest {
     }
 
     private static List<ReportRow> rowsWithNoFindings(ChangeReport changes) {
-        return ReportRows.of(new Song(SongFactory.TEST_LINE_WIDTH), LintReport.EMPTY, changes).rows();
+        var song = new Song(SongFactory.TEST_LINE_WIDTH);
+
+        return ReportRows.of(song, lintReportOf(song), changes).rows();
     }
 
     private static String locationOf(StaffElement element) {
