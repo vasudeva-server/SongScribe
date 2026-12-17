@@ -11,6 +11,11 @@
   private static @Nullable String value;
   ```
 
+- In a component of a record that has a compact constructor, import a nested type and write
+  `@Nullable Inner`, not `Outer.@Nullable Inner`. For the qualified form, the JDK 25 compiler
+  writes the annotation of the constructor parameter to the class file with the wrong target.
+  A caller that is compiled against that class file, as in an incremental compile, then sees a
+  non-null parameter, and NullAway reports a false error.
 - Do not mark a required dependency `@Nullable` to silence an error.
 - Do not degrade silently when something is unexpectedly null; catch it early and
   `throw RuntimeError.exit(...)`.

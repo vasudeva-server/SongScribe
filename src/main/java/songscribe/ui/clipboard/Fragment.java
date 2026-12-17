@@ -37,6 +37,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
+import songscribe.dom.StaffElementRun.LeadingBars;
 
 /**
  * An immutable, self-contained copy of a run of {@link StaffElement}s (and the
@@ -311,7 +312,7 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      *     were dropped
      */
     public record Reduction(
-        Fragment fragment, List<Span<?>> strandedSpans, StaffElementRun.@Nullable LeadingBars droppedLeadingBars
+        Fragment fragment, List<Span<?>> strandedSpans, @Nullable LeadingBars droppedLeadingBars
     ) {
 
         public Reduction {
