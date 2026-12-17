@@ -161,7 +161,7 @@ an enforced test.
 **What:** Decide whether first-line attribution ownership needs to survive line
 insert/delete under undo, and if so model it as a recorded mutation.
 
-**Why:** `Song.addLine(0, …)` / `Song.removeLine(0)` emit only `LineInsertion` /
+**Why:** `Song.insertEmptyLine(0)` / `Song.removeLine(0)` emit only `LineInsertion` /
 `LineDeletion`. The only ATTRIBUTION mutation is the `MetadataChange` from
 `Song.setMetadata()`. Nothing records the migration of attribution ownership when
 the first line changes identity, so undoing such an edit may leave attribution

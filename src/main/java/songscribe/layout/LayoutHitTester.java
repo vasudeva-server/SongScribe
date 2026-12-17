@@ -225,7 +225,7 @@ public final class LayoutHitTester {
                     // For the terminal, right-align the preview to the terminal's right edge
                     // so a wider replacement (e.g. REPEAT_RIGHT replacing FINAL_DOUBLE_BARLINE)
                     // doesn't overflow the staff boundary.
-                    if (line.getSong().isTerminal(element, line)) {
+                    if (line.isTerminalAt(i)) {
                         var previewRightExtentSs = ElementColumnBuilder.calculateRightExtentSs(
                                 previewElement, Beaming.UNBEAMED);
                         return elementX + column.getRightExtentSs() - previewRightExtentSs;
@@ -270,7 +270,7 @@ public final class LayoutHitTester {
             // honours the song's line rest instead of a fixed default gap.
             var naturalXSs = lastColumn.getXSs()
                 + HorizontalSpacingCalculator.buildSpring(
-                    lastColumn, insertionColumn, song.getDefaultRestLengthSs()).naturalLengthSs();
+                    lastColumn, insertionColumn, song.getLineRest().valueSs()).naturalLengthSs();
 
             // The line can already be visually full — its committed elements compressed to fit —
             // so the preview's default spacing can overrun what room is actually left. The nearest

@@ -140,11 +140,15 @@ final class FontSettingRow {
         return label;
     }
 
-    static Font defaultFont(FontKey fontKey) {
+    static DocumentFonts defaultFonts() {
         if (systemDefaultFonts == null) {
             systemDefaultFonts = DocumentFonts.defaultFonts();
         }
 
-        return systemDefaultFonts.getFont(fontKey);
+        return systemDefaultFonts;
+    }
+
+    static Font defaultFont(FontKey fontKey) {
+        return defaultFonts().getFont(fontKey);
     }
 }

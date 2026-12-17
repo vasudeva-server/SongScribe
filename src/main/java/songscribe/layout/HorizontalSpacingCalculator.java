@@ -307,7 +307,7 @@ public final class HorizontalSpacingCalculator {
      *                this list.
      */
     public static List<Spring> buildSprings(List<ElementColumn> columns, Line line) {
-        var lineRestSs = line.getSong().getDefaultRestLengthSs();
+        var lineRestSs = line.getSong().getLineRest().valueSs();
         var springs = new ArrayList<Spring>();
 
         for (var i = 1; i < columns.size(); i++) {
@@ -401,8 +401,7 @@ public final class HorizontalSpacingCalculator {
      * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
      */
     private static double glyphTrailingReservationSs(ElementColumn lastColumn, Line line, LineKeys keys) {
-        var song = line.getSong();
-        var lineRestSs = song.getDefaultRestLengthSs();
+        var lineRestSs = line.getSong().getLineRest().valueSs();
         var lastElement = lastColumn.getElement();
         var cautionary = CautionaryKeySignature.of(keys, lastElement, lineRestSs);
 
@@ -413,7 +412,7 @@ public final class HorizontalSpacingCalculator {
         // The song's own terminal-identity test, not a bare type check: a barline that merely looks
         // like a terminal — one ending a non-last line, or a projected clone that is not the line's
         // element — is not pinned flush-right, so it still owes the trailing rest.
-        var trailingGapSs = song.isTerminal(lastElement, line) ? 0.0 : lineRestSs;
+        var trailingGapSs = lastElement.isSongTerminal() ? 0.0 : lineRestSs;
 
         return lastColumn.getRightExtentSs() + trailingGapSs;
     }

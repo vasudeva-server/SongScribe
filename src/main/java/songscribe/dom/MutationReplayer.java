@@ -94,8 +94,8 @@ final class MutationReplayer {
                 line.setElementStructurally(index, oldElement);
             case ElementModification modification ->
                 restoreElementState(modification.inverse());
-            case LineInsertion(var lineIndex, var _) -> song.removeLine(lineIndex);
-            case LineDeletion(var lineIndex, var deletedLine) -> song.addLine(lineIndex, deletedLine);
+            case LineInsertion(var lineIndex, var _) -> song.takeOutLine(lineIndex);
+            case LineDeletion(var lineIndex, var deletedLine) -> song.insertLine(lineIndex, deletedLine);
             case LineKeyChange(var line, var oldKey, var _) -> line.writeKey(oldKey);
             case SpanAddition(var line, var span) -> span.removeFrom();
             case SpanRemoval(var line, var span) -> span.addTo();
@@ -116,8 +116,8 @@ final class MutationReplayer {
                 line.setElementStructurally(index, newElement);
             case ElementModification modification ->
                 restoreElementState(modification);
-            case LineInsertion(var lineIndex, var line) -> song.addLine(lineIndex, line);
-            case LineDeletion(var lineIndex, var _) -> song.removeLine(lineIndex);
+            case LineInsertion(var lineIndex, var line) -> song.insertLine(lineIndex, line);
+            case LineDeletion(var lineIndex, var _) -> song.takeOutLine(lineIndex);
             case LineKeyChange(var line, var _, var newKey) -> line.writeKey(newKey);
             case SpanAddition(var line, var span) -> span.addTo();
             case SpanRemoval(var line, var span) -> span.removeFrom();

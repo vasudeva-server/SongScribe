@@ -92,7 +92,7 @@ public final class ReportRows {
      */
     private static LintRow lintRow(Song song, LintFinding finding) {
         var mark = finding.mark();
-        var elementLocation = song.locationOf(mark.element());
+        var elementLocation = mark.element().location();
 
         // Indices are 0-based in the model and shown 1-based, as the user counts them.
         var location = Strings.get(Strings.REPORT_LOCATION_ELEMENT,

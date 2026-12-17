@@ -12,6 +12,8 @@ Production:
 - `src/main/java/songscribe/dom/IndexedList.java`
 - `src/main/java/songscribe/dom/LineDraft.java`
 - `src/main/java/songscribe/dom/Script.java`
+- `src/main/java/songscribe/dom/LineRest.java` (step 3 made it)
+- `src/main/java/songscribe/dom/StoredLayout.java` (step 3 made it)
 
 Tests:
 
@@ -29,7 +31,7 @@ Tests of other rows that also test members of the target:
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
-| 3 Unrepresentable states and placement | 🔄 | 📝 | — | The advisor check of `findings-3.md` is in progress. Checked: items 1, 2, 4, 6 and 7, the defect of item 2, and the table of guards that no caller can reach. Left: items 12a and 17, and the `@Nullable`s that stay. The structure of item 17 is new. Each item that is left was corrected after an answer of the advisor, and the advisor did not see the corrected text. |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -76,12 +78,42 @@ to be. Deleted from the register when claimed.
   `Song` (`getLines`, `elementAt`, `locationOf`, `getActiveScript`). Row 12 decides who owns
   the linter. If `Song` keeps it, row 31 is reviewed against a `Song` that depends on it.
 
+Items 7 and 4 of step 2 settled the two items above, and they are built.
+
+- `Song.deleteLine` sweeps the key changes that the deletion strands before it calls
+  `removeLine`, so the sweep stays in the edit when item 4 of step 3 divides `removeLine`.
+- `TerminalMaintainer.isTerminal` keeps two guards, because `LineDraft.append` asks it through
+  `Line.effectiveElementCount` before a reader places the first line. The song can then have no
+  line, and the line no element. Item 7 of step 3 replaces the method and keeps the guards that
+  this needs.
+- `KeyInheritance.settleFirstLine` has no check for a song with no line. Outside an edit, the
+  caller must not remove the sole line, and `takeOutLine` of item 4 takes that precondition.
+- `SongLoad.SongBuild.build` answers the `PendingMarks` alone, and item 17 keeps that.
+
 ## Findings raised
 
 Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
+
+- **→ Step 4.** Step 3 also changed these types outside the target: `TerminalMaintainer`,
+  `KeyInheritance`, `StaffElement` (`location`, `isSongTerminal`), `DocumentFonts`, `FontKey`,
+  `HeaderMapper`, `MusicXmlUnits` (`statedSs`, `offsetSs`), `DocumentValidation` and
+  `SongSettingsOutput`. Their contracts are read with those of the target.
+- **→ Step 5.** No test states these results of step 3:
+  - A damaged MusicXML number refuses the file: a width that is zero, negative or not finite, a
+    line rest below the minimum or not finite, a row height adjustment that is `NaN`, and a
+    position of a mark out of the range of a `double`.
+  - When the line after a line that ends in `:|` is deleted, the right repeat stays the same
+    element, and the batch has no `ElementReplacement` for it.
+  - When the first line is deleted, the next line keeps the key that it ran in, and one undo
+    restores the song.
+- **→ Step 5.** `SongFactory.atLayout` and `atLineWidth` hold the layout of a test song in a
+  `ThreadLocal` scope, because no production code can change the width of a song.
+- **→ Step 7.** The Song Settings dialog gathers its fonts in a new way: each tab writes its
+  chosen fonts into the fonts that the dialog was given. The line insertions and deletions at both
+  ends of a song also changed.
 
 ## Domain promises decided
 

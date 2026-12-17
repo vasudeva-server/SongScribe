@@ -131,7 +131,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
+| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | 🔄 | The large model, less key state, which is reviewed. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
@@ -210,33 +210,6 @@ speculative belongs here, and nothing that the *current* pass could fix belongs
 here either — a finding inside a pass's own reach is fixed in that pass, while
 the reason for it is still in hand.
 
-- **→ Pass 12e.** Items 5 and 8 of step 3, which the `findings-3.md` of row 12e names, are built. An `EditSession` holds one `MutationReplayer`, built with its song, and its `undo` and
-  `redo` take the batch alone. `MutationReplayer` (`dom/MutationReplayer.java:97`, `:98`, `:119`,
-  `:120`) calls `Song.removeLine` and `Song.addLine`, so item 4 of row 12e puts its two primitives
-  there. A `ProvisionalInsertion` holds a `NoteElement`.
-- **→ Pass 12e.** Items 11, 12b and 12c of step 3, which the `findings-3.md` of row 12e names, are
-  built. `SongStart`, `Song.newTerminalElement` and `TerminalMaintainer.terminalElementReplacing`,
-  which `plans/design-pass-12/findings-1-2.md` still names, are deleted.
-  `SongStartRule.removeLeadingBars` removes the leading barlines, `Line.isSongStartAt` answers
-  whether an index of a line is the song start, and `TerminalType.newElement` and
-  `elementReplacing` make a terminal. `Song.deleteLine` sweeps the key changes that the deletion
-  strands before it calls `removeLine`, so the sweep stays in the edit when item 4 divides
-  `removeLine`. Pass 12d left three members for row 12e to change:
-  - `TerminalMaintainer.maintainOnLastLineChange`, with its private `moveTerminal`: item 4 divides
-    it.
-  - `TerminalMaintainer.isTerminal`: item 7 replaces it. It keeps two guards for that item, because
-    `LineDraft.append` asks it through `Line.effectiveElementCount` before a reader places the first
-    line. The song can then have no line, and the line no element.
-  - `KeyInheritance.settleFirstLine`: item 4 retires its check of `repairsItself()`. It has no check
-    for a song with no line. Outside an edit, the caller of `Song.removeLine` must not remove the
-    sole line, and `takeOutLine` of item 4 takes that precondition.
-- **→ Pass 12e.** Items 10, 13, 14, 15, 16 and 18 of step 3, which the `findings-3.md` of row
-  12e names, are built. One open item builds on them: `SongLoad.SongBuild.build`
-  (`dom/SongLoad.java`) answers the `PendingMarks` alone, so `SongBuild.Result` of item 17
-  replaces that return type, and no type that a reader extends. `SongMetadata` has four
-  components: the number, the title, the subtitle and the attribution. `unofficialTranslation` is
-  on `Attribution`. `Song.hasTranslation` replaces `Song.showTranslation` and
-  `SongMetadata.creditsTranslation`, which `plans/design-pass-12/findings-1-2.md` still names.
 - **→ Pass 33.** `AttachmentLoadPassTest`, `LeadingBarLoadPassTest`, `SongLoadTest` and
   `TerminalLoadPassTest` were added or changed by pass 12b and are untriaged: their subject is the
   load. Pass 12d also changed the last one, for a song that a file ends in `:|:`.
@@ -378,16 +351,14 @@ the reason for it is still in hand.
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
-- **→ Pass 16.** `HeaderMapper` (`io/musicxml/HeaderMapper.java:79`) holds eleven `head*`
-  fields and `subtitle` as scratch state: `mapMovement`, `mapIdentification` and
-  `mapCredit` fill them, and `applyHeadMetadata` folds them into one `SongMetadata`.
-  `documentFonts` and `fontFieldTexts` (`:70`, `:73`) are scratch state of the same kind for
-  the fonts. The comment banner over the group is the sign of a missing type: an
-  accumulator that the mapping methods write into and that builds the record once.
-  Build it after row 12e. Items 1 and 17 of `plans/design-pass-12e/findings-3.md` make
-  `DocumentFonts` a value and let the reader answer the line width, the rest length and the
-  attribution offset, so they decide whether the type holds the metadata alone or all that
-  the header gives.
+- **→ Pass 16.** `HeaderMapper` (`io/musicxml/HeaderMapper.java`) holds eleven `head*` fields and
+  `subtitle` as scratch state: `mapMovement`, `mapIdentification` and `mapCredit` fill them, and
+  `metadata` folds them into one `SongMetadata`. The comment banner over the group is the sign of
+  a missing type: an accumulator that the mapping methods write into and that builds the record
+  once. `fontFieldTexts` is scratch state of the same kind for the fonts. Since pass 12e, one
+  instance is the whole header that a file states: `read` gives it, `storedLayout` answers the
+  values that the load needs before it has a song, and `applyTo` writes the rest. Its name still
+  says that it maps.
 - **→ Pass 16.** `HeaderRoundTripTest`, `MusicXmlDateReadTest` and `MusicXmlSchemaTest`
   (`io/musicxml`), and `io/SongNumberReadTest`, which reads both formats, were added or changed
   by pass 12b and are untriaged: their subject is what a file states about the song, and the
@@ -446,8 +417,9 @@ the reason for it is still in hand.
   Also in this pass:
   - `FieldTypeValidator`, `MetadataField` and `LayoutField` go, because the record types carry
     the value types.
-  - The helpers `mutateMetadata` and `mutateLayout` of `dom/Song.java`, whose parameters are
-    nullable or untyped for these records, take typed values.
+  - Each record that replaces a field of a document answers whether it changes nothing, so the
+    private `change` of `dom/Song.java` takes the mutation and the write alone, and not the two
+    values as `Object`s.
   - The part of `dom/DeliveredEditTest` that tells the metadata and layout fields apart changes,
     because one record type then stands for one value.
   - `LyricsChange` holds typed text, so it keeps its field.

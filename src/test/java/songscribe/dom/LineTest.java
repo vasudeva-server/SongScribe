@@ -282,7 +282,7 @@ class LineTest extends UnitTest {
         var line = lastLine(song);
         var terminal = line.getElement(terminalIndex(song));
 
-        assertThat(song.isTerminalOfItsSong(terminal))
+        assertThat(terminal.isSongTerminal())
             .as("the fixture reaches the case only if the line carries its song's terminal")
             .isTrue();
 

@@ -20,12 +20,11 @@
 package songscribe.ui.dialog;
 
 import java.awt.BorderLayout;
-import java.util.Map;
 
 import songscribe.Strings;
 import songscribe.checks.TestName;
 import songscribe.dom.SongMetadata;
-import songscribe.font.FontKey;
+import songscribe.font.DocumentFonts;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -86,6 +85,8 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
     private final SongSettingsTitleTab titleTab = new SongSettingsTitleTab(this);
     private final SongSettingsAttributionTab attributionTab = new SongSettingsAttributionTab(this);
 
+    private DocumentFonts shownFonts = DocumentFonts.defaultFonts();
+
     public SongSettingsDialog(MainFrame mainFrame, DialogOps<SongSettingsInput, SongSettingsOutput> ops) {
         super(mainFrame, Strings.get(Strings.DIALOG_SONG_SETTINGS_TITLE), ops);
 
@@ -111,6 +112,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
 
     @Override
     protected void populate(SongSettingsInput values) {
+        shownFonts = values.fonts();
         titleTab.populate(values);
         attributionTab.populate(values);
         fontTab.populate(values);
@@ -130,14 +132,7 @@ public class SongSettingsDialog extends StandardDialog<SongSettingsInput, SongSe
         );
     }
 
-    private SongSettingsOutput.EditedFonts gatherFonts() {
-        return new SongSettingsOutput.EditedFonts(Map.of(
-            FontKey.TITLE,           titleTab.getTitleFont(),
-            FontKey.SUBTITLE,        titleTab.getSubtitleFont(),
-            FontKey.ATTRIBUTION,     attributionTab.getAttributionFont(),
-            FontKey.SUB_ATTRIBUTION, attributionTab.getSubAttributionFont(),
-            FontKey.LYRICS,          fontTab.getLyricsFont(),
-            FontKey.ANNOTATION,      fontTab.getAnnotationFont()
-        ));
+    private DocumentFonts gatherFonts() {
+        return fontTab.withChosenFonts(attributionTab.withChosenFonts(titleTab.withChosenFonts(shownFonts)));
     }
 }

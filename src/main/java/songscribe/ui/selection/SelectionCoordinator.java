@@ -33,7 +33,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Line;
 import songscribe.dom.Script;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.hit.HitTarget;
@@ -487,7 +486,7 @@ public final class SelectionCoordinator implements Disposable {
 
     public boolean isTerminalSelected() {
         var element = getSingleSelectedElement();
-        return element != null && Song.isTerminalOfItsSong(element);
+        return element != null && element.isSongTerminal();
     }
 
     public boolean selectionHasDurations() {

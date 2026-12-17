@@ -42,6 +42,7 @@ import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
+import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongMockStubs;
 import songscribe.dom.Ss;
@@ -186,7 +187,7 @@ public abstract class UnitTest {
     @SuppressWarnings("ReturnOfNull")
     public static Song minimalSongMock() {
         var songMock = mock(Song.class);
-        when(songMock.getDefaultRestLengthSs()).thenReturn(Song.DEFAULT_REST_LENGTH_SS);
+        when(songMock.getLineRest()).thenReturn(LineRest.DEFAULT);
         when(songMock.getLineWidthSs()).thenReturn(new Ss(UNCONSTRAINED_LINE_WIDTH_SS));
         when(songMock.keyInheritance()).thenReturn(mock(KeyInheritance.class));
         doAnswer(answerVoid(Runnable::run))
@@ -198,7 +199,7 @@ public abstract class UnitTest {
             return EditOutcome.ACCEPTED;
         }).when(songMock).edit(any(), any());
         doAnswer(invocation -> new EditAnswer.Accepted<>(invocation.<Supplier<?>>getArgument(1).get()))
-            .when(songMock).editForResult(any(), any());
+            .when(songMock).editForResult(any());
         SongMockStubs.runUntrackedBodies(songMock);
         SongMockStubs.runEveryChange(songMock);
         SongMockStubs.installTerminal(songMock);

@@ -46,7 +46,7 @@ import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
-import static songscribe.layout.LineLayouts.narrowToFit;
+import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
  * {@link KeyChangeDialogController}: what each commit route writes, and that each is one undo step.
@@ -252,14 +252,16 @@ class KeyChangeDialogControllerTest extends UnitTest {
     /**
      * A change to {@link #WIDEST_KEY} on the first line of a song.
      *
+     * @param song          builds the song
      * @param site          builds the site on the first line
      * @param fullLineIndex the line that has no room to spare before the edit
      */
     private record RefusalCase(
-        String description, Song song, Function<Line, KeyChangeSite> site, int fullLineIndex, LocalizedMessage expected) {
+        String description, Supplier<Song> song, Function<Line, KeyChangeSite> site, int fullLineIndex,
+        LocalizedMessage expected) {
 
-        KeyChangeSite siteInSong() {
-            return site.apply(song.getLine(FIRST_LINE));
+        KeyChangeSite siteIn(Song builtSong) {
+            return site.apply(builtSong.getLine(FIRST_LINE));
         }
 
         @Override
@@ -280,21 +282,24 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
         return Stream.of(
             new RefusalCase("a line key change on a full line",
-                compactSong(DOCUMENT_KEY, TWO_NOTES), KeyChangeSite.LineKey::new, FIRST_LINE, keyChangeOverflows),
+                () -> compactSong(DOCUMENT_KEY, TWO_NOTES), KeyChangeSite.LineKey::new, FIRST_LINE,
+                keyChangeOverflows),
             new RefusalCase("a swapped key change on a full line",
-                compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY), existingKeyChange, FIRST_LINE, noRoomOnThisLine),
+                () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY), existingKeyChange, FIRST_LINE,
+                noRoomOnThisLine),
             new RefusalCase("an inserted key change on a full line",
-                compactSong(DOCUMENT_KEY, TWO_NOTES), newPosition, FIRST_LINE, noRoomOnThisLine),
+                () -> compactSong(DOCUMENT_KEY, TWO_NOTES), newPosition, FIRST_LINE, noRoomOnThisLine),
             new RefusalCase("a swapped key change before a full line that inherits the key",
-                compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY, MANY_NOTES), existingKeyChange, SECOND_LINE,
+                () -> compactSong(DOCUMENT_KEY, KEY_CHANGE_TO_OTHER_KEY, MANY_NOTES), existingKeyChange, SECOND_LINE,
                 keyChangeOverflows),
             new RefusalCase("a swapped key change before a full line that only gains an accidental",
-                songWhoseSecondLineOnlyGainsAnAccidental(KEY_CHANGE_TO_OTHER_KEY), existingKeyChange, SECOND_LINE,
-                noRoomForAccidentals),
+                () -> songWhoseSecondLineOnlyGainsAnAccidental(KEY_CHANGE_TO_OTHER_KEY), existingKeyChange,
+                SECOND_LINE, noRoomForAccidentals),
             new RefusalCase("an inserted key change before a full line that only gains an accidental",
-                songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), newPosition, SECOND_LINE, noRoomForAccidentals),
+                () -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), newPosition, SECOND_LINE,
+                noRoomForAccidentals),
             new RefusalCase("a line key change before a full line that only gains an accidental",
-                songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), KeyChangeSite.LineKey::new, SECOND_LINE,
+                () -> songWhoseSecondLineOnlyGainsAnAccidental(TWO_NOTES), KeyChangeSite.LineKey::new, SECOND_LINE,
                 noRoomForAccidentals));
     }
 
@@ -309,16 +314,16 @@ class KeyChangeDialogControllerTest extends UnitTest {
 
     @Test
     void testRefusalCasesCoverEveryKindOfSite() {
-        assertThat(refusalCases().<Class<?>>map(testCase -> testCase.siteInSong().getClass()))
+        assertThat(refusalCases().<Class<?>>map(testCase -> testCase.siteIn(testCase.song().get()).getClass()))
             .containsAll(List.of(KeyChangeSite.class.getPermittedSubclasses()));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusalCases")
     void testAKeyChangeThatDoesNotFitIsRefusedNamingWhatHasNoRoom(RefusalCase testCase) {
-        narrowToFit(testCase.song().getLine(testCase.fullLineIndex()));
+        var song = narrowestSongToFit(testCase.song(), testCase.fullLineIndex());
 
-        assertThat(opsAt(testCase.siteInSong()).validate().apply(WIDEST_KEY))
+        assertThat(opsAt(testCase.siteIn(song)).validate().apply(WIDEST_KEY))
             .isEqualTo(ValidationResult.invalid(
                 new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, testCase.expected())));
     }

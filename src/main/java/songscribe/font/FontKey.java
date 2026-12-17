@@ -20,14 +20,32 @@
 
 package songscribe.font;
 
-/** The eight document-level font roles managed by {@link DocumentFonts}. */
+import songscribe.prefs.SystemPrefsKey;
+
+/** The document-level font roles. */
 public enum FontKey {
-    TITLE,
-    SUBTITLE,
-    LYRICS,
-    ATTRIBUTION,
-    SUB_ATTRIBUTION,
-    ANNOTATION,
-    BANGLA,
-    FOOTNOTE
+    TITLE(SystemPrefsKey.TITLE_FONT, SystemPrefsKey.TITLE_FONT_SIZE),
+    SUBTITLE(SystemPrefsKey.SUBTITLE_FONT, SystemPrefsKey.SUBTITLE_FONT_SIZE),
+    LYRICS(SystemPrefsKey.LYRICS_FONT, SystemPrefsKey.LYRICS_FONT_SIZE),
+    ATTRIBUTION(SystemPrefsKey.ATTRIBUTION_FONT, SystemPrefsKey.ATTRIBUTION_FONT_SIZE),
+    SUB_ATTRIBUTION(SystemPrefsKey.SUB_ATTRIBUTION_FONT, SystemPrefsKey.SUB_ATTRIBUTION_FONT_SIZE),
+    ANNOTATION(SystemPrefsKey.ANNOTATION_FONT, SystemPrefsKey.ANNOTATION_FONT_SIZE),
+    BANGLA(SystemPrefsKey.BANGLA_FONT, SystemPrefsKey.BANGLA_FONT_SIZE),
+    FOOTNOTE(SystemPrefsKey.FOOTNOTE_FONT, SystemPrefsKey.FOOTNOTE_FONT_SIZE);
+
+    private final SystemPrefsKey defaultNameKey;
+    private final SystemPrefsKey defaultSizeKey;
+
+    FontKey(SystemPrefsKey defaultNameKey, SystemPrefsKey defaultSizeKey) {
+        this.defaultNameKey = defaultNameKey;
+        this.defaultSizeKey = defaultSizeKey;
+    }
+
+    SystemPrefsKey defaultNameKey() {
+        return defaultNameKey;
+    }
+
+    SystemPrefsKey defaultSizeKey() {
+        return defaultSizeKey;
+    }
 }

@@ -46,8 +46,8 @@ final class MetronomeMarks {
      * @param song in a load, or in an open modification bracket
      * @return the first element, in song order, whose mark takes the speed out of range, or
      *     {@code null} when every speed in the song is in range
-     * @effects afterwards the song's {@linkplain Song#firstElement() first element} holds no mark,
-     *     and the song's own tempo is as before
+     * @effects afterwards the first element of the song holds no mark, and the song's own tempo
+     *     is as before
      * @effects afterwards {@link TempoMap#redundantMarks()} of {@link TempoMap#of TempoMap.of(song)}
      *     is empty
      * @effects every mark that was neither on the first element nor redundant once the first

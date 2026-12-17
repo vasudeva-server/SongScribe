@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.awt.Font;
 import java.util.List;
 import java.util.OptionalDouble;
+import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
@@ -36,14 +37,15 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
+import songscribe.dom.Song;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffHeaderMetrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
-import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
 
@@ -115,14 +117,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("openConnectorCases")
     void testAFittingLineLeavesRoomForTheConnectorAfterItsLastSyllable(OpenConnectorCase testCase) {
-        var song = buildSong(
+        Supplier<Song> build = () -> buildSong(
             line -> {
                 var note = crotchet();
                 note.putLyric(LATIN.script(), new Lyric.Syllable(text(LONG_SYLLABLE), testCase.end()));
                 line.append(note);
             },
             line -> line.append(crotchet()));
-        var line = song.getLine(0);
+        var line = build.get().getLine(0);
 
         assertThat(line.getElement(line.elementCount() - 1).getLyricForScript(LATIN.script()))
             .as("the fixture reaches the case only if the line ends with the note that opens the connector")
@@ -134,7 +136,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         var fittingCount = 0;
 
         for (var marginSs : margins) {
-            var connectorLengthSs = connectorLengthIfFits(line, LATIN, testCase.kind(), marginSs);
+            var connectorLengthSs = connectorLengthIfFits(build, LATIN, testCase.kind(), marginSs);
 
             if (connectorLengthSs.isEmpty()) {
                 continue;
@@ -291,15 +293,14 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
     }
 
     /**
-     * Gives the song of {@code line} a line width of {@code marginSs}.
-     *
-     * @return the length of the {@code kind} connector into the next line when the line fits
-     *         {@code marginSs}, and empty when it does not
+     * @param build builds the song, whose first line is the one measured, at the line width in force
+     * @return the length of the {@code kind} connector into the next line when the first line of the
+     *         song built at a line width of {@code marginSs} fits, and empty when it does not
      */
     private static OptionalDouble connectorLengthIfFits(
-        Line line, LyricMeasurement lyricMeasurement, LyricConnectorLayout.Kind kind, double marginSs) {
+        Supplier<Song> build, LyricMeasurement lyricMeasurement, LyricConnectorLayout.Kind kind, double marginSs) {
 
-        setLineWidth(line.getSong(), marginSs);
+        var line = atLineWidth(marginSs, build).getLine(0);
 
         var columns = new ElementColumnBuilder(lyricMeasurement).buildColumns(line);
         var solution = HorizontalSpacingCalculator.solveLine(columns, line);

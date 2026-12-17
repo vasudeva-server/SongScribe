@@ -274,7 +274,7 @@ public final class SongIO {
             song.setFootnotes(footnotes);
             song.setFonts(body.fonts());
 
-            drafts.forEach(song::addLine);
+            drafts.forEach(LineDraft::place);
 
             MigrationPipeline.runPostAssembly(ctx);
 

@@ -147,8 +147,10 @@ class InheritedKeyPropagationTest extends UnitTest {
         return song -> {
             var line = song.getLine(from);
 
-            song.removeLine(from);
-            song.addLine(to, line);
+            song.withModification(() -> {
+                song.removeLine(from);
+                song.insertLine(to, line);
+            });
         };
     }
 

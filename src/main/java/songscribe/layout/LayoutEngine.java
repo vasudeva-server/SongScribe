@@ -288,7 +288,7 @@ public class LayoutEngine {
             var prevColumn = columns.get(columns.size() - 2);
             var strutXSs = prevColumn.getXSs()
                 + HorizontalSpacingCalculator
-                    .buildSpring(prevColumn, lastColumn, song.getDefaultRestLengthSs())
+                    .buildSpring(prevColumn, lastColumn, song.getLineRest().valueSs())
                     .strutSs();
             flushRightXSs = Math.max(flushRightXSs, strutXSs);
         }

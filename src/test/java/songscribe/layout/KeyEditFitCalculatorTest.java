@@ -41,9 +41,9 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
-import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
 
 /**
@@ -244,8 +244,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     @MethodSource("fullLineCases")
     void testAFullLineThatTheEditDoesNotChangeDoesNotRefuseTheEdit(FullLineCase testCase) {
         var keyEditCase = testCase.keyEditCase();
-        var song = keyEditCase.newSong().get();
-        setLineWidth(song, FULL_LINE_WIDTH_SS);
+        var song = atLineWidth(FULL_LINE_WIDTH_SS, keyEditCase.newSong());
 
         assertThat(lineFits(song.getLine(testCase.fullLineIndex())))
             .as("the line that the edit does not change fits")
@@ -262,20 +261,17 @@ class KeyEditFitCalculatorTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("keyEditCases")
     void testAKeyEditIsAcceptedExactlyWhereEveryLineItChangesFits(KeyEditCase testCase) {
-        var songBefore = testCase.newSong().get();
-        var songLeft = testCase.newSong().get();
-        songLeft.withModification(testCase.editOf(songLeft)::apply);
-
         var verdicts = lineWidths()
-            .mapToObj(lineWidthSs -> {
-                setLineWidth(songBefore, lineWidthSs);
-                setLineWidth(songLeft, lineWidthSs);
+            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> {
+                var songBefore = testCase.newSong().get();
+                var songLeft = testCase.newSong().get();
+                songLeft.withModification(testCase.editOf(songLeft)::apply);
 
                 return new VerdictAt(
                     lineWidthSs,
                     judge(testCase.editOf(songBefore)) == KeyEditFitCalculator.Verdict.FITS,
                     everyLineFits(songLeft));
-            })
+            }))
             .toList();
 
         assertThat(verdicts).allSatisfy(verdict ->

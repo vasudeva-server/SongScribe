@@ -169,10 +169,10 @@ final class NoteMapper {
         // A document that does not declare relative-x wrote its layout position there,
         // so taking it as an offset would displace every note by its own X.
         if (features.contains(SupportedFeature.NOTE_RELATIVE_X)) {
-            var relativeXTenths = ProxyMusicAccess.decimal(pmNote.getRelativeX());
+            var statedXOffsetSs = MusicXmlUnits.statedSs(MusicXmlTags.ATTR_RELATIVE_X, pmNote.getRelativeX());
 
-            if (relativeXTenths != null) {
-                element.setUserXOffsetSs(relativeXTenths / MusicXmlTags.TENTHS_PER_STAFF_SPACE);
+            if (statedXOffsetSs != null) {
+                element.setUserXOffsetSs(statedXOffsetSs);
             }
         }
 
@@ -395,7 +395,7 @@ final class NoteMapper {
 
                 if (type == StartStop.START) {
                     start = true;
-                    yOffsetSs = MusicXmlUnits.tenthsToExactSs(tuplet.getRelativeY());
+                    yOffsetSs = MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, tuplet.getRelativeY());
                 } else if (type == StartStop.STOP) {
                     stop = true;
                 }
@@ -434,7 +434,7 @@ final class NoteMapper {
     /**
      * {@code <trill-mark>} is decorative; the wavy-line pair is what bounds the span.
      */
-    static TrillMarker trillMarker(Note pmNote) {
+    static TrillMarker trillMarker(Note pmNote) throws SAXException {
         var start = false;
         var stop = false;
         var yOffsetSs = 0.0;
@@ -449,7 +449,7 @@ final class NoteMapper {
 
                 if (type == StartStopContinue.START) {
                     start = true;
-                    yOffsetSs = MusicXmlUnits.tenthsToExactSs(wavyLine.getRelativeY());
+                    yOffsetSs = MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, wavyLine.getRelativeY());
                 } else if (type == StartStopContinue.STOP) {
                     stop = true;
                 }

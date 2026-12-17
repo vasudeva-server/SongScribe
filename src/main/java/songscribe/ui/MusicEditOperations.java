@@ -170,7 +170,7 @@ public final class MusicEditOperations {
         var beginIndex = bounds.begin();
         var endIndex = bounds.end();
 
-        var answer = line.getSong().editForResult(null, () -> {
+        var answer = line.getSong().editForResult(() -> {
             if (bounds.size() == 1) {
                 return toggleBoundaryTie(line, beginIndex);
             }

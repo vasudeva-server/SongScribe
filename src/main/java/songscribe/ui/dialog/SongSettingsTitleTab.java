@@ -45,6 +45,7 @@ import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
+import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
@@ -341,12 +342,10 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         return section;
     }
 
-    Font getTitleFont() {
-        return titleFont.get();
-    }
-
-    Font getSubtitleFont() {
-        return subtitleFont.get();
+    DocumentFonts withChosenFonts(DocumentFonts fonts) {
+        return fonts
+            .withFont(FontKey.TITLE, titleFont.get())
+            .withFont(FontKey.SUBTITLE, subtitleFont.get());
     }
 
     SongSubtitle getSongSubtitle() {

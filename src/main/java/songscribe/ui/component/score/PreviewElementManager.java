@@ -630,9 +630,8 @@ public final class PreviewElementManager {
         }
 
         var lastIdx = elementCount - 1;
-        var terminalElement = line.getElement(lastIdx);
 
-        if (!song.isTerminal(terminalElement, line)) {
+        if (!line.isTerminalAt(lastIdx)) {
             return false;
         }
 

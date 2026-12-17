@@ -39,7 +39,7 @@ record RawLoad(Song song, PendingMarks marks) {
      */
     KeyedLoad settle() throws StrandedKeyChangeException {
         if (song.lineCount() == 0) {
-            song.addLine(new LineDraft(song));
+            new LineDraft(song).place();
         }
 
         song.keyInheritance().settleAfterParsing();

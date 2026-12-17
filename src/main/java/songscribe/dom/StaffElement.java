@@ -193,6 +193,32 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
         return line;
     }
+/**
+     * The element is in a line of its song.
+     */
+    public ElementLocation location() {
+        var line = requireParentLine();
+
+        return new ElementLocation(line.index(), line.getElementIndex(this));
+    }
+
+    /**
+     * Whether this is the bar that ends its song.
+     *
+     * @return {@code false} for an element in no line, and for a copy of the bar that ends the song
+     */
+    public boolean isSongTerminal() {
+        var line = parentLine;
+
+        if (line == null) {
+            return false;
+        }
+
+        var lastIdx = line.elementCount() - 1;
+
+        return line.isTerminalAt(lastIdx) && line.getElement(lastIdx) == this;
+    }
+
 
     /**
      * Only {@code Line.attach} and {@code Line.detach} call it, to keep the class's two-way tie.

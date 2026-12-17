@@ -88,7 +88,7 @@ public final class LintReport {
 
         // List.sort is stable, so findings on one element keep the declaration order of their rules.
         findings.sort(Comparator.comparing(
-            finding -> song.locationOf(finding.mark().element()), ElementLocation.SONG_ORDER));
+            finding -> finding.mark().element().location(), ElementLocation.SONG_ORDER));
 
         return new LintReport(findings);
     }

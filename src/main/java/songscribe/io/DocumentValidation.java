@@ -80,19 +80,26 @@ public final class DocumentValidation {
         }
     }
 
-    static float parseFloatOrThrow(Logger log, String tag, String raw) throws SAXException {
+    /**
+     * A value that is no finite number is refused as malformed.
+     */
+    public static double parseDoubleOrThrow(Logger log, String tag, String raw) throws SAXException {
+        double value;
+
         try {
-            return Float.parseFloat(raw);
+            value = Double.parseDouble(raw);
         } catch (NumberFormatException e) {
             throw corrupt(log, "Corrupt document: malformed {} value: '{}'", tag, raw);
         }
+
+        return requireFinite(log, tag, value);
     }
 
-    public static double parseDoubleOrThrow(Logger log, String tag, String raw) throws SAXException {
-        try {
-            return Double.parseDouble(raw);
-        } catch (NumberFormatException e) {
-            throw corrupt(log, "Corrupt document: malformed {} value: '{}'", tag, raw);
+    public static double requireFinite(Logger log, String tag, double value) throws SAXException {
+        if (!Double.isFinite(value)) {
+            throw corrupt(log, "Corrupt document: {} value is not a finite number: {}", tag, value);
         }
+
+        return value;
     }
 }

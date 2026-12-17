@@ -43,6 +43,6 @@ public record SongSettingsInput(
 
     @Override
     public SongSettingsInput copy() {
-        return new SongSettingsInput(metadata, new DocumentFonts(fonts), lineWidthSs, lyrics);
+        return this;
     }
 }

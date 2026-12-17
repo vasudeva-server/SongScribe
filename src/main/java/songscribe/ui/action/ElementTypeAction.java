@@ -28,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.BarWasSelectedNotification;
@@ -256,7 +255,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
 
         // The terminal accepts only the two valid terminal types, so only the two entries
         // standing for one of them apply to it.
-        if (Song.isTerminalOfItsSong(element)) {
+        if (element.isSongTerminal()) {
             return type.terminalType() != null ? element : null;
         }
 

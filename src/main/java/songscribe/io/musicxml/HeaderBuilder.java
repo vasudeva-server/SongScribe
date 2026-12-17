@@ -47,6 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.CreditedName;
+import songscribe.dom.LineRest;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
@@ -195,10 +196,10 @@ final class HeaderBuilder {
             fields.put(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, String.valueOf(rowHeightAdjustmentSs));
         }
 
-        var defaultRestLengthSs = song.getDefaultRestLengthSs();
+        var lineRest = song.getLineRest();
 
-        if (defaultRestLengthSs != Song.DEFAULT_REST_LENGTH_SS) {
-            fields.put(MiscellaneousField.DEFAULT_REST_LENGTH, String.valueOf(defaultRestLengthSs));
+        if (!lineRest.equals(LineRest.DEFAULT)) {
+            fields.put(MiscellaneousField.DEFAULT_REST_LENGTH, String.valueOf(lineRest.valueSs()));
         }
 
         var miscellaneous = factory.createMiscellaneous();
@@ -232,7 +233,7 @@ final class HeaderBuilder {
 
         var pageLayout = factory.createPageLayout();
         pageLayout.setPageHeight(new BigDecimal(MusicXmlTags.PAGE_HEIGHT_TENTHS));
-        pageLayout.setPageWidth(MusicXmlUnits.ssAsTenths(lineWidthSs(song)));
+        pageLayout.setPageWidth(MusicXmlUnits.ssAsTenths(song.getLineWidthSs().value()));
         defaults.setPageLayout(pageLayout);
 
         var staffLayout = factory.createStaffLayout();
@@ -261,24 +262,6 @@ final class HeaderBuilder {
         defaults.getLyricLanguage().add(lyricLanguage);
 
         scorePartwise.setDefaults(defaults);
-    }
-
-    /**
-     * Never zero or negative: nothing on the read side rejects a zero-width staff, and the
-     * document would reopen with every line clipped.
-     */
-    private static double lineWidthSs(Song song) {
-        var lineWidthSs = song.getLineWidthSs().value();
-
-        if (lineWidthSs > 0) {
-            return lineWidthSs;
-        }
-
-        LOG.warn(
-            "Song has a non-positive line width ({} ss); using the fallback {} ss instead",
-            lineWidthSs, Song.FALLBACK_LINE_WIDTH_SS);
-
-        return Song.FALLBACK_LINE_WIDTH_SS;
     }
 
     static void buildCredits(BuildContext context, ScorePartwise scorePartwise, HeaderText headerText) {

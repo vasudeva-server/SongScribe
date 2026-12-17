@@ -43,73 +43,62 @@ final class TerminalMaintainer {
     }
 
     /**
-     * Must be called inside an open modification bracket, or during a load.
+     * Must be called inside an open modification bracket.
      *
-     * @param previousLastLine null when no earlier last line holds a terminal to move
+     * @param from it ends in the terminal
+     * @param to   the new last line, which is empty
      */
-    void maintainOnLastLineChange(@Nullable Line previousLastLine, Line newLastLine) {
-        maintenance.during(() -> moveTerminal(previousLastLine, newLastLine));
+    void moveTerminal(Line from, Line to) {
+        maintenance.during(() -> {
+            var lastIdx = from.elementCount() - 1;
+            var terminal = requireTerminalTypeAtEndOf(from).elementReplacing(from.getElement(lastIdx));
+
+            from.removeElement(lastIdx);
+            to.addElement(terminal);
+        });
     }
 
-    private void moveTerminal(@Nullable Line previousLastLine, Line newLastLine) {
-        var outgoingTerminalType = outgoingTerminalType(previousLastLine, newLastLine);
-        var typeToInstall = terminalTypeToInstall(outgoingTerminalType, newLastLine);
-
-        var addedTerminal = typeToInstall.newElement();
-
-        //noinspection ConstantValue
-        if (outgoingTerminalType != null && previousLastLine != null) {
-            var outgoingIdx = previousLastLine.elementCount() - 1;
-            addedTerminal = typeToInstall.elementReplacing(previousLastLine.getElement(outgoingIdx));
-            previousLastLine.removeElement(outgoingIdx);
+    /**
+     * Must be called inside an open modification bracket, or during a load. A terminal that already
+     * ends {@code lastLine} stays the same element, so a span that ends on it stays whole.
+     */
+    void ensureTerminalAtEndOf(Line lastLine) {
+        if (terminalTypeAtEndOf(lastLine) == null) {
+            maintenance.during(() -> endInTerminal(lastLine));
         }
+    }
 
-        var lastIdx = newLastLine.elementCount() - 1;
+    private static void endInTerminal(Line lastLine) {
+        var lastIdx = lastLine.elementCount() - 1;
 
         if (lastIdx < 0) {
-            newLastLine.addElement(addedTerminal);
+            lastLine.addElement(TerminalType.FINAL_DOUBLE_BARLINE.newElement());
             return;
         }
 
-        var lastType = newLastLine.getElement(lastIdx).getType();
-
-        // A FINAL_DOUBLE_BARLINE here is already the terminal. A REPEAT_RIGHT here is an interior
-        // right repeat being promoted, so it falls through to the replacement, which records an
-        // ElementReplacement for undo.
-        if (lastType == ElementType.FINAL_DOUBLE_BARLINE
-            && typeToInstall == TerminalType.FINAL_DOUBLE_BARLINE) {
-            return;
-        }
+        var lastElement = lastLine.getElement(lastIdx);
+        var lastType = lastElement.getType();
+        var terminalType = lastType.closesRepeat() ? TerminalType.REPEAT_RIGHT : TerminalType.FINAL_DOUBLE_BARLINE;
 
         if (lastType.isReplaceableByTerminal()) {
-            newLastLine.setElement(lastIdx, typeToInstall.elementReplacing(newLastLine.getElement(lastIdx)));
+            lastLine.setElement(lastIdx, terminalType.elementReplacing(lastElement));
         } else {
-            newLastLine.addElement(addedTerminal);
+            lastLine.addElement(terminalType.newElement());
         }
     }
 
     /**
-     * Must be called during a load. A last line that already ends with a valid terminal keeps that
-     * element, so a span that ends on it stays whole.
+     * {@code line} can be a line that is not in its song yet.
+     *
+     * @param index an index of {@code line}
      */
-    void installAfterParsing() {
-        var lastLine = song.getLines().getLast();
-
-        if (terminalTypeAtEndOf(lastLine) != null) {
-            return;
-        }
-
-        maintainOnLastLineChange(null, lastLine);
-    }
-
-    boolean isTerminal(StaffElement element, Line line) {
+    boolean isTerminalAt(Line line, int index) {
         var lines = song.getLines();
-        var lastIdx = line.elementCount() - 1;
-        return lastIdx >= 0
-            && element.getType().terminalType() != null
+
+        return index == line.elementCount() - 1
+            && line.getElement(index).getType().terminalType() != null
             && !lines.isEmpty()
-            && lines.getLast() == line
-            && line.getElement(lastIdx) == element;
+            && lines.getLast() == line;
     }
 
     void checkTerminalPolicyForInsertion(ElementType incoming) {
@@ -132,7 +121,7 @@ final class TerminalMaintainer {
                 "FINAL_DOUBLE_BARLINE may only replace the last element on the last line");
         }
 
-        if (isTerminal(line.getElement(index), line) && incoming.terminalType() == null) {
+        if (isTerminalAt(line, index) && incoming.terminalType() == null) {
             throw new IllegalStateException(
                 "The auto-maintained terminal may only be replaced by a valid terminal");
         }
@@ -144,7 +133,7 @@ final class TerminalMaintainer {
         }
 
         for (var index = range.begin(); index <= range.end(); index++) {
-            if (isTerminal(line.getElement(index), line)) {
+            if (isTerminalAt(line, index)) {
                 throw new IllegalStateException("The auto-maintained terminal may not be removed");
             }
         }
@@ -154,18 +143,8 @@ final class TerminalMaintainer {
         return !song.repairsItself() || maintenance.isOn();
     }
 
-    TerminalType currentTerminalType() {
-        var terminalType = terminalTypeAtEndOf(song.getLines().getLast());
-
-        if (terminalType == null) {
-            throw RuntimeError.exit("Terminal invariant violated: last line does not end with a terminal");
-        }
-
-        return terminalType;
-    }
-
     boolean canReplaceTerminal(TerminalType incomingType) {
-        return incomingType != currentTerminalType();
+        return incomingType != requireTerminalTypeAtEndOf(song.getLines().getLast());
     }
 
     void replaceTerminal(TerminalType incomingType) {
@@ -181,15 +160,14 @@ final class TerminalMaintainer {
         song.withModification(() -> lastLine.setElement(lastIdx, replacement));
     }
 
-    @Nullable
-    private static TerminalType outgoingTerminalType(
-        @Nullable Line previousLastLine, Line newLastLine
-    ) {
-        if (previousLastLine == null || previousLastLine == newLastLine) {
-            return null;
+    private static TerminalType requireTerminalTypeAtEndOf(Line lastLine) {
+        var terminalType = terminalTypeAtEndOf(lastLine);
+
+        if (terminalType == null) {
+            throw RuntimeError.exit("Terminal invariant violated: last line does not end with a terminal");
         }
 
-        return terminalTypeAtEndOf(previousLastLine);
+        return terminalType;
     }
 
     /**
@@ -199,18 +177,5 @@ final class TerminalMaintainer {
     private static TerminalType terminalTypeAtEndOf(Line line) {
         var lastIdx = line.elementCount() - 1;
         return lastIdx >= 0 ? line.getElement(lastIdx).getType().terminalType() : null;
-    }
-
-    private static TerminalType terminalTypeToInstall(
-        @Nullable TerminalType outgoingTerminalType, Line newLastLine
-    ) {
-        if (outgoingTerminalType != null) {
-            return outgoingTerminalType;
-        }
-
-        var lastIdx = newLastLine.elementCount() - 1;
-        var endsInClosingRepeat = lastIdx >= 0 && newLastLine.getElement(lastIdx).getType().closesRepeat();
-
-        return endsInClosingRepeat ? TerminalType.REPEAT_RIGHT : TerminalType.FINAL_DOUBLE_BARLINE;
     }
 }

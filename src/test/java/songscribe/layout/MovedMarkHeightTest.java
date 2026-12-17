@@ -20,7 +20,7 @@
 
 package songscribe.layout;
 
-import java.util.function.DoubleConsumer;
+import java.util.function.DoubleFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -41,10 +41,13 @@ import songscribe.dom.LineElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.StoredLayout;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.SpanFactory.addInEdit;
 import static songscribe.dom.SpanFactory.endingOver;
 import static songscribe.dom.SpanFactory.hairpinOver;
@@ -76,24 +79,25 @@ class MovedMarkHeightTest extends UnitTest {
     private static final String EMPTY_LINE = "";
 
     /**
-     * @param moveTo  sets the mark's vertical offset
-     * @param placeIn the mark's placement in a layout of {@code line}
+     * @param layOut        lays out the line with the mark where it stands, and answers the layout
+     * @param layOutMovedBy moves the mark to the offset and lays out its line
+     * @param placeIn       the mark's placement in a layout of its line
      */
     private record MovableMark(
-        Line line,
-        DoubleConsumer moveTo,
+        Supplier<LayoutResult> layOut,
+        DoubleFunction<LayoutResult> layOutMovedBy,
         Function<LayoutResult, LayoutResult.DecorationLayout> placeIn
     ) {
 
         static MovableMark of(Line line, LineElement mark) {
             return new MovableMark(
-                line, mark::setUserYOffsetSs, result -> result.decorationLayouts().requireDecorationLayout(mark));
-        }
+                () -> LineLayouts.layOut(line),
+                userYOffsetSs -> {
+                    mark.setUserYOffsetSs(userYOffsetSs);
 
-        LayoutResult layOutMovedBy(double userYOffsetSs) {
-            moveTo.accept(userYOffsetSs);
-
-            return LineLayouts.layOut(line);
+                    return LineLayouts.layOut(line);
+                },
+                result -> result.decorationLayouts().requireDecorationLayout(mark));
         }
     }
 
@@ -132,7 +136,7 @@ class MovedMarkHeightTest extends UnitTest {
     void testALineReachesExactlyItsHighestMarkThatHasNoOffset(MarkCase testCase) {
         var mark = testCase.build().get();
 
-        var result = LineLayouts.layOut(mark.line());
+        var result = mark.layOut().get();
 
         assertThat(result.aboveMidlineSs()).isCloseTo(-inkTopSs(mark.placeIn().apply(result)), TOLERANCE);
     }
@@ -142,7 +146,7 @@ class MovedMarkHeightTest extends UnitTest {
     void testALineReachesExactlyAMarkMovedPastItsTop(MarkCase testCase) {
         var mark = testCase.build().get();
 
-        var result = mark.layOutMovedBy(-PAST_THE_LINE_SS);
+        var result = mark.layOutMovedBy().apply(-PAST_THE_LINE_SS);
 
         assertThat(result.aboveMidlineSs()).isCloseTo(-inkTopSs(mark.placeIn().apply(result)), TOLERANCE);
     }
@@ -152,7 +156,7 @@ class MovedMarkHeightTest extends UnitTest {
     void testALineReachesExactlyAMarkMovedPastItsBottom(MarkCase testCase) {
         var mark = testCase.build().get();
 
-        var result = mark.layOutMovedBy(PAST_THE_LINE_SS);
+        var result = mark.layOutMovedBy().apply(PAST_THE_LINE_SS);
 
         assertThat(result.belowMidlineSs()).isCloseTo(inkBottomSs(mark.placeIn().apply(result)), TOLERANCE);
     }
@@ -161,9 +165,9 @@ class MovedMarkHeightTest extends UnitTest {
     @MethodSource("markCases")
     void testALineIsLessHighByTheDistanceItsHighestMarkMovesTowardTheStaff(MarkCase testCase) {
         var mark = testCase.build().get();
-        var heightBeforeSs = LineLayouts.layOut(mark.line()).lineHeightSs();
+        var heightBeforeSs = mark.layOut().get().lineHeightSs();
 
-        var heightAfterSs = mark.layOutMovedBy(TOWARD_THE_STAFF_SS).lineHeightSs();
+        var heightAfterSs = mark.layOutMovedBy().apply(TOWARD_THE_STAFF_SS).lineHeightSs();
 
         assertThat(heightBeforeSs - heightAfterSs).isCloseTo(TOWARD_THE_STAFF_SS, TOLERANCE);
     }
@@ -172,7 +176,7 @@ class MovedMarkHeightTest extends UnitTest {
     void testThePaintedBoundsHoldTheSquiggleOfAnAnnotationMovedDownPastTheLyrics() {
         var annotation = annotation();
 
-        var result = annotation.layOutMovedBy(PAST_THE_LINE_SS);
+        var result = annotation.layOutMovedBy().apply(PAST_THE_LINE_SS);
 
         assertThat(result.paintBelowMidlineSs()).isGreaterThanOrEqualTo(
             inkBottomSs(annotation.placeIn().apply(result)) + AnnotationSquiggle.depthBelowBaselineSs()
@@ -184,7 +188,7 @@ class MovedMarkHeightTest extends UnitTest {
     void testAMarkThatIsNoAnnotationAddsNoSquiggleRoom(MarkCase testCase) {
         var mark = testCase.build().get();
 
-        var result = mark.layOutMovedBy(PAST_THE_LINE_SS);
+        var result = mark.layOutMovedBy().apply(PAST_THE_LINE_SS);
 
         assertThat(result.paintBelowMidlineSs()).isCloseTo(result.belowMidlineSs(), TOLERANCE);
     }
@@ -194,7 +198,7 @@ class MovedMarkHeightTest extends UnitTest {
     void testTheTupletFixturesHaveASlopingBracket(String notation) {
         var tuplet = tripletOf(notation);
 
-        var placed = tuplet.placeIn().apply(LineLayouts.layOut(tuplet.line()));
+        var placed = tuplet.placeIn().apply(tuplet.layOut().get());
 
         assertThat(placed).isInstanceOfSatisfying(
             LayoutResult.DecorationLayout.Sloped.class, sloped -> assertThat(sloped.dySs()).isNotZero());
@@ -231,14 +235,21 @@ class MovedMarkHeightTest extends UnitTest {
     }
 
     private static MovableMark credits() {
-        var song = compactSong(Key.NO_ACCIDENTALS, FOUR_NOTES, EMPTY_LINE);
+        DoubleFunction<LayoutResult> layOutMovedBy = userYOffsetSs -> {
+            var layout = testLayout();
+            var movedLayout = new StoredLayout(layout.lineWidth(), layout.lineRest(), userYOffsetSs);
+            var song = atLayout(movedLayout, () -> compactSong(Key.NO_ACCIDENTALS, FOUR_NOTES, EMPTY_LINE));
 
-        return new MovableMark(song.getLine(0), song::setAttributionUserYOffsetSs, result -> {
-            var credits = result.decorationLayouts().attribution();
-            assertThat(credits).isNotNull();
+            return LineLayouts.layOut(song.getLine(0));
+        };
 
-            return credits;
-        });
+        return new MovableMark(() -> layOutMovedBy.apply(testLayout().attributionUserYOffsetSs()), layOutMovedBy,
+            result -> {
+                var credits = result.decorationLayouts().attribution();
+                assertThat(credits).isNotNull();
+
+                return credits;
+            });
     }
 
     /** The first line of a song also holds the tempo mark and the credits, which stand above every other mark. */

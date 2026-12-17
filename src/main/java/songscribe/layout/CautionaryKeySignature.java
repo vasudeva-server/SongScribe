@@ -85,7 +85,7 @@ public record CautionaryKeySignature(
         var elementCount = line.elementCount();
         var lastElement = elementCount == 0 ? null : line.getElement(elementCount - 1);
 
-        return of(LineKeys.of(line), lastElement, line.getSong().getDefaultRestLengthSs());
+        return of(LineKeys.of(line), lastElement, line.getSong().getLineRest().valueSs());
     }
 
     /**

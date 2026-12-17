@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
@@ -61,7 +62,45 @@ public final class SongFactory {
 
     public static final Ss TEST_LINE_WIDTH = new Ss(DEFAULT_TEST_LINE_WIDTH_SS);
 
+    /** The layout that every song this factory builds has, which {@link #atLayout} replaces for a scope. */
+    private static final ThreadLocal<StoredLayout> SCOPED_LAYOUT =
+        ThreadLocal.withInitial(() -> StoredLayout.ofNewSong(TEST_LINE_WIDTH));
+
     private SongFactory() {}
+
+    /** The layout of a song this factory builds now: {@link #TEST_LINE_WIDTH} unless a scope says otherwise. */
+    public static StoredLayout testLayout() {
+        return SCOPED_LAYOUT.get();
+    }
+
+    /**
+     * Runs {@code body}, in which every song this factory builds has {@code layout}. A song stays
+     * in the layout it was built with.
+     *
+     * @return what {@code body} answers
+     */
+    public static <T> T atLayout(StoredLayout layout, Supplier<T> body) {
+        var outer = SCOPED_LAYOUT.get();
+        SCOPED_LAYOUT.set(layout);
+
+        try {
+            return body.get();
+        } finally {
+            SCOPED_LAYOUT.set(outer);
+        }
+    }
+
+    /**
+     * Runs {@code body}, in which every song this factory builds is {@code lineWidthSs} wide.
+     *
+     * @param lineWidthSs positive, in staff spaces
+     * @return what {@code body} answers
+     */
+    public static <T> T atLineWidth(double lineWidthSs, Supplier<T> body) {
+        var layout = testLayout();
+
+        return atLayout(new StoredLayout(new Ss(lineWidthSs), layout.lineRest(), layout.attributionUserYOffsetSs()), body);
+    }
 
     /**
      * Adds a note to {@code line}, then a key change establishing {@code key} behind the barline
@@ -141,7 +180,7 @@ public final class SongFactory {
     }
 
     private static Song songInLoad(LineBuilder... builders) {
-        var song = Song.newInLoad(TEST_LINE_WIDTH).song();
+        var song = Song.newInLoad(testLayout()).song();
 
         addLines(song, builders);
 
@@ -153,14 +192,6 @@ public final class SongFactory {
         song.openForEditing();
 
         return song;
-    }
-
-    /**
-     * @param song        the song to resize
-     * @param lineWidthSs the line width, in staff spaces
-     */
-    public static void setLineWidth(Song song, double lineWidthSs) {
-        song.setLineWidthSs(new Ss(lineWidthSs));
     }
 
     /**
@@ -439,7 +470,7 @@ public final class SongFactory {
     private static SongLoad.LoadedSong loadSongWithMarks(
         Function<Song, PendingMarks> marksOf, LineBuilder... builders
     ) throws RefusedSongException {
-        return SongLoad.<RuntimeException, RuntimeException>run(TEST_LINE_WIDTH, song -> {
+        return SongLoad.<RuntimeException, RuntimeException>run(testLayout(), song -> {
             addLines(song, builders);
 
             return marksOf.apply(song);
@@ -458,7 +489,7 @@ public final class SongFactory {
         for (var builder : builders) {
             var draft = new LineDraft(song);
             builder.build(draft);
-            song.addLine(draft);
+            draft.place();
         }
     }
 

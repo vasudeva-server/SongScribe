@@ -968,7 +968,7 @@ public final class Line implements LyricRun<Line> {
      * @param index element index; out of range yields {@code false}
      */
     public boolean isTerminalAt(int index) {
-        return hasIndex(index) && song.terminal().isTerminal(getElement(index), this);
+        return hasIndex(index) && song.terminal().isTerminalAt(this, index);
     }
 
     /**

@@ -226,7 +226,7 @@ class TieRuleTest extends UnitTest {
                 song -> {
                     var inserted = new Line(song);
                     song.withoutMutationTracking(() -> inserted.addElement(note(OTHER)));
-                    song.addLine(SECOND_LINE, inserted);
+                    song.insertLine(SECOND_LINE, inserted);
                 },
                 Tie.Judgment.Reason.NOT_HELD)
         );

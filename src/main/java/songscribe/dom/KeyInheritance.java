@@ -73,17 +73,18 @@ public final class KeyInheritance {
 
     void maintainInvariant(Mutation mutation) {
         switch (mutation) {
-            case LineInsertion _ -> settleFirstLine();
             case LineDeletion deletion -> {
                 // A line out of the song inherits from nothing, so it must not go on answering
                 // with what it inherited while it was in one. Dropping the entry also bounds the
                 // line's lifetime: LineDeletion holds the line for undo, and without this the map
                 // would keep it reachable for the song's whole life after that record is gone.
                 inheritedKeys.remove(deletion.deletedLine());
-                settleFirstLine();
+
+                // The line that is now the first inherits from nothing either.
+                inheritedKeys.remove(song.getLines().getFirst());
             }
             default -> {
-                // Only a change to which lines exist can leave line 0 without a key of its own.
+                // Only a deletion can leave a line that inherited a key with nothing before it.
             }
         }
 
@@ -206,26 +207,6 @@ public final class KeyInheritance {
         }
 
         return List.copyOf(reach);
-    }
-
-    /**
-     * Gives no key during a load, because a file reader adds its lines one at a time and a key
-     * guessed for the first line would stand: {@link #rebuildAfterParsing()} leaves a line that
-     * has a key alone.
-     */
-    private void settleFirstLine() {
-        var lines = song.getLines();
-        var firstLine = lines.getFirst();
-
-        // No mutation records this entry, so a replay drops it too.
-        var inherited = inheritedKeys.remove(firstLine);
-
-        if (firstLine.getKey() != null || !song.repairsItself()) {
-            return;
-        }
-
-        // A first line with nothing to inherit was inserted in front of the line that was first.
-        firstLine.setKey(inherited != null ? inherited : lines.get(1).getRunningKey());
     }
 
     /**

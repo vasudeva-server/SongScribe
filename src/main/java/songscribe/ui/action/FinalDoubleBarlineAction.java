@@ -24,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
@@ -54,6 +53,6 @@ public final class FinalDoubleBarlineAction extends ElementTypeAction {
 
     @Override
     public @Nullable StaffElement admit(StaffElement element) {
-        return Song.isTerminalOfItsSong(element) ? element : null;
+        return element.isSongTerminal() ? element : null;
     }
 }

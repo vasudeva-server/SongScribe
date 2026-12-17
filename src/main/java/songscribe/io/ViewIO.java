@@ -111,8 +111,13 @@ public final class ViewIO {
          * Roles absent from the block fall through to {@link DocumentFonts#defaultFonts()}.
          */
         public DocumentFonts getDocumentFonts() {
-            var fonts = new DocumentFonts();
-            stringFonts.forEach((key, sf) -> fonts.setFont(key, sf.name, sf.size));
+            var fonts = DocumentFonts.defaultFonts();
+
+            for (var entry : stringFonts.entrySet()) {
+                var stringFont = entry.getValue();
+                fonts = fonts.withFont(entry.getKey(), stringFont.name, stringFont.size);
+            }
+
             return fonts;
         }
 

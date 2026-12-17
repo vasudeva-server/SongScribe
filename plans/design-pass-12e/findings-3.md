@@ -10,8 +10,8 @@ Item numbers are those of the step 3 findings of row 12 before the row was split
 |---|---|---|
 | Guards retired | 7 | Items 2, 6 and 7, listed below |
 | Mode checks retired | 4 | Item 4: `repairsItself()` in `Song.addLine`, `Song.removeLine` (2) and `KeyInheritance.settleFirstLine` |
-| `@Nullable`s retired | 7 | Items 4 (5) and 12a (2): the two value parameters of `Song.mutateMetadata` |
-| Types introduced | 2 | `LineRest` (item 2), `SongBuild.Result` (item 17) |
+| `@Nullable`s retired | 8 | Items 4 (5) and 12a (2): the two value parameters of `Song.mutateMetadata`. The label of `Song.editForResult` |
+| Types introduced | 2 | `LineRest` (item 2), `StoredLayout` (item 17) |
 
 The guards, by item:
 
@@ -23,23 +23,25 @@ The guards, by item:
 
 ### 17. Three values that only a load writes
 
-`Song.setLineWidthSs`, `setDefaultRestLengthSs` and `setAttributionUserYOffsetSs` (`dom/Song.java:410`–`:419`, `:231`) record no mutation and are public. A comment says that only a load calls them. An edit that calls one has no undo step, and nothing refuses it.
+**Decision:** The three values precede the song. This pass makes the change.
+
+`Song.setLineWidthSs`, `setDefaultRestLengthSs` and `setAttributionUserYOffsetSs` record no mutation and are public. A comment says that only a load calls them. An edit that calls one has no undo step, and nothing refuses it.
 
 The correct structure:
 
-- `SongBuild.build` answers a `SongBuild.Result(PendingMarks marks, Ss lineWidth, LineRest lineRest, double attributionUserYOffsetSs)`. A reader answers the value that the song has for each one that its file does not state, so the legacy reader answers all three from the song.
-- `SongLoad.run` gives the three values to the song. The three setters of `Song` become package-private, and no class outside `dom` can call them.
+- `StoredLayout(Ss lineWidth, LineRest lineRest, double attributionUserYOffsetSs)`, a record in `dom`, holds the values of a song that no edit changes. `Song` holds one in a final field, and the three setters go.
+- `SongLoad.run`, `Song.newInLoad` and the private constructor take a `StoredLayout` in place of the `Ss` width. `new Song(Ss)` gives the values of a new song.
+- `HeaderMapper` reads the header of the score before `SongLoad.run`, and resolves each value against the one that the song has when the file states none. It applies the rest of the header inside the build. The legacy loader passes the values of a new song.
+- `SongBuild.build` answers the `PendingMarks`, as today.
 
-A public `LoadSession` with the three writes is ruled out: a reader that keeps the session can still write after `SongLoad.run` opens the song for editing, and that write has no undo step.
+Two other structures are ruled out:
 
-If you refuse item 2, `lineRest` is a `double`.
-
-`SongBuild` belongs to row 33 of the register, _Load_. Does this pass make the change, or does row 33?
-
-- **This pass.** No real downside.
-- **Row 33.** The three setters stay public until that pass.
+- **`SongBuild.build` answers the three values.** The width enters the load as the value for a file that states none, so each reader must answer a getter of the song. Package-private setters stay callable in an edit by each class of `dom`.
+- **A public `LoadSession` with the three writes.** A reader that keeps the session can still write after `SongLoad.run` opens the song for editing.
 
 ## Confirmations
+
+**Decision:** Confirmed as written.
 
 ### 1. `DocumentFonts` is immutable
 
@@ -140,4 +142,6 @@ If you refuse item 4, `place()` calls `Song.addLine(int, Line)`.
   | `Song.addLine(int, Line)`, a line of another song (`:491`) | Each caller passes a line that this song built. |
   | `Song.locationOf`, an element of another song (`:305`) | `Linter.lint` and `ReportRows.lintRow` pass elements of the song they read. |
 - **The four private normalizers at the end of `Song`** (`dom/Song.java:811`–`:825`) stay. Each has one caller, the setter of its field, and states the rule of that field.
-- **`@Nullable`s that stay.** `Song.indexOfLine`, `firstNonEmptyLineIndex`, `firstElement` and `IndexedList.positionOf`. Each is honestly partial.
+- **`@Nullable`s that stay.** `Song.indexOfLine`, `firstNonEmptyLineIndex`, the label of `Song.edit`, and `IndexedList.positionOf`. Each is honestly partial. `IndexedList.positions` is a cache, and null means that a write made it stale.
+- **A parameter with one value.** The label of `Song.editForResult` is always null: its one caller is `MusicEditOperations`. The parameter is deleted, also on `ModificationSession.editForResult`.
+- **A dead member.** `Song.firstElement` (`dom/Song.java:331`) has no caller. `ide_find_references` answers one Javadoc link, in `MetronomeMarks.settle`, which then names the element in words. It is deleted.

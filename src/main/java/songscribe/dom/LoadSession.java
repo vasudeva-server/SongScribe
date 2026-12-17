@@ -92,7 +92,7 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body) {
+    <T> EditAnswer<T> editForResult(Supplier<T> body) {
         return new EditAnswer.Accepted<>(body.get());
     }
 

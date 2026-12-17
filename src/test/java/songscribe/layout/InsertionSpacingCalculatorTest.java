@@ -21,6 +21,7 @@
 package songscribe.layout;
 
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
 
 import org.junit.jupiter.api.Test;
@@ -40,9 +41,9 @@ import songscribe.dom.SyllableEnd;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
-import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.note;
@@ -144,48 +145,55 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
     @Test
     void testANoteIsAcceptedOnALineWithLyricsExactlyWhereTheLineItLeavesFits() {
-        var songBefore = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
-        var songLeft = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
-        var lineBefore = songBefore.getLine(0);
-        var lineLeft = songLeft.getLine(0);
-        songLeft.withModification(() -> lineLeft.insertRun(INSERTION_INDEX, List.of(crotchet())));
+        assertAcceptedExactlyWhereTheLineLeftFits(() -> {
+            var songBefore = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
+            var songLeft = songWithLyrics(List.of(LONG_SYLLABLE, LONG_SYLLABLE));
+            var lineBefore = songBefore.getLine(0);
+            var lineLeft = songLeft.getLine(0);
+            songLeft.withModification(() -> lineLeft.insertRun(INSERTION_INDEX, List.of(crotchet())));
 
-        var measuredLine = InsertionSpacingCalculator.calculateInsertion(
-            ProjectedEdit.inserting(lineBefore, INSERTION_INDEX, List.of(crotchet())),
-            layOut(lineBefore), LYRIC_MEASUREMENT).measuredLine();
+            var measuredLine = InsertionSpacingCalculator.calculateInsertion(
+                ProjectedEdit.inserting(lineBefore, INSERTION_INDEX, List.of(crotchet())),
+                layOut(lineBefore), LYRIC_MEASUREMENT).measuredLine();
 
-        assertAcceptedExactlyWhereTheLineLeftFits(measuredLine, lineLeft);
+            return new EditedLines(measuredLine, lineLeft);
+        });
     }
 
     @Test
     void testARestOnTheSecondNoteOfAGlissandoIsAcceptedExactlyWhereTheLineItLeavesFits() {
-        var lineBefore = songWithGlissando().getLine(0);
-        var songLeft = songWithGlissando();
-        var lineLeft = songLeft.getLine(0);
-        songLeft.withModification(restOnSecondNote(lineLeft)::make);
+        assertAcceptedExactlyWhereTheLineLeftFits(() -> {
+            var lineBefore = songWithGlissando().getLine(0);
+            var songLeft = songWithGlissando();
+            var lineLeft = songLeft.getLine(0);
+            songLeft.withModification(restOnSecondNote(lineLeft)::make);
 
-        var measuredLine = MeasuredLine.of(restOnSecondNote(lineBefore).projectedEdit(), LYRIC_MEASUREMENT);
+            var measuredLine = MeasuredLine.of(restOnSecondNote(lineBefore).projectedEdit(), LYRIC_MEASUREMENT);
 
-        assertAcceptedExactlyWhereTheLineLeftFits(measuredLine, lineLeft);
+            return new EditedLines(measuredLine, lineLeft);
+        });
     }
 
     /**
      * @param measuredLine the line that the check measures, before the edit
      * @param lineLeft     an equal line of another song, after the edit
      */
-    private static void assertAcceptedExactlyWhereTheLineLeftFits(MeasuredLine measuredLine, Line lineLeft) {
-        var columnsLeft = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(lineLeft);
+    private record EditedLines(MeasuredLine measuredLine, Line lineLeft) {}
 
+    /**
+     * @param editedLinesAtWidth builds both songs, at the line width in force
+     */
+    private static void assertAcceptedExactlyWhereTheLineLeftFits(Supplier<EditedLines> editedLinesAtWidth) {
         var verdicts = fineLineWidths()
-            .mapToObj(lineWidthSs -> {
-                setLineWidth(measuredLine.line().getSong(), lineWidthSs);
-                setLineWidth(lineLeft.getSong(), lineWidthSs);
+            .mapToObj(lineWidthSs -> atLineWidth(lineWidthSs, () -> {
+                var lines = editedLinesAtWidth.get();
+                var columnsLeft = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(lines.lineLeft());
 
                 return new VerdictAt(
                     lineWidthSs,
-                    measuredLine.fits(),
-                    !HorizontalSpacingCalculator.solveLine(columnsLeft, lineLeft).isInfeasible());
-            })
+                    lines.measuredLine().fits(),
+                    !HorizontalSpacingCalculator.solveLine(columnsLeft, lines.lineLeft()).isInfeasible());
+            }))
             .toList();
 
         assertThat(verdicts).allSatisfy(verdict ->
@@ -200,20 +208,20 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
     @Test
     void testSlidesThatFitOneAtATimeButNotTogetherAreRefused() {
-        var song = buildSong(line -> {
+        Supplier<Song> threeNotes = () -> buildSong(line -> {
             line.append(crotchet());
             line.append(crotchet());
             line.append(crotchet());
         });
-        var line = song.getLine(0);
         var narrowestForEachAloneSs = fineLineWidths()
             .filter(lineWidthSs -> {
-                setLineWidth(song, lineWidthSs);
+                var line = atLineWidth(lineWidthSs, threeNotes).getLine(0);
+
                 return hasRoomForFalls(line, 0) && hasRoomForFalls(line, 1);
             })
             .findFirst()
             .orElseThrow();
-        setLineWidth(song, narrowestForEachAloneSs);
+        var line = atLineWidth(narrowestForEachAloneSs, threeNotes).getLine(0);
 
         assertThat(hasRoomForFalls(line, 0, 1)).isFalse();
     }

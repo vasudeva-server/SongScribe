@@ -56,11 +56,14 @@ final class MusicXmlTags {
     static final String SOFTWARE = "software";
     static final String SUPPORTS = "supports";
 
+    static final String PAGE_WIDTH = "page-width";
+
     static final String CREDIT_TYPE  = "credit-type";
     static final String CREDIT_WORDS = "credit-words";
 
     static final String ATTR_VERSION    = "version";
     static final String ATTR_RELATIVE_X = "relative-x";
+    static final String ATTR_RELATIVE_Y = "relative-y";
     static final String ATTR_FONT_SIZE  = "font-size";
 
     // Every SongScribe key is major, so this is the only <mode> value the writer emits and the

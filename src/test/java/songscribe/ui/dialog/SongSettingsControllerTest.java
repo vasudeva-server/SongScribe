@@ -21,8 +21,7 @@
 package songscribe.ui.dialog;
 
 import java.awt.Font;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,14 +38,13 @@ import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
 import songscribe.ui.action.MockEnvHelper;
-import songscribe.ui.dialog.SongSettingsOutput.EditedFonts;
 import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.lineWidths;
-import static songscribe.dom.SongFactory.setLineWidth;
 
 /**
  * {@link SongSettingsController}: the lyrics font must not break a line that fits, and an OK is
@@ -72,8 +70,7 @@ class SongSettingsControllerTest extends UnitTest {
 
     @Test
     void testAWiderLyricsFontThatPushesAFittingLinePastTheMarginIsRefused() {
-        var song = songWithLongSyllable();
-        narrowUntilItJustFits(song.getLine(0));
+        var song = narrowestSongThatFits(SongSettingsControllerTest::songWithLongSyllable, 0);
 
         assertThat(fits(song.getLine(0), WIDER_LYRICS_FONT))
             .as("the wider font overflows where the current one just fits")
@@ -87,8 +84,7 @@ class SongSettingsControllerTest extends UnitTest {
 
     @Test
     void testALineThatAlreadyOverflowsDoesNotRefuseAFontChange() {
-        var song = songWithLongSyllable();
-        setLineWidth(song, NARROWEST_LINE_WIDTH_SS);
+        var song = atLineWidth(NARROWEST_LINE_WIDTH_SS, SongSettingsControllerTest::songWithLongSyllable);
 
         assertThat(fits(song.getLine(0), LYRICS_FONT))
             .as("the line overflows with the current font")
@@ -102,16 +98,15 @@ class SongSettingsControllerTest extends UnitTest {
 
     @Test
     void testALineThatAlreadyOverflowsDoesNotHideALineThatTheWiderFontBreaks() {
-        var song = SongFactory.buildSong(
+        var song = narrowestSongThatFits(() -> SongFactory.buildSong(
             line -> {
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             },
             line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END))
-        );
+        ), 1);
         var overflowingLine = song.getLine(0);
         var fittingLine = song.getLine(1);
-        narrowUntilItJustFits(fittingLine);
 
         assertThat(fits(overflowingLine, LYRICS_FONT))
             .as("the first line overflows with the current font")
@@ -133,7 +128,7 @@ class SongSettingsControllerTest extends UnitTest {
         var controller = controllerFor(song, fonts);
 
         try (var undo = new SongUndo()) {
-            controller.ops().commit().apply(new SongSettingsOutput(song.getMetadata(), editedFontsOf(fonts)));
+            controller.ops().commit().apply(new SongSettingsOutput(song.getMetadata(), fonts));
 
             assertThat(undo.edits()).as("the edits").isEmpty();
             assertThat(undo.history().isModified()).as("the song is modified").isFalse();
@@ -150,7 +145,7 @@ class SongSettingsControllerTest extends UnitTest {
         try (var undo = new SongUndo()) {
             controller.ops().commit().apply(new SongSettingsOutput(
                 SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE),
-                editedFontsOf(fontsWithLyrics(WIDER_LYRICS_FONT))));
+                fontsWithLyrics(WIDER_LYRICS_FONT)));
 
             assertThat(undo.edits()).as("the edits").hasSize(1);
             assertThat(song.getMetadata().title().text()).as("the title after the OK").isEqualTo(OTHER_TITLE);
@@ -180,31 +175,30 @@ class SongSettingsControllerTest extends UnitTest {
     }
 
     private static DocumentFonts fontsWithLyrics(Font lyricsFont) {
-        var fonts = DocumentFonts.defaultFonts();
-        fonts.setFont(FontKey.LYRICS, lyricsFont);
-
-        return fonts;
+        return DocumentFonts.defaultFonts().withFont(FontKey.LYRICS, lyricsFont);
     }
 
     private static SongSettingsOutput outputWithLyrics(Song song, Font lyricsFont) {
-        return new SongSettingsOutput(song.getMetadata(), editedFontsOf(fontsWithLyrics(lyricsFont)));
+        return new SongSettingsOutput(song.getMetadata(), fontsWithLyrics(lyricsFont));
     }
 
-    private static EditedFonts editedFontsOf(DocumentFonts fonts) {
-        return new EditedFonts(
-            EditedFonts.ROLES.stream().collect(Collectors.toMap(Function.identity(), fonts::getFont)));
-    }
+    /**
+     * @param build     builds the song, at the line width in force
+     * @param lineIndex the line that has to fit in {@link #LYRICS_FONT}
+     * @return the song {@code build} answers at the narrowest line width at which that line fits
+     */
+    private static Song narrowestSongThatFits(Supplier<Song> build, int lineIndex) {
+        var widths = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS).iterator();
 
-    /** Gives the song of {@code line} the narrowest line width at which {@code line} fits in {@link #LYRICS_FONT}. */
-    private static void narrowUntilItJustFits(Line line) {
-        var fits = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS)
-            .anyMatch(lineWidthSs -> {
-                setLineWidth(line.getSong(), lineWidthSs);
+        while (widths.hasNext()) {
+            var song = atLineWidth(widths.nextDouble(), build);
 
-                return fits(line, LYRICS_FONT);
-            });
+            if (fits(song.getLine(lineIndex), LYRICS_FONT)) {
+                return song;
+            }
+        }
 
-        assertThat(fits).as("one of the line widths holds the line").isTrue();
+        throw new AssertionError("none of the line widths holds the line");
     }
 
     private static boolean fits(Line line, Font lyricsFont) {

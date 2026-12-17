@@ -39,9 +39,9 @@ import songscribe.dom.StaffElementFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static songscribe.dom.SongFactory.setLineWidth;
+import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
-import static songscribe.layout.LineLayouts.narrowToFit;
+import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
  * {@link AccidentalFitGate#judge}'s promise: a refusal leaves every note — live and detached —
@@ -117,12 +117,12 @@ class AccidentalFitGateTest extends UnitTest {
 
     @Test
     void testARestampThatWidensAnotherFullLineIsRefusedAndLeavesEveryNoteAsItWas() {
-        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F);
+        var song = narrowestSongToFit(
+            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F), 1);
         var editedLine = song.getLine(0);
         var otherLine = song.getLine(1);
         var other = (NoteElement) otherLine.getElement(1);
         var detached = StaffElementFactory.note(F, Accidental.FLAT);
-        narrowToFit(otherLine);
 
         var restamps = ProjectedEdit.inserting(editedLine, editedLine.elementCount(), List.of(detached)).walk();
         var otherStateBefore = other.accidentalState();
@@ -156,13 +156,13 @@ class AccidentalFitGateTest extends UnitTest {
 
     @Test
     void testAnotherFullLineWhoseDrawnAccidentalsStayTheSameDoesNotRefuseTheEdit() {
-        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F + "s");
+        var song = atLineWidth(TOO_NARROW_LINE_WIDTH_SS,
+            () -> SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F + "s"));
         var editedLine = song.getLine(0);
         var otherLine = song.getLine(1);
         var other = (NoteElement) otherLine.getElement(1);
         var drawnBefore = other.accidentalState().drawn();
         var detached = StaffElementFactory.note(F, Accidental.SHARP);
-        setLineWidth(song, TOO_NARROW_LINE_WIDTH_SS);
 
         var restamps = ProjectedEdit.inserting(editedLine, editedLine.elementCount(), List.of(detached)).walk();
 

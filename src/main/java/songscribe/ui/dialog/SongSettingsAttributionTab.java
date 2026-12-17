@@ -54,6 +54,7 @@ import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
+import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
@@ -407,12 +408,10 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         return section;
     }
 
-    Font getAttributionFont() {
-        return attributionFont.get();
-    }
-
-    Font getSubAttributionFont() {
-        return subAttributionFont.get();
+    DocumentFonts withChosenFonts(DocumentFonts fonts) {
+        return fonts
+            .withFont(FontKey.ATTRIBUTION, attributionFont.get())
+            .withFont(FontKey.SUB_ATTRIBUTION, subAttributionFont.get());
     }
 
     private static void alignLabelWidths(JLabel... labels) {
@@ -459,8 +458,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      */
     private AttributionPreviewWidget.PreviewState buildPreviewState() {
         return new AttributionPreviewWidget.PreviewState(
-            attributionFont.get(),
-            subAttributionFont.get(),
+            withChosenFonts(FontSettingRow.defaultFonts()),
             getAttribution().lines(hasTranslation.get())
         );
     }
@@ -581,15 +579,14 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          * One value, so the binding can compare against what it last wrote and the tab's re-pack
          * effect fires only on a change to what is drawn.
          */
-        record PreviewState(Font attributionFont, Font subAttributionFont, AttributionLines lines) {}
+        record PreviewState(DocumentFonts fonts, AttributionLines lines) {}
 
         AttributionPreviewWidget(PreviewState initialState) {
             content = contentOf(initialState);
         }
 
         private static TextBlock contentOf(PreviewState state) {
-            return TextBlock.forAttributionLines(
-                state.lines(), state.attributionFont(), state.subAttributionFont());
+            return TextBlock.forAttributionLines(state.lines(), state.fonts());
         }
 
         /**

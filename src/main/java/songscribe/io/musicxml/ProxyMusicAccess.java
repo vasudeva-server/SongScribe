@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.function.Function;
 
 import jakarta.xml.bind.JAXBElement;
-
 import org.audiveris.proxymusic.AccidentalValue;
 import org.audiveris.proxymusic.BackwardForward;
 import org.audiveris.proxymusic.BarStyle;
@@ -79,11 +78,6 @@ final class ProxyMusicAccess {
 
     static boolean isYes(@Nullable YesNo value) {
         return value == YesNo.YES;
-    }
-
-    /** {@code null} when absent. */
-    static @Nullable Double decimal(@Nullable BigDecimal value) {
-        return value == null ? null : value.doubleValue();
     }
 
     static int integer(@Nullable BigInteger value, int fallback) {

@@ -248,10 +248,10 @@ final class EditSession extends ModificationSession {
     }
 
     @Override
-    <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body) {
+    <T> EditAnswer<T> editForResult(Supplier<T> body) {
         var refused = new EditAnswer.Refused<T>();
         var answer = new AtomicReference<EditAnswer<T>>(refused);
-        var outcome = edit(label, () -> answer.set(new EditAnswer.Accepted<>(body.get())));
+        var outcome = edit(null, () -> answer.set(new EditAnswer.Accepted<>(body.get())));
 
         return switch (outcome) {
             case ACCEPTED -> answer.get();

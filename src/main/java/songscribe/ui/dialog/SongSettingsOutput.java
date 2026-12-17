@@ -19,12 +19,8 @@
  */
 package songscribe.ui.dialog;
 
-import java.awt.Font;
-import java.util.Map;
-import java.util.Set;
-
 import songscribe.dom.SongMetadata;
-import songscribe.font.FontKey;
+import songscribe.font.DocumentFonts;
 
 /**
  * What {@code SongSettingsDialog} says when OK is pressed — the answering half of
@@ -32,44 +28,8 @@ import songscribe.font.FontKey;
  *
  * <p><strong>Producible from any state the controls can reach.</strong> Whether the values may
  * be committed is {@link DialogOps#validate()}'s question.
+ *
+ * @param fonts a role that the dialog does not edit keeps the font of the {@link SongSettingsInput}
  */
-public record SongSettingsOutput(SongMetadata metadata, EditedFonts fonts) {
-
-    /**
-     * One font for each role that the dialog edits. Immutable.
-     *
-     * @param byRole holds exactly the roles of {@link #ROLES}
-     */
-    public record EditedFonts(Map<FontKey, Font> byRole) {
-
-        static final Set<FontKey> ROLES = Set.of(
-            FontKey.TITLE,
-            FontKey.SUBTITLE,
-            FontKey.ATTRIBUTION,
-            FontKey.SUB_ATTRIBUTION,
-            FontKey.LYRICS,
-            FontKey.ANNOTATION
-        );
-
-        public EditedFonts {
-            if (!byRole.keySet().equals(ROLES)) {
-                throw new IllegalArgumentException("Not the edited font roles: " + byRole.keySet());
-            }
-
-            byRole = Map.copyOf(byRole);
-        }
-
-        /**
-         * @param role one of {@link #ROLES}
-         */
-        Font getFont(FontKey role) {
-            var font = byRole.get(role);
-
-            if (font == null) {
-                throw new IllegalArgumentException("Not an edited font role: " + role);
-            }
-
-            return font;
-        }
-    }
+public record SongSettingsOutput(SongMetadata metadata, DocumentFonts fonts) {
 }

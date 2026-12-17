@@ -135,7 +135,7 @@ class DeliveredEditTest extends UnitTest {
             caseOf("an element replaced", ElementReplacement.class,
                 song -> () -> song.getLine(FIRST_LINE).setElementStructurally(FIRST_ELEMENT, quaver())),
             caseOf("a line inserted", LineInsertion.class,
-                song -> () -> song.addLine(PLACE_AFTER_FIRST_LINE, new Line(song))),
+                song -> () -> song.insertEmptyLine(PLACE_AFTER_FIRST_LINE)),
             caseOf("a line deleted", LineDeletion.class, song -> () -> song.removeLine(FIRST_LINE)),
             caseOf("a line's key changed", LineKeyChange.class,
                 song -> () -> song.getLine(FIRST_LINE).setKey(Key.ONE_SHARP)),
@@ -188,10 +188,8 @@ class DeliveredEditTest extends UnitTest {
 
     private static DocumentFonts largerTitleFont(Song song) {
         var current = song.getFonts().getFont(FontKey.TITLE);
-        var fonts = DocumentFonts.defaultFonts();
-        fonts.setFont(FontKey.TITLE, current.getPSName(), current.getSize() + FONT_SIZE_STEP);
-
-        return fonts;
+        return DocumentFonts.defaultFonts()
+            .withFont(FontKey.TITLE, current.getPSName(), current.getSize() + FONT_SIZE_STEP);
     }
 
     private static Outcome deliver(DeliveryCase testCase) {

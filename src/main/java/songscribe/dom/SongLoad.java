@@ -52,7 +52,6 @@ public final class SongLoad {
     }
 
     /**
-     * @param lineWidth the line width of the song when the file states none
      * @invariant the report holds every change that {@code build} and the load stages reported
      *     through {@link Song#report}, in the order reported
      * @invariant the song has at least one line: when {@code build} adds none, the song has one empty
@@ -67,9 +66,9 @@ public final class SongLoad {
      *     {@link SpeedOutOfRangeException} when a speed in the song is out of range once the load
      *     stages have removed every mark that the song cannot keep
      */
-    public static <X extends Exception, Y extends Exception> LoadedSong run(Ss lineWidth, SongBuild<X, Y> build)
-        throws X, Y, RefusedSongException {
-        var load = Song.newInLoad(lineWidth);
+    public static <X extends Exception, Y extends Exception> LoadedSong run(
+        StoredLayout storedLayout, SongBuild<X, Y> build) throws X, Y, RefusedSongException {
+        var load = Song.newInLoad(storedLayout);
         var song = load.song();
 
         try {

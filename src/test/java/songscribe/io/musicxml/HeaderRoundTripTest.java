@@ -123,12 +123,12 @@ class HeaderRoundTripTest extends UnitTest {
      */
     private static DocumentFonts fontsOwnedBy(Set<FontKey> roles) {
         var defaults = DocumentFonts.defaultFonts();
-        var fonts = DocumentFonts.defaultFonts();
+        var fonts = defaults;
         var faces = InstalledFonts.getAllFonts();
 
         for (var role : roles) {
             var face = faces.get(role.ordinal() % faces.size());
-            fonts.setFont(role, face.getPSName(), FIRST_NON_DEFAULT_SIZE + role.ordinal());
+            fonts = fonts.withFont(role, face.getPSName(), FIRST_NON_DEFAULT_SIZE + role.ordinal());
             assertThat(fonts.getFont(role)).isNotEqualTo(defaults.getFont(role));
         }
 

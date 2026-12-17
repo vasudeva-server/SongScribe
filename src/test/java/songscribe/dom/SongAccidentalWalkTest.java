@@ -40,7 +40,7 @@ import static songscribe.dom.SongFactory.compactSong;
  *
  * <p>Each case records one edit through the same public route the UI edits through (an
  * {@code addElement}, {@code removeElement}, {@code setElement}, {@code modifyElement}, {@code setKey},
- * {@code addLine} or {@code removeLine} inside a modification bracket), which is what makes the
+ * {@code insertLine} or {@code removeLine} inside a modification bracket), which is what makes the
  * song run the chain walk in the first place; there is no separate call to trigger it.
  */
 class SongAccidentalWalkTest extends UnitTest {
@@ -182,10 +182,9 @@ class SongAccidentalWalkTest extends UnitTest {
     /** The inserted line is empty and has no key, so it inherits the key running into it and moves none. */
     private static Fixture emptyLineInsertionCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F, "" + F);
-        var insertedLine = new Line(song);
 
         return new Fixture(song,
-            () -> song.addLine(1, insertedLine),
+            () -> song.insertEmptyLine(1),
             () -> song.removeLine(1));
     }
 
@@ -213,7 +212,7 @@ class SongAccidentalWalkTest extends UnitTest {
 
         return new Fixture(song,
             () -> song.removeLine(1),
-            () -> song.addLine(1, removedLine));
+            () -> song.insertLine(1, removedLine));
     }
 
     /** The edit is a {@link Line#setKey} on an already-loaded line, which routes through {@link ChainEdit#lineRekeyed}. */
@@ -238,7 +237,7 @@ class SongAccidentalWalkTest extends UnitTest {
 
         return new Fixture(song,
             () -> song.removeLine(1),
-            () -> song.addLine(1, removedLine));
+            () -> song.insertLine(1, removedLine));
     }
 
     /** The inserted line carries its own key, so {@link ChainEdit#of} maps the edit to an insertion that reaches the next key change. */
@@ -253,7 +252,7 @@ class SongAccidentalWalkTest extends UnitTest {
         });
 
         return new Fixture(song,
-            () -> song.addLine(1, insertedLine),
+            () -> song.insertLine(1, insertedLine),
             () -> song.removeLine(1));
     }
 
@@ -297,6 +296,6 @@ class SongAccidentalWalkTest extends UnitTest {
 
         return new Fixture(song,
             () -> song.removeLine(1),
-            () -> song.addLine(1, removedLine));
+            () -> song.insertLine(1, removedLine));
     }
 }

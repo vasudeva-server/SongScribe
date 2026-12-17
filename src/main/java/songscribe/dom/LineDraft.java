@@ -21,18 +21,18 @@
 package songscribe.dom;
 
 /**
- * A new line that is built element by element before {@link Song#addLine(LineDraft)} places it
- * in its song, during a load or a suspension of mutation tracking. An append repairs nothing
- * around the element, which is correct only while the line is in no song: no lyric chain or
- * glissando can reach it yet.
+ * A new line that is built element by element before {@link #place} puts it in its song, during a
+ * load or a suspension of mutation tracking. An append repairs nothing around the element, which is
+ * correct only while the line is in no song: no lyric chain or glissando can reach it yet.
  */
 public final class LineDraft {
 
+    private final Song song;
+
     private final Line line;
 
-    private boolean placed = false;
-
     public LineDraft(Song song) {
+        this.song = song;
         line = new Line(song);
     }
 
@@ -44,26 +44,18 @@ public final class LineDraft {
     }
 
     /**
-     * The line is not placed yet. An element appended to a line that carries the song's terminal
-     * lands in front of the terminal, so the terminal stays last.
+     * The line is not placed yet.
      */
     public void append(StaffElement element) {
-        if (placed) {
-            throw new IllegalStateException("A placed line is edited through its operations");
-        }
-
         line.addElement(element);
     }
 
     /**
-     * The line is not placed yet.
+     * The line becomes the last line of its song. It is not placed yet, and the song is in a load or
+     * under a suspension of mutation tracking: nothing is repaired at the line break in front of the
+     * line, so in an edit a word or a melisma that crosses that break would stay unrepaired.
      */
-    Line place() {
-        if (placed) {
-            throw new IllegalStateException("The line is placed already");
-        }
-
-        placed = true;
-        return line;
+    public void place() {
+        song.insertLine(song.lineCount(), line);
     }
 }

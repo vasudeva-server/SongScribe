@@ -22,6 +22,7 @@ package songscribe.io.musicxml;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.audiveris.proxymusic.FormattedText;
 import org.audiveris.proxymusic.ScorePartwise;
@@ -35,24 +36,27 @@ import songscribe.dom.Attribution;
 import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
 import songscribe.dom.FileDate;
+import songscribe.dom.LineRest;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
+import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
+import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.io.DocumentValidation;
 
 /**
- * Maps the score-header of an unmarshalled {@code <score-partwise>} — the
+ * The score-header of an unmarshalled {@code <score-partwise>}: the
  * {@code <movement-*>} elements, {@code <identification>}, {@code <defaults>} and
- * the {@code <credit>} blocks — onto a {@link Song}.
+ * the {@code <credit>} blocks.
  * The inverse of {@link HeaderBuilder}.
  *
  * <p><b>Credit routing.</b> The writer emits composer, dates, place and fonts in both the head
@@ -63,18 +67,26 @@ final class HeaderMapper {
 
     private static final Logger LOG = LoggerFactory.getLogger(HeaderMapper.class);
 
-    private final Song song;
+    private Ss lineWidth;
+    private LineRest lineRest = LineRest.DEFAULT;
+    private double attributionUserYOffsetSs = 0;
+
+    private double rowHeightAdjustmentSs = 0;
+
+    private String underLyrics = "";
+    private String banglaLyrics = "";
+    private String translation = "";
+    private String footnotes = "";
 
     // A role takes its font from its FontFields. A file that has none for the role can state the
     // font in <defaults> or on a credit.
-    private final DocumentFonts documentFonts = DocumentFonts.defaultFonts();
+    private DocumentFonts documentFonts = DocumentFonts.defaultFonts();
 
     // The texts of the FontFields that the document has.
     private final Map<MiscellaneousField, String> fontFieldTexts = new EnumMap<>(MiscellaneousField.class);
 
     // The head-metadata fields below are accumulated from <movement-*>, <identification> and the
-    // subtitle credit, then assembled into one SongMetadata at the end of the mapping (see
-    // applyHeadMetadata).
+    // subtitle credit, then assembled into one SongMetadata by metadata().
 
     private String headTitle = "";
     private String headNumber = "";
@@ -99,23 +111,44 @@ final class HeaderMapper {
 
     // The subtitle recovered from the subtitle credit; empty when the document
     // carries no subtitle credit (a blank subtitle is never written, so absent and
-    // empty are indistinguishable). There is no setSubtitle mutator, so it is held
-    // here and folded into SongMetadata with the rest of the head.
+    // empty are indistinguishable).
     private String subtitle = "";
 
     // True once the attribution Y offset has been recovered. The writer emits the
     // same relative-y on every attribution credit, so only the first is read.
     private boolean attributionOffsetRead = false;
 
-    private HeaderMapper(Song song) {
-        this.song = song;
+    private HeaderMapper(Ss lineWidth) {
+        this.lineWidth = lineWidth;
     }
 
     /**
      * A role the document names no font for keeps its {@link DocumentFonts#defaultFonts()} value.
+     *
+     * @param lineWidth the line width when the document states none
      */
-    static void map(ScorePartwise score, Song song) throws SAXException {
-        new HeaderMapper(song).mapScore(score);
+    static HeaderMapper read(ScorePartwise score, Ss lineWidth) throws SAXException {
+        var header = new HeaderMapper(lineWidth);
+        header.mapScore(score);
+
+        return header;
+    }
+
+    StoredLayout storedLayout() {
+        return new StoredLayout(lineWidth, lineRest, attributionUserYOffsetSs);
+    }
+
+    /**
+     * @param song in a load
+     */
+    void applyTo(Song song) {
+        song.setMetadata(metadata(song::report));
+        song.setRowHeightAdjustmentSs(rowHeightAdjustmentSs);
+        song.setUnderLyrics(underLyrics);
+        song.setBanglaLyrics(banglaLyrics);
+        song.setTranslatedLyrics(translation);
+        song.setFootnotes(footnotes);
+        song.setFonts(documentFonts);
     }
 
     /**
@@ -136,11 +169,8 @@ final class HeaderMapper {
             mapCredit(credit);
         }
 
-        applyHeadMetadata();
-
         // After <defaults> and the credits, because the FontFields win over both.
         applyFontFields();
-        song.setFonts(documentFonts);
     }
 
     private void mapMovement(ScorePartwise score) {
@@ -182,13 +212,10 @@ final class HeaderMapper {
         var pageLayout = defaults.getPageLayout();
 
         if (pageLayout != null) {
-            var pageWidth = ProxyMusicAccess.decimal(pageLayout.getPageWidth());
+            var lineWidthSs = MusicXmlUnits.statedSs(MusicXmlTags.PAGE_WIDTH, pageLayout.getPageWidth());
 
-            if (pageWidth != null) {
-                // The conversion must not round: the width is a fractional model
-                // value that the writer emits exactly, so rounding here would shift
-                // it on every open.
-                song.setLineWidthSs(new Ss(MusicXmlUnits.tenthsToExactSs(pageWidth)));
+            if (lineWidthSs != null) {
+                applyLineWidth(lineWidthSs);
             }
         }
 
@@ -203,6 +230,25 @@ final class HeaderMapper {
         if (!lyricFonts.isEmpty()) {
             var lyricFont = lyricFonts.getFirst();
             applyFont(FontKey.LYRICS, new FontAttributes(lyricFont.getFontFamily(), lyricFont.getFontSize()));
+        }
+    }
+
+    private void applyLineWidth(double lineWidthSs) throws SAXException {
+        if (lineWidthSs <= 0) {
+            throw DocumentValidation.corrupt(
+                LOG, "Corrupt document: <{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH, lineWidthSs);
+        }
+
+        lineWidth = new Ss(lineWidthSs);
+    }
+
+    private void applyLineRest(MiscellaneousField field, String text) throws SAXException {
+        var lineRestSs = MusicXmlUnits.parseDoubleOrThrow(field.token(), text);
+
+        try {
+            lineRest = new LineRest(lineRestSs);
+        } catch (IllegalArgumentException e) {
+            throw DocumentValidation.corrupt(LOG, "Corrupt document: <{}> out of range: {}", field.token(), lineRestSs);
         }
     }
 
@@ -232,16 +278,14 @@ final class HeaderMapper {
 
         switch (creditType) {
             // Canonical — the subtitle has no <movement-*> equivalent, so the credit
-            // is its source of truth. Folded into SongMetadata with the rest of the
-            // head (there is no setSubtitle mutator).
+            // is its source of truth.
             case SUBTITLE -> subtitle = text;
 
-            // Canonical — the four score-below text blocks are standalone Song
-            // fields with direct setters.
-            case UNDERLYRICS -> song.setUnderLyrics(text);
-            case BANGLA_LYRICS -> song.setBanglaLyrics(text);
-            case TRANSLATION -> song.setTranslatedLyrics(text);
-            case FOOTNOTES -> song.setFootnotes(text);
+            // Canonical — no element of the head states the four score-below text blocks.
+            case UNDERLYRICS -> underLyrics = text;
+            case BANGLA_LYRICS -> banglaLyrics = text;
+            case TRANSLATION -> translation = text;
+            case FOOTNOTES -> footnotes = text;
 
             // Display-only attribution roles — the text is re-derived from the head
             // <creator>/<rights>/misc-fields, so it is ignored; only the shared
@@ -267,18 +311,18 @@ final class HeaderMapper {
     /**
      * The writer emits the same {@code relative-y} on every attribution credit.
      */
-    private void readAttributionOffsetOnce(@Nullable FormattedText creditWords) {
+    private void readAttributionOffsetOnce(@Nullable FormattedText creditWords) throws SAXException {
         if (attributionOffsetRead || creditWords == null) {
             return;
         }
 
-        var offsetTenths = ProxyMusicAccess.decimal(creditWords.getRelativeY());
+        var offsetSs = MusicXmlUnits.statedSs(MusicXmlTags.ATTR_RELATIVE_Y, creditWords.getRelativeY());
 
-        if (offsetTenths == null) {
+        if (offsetSs == null) {
             return;
         }
 
-        song.setAttributionUserYOffsetSs(MusicXmlUnits.tenthsToExactSs(offsetTenths));
+        attributionUserYOffsetSs = offsetSs;
         attributionOffsetRead = true;
     }
 
@@ -321,13 +365,10 @@ final class HeaderMapper {
 
             // A staff-space delta stored verbatim (the writer omits it when 0).
             case ROW_HEIGHT_ADJUSTMENT ->
-                song.setRowHeightAdjustmentSs(MusicXmlUnits.parseDoubleOrThrow(field.token(), text));
+                rowHeightAdjustmentSs = MusicXmlUnits.parseDoubleOrThrow(field.token(), text);
 
-            // A staff-space line rest stored verbatim (the writer omits it at the
-            // default); the setter clamps it, and an absent field leaves the song's
-            // default in place.
-            case DEFAULT_REST_LENGTH ->
-                song.setDefaultRestLengthSs(MusicXmlUnits.parseDoubleOrThrow(field.token(), text));
+            // The writer omits it at the default.
+            case DEFAULT_REST_LENGTH -> applyLineRest(field, text);
 
             case TITLE_FONT,
                  TITLE_FONT_SIZE,
@@ -364,7 +405,7 @@ final class HeaderMapper {
 
         // font-size is a schema decimal; the writer emits an integer point size.
         var size = (int) Math.round(MusicXmlUnits.parseDoubleOrThrow(MusicXmlTags.ATTR_FONT_SIZE, sizeText));
-        documentFonts.setFont(key, family, size);
+        documentFonts = documentFonts.withFont(key, family, size);
     }
 
     private void applyFontFields() throws SAXException {
@@ -375,7 +416,7 @@ final class HeaderMapper {
             var sizeText = fontFieldTexts.get(sizeField);
 
             if (name != null && sizeText != null) {
-                documentFonts.setFont(fontKey, name, MusicXmlUnits.parseIntOrThrow(sizeField.token(), sizeText));
+                documentFonts = documentFonts.withFont(fontKey, name, MusicXmlUnits.parseIntOrThrow(sizeField.token(), sizeText));
             }
         }
     }
@@ -383,24 +424,24 @@ final class HeaderMapper {
     /**
      * Builds the record once, so the subtitle credit's following the head cannot matter.
      */
-    private void applyHeadMetadata() {
+    private SongMetadata metadata(Consumer<RecordedChange> report) {
         var composer = new CreditedName(headComposer);
         var noDate = PartialDate.EmptyDate.INSTANCE;
 
-        song.setMetadata(new SongMetadata(
-            SongNumber.ofFileText(headNumber, song::report),
+        return new SongMetadata(
+            SongNumber.ofFileText(headNumber, report),
             new SongTitle(headTitle),
             new SongSubtitle(subtitle),
             new Attribution(
                 headPlace,
                 new MusicCredit(
-                    new Credit<>(composer, musicSource(), noDate).withFileDate(headMusicDate, song::report),
+                    new Credit<>(composer, musicSource(), noDate).withFileDate(headMusicDate, report),
                     headArrangement),
                 new Credit<>(CreditedName.forWords(headLyricist, composer), headLyricsSource, noDate)
-                    .withFileDate(headWordsDate, song::report),
+                    .withFileDate(headWordsDate, report),
                 headUnofficialTranslation
             )
-        ));
+        );
     }
 
     /**

@@ -211,11 +211,11 @@ class EditRefusalTest extends UnitTest {
     void testARefusedEditAnswersNoValueAndTheNextEditIsAccepted() {
         var song = fastSong();
 
-        var refused = song.editForResult(null, () -> {
+        var refused = song.editForResult(() -> {
             setTempo(song, SLOWEST_BPM);
             return true;
         });
-        var accepted = song.editForResult(null, () -> {
+        var accepted = song.editForResult(() -> {
             setTempo(song, SLIGHTLY_FASTER_BPM);
             return true;
         });

@@ -30,6 +30,7 @@ import javax.swing.JLabel;
 
 import songscribe.Strings;
 import songscribe.binding.ValueProperty;
+import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
@@ -202,8 +203,7 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
     }
 
     /**
-     * Whatever is put in comes back out: {@link #getLyricsFont()} and
-     * {@link #getAnnotationFont()} called straight afterwards answer the same two fonts.
+     * Whatever is put in comes back out of {@link #withChosenFonts}.
      */
     void populate(SongSettingsInput input) {
         var fonts = input.fonts();
@@ -211,11 +211,9 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         annotationFont.set(fonts.getFont(FontKey.ANNOTATION));
     }
 
-    Font getLyricsFont() {
-        return lyricsFont.get();
-    }
-
-    Font getAnnotationFont() {
-        return annotationFont.get();
+    DocumentFonts withChosenFonts(DocumentFonts fonts) {
+        return fonts
+            .withFont(FontKey.LYRICS, lyricsFont.get())
+            .withFont(FontKey.ANNOTATION, annotationFont.get());
     }
 }

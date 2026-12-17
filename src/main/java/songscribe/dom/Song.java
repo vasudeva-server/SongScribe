@@ -22,7 +22,6 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
@@ -49,14 +48,6 @@ import songscribe.util.StringUtils.ShortA;
  */
 public final class Song {
 
-    public static final double DEFAULT_REST_LENGTH_SS = 2.0;
-    private static final double MIN_DEFAULT_REST_LENGTH_SS = 1.0;
-
-    /**
-     * In staff spaces, the stand-in for a line width that is not positive.
-     */
-    public static final double FALLBACK_LINE_WIDTH_SS = 90.0;
-
     private static final String COMPOUND_HYPHEN = "-";
 
     // Never null: whether the header mark is drawn is decided by the mark's computed content
@@ -80,14 +71,9 @@ public final class Song {
 
     private DocumentFonts fonts = DocumentFonts.defaultFonts();
 
-    private double attributionUserYOffsetSs = 0;
-
     private double rowHeightAdjustmentSs = 0;
 
-    // Clamped to at least MIN_DEFAULT_REST_LENGTH_SS on every set.
-    private double defaultRestLengthSs = DEFAULT_REST_LENGTH_SS;
-
-    private double lineWidthSs;
+    private final StoredLayout storedLayout;
 
     private final IndexedList<Line> lineList = new IndexedList<>();
 
@@ -105,7 +91,7 @@ public final class Song {
     private int revision = 0;
 
     public Song(Ss lineWidth) {
-        lineWidthSs = lineWidth.value();
+        storedLayout = StoredLayout.ofNewSong(lineWidth);
         modifications = new EditSession(this);
 
         // Tracking is suspended so that setup changes post no SongDidChangeNotification to global
@@ -122,12 +108,12 @@ public final class Song {
      * A song with no lines, in a load until {@link #openForEditing}: a change records nothing
      * for undo and posts nothing, and a reported change goes into the load's report.
      */
-    static LoadSession newInLoad(Ss lineWidth) {
-        return new LoadSession(load -> new Song(load, lineWidth));
+    static LoadSession newInLoad(StoredLayout storedLayout) {
+        return new LoadSession(load -> new Song(load, storedLayout));
     }
 
-    private Song(LoadSession load, Ss lineWidth) {
-        lineWidthSs = lineWidth.value();
+    private Song(LoadSession load, StoredLayout storedLayout) {
+        this.storedLayout = storedLayout;
         modifications = load;
     }
 
@@ -209,14 +195,7 @@ public final class Song {
 
     /** Positive downward, from the position that layout gives the attribution block. */
     public double getAttributionUserYOffsetSs() {
-        return attributionUserYOffsetSs;
-    }
-
-    /**
-     * Records no mutation: written only by document load.
-     */
-    public void setAttributionUserYOffsetSs(double userYOffsetSs) {
-        attributionUserYOffsetSs = userYOffsetSs;
+        return storedLayout.attributionUserYOffsetSs();
     }
 
     public Key getStartingKey() {
@@ -277,21 +256,6 @@ public final class Song {
         return lines.get(location.lineIndex()).getElement(location.elementIndex());
     }
 
-    /**
-     * @param element an element in one of this song's lines
-     * @throws IllegalArgumentException when {@code element} is in no line of this song
-     */
-    public ElementLocation locationOf(StaffElement element) {
-        var line = element.requireParentLine();
-        var lineIndex = indexOfLine(line);
-
-        if (lineIndex == null) {
-            throw new IllegalArgumentException("element is in no line of this song: " + element);
-        }
-
-        return new ElementLocation(lineIndex, line.getElementIndex(element));
-    }
-
     public boolean isEmpty() {
         return lines.stream().allMatch(Line::isEmpty);
     }
@@ -300,16 +264,16 @@ public final class Song {
         return rowHeightAdjustmentSs;
     }
 
-    public double getDefaultRestLengthSs() {
-        return defaultRestLengthSs;
+    public LineRest getLineRest() {
+        return storedLayout.lineRest();
     }
 
     public Ss getLineWidthSs() {
-        return new Ss(lineWidthSs);
+        return storedLayout.lineWidth();
     }
 
     public void setTempo(Tempo tempo) {
-        mutateMetadata(MetadataField.TEMPO, this.tempo, tempo, () -> this.tempo = tempo);
+        changeMetadata(MetadataField.TEMPO, this.tempo, tempo, () -> this.tempo = tempo);
     }
 
     /**
@@ -325,102 +289,65 @@ public final class Song {
         return null;
     }
 
-    /**
-     * @return {@code null} when every line is empty
-     */
-    public @Nullable StaffElement firstElement() {
-        var lineIndex = firstNonEmptyLineIndex();
-
-        return lineIndex == null ? null : lines.get(lineIndex).getElement(0);
-    }
-
     public void setMetadata(SongMetadata newMetadata) {
-        mutateMetadata(
+        changeMetadata(
             MetadataField.SONG_METADATA, metadata, newMetadata, () -> metadata = newMetadata
         );
     }
 
     public void setUnderLyrics(String text) {
         var newLyrics = normalizeUnderLyrics(text);
-        mutateLyrics(LyricsField.UNDER, underLyrics, newLyrics, () -> underLyrics = newLyrics);
+        changeLyrics(LyricsField.UNDER, underLyrics, newLyrics, () -> underLyrics = newLyrics);
     }
 
     public void setBanglaLyrics(String text) {
         var newLyrics = normalizeBanglaLyrics(text);
-        mutateLyrics(LyricsField.BANGLA, banglaLyrics, newLyrics, () -> banglaLyrics = newLyrics);
+        changeLyrics(LyricsField.BANGLA, banglaLyrics, newLyrics, () -> banglaLyrics = newLyrics);
     }
 
     public void setTranslatedLyrics(String text) {
         var newLyrics = normalizeTranslatedLyrics(text);
-        mutateLyrics(
+        changeLyrics(
             LyricsField.TRANSLATED, translatedLyrics, newLyrics,
             () -> translatedLyrics = newLyrics);
     }
 
     public void setFootnotes(String text) {
         var newFootnotes = normalizeFootnotes(text);
-        mutateMetadata(MetadataField.FOOTNOTES, footnotes, newFootnotes, () -> footnotes = newFootnotes);
+        changeMetadata(MetadataField.FOOTNOTES, footnotes, newFootnotes, () -> footnotes = newFootnotes);
     }
 
     public void setFonts(DocumentFonts newFonts) {
-        if (fonts.equals(newFonts)) {
-            return;
-        }
-
-        var oldFonts = fonts;
-        withModification(() -> applyChange(new FontChange(oldFonts, newFonts), () -> fonts = newFonts));
+        change(fonts, newFonts, new FontChange(fonts, newFonts), () -> fonts = newFonts);
     }
 
     public void setRowHeightAdjustmentSs(double rowHeightAdjustment) {
-        mutateLayout(
-            LayoutField.ROW_HEIGHT_ADJUSTMENT_SS, rowHeightAdjustmentSs, rowHeightAdjustment,
+        change(
+            rowHeightAdjustmentSs, rowHeightAdjustment,
+            new LayoutChange(LayoutField.ROW_HEIGHT_ADJUSTMENT_SS, rowHeightAdjustmentSs, rowHeightAdjustment),
             () -> rowHeightAdjustmentSs = rowHeightAdjustment
         );
     }
 
-    /**
-     * Records no mutation: written only by document load.
-     */
-    public void setDefaultRestLengthSs(double defaultRestLength) {
-        defaultRestLengthSs = Math.max(MIN_DEFAULT_REST_LENGTH_SS, defaultRestLength);
+    private void changeMetadata(MetadataField field, Object current, Object newValue, Runnable apply) {
+        change(current, newValue, new MetadataChange(field, current, newValue), apply);
+    }
+
+    private void changeLyrics(LyricsField field, String current, String newValue, Runnable apply) {
+        withModification(
+            Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LYRICS),
+            () -> change(current, newValue, new LyricsChange(field, current, newValue), apply));
     }
 
     /**
-     * Records no mutation: written only by document load.
+     * @param current  compared with {@code newValue} by {@code equals}, so that an equal value
+     *                 records nothing
+     * @param mutation the change from {@code current} to {@code newValue}
      */
-    public void setLineWidthSs(Ss lineWidth) {
-        lineWidthSs = lineWidth.value();
-    }
-
-    /**
-     * {@code current} and {@code newValue} compare by value, so that setting an unchanged value
-     * records nothing.
-     */
-    private void mutateMetadata(
-        MetadataField field, @Nullable Object current, @Nullable Object newValue, Runnable apply
-    ) {
-        if (Objects.equals(current, newValue)) {
-            return;
+    private void change(Object current, Object newValue, Mutation mutation, Runnable apply) {
+        if (!current.equals(newValue)) {
+            withModification(() -> applyChange(mutation, apply));
         }
-
-        withModification(() -> applyChange(new MetadataChange(field, current, newValue), apply));
-    }
-
-    private void mutateLayout(LayoutField field, double current, double newValue, Runnable apply) {
-        if (current == newValue) {
-            return;
-        }
-
-        withModification(() -> applyChange(new LayoutChange(field, current, newValue), apply));
-    }
-
-    private void mutateLyrics(LyricsField field, String current, String newValue, Runnable apply) {
-        if (current.equals(newValue)) {
-            return;
-        }
-
-        withModification(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LYRICS),
-            () -> applyChange(new LyricsChange(field, current, newValue), apply));
     }
 
     /**
@@ -428,104 +355,86 @@ public final class Song {
      * element as it crosses a line break.
      *
      * @param index {@code 0..}{@link #lineCount()}
+     * @effects the line after a new first line keeps the key that it ran in, and the new line runs in
+     *     that key
+     * @effects a new last line takes the terminal, with its annotation and its hand-placed offsets
      */
     public Line insertEmptyLine(int index) {
         var line = new Line(this);
-        addLine(index, line);
-        return line;
-    }
-
-    /**
-     * The song is not open for editing: it is in a load or under a suspension of mutation
-     * tracking. The placement repairs nothing at the line break in
-     * front of the line, so in an edit it would leave a word or a melisma that crosses that break
-     * unrepaired.
-     *
-     * @param draft built for this song, and not placed before
-     */
-    public void addLine(LineDraft draft) {
-        if (recordsChanges()) {
-            throw new IllegalStateException("A drafted line is placed only during a load or a suspension");
-        }
-
-        addLine(lines.size(), draft.place());
-    }
-
-    /**
-     * When the insertion makes {@code line} the new last line, the terminal moves to it with its
-     * annotation, so the last element of the last line is always a valid terminal. The terminal does
-     * not move during a load, where the last line is not known until every line is added, nor while
-     * mutation tracking is suspended, nor while replaying, because the replayed batch already holds
-     * the move.
-     *
-     * <p>A tie on the last note of a line ends at the start of the next line, so the insertion can
-     * move the end of a tie crossing out of the line before {@code line} or out of {@code line};
-     * the tie rule ({@link TieRule}) judges both lines.
-     */
-    void addLine(int index, Line line) {
-        if (line.getSong() != this) {
-            throw new IllegalArgumentException("Line must be constructed with this Song");
-        }
-
-        var willBecomeNewLast = index == lines.size();
-        var previousLastLine = lines.isEmpty() ? null : lines.getLast();
 
         withModification(() -> {
             insertLine(index, line);
 
-            if (willBecomeNewLast && repairsItself()) {
-                terminal.maintainOnLastLineChange(previousLastLine, line);
+            if (index == 0) {
+                line.setKey(lines.get(1).getRunningKey());
+            }
+
+            if (line.isLast()) {
+                terminal.moveTerminal(lines.get(index - 1), line);
             }
         });
+
+        return line;
     }
 
-    private void insertLine(int index, Line line) {
+    /**
+     * Repairs nothing, neither the key of the first line, the terminal nor a word, a melisma or a
+     * tie that crosses the place of the line. An edit owes each of these.
+     *
+     * @param line built for this song, and not one of its lines
+     */
+    void insertLine(int index, Line line) {
         applyChange(new LineInsertion(index, line), () -> lineList.insert(index, line));
     }
 
     /**
-     * A normally-tracked removal always leaves the song with at least one line: removing the sole
-     * line first inserts a fresh one after it, which takes the sole line's own key, and removing
-     * the last line installs the terminal on the new last line. A closing repeat at the end of that
-     * line stays a closing repeat, so {@code :|:} becomes {@code :|}, and any other line then ends
-     * in a final double barline. The final double barline takes the place of a single or a double
-     * barline that ends that line, and follows any other element. A fresh line always ends in a
-     * final double barline. Both repairs are skipped while replaying, because the batch already
-     * holds their changes. During a load or a suspension of mutation tracking both are skipped too,
-     * so the line must not be the sole one.
+     * Repairs nothing, as {@link #insertLine} does. The line must not be the sole one. It keeps its
+     * elements, and they keep pointing at it, so {@link #insertLine} puts it back unchanged.
+     */
+    void takeOutLine(int index) {
+        applyChange(new LineDeletion(index, lines.get(index)), () -> lineList.remove(index));
+    }
+
+    /**
+     * The song keeps at least one line: a fresh line takes the place of a sole line, with the key
+     * that the sole line starts in. The removal of the last line leaves a terminal on the new last
+     * line. A closing repeat at the end of that line stays a closing repeat, so {@code :|:} becomes
+     * {@code :|}, and any other line then ends in a final double barline. The final double barline
+     * takes the place of a single or a double barline that ends that line, and follows any other
+     * element.
      *
-     * <p>The removed line keeps its elements, and they keep pointing at it, so undo can put it
-     * back unchanged. The last note of the line before is untied, and the change report has no
-     * entry for that untie.
+     * <p>The last note of the line before is untied, and the change report has no entry for that
+     * untie. No lyric chain is repaired: {@link #deleteLine} is the deletion that a user performs.
      *
-     * <p>Repairs no lyric chain, so undo and redo can replay it. {@link #deleteLine} is the
-     * deletion an edit performs.
+     * <p>Must be called in an edit.
      */
     void removeLine(int index) {
         var deletedLine = lines.get(index);
-        var wasLast = index == lines.size() - 1;
+        var wasLast = deletedLine.isLast();
 
         withModification(() -> {
             // Recorded before the deletion, so reverse-order undo puts the line back before it
             // re-ties the anchor.
             deletedLine.untieEntering();
 
-            if (lines.size() == 1 && repairsItself()) {
-                // Inserted before the removal, so the song is never empty and the key invariant
-                // always has a line to read the key from. The key is set by name, because the
-                // fresh line inherits the key the sole line ends in.
+            // The first line inherits from nothing, so it needs a key of its own before it becomes
+            // the first. setKey drops a key equal to the one that the line still inherits.
+            if (lines.size() == 1) {
                 var freshLine = new Line(this);
-                insertLine(index + 1, freshLine);
-                freshLine.setKey(deletedLine.getKey());
+                insertLine(1, freshLine);
+                freshLine.writeKey(deletedLine.getRunningKey());
+            } else if (index == 0) {
+                var newFirstLine = lines.get(1);
+
+                if (newFirstLine.getKey() == null) {
+                    newFirstLine.writeKey(newFirstLine.getRunningKey());
+                }
             }
 
-            applyChange(
-                new LineDeletion(index, deletedLine),
-                () -> lineList.remove(index)
-            );
+            takeOutLine(index);
 
-            if (wasLast && repairsItself()) {
-                terminal.maintainOnLastLineChange(null, lines.getLast());
+            if (wasLast) {
+                terminal.ensureTerminalAtEndOf(lines.getLast());
             }
         });
     }
@@ -558,20 +467,6 @@ public final class Song {
         } else if (lineIndex < lines.size()) {
             lines.get(lineIndex).repairChainsAfterDeletion(0, scriptsWithWordEnd);
         }
-    }
-
-    public boolean isTerminal(StaffElement element, Line line) {
-        return terminal.isTerminal(element, line);
-    }
-
-    /**
-     * Returns {@code false} for an element that belongs to no line. That is right for an
-     * applicability predicate but wrong for an invariant check, which must not treat "cannot
-     * tell" as "safe": a check inside the DOM must use {@link #isTerminal(StaffElement, Line)}.
-     */
-    public static boolean isTerminalOfItsSong(StaffElement element) {
-        var line = element.getParentLine();
-        return line != null && line.getSong().isTerminal(element, line);
     }
 
     TerminalMaintainer terminal() {
@@ -688,13 +583,12 @@ public final class Song {
      * As {@link #edit}, under the same obligations and with the same refusal, for a caller that
      * also needs a value from {@code body}.
      *
-     * @param label as for {@link #edit}
      * @return the value of {@code body}, or that the song refused the edit; during a load, always
      *     the value
      * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
      */
-    public <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body) {
-        return modifications.editForResult(label, body);
+    public <T> EditAnswer<T> editForResult(Supplier<T> body) {
+        return modifications.editForResult(body);
     }
 
     /**

@@ -22,38 +22,18 @@ package songscribe.font;
 
 import java.awt.Font;
 import java.util.EnumMap;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.ToIntFunction;
 
 import songscribe.prefs.Prefs;
-import songscribe.prefs.SystemPrefsKey;
 
 /**
- * Mutable holder for the eight document-level font roles.
+ * One font for each {@link FontKey} of a document. Immutable.
  */
 public final class DocumentFonts {
 
-    private record FontPrefsKeys(FontKey key, SystemPrefsKey nameKey, SystemPrefsKey sizeKey) {}
+    private final EnumMap<FontKey, Font> fonts;
 
-    private static final FontPrefsKeys[] FONT_PREFS_KEYS = {
-        new FontPrefsKeys(FontKey.TITLE,           SystemPrefsKey.TITLE_FONT,           SystemPrefsKey.TITLE_FONT_SIZE),
-        new FontPrefsKeys(FontKey.SUBTITLE,        SystemPrefsKey.SUBTITLE_FONT,        SystemPrefsKey.SUBTITLE_FONT_SIZE),
-        new FontPrefsKeys(FontKey.LYRICS,          SystemPrefsKey.LYRICS_FONT,          SystemPrefsKey.LYRICS_FONT_SIZE),
-        new FontPrefsKeys(FontKey.ATTRIBUTION,     SystemPrefsKey.ATTRIBUTION_FONT,     SystemPrefsKey.ATTRIBUTION_FONT_SIZE),
-        new FontPrefsKeys(FontKey.SUB_ATTRIBUTION, SystemPrefsKey.SUB_ATTRIBUTION_FONT, SystemPrefsKey.SUB_ATTRIBUTION_FONT_SIZE),
-        new FontPrefsKeys(FontKey.ANNOTATION,      SystemPrefsKey.ANNOTATION_FONT,      SystemPrefsKey.ANNOTATION_FONT_SIZE),
-        new FontPrefsKeys(FontKey.FOOTNOTE,        SystemPrefsKey.FOOTNOTE_FONT,        SystemPrefsKey.FOOTNOTE_FONT_SIZE),
-        new FontPrefsKeys(FontKey.BANGLA,          SystemPrefsKey.BANGLA_FONT,          SystemPrefsKey.BANGLA_FONT_SIZE),
-    };
-
-    private final EnumMap<FontKey, Font> fonts = new EnumMap<>(FontKey.class);
-
-    public DocumentFonts() {}
-
-    /** Independent copy: mutations to either instance do not affect the other. */
-    public DocumentFonts(DocumentFonts other) {
-        fonts.putAll(other.fonts);
+    private DocumentFonts(EnumMap<FontKey, Font> fonts) {
+        this.fonts = fonts;
     }
 
     public Font getFont(FontKey key) {
@@ -98,42 +78,38 @@ public final class DocumentFonts {
         return getFont(FontKey.BANGLA);
     }
 
-    public void setFont(FontKey key, Font font) {
-        fonts.put(key, font);
+    public DocumentFonts withFont(FontKey key, Font font) {
+        var changed = new EnumMap<>(fonts);
+        changed.put(key, font);
+
+        return new DocumentFonts(changed);
     }
 
-    public void setFont(FontKey key, String psName, int size) {
-        fonts.put(key, InstalledFonts.createFont(psName, size));
+    public DocumentFonts withFont(FontKey key, String psName, int size) {
+        return withFont(key, InstalledFonts.createFont(psName, size));
     }
 
     /**
      * The defaults are built in, and no preference overrides them.
      */
     public static DocumentFonts defaultFonts() {
-        return buildFrom(Prefs::getDefaultString, Prefs::getDefaultInt);
-    }
+        var defaults = new EnumMap<FontKey, Font>(FontKey.class);
 
-    private static DocumentFonts buildFrom(
-        Function<? super SystemPrefsKey, String> nameSource,
-        ToIntFunction<? super SystemPrefsKey> sizeSource
-    ) {
-        var result = new DocumentFonts();
-
-        for (var entry : FONT_PREFS_KEYS) {
-            result.setFont(entry.key(), nameSource.apply(entry.nameKey()), sizeSource.applyAsInt(entry.sizeKey()));
+        for (var key : FontKey.values()) {
+            defaults.put(key, InstalledFonts.createFont(
+                Prefs.getDefaultString(key.defaultNameKey()), Prefs.getDefaultInt(key.defaultSizeKey())));
         }
 
-        return result;
+        return new DocumentFonts(defaults);
     }
 
     @Override
     public boolean equals(Object obj) {
-        return this == obj ||
-            obj instanceof DocumentFonts other && Objects.equals(fonts, other.fonts);
+        return this == obj || obj instanceof DocumentFonts other && fonts.equals(other.fonts);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hashCode(fonts);
+        return fonts.hashCode();
     }
 }

@@ -84,15 +84,28 @@ final class MusicXmlUnits {
         return shiftSs != 0 ? ssAsTenths(shiftSs) : null;
     }
 
-    static double tenthsToExactSs(double tenths) {
-        return tenths / MusicXmlTags.TENTHS_PER_STAFF_SPACE;
+    /**
+     * Never rounds, because a rounded line width would move on every open and save.
+     *
+     * @param tenths null when the document does not state the position
+     * @return null when {@code tenths} is null
+     * @throws SAXException when {@code tenths} is out of the range of a {@code double}
+     */
+    static @Nullable Double statedSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
+        if (tenths == null) {
+            return null;
+        }
+
+        return DocumentValidation.requireFinite(LOG, tag, tenths.doubleValue()) / MusicXmlTags.TENTHS_PER_STAFF_SPACE;
     }
 
     /**
-     * @param tenths null when the attribute is absent, which selects 0
+     * As {@link #statedSs}, with 0 for a position that the document does not state.
      */
-    static double tenthsToExactSs(@Nullable BigDecimal tenths) {
-        return tenths == null ? 0 : tenthsToExactSs(tenths.doubleValue());
+    static double offsetSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
+        var stated = statedSs(tag, tenths);
+
+        return stated == null ? 0 : stated;
     }
 
     static int parseIntOrThrow(String tag, String raw) throws SAXException {

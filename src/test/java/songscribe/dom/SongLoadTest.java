@@ -398,7 +398,7 @@ class SongLoadTest extends UnitTest {
     void testALoadWhoseRepairTakesTheMarkThatKeptALaterBeatChangeInRangeIsRefused(RefusedLoadCase testCase) {
         var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
 
-        assertThatThrownBy(() -> SongLoad.<RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
+        assertThatThrownBy(() -> SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), song -> {
             song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
             addLines(song, builder);
 
@@ -430,7 +430,7 @@ class SongLoadTest extends UnitTest {
     private static SongLoad.LoadedSong loadSongThatSeveralStagesRepair() throws RefusedSongException {
         var sameCount = ratioOf(REPAIRED_TUPLET_GRADE.number(), NoteValue.QUARTER);
 
-        return SongLoad.<RuntimeException, RuntimeException>run(SongFactory.TEST_LINE_WIDTH, song -> {
+        return SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), song -> {
             addLines(song,
                 leadingLine -> leadingLine.append(crotchet()),
                 line -> {

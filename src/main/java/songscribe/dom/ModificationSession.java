@@ -61,7 +61,7 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
 
     abstract EditOutcome edit(@Nullable String label, Runnable body);
 
-    abstract <T> EditAnswer<T> editForResult(@Nullable String label, Supplier<T> body);
+    abstract <T> EditAnswer<T> editForResult(Supplier<T> body);
 
     abstract void whenAccepted(Runnable followUp);
 

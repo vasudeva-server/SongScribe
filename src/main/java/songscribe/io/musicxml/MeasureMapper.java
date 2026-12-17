@@ -349,7 +349,7 @@ final class MeasureMapper {
 
     private void commitCurrentLine() {
         if (currentDraft != null) {
-            song.addLine(currentDraft);
+            currentDraft.place();
         }
     }
 
@@ -567,7 +567,7 @@ final class MeasureMapper {
      * pairs with is a damaged mark, as is a stop that no start pairs with, a pair on two lines,
      * and a pair with no note between its start and its stop.
      */
-    private void resolveEndings(List<ChildSite> sites) {
+    private void resolveEndings(List<ChildSite> sites) throws SAXException {
         OpenEnding open = null;
         StaffElement lastElement = null;
 
@@ -594,7 +594,7 @@ final class MeasureMapper {
                         // invisible barline carrying it always precedes — including across a
                         // line break.
                         open = new OpenEnding(
-                            host, MusicXmlUnits.tenthsToExactSs(marker.relativeY()), site.line);
+                            host, MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, marker.relativeY()), site.line);
                     } else if (MusicXmlTags.NUMBER_2.equals(marker.number()) && isStop) {
                         if (open == null) {
                             dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, on(site.line));
@@ -678,7 +678,7 @@ final class MeasureMapper {
      * @return {@code null} when it carries none or no text
      */
     @Nullable
-    private static ReadAnnotation annotationOf(Direction direction) {
+    private static ReadAnnotation annotationOf(Direction direction) throws SAXException {
         var content = readDirection(direction);
         var placement = content.placement();
         var words = content.words();
@@ -695,7 +695,7 @@ final class MeasureMapper {
             : AnnotationXml.fromXml(halign);
 
         return ReadAnnotation.fromText(words.getValue(), alignment, AnnotationXml.fromXml(placement),
-            MusicXmlUnits.tenthsToExactSs(words.getRelativeY()));
+            MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, words.getRelativeY()));
     }
 
     private static DirectionContent readDirection(Direction direction) {
@@ -906,7 +906,7 @@ final class MeasureMapper {
      * intra-line span, so a pair on two lines is a damaged mark, as is a start that no stop pairs
      * with, a stop that no start pairs with, and a wedge that no note follows.
      */
-    private void resolveHairpins(List<ChildSite> sites) {
+    private void resolveHairpins(List<ChildSite> sites) throws SAXException {
         var pendingWedges = new ArrayList<Unbound<Wedge>>();
         OpenHairpin open = null;
 
@@ -951,7 +951,8 @@ final class MeasureMapper {
      * hairpins can share a note.
      */
     @Nullable
-    private OpenHairpin applyWedges(@Nullable OpenHairpin open, NoteSite noteSite, List<Unbound<Wedge>> wedges) {
+    private OpenHairpin applyWedges(@Nullable OpenHairpin open, NoteSite noteSite, List<Unbound<Wedge>> wedges)
+        throws SAXException {
         OpenHairpin started = null;
         var hasStop = false;
 
@@ -973,8 +974,8 @@ final class MeasureMapper {
             dropDangling(ChangeHeading.HAIRPINS_REMOVED, started);
             started = new OpenHairpin(noteSite, new WedgeStart(
                 kind,
-                MusicXmlUnits.tenthsToExactSs(wedge.getRelativeX()),
-                MusicXmlUnits.tenthsToExactSs(wedge.getRelativeY())));
+                MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_X, wedge.getRelativeX()),
+                MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, wedge.getRelativeY())));
         }
 
         if (started == null) {
@@ -1177,7 +1178,7 @@ final class MeasureMapper {
     /**
      * Start is processed before stop so a note carrying both builds the single-note trill.
      */
-    private void resolveTrills(List<NoteSite> notes) {
+    private void resolveTrills(List<NoteSite> notes) throws SAXException {
         OpenTrill open = null;
 
         for (var note : notes) {

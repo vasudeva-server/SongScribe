@@ -55,6 +55,7 @@ import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
+import songscribe.dom.LineRest;
 import songscribe.dom.Lyric;
 import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
@@ -67,6 +68,7 @@ import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
+import songscribe.dom.StoredLayout;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
@@ -77,6 +79,8 @@ import songscribe.dom.TupletNormalTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.SongFactory.TEST_LINE_WIDTH;
+import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongFactory.compactTokens;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
@@ -257,7 +261,9 @@ class MusicXmlSchemaTest extends UnitTest {
             durations(), pitchesAndKeys(), noteMarks(), bars(), metronomeMarks(), annotations(), lyrics(),
             List.of(), compact("N F")));
 
-        var song = songOfLines(lines);
+        var layout = new StoredLayout(
+            TEST_LINE_WIDTH, new LineRest(LineRest.DEFAULT.valueSs() + OFFSET_SS), OFFSET_SS);
+        var song = atLayout(layout, () -> songOfLines(lines));
 
         song.withModification(() -> {
             for (var i = 0; i < markedLines.size(); i++) {
@@ -270,9 +276,7 @@ class MusicXmlSchemaTest extends UnitTest {
         song.setBanglaLyrics("bangla");
         song.setTranslatedLyrics("translation");
         song.setFootnotes("footnote");
-        song.setAttributionUserYOffsetSs(OFFSET_SS);
         song.setRowHeightAdjustmentSs(OFFSET_SS);
-        song.setDefaultRestLengthSs(Song.DEFAULT_REST_LENGTH_SS + OFFSET_SS);
 
         return song;
     }

@@ -51,8 +51,10 @@ final class SongMapper {
         // passes here and reports the corruption a mapper finds.
         HeaderMapper.checkProvenance(score);
 
-        return SongLoad.run(lineWidth, song -> {
-            HeaderMapper.map(score, song);
+        var header = HeaderMapper.read(score, lineWidth);
+
+        return SongLoad.run(header.storedLayout(), song -> {
+            header.applyTo(song);
 
             return MeasureMapper.map(score, song, SupportedFeature.declaredIn(score));
         });

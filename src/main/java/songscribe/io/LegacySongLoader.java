@@ -33,6 +33,7 @@ import org.xml.sax.SAXException;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
+import songscribe.dom.StoredLayout;
 
 /**
  * Loads a {@link songscribe.dom.Song} from a file without requiring a {@code ScoreView}.
@@ -80,7 +81,7 @@ public final class LegacySongLoader {
             throw new SAXException("Failed to create SAX parser", e);
         }
 
-        var loaded = SongLoad.<SAXException, IOException>run(lineWidth, song -> {
+        var loaded = SongLoad.<SAXException, IOException>run(StoredLayout.ofNewSong(lineWidth), song -> {
             var reader = new SongIO.DocumentReader(song);
             parser.parse(source, reader);
 
