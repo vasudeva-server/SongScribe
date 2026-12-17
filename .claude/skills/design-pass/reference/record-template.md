@@ -58,7 +58,7 @@ register at step 9, before this file is deleted.
 
 ## Domain promises decided
 
-Every domain promise step 4 wrote without confirmation, grouped by class, in the
-four-line form of `reference/classification.md`. Step 8 hands this list to the
+Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
+five-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
 ```

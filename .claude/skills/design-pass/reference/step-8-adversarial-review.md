@@ -12,12 +12,20 @@ yourself is the same reader again, which is the thing this step exists to get
 past. State that the pass is at its adversarial review, name what changed and
 which packages the change reaches, and stop there.
 
+**Before you hand over the list, repeat the searches of *Settled* in
+`classification.md` for each entry yourself**, and delete each entry that an
+earlier decision settles or that has no alternative. The agent of step 4 searched
+once, and the user must never see a question that they already answered. When no
+entry is left, do not mention promises.
+
 **Hand over the record's *Domain promises decided* with that statement.** Steps
 4 through 7 ran with no review, so every promise on that list is a judgment
 about notation that nobody confirmed, and the tests of step 5 already agree with
 it. Ask for accept, correct or reject on each entry. A corrected or rejected
 promise is a finding like any other below: the Javadoc and the tests derived
-from it change in this step. Waiting is the whole step;
+from it change in this step. Write each answer into *Settled promises* of
+`plans/design-pass-register.md` as soon as the user gives it, with each other
+decision about how the app acts that the user makes in the review. Waiting is the whole step;
 nothing else in the tree moves while it runs.
 
 **Every finding gets an answer, and the answer lands here.** A finding against

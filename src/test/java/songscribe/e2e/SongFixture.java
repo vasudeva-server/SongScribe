@@ -245,7 +245,15 @@ enum SongFixture {
 
     /** Two notes, tied. */
     TWO_TIED_NOTES("two-tied-notes", Map.of(
-        Place.SECOND_NOTE, onFirstLine(1)));
+        Place.SECOND_NOTE, onFirstLine(1))),
+
+    /**
+     * Two lines of two notes. One word, the song's only lyric, has a syllable on the last note of the
+     * first line and another on the first note of the second.
+     */
+    WORD_ACROSS_LINE_BREAK("word-across-line-break", Map.of(
+        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1),
+        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0)));
 
     /** A place that a test acts on, named for what stands there when the song is loaded. */
     enum Place {

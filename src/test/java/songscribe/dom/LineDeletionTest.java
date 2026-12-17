@@ -66,8 +66,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  *       under it closes on the last note left under it, and its syllable is an ordinary one when
  *       no note is left.</li>
  *   <li>A deleted element with no lyric changes no lyric and stops no repair beside it.</li>
- *   <li>A deleted line is a gap like any other, between the line before it and the line after
- *       it.</li>
+ *   <li>A deleted line takes with it every word that has some of its syllables on that line and
+ *       others on another line. To any other word and to a melisma, it is a gap like any other.</li>
  * </ul>
  *
  * <p>A deletion that takes the note a tie ends on, by {@link Line#removeRange} or
@@ -228,18 +228,32 @@ class LineDeletionTest extends UnitTest {
 
     static Stream<LineDeletionCase> lineDeletionCases() {
         return Stream.of(
-            new LineDeletionCase("a word that ended on the line and one that began there each end at the gap",
+            new LineDeletionCase("a word that ended on the line and one that began there are both deleted",
                 List.of(
-                    List.of(syllable("hel", SyllableEnd.CONTINUES)),
+                    List.of(syllable("say", SyllableEnd.WORD_END), syllable("hel", SyllableEnd.CONTINUES)),
                     List.of(syllable("lo", SyllableEnd.WORD_END), syllable("wor", SyllableEnd.CONTINUES)),
-                    List.of(syllable("ld", SyllableEnd.WORD_END))),
-                List.of(List.of("hel"), List.of("ld"))),
-            new LineDeletionCase("a word that ran through the line stays one word across the gap",
+                    List.of(syllable("ld", SyllableEnd.WORD_END), syllable("now", SyllableEnd.WORD_END))),
+                List.of(List.of("say", ""), List.of("", "now"))),
+            new LineDeletionCase("a word that ran through the line is deleted on both sides of the gap",
                 List.of(
                     List.of(syllable("a", SyllableEnd.CONTINUES)),
                     List.of(syllable("b", SyllableEnd.CONTINUES)),
                     List.of(syllable("c", SyllableEnd.WORD_END))),
-                List.of(List.of("a-"), List.of("c"))),
+                List.of(List.of(""), List.of(""))),
+            new LineDeletionCase("a word that ended on the line goes with every syllable and carrier before it",
+                List.of(
+                    List.of(syllable("a", SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN),
+                        syllable("b", SyllableEnd.CONTINUES_COMPOUND), carrier(Lyric.Carrier.Kind.COMPOUND)),
+                    List.of(syllable("c", SyllableEnd.WORD_END)),
+                    List.of(syllable("x", SyllableEnd.WORD_END))),
+                List.of(List.of("", "", "", ""), List.of("x"))),
+            new LineDeletionCase("a word that began on the line goes with the melisma of its last syllable",
+                List.of(
+                    List.of(syllable("x", SyllableEnd.WORD_END)),
+                    List.of(syllable("a", SyllableEnd.CONTINUES)),
+                    List.of(syllable("b", SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA),
+                        carrier(Lyric.Carrier.Kind.MELISMA_END), syllable("y", SyllableEnd.WORD_END))),
+                List.of(List.of("x"), List.of("", "", "", "y"))),
             new LineDeletionCase("a word that crosses an empty line stays one word across the gap",
                 List.of(
                     List.of(syllable("a", SyllableEnd.CONTINUES)),
@@ -252,12 +266,12 @@ class LineDeletionTest extends UnitTest {
                     List.of(carrier(Lyric.Carrier.Kind.HYPHEN)),
                     List.of(syllable("c", SyllableEnd.WORD_END))),
                 List.of(List.of("a-"), List.of("c"))),
-            new LineDeletionCase("a word that began on the line loses its carriers on the next line",
+            new LineDeletionCase("a word that began on the line goes with its carriers on the next line",
                 List.of(
                     List.of(syllable("x", SyllableEnd.WORD_END)),
                     List.of(syllable("a", SyllableEnd.CONTINUES)),
                     List.of(carrier(Lyric.Carrier.Kind.HYPHEN), syllable("c", SyllableEnd.WORD_END))),
-                List.of(List.of("x"), List.of("", "c"))),
+                List.of(List.of("x"), List.of("", ""))),
             new LineDeletionCase("a melisma that lost only notes under its extender closes across the gap",
                 List.of(
                     List.of(syllable("la", SyllableEnd.MELISMA)),

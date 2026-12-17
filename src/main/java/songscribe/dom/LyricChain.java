@@ -585,7 +585,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     private void endDanglingWord(LyricAt<R, Lyric.Syllable> found) {
         var position = found.position();
 
-        if (!found.lyric().end().continuesWord() || nextSyllableOfWord(position) != null) {
+        if (!found.lyric().end().continuesWord() || nextSyllableOfWord(found) != null) {
             return;
         }
 
@@ -595,11 +595,15 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * @return {@code null} when the word of the syllable at {@code from} reaches no syllable after
-     *     it across its carriers
+     * @return {@code null} when {@code from} ends its word, or when its word reaches no syllable
+     *     after it across its carriers
      */
-    private @Nullable LyricPosition<R> nextSyllableOfWord(LyricPosition<R> from) {
-        for (var position = from.nextInChain(); position != null; position = position.nextInChain()) {
+    private @Nullable LyricPosition<R> nextSyllableOfWord(LyricAt<R, Lyric.Syllable> from) {
+        if (!from.lyric().end().continuesWord()) {
+            return null;
+        }
+
+        for (var position = from.position().nextInChain(); position != null; position = position.nextInChain()) {
             var lyric = lyricAt(position);
 
             if (lyric instanceof Lyric.Syllable) {
@@ -612,6 +616,65 @@ public final class LyricChain<R extends LyricRun<R>> {
         }
 
         return null;
+    }
+
+    /**
+     * A word that has a syllable on each side of a gap.
+     *
+     * @param first  the word's first syllable
+     * @param before its last syllable before the gap
+     * @param after  its first syllable after the gap
+     */
+    record WordAcross<R extends LyricRun<R>>(LyricPosition<R> first, LyricPosition<R> before, LyricPosition<R> after) {}
+
+    /**
+     * @return {@code null} when no word has a syllable on each side of the gap
+     */
+    @Nullable WordAcross<R> wordAcross(int gapIndex) {
+        var before = syllableAtOrBefore(LyricPosition.beforeGap(run, gapIndex));
+
+        if (before == null) {
+            return null;
+        }
+
+        var after = nextSyllableOfWord(before);
+
+        if (after == null) {
+            return null;
+        }
+
+        var first = before.position();
+
+        for (var opener = wordRunningInto(first); opener != null; opener = wordRunningInto(first)) {
+            first = opener.position();
+        }
+
+        return new WordAcross<>(first, before.position(), after);
+    }
+
+    /**
+     * Deletes every syllable of the word, the carriers between them, and the melisma of its last
+     * syllable.
+     *
+     * @param firstSyllable on any run
+     */
+    void deleteWord(LyricPosition<R> firstSyllable) {
+        @Nullable LyricPosition<R> position = firstSyllable;
+
+        while (position != null && lyricAt(position) instanceof Lyric.Syllable syllable) {
+            // Read before the carriers that lead to it are removed.
+            var next = nextSyllableOfWord(new LyricAt<>(position, syllable));
+            var following = position.nextInChain();
+
+            removeWordCarriersFrom(following);
+
+            if (syllable.sustainsMelisma()) {
+                removeMelismaCarriersFrom(following);
+            }
+
+            eraseLyric(position);
+            position = next;
+        }
     }
 
     void removeLyric(int index) {

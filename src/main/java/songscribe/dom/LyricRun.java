@@ -199,8 +199,16 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * <p>Must be called during a load, on the song's last line. Idempotent.
      */
     default void stopMelismasAtSongEnd() {
+        stopMelismasAt(elementCount());
+    }
+
+    /**
+     * Stops, in each script, the melisma that crosses the gap on the last lyric before it. The notes
+     * after the gap that held its carriers hold no lyric. A word that crosses the gap still does.
+     */
+    default void stopMelismasAt(int gapIndex) {
         for (var script : Script.values()) {
-            lyricChain(script).settleMelismaAcross(elementCount(), LyricChain.GapCrossing.BREAKS);
+            lyricChain(script).settleMelismaAcross(gapIndex, LyricChain.GapCrossing.BREAKS);
         }
     }
 

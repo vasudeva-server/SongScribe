@@ -359,10 +359,10 @@ public final class Song {
     }
 
     /**
-     * An empty line breaks no lyric chain: a word or a melisma crosses a line that holds no
-     * element as it crosses a line break.
-     *
      * @param index {@code 0..}{@link #lineCount()}
+     * @effects each word that {@link SplitWords#ofLineInsertion} answers is deleted
+     * @effects a melisma that crosses the place of the new line stops on the last note before it, and
+     *     the notes after the new line hold no lyric of it
      * @effects the line after a new first line keeps the key that it ran in, and the new line runs in
      *     that key
      * @effects a new last line takes the terminal, with its annotation and its hand-placed offsets
@@ -371,6 +371,13 @@ public final class Song {
         var line = new Line(this);
 
         withModification(() -> {
+            SplitWords.ofLineInsertion(this, index).delete();
+
+            if (index > 0) {
+                var previousLine = lines.get(index - 1);
+                previousLine.stopMelismasAt(previousLine.elementCount());
+            }
+
             insertLine(index, line);
 
             if (index == 0) {
@@ -448,8 +455,9 @@ public final class Song {
      *     that untie
      * @effects each key change that the deletion leaves restating the key before it is removed, on
      *     every line that the moved key reaches
-     * @effects in each script, the words and melismas on the two sides of the gap stay apart when
-     *     the deleted line held the end of a word in that script, and otherwise join across the gap
+     * @effects each word that {@link SplitWords#ofLineDeletion} answers is deleted, on every line
+     * @effects a melisma that loses only notes under it closes on the last note left under it, and
+     *     one that loses its syllable is removed
      */
     public void deleteLine(int lineIndex) {
         var deletedLine = lines.get(lineIndex);
@@ -462,6 +470,7 @@ public final class Song {
             ? EnumSet.noneOf(Script.class)
             : deletedLine.scriptsWithWordEndIn(new StaffElementRun.ElementRange(0, deletedCount - 1));
 
+        SplitWords.ofLineDeletion(deletedLine).delete();
         removeLine(lineIndex);
 
         if (lineIndex > 0) {

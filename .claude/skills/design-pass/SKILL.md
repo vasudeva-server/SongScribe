@@ -29,7 +29,9 @@ gate*. Steps 4 through 7 decide and execute with no check, and the adversarial
 review of step 8 reads everything the pass made.
 
 **The user is asked only how the app must act or look, or a musical question**, as *Who
-Decides* in `~/.claude/rules/base.md` states. Every question of structure is
+Decides* in `~/.claude/rules/base.md` states. **No question goes to the user twice**: in every
+step, make the searches of *Settled* in `reference/classification.md` before you ask one, and
+write each answer into *Settled promises* in `plans/design-pass-register.md`. Every question of structure is
 settled in the pass. *The advisor* in this skill is the one that file defines.
 
 **Between steps, tell the user only what they must act on**, as *Messages to the
@@ -85,7 +87,7 @@ state. A map that names one system and asks nothing has no document.
 passed the gate of step 3, and what they decide past that — the contracts, the
 tests, the fixes to test-only surface — is reviewed whole at step 8. The one
 thing they record for that review is every domain promise the contracts step
-decided, in the record's *Domain promises decided*.
+decided and no earlier decision settles, in the record's *Domain promises decided*.
 
 The documents live in one directory per pass, `plans/design-pass-<pass>/`, where
 `<pass>` is the register row the pass took — the number with its suffix, so a

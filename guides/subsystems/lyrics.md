@@ -18,6 +18,8 @@ Read `LyricChain` first.
 - `AtRepeat`
 - `GracePairLyrics`
 - `LyricRun`
+- `SplitWords`
+- `SplitWordPrompt`
 - `LyricsChange`
 - `LyricsField`
 - `ActiveScriptDidChangeNotification`
@@ -53,5 +55,7 @@ Read `LyricChain` first.
   lyric written straight onto an element escapes the modification bracket and undo misses it.
 - Make every edit of a single lyric through `LyricChain.commit`, so the lyric editor and the
   Delete key keep the words and melismas whole by one set of rules.
+- Ask through `SplitWordPrompt` before a command inserts or deletes a line, because the edit deletes
+  each word that it splits.
 - Continue a word and a melisma across a line break and never across a repeat, so the keys that
   continue a chain stop at a repeat, and Tab does not.

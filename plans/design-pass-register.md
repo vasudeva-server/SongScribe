@@ -42,10 +42,11 @@ git holds what it said, the Javadoc and `guides/` hold the design it produced,
 and a record left behind is a second account of the system that drifts from the
 first.
 
-Two things must leave the record before it goes: anything a **later** pass owns,
-which moves to *Carry-forward findings* below, and any change to the system's
+Three things must leave the record before it goes: anything a **later** pass owns,
+which moves to *Carry-forward findings* below; any change to the system's
 membership, entry point or cross-type rules, which goes to its file in
-`guides/subsystems/` inside the pass that learned it. A finding that is neither —
+`guides/subsystems/` inside the pass that learned it; and each decision of the
+user about how the app acts, which goes to *Settled promises* below. A finding that is none of these —
 resolved, or this pass's own — leaves with the file.
 
 ## What a Notes cell holds
@@ -435,6 +436,64 @@ the reason for it is still in hand.
   ending, so the skipped span starts at the start note and not at the bracket. `MidiRepeatTest` has
   one ending, whose second bracket ends on a note, and it always plays from the start of the song.
   `MidiPlaybackSpeedTest` plays from a given note, but in a song with no ending.
+
+## Settled promises
+
+How the app acts, as the user decided or accepted it. **No pass asks the user about one of these
+again, under any name.** `reference/classification.md` of the `/design-pass` skill states the search
+that each pass makes here. A pass adds each promise that the user decides, and replaces a line only
+when the user changes the decision.
+
+**Lines and the end of a song**
+
+- A new first line takes the key of the old first line, and the old first line keeps its key.
+- A line that becomes the first one keeps the key that it ran in.
+- A new last line takes the final barline, with its annotation and its hand-placed position. A change
+  of the kind of final barline keeps both too.
+- When the last line is deleted, a closing repeat that ends the new last line stays a closing
+  repeat, so `:|:` becomes `:|`. Any other ending becomes a final double barline.
+- The deletion of the sole line leaves a new line in the key of the sole line, with a final double
+  barline.
+- A key edit that gives a key change the key in front of it deletes that key change.
+
+**Lyrics**
+
+- The insertion of a line between two syllables of a word asks first, and then deletes the word.
+  The deletion of a line that holds some syllables of a word asks in the same way, whether the other
+  syllables are on the line before or on the line after. This holds in every script.
+- The insertion of a line into a melisma stops the melisma on the last note before the line, and
+  asks nothing.
+- The title that Song Settings takes from the lyrics joins the syllables of a word with no hyphen,
+  except between the parts of a compound word or where the text of a syllable has one. A melisma
+  ends its word.
+- A title from lyric words capitalizes each word after the first, and each part of a hyphenated word
+  after its first part. It drops a comma, semicolon, colon, hyphen, dash, period or ellipsis from its
+  end, and keeps a question mark, an exclamation mark and a closing quotation mark or bracket.
+
+**Spacing**
+
+- The space between two neighboring elements is at least one staff space. A file with a smaller value
+  is refused as damaged.
+
+**Credits and dates**
+
+- Roles that one person holds in one form share a credit, in the order Words, Music, Arrangement,
+  Translation. The Javadoc of `Attribution` and `CreditForm` states the layout of the credits.
+- Words and music by Sri Chinmoy alone are always credited "by".
+- A blank lyricist is the composer.
+- A song by Sri Chinmoy alone is from 1940 to 2007. A song by any other name, one that holds him and
+  another person included, is from 1000 to 9999.
+- The score shows "1975", "May 1975" and "May 4, 1975".
+- A damaged date in a file keeps each part that is valid, and the change report names the change. A day
+  past the end of the month becomes the last day. A year that is not four digits gives no date.
+
+**Attachments and playback**
+
+- An annotation above the staff keeps only the first of its lines.
+- A fermata plays its note for half again its written length.
+- Each dynamic sounds at a fixed share of the master velocity of the song.
+- After a repeat, each note plays at the speed written at its own place in the score.
+- Playback ends where the written length of the last note or rest ends.
 
 ## Blockers
 

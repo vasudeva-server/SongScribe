@@ -83,15 +83,46 @@ downstream is tested against, and the tests will agree with it.
 
 ---
 
+## Settled — write it, and never list it
+
+**A promise that was decided before is not a question.** To ask the user again
+wastes their time and reopens a decision that the code, the tests and other
+passes build on. Before you list a domain promise, search for its decision in all
+of these places:
+
+1. *Settled promises* in `plans/design-pass-register.md`;
+2. the Javadoc, the guides and the test descriptions **at the commit the pass
+   started from**. A domain promise that one of them stated there is settled,
+   whoever wrote it, because earlier reviews passed over it. A sentence this pass
+   wrote settles nothing;
+3. the **Decision:** lines and the answers of the user in the documents of this
+   pass and of the row it was split from;
+4. the closed passes and the fixes of their reviews:
+   `git log -S'<words of the promise>' -- src guides plans` and
+   `git log --grep='<subject>'`, with `git show <commit>^:<path>` for a deleted
+   record. A commit that made the app act this way on purpose settles the
+   promise.
+
+**A found decision ends the matter**: the promise goes into the Javadoc, where a
+caller needs it, and not on the list. A promise for which you found no
+alternative is not on the list either, because the user has nothing to decide.
+
+A settled promise returns to the user only when **this pass changes how the app
+acts**, or when two decisions contradict each other. Then the entry names the
+earlier decision and its source, and says what is different now.
+
+---
+
 ## The list
 
 Write each domain promise into the Javadoc as your best reading, and in the same
-edit add it to the record's *Domain promises decided*, grouped by class. The
+edit add each one that is not settled to the record's *Domain promises decided*, grouped by class. The
 contracts step has no review of its own, so that list is what the adversarial
-review reads to find every promise nobody confirmed. A domain promise that is in
-the Javadoc and not on the list is a guess the reviewer cannot tell from a fact.
+review reads to find every promise nobody confirmed. An
+unsettled domain promise that is in the Javadoc and not on the list is a guess the
+reviewer cannot tell from a fact.
 
-State each entry as four lines, in plain English rather than Javadoc, so the
+State each entry as five lines, in plain English rather than Javadoc, so the
 reviewer judges the promise and not its wording.
 
 ```
@@ -108,9 +139,12 @@ reviewer judges the promise and not its wording.
   which is what a lyricist re-timing a line would expect. I favor the first
   because the syllable belongs to the note, not to the position, but this is the
   call I cannot make.
+
+  Not settled: no line in *Settled promises*, no Javadoc or test at the start
+  commit, and `git log -S'dangling hyphen'` finds only this pass.
 ```
 
-The four parts and why each is there:
+The five parts and why each is there:
 
 1. **Proposing** — the promise, stated so a caller could rely on it.
 2. **Today** — what the implementation actually does. When the proposal and the
@@ -118,9 +152,10 @@ The four parts and why each is there:
    it is also your own check that the implementation could in principle violate
    the promise, since a contract the code cannot violate is describing the code.
 3. **Also defensible** — the readings you rejected. Omitting these is what makes
-   a wrong contract look right. If you genuinely found no alternative, say that
-   rather than leaving the line out.
-4. **Where it came from** — fold into the above, but be explicit when a proposal
+   a wrong contract look right.
+4. **Not settled** — the searches of *Settled* that you made and what they
+   answered. An entry without this line does not go to the user.
+5. **Where it came from** — fold into the above, but be explicit when a proposal
    came from reading the method body rather than from the domain. That is not
    disqualifying, and hiding it is.
 

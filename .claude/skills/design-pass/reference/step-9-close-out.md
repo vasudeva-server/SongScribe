@@ -1,7 +1,7 @@
 ## Step 9: Close out
 
 **Harvest, and delete the record** — `plans/design-pass-register.md` states
-why under *The record is working memory*. Two things leave the record first:
+why under *The record is working memory*. Three things leave the record first:
 
 1. **Anything a later pass owns** goes to the register's *Carry-forward
    findings*, tagged with the row that owns it — `**→ Pass 7.**` — with file and
@@ -18,7 +18,12 @@ why under *The record is working memory*. Two things leave the record first:
    goes to its file in `guides/subsystems/`, written in this pass rather than
    promised to a later one. Structure goes nowhere: the Serena tools give it.
 
-Both go into `plans/design-pass-<pass>/findings-9.md` first, each item a
+3. **Each decision of the user about how the app acts**, in any step of the pass,
+   goes to the register's *Settled promises*, one line for each. Confirm that each
+   answer of the user in the record and in the findings documents has its line. A
+   decision that is not there is one that a later pass asks again.
+
+All go into `plans/design-pass-<pass>/findings-9.md` first, each item a
 confirmation, or a decision where the owning row is in doubt. **Then the gate**, as
 *Running the gate* in `SKILL.md` states. Here every item goes to the advisor, with
 the pass's documents, and the advisor also says what the harvest left out. The

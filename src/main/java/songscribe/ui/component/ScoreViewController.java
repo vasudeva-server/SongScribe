@@ -228,12 +228,17 @@ public final class ScoreViewController {
 
         // The two relative variants are disabled without a line selection,
         // so requireSelectedLine() is only called where it is known to be valid.
-        switch (message.getType()) {
-            case ADD_AT_END -> song.insertEmptyLine(song.lineCount());
-            case INSERT_BEFORE -> song.insertEmptyLine(requireSelectedLine());
-            case INSERT_AFTER -> song.insertEmptyLine(requireSelectedLine() + 1);
+        var index = switch (message.getType()) {
+            case ADD_AT_END -> song.lineCount();
+            case INSERT_BEFORE -> requireSelectedLine();
+            case INSERT_AFTER -> requireSelectedLine() + 1;
+        };
+
+        if (!SplitWordPrompt.confirmInsertion(song, index)) {
+            return;
         }
 
+        song.insertEmptyLine(index);
         score.deselect();
     }
 
@@ -852,7 +857,13 @@ public final class ScoreViewController {
             outcome = deleteSelectedTarget(targetLine, selectedTarget);
         } else if (score.canDeleteLine()) {
             var lineIndex = requireSelectedLine();
-            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofLineDeletion(song.getLine(lineIndex)));
+            var line = song.getLine(lineIndex);
+
+            if (!SplitWordPrompt.confirmDeletion(line)) {
+                return;
+            }
+
+            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofLineDeletion(line));
 
             if (startingMarkStep == null) {
                 return;
