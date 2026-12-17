@@ -82,3 +82,5 @@ through 7 decide and execute on their own, so a type or placement question left
 open here is not asked again before the whole tree is reviewed.
 
 **Snapshot per change or per coherent group.**
+
+**Stop when the step is committed**, as *The two stops* in `SKILL.md` states.

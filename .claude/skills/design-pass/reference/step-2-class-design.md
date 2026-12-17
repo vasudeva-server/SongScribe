@@ -71,3 +71,5 @@ the step's *Notes*, so the answer comes from the reasoning that produced the ite
 and not from your reconstruction of it. Where the agent does not answer, take the
 answer from the item and the code, and tell the user that it comes from there. The
 agent changes no production file at any point.
+
+**Stop when the step is committed**, as *The two stops* in `SKILL.md` states.
