@@ -10,7 +10,8 @@ still exist to explain what the pass believed.
 the pass does not choose it and does not stand in for it — a review you perform
 yourself is the same reader again, which is the thing this step exists to get
 past. State that the pass is at its adversarial review, name what changed and
-which packages the change reaches, and stop there.
+which packages the change reaches, say that `/design-pass <pass> check-passed`
+continues the pass when the review passes, and stop there.
 
 **Before you hand over the list, repeat the searches of *Settled* in
 `classification.md` for each entry yourself**, and delete each entry that an
@@ -43,6 +44,7 @@ code has not been reviewed. Rounds are cheap against a pass that has just
 restructured a subsystem.
 
 **The step is complete only when the user says the review passed.** Not when the
-findings are fixed, not when you believe they are — when they say so. Until then
+findings are fixed, not when you believe they are — when they say so, in a reply
+or with the `check-passed` argument, which step 0 states. Until then
 step 9 does not begin: it deletes the record and every findings document, and a
 review still open is work those documents are the memory of.

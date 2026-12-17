@@ -1,9 +1,12 @@
 ## Step 0: Resolve, check, resume
 
-`$ARGUMENTS` is a **row number in the register**, `plans/design-pass-register.md`
+`$ARGUMENTS` is `[<row>] [check-passed]`. Both parts are optional.
+
+`<row>` is a **row number in the register**, `plans/design-pass-register.md`
 — `0`, `7`, `18`, or a suffixed row a split produced, `14a`. Nothing else is a
 target: the register decides what a pass covers and in what order, so work that
-is not on it gets a row before it gets a pass.
+is not on it gets a row before it gets a pass. `check-passed` is not a target:
+*The `check-passed` argument* below states what it does.
 
 **A number whose row has been split is not a target.** If `14` now reads `14a`,
 `14b`, `14c`, take the first of them in table order that is 🔄, or otherwise the
@@ -12,7 +15,7 @@ first that is ⏳. The table order is a dependency fact, so it decides.
 **A number below the register's next free number that has no row is a completed
 pass.** Say so and stop.
 
-**With no argument, take the work already open**, in this order:
+**With no row number, take the work already open**, in this order:
 
 1. **A row marked 🔄 resumes.** Its record holds the state; open it and continue
    at the first step not marked ✅. Where more than one row is 🔄, take the first
@@ -21,6 +24,28 @@ pass.** Say so and stop.
    dependency fact, not a preference, so nothing further down is ready before it.
    Suffixed rows sort inside their number — `14a`, `14b`, then `15`.
 3. **No ⏳ row left means the regime is done.** Say so; do not invent a target.
+
+### The `check-passed` argument
+
+**`check-passed` is the user's statement that the review of step 8 passed.** Do
+not ask the user to confirm it, and do not ask for the review again.
+
+With no row number, it applies to the first 🔄 row in table order whose first
+step not marked ✅ is step 8 or step 9. With no such row, say so and stop: it never
+starts a ⏳ row.
+
+Do the numbered items at the end of this document first, as on any resume. Then
+read the record:
+
+- **A step from 1 through 7b is not ✅.** Name the step, change nothing, and
+  stop. The review read a tree that the pass had not finished.
+- **Step 8 is not ✅.** Where an entry of *Domain promises decided* has no answer
+  from the user, do what step 8 states for that list first, because step 9 deletes
+  it. Then mark step 8 ✅, delete each of its notes that step 9 does not act on,
+  and commit, as step 8 does for a round that needs no fix. Continue with step 9.
+- **Step 8 is ✅ already.** Continue with step 9, from where its row stands.
+
+### Read the row
 
 Say which row you took, and whether you resumed it or started it, before touching
 anything.
