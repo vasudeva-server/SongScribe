@@ -27,7 +27,6 @@ import songscribe.Strings;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
-import songscribe.dom.Song;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintReport;
 import songscribe.report.ReportRow.ChangeRow;
@@ -49,8 +48,8 @@ public final class ReportRows {
     }
 
     /**
-     * @param lintReport the current lint report of {@code song}
-     * @param changes the report of the most recent edit, undo, redo or load of {@code song}
+     * @param lintReport the current lint report of the song
+     * @param changes the report of the most recent edit, undo, redo or load of the song
      * @return a {@link ChangeRow} for each change in {@code changes} and a {@link LintRow} for each
      *         finding in {@code lintReport}
      * @invariant every change row comes before every lint row
@@ -63,14 +62,14 @@ public final class ReportRows {
      * @invariant the location of a lint row names the line and the element of its finding's mark,
      *            counted from 1, and the row holds that mark
      */
-    public static ReportRows of(Song song, LintReport lintReport, ChangeReport changes) {
+    public static ReportRows of(LintReport lintReport, ChangeReport changes) {
         var rows = new ArrayList<ReportRow>();
 
         // Stream.sorted is stable on an ordered stream.
-        changes.changes().stream().sorted(CHANGE_ORDER).map(ReportRows::changeRow).forEach(rows::add);
+        changes.changes().stream().sorted(CHANGE_ORDER).map(ChangeRow::new).forEach(rows::add);
 
         for (var finding : lintReport.findings()) {
-            rows.add(lintRow(song, finding));
+            rows.add(lintRow(finding));
         }
 
         return new ReportRows(rows);
@@ -80,35 +79,13 @@ public final class ReportRows {
         return rows;
     }
 
-    private static ChangeRow changeRow(ReportedChange change) {
-        var where = change.where();
-        var location = where == null ? null : lineLocation(where);
-
-        return new ChangeRow(change.heading().text(), location, change.reason().text());
-    }
-
-    /**
-     * {@code finding} is from the current lint report of {@code song}.
-     */
-    private static LintRow lintRow(Song song, LintFinding finding) {
-        var mark = finding.mark();
-        var elementLocation = mark.element().location();
+    private static LintRow lintRow(LintFinding finding) {
+        var elementLocation = finding.element().location();
 
         // Indices are 0-based in the model and shown 1-based, as the user counts them.
         var location = Strings.get(Strings.REPORT_LOCATION_ELEMENT,
                                    elementLocation.lineIndex() + 1,
                                    elementLocation.elementIndex() + 1);
-        return new LintRow(finding.heading().text(), location, finding.description(), mark);
-    }
-
-    private static String lineLocation(LineRange range) {
-        var first = range.firstIndex() + 1;
-        var last = range.lastIndex() + 1;
-
-        if (first == last) {
-            return Strings.get(Strings.REPORT_LOCATION_LINE, first);
-        }
-
-        return Strings.get(Strings.REPORT_LOCATION_LINE_RANGE, first, last);
+        return new LintRow(finding, location);
     }
 }

@@ -24,10 +24,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Fixtures;
-import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
+import songscribe.dom.LineRange;
+import songscribe.dom.MarkDamage;
+import songscribe.dom.ReportedChange;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.report.ReportRow.ChangeRow;
 
@@ -65,8 +69,8 @@ class AttachmentNotHeldReportTest extends E2ETest {
 
         assertThat(typeAt(markedNote)).as("the note becomes a barline").isEqualTo(ElementType.SINGLE_BARLINE);
         assertThat(messages.changeRows()).containsExactlyInAnyOrder(
-            firstLineRow(Strings.REPORT_FERMATAS_REMOVED, Strings.REPORT_REASON_BAR_CANNOT_HOLD),
-            firstLineRow(Strings.REPORT_TEMPO_CHANGES_REMOVED, Strings.REPORT_REASON_BAR_CANNOT_HOLD));
+            firstLineRow(ChangeHeading.FERMATAS_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD),
+            firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD));
 
         undo.undo();
 
@@ -84,15 +88,14 @@ class AttachmentNotHeldReportTest extends E2ETest {
 
         assertThat(messages.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
         assertThat(messages.changeRows()).containsExactlyInAnyOrder(
-            firstLineRow(Strings.REPORT_TEMPO_CHANGES_REMOVED, Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT),
-            firstLineRow(Strings.REPORT_FERMATAS_REMOVED, Strings.REPORT_REASON_DAMAGED_WRONG_ELEMENT));
+            firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.WRONG_ELEMENT),
+            firstLineRow(ChangeHeading.FERMATAS_REMOVED, MarkDamage.WRONG_ELEMENT));
     }
 
-    private static ChangeRow firstLineRow(String headingKey, String reasonKey) {
-        return new ChangeRow(
-            Strings.get(headingKey),
-            Strings.get(Strings.REPORT_LOCATION_LINE, ScoreDriver.FIRST_LINE + 1),
-            Strings.get(reasonKey));
+    private static ChangeRow firstLineRow(ChangeHeading heading, ChangeReason reason) {
+        var firstLine = new LineRange(ScoreDriver.FIRST_LINE, ScoreDriver.FIRST_LINE);
+
+        return new ChangeRow(new ReportedChange(heading, reason, firstLine));
     }
 
     private ElementType typeAt(ElementLocation location) {

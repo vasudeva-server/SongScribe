@@ -103,7 +103,7 @@ class ReportRowsTest extends UnitTest {
     @Test
     void testEveryChangeRowComesBeforeEveryLintRow() {
         var song = songWithFindings();
-        var rows = ReportRows.of(song, lintReportOf(song), MIXED_CHANGES).rows();
+        var rows = ReportRows.of(lintReportOf(song), MIXED_CHANGES).rows();
         var changeRowCount = MIXED_CHANGES.changes().size();
 
         assertThat(rows).as("the song has findings").hasSizeGreaterThan(changeRowCount);
@@ -124,7 +124,7 @@ class ReportRowsTest extends UnitTest {
         var song = songWithFindings();
         var lintReport = lintReportOf(song);
         var findingMarks = lintReport.findings().stream().map(LintFinding::mark).toList();
-        var rowMarks = ReportRows.of(song, lintReport, ChangeReport.EMPTY).rows().stream()
+        var rowMarks = ReportRows.of(lintReport, ChangeReport.EMPTY).rows().stream()
                                  .map(row -> ((LintRow) row).mark())
                                  .toList();
 
@@ -155,7 +155,7 @@ class ReportRowsTest extends UnitTest {
     @Test
     void testALintRowNamesTheLineAndElementOfItsMarkCountedFromOne() {
         var song = songWithFindings();
-        var lintRows = ReportRows.of(song, lintReportOf(song), ChangeReport.EMPTY).rows();
+        var lintRows = ReportRows.of(lintReportOf(song), ChangeReport.EMPTY).rows();
 
         assertThat(lintRows).as("the song has findings").isNotEmpty();
 
@@ -187,7 +187,7 @@ class ReportRowsTest extends UnitTest {
     private static List<ReportRow> rowsWithNoFindings(ChangeReport changes) {
         var song = new Song(SongFactory.TEST_LINE_WIDTH);
 
-        return ReportRows.of(song, lintReportOf(song), changes).rows();
+        return ReportRows.of(lintReportOf(song), changes).rows();
     }
 
     private static String locationOf(StaffElement element) {

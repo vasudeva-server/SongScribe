@@ -96,7 +96,7 @@ class MessagesPanelMarksTest extends E2ETest {
             var song = loaded.song();
             var lintReport = new Linter(song).getReport(Script.LATIN);
 
-            return ReportStatus.of(ReportRows.of(song, lintReport, loaded.report()));
+            return ReportStatus.of(ReportRows.of(lintReport, loaded.report()));
         });
         assertThat(loadedStatus).as("the fixture's load gives findings").isNotEqualTo(ReportStatus.EMPTY);
         panel.hideMessagesPanel();

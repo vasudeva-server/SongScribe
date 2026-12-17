@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`. |
+| 32 | Report | `report` | 🔄 | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
 | 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
@@ -404,19 +404,6 @@ the reason for it is still in hand.
   click of `PreviewElementInserter`.
 - **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
   the double-click on the attribution block, which opens Song Settings.
-- **→ Pass 32.** `report/ReportRowsTest` is untriaged.
-- **→ Pass 32.** What `report` takes from `lint`, which pass 31 finished. `LintFinding` is the
-  public record `(LintReason reason, StaffElement element)`. Its public members are `reason()`,
-  `element()`, `mark()`, `heading()` (a `LintHeading`, text from `text()`) and `description()`
-  (plain text, a line break is `\n`); `rule()` is package-private. A finding holds no heading,
-  string or mark of its own: the reason holds its rule, heading, string key and the kind of mark.
-  `mark()` builds a new record on each call, so compare marks with `equals`, never by identity.
-  `LintMark` is a sealed interface of three kinds, `Flagged`, `FlaggedAnnotation` and
-  `MissingLyric`, each holding only its `element()`. `LintReport.findings()` is in song order,
-  findings on one element in `LintRule` order, and findings of one rule in `LintReason` order
-  (`lint/LintReport.java`); `report/ReportRows.java:72-74` relies on it. `LintReport` has no empty
-  constant: a test takes an empty report from `new Linter(song).getReport(script)`. A finding may
-  name an element that an edit removed.
 - **→ Pass 25.** `e2e/LeadingBarlineReportTest` was added by pass 31 (moved out of
   `MessagesPanelMarksTest`), and `ui/component/ReportStatusTest` was changed by it. Both are
   untriaged: their subjects are the change report in the Messages panel and `ReportStatus`.

@@ -21,6 +21,10 @@ package songscribe.report;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.Strings;
+import songscribe.dom.LineRange;
+import songscribe.dom.ReportedChange;
+import songscribe.lint.LintFinding;
 import songscribe.lint.LintMark;
 
 /**
@@ -37,15 +41,59 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
 
     /**
      * A change the song made on its own.
-     *
-     * @param location {@code null} for a change with no place
      */
-    record ChangeRow(String heading, @Nullable String location, String description) implements ReportRow { }
+    record ChangeRow(ReportedChange change) implements ReportRow {
+
+        @Override
+        public String heading() {
+            return change.heading().text();
+        }
+
+        /** {@code null} for a change with no place. */
+        @Override
+        public @Nullable String location() {
+            var where = change.where();
+            return where == null ? null : lineLocation(where);
+        }
+
+        @Override
+        public String description() {
+            return change.reason().text();
+        }
+
+        private static String lineLocation(LineRange range) {
+            var first = range.firstIndex() + 1;
+            var last = range.lastIndex() + 1;
+
+            if (first == last) {
+                return Strings.get(Strings.REPORT_LOCATION_LINE, first);
+            }
+
+            return Strings.get(Strings.REPORT_LOCATION_LINE_RANGE, first, last);
+        }
+    }
 
     /**
      * A lint finding.
      *
-     * @param mark the mark of the finding in the score
+     * @param location the place of the finding's element, taken when the row was built, because a
+     *                 later edit can remove the element from its song
      */
-    record LintRow(String heading, String location, String description, LintMark mark) implements ReportRow { }
+    record LintRow(LintFinding finding, String location) implements ReportRow {
+
+        @Override
+        public String heading() {
+            return finding.heading().text();
+        }
+
+        @Override
+        public String description() {
+            return finding.description();
+        }
+
+        /** The mark of the finding in the score. */
+        public LintMark mark() {
+            return finding.mark();
+        }
+    }
 }

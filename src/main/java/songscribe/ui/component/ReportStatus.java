@@ -51,17 +51,21 @@ public enum ReportStatus {
      *         {@link #CHANGES} when it holds a {@link ReportRow.ChangeRow}, else {@link #EMPTY}
      */
     public static ReportStatus of(ReportRows rows) {
-        var list = rows.rows();
+        var status = EMPTY;
 
-        if (list.stream().anyMatch(ReportRow.LintRow.class::isInstance)) {
-            return FINDINGS;
+        for (var row : rows.rows()) {
+            var rowStatus = switch (row) {
+                case ReportRow.ChangeRow _ -> CHANGES;
+                case ReportRow.LintRow _ -> FINDINGS;
+            };
+
+            // The constants are declared from the least urgent to the most.
+            if (rowStatus.compareTo(status) > 0) {
+                status = rowStatus;
+            }
         }
 
-        if (list.stream().anyMatch(ReportRow.ChangeRow.class::isInstance)) {
-            return CHANGES;
-        }
-
-        return EMPTY;
+        return status;
     }
 
     public Icon icon(int size) {

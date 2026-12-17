@@ -71,7 +71,7 @@ class ReportStatusTest extends UnitTest {
         var song = SongFactory.buildSong(testCase.line());
         var lintReport = new Linter(song).getReport(Script.LATIN);
 
-        assertThat(ReportStatus.of(ReportRows.of(song, lintReport, testCase.changes()))).isEqualTo(testCase.expected());
+        assertThat(ReportStatus.of(ReportRows.of(lintReport, testCase.changes()))).isEqualTo(testCase.expected());
     }
 
     static Stream<StatusCase> statusCases() {

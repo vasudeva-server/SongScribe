@@ -223,7 +223,7 @@ public final class ReportPanel extends JPanel {
     private void showRows() {
         var scoreView = mainFrame.getScoreView();
         var selected = list.getSelectedValue();
-        var rows = ReportRows.of(scoreView.getSong(), scoreView.getLintReport(), changeReport);
+        var rows = ReportRows.of(scoreView.getLintReport(), changeReport);
 
         model.clear();
         model.addAll(rows.rows());
