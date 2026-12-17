@@ -177,6 +177,15 @@ class SongLoadTest extends UnitTest {
         assertThat(loaded.report().isEmpty()).isTrue();
     }
 
+    @Test
+    void testALoadWhoseBuildAddsNoLineGivesASongOfOneLineAndNoReportEntry() throws RefusedSongException {
+        var loaded = SongLoad.<RuntimeException, RuntimeException>run(
+            SongFactory.testLayout(), song -> PendingMarks.NONE);
+
+        assertThat(loaded.song().lineCount()).isEqualTo(1);
+        assertThat(loaded.report().isEmpty()).isTrue();
+    }
+
     /**
      * A song that two load stages settle as asserted only in the order that the phases of
      * {@link SongLoad} give them.
@@ -213,15 +222,6 @@ class SongLoadTest extends UnitTest {
                         ChangeHeading.FINAL_BARLINES_REMOVED,
                         ChangeReason.General.FINAL_BARLINE_NOT_LAST,
                         new LineRange(FIRST_LINE, FIRST_LINE)))),
-
-            new OrderCase("a melisma that stops on a grace note is shortened before the host's syllable moves onto it",
-                () -> loadSongOfLines(List.of(List.of(
-                    syllable("a", SyllableEnd.MELISMA),
-                    pairedGrace(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)),
-                    syllable("b", SyllableEnd.WORD_END),
-                    crotchet()))),
-                loaded -> assertThat(notation(loaded.song().getLine(FIRST_LINE)))
-                    .containsExactly("a", "b_", "|", "", "")),
 
             new OrderCase("a grace note inside a word holds its carrier when the glissando in front of it is removed",
                 () -> loadSongOfLines(List.of(List.of(
@@ -434,7 +434,9 @@ class SongLoadTest extends UnitTest {
 
             return PendingMarks.NONE;
         })).isInstanceOf(SpeedOutOfRangeException.class)
-            .hasMessage(new SpeedOutOfRangeException(testCase.offender()).getMessage());
+            .hasMessageContainingAll(
+                "line " + (testCase.offender().lineIndex() + 1),
+                "element " + (testCase.offender().elementIndex() + 1));
     }
 
     static Stream<RefusedLoadCase> refusedLoadCases() {

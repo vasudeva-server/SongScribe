@@ -10,9 +10,8 @@ Run by `/design-pass 33` — register row `33`, *Load*.
 `StrandedKeyChangeException.java`, `UserOffset.java`, `AttachmentLoadPass.java`,
 `RefusedSongException.java`, `SpeedOutOfRangeException.java`. Tests, all under
 `src/test/java/songscribe/dom/`: `SongLoadTest.java`, `TerminalLoadPassTest.java`,
-`LeadingBarLoadTest.java`, `AttachmentLoadPassTest.java`, and for `LyricLoadPass`
-`RepeatLyricLoadTest.java`, `SongEndChainLoadTest.java`, `PairedGraceMelismaLoadTest.java` and
-`GraceHostMelismaLoadTest.java`.
+`LeadingBarLoadTest.java`, `AttachmentLoadPassTest.java` and, for `LyricLoadPass`,
+`LyricLoadPassTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -20,7 +19,7 @@ Run by `/design-pass 33` — register row `33`, *Load*.
 | 2 Class design | ✅ | ✅ | — | Design agent: `acb84a82f49aac80f`. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent: `ab0879346158842ab`. |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -53,7 +52,18 @@ to be. Deleted from the register when claimed.
 
 - **→ Step 5.** `AttachmentLoadPassTest`, `LeadingBarLoadTest`, `SongLoadTest` and
   `TerminalLoadPassTest` were added or changed by pass 12b and are untriaged: their subject is the
-  load. Pass 12d also changed the last one, for a song that a file ends in `:|:`.
+  load. Pass 12d also changed the last one, for a song that a file ends in `:|:`. Triaged in step 5:
+  each is kept, because each case derives from a stated order reason, refusal or stage effect.
+  The four lyric load classes are one class, `LyricLoadPassTest`, with one case table that asserts
+  the lyrics and the report of each case.
+  `SongFactory.buildSong` stays a separate route, by experiment: with `buildSong` running
+  `SongLoad.run` and `PendingMarks.NONE`, the unit suite had 268 failures of 3557 tests in 30
+  classes. They are one kind: the load stages repair the state that the test's fixture is the input
+  of. A load appends the song's terminal, so a fixture's indices and lyric notation change
+  (`EndingTest`, `LyricChainTest`, `MidiRepeatTest`, `TieTest`); it removes leading bars
+  (`SongStartRuleTest`, `AccidentalChainTest.java:346`), ends chains at repeats and the song's end
+  (`LyricChainTest`, `LyricRunTest`) and fills word gaps. The tests of the edit-time rule on that
+  state cannot start from a loaded song, so the factory is restored.
 - **Settled in step 3.** The Javadoc of `PlacedLoad.repair` gave a reason with no test: the gaps in
   words are filled before the other stages. The order was a defect. A fill in front of the glissando
   stage left a grace note inside a word with no carrier. `LyricLoadPass.repair` now fills the gaps
@@ -66,15 +76,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `StampedLoad.place` now places all six kinds of mark after the stamp: no tuplet,
-  ending or hairpin judgment reads an accidental, so nothing ordered them before it. `SongLoadTest`
-  should confirm that the order of the report entries is unchanged.
-- **→ Step 5.** `SongLoadTest` builds a `SpeedOutOfRangeException` only to get its message.
-- **→ Step 5.** `SongFactory` (`src/test/java/songscribe/dom/SongFactory.java:183-192`) builds songs
-  through `Song.newInLoad`, `stampAccidentalsAfterParsing` and `openForEditing`, a second load route
-  beside `SongLoad.run`.
-- **→ Step 5.** `RepeatLyricLoadTest`, `SongEndChainLoadTest`, `PairedGraceMelismaLoadTest` and
-  `GraceHostMelismaLoadTest` check lyric report entries that no contract states.
 
 ## Domain promises decided
 
