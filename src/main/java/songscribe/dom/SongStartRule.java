@@ -39,7 +39,7 @@ import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 
 /**
- * The rule that no barline stands first in the song.
+ * The rule that no barline or repeat stands first in the song.
  *
  * <p>The song's terminal is exempt. A song with no other element holds only its terminal, and
  * that song is valid.
@@ -55,8 +55,8 @@ final class SongStartRule implements ModificationRule {
     /**
      * {@inheritDoc}
      *
-     * @effects when {@code batch} holds a deletion, removes the barlines that stand first in the
-     *     song, as {@link #removeLeadingBars} states, into the same bracket as the
+     * @effects when {@code batch} holds a deletion, removes the barlines and repeats that stand
+     *     first in the song, as {@link #removeLeadingBars} states, into the same bracket as the
      *     deletion
      */
     @Override
@@ -67,21 +67,22 @@ final class SongStartRule implements ModificationRule {
     }
 
     /**
-     * Removes each barline that stands first in {@code song}, until its first element is not a
-     * barline or is its terminal, and records what it removed.
+     * Removes each barline or repeat that stands first in {@code song}, until its first element is
+     * neither or is its terminal, and records what it removed.
      *
      * @param song the song to settle, with an open bracket or a load session to report into
-     * @invariant afterwards no barline but the song's terminal stands first in {@code song}
+     * @invariant afterwards no barline or repeat but the song's terminal stands first in
+     *     {@code song}
      * @invariant the song's terminal is never removed
      * @invariant every element left on the song's lines sounds in the key it sounded in before
      *     the call
-     * @effects a key change that sits behind a removed barline is removed with it, and its key
-     *     becomes the line's own key; where several barlines stand first, the line's own key is
+     * @effects a key change that sits behind a removed barline or repeat is removed with it, and its key
+     *     becomes the line's own key; where several stand first, the line's own key is
      *     that of the last key change removed. No other line's key moves and no key change is
      *     stranded
      * @effects a span with an endpoint on a removed element, such as an ending that starts on the
      *     barline, is removed with it
-     * @effects records to the report one entry per line it removed barlines from, naming that line
+     * @effects records to the report one entry per line it removed barlines or repeats from, naming that line
      *     and whether the removal moved a key, in line order, each before the entries of the spans
      *     its removal takes
      */

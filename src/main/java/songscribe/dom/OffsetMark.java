@@ -21,13 +21,10 @@
 package songscribe.dom;
 
 /**
- * The root of everything drawn on or around a staff line: a {@link StaffElement} occupying a
- * column, what hangs on one — an {@link Articulation}, an {@link Attachment} — and a
- * {@link Span} joining two columns. What all of them share is the notator's manual offset from
- * wherever layout puts them. An element's position itself lives in the layout result, not on the
- * element.
+ * A mark that stands on an element of a line or spans several, with the distance that the user
+ * moved it from where layout puts it. Its position itself is in the layout result.
  */
-public abstract class LineElement {
+public abstract sealed class OffsetMark permits Attachment, Articulation, Span {
 
     private UserOffset userOffset = UserOffset.NONE;
 
@@ -35,23 +32,19 @@ public abstract class LineElement {
         return userOffset;
     }
 
+    /**
+     * Layout does not move a {@link Beam}, and MusicXML has no position for one, so a save drops
+     * its offset.
+     */
     public void setUserOffset(UserOffset userOffset) {
         this.userOffset = userOffset;
     }
 
-    public double getUserXOffsetSs() {
-        return userOffset.xSs();
-    }
-
-    public double getUserYOffsetSs() {
-        return userOffset.ySs();
-    }
-
     /**
-     * Every route that copies one element's state onto another ends up here, so a field added to
+     * Every route that copies one mark's state onto another ends up here, so a field added to
      * this class is carried by all of them and no route can omit it.
      */
-    public final void copyBaseStateFrom(LineElement source) {
+    public final void copyBaseStateFrom(OffsetMark source) {
         userOffset = source.userOffset;
     }
 }

@@ -24,7 +24,7 @@ package songscribe.dom;
  * A pending span of a kind that is judged from its line alone. An ending is judged against the
  * repeat sections of the whole song, so {@link PendingEnding} is not one.
  */
-public sealed interface LineJudgedSpan<S extends Span<?>> extends PendingSpan<S>
+public sealed interface LineJudgedPendingSpan<S extends Span<?>> extends PendingSpan<S>
     permits PendingBeam, PendingHairpin, PendingTrill {
 
     /**

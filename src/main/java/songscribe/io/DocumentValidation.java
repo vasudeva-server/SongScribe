@@ -25,6 +25,7 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.Attachment;
 import songscribe.dom.StaffElement;
+import songscribe.dom.UserOffset;
 
 public final class DocumentValidation {
 
@@ -54,6 +55,16 @@ public final class DocumentValidation {
         }
 
         element.putAttachment(attachment);
+    }
+
+    /**
+     * As {@link #attachUnique(Logger, StaffElement, Attachment)}, for a document that states how
+     * far the user moved the attachment.
+     */
+    public static void attachUnique(Logger log, StaffElement element, Attachment attachment, UserOffset offset)
+            throws SAXException {
+        attachment.setUserOffset(offset);
+        attachUnique(log, element, attachment);
     }
 
     static void requireIndexInRange(Logger log, int start, int end, int elementCount, String kind) throws SAXException {

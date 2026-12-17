@@ -69,7 +69,7 @@ final class HeaderMapper {
 
     private Ss lineWidth;
     private LineRest lineRest = LineRest.DEFAULT;
-    private @Nullable Double attributionUserYOffsetSs = null;
+    private double attributionUserYOffsetSs = 0;
 
     private double rowHeightAdjustmentSs = 0;
 
@@ -131,8 +131,7 @@ final class HeaderMapper {
     }
 
     StoredLayout storedLayout() {
-        return new StoredLayout(lineWidth, lineRest,
-                attributionUserYOffsetSs == null ? 0 : attributionUserYOffsetSs);
+        return new StoredLayout(lineWidth, lineRest, attributionUserYOffsetSs);
     }
 
     /**
@@ -286,14 +285,14 @@ final class HeaderMapper {
 
             // Display-only attribution roles — the text is re-derived from the head
             // <creator>/<rights>/misc-fields, so it is ignored; only the shared
-            // relative-y (the attribution user Y offset) is recovered, once.
+            // relative-y (the attribution user Y offset) is recovered.
             case COMPOSER,
                  LYRICIST,
                  ARRANGER,
                  COMPOSITION_DATE,
                  LYRICS_DATE,
                  RIGHTS,
-                 PLACE -> readAttributionOffsetOnce(creditWords);
+                 PLACE -> readAttributionOffset(creditWords);
 
             // Display-only — the title text is re-derived from <movement-*>.
             case TITLE -> {}
@@ -308,18 +307,10 @@ final class HeaderMapper {
     /**
      * The writer emits the same {@code relative-y} on every attribution credit.
      */
-    private void readAttributionOffsetOnce(@Nullable FormattedText creditWords) throws SAXException {
-        if (attributionUserYOffsetSs != null || creditWords == null) {
-            return;
+    private void readAttributionOffset(@Nullable FormattedText creditWords) throws SAXException {
+        if (creditWords != null) {
+            attributionUserYOffsetSs = MusicXmlUnits.verticalOffsetSs(creditWords.getRelativeY());
         }
-
-        var offsetSs = MusicXmlUnits.statedSs(MusicXmlTags.ATTR_RELATIVE_Y, creditWords.getRelativeY());
-
-        if (offsetSs == null) {
-            return;
-        }
-
-        attributionUserYOffsetSs = offsetSs;
     }
 
     /**

@@ -35,22 +35,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class KeyedMarksTest extends UnitTest {
 
-    private static final double REPLACED_X_OFFSET_SS = 1.5;
-    private static final double REPLACED_Y_OFFSET_SS = -2.25;
-    private static final double SOURCE_X_OFFSET_SS = -0.75;
-    private static final double SOURCE_Y_OFFSET_SS = 3.5;
+    private static final UserOffset REPLACED_OFFSET = new UserOffset(1.5, -2.25);
+    private static final UserOffset SOURCE_OFFSET = new UserOffset(-0.75, 3.5);
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(ArticulationType.class)
     void testAPutOverAMarkUnderTheSameKeyTakesItsOffsetsAndReplacesIt(ArticulationType key) {
         var marks = newMarks();
-        var replaced = placedMarkIn(marks, key, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS);
+        var replaced = placedMarkIn(marks, key, REPLACED_OFFSET);
         var replacement = new Articulation(key);
 
         marks.put(replacement);
 
-        assertThat(replacement.getUserXOffsetSs()).isEqualTo(REPLACED_X_OFFSET_SS);
-        assertThat(replacement.getUserYOffsetSs()).isEqualTo(REPLACED_Y_OFFSET_SS);
+        assertThat(replacement.getUserOffset()).isEqualTo(REPLACED_OFFSET);
         assertThat(marks.view()).containsExactly(replacement).doesNotContain(replaced);
         assertThat(marks.find(key)).isSameAs(replacement);
     }
@@ -60,15 +57,14 @@ class KeyedMarksTest extends UnitTest {
     void testReplacingWithCopiesOverAMarkUnderTheSameKeyLeavesTheSourcesOffsets(ArticulationType key) {
         var marks = newMarks();
         var source = newMarks();
-        placedMarkIn(marks, key, REPLACED_X_OFFSET_SS, REPLACED_Y_OFFSET_SS);
-        placedMarkIn(source, key, SOURCE_X_OFFSET_SS, SOURCE_Y_OFFSET_SS);
+        placedMarkIn(marks, key, REPLACED_OFFSET);
+        placedMarkIn(source, key, SOURCE_OFFSET);
 
         marks.replaceWithCopiesOf(source);
 
         var held = marks.find(key);
         assertThat(held).isNotNull();
-        assertThat(held.getUserXOffsetSs()).isEqualTo(SOURCE_X_OFFSET_SS);
-        assertThat(held.getUserYOffsetSs()).isEqualTo(SOURCE_Y_OFFSET_SS);
+        assertThat(held.getUserOffset()).isEqualTo(SOURCE_OFFSET);
     }
 
     private static KeyedMarks<ArticulationType, Articulation> newMarks() {
@@ -79,11 +75,10 @@ class KeyedMarksTest extends UnitTest {
     private static Articulation placedMarkIn(
             KeyedMarks<ArticulationType, Articulation> marks,
             ArticulationType key,
-            double xOffsetSs,
-            double yOffsetSs) {
+            UserOffset offset) {
         var mark = new Articulation(key);
         marks.put(mark);
-        mark.setUserOffset(new UserOffset(xOffsetSs, yOffsetSs));
+        mark.setUserOffset(offset);
 
         return mark;
     }

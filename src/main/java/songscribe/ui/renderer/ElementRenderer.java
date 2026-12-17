@@ -22,8 +22,6 @@ package songscribe.ui.renderer;
 
 import java.awt.Graphics2D;
 
-import songscribe.dom.LineElement;
-
 @FunctionalInterface
 public interface ElementRenderer<T> {
 

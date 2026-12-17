@@ -55,11 +55,8 @@ class SpanCopyTest extends UnitTest {
 
     private static final ElementRange COPIED = new ElementRange(1, 2);
 
-    /** A user offset a copy must carry, distinct from the zero a new span starts with. */
-    private static final double USER_X_OFFSET_SS = 0.75;
-
-    /** A user offset a copy must carry, distinct from {@link #USER_X_OFFSET_SS} and from zero. */
-    private static final double USER_Y_OFFSET_SS = -1.25;
+    /** A user offset a copy must carry: neither distance is the zero a new span starts with, or the other one. */
+    private static final UserOffset USER_OFFSET = new UserOffset(0.75, -1.25);
 
     /**
      * One kind of span.
@@ -105,12 +102,11 @@ class SpanCopyTest extends UnitTest {
     @MethodSource("kindCases")
     void testACopyCarriesTheUserOffsetsOfItsSource(KindCase testCase) {
         var source = testCase.newSource();
-        source.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
+        source.setUserOffset(USER_OFFSET);
 
         var copy = copyOver(source, quaver(), quaver());
 
-        assertThat(copy.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
-        assertThat(copy.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+        assertThat(copy.getUserOffset()).isEqualTo(USER_OFFSET);
     }
 
     @ParameterizedTest

@@ -21,7 +21,7 @@
 package songscribe.dom;
 
 /**
- * How far the user moved an element from the place layout gives it, on both axes. The drawn
+ * How far the user moved a mark from the place layout gives it, on both axes. The drawn
  * position is the calculated position plus the offset.
  *
  * @param xSs in staff spaces, positive rightward
@@ -30,10 +30,6 @@ package songscribe.dom;
 public record UserOffset(double xSs, double ySs) {
 
     public static final UserOffset NONE = new UserOffset(0, 0);
-
-    public static UserOffset horizontal(double xSs) {
-        return new UserOffset(xSs, 0);
-    }
 
     public static UserOffset vertical(double ySs) {
         return new UserOffset(0, ySs);

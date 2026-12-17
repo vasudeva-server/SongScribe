@@ -40,7 +40,7 @@ final class BreathMarkLoadPass {
      *
      * @param song the song to settle, immediately after parsing and before it is installed
      * @invariant afterwards every breath mark in {@code song} stands immediately after a
-     *     pitched note or a rest
+     *     pitched note or a rest; a grace note is not a pitched note
      * @effects a tuplet that holds a removed mark is removed with it
      * @effects records to the load's report one entry per line it removed breath marks from,
      *     naming that line, in line order, each before the entries of the spans the line's

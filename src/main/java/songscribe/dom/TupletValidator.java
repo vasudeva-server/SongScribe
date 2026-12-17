@@ -306,9 +306,10 @@ public final class TupletValidator {
     public interface AnchoredTuplets<T> {
 
         /**
-         * @return {@code null} when no tuplet is anchored at that element
+         * @return every tuplet anchored at that element, in the order in which {@link #sitesFrom}
+         *     is to give their sites; empty when there is none
          */
-        @Nullable Anchored<T> anchoredAt(Line line, int index);
+        List<Anchored<T>> anchoredAt(Line line, int index);
     }
 
     public record Sited<T>(T tuplet, Tuplet.Site site) {}
@@ -329,9 +330,7 @@ public final class TupletValidator {
             var line = song.getLine(lineIndex);
 
             for (var index = firstIndex; index < line.elementCount(); index++) {
-                var anchored = tuplets.anchoredAt(line, index);
-
-                if (anchored != null) {
+                for (var anchored : tuplets.anchoredAt(line, index)) {
                     var range = new ElementRange(index, anchored.endIndex());
                     var site = new Tuplet.Site(line, range, tempoMap);
                     sited.add(new Sited<>(anchored.tuplet(), site));

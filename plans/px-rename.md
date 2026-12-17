@@ -98,7 +98,6 @@ The two `extraInk` methods take `FontMetrics` ascent and descent from a view fon
 - `HitRegionBuilder`: `SLIDE_HIT_THICKNESS_PX`, `INCLUSIVE_EDGE_MARGIN_PX`
 - `InsertionPointOverlay`: `TOP_MARGIN_PX`, `HORIZONTAL_PADDING_PX`, `VERTICAL_PADDING_PX`, `LINE_GAP_PX`
 - `SweepRange`: `HEADER_GAP_PX`
-- `MusicXmlRoundTripSupport`: `X_OFFSET_PX` (document pixels, so `X_OFFSET_DOC_PX`), and its import in `MusicXmlOffsetRoundTripTest`
 - `KeyDisplay`: `LETTER_GLYPH_GAP_PX`
 - `LyricEditor`: `LINE_BORDER_WIDTH_PX`, `EXTRA_VERTICAL_PADDING_PX`, `TEXT_FIELD_RESERVED_TRAILING_PX`, `MIN_TRAILING_CARET_ROOM_PX`, `LEADING_PAINT_SLACK_PX`, `TRAILING_PAINT_SLACK_PX`
 - Test font sizes: `StringUtilsTest.CHARACTER_WIDTH_PX`, `TextBlockAnnotationTest.ANNOTATION_FONT_SIZE_PX`, `MetronomeContentTest.ANNOTATION_FONT_SIZE_PX`, `TextBlockAttributionTest.ATTRIBUTION_FONT_SIZE_PX`, `SUB_ATTRIBUTION_FONT_SIZE_PX`

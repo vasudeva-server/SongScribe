@@ -34,7 +34,7 @@ import songscribe.message.mutation.SpanRemoval;
  * <p>A bare {@link StaffElement} becomes an endpoint only through {@link #narrowEndpoint}, which
  * checks it against the class the kind passed to the constructor.
  */
-public abstract sealed class Span<E extends StaffElement> extends LineElement implements LineContent
+public abstract sealed class Span<E extends StaffElement> extends OffsetMark implements LineContent
     permits Beam, Hairpin, Tuplet, Trill, Ending {
 
     static final int MIN_PITCHED_NOTES = 2;
@@ -362,7 +362,7 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
 
     /**
      * Creates a copy of this span anchored to the given elements, carrying all of this span's
-     * user state through {@link LineElement#copyBaseStateFrom}. Does not copy derived caches.
+     * user state through {@link OffsetMark#copyBaseStateFrom}. Does not copy derived caches.
      *
      * @param newAnchor The anchor element for the copy
      * @param newEnd    The end element for the copy
@@ -376,7 +376,7 @@ public abstract sealed class Span<E extends StaffElement> extends LineElement im
 
     /**
      * The new instance has the state that defines its kind and no user state, which
-     * {@link #copy} then copies through {@link LineElement#copyBaseStateFrom}.
+     * {@link #copy} then copies through {@link OffsetMark#copyBaseStateFrom}.
      */
     protected abstract Span<E> createCopy(E newAnchor, E newEnd);
 }

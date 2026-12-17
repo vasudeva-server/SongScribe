@@ -48,7 +48,13 @@ public final class SongFileLoader {
      * @param lineWidth the line width of a song whose document states none
      * @return by the file's extension, matched case-insensitively:
      *     <ul>
-     *     <li>{@code .mssw}: what {@link LegacySongLoader#load} returns for it.
+     *     <li>{@code .mssw}: {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion}
+     *         for a document whose version is newer than this program reads;
+     *         {@link SongLoadResult.StrandedKeyChange}; {@link SongLoadResult.ParseError} for a
+     *         document that is not well formed, has no {@code <song>} or {@code <composition>}
+     *         element, has no readable {@code version} attribute on that element, holds a value
+     *         damaged beyond reading, or has a speed out of range; {@link SongLoadResult.IoError}
+     *         when the file cannot be read.
      *     <li>{@code .musicxml} or {@code .xml}: {@link SongLoadResult.Success};
      *         {@link SongLoadResult.InvalidFileFormat} for a root element other than
      *         {@code <score-partwise>}, or a MusicXML version that is missing, unparseable or
@@ -73,12 +79,18 @@ public final class SongFileLoader {
     public static SongLoadResult load(File file, Ss lineWidth) {
         try {
             if (FileUtils.hasExtension(file, FileExtensions.SONGWRITER)) {
-                return LegacySongLoader.load(file, lineWidth);
+                return loadLegacy(file, lineWidth);
             }
 
             if (FileUtils.hasExtension(file, FileExtensions.MUSICXML, FileExtensions.XML)) {
                 return loadMusicXml(file, lineWidth);
             }
+        } catch (RefusedSongException e) {
+            return SongLoadResult.refused(LOG, file, e);
+        } catch (SAXException e) {
+            return new SongLoadResult.ParseError(file, e);
+        } catch (IOException e) {
+            return new SongLoadResult.IoError(file, e);
         } catch (RuntimeException e) {
             // A RuntimeException out of a reader or its load is a bug — for MusicXML most
             // plausibly a null read off the generated ProxyMusic graph, which NullAway cannot
@@ -92,7 +104,17 @@ public final class SongFileLoader {
         return new SongLoadResult.UnsupportedFileFormat(file, FileUtils.getExtension(file.getName()));
     }
 
-    private static SongLoadResult loadMusicXml(File file, Ss lineWidth) {
+    private static SongLoadResult loadLegacy(File file, Ss lineWidth)
+        throws IOException, SAXException, RefusedSongException {
+        try {
+            return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth));
+        } catch (SongIO.NewerVersionException e) {
+            return new SongLoadResult.NewerVersion(file, e);
+        }
+    }
+
+    private static SongLoadResult loadMusicXml(File file, Ss lineWidth)
+        throws IOException, SAXException, RefusedSongException {
         try {
             return new SongLoadResult.Success(MusicXmlReader.read(file, lineWidth));
         } catch (MusicXmlReader.ForeignSoftwareException e) {
@@ -101,12 +123,6 @@ public final class SongFileLoader {
             return new SongLoadResult.UnsupportedVersion(file, e.version());
         } catch (MusicXmlReader.InvalidFormatException e) {
             return new SongLoadResult.InvalidFileFormat(file, e.detail());
-        } catch (RefusedSongException e) {
-            return SongLoadResult.refused(LOG, file, e);
-        } catch (SAXException e) {
-            return new SongLoadResult.ParseError(file, e);
-        } catch (IOException e) {
-            return new SongLoadResult.IoError(file, e);
         }
     }
 }

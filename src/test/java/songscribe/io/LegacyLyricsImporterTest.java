@@ -20,7 +20,6 @@
 
 package songscribe.io;
 
-import java.net.URISyntaxException;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -66,11 +65,8 @@ class LegacyLyricsImporterTest extends UnitTest {
      * glissando, so the note after it holds no syllable of its own.
      */
     @Test
-    void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws URISyntaxException {
-        var result = LegacySongLoader.load(Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH);
-
-        assertThat(result).isInstanceOf(SongLoadResult.Success.class);
-        var loaded = ((SongLoadResult.Success) result).loaded();
+    void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws Exception {
+        var loaded = LegacySongLoader.read(Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH);
         var song = loaded.song();
 
         var expected = List.of(

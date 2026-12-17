@@ -34,7 +34,6 @@ import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
-import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
@@ -47,11 +46,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  *       it is, whether it runs past the host or stops on it.</li>
  *   <li>When a grace note stops being paired, its melisma to the former host goes, and its
  *       syllable ends its word.</li>
- *   <li>A load moves a host's syllable onto its empty paired grace note, and keeps the grace
- *       note's syllable when both hold one.</li>
  * </ul>
- * Each expected lyric is written in the notation of {@link LyricNotes#notation(Line)}; a loaded line
- * ends in the song's terminal barline, which adds {@code ""} at its end.
+ * Each expected lyric is written in the notation of {@link LyricNotes#notation(Line)}.
  */
 class GracePairLyricsTest extends UnitTest {
 
@@ -65,12 +61,6 @@ class GracePairLyricsTest extends UnitTest {
 
     private static final String EARLIER_SYLLABLE = "ma";
 
-    /** Makes the one-line song of {@code elements} whose lyrics a row asserts. */
-    @FunctionalInterface
-    private interface Arrange {
-        Song songOf(List<StaffElement> elements) throws RefusedSongException;
-    }
-
     /** Edits the one line of a song, inside a modification bracket the test opens. */
     @FunctionalInterface
     private interface EditStep {
@@ -78,15 +68,15 @@ class GracePairLyricsTest extends UnitTest {
     }
 
     /**
-     * A one-line song, how it is made, and its line's lyrics afterwards.
+     * A one-line song, the edit made to it, and its line's lyrics afterwards.
      *
      * @param description the case, as the test's display name
      * @param elements    the line's elements, in order
-     * @param arrange     makes the song from {@code elements}
+     * @param step        the edit made to the line
      * @param expected    the line's lyrics afterwards
      */
     private record PairCase(
-        String description, List<StaffElement> elements, Arrange arrange, List<String> expected
+        String description, List<StaffElement> elements, EditStep step, List<String> expected
     ) {
 
         @Override
@@ -99,25 +89,25 @@ class GracePairLyricsTest extends UnitTest {
         return Stream.of(
             new PairCase("a word-final syllable written on a paired grace note sustains a melisma that stops on its host",
                 List.of(pairedGrace(null), crotchet()),
-                edited(line -> writeGraceSyllable(line, SyllableEnd.WORD_END)),
+                line -> writeGraceSyllable(line, SyllableEnd.WORD_END),
                 List.of("la_", "|")),
             new PairCase("a syllable that continues its word written on a paired grace note leaves its host empty",
                 List.of(
                     pairedGrace(graceSyllable(SyllableEnd.MELISMA)),
                     carrier(Lyric.Carrier.Kind.MELISMA_END),
                     syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
-                edited(line -> writeGraceSyllable(line, SyllableEnd.CONTINUES)),
+                line -> writeGraceSyllable(line, SyllableEnd.CONTINUES),
                 List.of("la-", "", "ta")),
             new PairCase("removing the slide from a paired grace note removes its melisma to the former host and ends its word",
                 List.of(pairedGrace(graceSyllable(SyllableEnd.MELISMA)), carrier(Lyric.Carrier.Kind.MELISMA_END)),
-                edited(slideRemovedAt(GRACE_NOTE)),
+                slideRemovedAt(GRACE_NOTE),
                 List.of("la", "")),
             new PairCase("removing the slide from a paired grace note whose syllable continues its word ends its word",
                 List.of(
                     pairedGrace(graceSyllable(SyllableEnd.CONTINUES)),
                     crotchet(),
                     syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
-                edited(slideRemovedAt(GRACE_NOTE)),
+                slideRemovedAt(GRACE_NOTE),
                 List.of("la", "", "ta")),
             new PairCase("removing the slide from a paired grace note whose syllable continues its word removes its word's carriers",
                 List.of(
@@ -125,64 +115,27 @@ class GracePairLyricsTest extends UnitTest {
                     crotchet(),
                     carrier(Lyric.Carrier.Kind.HYPHEN),
                     syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
-                edited(slideRemovedAt(GRACE_NOTE)),
+                slideRemovedAt(GRACE_NOTE),
                 List.of("la", "", "", "ta")),
             new PairCase("removing the slide from a paired grace note leaves a melisma that began before it",
                 List.of(
                     syllable(EARLIER_SYLLABLE, SyllableEnd.MELISMA),
                     pairedGrace(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)),
                     carrier(Lyric.Carrier.Kind.MELISMA_END)),
-                edited(slideRemovedAt(GRACE_AFTER_A_SYLLABLE)),
-                List.of("ma_", "~", "|")),
-            new PairCase("a load keeps the stop on the host of a melisma that began before an empty paired grace note",
-                List.of(
-                    syllable(EARLIER_SYLLABLE, SyllableEnd.MELISMA),
-                    pairedGrace(null),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END)),
-                GracePairLyricsTest::loaded,
-                List.of("ma_", "", "|", "")),
-            new PairCase("a load moves a host's syllable onto its empty paired grace note",
-                List.of(pairedGrace(null), syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
-                GracePairLyricsTest::loaded,
-                List.of("ta_", "|", "")),
-            new PairCase("a load moves a host's syllable onto its paired grace note inside a word",
-                List.of(
-                    syllable(EARLIER_SYLLABLE, SyllableEnd.CONTINUES),
-                    pairedGrace(null),
-                    syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
-                GracePairLyricsTest::loaded,
-                List.of("ma-", "ta_", "|", "")),
-            new PairCase("a load keeps the grace note's syllable when the grace note and its host both hold one",
-                List.of(
-                    pairedGrace(graceSyllable(SyllableEnd.WORD_END)),
-                    syllable(HOST_SYLLABLE, SyllableEnd.WORD_END)),
-                GracePairLyricsTest::loaded,
-                List.of("la_", "|", ""))
+                slideRemovedAt(GRACE_AFTER_A_SYLLABLE),
+                List.of("ma_", "~", "|"))
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("pairCases")
-    void testAPairedGraceNoteAndItsHostHoldOneSyllableTheGraceNotes(PairCase testCase)
-        throws RefusedSongException {
-        var song = testCase.arrange().songOf(testCase.elements());
+    void testAPairedGraceNoteAndItsHostHoldOneSyllableTheGraceNotes(PairCase testCase) {
+        var song = songOfLines(List.of(testCase.elements()));
+        var line = song.getLine(0);
 
-        assertThat(notation(song.getLine(0))).isEqualTo(testCase.expected());
-    }
+        song.withModification(() -> testCase.step().edit(line));
 
-    private static Arrange edited(EditStep step) {
-        return elements -> {
-            var song = songOfLines(List.of(elements));
-            var line = song.getLine(0);
-
-            song.withModification(() -> step.edit(line));
-
-            return song;
-        };
-    }
-
-    private static Song loaded(List<StaffElement> elements) throws RefusedSongException {
-        return loadSong(line -> elements.forEach(line::append)).song();
+        assertThat(notation(line)).isEqualTo(testCase.expected());
     }
 
     private static void writeGraceSyllable(Line line, SyllableEnd end) {

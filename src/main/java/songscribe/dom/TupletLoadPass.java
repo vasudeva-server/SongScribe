@@ -19,11 +19,10 @@
  */
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-
-import org.jspecify.annotations.Nullable;
 
 /**
  * Turns the tuplets a reader found into the song's tuplets, or drops them.
@@ -51,15 +50,20 @@ final class TupletLoadPass {
      * A stated ratio stands when {@link Tuplet#spanningStated} accepts it, and an absent one is
      * the ratio {@link Tuplet#spanning} derives, each at the beat in effect at the tuplet's anchor.
      * An added tuplet takes the pending tuplet's offset as its
-     * {@link LineElement#getUserYOffsetSs()}.
+     * {@link OffsetMark#getUserOffset()}.
+     * Of two pending tuplets that overlap, the one that is later in document order, or later in
+     * {@code pendingTuplets} when both start on one note, replaces the other when it can stand, and
+     * the one replaced is reported.
      *
      * @param song           the song to add the tuplets to, immediately after parsing and before
      *                       it is installed
-     * @param pendingTuplets the tuplets the reader found in {@code song}, of which no two overlap
-     * @effects adds a {@link Tuplet} to its anchor's line for every pending tuplet not dropped;
-     *     records to the load's report, in document order, every pending tuplet the pass dropped
-     *     and every one it updated, that is, added with a derived ratio; a pending tuplet added
-     *     with its stated ratio is not recorded
+     * @param pendingTuplets the tuplets the reader found in {@code song}
+     * @effects leaves a {@link Tuplet} on its anchor's line for every pending tuplet neither
+     *     dropped nor replaced; records to the load's report, in document order, every pending
+     *     tuplet the pass dropped and every one it updated, that is, added with a derived ratio;
+     *     records one replaced, with {@link ChangeReason.General#REPLACED}, at the place in that
+     *     order of the one that replaces it; a pending tuplet added with its stated ratio and not
+     *     replaced is not recorded
      */
     static void run(Song song, List<PendingTuplet> pendingTuplets) {
         var startLineIndex = song.firstNonEmptyLineIndex();
@@ -68,10 +72,10 @@ final class TupletLoadPass {
             return;
         }
 
-        var byAnchor = new IdentityHashMap<StaffElement, PendingTuplet>();
+        var byAnchor = new IdentityHashMap<StaffElement, List<PendingTuplet>>();
 
         for (var pending : pendingTuplets) {
-            byAnchor.put(pending.ends().anchor(), pending);
+            byAnchor.computeIfAbsent(pending.ends().anchor(), _ -> new ArrayList<>()).add(pending);
         }
 
         for (var sited : TupletValidator.sitesFrom(
@@ -94,7 +98,7 @@ final class TupletLoadPass {
             case Spanning.Refused<Tuplet> refused -> song.report(refused.entryAt(ChangeLines.on(site.line())));
 
             case Spanning.Spanned(var tuplet, _) -> {
-                tuplet.setUserOffset(UserOffset.vertical(pending.yOffsetSs()));
+                tuplet.setUserOffset(pending.offset());
                 tuplet.addTo();
 
                 if (statedRatio == null) {
@@ -104,11 +108,11 @@ final class TupletLoadPass {
         }
     }
 
-    private static TupletValidator.@Nullable Anchored<PendingTuplet> pendingAnchoredAt(
-        Map<StaffElement, PendingTuplet> byAnchor, Line line, int index
+    private static List<TupletValidator.Anchored<PendingTuplet>> pendingAnchoredAt(
+        Map<StaffElement, List<PendingTuplet>> byAnchor, Line line, int index
     ) {
-        var pending = byAnchor.get(line.getElement(index));
-
-        return pending == null ? null : new TupletValidator.Anchored<>(pending, pending.ends().range().end());
+        return byAnchor.getOrDefault(line.getElement(index), List.of()).stream()
+            .map(pending -> new TupletValidator.Anchored<>(pending, pending.ends().range().end()))
+            .toList();
     }
 }

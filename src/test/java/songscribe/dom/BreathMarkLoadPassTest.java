@@ -20,13 +20,19 @@
 
 package songscribe.dom;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementType.Kind;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.StaffElementRun.ElementRange;
 
@@ -36,7 +42,11 @@ import static songscribe.dom.SpanFactory.TRIPLET_NORMAL_NOTES;
 import static songscribe.dom.SpanFactory.ratioOf;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.repeatLeft;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -90,6 +100,48 @@ class BreathMarkLoadPassTest extends UnitTest {
         assertThat(line.getElement(REMAINING_FIRST_OF_CONSECUTIVE_PAIR_INDEX).getType().isBreathMark()).isTrue();
     }
 
+    /** The kinds a breath mark may follow: a pitched note and a rest. */
+    private static final Set<Kind> KINDS_A_BREATH_MARK_MAY_FOLLOW = EnumSet.of(Kind.NOTE, Kind.REST);
+
+    /** One row for every kind, so that a new kind reaches the test. */
+    static Stream<Arguments> kindsInFrontOfABreathMark() {
+        return Stream.of(Kind.values())
+            .map(kind -> Arguments.of(kind, KINDS_A_BREATH_MARK_MAY_FOLLOW.contains(kind)));
+    }
+
+    @ParameterizedTest(name = "{0}: kept = {1}")
+    @MethodSource("kindsInFrontOfABreathMark")
+    void testABreathMarkStaysOnlyAfterAPitchedNoteOrARest(Kind kindInFront, boolean kept)
+        throws RefusedSongException {
+        var before = elementsEndingWith(kindInFront);
+        LineBuilder builder = line -> {
+            before.forEach(line::append);
+            line.append(breathMark());
+            line.append(crotchet());
+            line.append(finalDoubleBarline());
+        };
+
+        var loaded = SongFactory.loadSong(builder);
+
+        var markIndex = before.size();
+        assertThat(loaded.song().getLine(0).getElement(markIndex).getType().isBreathMark()).isEqualTo(kept);
+        assertThat(loaded.report().changes())
+            .isEqualTo(kept ? List.<ReportedChange>of() : List.of(removedOn(0)));
+    }
+
+    /** Elements that end with an element of {@code kind}, a valid start of a line. */
+    private static List<StaffElement> elementsEndingWith(Kind kind) {
+        return switch (kind) {
+            case NOTE -> List.of(crotchet());
+            case GRACE_NOTE -> List.of(crotchet(), graceQuaver());
+            case REST -> List.of(crotchetRest());
+            case BARLINE -> List.of(crotchet(), singleBarline());
+            case REPEAT -> List.of(crotchet(), repeatLeft());
+            case BREATH_MARK -> List.of(crotchet(), breathMark());
+            case KEY_CHANGE -> List.of(crotchet(), singleBarline(), keyChange(Key.ONE_SHARP));
+        };
+    }
+
     @Test
     void testEachLineThatLosesABreathMarkIsReportedOnceInLineOrder() throws RefusedSongException {
         LineBuilder losesTwo = line -> {
@@ -125,8 +177,6 @@ class BreathMarkLoadPassTest extends UnitTest {
     /** From the first note of {@link #TUPLET_AROUND_BREATH_MARKS} to its last. */
     private static final ElementRange TUPLET = new ElementRange(0, 4);
 
-    private static final double NO_OFFSET_SS = 0.0;
-
     @Test
     void testTheEntryForARemovedBreathMarkPrecedesTheEntryForTheTupletItsRemovalTakes()
         throws RefusedSongException {
@@ -134,7 +184,7 @@ class BreathMarkLoadPassTest extends UnitTest {
             song -> new PendingMarks(
                 List.of(new PendingTuplet(
                     MarkEnds.in(song.getLine(FIRST_LOSING_LINE_INDEX), TUPLET), TupletGrade.TRIPLET,
-                    ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER), NO_OFFSET_SS)),
+                    ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER), UserOffset.NONE)),
                 List.of(), List.of(), List.of(), List.of(), List.of()),
             Key.NO_ACCIDENTALS, TUPLET_AROUND_BREATH_MARKS);
 

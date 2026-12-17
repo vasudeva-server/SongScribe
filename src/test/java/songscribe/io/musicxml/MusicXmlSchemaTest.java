@@ -60,6 +60,7 @@ import songscribe.dom.Lyric;
 import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
+import songscribe.dom.OffsetMark;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.Song;
@@ -114,12 +115,12 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  * <ul>
  *   <li>a header with every text, credit, date, font and setting;</li>
  *   <li>a note and a rest of every {@link NoteValue} with every number of {@link Dots};</li>
- *   <li>every {@link Accidental}, both forced stems, and a note moved sideways;</li>
+ *   <li>every {@link Accidental}, and both forced stems;</li>
  *   <li>every {@link ArticulationType} and {@link DynamicAttachment.DynamicType}, a fermata, a breath
  *       mark, a fall, and a glissando from a note and from a grace note;</li>
  *   <li>a tie, beams of every level with a hook on each side, tuplets with a plain and a dotted
  *       normal note, a trill, both kinds of hairpin, and endings that start on a note or a barline
- *       and end open, closed or on a repeat, each span moved by hand;</li>
+ *       and end open, closed or on a repeat;</li>
  *   <li>every bar, with an annotation on it, and key changes with and without a cancellation;</li>
  *   <li>a tempo change with and without a description and with a description alone, and a beat
  *       change, on every {@link BeatUnit};</li>
@@ -127,6 +128,10 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  *   <li>every {@link SyllableEnd} and {@link Lyric.Carrier.Kind} in every {@link Script};</li>
  *   <li>a line with no elements.</li>
  * </ul>
+ *
+ * <p>Each mark that MusicXML has a position for is moved by hand, as far as the writer can state it:
+ * both ways for a mark on an element and for a span, and sideways for a note, a breath mark and a
+ * key change.
  */
 class MusicXmlSchemaTest extends UnitTest {
 
@@ -144,16 +149,18 @@ class MusicXmlSchemaTest extends UnitTest {
     /** The elements, and the attributes as {@code element@attribute}, that the writer emits only for some songs. */
     private static final String[] OPTIONAL_CONSTRUCTS = """
         movement-number miscellaneous-field credit-words@justify credit-words@relative-y credit-words@xml:lang
-        cancel repeat ending ending@relative-y
-        metronome@print-object beat-unit-dot metronome-note metronome-dot metronome-relation
-        words words@halign words@justify words@relative-y direction@placement
+        cancel key@relative-x repeat ending ending@relative-x ending@relative-y
+        metronome@print-object metronome@relative-x metronome@relative-y
+        beat-unit-dot metronome-note metronome-dot metronome-relation
+        words words@halign words@justify words@relative-x words@relative-y direction@placement
         wedge wedge@relative-x wedge@relative-y
         note@relative-x grace pitch alter rest duration dot accidental
         time-modification normal-type normal-dot stem stem@default-y beam
-        tie tied tied@orientation slide tuplet tuplet@relative-y
-        trill-mark wavy-line wavy-line@relative-y
-        accent staccato falloff breath-mark fermata
-        dynamics@placement pp p mp mf f ff
+        tie tied tied@orientation slide tuplet tuplet@relative-x tuplet@relative-y
+        trill-mark wavy-line wavy-line@relative-x wavy-line@relative-y
+        accent accent@relative-x accent@relative-y staccato staccato@relative-x staccato@relative-y
+        falloff breath-mark breath-mark@relative-x fermata fermata@relative-x fermata@relative-y
+        dynamics@placement dynamics@relative-x dynamics@relative-y pp p mp mf f ff
         lyric@number syllabic text extend@type
         """.strip().split("\\s+");
 
@@ -317,8 +324,19 @@ class MusicXmlSchemaTest extends UnitTest {
     }
 
     private static void addMoved(Span<?> span) {
-        span.setUserOffset(new UserOffset(OFFSET_SS, OFFSET_SS));
-        span.addTo();
+        moved(span).addTo();
+    }
+
+    private static <M extends OffsetMark> M moved(M mark) {
+        mark.setUserOffset(new UserOffset(OFFSET_SS, OFFSET_SS));
+
+        return mark;
+    }
+
+    private static <E extends StaffElement> E movedSideways(E element) {
+        element.setUserXOffsetSs(OFFSET_SS);
+
+        return element;
     }
 
     private static List<StaffElement> compact(String notation) {
@@ -344,15 +362,15 @@ class MusicXmlSchemaTest extends UnitTest {
      */
     private static List<StaffElement> pitchesAndKeys() {
         var elements = new ArrayList<StaffElement>(
-            List.of(crotchet(), singleBarline(), keyChange(Key.ONE_FLAT)));
+            List.of(crotchet(), singleBarline(), movedSideways(keyChange(Key.ONE_FLAT))));
 
         for (var accidental : Accidental.values()) {
             elements.add(note(0, accidental));
         }
 
         elements.addAll(List.of(
-            singleBarline(), keyChange(Key.NO_ACCIDENTALS), crotchet(),
-            singleBarline(), keyChange(Key.ONE_SHARP), crotchet()));
+            singleBarline(), movedSideways(keyChange(Key.NO_ACCIDENTALS)), crotchet(),
+            singleBarline(), movedSideways(keyChange(Key.ONE_SHARP)), crotchet()));
 
         return elements;
     }
@@ -364,27 +382,25 @@ class MusicXmlSchemaTest extends UnitTest {
             elements.add(note(0, new Stem.Forced(direction)));
         }
 
-        var moved = crotchet();
-        moved.setUserOffset(UserOffset.horizontal(OFFSET_SS));
-        elements.add(moved);
+        elements.add(movedSideways(crotchet()));
 
         for (var dynamicType : DynamicAttachment.DynamicType.values()) {
             elements.add(crotchetWith(new DynamicAttachment(dynamicType)));
         }
 
         var decorated = crotchetWith(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
-        decorated.putAttachment(new FermataAttachment());
+        decorated.putAttachment(moved(new FermataAttachment()));
         decorated.setSlide(Slide.FALL);
 
         for (var articulationType : ArticulationType.values()) {
-            decorated.putArticulation(new Articulation(articulationType));
+            decorated.putArticulation(moved(new Articulation(articulationType)));
         }
 
         var glissando = crotchet();
         glissando.setSlide(Slide.GLISSANDO);
 
         elements.addAll(List.of(
-            decorated, breathMark(), crotchet(), breathMark(),
+            decorated, movedSideways(breathMark()), crotchet(), movedSideways(breathMark()),
             glissando, note(GLISSANDO_END_POSITION), pairedGrace(null), note(GLISSANDO_END_POSITION)));
 
         return elements;
@@ -396,7 +412,7 @@ class MusicXmlSchemaTest extends UnitTest {
         for (var type : ElementType.values()) {
             if (type.isBar()) {
                 var bar = bar(type);
-                bar.putAttachment(new AnnotationAttachment(Annotation.of("Fine")));
+                bar.putAttachment(moved(new AnnotationAttachment(Annotation.of("Fine"))));
                 elements.addAll(List.of(crotchet(), bar));
             }
         }
@@ -433,9 +449,8 @@ class MusicXmlSchemaTest extends UnitTest {
 
         for (var alignment : Annotation.Alignment.values()) {
             for (var placement : Direction.values()) {
-                var attachment = new AnnotationAttachment(Annotation.of("dolce\ncantabile", alignment, placement));
-                attachment.setUserOffset(UserOffset.vertical(OFFSET_SS));
-                elements.add(crotchetWith(attachment));
+                elements.add(crotchetWith(
+                    new AnnotationAttachment(Annotation.of("dolce\ncantabile", alignment, placement))));
             }
         }
 
@@ -466,7 +481,7 @@ class MusicXmlSchemaTest extends UnitTest {
 
     private static NoteElement crotchetWith(Attachment attachment) {
         var note = crotchet();
-        note.putAttachment(attachment);
+        note.putAttachment(moved(attachment));
 
         return note;
     }

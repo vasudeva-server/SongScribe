@@ -24,7 +24,7 @@ import java.util.List;
 
 import songscribe.dom.Direction;
 import songscribe.dom.IntrinsicHeight;
-import songscribe.dom.LineElement;
+import songscribe.dom.OffsetMark;
 import songscribe.engraving.Staff;
 import songscribe.layout.CollisionRegion;
 import songscribe.layout.DecorationLayouts;
@@ -68,7 +68,7 @@ final class StackingLayer {
         return extents;
     }
 
-    <E extends LineElement & IntrinsicHeight> double stackAtAnchor(
+    <E extends OffsetMark & IntrinsicHeight> double stackAtAnchor(
         E element, Footprint footprint, StaffAnchor anchor) {
 
         return placeAtInnerEdge(element, Outline.flat(footprint), anchoredInnerEdge(footprint, anchor));
@@ -112,7 +112,7 @@ final class StackingLayer {
      * The dot reserves the outer edge of {@code outline}, its round outline, rather than the top
      * of its box. Both placement branches reserve it, and must stay in step.
      */
-    <E extends LineElement & IntrinsicHeight> double stackStaccato(
+    <E extends OffsetMark & IntrinsicHeight> double stackStaccato(
         E element, Outline outline, AlignedSide side, int staffPosition) {
 
         var direction = side.direction();
@@ -135,7 +135,7 @@ final class StackingLayer {
      * An element may have a sloped inner edge and still reserve a flat outer one — the accent
      * does — in which case nothing that later stacks outside it can nestle into its slope.
      */
-    <E extends LineElement & IntrinsicHeight> double placeAndReserveClamped(
+    <E extends OffsetMark & IntrinsicHeight> double placeAndReserveClamped(
         E element, Outline outline, AlignedSide side) {
 
         var edge = new InnerEdge(
@@ -169,7 +169,7 @@ final class StackingLayer {
      * The inner edge need not be the one this element would demand on its own: a caller placing
      * several elements on one shared baseline computes one Y for the group.
      */
-    <E extends LineElement & IntrinsicHeight> double placeAtInnerEdge(
+    <E extends OffsetMark & IntrinsicHeight> double placeAtInnerEdge(
         E element, Outline outline, InnerEdge edge) {
 
         var placed = placementAtInnerEdge(element.intrinsicHeightSs(), outline, edge);
@@ -241,7 +241,7 @@ final class StackingLayer {
     /**
      * @param side its staff-padding is unused
      */
-    private <E extends LineElement & IntrinsicHeight> double stackAtCenter(
+    private <E extends OffsetMark & IntrinsicHeight> double stackAtCenter(
         E element, Outline outline, AlignedSide side, double centerSs) {
 
         var direction = side.direction();
@@ -297,7 +297,7 @@ final class StackingLayer {
 
     private double reserveAndRecord(
         Direction direction,
-        LineElement element,
+        OffsetMark element,
         LayoutResult.DecorationLayout.Plain placed,
         StaffExtents.Profile reserveProfile) {
 

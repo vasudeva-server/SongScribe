@@ -32,7 +32,6 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.io.LegacySongLoader;
-import songscribe.io.SongLoadResult;
 import songscribe.io.musicxml.MusicXmlReader;
 
 /**
@@ -84,21 +83,13 @@ public final class Fixtures {
     public static SongLoad.LoadedSong load(String fixtureName) throws URISyntaxException {
         var file = file(fixtureName);
 
-        if (file.getName().endsWith(MUSICXML_EXTENSION)) {
-            try {
-                return MusicXmlReader.read(file, SongFactory.TEST_LINE_WIDTH);
-            } catch (IOException | SAXException | RefusedSongException e) {
-                throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);
-            }
+        try {
+            return file.getName().endsWith(MUSICXML_EXTENSION)
+                ? MusicXmlReader.read(file, SongFactory.TEST_LINE_WIDTH)
+                : LegacySongLoader.read(file, SongFactory.TEST_LINE_WIDTH);
+        } catch (IOException | SAXException | RefusedSongException e) {
+            throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);
         }
-
-        var result = LegacySongLoader.load(file, SongFactory.TEST_LINE_WIDTH);
-
-        if (result instanceof SongLoadResult.Success(var loaded)) {
-            return loaded;
-        }
-
-        throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load: " + result);
     }
 
     /** Null when no fixture of that name has that extension. */

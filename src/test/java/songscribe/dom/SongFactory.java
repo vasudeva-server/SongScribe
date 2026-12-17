@@ -424,10 +424,30 @@ public final class SongFactory {
     public static SongLoad.LoadedSong loadCompactSongWithEnding(
         ElementRange ending, Key startingKey, String... notations
     ) throws RefusedSongException {
+        return loadCompactSongWithEndings(List.of(ending), startingKey, notations);
+    }
+
+    /**
+     * Loads the song {@link #compactSong} would build, through {@link SongLoad#run}, with one pending
+     * ending for each of {@code endings}, in that order, as its only marks.
+     *
+     * @param endings     the first and last element of each ending, all on the first line as
+     *                    {@code notations} writes it
+     * @param startingKey the key the first line establishes
+     * @param notations   one compact notation per line, in song order
+     * @return the loaded song and its report
+     * @throws RefusedSongException when a line holds a key change that restates the key in effect, or the load
+     *     leaves a speed out of range
+     */
+    public static SongLoad.LoadedSong loadCompactSongWithEndings(
+        List<ElementRange> endings, Key startingKey, String... notations
+    ) throws RefusedSongException {
         return loadCompactSong(
             song -> new PendingMarks(
                 List.of(),
-                List.of(new PendingEnding(MarkEnds.in(song.getLine(0), ending), 0)),
+                endings.stream()
+                    .map(ending -> new PendingEnding(MarkEnds.in(song.getLine(0), ending), UserOffset.NONE))
+                    .toList(),
                 List.of(), List.of(), List.of(), List.of()),
             startingKey, notations);
     }

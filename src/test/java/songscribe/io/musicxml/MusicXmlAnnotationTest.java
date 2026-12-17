@@ -51,7 +51,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
  * tests without an edit here.
  *
  * <p>Where the annotation sits is here too, and it is not on the annotation: a hand-placed
- * vertical offset belongs to the attachment, so the writer takes it from there and the reader has
+ * offset belongs to the attachment, so the writer takes it from there and the reader has
  * to put it back there. Nothing in either type makes those two agree.
  *
  * <p>A file states an annotation in front of the element that has it, so an annotation on a bar must
@@ -66,10 +66,10 @@ class MusicXmlAnnotationTest extends UnitTest {
     private static final String ANNOTATION_TEXT = "dolce";
 
     /**
-     * A hand-placed offset that is a fraction of a staff space, so the case fails if either side
-     * of the {@code relative-y} conversion rounds it.
+     * A hand-placed offset that is a fraction of a staff space on both axes, so the case fails if
+     * either side of a conversion rounds it.
      */
-    private static final double USER_Y_OFFSET_SS = 3.25;
+    private static final UserOffset USER_OFFSET = new UserOffset(-1.5, 3.25);
 
     @ParameterizedTest
     @EnumSource(Annotation.Alignment.class)
@@ -100,17 +100,17 @@ class MusicXmlAnnotationTest extends UnitTest {
     }
 
     @Test
-    void testAHandPlacedVerticalOffsetSurvivesAWriteAndARead() throws Exception {
-        var song = songWith(Annotation.of(ANNOTATION_TEXT), USER_Y_OFFSET_SS);
+    void testAHandPlacedOffsetSurvivesAWriteAndARead() throws Exception {
+        var song = songWith(Annotation.of(ANNOTATION_TEXT), USER_OFFSET);
 
-        assertThat(attachmentOf(roundTrip(song)).getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+        assertThat(attachmentOf(roundTrip(song)).getUserOffset()).isEqualTo(USER_OFFSET);
     }
 
     @ParameterizedTest
     @MethodSource("songscribe.dom.StaffElementFactory#barTypes")
     void testAnAnnotationOnABarIsReadBackOnThatBarAloneWithItsOffset(ElementType barType) throws Exception {
         var bar = bar(barType);
-        bar.putAttachment(attachmentWith(Annotation.of(ANNOTATION_TEXT), USER_Y_OFFSET_SS));
+        bar.putAttachment(attachmentWith(Annotation.of(ANNOTATION_TEXT), USER_OFFSET));
 
         var annotated = roundTrip(songOfLines(lineWithBar(bar))).getLine(0).getElements().stream()
             .filter(element -> element.findAttachment(AttachmentKind.ANNOTATION) != null)
@@ -121,30 +121,28 @@ class MusicXmlAnnotationTest extends UnitTest {
         var restored = attachmentOf(annotated.getFirst());
 
         assertThat(restored.getAnnotation().text()).isEqualTo(ANNOTATION_TEXT);
-        assertThat(restored.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+        assertThat(restored.getUserOffset()).isEqualTo(USER_OFFSET);
     }
 
     /** A one-line song whose only note carries {@code annotation}, at no offset. */
     private static Song songWith(Annotation annotation) {
-        return songWith(annotation, 0);
+        return songWith(annotation, UserOffset.NONE);
     }
 
     /**
-     * @param annotation    the annotation the song's only note carries
-     * @param userYOffsetSs where its attachment sits, in staff spaces
-     * @return a one-line song whose only note carries that annotation there
+     * @return a one-line song whose only note carries {@code annotation}, moved by {@code offset}
      */
-    private static Song songWith(Annotation annotation, double userYOffsetSs) {
+    private static Song songWith(Annotation annotation, UserOffset offset) {
         return buildSong(line -> {
             var note = crotchet();
             line.append(note);
-            note.putAttachment(attachmentWith(annotation, userYOffsetSs));
+            note.putAttachment(attachmentWith(annotation, offset));
         });
     }
 
-    private static AnnotationAttachment attachmentWith(Annotation annotation, double userYOffsetSs) {
+    private static AnnotationAttachment attachmentWith(Annotation annotation, UserOffset offset) {
         var attachment = new AnnotationAttachment(annotation);
-        attachment.setUserOffset(UserOffset.vertical(userYOffsetSs));
+        attachment.setUserOffset(offset);
 
         return attachment;
     }

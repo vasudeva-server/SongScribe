@@ -27,7 +27,7 @@ public record PendingHairpin(
     Hairpin.Kind kind,
     MarkEnds ends,
     UserOffset offset
-) implements LineJudgedSpan<Hairpin> {
+) implements LineJudgedPendingSpan<Hairpin> {
 
     @Override
     public Spanning<Hairpin> spanning() {

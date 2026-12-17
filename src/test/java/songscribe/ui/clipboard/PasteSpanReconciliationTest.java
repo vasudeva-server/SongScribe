@@ -89,8 +89,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  */
 class PasteSpanReconciliationTest extends UnitTest {
 
-    private static final double USER_X_OFFSET_SS = 0.25;
-    private static final double USER_Y_OFFSET_SS = -1.5;
+    private static final UserOffset USER_OFFSET = new UserOffset(0.25, -1.5);
 
     private static final String EMPTY_LINE = "";
 
@@ -209,12 +208,10 @@ class PasteSpanReconciliationTest extends UnitTest {
 
     static Stream<StraddleCase> destinationGoesFragmentStaysCases() {
         var oppositeHairpins = Stream.of(Hairpin.Kind.values())
-            .flatMap(destinationKind -> Stream.of(Hairpin.Kind.values())
-                .filter(fragmentKind -> fragmentKind != destinationKind)
-                .map(fragmentKind -> new StraddleCase(
-                    "a straddled " + destinationKind + " is removed for a fragment " + fragmentKind,
-                    Hairpin.class, FOUR_QUAVERS, line -> hairpin(line, destinationKind),
-                    line -> hairpin(line, fragmentKind))));
+            .map(destinationKind -> new StraddleCase(
+                "a straddled " + destinationKind + " is removed for a fragment " + destinationKind.opposite(),
+                Hairpin.class, FOUR_QUAVERS, line -> hairpin(line, destinationKind),
+                line -> hairpin(line, destinationKind.opposite())));
 
         return Stream.concat(
             Stream.of(
@@ -268,10 +265,7 @@ class PasteSpanReconciliationTest extends UnitTest {
         assertThat(pasted.spansOnLine()).singleElement()
             .isInstanceOf(testCase.kind())
             .isNotSameAs(pasted.fragmentSpan())
-            .satisfies(span -> {
-                assertThat(span.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
-                assertThat(span.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
-            });
+            .satisfies(span -> assertThat(span.getUserOffset()).isEqualTo(USER_OFFSET));
     }
 
     @ParameterizedTest
@@ -309,7 +303,7 @@ class PasteSpanReconciliationTest extends UnitTest {
     private static Pasted pasteOntoEmptyLine(AcceptedCase testCase) {
         var source = lineOfNotation(testCase.notation());
         var span = testCase.span().apply(source);
-        span.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
+        span.setUserOffset(USER_OFFSET);
         addInEdit(source.getSong(), () -> span);
 
         var destination = lineOfNotation(EMPTY_LINE);

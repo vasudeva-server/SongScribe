@@ -10,7 +10,7 @@ Companion to issue #330 (spring-and-strut spacing). Defines, per element type, w
 ## Tiers
 - **Spring tier** — horizontal, column elements only. A drag edits the rest-length of the two adjacent springs (stored as a delta). Participates in the solver, ripples to the fit, scales with compression. Replaces `StaffElement.xOffset` (existing stored `xOffset` values are dropped on load). The delta is dropped whenever the element's neighborhood changes structurally (adjacent insert, neighbor delete, move to another line), and delta drags are recorded as `Mutation`s (undoable).
 
-- **Raw tier** (`userXOffsetSs` on `LineElement`) — applied after the solve, no ripple. Home for horizontal nudges of attachments, which occupy no column. Applied by `VerticalStackingCalculator.applyDecorationOffsets()`.
+- **Raw tier** (the horizontal part of the `UserOffset` of an `OffsetMark`) — applied after the solve, no ripple. Home for horizontal nudges of attachments, which occupy no column. Applied by `DecorationLayouts.Builder.applyUserOffsets()`.
 
 ## Global spacing
 Per-song default spacing (loose ↔ tight over a range) is a **rest-length scalar** on the ideal component of every spring — LilyPond's `spacing-increment`. It scales the ideal _above the strut_ (never the strut itself), sets each line's natural width, and sums with per-element spring-tier deltas.
@@ -47,7 +47,7 @@ Occupy a horizontal time-slice → live in an `ElementColumn` → **X is spring 
 
 * * *
 ## Single-anchor attachments
-Hang off a parent note; occupy no column → **X is raw** (never reflows notes). Horizontal `alignment` (LEFT/CENTER/RIGHT) sets the base anchor; `userXOffsetSs` nudges from there.
+Hang off a parent note; occupy no column → **X is raw** (never reflows notes). Horizontal `alignment` (LEFT/CENTER/RIGHT) sets the base anchor; the horizontal part of the `UserOffset` nudges from there.
 
 | Class | Selectable | X model | Anchor | Bounds | Group |
 |---|---|---|---|---|---|
@@ -72,7 +72,7 @@ Shaped by endpoint / control-point fields, not offsets. Not user-adjustable for 
 
 * * *
 ## Lyrics
-`Lyric` is owned by its `StaffElement`, not a `LineElement`. Syllable width feeds the spring solver (widens the note gap); lyrics have no independent position and are not adjustable.
+`Lyric` is owned by its `StaffElement`, and is neither a `StaffElement` nor an `OffsetMark`. Syllable width feeds the spring solver (widens the note gap); lyrics have no independent position and are not adjustable.
 
 | Aspect | Model |
 | --- | --- |

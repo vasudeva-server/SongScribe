@@ -262,8 +262,7 @@ public final class NoteElement extends StaffElement implements Dottable {
      * @effects afterwards {@link #findArticulation findArticulation(articulation.getType())}
      *     returns {@code articulation}
      * @effects when this note held an articulation of that type, {@code articulation} takes its
-     *     two hand-placed offsets ({@link LineElement#getUserXOffsetSs()},
-     *     {@link LineElement#getUserYOffsetSs()}), and this note no longer holds the replaced one
+     *     {@link OffsetMark#getUserOffset()}, and this note no longer holds the replaced one
      */
     public void putArticulation(Articulation articulation) {
         articulations.put(articulation);

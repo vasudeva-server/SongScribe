@@ -223,7 +223,7 @@ public record PasteSpanReconciliation(
      * @invariant every span is added as the span its factory built
      *     ({@link Tuplet#spanningStated}, {@link Beam#spanning}, {@link Ending#spanning},
      *     {@link Hairpin#spanning}, {@link Trill#spanning}), carrying
-     *     the fragment span's user state through {@link LineElement#copyBaseStateFrom}, never as the
+     *     the fragment span's user state through {@link Span#copyBaseStateFrom}, never as the
      *     fragment's
      * @invariant a refused span is reported with the reason of its factory's
      *     {@link Spanning.Refused}

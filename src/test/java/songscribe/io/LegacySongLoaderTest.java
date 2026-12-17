@@ -42,8 +42,8 @@ import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.XmlFixtures.originalDocument;
 
 /**
- * {@link LegacySongLoader#load}: a {@code .mssw} file that cannot be read gives the result that
- * names its fault, never a crash and never an empty song.
+ * {@link SongFileLoader#load} on a {@code .mssw} file that cannot be read: it gives the result that
+ * names the fault, never a crash and never an empty song.
  */
 class LegacySongLoaderTest extends UnitTest {
 
@@ -63,14 +63,14 @@ class LegacySongLoaderTest extends UnitTest {
         var file = directory.resolve("unreadable.mssw");
         Files.writeString(file, testCase.document());
 
-        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
     }
 
     @Test
     void testAFileThatDoesNotExistIsAnIoError(@TempDir Path directory) {
         var file = directory.resolve("missing.mssw");
 
-        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(SongLoadResult.IoError.class);
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(SongLoadResult.IoError.class);
     }
 
     static Stream<UnreadableCase> unreadableCases() {

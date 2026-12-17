@@ -21,12 +21,14 @@ package songscribe.io.musicxml;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.UserOffset;
 import songscribe.io.DocumentValidation;
 
 final class MusicXmlUnits {
@@ -38,21 +40,17 @@ final class MusicXmlUnits {
     // The MusicXML spec requires positive measure numbers.
     static final int FIRST_MEASURE_NUMBER = 1;
 
-    // MusicXML tenths are decimal; two places is enough precision for every position
-    // value SongScribe emits, and pinning the scale is what keeps the attribute and
-    // text forms of one measurement textually identical.
-    static final int POSITION_DECIMAL_PLACES = 2;
+    // MusicXML tenths are decimal. Two places is enough precision for every position
+    // value that SongScribe writes.
+    private static final int POSITION_DECIMAL_PLACES = 2;
 
-    // Each diatonic step = ½ staff space = 5 tenths.  Used to compute the
-    // grace-note stem-tip Y: staffPosition × -5 gives tenths above the middle
-    // staff line (positive = up in MusicXML; positions increase downward in
-    // SongScribe, so the sign is negated).
-    static final int TENTHS_PER_STAFF_POSITION = 5;
+    // A staff position is half a staff space.
+    static final int TENTHS_PER_STAFF_POSITION = MusicXmlTags.TENTHS_PER_STAFF_SPACE / 2;
 
-    // Standard upward stem extension above a grace notehead: 3.5 staff spaces
-    // = 35 tenths. Added to the note's tenths-from-middle-line to give the
-    // stem-tip default-y.
+    // The usual length of a stem, 3.5 staff spaces, from the notehead up to the tip.
     static final int GRACE_STEM_EXTENSION_TENTHS = 35;
+
+    static final int MIDDLE_LINE_TO_TOP_LINE_TENTHS = 2 * MusicXmlTags.TENTHS_PER_STAFF_SPACE;
 
     // <staff-distance> is write-forward: SongScribe's single-staff model has no
     // inter-staff spacing, so a zero distance is emitted and ignored on read.
@@ -60,28 +58,28 @@ final class MusicXmlUnits {
 
     private MusicXmlUnits() {}
 
-    static double ssToTenths(double ss) {
-        return ss * MusicXmlTags.TENTHS_PER_STAFF_SPACE;
-    }
-
     /**
-     * The scale is pinned to {@value #POSITION_DECIMAL_PLACES} decimal places so a position
-     * written as an attribute reads identically to the same measurement written as text by
-     * {@link #formatSsAsTenths(double)}.
+     * Rounds to {@value #POSITION_DECIMAL_PLACES} decimal places.
      */
     static BigDecimal ssAsTenths(double ss) {
-        return BigDecimal.valueOf(ssToTenths(ss)).setScale(POSITION_DECIMAL_PLACES, RoundingMode.HALF_UP);
-    }
-
-    static String formatSsAsTenths(double ss) {
-        return ssAsTenths(ss).toPlainString();
+        return BigDecimal.valueOf(ss * MusicXmlTags.TENTHS_PER_STAFF_SPACE)
+            .setScale(POSITION_DECIMAL_PLACES, RoundingMode.HALF_UP);
     }
 
     /**
      * {@code null} when the shift is zero, which keeps the attribute out of the document.
      */
-    static @Nullable BigDecimal shiftTenths(double shiftSs) {
+    static @Nullable BigDecimal horizontalShiftTenths(double shiftSs) {
         return shiftSs != 0 ? ssAsTenths(shiftSs) : null;
+    }
+
+    /**
+     * MusicXML states a position as positive upward, and {@code shiftSs} is positive downward, so
+     * the sign changes. {@code null} when the shift is zero, which keeps the attribute out of the
+     * document.
+     */
+    static @Nullable BigDecimal verticalShiftTenths(double shiftSs) {
+        return shiftSs != 0 ? ssAsTenths(-shiftSs) : null;
     }
 
     /**
@@ -100,10 +98,41 @@ final class MusicXmlUnits {
     }
 
     /**
-     * As {@link #statedSs}, with 0 for a position that the document does not state.
+     * @return 0 when the document does not state the position
      */
-    static double offsetSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
-        var stated = statedSs(tag, tenths);
+    static double horizontalOffsetSs(@Nullable BigDecimal tenths) throws SAXException {
+        return offsetSs(MusicXmlTags.ATTR_RELATIVE_X, tenths);
+    }
+
+    /**
+     * @return positive downward, the opposite of the document; 0 when the document does not state
+     *     the position
+     */
+    static double verticalOffsetSs(@Nullable BigDecimal tenths) throws SAXException {
+        // Subtract, do not negate: -0.0 is not equal to 0.0 in a record such as UserOffset.
+        return 0 - offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, tenths);
+    }
+
+    /**
+     * In MusicXML, an element that states one end or one bracket of a span moves only that part.
+     * Write the offset of a span to each of its elements, or the span is bent and not moved.
+     */
+    static void writeOffset(
+        UserOffset offset,
+        Consumer<@Nullable BigDecimal> setRelativeX,
+        Consumer<@Nullable BigDecimal> setRelativeY
+    ) {
+        setRelativeX.accept(horizontalShiftTenths(offset.xSs()));
+        setRelativeY.accept(verticalShiftTenths(offset.ySs()));
+    }
+
+    static UserOffset readOffset(@Nullable BigDecimal relativeX, @Nullable BigDecimal relativeY)
+        throws SAXException {
+        return new UserOffset(horizontalOffsetSs(relativeX), verticalOffsetSs(relativeY));
+    }
+
+    private static double offsetSs(String attribute, @Nullable BigDecimal tenths) throws SAXException {
+        var stated = statedSs(attribute, tenths);
 
         return stated == null ? 0 : stated;
     }

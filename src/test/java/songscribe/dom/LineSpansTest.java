@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -288,7 +287,7 @@ class LineSpansTest extends UnitTest {
     /** The first element of the line, which the first-note deletion row deletes. */
     private static final ElementRange FIRST_ELEMENT = ElementRange.single(EXISTING.begin());
 
-    private static final double FIRST_HAIRPIN_Y_OFFSET_SS = 0.5;
+    private static final UserOffset FIRST_HAIRPIN_OFFSET = new UserOffset(-0.25, 0.5);
 
     /** A hairpin of {@code kind} over {@code range}. */
     private record PlacedHairpin(Hairpin.Kind kind, ElementRange range) {}
@@ -387,7 +386,7 @@ class LineSpansTest extends UnitTest {
         var song = line.getSong();
         addWithoutTracking(song, () -> {
             var first = hairpinOver(line, Hairpin.Kind.CRESCENDO, EXISTING);
-            first.setUserOffset(UserOffset.vertical(FIRST_HAIRPIN_Y_OFFSET_SS));
+            first.setUserOffset(FIRST_HAIRPIN_OFFSET);
 
             return first;
         });
@@ -397,7 +396,7 @@ class LineSpansTest extends UnitTest {
 
         assertThat(line.spanRegistry().getSpans()).singleElement()
             .isInstanceOfSatisfying(Hairpin.class,
-                joined -> assertThat(joined.getUserYOffsetSs()).isEqualTo(FIRST_HAIRPIN_Y_OFFSET_SS));
+                joined -> assertThat(joined.getUserOffset()).isEqualTo(FIRST_HAIRPIN_OFFSET));
     }
 
     @Test

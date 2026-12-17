@@ -20,7 +20,6 @@
 package songscribe.io.musicxml;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 
 import org.jspecify.annotations.Nullable;
@@ -30,6 +29,7 @@ import org.xml.sax.SAXException;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
+import songscribe.io.FileInputSource;
 
 /**
  * Reads a MusicXML 4.0 document produced by {@link MusicXmlWriter} back into a song.
@@ -54,13 +54,7 @@ public final class MusicXmlReader {
 
     public static SongLoad.LoadedSong read(File file, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
-        // Opened here, not left to the parser, which reports a path that is not there as a parse
-        // error. The caller gives a missing file and a damaged file different results.
-        try (var stream = new FileInputStream(file)) {
-            var source = new InputSource(stream);
-            // The location travels with the stream so the parser can still resolve
-            // anything the document states relative to the file.
-            source.setSystemId(file.toURI().toString());
+        try (var source = new FileInputSource(file)) {
             return read(source, lineWidth);
         }
     }

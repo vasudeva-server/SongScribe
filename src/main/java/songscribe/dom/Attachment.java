@@ -24,7 +24,7 @@ package songscribe.dom;
  * A mark that a staff element holds: a fermata, a dynamic, an annotation, a tempo change or a beat
  * change.
  */
-public abstract sealed class Attachment extends LineElement implements LineContent
+public abstract sealed class Attachment extends OffsetMark implements LineContent
     permits FermataAttachment, DynamicAttachment, AnnotationAttachment, MetronomeAttachment {
 
     /**

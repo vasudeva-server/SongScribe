@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * @param <K> what a mark is held under
  * @param <M> the mark
  */
-final class KeyedMarks<K, M extends LineElement> {
+final class KeyedMarks<K, M extends OffsetMark> {
 
     private final Map<K, M> byKey;
 

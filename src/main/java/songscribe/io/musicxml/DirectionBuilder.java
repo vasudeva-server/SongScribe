@@ -29,13 +29,11 @@ import org.audiveris.proxymusic.Empty;
 import org.audiveris.proxymusic.LeftCenterRight;
 import org.audiveris.proxymusic.Metronome;
 import org.audiveris.proxymusic.ObjectFactory;
-import org.audiveris.proxymusic.Wedge;
 import org.audiveris.proxymusic.WedgeType;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AttachmentKind;
-import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.ElementLocation;
@@ -45,6 +43,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.TempoMarking;
+import songscribe.dom.UserOffset;
 
 /**
  * Builds the {@code <direction>} nodes of the {@link org.audiveris.proxymusic.ScorePartwise}
@@ -68,17 +67,19 @@ final class DirectionBuilder {
     /**
      * The {@code <sound tempo>} is write-forward. A hidden tempo still emits beat-unit and
      * per-minute, so the visible tempo survives.
+     *
+     * @param offset {@link UserOffset#NONE} for the song's own tempo, which the user cannot move
      */
-    static Direction buildTempoDirection(BuildContext context, Tempo tempo) {
+    static Direction buildTempoDirection(BuildContext context, Tempo tempo, UserOffset offset) {
         var beatUnit = BeatUnitMapping.entryFor(tempo.beat());
         var factory = context.factory();
         var direction = factory.createDirection();
-        direction.getDirectionType().add(buildMetronomeDirectionType(factory, tempo, beatUnit));
+        direction.getDirectionType().add(buildMetronomeDirectionType(factory, tempo, beatUnit, offset));
 
         var description = tempo.marking().description();
 
         if (!description.isEmpty()) {
-            direction.getDirectionType().add(buildWordsDirectionType(factory, description));
+            direction.getDirectionType().add(buildWordsDirectionType(factory, description, offset));
         }
 
         setSoundTempo(context, direction, tempo.quarterNotesPerMinute());
@@ -96,9 +97,9 @@ final class DirectionBuilder {
         return switch (element.findAttachment(AttachmentKind.METRONOME)) {
             case null -> null;
             case TempoChangeAttachment tempoChange ->
-                buildTempoDirection(context, tempoChange.getTempo());
+                buildTempoDirection(context, tempoChange.getTempo(), tempoChange.getUserOffset());
             case BeatChangeAttachment beatChange -> {
-                var direction = buildMetricModulationDirection(context, beatChange.getBeatChange());
+                var direction = buildMetricModulationDirection(context, beatChange);
                 setSoundTempo(context, direction, context.tempoMap().quarterNotesPerMinuteAt(location));
 
                 yield direction;
@@ -120,8 +121,9 @@ final class DirectionBuilder {
     }
 
     private static DirectionType buildMetronomeDirectionType(
-            ObjectFactory factory, Tempo tempo, BeatUnitMapping.BeatUnitEntry beatUnit) {
+            ObjectFactory factory, Tempo tempo, BeatUnitMapping.BeatUnitEntry beatUnit, UserOffset offset) {
         var metronome = factory.createMetronome();
+        MusicXmlUnits.writeOffset(offset, metronome::setRelativeX, metronome::setRelativeY);
 
         if (tempo.marking() instanceof TempoMarking.TextOnly) {
             metronome.setPrintObject(YesNo.NO);
@@ -140,9 +142,11 @@ final class DirectionBuilder {
         return directionType;
     }
 
-    private static DirectionType buildWordsDirectionType(ObjectFactory factory, String text) {
+    private static DirectionType buildWordsDirectionType(
+            ObjectFactory factory, String text, UserOffset offset) {
         var words = factory.createFormattedTextId();
         words.setValue(text);
+        MusicXmlUnits.writeOffset(offset, words::setRelativeX, words::setRelativeY);
 
         var directionType = factory.createDirectionType();
         directionType.getWordsOrSymbol().add(words);
@@ -158,9 +162,13 @@ final class DirectionBuilder {
      * whatever the construction order; {@code MusicXmlSerializer} restores it when the graph
      * becomes text.
      */
-    static Direction buildMetricModulationDirection(BuildContext context, BeatChange beatChange) {
+    private static Direction buildMetricModulationDirection(
+            BuildContext context, BeatChangeAttachment attachment) {
+        var beatChange = attachment.getBeatChange();
         var factory = context.factory();
         var metronome = factory.createMetronome();
+        MusicXmlUnits.writeOffset(
+            attachment.getUserOffset(), metronome::setRelativeX, metronome::setRelativeY);
 
         addMetronomeNote(factory, metronome, beatChange.duration());
         metronome.setMetronomeRelation(MusicXmlTags.RELATION_EQUALS);
@@ -194,14 +202,7 @@ final class DirectionBuilder {
      * Belongs immediately before the hairpin's anchor note.
      */
     static Direction buildHairpinStartDirection(BuildContext context, Hairpin hairpin) {
-        var factory = context.factory();
-        var wedge = factory.createWedge();
-        wedge.setType(WedgeTypeMapping.wedgeType(hairpin));
-        wedge.setNumber(WEDGE_NUMBER);
-        wedge.setRelativeX(hairpinXOffsetTenths(hairpin));
-        wedge.setRelativeY(MusicXmlUnits.shiftTenths(hairpin.getUserYOffsetSs()));
-
-        return buildWedgeDirection(factory, wedge);
+        return buildWedgeDirection(context, WedgeTypeMapping.wedgeType(hairpin), hairpin.getUserOffset());
     }
 
     /**
@@ -209,24 +210,16 @@ final class DirectionBuilder {
      * wedge.
      */
     static Direction buildHairpinStopDirection(BuildContext context, Hairpin hairpin) {
+        return buildWedgeDirection(context, WedgeType.STOP, hairpin.getUserOffset());
+    }
+
+    private static Direction buildWedgeDirection(BuildContext context, WedgeType type, UserOffset offset) {
         var factory = context.factory();
         var wedge = factory.createWedge();
-        wedge.setType(WedgeType.STOP);
+        wedge.setType(type);
         wedge.setNumber(WEDGE_NUMBER);
-        wedge.setRelativeX(hairpinXOffsetTenths(hairpin));
+        MusicXmlUnits.writeOffset(offset, wedge::setRelativeX, wedge::setRelativeY);
 
-        return buildWedgeDirection(factory, wedge);
-    }
-
-    /**
-     * A wedge's {@code relative-x} moves only its own end; the same value on both moves the whole
-     * hairpin.
-     */
-    private static @Nullable BigDecimal hairpinXOffsetTenths(Hairpin hairpin) {
-        return MusicXmlUnits.shiftTenths(hairpin.getUserXOffsetSs());
-    }
-
-    private static Direction buildWedgeDirection(ObjectFactory factory, Wedge wedge) {
         var directionType = factory.createDirectionType();
         directionType.setWedge(wedge);
 
@@ -256,7 +249,8 @@ final class DirectionBuilder {
         words.setValue(annotation.text());
         words.setHalign(alignment);
         words.setJustify(LeftCenterRight.LEFT);
-        words.setRelativeY(MusicXmlUnits.ssAsTenths(annotationAttachment.getUserYOffsetSs()));
+        MusicXmlUnits.writeOffset(
+            annotationAttachment.getUserOffset(), words::setRelativeX, words::setRelativeY);
 
         var directionType = factory.createDirectionType();
         directionType.getWordsOrSymbol().add(words);

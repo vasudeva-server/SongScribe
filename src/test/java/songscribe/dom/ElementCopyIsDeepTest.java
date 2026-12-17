@@ -53,8 +53,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  */
 class ElementCopyIsDeepTest extends UnitTest {
 
-    private static final double PLACED_OFFSET_SS = 1.5;
-    private static final double MOVED_OFFSET_SS = -3.25;
+    private static final UserOffset PLACED_OFFSET = new UserOffset(1.5, 2.5);
+    private static final UserOffset MOVED_OFFSET = new UserOffset(-3.25, -0.5);
 
     /**
      * One copy route and one kind of child to follow through it.
@@ -66,7 +66,7 @@ class ElementCopyIsDeepTest extends UnitTest {
     private record CopyCase(
         String description,
         Function<NoteElement, StaffElement> copy,
-        Function<StaffElement, Collection<? extends LineElement>> children
+        Function<StaffElement, Collection<? extends OffsetMark>> children
     ) {
 
         @Override
@@ -75,10 +75,10 @@ class ElementCopyIsDeepTest extends UnitTest {
         }
     }
 
-    private static final Function<StaffElement, Collection<? extends LineElement>> ATTACHMENTS =
+    private static final Function<StaffElement, Collection<? extends OffsetMark>> ATTACHMENTS =
         StaffElement::getAttachments;
 
-    private static final Function<StaffElement, Collection<? extends LineElement>> ARTICULATIONS =
+    private static final Function<StaffElement, Collection<? extends OffsetMark>> ARTICULATIONS =
         element -> ((NoteElement) element).getArticulations();
 
     static Stream<CopyCase> copyCases() {
@@ -135,11 +135,11 @@ class ElementCopyIsDeepTest extends UnitTest {
 
         var attachment = new AnnotationAttachment(Annotation.of("dolce"));
         note.putAttachment(attachment);
-        attachment.setUserOffset(UserOffset.horizontal(PLACED_OFFSET_SS));
+        attachment.setUserOffset(PLACED_OFFSET);
 
         var articulation = new Articulation(ArticulationType.STACCATO);
         note.putArticulation(articulation);
-        articulation.setUserOffset(UserOffset.horizontal(PLACED_OFFSET_SS));
+        articulation.setUserOffset(PLACED_OFFSET);
 
         return note;
     }
@@ -151,9 +151,9 @@ class ElementCopyIsDeepTest extends UnitTest {
         var sourceChild = testCase.children().apply(source).iterator().next();
         var copiedChild = testCase.children().apply(testCase.copy().apply(source)).iterator().next();
 
-        copiedChild.setUserOffset(UserOffset.horizontal(MOVED_OFFSET_SS));
+        copiedChild.setUserOffset(MOVED_OFFSET);
 
         assertThat(copiedChild).isNotSameAs(sourceChild);
-        assertThat(sourceChild.getUserXOffsetSs()).isEqualTo(PLACED_OFFSET_SS);
+        assertThat(sourceChild.getUserOffset()).isEqualTo(PLACED_OFFSET);
     }
 }

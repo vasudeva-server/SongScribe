@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -110,15 +111,18 @@ public final class LineIO {
         @Nullable
         private Where where = null;
 
-        private final List<int[]> pendingEndingPairs = new ArrayList<>();
+        /**
+         * The first and last element index of a mark, as read. Unchecked until {@link #endsIn}.
+         */
+        private record IndexPair(int anchor, int end) {}
+
+        private final List<IndexPair> pendingEndingPairs = new ArrayList<>();
 
         private final List<PendingEnding> pendingEndingData = new ArrayList<>();
 
         private final List<PendingHairpin> pendingHairpinData = new ArrayList<>();
 
-        private record TrillPair(int anchor, int end) {}
-
-        private final List<TrillPair> pendingTrillPairs = new ArrayList<>();
+        private final List<IndexPair> pendingTrillPairs = new ArrayList<>();
 
         private final List<PendingTrill> pendingTrillData = new ArrayList<>();
 
@@ -126,9 +130,7 @@ public final class LineIO {
 
         private final List<PendingTie> pendingTieData = new ArrayList<>();
 
-        private record HairpinEntry(int anchor, int end) {}
-
-        private final EnumMap<Hairpin.Kind, List<HairpinEntry>> pendingHairpinEntries =
+        private final EnumMap<Hairpin.Kind, List<IndexPair>> pendingHairpinEntries =
             new EnumMap<>(Hairpin.Kind.class);
 
         // The <keys> and <keytype> tags arrive as two separate elements, and neither half is a
@@ -172,37 +174,35 @@ public final class LineIO {
             return new SegmentParts(a, b, data);
         }
 
-        private record BeamPair(int anchor, int end) {}
-
-        private final List<BeamPair> pendingBeamPairs = new ArrayList<>();
+        private final List<IndexPair> pendingBeamPairs = new ArrayList<>();
 
         private final List<PendingBeam> pendingBeamData = new ArrayList<>();
 
-        private static void forEachIndexPair(String str, SegmentConsumer consumer) {
+        private static void forEachIndexPair(String str, Consumer<IndexPair> consumer) {
             forEachSegment(str, (begin, end) -> {
                 var firstComma = str.indexOf(',', begin);
                 var first = Integer.parseInt(str.substring(begin, firstComma));
                 var second = Integer.parseInt(str.substring(firstComma + 1, end));
-                consumer.accept(first, second);
+                consumer.accept(new IndexPair(first, second));
             });
         }
 
         private void parseBeamPairs(String str) {
-            forEachIndexPair(str, (anchor, end) -> pendingBeamPairs.add(new BeamPair(anchor, end)));
+            forEachIndexPair(str, pendingBeamPairs::add);
         }
 
         /**
          * @param kind names the mark in the error for a corrupt index
          */
-        private static MarkEnds endsIn(Line line, int anchor, int end, String kind) throws SAXException {
-            DocumentValidation.requireIndexInRange(LOG, anchor, end, line.elementCount(), kind);
+        private static MarkEnds endsIn(Line line, IndexPair pair, String kind) throws SAXException {
+            DocumentValidation.requireIndexInRange(LOG, pair.anchor(), pair.end(), line.elementCount(), kind);
 
-            return MarkEnds.in(line, new ElementRange(anchor, end));
+            return MarkEnds.in(line, new ElementRange(pair.anchor(), pair.end()));
         }
 
         private void createBeamsFromPending(Line line) throws SAXException {
             for (var pair : pendingBeamPairs) {
-                pendingBeamData.add(new PendingBeam(endsIn(line, pair.anchor(), pair.end(), "beam")));
+                pendingBeamData.add(new PendingBeam(endsIn(line, pair, "beam")));
             }
 
             pendingBeamPairs.clear();
@@ -228,7 +228,7 @@ public final class LineIO {
 
                 for (var entry : entries.getValue()) {
                     pendingHairpinData.add(new PendingHairpin(
-                        kind, endsIn(line, entry.anchor(), entry.end(), label), UserOffset.NONE));
+                        kind, endsIn(line, entry, label), UserOffset.NONE));
                 }
             }
 
@@ -236,10 +236,10 @@ public final class LineIO {
         }
 
         private void parseTiePairs(String str) {
-            forEachIndexPair(str, (anchor, _) -> pendingTieAnchors.add(anchor));
+            forEachIndexPair(str, pair -> pendingTieAnchors.add(pair.anchor()));
         }
 
-        private record TupletSegment(int anchor, int end, int grade) {}
+        private record TupletSegment(IndexPair ends, int grade) {}
 
         private final List<TupletSegment> pendingTupletSegments = new ArrayList<>();
 
@@ -263,13 +263,13 @@ public final class LineIO {
                     }
                 }
 
-                pendingTupletSegments.add(new TupletSegment(segment.a(), segment.b(), grade));
+                pendingTupletSegments.add(new TupletSegment(new IndexPair(segment.a(), segment.b()), grade));
             });
         }
 
         private void createTupletsFromPending(Line line) throws SAXException {
             for (var segment : pendingTupletSegments) {
-                var ends = endsIn(line, segment.anchor(), segment.end(), "tuplet");
+                var ends = endsIn(line, segment.ends(), "tuplet");
                 var grade = TupletGrade.of(segment.grade());
 
                 if (grade == null) {
@@ -279,7 +279,7 @@ public final class LineIO {
                     continue;
                 }
 
-                pendingTupletData.add(new PendingTuplet(ends, grade, null, 0));
+                pendingTupletData.add(new PendingTuplet(ends, grade, null, UserOffset.NONE));
             }
 
             pendingTupletSegments.clear();
@@ -296,12 +296,12 @@ public final class LineIO {
 
             forEachSegment(str, (begin, end) -> {
                 var segment = parseSegmentAB(str, begin, end);
-                entries.add(new HairpinEntry(segment.a(), segment.b()));
+                entries.add(new IndexPair(segment.a(), segment.b()));
             });
         }
 
         private void parseEndingPairs(String str) {
-            forEachIndexPair(str, (anchor, end) -> pendingEndingPairs.add(new int[]{anchor, end}));
+            forEachIndexPair(str, pendingEndingPairs::add);
         }
 
         public void startElement11(String qName, Attributes attributes) throws SAXException {
@@ -410,7 +410,7 @@ public final class LineIO {
 
         private void createEndingsFromPendingPairs(Line line) throws SAXException {
             for (var pair : pendingEndingPairs) {
-                pendingEndingData.add(new PendingEnding(endsIn(line, pair[0], pair[1], "ending"), 0));
+                pendingEndingData.add(new PendingEnding(endsIn(line, pair, "ending"), UserOffset.NONE));
             }
 
             pendingEndingPairs.clear();
@@ -418,7 +418,7 @@ public final class LineIO {
 
         private void createTrillsFromPendingPairs(Line line) throws SAXException {
             for (var pair : pendingTrillPairs) {
-                pendingTrillData.add(new PendingTrill(endsIn(line, pair.anchor(), pair.end(), "trill"), 0));
+                pendingTrillData.add(new PendingTrill(endsIn(line, pair, "trill"), UserOffset.NONE));
             }
 
             pendingTrillPairs.clear();
@@ -434,18 +434,18 @@ public final class LineIO {
 
                 if (last.end() == elementIndex - 1) {
                     pendingTrillPairs.set(
-                        pendingTrillPairs.size() - 1, new TrillPair(last.anchor(), elementIndex));
+                        pendingTrillPairs.size() - 1, new IndexPair(last.anchor(), elementIndex));
                     return;
                 }
             }
 
-            pendingTrillPairs.add(new TrillPair(elementIndex, elementIndex));
+            pendingTrillPairs.add(new IndexPair(elementIndex, elementIndex));
         }
 
         private void parseTrillPairs(String str) {
             forEachSegment(str, (begin, end) -> {
                 var segment = parseSegmentAB(str, begin, end);
-                pendingTrillPairs.add(new TrillPair(segment.a(), segment.b()));
+                pendingTrillPairs.add(new IndexPair(segment.a(), segment.b()));
             });
         }
 

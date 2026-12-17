@@ -314,29 +314,25 @@ final class HeaderBuilder {
 
     private record CreditStyle(
         @Nullable LeftCenterRight justify,
-        @Nullable Double relativeYSs,
+        double relativeYSs,
         @Nullable String xmlLang) {
 
-        private static final CreditStyle PLAIN = new CreditStyle(null, null, null);
+        private static final CreditStyle PLAIN = new CreditStyle(null, 0, null);
 
         static CreditStyle plain() {
             return PLAIN;
         }
 
         static CreditStyle centered() {
-            return new CreditStyle(LeftCenterRight.CENTER, null, null);
+            return new CreditStyle(LeftCenterRight.CENTER, 0, null);
         }
 
-        /**
-         * Written even when the offset is {@code 0}: the reader cannot tell an omitted attribute
-         * from a deliberate zero.
-         */
         static CreditStyle atOffset(double offsetSs) {
             return new CreditStyle(null, offsetSs, null);
         }
 
         static CreditStyle inLanguage(String language) {
-            return new CreditStyle(null, null, language);
+            return new CreditStyle(null, 0, language);
         }
     }
 
@@ -366,12 +362,7 @@ final class HeaderBuilder {
         creditWords.setFontStyle(font.isItalic() ? FontStyle.ITALIC : FontStyle.NORMAL);
         creditWords.setJustify(style.justify());
         creditWords.setLang(style.xmlLang());
-
-        var relativeYSs = style.relativeYSs();
-
-        if (relativeYSs != null) {
-            creditWords.setRelativeY(MusicXmlUnits.ssAsTenths(relativeYSs));
-        }
+        creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(style.relativeYSs()));
 
         items.add(factory.createCreditCreditWords(creditWords));
         credits.add(credit);

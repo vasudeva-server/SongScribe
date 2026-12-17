@@ -29,7 +29,7 @@ import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ending;
-import songscribe.dom.LineElement;
+import songscribe.dom.OffsetMark;
 import songscribe.dom.Tuplet;
 import songscribe.dom.UserOffset;
 import songscribe.layout.LayoutResult.DecorationLayout;
@@ -48,11 +48,11 @@ import songscribe.layout.LayoutResult.DecorationLayout.Volta;
  */
 public final class DecorationLayouts {
 
-    private final Map<LineElement, DecorationLayout> layouts;
+    private final Map<OffsetMark, DecorationLayout> layouts;
     private final Map<Tuplet, Sloped> tuplets;
     private final Map<Ending, Volta> endings;
-    private final Map<LineElement, Typeset<?>> typesets;
-    private final Map<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>> layoutsByExactType;
+    private final Map<OffsetMark, Typeset<?>> typesets;
+    private final Map<Class<?>, List<Map.Entry<OffsetMark, DecorationLayout>>> layoutsByExactType;
     private final @Nullable Typeset<?> songTempoMark;
     private final @Nullable Typeset<TextBlock> attribution;
 
@@ -64,7 +64,7 @@ public final class DecorationLayouts {
         attribution = builder.attribution;
         layouts = Map.copyOf(builder.allLayouts());
 
-        var byExactType = new HashMap<Class<?>, List<Map.Entry<LineElement, DecorationLayout>>>();
+        var byExactType = new HashMap<Class<?>, List<Map.Entry<OffsetMark, DecorationLayout>>>();
 
         for (var entry : layouts.entrySet()) {
             var element = entry.getKey();
@@ -76,11 +76,11 @@ public final class DecorationLayouts {
     }
 
     /** Null if not computed. */
-    public @Nullable DecorationLayout getDecorationLayout(LineElement element) {
+    public @Nullable DecorationLayout getDecorationLayout(OffsetMark element) {
         return layouts.get(element);
     }
 
-    public DecorationLayout requireDecorationLayout(LineElement element) {
+    public DecorationLayout requireDecorationLayout(OffsetMark element) {
         var decorationLayout = layouts.get(element);
 
         if (decorationLayout == null) {
@@ -90,7 +90,7 @@ public final class DecorationLayouts {
         return decorationLayout;
     }
 
-    public <T extends LineElement> List<Map.Entry<T, DecorationLayout>> getDecorationLayoutsByType(
+    public <T extends OffsetMark> List<Map.Entry<T, DecorationLayout>> getDecorationLayoutsByType(
         Class<? extends T> type) {
 
         var result = new ArrayList<Map.Entry<T, DecorationLayout>>();
@@ -129,7 +129,7 @@ public final class DecorationLayouts {
      * @param contentType the class of the content {@code element} was typeset as
      */
     public <C extends DecorationContent> Typeset<C> requireTypeset(
-        LineElement element,
+        OffsetMark element,
         Class<C> contentType) {
 
         var typeset = typesets.get(element);
@@ -157,19 +157,19 @@ public final class DecorationLayouts {
      */
     public static final class Builder {
 
-        private final Map<LineElement, Plain> plains = new HashMap<>();
-        private final Map<LineElement, Typeset<?>> typesets = new HashMap<>();
+        private final Map<OffsetMark, Plain> plains = new HashMap<>();
+        private final Map<OffsetMark, Typeset<?>> typesets = new HashMap<>();
         private final Map<Tuplet, Sloped> tuplets = new HashMap<>();
         private final Map<Ending, Volta> endings = new HashMap<>();
         private @Nullable Typeset<?> songTempoMark = null;
         private @Nullable Typeset<TextBlock> attribution = null;
         private double attributionYOffsetSs = 0;
 
-        public void putPlain(LineElement element, Plain layout) {
+        public void putPlain(OffsetMark element, Plain layout) {
             plains.put(element, layout);
         }
 
-        public void putTypeset(LineElement element, Typeset<?> layout) {
+        public void putTypeset(OffsetMark element, Typeset<?> layout) {
             typesets.put(element, layout);
         }
 
@@ -194,7 +194,7 @@ public final class DecorationLayouts {
         }
 
         /** Null if not yet recorded. */
-        public @Nullable DecorationLayout getDecorationLayout(LineElement element) {
+        public @Nullable DecorationLayout getDecorationLayout(OffsetMark element) {
             for (var layoutsOfKind : List.of(plains, typesets, tuplets, endings)) {
                 var layout = layoutsOfKind.get(element);
 
@@ -236,7 +236,7 @@ public final class DecorationLayouts {
             return placed;
         }
 
-        private static <E extends LineElement, L extends DecorationLayout> void shiftByUserOffsets(
+        private static <E extends OffsetMark, L extends DecorationLayout> void shiftByUserOffsets(
             Map<E, L> layouts, BiFunction<L, UserOffset, L> shiftedBy) {
 
             layouts.replaceAll((element, layout) -> shiftedBy.apply(layout, element.getUserOffset()));
@@ -247,8 +247,8 @@ public final class DecorationLayouts {
             return new DecorationLayouts(this);
         }
 
-        private Map<LineElement, DecorationLayout> allLayouts() {
-            var all = new HashMap<LineElement, DecorationLayout>(plains);
+        private Map<OffsetMark, DecorationLayout> allLayouts() {
+            var all = new HashMap<OffsetMark, DecorationLayout>(plains);
             all.putAll(typesets);
             all.putAll(tuplets);
             all.putAll(endings);

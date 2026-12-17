@@ -114,7 +114,7 @@ Follow `StandardDialog`'s lifecycle contract: OK runs `verifyFocusedField()` →
 ```
 
 - Mirrored margins write two `<page-margins>` elements with `type="odd"` and `type="even"` instead of one `type="both"`.
-- All values in tenths via `MusicXmlUnits.ssAsTenths` (attribute) / `formatSsAsTenths` (element text). `paperSize` is recovered on read by matching width/height against the `PaperSize` table (nearest match).
+- All values in tenths via `MusicXmlUnits.ssAsTenths`. `paperSize` is recovered on read by matching width/height against the `PaperSize` table (nearest match).
 - `versoFirst` has no native MusicXML slot → `<miscellaneous-field name="verso-first">` (written only when true), following the `MISC_SUB_ATTRIBUTION_FONT` pattern in `writeMiscellaneousFields` (lines 158-222) and `applyMiscField` (lines 548-597).
 - Line width is **no longer stored** — it is derived on load from page width minus margins.
 - The fixed copyright constant is written into `<identification><rights>` (currently write-forward anyway); the reader continues to ignore it.

@@ -37,7 +37,6 @@ import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.StartStop;
 import org.audiveris.proxymusic.StartStopContinue;
 import org.audiveris.proxymusic.TiedType;
-import org.audiveris.proxymusic.WavyLine;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Beam;
@@ -50,6 +49,7 @@ import songscribe.dom.TempoMap;
 import songscribe.dom.Tie;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
+import songscribe.dom.UserOffset;
 
 // The Song-model span types, not their ProxyMusic namesakes. org.audiveris.proxymusic
 // declares Beam, Tie and Tuplet too; none of those is named here, so the simple names belong
@@ -142,11 +142,9 @@ final class ScorePartwiseBuilder {
      * {@code <direction>} in the first {@code <measure>}.
      */
     private static void addSongTempoDirection(BuildContext context, ScorePartwise.Part part) {
-        var tempo = DirectionBuilder.buildTempoDirection(context, context.song().getTempo());
+        var tempo = DirectionBuilder.buildTempoDirection(context, context.song().getTempo(), UserOffset.NONE);
 
-        if (tempo != null) {
-            part.getMeasure().getFirst().getNoteOrBackupOrForward().add(0, tempo);
-        }
+        part.getMeasure().getFirst().getNoteOrBackupOrForward().add(0, tempo);
     }
 
     /**
@@ -299,34 +297,26 @@ final class ScorePartwiseBuilder {
 
             for (var tuplet : line.spanRegistry().findSpans(Tuplet.class)) {
                 var range = tuplet.range();
-                var start = addTupletBracket(context, line.getElement(range.begin()), StartStop.START);
-
-                if (start != null) {
-                    start.setRelativeY(MusicXmlUnits.shiftTenths(tuplet.getUserYOffsetSs()));
-                }
-
-                addTupletBracket(context, line.getElement(range.end()), StartStop.STOP);
+                var offset = tuplet.getUserOffset();
+                addTupletBracket(context, line.getElement(range.begin()), StartStop.START, offset);
+                addTupletBracket(context, line.getElement(range.end()), StartStop.STOP, offset);
             }
         }
     }
 
-    /**
-     * Returns null when the element has no note.
-     */
-    private static org.audiveris.proxymusic.@Nullable Tuplet addTupletBracket(
-            BuildContext context, StaffElement element, StartStop type) {
+    private static void addTupletBracket(
+            BuildContext context, StaffElement element, StartStop type, UserOffset offset) {
         var pmNote = context.index().notes().get(element);
 
         if (pmNote == null) {
-            return null;
+            return;
         }
 
         var pmTuplet = context.factory().createTuplet();
         pmTuplet.setType(type);
         pmTuplet.setNumber(SINGLE_SPAN_NUMBER);
+        MusicXmlUnits.writeOffset(offset, pmTuplet::setRelativeX, pmTuplet::setRelativeY);
         NoteBuilder.addNotation(context, pmNote, pmTuplet);
-
-        return pmTuplet;
     }
 
     private static void applyTrills(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
@@ -336,36 +326,35 @@ final class ScorePartwiseBuilder {
             for (var trill : entry.line().spanRegistry().findSpans(Trill.class)) {
                 var anchorNote = notes.get(trill.getAnchorElement());
                 var endNote = notes.get(trill.getEndElement());
+                var offset = trill.getUserOffset();
 
                 if (anchorNote != null) {
-                    addTrillStart(context, anchorNote, trill);
+                    addTrillMark(context, anchorNote);
+                    addWavyLine(context, anchorNote, StartStopContinue.START, offset);
                 }
 
                 if (endNote != null) {
-                    addWavyLine(context, endNote, StartStopContinue.STOP);
+                    addWavyLine(context, endNote, StartStopContinue.STOP, offset);
                 }
             }
         }
     }
 
-    private static void addTrillStart(BuildContext context, Note pmNote, Trill trill) {
+    private static void addTrillMark(BuildContext context, Note pmNote) {
         var factory = context.factory();
         ornamentsOf(context, pmNote).getTrillMarkOrTurnOrDelayedTurn()
             .add(factory.createOrnamentsTrillMark(factory.createEmptyTrillSound()));
-
-        var start = addWavyLine(context, pmNote, StartStopContinue.START);
-        start.setRelativeY(MusicXmlUnits.shiftTenths(trill.getUserYOffsetSs()));
     }
 
-    private static WavyLine addWavyLine(BuildContext context, Note pmNote, StartStopContinue type) {
+    private static void addWavyLine(
+            BuildContext context, Note pmNote, StartStopContinue type, UserOffset offset) {
         var factory = context.factory();
         var wavyLine = factory.createWavyLine();
         wavyLine.setType(type);
         wavyLine.setNumber(SINGLE_SPAN_NUMBER);
+        MusicXmlUnits.writeOffset(offset, wavyLine::setRelativeX, wavyLine::setRelativeY);
         ornamentsOf(context, pmNote).getTrillMarkOrTurnOrDelayedTurn()
             .add(factory.createOrnamentsWavyLine(wavyLine));
-
-        return wavyLine;
     }
 
     /**

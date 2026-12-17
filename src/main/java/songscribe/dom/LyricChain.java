@@ -661,19 +661,59 @@ public final class LyricChain<R extends LyricRun<R>> {
         @Nullable LyricPosition<R> position = firstSyllable;
 
         while (position != null && lyricAt(position) instanceof Lyric.Syllable syllable) {
+            var found = new LyricAt<>(position, syllable);
             // Read before the carriers that lead to it are removed.
-            var next = nextSyllableOfWord(new LyricAt<>(position, syllable));
-            var following = position.nextInChain();
+            var next = nextSyllableOfWord(found);
 
-            removeWordCarriersFrom(following);
-
-            if (syllable.sustainsMelisma()) {
-                removeMelismaCarriersFrom(following);
-            }
-
-            eraseLyric(position);
+            eraseWithCarriers(found);
             position = next;
         }
+    }
+
+    private void eraseWithCarriers(LyricAt<R, Lyric.Syllable> found) {
+        var position = found.position();
+        var following = position.nextInChain();
+
+        removeWordCarriersFrom(following);
+
+        if (found.lyric().sustainsMelisma()) {
+            removeMelismaCarriersFrom(following);
+        }
+
+        eraseLyric(position);
+    }
+
+    /**
+     * Must be called during a load, with the index of a paired grace note.
+     */
+    HostSyllableDrop dropHostSyllable(int graceIndex) {
+        var gracePosition = at(graceIndex);
+        var hostPosition = at(graceIndex + 1);
+
+        if (!(lyricAt(gracePosition) instanceof Lyric.Syllable graceSyllable)
+                || !(lyricAt(hostPosition) instanceof Lyric.Syllable hostSyllable)) {
+            return HostSyllableDrop.NONE;
+        }
+
+        trace("dropHostSyllable(grace={}): grace={} host={}", graceIndex, graceSyllable, hostSyllable);
+        eraseWithCarriers(new LyricAt<>(hostPosition, hostSyllable));
+
+        if (!graceSyllable.end().continuesWord()) {
+            return HostSyllableDrop.SYLLABLE;
+        }
+
+        endWordAt(new LyricAt<>(gracePosition, graceSyllable));
+        return HostSyllableDrop.SYLLABLE_AND_WORD_ENDED;
+    }
+
+    /**
+     * What a host lost because its paired grace note also held a syllable.
+     */
+    enum HostSyllableDrop {
+        NONE,
+        SYLLABLE,
+        /** The host's syllable was the next one of the grace note's word, which ends on the grace note. */
+        SYLLABLE_AND_WORD_ENDED
     }
 
     void removeLyric(int index) {
@@ -696,8 +736,18 @@ public final class LyricChain<R extends LyricRun<R>> {
             return;
         }
 
-        replaceLyric(gracePosition, hostSyllable.withMelismaClosed());
-        eraseLyric(hostPosition);
+        replaceLyric(gracePosition, hostSyllable);
+
+        if (hostSyllable.sustainsMelisma() && isCarriedOnAfter(hostPosition)) {
+            replaceLyric(hostPosition, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA));
+        } else {
+            eraseLyric(hostPosition);
+        }
+    }
+
+    private boolean isCarriedOnAfter(LyricPosition<R> position) {
+        var after = lyricBearingAtOrAfter(position.nextInChain());
+        return after != null && isMelismaCarrier(after.lyric());
     }
 
     /**
@@ -758,9 +808,16 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     private boolean stopsOnPairedGrace(LyricPosition<R> position) {
-        return position.isPairedGraceNote()
-            && lyricAt(position) instanceof Lyric.Carrier carrier
-            && carrier.kind() == Lyric.Carrier.Kind.MELISMA_END;
+        if (!position.isPairedGraceNote() || !(lyricAt(position) instanceof Lyric.Carrier carrier)) {
+            return false;
+        }
+
+        return switch (carrier.kind()) {
+            case MELISMA_END -> true;
+            // A damaged file can run the melisma on into a syllable on the host, which cuts it off.
+            case MELISMA -> lyricAt(position.melismaStop()) instanceof Lyric.Syllable;
+            case HYPHEN, COMPOUND -> false;
+        };
     }
 
     /**

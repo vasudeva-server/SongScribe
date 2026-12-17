@@ -19,15 +19,23 @@
  */
 package songscribe.io;
 
+import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringReader;
 import java.io.StringWriter;
 
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+
 import songscribe.UnitTest;
+import songscribe.dom.RefusedSongException;
 import songscribe.dom.Song;
+import songscribe.dom.SongFactory;
+import songscribe.dom.SongLoad;
 import songscribe.io.musicxml.MusicXmlWriter;
 
 /**
- * Builds the XML text of test fixtures.
+ * Builds the XML text of test fixtures, and reads the text of a legacy one.
  *
  * <p>Fixtures that spell their tags out as literals drift silently: rename an
  * element in the codec's vocabulary and the fixture keeps its old spelling, the
@@ -172,5 +180,11 @@ public final class XmlFixtures {
             + element("staffposition", "0")
             + String.join("", content)
             + closeTag("note");
+    }
+
+    /** What the legacy reader makes of the text of a {@code .mssw} document. */
+    public static SongLoad.LoadedSong readLegacy(String document)
+        throws IOException, SAXException, RefusedSongException {
+        return LegacySongLoader.read(new InputSource(new StringReader(document)), SongFactory.TEST_LINE_WIDTH);
     }
 }

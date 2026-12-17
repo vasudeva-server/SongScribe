@@ -20,13 +20,18 @@
 package songscribe.io.musicxml;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import jakarta.xml.bind.JAXBElement;
 import org.audiveris.proxymusic.Articulations;
 import org.audiveris.proxymusic.BeamValue;
+import org.audiveris.proxymusic.BreathMark;
 import org.audiveris.proxymusic.Dynamics;
+import org.audiveris.proxymusic.EmptyPlacement;
 import org.audiveris.proxymusic.Fermata;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.Ornaments;
@@ -85,24 +90,38 @@ final class NoteMapper {
     private NoteMapper() {}
 
     /**
+     * A fact about a mapped note that its own element cannot carry.
+     */
+    enum NoteFact {
+        USED_RETIRED_ACCIDENTAL, DROPPED_LYRIC
+    }
+
+    /**
+     * Which bounds of a span a note carries. A note can carry both.
+     */
+    enum SpanEnd {
+        START, STOP
+    }
+
+    /**
      * The result of mapping one {@code <note>}: the appended element plus facts about the note
      * that its own element cannot carry.
+     *
+     * @param breathMarkXOffsetSs how far the user moved the breath mark after the note;
+     *     {@code null} when the note has none
      */
     record MappedNote(
         ElementInLine placed,
-        boolean usedLegacyAccidental,
-        boolean droppedLyric,
-        boolean hasBreathMark
+        Set<NoteFact> facts,
+        @Nullable Double breathMarkXOffsetSs
     ) {}
 
     /**
-     * {@code yOffsetSs} is already converted to staff spaces; an absent
-     * {@code relative-y} reads as 0, the value the model treats as "unset".
+     * @param offset {@link UserOffset#NONE} when the note starts no tuplet
      */
     record TupletMarker(
-        boolean start,
-        boolean stop,
-        double yOffsetSs,
+        Set<SpanEnd> ends,
+        UserOffset offset,
         int actualNotes,
         int normalNotes,
         @Nullable String normalTypeToken,
@@ -110,10 +129,11 @@ final class NoteMapper {
     ) {}
 
     /**
-     * A note carrying both bounds a single-note trill. {@code yOffsetSs} is already in staff
-     * spaces.
+     * A note carrying both bounds a single-note trill.
+     *
+     * @param offset {@link UserOffset#NONE} when the note starts no trill
      */
-    record TrillMarker(boolean start, boolean stop, double yOffsetSs) {}
+    record TrillMarker(Set<SpanEnd> ends, UserOffset offset) {}
 
     /**
      * {@code relative-x} is taken as the user's horizontal offset only when {@code features}
@@ -134,7 +154,7 @@ final class NoteMapper {
         // <step> + <octave> are authoritative for pitch (key-independent); <alter>
         // is ignored on read. Rests carry no pitch.
         var pitch = ProxyMusicAccess.pitch(pmNote);
-        var usedLegacyAccidental = false;
+        var facts = EnumSet.noneOf(NoteFact.class);
 
         if (element instanceof NoteElement note) {
             if (pitch != null) {
@@ -151,7 +171,9 @@ final class NoteMapper {
                 }
             }
 
-            usedLegacyAccidental = applyAccidental(pmNote, note);
+            if (applyAccidental(pmNote, note)) {
+                facts.add(NoteFact.USED_RETIRED_ACCIDENTAL);
+            }
 
             // A present <stem> is a manual override; its absence means auto direction. A grace
             // note's stem is always up, whatever the document says, so it never carries a
@@ -171,11 +193,7 @@ final class NoteMapper {
         // A document that does not declare relative-x wrote its layout position there,
         // so taking it as an offset would displace every note by its own X.
         if (features.contains(SupportedFeature.NOTE_RELATIVE_X)) {
-            var statedXOffsetSs = MusicXmlUnits.statedSs(MusicXmlTags.ATTR_RELATIVE_X, pmNote.getRelativeX());
-
-            if (statedXOffsetSs != null) {
-                element.setUserOffset(UserOffset.horizontal(statedXOffsetSs));
-            }
+            element.setUserXOffsetSs(MusicXmlUnits.horizontalOffsetSs(pmNote.getRelativeX()));
         }
 
         // Append before adding attachments so each attachment's parent line is wired.
@@ -183,9 +201,12 @@ final class NoteMapper {
 
         var notations = readNotations(pmNote);
         applyNotationAttachments(notations, element);
-        var droppedLyric = putLyrics(pmNote, element);
 
-        return new MappedNote(placed, usedLegacyAccidental, droppedLyric, notations.hasBreathMark());
+        if (putLyrics(pmNote, element)) {
+            facts.add(NoteFact.DROPPED_LYRIC);
+        }
+
+        return new MappedNote(placed, facts, notations.breathMarkXOffsetSs());
     }
 
     /**
@@ -214,47 +235,68 @@ final class NoteMapper {
         return usedLegacyAccidental;
     }
 
+    private enum MovableMark {
+        ACCENT, STACCATO, FERMATA
+    }
+
+    private record ReadDynamic(DynamicType type, UserOffset offset) {}
+
+    /**
+     * @param markOffsets         a key for each mark that the note has
+     * @param breathMarkXOffsetSs {@code null} when the note has no breath mark
+     */
     private record NoteNotations(
-        boolean hasAccent,
-        boolean hasStaccato,
+        Map<MovableMark, UserOffset> markOffsets,
+        @Nullable ReadDynamic dynamic,
         boolean hasFall,
-        boolean hasBreathMark,
-        boolean hasFermata,
-        @Nullable DynamicType dynamicType
+        @Nullable Double breathMarkXOffsetSs
     ) {}
 
-    private static NoteNotations readNotations(Note pmNote) {
-        var hasAccent = false;
-        var hasStaccato = false;
+    private static NoteNotations readNotations(Note pmNote) throws SAXException {
+        var markOffsets = new EnumMap<MovableMark, UserOffset>(MovableMark.class);
+        ReadDynamic dynamic = null;
         var hasFall = false;
-        var hasBreathMark = false;
-        var hasFermata = false;
-        DynamicType dynamicType = null;
+        Double breathMarkXOffsetSs = null;
 
         for (var child : notationChildren(pmNote)) {
             switch (child) {
                 case Articulations articulations -> {
-                    for (var name : namesOf(articulations)) {
-                        switch (name) {
-                            case MusicXmlTags.ACCENT -> hasAccent = true;
-                            case MusicXmlTags.STACCATO -> hasStaccato = true;
-                            case MusicXmlTags.FALLOFF -> hasFall = true;
-                            case MusicXmlTags.BREATH_MARK -> hasBreathMark = true;
-                            default -> {
-                                // Other articulations are not modelled.
-                            }
-                        }
+                    // Other articulations are not modelled.
+                    var members = articulations.getAccentOrStrongAccentOrStaccato();
+                    var accentOffset = articulationOffset(members, MusicXmlTags.ACCENT);
+                    var staccatoOffset = articulationOffset(members, MusicXmlTags.STACCATO);
+                    var breathMark = ProxyMusicAccess.firstJaxbValue(
+                        members, MusicXmlTags.BREATH_MARK, BreathMark.class);
+
+                    if (accentOffset != null) {
+                        markOffsets.put(MovableMark.ACCENT, accentOffset);
+                    }
+
+                    if (staccatoOffset != null) {
+                        markOffsets.put(MovableMark.STACCATO, staccatoOffset);
+                    }
+
+                    if (breathMark != null) {
+                        breathMarkXOffsetSs = MusicXmlUnits.horizontalOffsetSs(breathMark.getRelativeX());
+                    }
+
+                    if (elementNames(members).contains(MusicXmlTags.FALLOFF)) {
+                        hasFall = true;
                     }
                 }
-                case Fermata _ -> hasFermata = true;
+                case Fermata fermata -> markOffsets.put(
+                    MovableMark.FERMATA,
+                    MusicXmlUnits.readOffset(fermata.getRelativeX(), fermata.getRelativeY()));
                 case Dynamics dynamics -> {
                     // The child element's name is the dynamic symbol itself
                     // (e.g. <f/>, <mf/>); an unrecognised one is ignored.
-                    for (var name : namesOf(dynamics)) {
+                    for (var name : elementNames(dynamics.getPOrPpOrPpp())) {
                         var symbol = DynamicType.fromSymbol(name);
 
                         if (symbol != null) {
-                            dynamicType = symbol;
+                            dynamic = new ReadDynamic(
+                                symbol,
+                                MusicXmlUnits.readOffset(dynamics.getRelativeX(), dynamics.getRelativeY()));
                         }
                     }
                 }
@@ -264,7 +306,19 @@ final class NoteMapper {
             }
         }
 
-        return new NoteNotations(hasAccent, hasStaccato, hasFall, hasBreathMark, hasFermata, dynamicType);
+        return new NoteNotations(markOffsets, dynamic, hasFall, breathMarkXOffsetSs);
+    }
+
+    /**
+     * @return {@code null} when {@code members} holds no articulation of that name
+     */
+    private static @Nullable UserOffset articulationOffset(List<JAXBElement<?>> members, String name)
+            throws SAXException {
+        var placement = ProxyMusicAccess.firstJaxbValue(members, name, EmptyPlacement.class);
+
+        return placement == null
+            ? null
+            : MusicXmlUnits.readOffset(placement.getRelativeX(), placement.getRelativeY());
     }
 
     private static List<Object> notationChildren(Note pmNote) {
@@ -285,14 +339,6 @@ final class NoteMapper {
         }
 
         return children;
-    }
-
-    private static List<String> namesOf(Articulations articulations) {
-        return elementNames(articulations.getAccentOrStrongAccentOrStaccato());
-    }
-
-    private static List<String> namesOf(Dynamics dynamics) {
-        return elementNames(dynamics.getPOrPpOrPpp());
     }
 
     private static List<String> elementNames(List<JAXBElement<?>> elements) {
@@ -319,31 +365,45 @@ final class NoteMapper {
 
     private static void applyNotationAttachments(NoteNotations notations, StaffElement element)
             throws SAXException {
+        var markOffsets = notations.markOffsets();
+
         // Only a note takes articulations and a fall; a rest's <notations> can carry the
         // fermata and the dynamic below.
         if (element instanceof NoteElement note) {
-            if (notations.hasAccent()) {
-                note.putArticulation(new Articulation(ArticulationType.ACCENT));
-            }
-
-            if (notations.hasStaccato()) {
-                note.putArticulation(new Articulation(ArticulationType.STACCATO));
-            }
+            putArticulation(note, ArticulationType.ACCENT, markOffsets.get(MovableMark.ACCENT));
+            putArticulation(note, ArticulationType.STACCATO, markOffsets.get(MovableMark.STACCATO));
 
             if (notations.hasFall()) {
                 note.setSlide(songscribe.dom.Slide.FALL);
             }
         }
 
-        if (notations.hasFermata()) {
-            DocumentValidation.attachUnique(LOG, element, new FermataAttachment());
+        var fermataOffset = markOffsets.get(MovableMark.FERMATA);
+
+        if (fermataOffset != null) {
+            DocumentValidation.attachUnique(LOG, element, new FermataAttachment(), fermataOffset);
         }
 
-        var dynamicType = notations.dynamicType();
+        var dynamic = notations.dynamic();
 
-        if (dynamicType != null) {
-            DocumentValidation.attachUnique(LOG, element, new DynamicAttachment(dynamicType));
+        if (dynamic != null) {
+            DocumentValidation.attachUnique(
+                LOG, element, new DynamicAttachment(dynamic.type()), dynamic.offset());
         }
+    }
+
+    /**
+     * @param offset {@code null} when the document gives the note no articulation of that type
+     */
+    private static void putArticulation(
+            NoteElement note, ArticulationType type, @Nullable UserOffset offset) {
+        if (offset == null) {
+            return;
+        }
+
+        var articulation = new Articulation(type);
+        articulation.setUserOffset(offset);
+        note.putArticulation(articulation);
     }
 
     /** {@code null} when the note carries none. */
@@ -387,19 +447,18 @@ final class NoteMapper {
     }
 
     static TupletMarker tupletMarker(Note pmNote) throws SAXException {
-        var start = false;
-        var stop = false;
-        var yOffsetSs = 0.0;
+        var ends = EnumSet.noneOf(SpanEnd.class);
+        var offset = UserOffset.NONE;
 
         for (var child : notationChildren(pmNote)) {
             if (child instanceof Tuplet tuplet) {
                 var type = tuplet.getType();
 
                 if (type == StartStop.START) {
-                    start = true;
-                    yOffsetSs = MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, tuplet.getRelativeY());
+                    ends.add(SpanEnd.START);
+                    offset = MusicXmlUnits.readOffset(tuplet.getRelativeX(), tuplet.getRelativeY());
                 } else if (type == StartStop.STOP) {
-                    stop = true;
+                    ends.add(SpanEnd.STOP);
                 }
             }
         }
@@ -407,13 +466,12 @@ final class NoteMapper {
         var timeModification = pmNote.getTimeModification();
 
         if (timeModification == null) {
-            return new TupletMarker(start, stop, yOffsetSs, 0, 0, null, Dots.NONE);
+            return new TupletMarker(ends, offset, 0, 0, null, Dots.NONE);
         }
 
         return new TupletMarker(
-            start,
-            stop,
-            yOffsetSs,
+            ends,
+            offset,
             ProxyMusicAccess.integer(timeModification.getActualNotes(), 0),
             ProxyMusicAccess.integer(timeModification.getNormalNotes(), 0),
             timeModification.getNormalType(),
@@ -437,9 +495,8 @@ final class NoteMapper {
      * {@code <trill-mark>} is decorative; the wavy-line pair is what bounds the span.
      */
     static TrillMarker trillMarker(Note pmNote) throws SAXException {
-        var start = false;
-        var stop = false;
-        var yOffsetSs = 0.0;
+        var ends = EnumSet.noneOf(SpanEnd.class);
+        var offset = UserOffset.NONE;
 
         for (var child : notationChildren(pmNote)) {
             if (!(child instanceof Ornaments ornaments)) {
@@ -450,15 +507,15 @@ final class NoteMapper {
                 var type = wavyLine.getType();
 
                 if (type == StartStopContinue.START) {
-                    start = true;
-                    yOffsetSs = MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, wavyLine.getRelativeY());
+                    ends.add(SpanEnd.START);
+                    offset = MusicXmlUnits.readOffset(wavyLine.getRelativeX(), wavyLine.getRelativeY());
                 } else if (type == StartStopContinue.STOP) {
-                    stop = true;
+                    ends.add(SpanEnd.STOP);
                 }
             }
         }
 
-        return new TrillMarker(start, stop, yOffsetSs);
+        return new TrillMarker(ends, offset);
     }
 
     /**

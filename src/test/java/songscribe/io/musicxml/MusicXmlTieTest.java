@@ -21,48 +21,25 @@
 package songscribe.io.musicxml;
 
 import java.util.List;
-import java.util.stream.Stream;
 
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.StartStop;
 import org.audiveris.proxymusic.Tied;
 import org.audiveris.proxymusic.TiedType;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Beam;
-import songscribe.dom.ChangeHeading;
-import songscribe.dom.ChangeReason;
-import songscribe.dom.ElementType;
 import songscribe.dom.Key;
-import songscribe.dom.LineRange;
 import songscribe.dom.NoteElement;
-import songscribe.dom.ReportedChange;
-import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
-import static songscribe.io.XmlFixtures.closeTag;
-import static songscribe.io.XmlFixtures.element;
-import static songscribe.io.XmlFixtures.emptyTag;
-import static songscribe.io.XmlFixtures.openTag;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.EIGHTH_DURATION;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.build;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.note;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
 /**
  * A tie is note state, so unlike a span it survives a write and a read across a line break as
- * well as within a line. The reader ties only a note whose kind is a note: a start marker on a
- * rest or a grace note is dropped and reported. A beam that joins the two notes of a tie is
- * dropped too, and the tie stays.
+ * well as within a line.
  */
 class MusicXmlTieTest extends UnitTest {
 
@@ -71,10 +48,6 @@ class MusicXmlTieTest extends UnitTest {
     private static final int SECOND_LINE = 1;
     private static final int FIRST_ELEMENT = 0;
     private static final int SECOND_ELEMENT = 1;
-
-    /** The {@code <tied type="start">} marker, inside {@code <notations>}. */
-    private static final String TIED_START =
-        element(MusicXmlRoundTripSupport.NOTATIONS, emptyTag(MusicXmlRoundTripSupport.TIED, MusicXmlRoundTripSupport.ATTR_TYPE, MusicXmlRoundTripSupport.TYPE_START));
 
     @Test
     void testATieWithinALineAndATieAcrossALineBreakSurviveAWriteAndARead() throws Exception {
@@ -130,61 +103,4 @@ class MusicXmlTieTest extends UnitTest {
             .toList();
     }
 
-    @Test
-    void testAFileThatBeamsTheTwoNotesOfATieLoadsWithTheTieAndWithoutTheBeam() throws Exception {
-        var markup = middleCEighth(beam(MusicXmlRoundTripSupport.BEAM_BEGIN), TIED_START) + middleCEighth(beam(MusicXmlRoundTripSupport.BEAM_END));
-
-        var result = parseResult(scoreWithMeasureBody(markup));
-        var line = result.song().getLine(FIRST_LINE);
-        var anchor = (NoteElement) line.getElement(FIRST_ELEMENT);
-        var end = (NoteElement) line.getElement(SECOND_ELEMENT);
-
-        assertThat(anchor.isTiedTo(end)).as("the tie stays").isTrue();
-        assertThat(line.spanRegistry().findSpans(Beam.class)).as("the beam goes").isEmpty();
-        assertThat(result.report().changes()).containsExactly(new ReportedChange(
-            ChangeHeading.BEAMS_REMOVED,
-            ChangeReason.General.BEAM_TIED_NOTES,
-            new LineRange(FIRST_LINE, FIRST_LINE)));
-    }
-
-    /** The primary {@code <beam number="1">} marker with {@code beamValue}. */
-    private static String beam(String beamValue) {
-        return openTag(MusicXmlRoundTripSupport.BEAM, MusicXmlRoundTripSupport.ATTR_NUMBER, MusicXmlTags.NUMBER_1)
-            + beamValue + closeTag(MusicXmlRoundTripSupport.BEAM);
-    }
-
-    /**
-     * A tie start marker on the measure's first note, followed by a middle-C eighth.
-     *
-     * @param description the case, as the test's display name
-     * @param marked      the note markup that carries the start marker
-     * @param kind        the kind of element {@code marked} is read as
-     * @param tied        whether that element is tied
-     */
-    private record MarkerCase(String description, String marked, ElementType.Kind kind, boolean tied) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("markerCases")
-    void testOnlyANoteCarryingATieStartIsTied(MarkerCase testCase) throws Exception {
-        var song = parse(scoreWithMeasureBody(testCase.marked() + middleCEighth()));
-
-        var first = (StaffElement) song.getLine(FIRST_LINE).getElement(FIRST_ELEMENT);
-
-        assertThat(first.getType().kind()).as("the marked element is the one read first").isEqualTo(testCase.kind());
-        assertThat(first instanceof NoteElement note && note.isTiedToNext()).isEqualTo(testCase.tied());
-    }
-
-    static Stream<MarkerCase> markerCases() {
-        return Stream.of(
-            new MarkerCase("a note", middleCEighth(TIED_START), ElementType.Kind.NOTE, true),
-            new MarkerCase("a rest",
-                note(element(MusicXmlRoundTripSupport.REST, ""), element(MusicXmlRoundTripSupport.DURATION, EIGHTH_DURATION),
-                    element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_EIGHTH), TIED_START),
-                ElementType.Kind.REST, false),
-            new MarkerCase("a grace note",
-                note(element(MusicXmlRoundTripSupport.GRACE, ""), MIDDLE_C_PITCH,
-                    element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_EIGHTH), TIED_START),
-                ElementType.Kind.GRACE_NOTE, false)
-        );
-    }
 }

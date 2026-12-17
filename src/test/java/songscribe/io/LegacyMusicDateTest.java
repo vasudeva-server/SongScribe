@@ -20,15 +20,11 @@
 
 package songscribe.io;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -37,7 +33,6 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
-import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ChangeReason.DatedPart.MUSIC;
@@ -46,6 +41,7 @@ import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.legacyDocument;
 import static songscribe.io.XmlFixtures.legacyLine;
 import static songscribe.io.XmlFixtures.legacyNote;
+import static songscribe.io.XmlFixtures.readLegacy;
 
 /**
  * The tags from which the legacy {@code .mssw} reader takes the date of the music, the text that it
@@ -80,18 +76,11 @@ class LegacyMusicDateTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("dateCases")
-    void testTheMusicDateHoldsWhatIsADateAndTheLoadReportsWhatIsNot(DateCase testCase, @TempDir Path directory)
-        throws IOException {
-        var file = directory.resolve("music-date.mssw");
-        Files.writeString(file, testCase.document());
+    void testTheMusicDateHoldsWhatIsADateAndTheLoadReportsWhatIsNot(DateCase testCase) throws Exception {
+        var loaded = readLegacy(testCase.document());
 
-        assertThat(LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
-            .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
-                assertThat(success.loaded().song().getMetadata().attribution().music().credit().date())
-                    .isEqualTo(testCase.expected());
-                assertThat(reasonsReportedUnder(success.loaded().report(), ChangeHeading.DATES_CHANGED))
-                    .isEqualTo(testCase.reasons());
-            });
+        assertThat(loaded.song().getMetadata().attribution().music().credit().date()).isEqualTo(testCase.expected());
+        assertThat(reasonsReportedUnder(loaded.report(), ChangeHeading.DATES_CHANGED)).isEqualTo(testCase.reasons());
     }
 
     private static DateCase tags(String description, String tags, PartialDate expected, ChangeReason... reasons) {

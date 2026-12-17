@@ -20,16 +20,11 @@
 
 package songscribe.io.musicxml;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.stream.Stream;
 
-import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
-import songscribe.io.LegacySongLoader;
-import songscribe.io.SongLoadResult;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.io.XmlFixtures.readLegacy;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 
 /**
@@ -40,28 +35,16 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
  */
 record ReaderCase(String description, Read read) {
 
-    /** Reads one document, writing it under {@code directory} where the reader needs a file. */
     @FunctionalInterface
     interface Read {
-        SongLoad.LoadedSong from(Path directory) throws Exception;
+        SongLoad.LoadedSong load() throws Exception;
     }
 
     /** One case for each reader, each of which opens its document. */
     static Stream<ReaderCase> ofEachReader(String musicXmlDocument, String legacyDocument) {
         return Stream.of(
-            new ReaderCase("the MusicXML reader", _ -> parseResult(musicXmlDocument)),
-            new ReaderCase("the legacy reader", directory -> readLegacy(directory, legacyDocument)));
-    }
-
-    private static SongLoad.LoadedSong readLegacy(Path directory, String document) throws Exception {
-        var file = directory.resolve("legacy.mssw");
-        Files.writeString(file, document);
-
-        var result = LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
-
-        assertThat(result).isInstanceOf(SongLoadResult.Success.class);
-
-        return ((SongLoadResult.Success) result).loaded();
+            new ReaderCase("the MusicXML reader", () -> parseResult(musicXmlDocument)),
+            new ReaderCase("the legacy reader", () -> readLegacy(legacyDocument)));
     }
 
     @Override

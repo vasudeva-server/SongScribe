@@ -30,14 +30,13 @@ import static songscribe.dom.StaffElementFactory.bar;
 final class AnnotatedTerminals {
 
     private static final Annotation ANNOTATION = Annotation.of("Fine");
-    private static final double USER_X_OFFSET_SS = 1.5;
-    private static final double USER_Y_OFFSET_SS = 3.25;
+    private static final UserOffset USER_OFFSET = new UserOffset(1.5, 3.25);
 
     private AnnotatedTerminals() {}
 
     static StaffElement annotatedTerminal(TerminalType terminalType) {
         var attachment = new AnnotationAttachment(ANNOTATION);
-        attachment.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
+        attachment.setUserOffset(USER_OFFSET);
 
         var terminal = bar(terminalType.elementType());
         terminal.putAttachment(attachment);
@@ -50,7 +49,6 @@ final class AnnotatedTerminals {
 
         assertThat(kept).isNotNull();
         assertThat(kept.getAnnotation()).isEqualTo(ANNOTATION);
-        assertThat(kept.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
-        assertThat(kept.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+        assertThat(kept.getUserOffset()).isEqualTo(USER_OFFSET);
     }
 }

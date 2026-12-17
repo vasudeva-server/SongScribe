@@ -55,7 +55,7 @@ import songscribe.error.RuntimeError;
  * {@code getParentLine() == L} exactly when {@code L}'s elements contain this element. Inside a
  * bracket a re-parent may briefly break it.
  */
-public abstract sealed class StaffElement extends LineElement implements LineContent, Cloneable
+public abstract sealed class StaffElement implements LineContent, Cloneable
     permits NoteElement, StructuralElement {
 
     private @Nullable Line parentLine;
@@ -66,6 +66,8 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
         new KeyedMarks<>(new LinkedHashMap<>(), Attachment::kind, Attachment::copy);
 
     private ElementType type;
+
+    private double userXOffsetSs = 0;
 
     protected StaffElement(ElementType type) {
         this.type = type;
@@ -110,7 +112,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     }
 
     private void applyConversionFrom(StaffElement source) {
-        copyBaseStateFrom(source);
+        userXOffsetSs = source.userXOffsetSs;
 
         if (getType().bearsSyllableText()) {
             lyrics.putAll(source.lyrics);
@@ -146,7 +148,7 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
      * @effects replaces this element's state; leaves its identity and its parent line alone
      */
     public final void copyStateFrom(StaffElement source) {
-        copyBaseStateFrom(source);
+        userXOffsetSs = source.userXOffsetSs;
         type = source.type;
 
         // parentLine is deliberately not copied. Line.attach/detach own it, and
@@ -172,6 +174,20 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
     public ElementType getType() {
         return type;
+    }
+
+    public double getUserXOffsetSs() {
+        return userXOffsetSs;
+    }
+
+    /**
+     * The user can move a staff element sideways only. MusicXML has no position for a
+     * {@link BarElement}, so a save drops the distance of one.
+     *
+     * @param userXOffsetSs in staff spaces, positive rightward, from where layout puts the element
+     */
+    public void setUserXOffsetSs(double userXOffsetSs) {
+        this.userXOffsetSs = userXOffsetSs;
     }
 
     /**
@@ -270,10 +286,8 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     /**
      * @effects afterwards {@link #findAttachment findAttachment(attachment.kind())} returns
      *     {@code attachment}
-     * @effects when this element held an attachment of that kind, {@code attachment} takes its two
-     *     hand-placed offsets ({@link LineElement#getUserXOffsetSs()},
-     *     {@link LineElement#getUserYOffsetSs()}), and this element no longer holds the replaced
-     *     one
+     * @effects when this element held an attachment of that kind, {@code attachment} takes its
+     *     {@link OffsetMark#getUserOffset()}, and this element no longer holds the replaced one
      */
     public void putAttachment(Attachment attachment) {
         attachments.put(attachment);

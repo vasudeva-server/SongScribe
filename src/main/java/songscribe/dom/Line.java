@@ -681,7 +681,7 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * @return whether it removed a barline
+     * @return whether it removed a barline or repeat
      */
     boolean removeLeadingBars() {
         var leadingBars = leadingBars();

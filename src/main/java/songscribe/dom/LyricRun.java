@@ -146,9 +146,6 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         }
     }
 
-    /**
-     * Ends every word and every melisma that crosses into the element at {@code index} or out of it.
-     */
     default void endChainsAround(int index) {
         settleChainsAcross(index, script -> LyricChain.GapCrossing.BREAKS);
         settleChainsAcross(index + 1, script -> LyricChain.GapCrossing.BREAKS);
@@ -197,7 +194,8 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     /**
      * Afterwards, in each script, the host's syllable stands on the grace note when the grace note
      * held no lyric or only a word carrier, and a word-final syllable on the grace note sustains a
-     * melisma over the host.
+     * melisma over the host. A melisma that the host's syllable starts runs from the grace note over
+     * the host, to the note that it ended on before.
      *
      * @param graceIndex the index of a paired grace note
      */

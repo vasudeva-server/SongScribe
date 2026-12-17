@@ -25,8 +25,6 @@ import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
@@ -36,11 +34,12 @@ import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
 
 /**
- * Loads a {@link songscribe.dom.Song} from a file without requiring a {@code ScoreView}.
+ * Reads an {@code .mssw} document into a song.
+ *
+ * <p>The document can state that the user moved a mark. The distance is ignored, so
+ * each mark stands where layout puts it.
  */
 public final class LegacySongLoader {
-
-    private static final Logger LOG = LoggerFactory.getLogger(LegacySongLoader.class);
 
     // A .mssw file is user-supplied like any other, so it gets the same hardening
     // as the MusicXML path — see SafeXmlParser.
@@ -48,31 +47,15 @@ public final class LegacySongLoader {
 
     private LegacySongLoader() {}
 
-    /**
-     * @param file a {@code .mssw} document
-     * @return {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion} for a document
-     *     whose version is newer than this program reads; {@link SongLoadResult.ParseError} for
-     *     one that is not well formed, has no {@code <song>} or {@code <composition>} element,
-     *     has no readable {@code version} attribute on that element, carries a value damaged
-     *     beyond reading, or has a speed out of range; {@link SongLoadResult.StrandedKeyChange};
-     *     {@link SongLoadResult.IoError} when the file cannot be read
-     */
-    public static SongLoadResult load(File file, Ss lineWidth) {
-        try {
-            return new SongLoadResult.Success(read(new InputSource(file.toURI().toString()), lineWidth));
-        } catch (SongIO.NewerVersionException e) {
-            return new SongLoadResult.NewerVersion(file, e);
-        } catch (SAXException e) {
-            return new SongLoadResult.ParseError(file, e);
-        } catch (IOException e) {
-            return new SongLoadResult.IoError(file, e);
-        } catch (RefusedSongException e) {
-            return SongLoadResult.refused(LOG, file, e);
+    public static SongLoad.LoadedSong read(File file, Ss lineWidth)
+        throws IOException, SAXException, RefusedSongException {
+        try (var source = new FileInputSource(file)) {
+            return read(source, lineWidth);
         }
     }
 
-    private static SongLoad.LoadedSong read(InputSource source, Ss lineWidth)
-        throws SAXException, IOException, RefusedSongException {
+    public static SongLoad.LoadedSong read(InputSource source, Ss lineWidth)
+        throws IOException, SAXException, RefusedSongException {
         SAXParser parser;
 
         try {

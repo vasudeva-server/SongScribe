@@ -80,10 +80,15 @@ public final class LyricNotes {
      * new elements.
      */
     public static List<StaffElement> melismaStoppingOnAPairedGraceNote() {
+        return melismaStoppingOnAPairedGraceNote(Script.LATIN);
+    }
+
+    /** {@link #melismaStoppingOnAPairedGraceNote()} in {@code script}. */
+    public static List<StaffElement> melismaStoppingOnAPairedGraceNote(Script script) {
         return List.of(
-            pairedGrace(new Lyric.Syllable(text("strei"), SyllableEnd.MELISMA)),
-            carrier(Lyric.Carrier.Kind.MELISMA),
-            pairedGrace(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            pairedGrace(script, new Lyric.Syllable(text("strei"), SyllableEnd.MELISMA)),
+            carrier(script, Lyric.Carrier.Kind.MELISMA),
+            pairedGrace(script, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END)),
             crotchet());
     }
 

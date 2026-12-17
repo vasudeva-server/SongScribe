@@ -318,6 +318,23 @@ APPLESCRIPT
   )" == true ]]
 }
 
+readonly MAX_UNLOCK_WAIT_SECONDS=5
+
+# macOS can unlock by itself when the display wakes, but not after the user locked the screen.
+# The clicks of the e2e tests then land on the lock screen, and every test fails.
+require_unlocked_screen() {
+  local waited=0
+
+  while is_screen_locked; do
+    if (( waited >= MAX_UNLOCK_WAIT_SECONDS )); then
+      die "The screen is locked, so no e2e test ran. Unlock it, then run the same command again."
+    fi
+
+    sleep 1
+    waited=$(( waited + 1 ))
+  done
+}
+
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --debug)     GRADLE_PROPS+=("-Pe2eDebug"); DEBUG_REQUESTED=true ;;
@@ -442,6 +459,7 @@ fi
 # when this script exits, however it exits. caffeinate is absent outside macOS.
 if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v caffeinate >/dev/null; then
   caffeinate -d -u -w "$$" >/dev/null 2>&1 &
+  require_unlocked_screen
 fi
 
 echo -n "Running tests..."

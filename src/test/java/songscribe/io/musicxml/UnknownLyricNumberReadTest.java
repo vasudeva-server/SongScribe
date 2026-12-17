@@ -20,10 +20,8 @@
 
 package songscribe.io.musicxml;
 
-import java.nio.file.Path;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -61,9 +59,8 @@ class UnknownLyricNumberReadTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("readerCases")
-    void testALyricWhoseNumberNamesNoScriptIsDroppedAndReportedOnce(ReaderCase testCase, @TempDir Path directory)
-        throws Exception {
-        var result = testCase.read().from(directory);
+    void testALyricWhoseNumberNamesNoScriptIsDroppedAndReportedOnce(ReaderCase testCase) throws Exception {
+        var result = testCase.read().load();
 
         assertThat(result.song().getLine(FIRST_LINE_INDEX).getElement(0).getLyrics())
             .as("the song loads without the lyric")

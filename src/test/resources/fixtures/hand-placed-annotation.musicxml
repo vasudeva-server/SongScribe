@@ -97,7 +97,7 @@
       </note>
       <direction placement="above">
         <direction-type>
-          <words justify="left" relative-y="32.50" halign="left">dolce</words>
+          <words justify="left" relative-y="-32.50" halign="left">dolce</words>
         </direction-type>
       </direction>
       <note>

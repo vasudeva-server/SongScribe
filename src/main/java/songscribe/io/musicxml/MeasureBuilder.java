@@ -51,6 +51,7 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Syllabic;
 import songscribe.dom.SyllabicSequence;
+import songscribe.dom.UserOffset;
 import songscribe.smufl.SMuFLGlyph;
 
 /**
@@ -167,7 +168,7 @@ final class MeasureBuilder {
 
             if (!lineKey.equals(state.runningKey)) {
                 measure.getNoteOrBackupOrForward()
-                    .add(buildKeyOnlyAttributes(context, state.runningKey, lineKey));
+                    .add(buildKeyOnlyAttributes(context, buildKey(context, state.runningKey, lineKey)));
                 state.runningKey = lineKey;
             }
         }
@@ -243,8 +244,9 @@ final class MeasureBuilder {
                 // the branch below, which appends nothing for an element with no <note> form and
                 // would drop the key change without a word.
                 var newKey = ((KeyChangeElement) element).getKey();
-                measure.getNoteOrBackupOrForward()
-                    .add(buildKeyOnlyAttributes(context, line.keyBefore(i), newKey));
+                var pmKey = buildKey(context, line.keyBefore(i), newKey);
+                pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffsetSs()));
+                measure.getNoteOrBackupOrForward().add(buildKeyOnlyAttributes(context, pmKey));
                 state.runningKey = newKey;
                 output.measure = measure;
             } else {
@@ -303,9 +305,10 @@ final class MeasureBuilder {
         return measure;
     }
 
-    private static Attributes buildKeyOnlyAttributes(BuildContext context, Key previousKey, Key newKey) {
+    private static Attributes buildKeyOnlyAttributes(
+        BuildContext context, org.audiveris.proxymusic.Key pmKey) {
         var attributes = context.factory().createAttributes();
-        attributes.getKey().add(buildKey(context, previousKey, newKey));
+        attributes.getKey().add(pmKey);
         return attributes;
     }
 
@@ -464,38 +467,39 @@ final class MeasureBuilder {
 
             attachEndingAnchor(context, outputs.get(anchorIndex), ending);
             attachEndingEnd(context, outputs.get(endIndex), ending);
-            attachEndingSplit(context, outputs.get(ending.getSplitIndex()));
+            attachEndingSplit(context, outputs.get(ending.getSplitIndex()), ending);
         }
     }
 
-    /**
-     * The start volta is the one bracket the reader recovers the offset from.
-     */
+    private record EndingBracket(String number, StartStopDiscontinue type, UserOffset offset) {}
+
     private static void attachEndingAnchor(BuildContext context, ElementOutput output, Ending ending) {
         var anchorType = ending.getAnchorElement().getType();
         var host = anchorType.isDuration() ? leftBarlineBeforeContent(context, output) : output.rightBarline;
-        var start = attachEnding(context, host, MusicXmlTags.NUMBER_1, StartStopDiscontinue.START);
-
-        if (start != null) {
-            start.setRelativeY(MusicXmlUnits.shiftTenths(ending.getUserYOffsetSs()));
-        }
+        attachBracket(
+            context, host,
+            new EndingBracket(MusicXmlTags.NUMBER_1, StartStopDiscontinue.START, ending.getUserOffset()));
     }
 
     private static void attachEndingEnd(BuildContext context, ElementOutput output, Ending ending) {
         var endType = ending.getEndElement().getType();
         var type = ending.isSecondBracketClosed() ? StartStopDiscontinue.STOP : StartStopDiscontinue.DISCONTINUE;
+        var bracket = new EndingBracket(MusicXmlTags.NUMBER_2, type, ending.getUserOffset());
 
         if (endType == ElementType.REPEAT_LEFT) {
-            attachEnding(context, output.leftBarline, MusicXmlTags.NUMBER_2, type);
+            attachBracket(context, output.leftBarline, bracket);
         } else if (endType.isDuration()) {
-            attachEnding(context, rightBarlineAfterContent(context, output), MusicXmlTags.NUMBER_2, type);
+            attachBracket(context, rightBarlineAfterContent(context, output), bracket);
         } else {
-            attachEnding(context, output.rightBarline, MusicXmlTags.NUMBER_2, type);
+            attachBracket(context, output.rightBarline, bracket);
         }
     }
 
-    private static void attachEndingSplit(BuildContext context, ElementOutput output) {
-        attachEnding(context, output.rightBarline, MusicXmlTags.NUMBER_1, StartStopDiscontinue.STOP);
+    private static void attachEndingSplit(BuildContext context, ElementOutput output, Ending ending) {
+        var offset = ending.getUserOffset();
+        attachBracket(
+            context, output.rightBarline,
+            new EndingBracket(MusicXmlTags.NUMBER_1, StartStopDiscontinue.STOP, offset));
 
         var left = output.leftBarline;
         var measureAfter = output.measureAfter;
@@ -506,7 +510,8 @@ final class MeasureBuilder {
             output.leftBarline = left;
         }
 
-        attachEnding(context, left, MusicXmlTags.NUMBER_2, StartStopDiscontinue.START);
+        attachBracket(
+            context, left, new EndingBracket(MusicXmlTags.NUMBER_2, StartStopDiscontinue.START, offset));
     }
 
     /**
@@ -586,18 +591,17 @@ final class MeasureBuilder {
      * MusicXML allows at most one {@code <ending>} per {@code <barline>}, so a second volta
      * marker landing on the same barline is dropped.
      */
-    private static org.audiveris.proxymusic.@Nullable Ending attachEnding(
-        BuildContext context, @Nullable Barline host, String number, StartStopDiscontinue type) {
+    private static void attachBracket(
+        BuildContext context, @Nullable Barline host, EndingBracket bracket) {
         if (host == null || host.getEnding() != null) {
-            return null;
+            return;
         }
 
-        var ending = context.factory().createEnding();
-        ending.setNumber(number);
-        ending.setType(type);
-        host.setEnding(ending);
-
-        return ending;
+        var pmEnding = context.factory().createEnding();
+        pmEnding.setNumber(bracket.number());
+        pmEnding.setType(bracket.type());
+        MusicXmlUnits.writeOffset(bracket.offset(), pmEnding::setRelativeX, pmEnding::setRelativeY);
+        host.setEnding(pmEnding);
     }
 
     /**

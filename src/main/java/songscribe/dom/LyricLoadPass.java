@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -45,6 +46,9 @@ final class LyricLoadPass {
      *       song's end, precede the shortening of a melisma that stops on a paired grace note,
      *       because each can stop a melisma on a paired grace note, which the shortening then moves
      *       to the lyric before it.</li>
+     *   <li>The deletion of a host's syllable whose paired grace note holds one precedes the
+     *       grace-host melisma repair, because that repair erases such a syllable with no entry and
+     *       leaves the word of the grace note open.</li>
      *   <li>The grace-host melisma repair is last, because it moves a host's syllable only onto an
      *       empty grace note, and because it gives a word-final syllable on a paired grace note its
      *       melisma over the host, which an ended word can need.</li>
@@ -56,6 +60,7 @@ final class LyricLoadPass {
      * @invariant afterwards, in each script, a host's syllable stands on its paired grace note when
      *     the grace note held no lyric or only a word carrier, and every word-final syllable on a
      *     paired grace note sustains a melisma over its host
+     * @invariant afterwards, in each script, a host holds no syllable
      * @effects gives every note between a syllable and its word's next syllable the word's carrier,
      *     and records nothing for it; a word that reaches no next syllable gets none
      * @effects records to the load's report one entry on each line whose lyrics a repair changed,
@@ -72,9 +77,18 @@ final class LyricLoadPass {
      *           is stopped;</li>
      *       <li>{@link ChangeHeading#MELISMAS_SHORTENED} with
      *           {@link ChangeReason.General#MELISMA_ON_GRACE_NOTE}: a melisma that stopped on a
-     *           paired grace note stops on the lyric before it.</li>
+     *           paired grace note, or that a syllable on the host cut off there, stops on the lyric
+     *           before it;</li>
+     *       <li>{@link ChangeHeading#LYRICS_REMOVED} with
+     *           {@link ChangeReason.General#SYLLABLES_NOT_PLACED}: a host's syllable is deleted,
+     *           because its paired grace note holds one. The carriers that follow the syllable, of
+     *           its word or of its melisma, are deleted with it. The entry is on the line of the
+     *           syllable, and a line that loses only such carriers has none;</li>
+     *       <li>{@link ChangeHeading#WORDS_ENDED} with {@link ChangeReason.General#WORD_CUT}: the
+     *           word of a paired grace note is ended, because its next syllable was on the
+     *           host.</li>
      *     </ul>
-     * @effects records nothing for the grace-host repair
+     * @effects records nothing for a syllable that moves from a host to its paired grace note
      */
     static void repair(Song song) {
         var lines = song.getLines();
@@ -91,6 +105,7 @@ final class LyricLoadPass {
             song,
             () -> lines.forEach(LyricLoadPass::endMelismasBeforePairedGraceNotes),
             RecordedChange::melismasShortened);
+        dropHostSyllables(song);
         lines.forEach(LyricLoadPass::normalizeGracePairs);
     }
 
@@ -124,6 +139,30 @@ final class LyricLoadPass {
                 line.lyricChain(script).endMelismaBeforeGrace(index);
             }
         });
+    }
+
+    private static void dropHostSyllables(Song song) {
+        var linesThatDroppedSyllables = new LinkedHashSet<Line>();
+        var linesThatEndedWords = new LinkedHashSet<Line>();
+
+        for (var line : song.getLines()) {
+            forEachPairedGraceNote(line, index -> {
+                for (var script : Script.values()) {
+                    switch (line.lyricChain(script).dropHostSyllable(index)) {
+                        case NONE -> {
+                        }
+                        case SYLLABLE -> linesThatDroppedSyllables.add(line);
+                        case SYLLABLE_AND_WORD_ENDED -> {
+                            linesThatDroppedSyllables.add(line);
+                            linesThatEndedWords.add(line);
+                        }
+                    }
+                }
+            });
+        }
+
+        linesThatDroppedSyllables.stream().map(RecordedChange::syllableDropped).forEach(song::report);
+        linesThatEndedWords.stream().map(RecordedChange::wordEnded).forEach(song::report);
     }
 
     private static void normalizeGracePairs(Line line) {

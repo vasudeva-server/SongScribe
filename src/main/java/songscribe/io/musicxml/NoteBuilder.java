@@ -106,7 +106,6 @@ final class NoteBuilder {
         var factory = ctx.factory();
         var pmNote = factory.createNote();
         var isGrace = type.isGraceNote();
-        var isRest = type.isRest();
 
         // The tuplet this element belongs to, which both <duration> and <time-modification>
         // need. It is a property of the element's position in the line, not of a span walk:
@@ -119,11 +118,7 @@ final class NoteBuilder {
         // relative-x is the user's own horizontal offset, emitted only when non-zero, and
         // declared by SupportedFeature.NOTE_RELATIVE_X. No default-x: an element
         // carries no layout position, and layout is solved from scratch on load.
-        var userXOffsetSs = element.getUserXOffsetSs();
-
-        if (userXOffsetSs != 0) {
-            pmNote.setRelativeX(MusicXmlUnits.ssAsTenths(userXOffsetSs));
-        }
+        pmNote.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffsetSs()));
 
         // <grace slash="no"/> — no steal-time-following: SongScribe gives grace notes zero
         // playback duration and never shortens the host, so emitting a steal would
@@ -254,9 +249,12 @@ final class NoteBuilder {
                 var members = articulationsOf(ctx, pmNote).getAccentOrStrongAccentOrStaccato();
 
                 for (var articulation : articulations) {
+                    var placement = factory.createEmptyPlacement();
+                    MusicXmlUnits.writeOffset(
+                        articulation.getUserOffset(), placement::setRelativeX, placement::setRelativeY);
                     members.add(switch (articulation.getType()) {
-                        case ACCENT -> factory.createArticulationsAccent(factory.createEmptyPlacement());
-                        case STACCATO -> factory.createArticulationsStaccato(factory.createEmptyPlacement());
+                        case ACCENT -> factory.createArticulationsAccent(placement);
+                        case STACCATO -> factory.createArticulationsStaccato(placement);
                     });
                 }
 
@@ -271,12 +269,19 @@ final class NoteBuilder {
         if (dynamic != null) {
             var pmDynamics = factory.createDynamics();
             pmDynamics.setPlacement(AboveBelow.ABOVE);
+            MusicXmlUnits.writeOffset(
+                dynamic.getUserOffset(), pmDynamics::setRelativeX, pmDynamics::setRelativeY);
             pmDynamics.getPOrPpOrPpp().add(dynamicMark(ctx, dynamic.getType()));
             addNotation(ctx, pmNote, pmDynamics);
         }
 
-        if (element.findAttachment(AttachmentKind.FERMATA) != null) {
-            addNotation(ctx, pmNote, factory.createFermata());
+        var fermata = element.findAttachment(AttachmentKind.FERMATA);
+
+        if (fermata != null) {
+            var pmFermata = factory.createFermata();
+            MusicXmlUnits.writeOffset(
+                fermata.getUserOffset(), pmFermata::setRelativeX, pmFermata::setRelativeY);
+            addNotation(ctx, pmNote, pmFermata);
         }
     }
 
@@ -295,8 +300,11 @@ final class NoteBuilder {
         }
 
         var factory = ctx.factory();
+        var pmBreathMark = factory.createBreathMark();
+        pmBreathMark.setRelativeX(
+            MusicXmlUnits.horizontalShiftTenths(line.getElement(elementIndex).getUserXOffsetSs()));
         articulationsOf(ctx, precedingNote).getAccentOrStrongAccentOrStaccato()
-            .add(factory.createArticulationsBreathMark(factory.createBreathMark()));
+            .add(factory.createArticulationsBreathMark(pmBreathMark));
     }
 
     /**
@@ -342,9 +350,12 @@ final class NoteBuilder {
         if (element.getType().isGraceNote()) {
             var pmStem = ctx.factory().createStem();
             pmStem.setValue(StemValue.UP);
+            // MusicXML states the tip of the stem from the top line, positive upward. A staff
+            // position counts from the middle line, positive downward.
             pmStem.setDefaultY(BigDecimal.valueOf(
                 element.getStaffPosition().value() * -MusicXmlUnits.TENTHS_PER_STAFF_POSITION
-                    + MusicXmlUnits.GRACE_STEM_EXTENSION_TENTHS));
+                    + MusicXmlUnits.GRACE_STEM_EXTENSION_TENTHS
+                    - MusicXmlUnits.MIDDLE_LINE_TO_TOP_LINE_TENTHS));
 
             return pmStem;
         }

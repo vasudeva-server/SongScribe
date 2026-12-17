@@ -19,13 +19,9 @@
  */
 package songscribe.io;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import songscribe.UnitTest;
 import songscribe.dom.AttachmentKind;
@@ -36,8 +32,6 @@ import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ReportedChange;
-import songscribe.dom.SongFactory;
-import songscribe.dom.SongLoad;
 import songscribe.dom.SongNumber;
 import songscribe.dom.TempoChangeAttachment;
 
@@ -47,9 +41,10 @@ import static songscribe.io.XmlFixtures.originalDocument;
 import static songscribe.io.XmlFixtures.originalNewline;
 import static songscribe.io.XmlFixtures.originalNote;
 import static songscribe.io.XmlFixtures.originalTempoChange;
+import static songscribe.io.XmlFixtures.readLegacy;
 
 /**
- * {@link LegacySongLoader#load} on a version 1.0 file: the notes, the header and the tempo changes
+ * {@link LegacySongLoader#read} on a version 1.0 file: the notes, the header and the tempo changes
  * that {@code OriginalBodyReader} places by their positions in the run of notes.
  */
 class OriginalVersionReadTest extends UnitTest {
@@ -85,8 +80,8 @@ class OriginalVersionReadTest extends UnitTest {
         + originalNote(FOURTH_NOTE_POSITION_SP);
 
     @Test
-    void testTheNotesOfEachLineAndTheHeaderAreRead(@TempDir Path directory) throws IOException {
-        var song = load(directory, originalDocument(HEADER_TAGS, TWO_LINES_OF_TWO_NOTES)).song();
+    void testTheNotesOfEachLineAndTheHeaderAreRead() throws Exception {
+        var song = readLegacy(originalDocument(HEADER_TAGS, TWO_LINES_OF_TWO_NOTES)).song();
 
         assertThat(notePositions(song.getLine(FIRST_LINE_INDEX)))
             .containsExactly(FIRST_NOTE_POSITION_SP, SECOND_NOTE_POSITION_SP);
@@ -98,15 +93,14 @@ class OriginalVersionReadTest extends UnitTest {
     }
 
     @Test
-    void testATempoChangeAtPositionZeroIsTheTempoOfTheSongAndOneOnANoteIsOnThatNote(@TempDir Path directory)
-        throws IOException {
+    void testATempoChangeAtPositionZeroIsTheTempoOfTheSongAndOneOnANoteIsOnThatNote() throws Exception {
         var document = originalDocument(
             HEADER_TAGS,
             TWO_LINES_OF_TWO_NOTES,
             originalTempoChange(SONG_TEMPO_POSITION, SONG_TEMPO_SPEED),
             originalTempoChange(SECOND_LINE_SECOND_NOTE_POSITION, CHANGED_TEMPO_SPEED));
 
-        var loaded = load(directory, document);
+        var loaded = readLegacy(document);
         var song = loaded.song();
         var changed = song.getLine(SECOND_LINE_INDEX).getElements().stream()
             .filter(element -> element.findAttachment(AttachmentKind.METRONOME) != null)
@@ -126,14 +120,13 @@ class OriginalVersionReadTest extends UnitTest {
     }
 
     @Test
-    void testATempoChangeAfterTheLastNoteIsDroppedAndReportedOnTheLastLine(@TempDir Path directory)
-        throws IOException {
+    void testATempoChangeAfterTheLastNoteIsDroppedAndReportedOnTheLastLine() throws Exception {
         var document = originalDocument(
             HEADER_TAGS,
             TWO_LINES_OF_TWO_NOTES,
             originalTempoChange(POSITION_AFTER_LAST_NOTE, CHANGED_TEMPO_SPEED));
 
-        var loaded = load(directory, document);
+        var loaded = readLegacy(document);
         var song = loaded.song();
 
         for (var index = 0; index < song.lineCount(); index++) {
@@ -145,16 +138,6 @@ class OriginalVersionReadTest extends UnitTest {
             ChangeHeading.TEMPO_CHANGES_REMOVED,
             MarkDamage.UNBOUND,
             new LineRange(SECOND_LINE_INDEX, SECOND_LINE_INDEX)));
-    }
-
-    private static SongLoad.LoadedSong load(Path directory, String document) throws IOException {
-        var file = directory.resolve("original.mssw");
-        Files.writeString(file, document);
-
-        var result = LegacySongLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
-
-        assertThat(result).isInstanceOf(SongLoadResult.Success.class);
-        return ((SongLoadResult.Success) result).loaded();
     }
 
     private static List<Integer> notePositions(Line line) {

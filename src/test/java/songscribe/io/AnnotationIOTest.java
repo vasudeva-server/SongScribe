@@ -25,16 +25,19 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.Direction;
+import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The legacy {@code <annotation>} reader: which stored number names which alignment, which stored
- * word names which placement, and what it does with an element it cannot turn into an annotation.
+ * word names which placement, what it does with an element it cannot turn into an annotation, and
+ * that it ignores a stated position.
  *
  * <p>The numbers below are written out rather than read from {@code AnnotationIO}'s own
  * constants, and that is the point of the test. Documents holding these numbers are already
@@ -44,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AnnotationIOTest extends UnitTest {
 
     private static final String ANNOTATION_TEXT = "Fine";
+    private static final String STATED_POSITION = "12";
 
     /** One legacy {@code <alignment>} value and the alignment it names. */
     private record LegacyAlignmentCase(String description, String number, Annotation.Alignment expected) {
@@ -101,6 +105,15 @@ class AnnotationIOTest extends UnitTest {
         assertThat(readAnnotation("", null)).isNull();
     }
 
+    @ParameterizedTest(name = "<{0}>")
+    @ValueSource(strings = {"ypos", "useryoffset"})
+    void testAStatedVerticalPositionIsIgnored(String positionTag) {
+        var read = readAnnotationAndOffset(ANNOTATION_TEXT, new ChildTag(positionTag, STATED_POSITION));
+
+        assertThat(read).isNotNull();
+        assertThat(read.offset()).isEqualTo(UserOffset.NONE);
+    }
+
     static Stream<LegacyAlignmentCase> legacyAlignmentCases() {
         return Stream.of(
             new LegacyAlignmentCase("0.0 is left", "0.0", Annotation.Alignment.LEFT),
@@ -140,50 +153,45 @@ class AnnotationIOTest extends UnitTest {
      * @return the annotation a legacy element with that placement and ordinary text reads as
      */
     private static Annotation readPlaced(String placement) {
-        var reader = new AnnotationIO.AnnotationReader();
-        reader.startElement11(AnnotationIO.XML_ANNOTATION);
-
-        writeValue(reader, AnnotationIO.XML_NAME, ANNOTATION_TEXT);
-        writeValue(reader, AnnotationIO.XML_PLACEMENT, placement);
-
-        var read = reader.endElement11(AnnotationIO.XML_ANNOTATION);
+        var read = readAnnotationAndOffset(
+            ANNOTATION_TEXT, new ChildTag(AnnotationIO.XML_PLACEMENT, placement));
         assertThat(read).isNotNull();
 
         return read.annotation();
     }
 
     /**
-     * Feeds one complete {@code <annotation>} element, tag by tag, the way the SAX handlers in
-     * {@link SongIO} and {@link StaffElementIO} do.
-     *
      * @param text the value of the {@code name} tag
      * @param alignment the value of the {@code alignment} tag, or {@code null} to write no
      *        {@code alignment} tag at all
      * @return the annotation the closing tag answers, or {@code null} when it answers none
      */
     private static @Nullable Annotation readAnnotation(String text, @Nullable String alignment) {
-        var read = readAnnotationAndOffset(text, alignment);
+        var read = alignment == null
+            ? readAnnotationAndOffset(text)
+            : readAnnotationAndOffset(text, new ChildTag(AnnotationIO.XML_ALIGNMENT, alignment));
 
         return read == null ? null : read.annotation();
     }
 
+    private record ChildTag(String name, String value) {}
+
     /**
-     * Feeds the same element as {@link #readAnnotation} and answers what the reader answers whole.
+     * Feeds one complete {@code <annotation>} element, tag by tag, the way the SAX handlers in
+     * {@link SongIO} and {@link StaffElementIO} do.
      *
      * @param text the value of the {@code name} tag
-     * @param alignment the value of the {@code alignment} tag, or {@code null} to write no
-     *        {@code alignment} tag at all
+     * @param otherTags the tags after the {@code name} tag
      * @return the annotation and its offset, or {@code null} when the closing tag answers none
      */
-    private static @Nullable ReadAnnotation readAnnotationAndOffset(
-            String text, @Nullable String alignment) {
+    private static @Nullable ReadAnnotation readAnnotationAndOffset(String text, ChildTag... otherTags) {
         var reader = new AnnotationIO.AnnotationReader();
         reader.startElement11(AnnotationIO.XML_ANNOTATION);
 
         writeValue(reader, AnnotationIO.XML_NAME, text);
 
-        if (alignment != null) {
-            writeValue(reader, AnnotationIO.XML_ALIGNMENT, alignment);
+        for (var tag : otherTags) {
+            writeValue(reader, tag.name(), tag.value());
         }
 
         return reader.endElement11(AnnotationIO.XML_ANNOTATION);

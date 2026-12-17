@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.UserOffset;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.dialog.AnnotationDialog;
 
@@ -34,7 +35,7 @@ import static songscribe.e2e.AttachmentDialogDriver.modifyLabel;
 import static songscribe.e2e.AttachmentDialogDriver.selectLongestText;
 
 /**
- * An annotation that a document placed by hand keeps its user y offset when its text is changed in
+ * An annotation that a document placed by hand keeps its user offset when its text is changed in
  * the annotation dialog, rather than taking the position the layout computes. That the offset
  * survives a save and a load is unit-tested in {@code MusicXmlAnnotationTest}.
  */
@@ -63,8 +64,8 @@ class AnnotationDialogKeepsOffsetTest extends E2ETest {
         assertThat(hitRegions.selectedTarget()).as("the annotation stays selected").isEqualTo(target);
     }
 
-    private double offset() {
-        return annotation().getUserYOffsetSs();
+    private UserOffset offset() {
+        return annotation().getUserOffset();
     }
 
     private AnnotationAttachment annotation() {

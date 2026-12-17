@@ -22,14 +22,12 @@ package songscribe.dom;
 
 /**
  * A trill as a reader found it in a file, judged by {@link Trill#spanning}.
- *
- * @param yOffsetSs in staff spaces, positive downward
  */
-public record PendingTrill(MarkEnds ends, double yOffsetSs) implements LineJudgedSpan<Trill> {
+public record PendingTrill(MarkEnds ends, UserOffset offset) implements LineJudgedPendingSpan<Trill> {
 
     @Override
     public Spanning<Trill> spanning() {
         return Trill.spanning(ends.line(), ends.range())
-            .adjusting(trill -> trill.setUserOffset(UserOffset.vertical(yOffsetSs)));
+            .adjusting(trill -> trill.setUserOffset(offset));
     }
 }

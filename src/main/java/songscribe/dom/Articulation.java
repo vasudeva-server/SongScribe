@@ -25,7 +25,7 @@ package songscribe.dom;
  * <p>
  * An articulation does not know the note that holds it.
  */
-public final class Articulation extends LineElement implements LineContent, IntrinsicHeight {
+public final class Articulation extends OffsetMark implements LineContent, IntrinsicHeight {
 
     private final ArticulationType type;
 

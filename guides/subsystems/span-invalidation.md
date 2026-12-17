@@ -15,7 +15,7 @@ Read `LineSpans` first.
 - `EndingSectionRule`
 - `SpanLoadPass`
 - `PendingSpan`
-- `LineJudgedSpan`
+- `LineJudgedPendingSpan`
 - `MarkEnds`
 - `TupletLoadPass`
 - `PendingTuplet`

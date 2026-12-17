@@ -43,7 +43,9 @@ public final class SongLoad {
     }
 
     /**
-     * A loaded song, open for editing, with the report of what the load changed.
+     * A loaded song, open for editing, with the report of what the load changed. Only {@link
+     * SongLoad#run} makes one, so the song has passed every load stage, and the report is the
+     * report of that load.
      */
     public static final class LoadedSong {
 
@@ -95,8 +97,8 @@ public final class SongLoad {
     }
 
     /**
-     * The first phase of a load: the song as its reader built it, with the marks the reader left for
-     * the load to place.
+     * A load whose song is as its reader built it, with the marks the reader left for the load to
+     * place.
      */
     private record RawLoad(Song song, PendingMarks marks) {
 
@@ -118,7 +120,7 @@ public final class SongLoad {
     }
 
     /**
-     * The second phase of a load: every inherited key is settled, and the marks are not yet placed.
+     * A load in which every inherited key is settled, and the marks are not yet placed.
      */
     private record KeyedLoad(Song song, PendingMarks marks) {
 
@@ -129,8 +131,7 @@ public final class SongLoad {
     }
 
     /**
-     * The third phase of a load: every note holds a stamped accidental, and the marks are not yet
-     * placed.
+     * A load in which every note holds a stamped accidental, and the marks are not yet placed.
      */
     private record StampedLoad(Song song, PendingMarks marks) {
 
@@ -158,8 +159,8 @@ public final class SongLoad {
     }
 
     /**
-     * The last phase of a load: every mark the file carried is placed or reported, and the repairs
-     * that remove and replace elements have not run.
+     * A load in which every mark the file carried is placed or reported, and the repairs that remove
+     * and replace elements have not run.
      */
     private record PlacedLoad(Song song) {
 

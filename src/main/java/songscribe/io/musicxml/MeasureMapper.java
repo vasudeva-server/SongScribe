@@ -19,6 +19,7 @@
  */
 package songscribe.io.musicxml;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -175,11 +176,7 @@ final class MeasureMapper {
         @Nullable Metronome metronome
     ) {}
 
-    /**
-     * The writer puts the hairpin's horizontal offset on both of its wedges, so the start
-     * wedge's {@code relative-x} is the hairpin's.
-     */
-    private record WedgeStart(Hairpin.Kind kind, double xOffsetSs, double yOffsetSs) {}
+    private record WedgeStart(Hairpin.Kind kind, UserOffset offset) {}
 
     private sealed interface OpenMark permits OpenHairpin, OpenSlide, OpenBeam, OpenTuplet, OpenTrill {
 
@@ -194,14 +191,31 @@ final class MeasureMapper {
 
     private record OpenTuplet(NoteSite opener, NoteMapper.TupletMarker marker) implements OpenMark {}
 
-    private record OpenTrill(NoteSite opener, double yOffsetSs) implements OpenMark {}
+    private record OpenTrill(NoteSite opener, UserOffset offset) implements OpenMark {}
+
+    private sealed interface OpenEnding {
+
+        UserOffset offset();
+
+        /**
+         * @return the line a damage report names, {@code null} before the first line
+         */
+        @Nullable
+        Line line();
+    }
 
     /**
-     * @param anchor {@code null} while a note-anchored start awaits the next note
-     * @param line the anchor's line, or the line the start was met on while it awaits its note;
-     *     {@code null} when that was before the first line
+     * @param line the line the start was met on, {@code null} before the first line
      */
-    private record OpenEnding(@Nullable ElementInLine anchor, double yOffsetSs, @Nullable Line line) {}
+    private record AwaitingNote(UserOffset offset, @Nullable Line line) implements OpenEnding {}
+
+    private record Anchored(ElementInLine anchor, UserOffset offset) implements OpenEnding {
+
+        @Override
+        public Line line() {
+            return anchor.line();
+        }
+    }
 
     /**
      * A mark that awaits the element it binds to.
@@ -209,6 +223,8 @@ final class MeasureMapper {
      * @param line the line the mark was met on, {@code null} before the first line
      */
     private record Unbound<T>(T mark, @Nullable Line line) {}
+
+    private record MovedMark<T>(T mark, UserOffset offset) {}
 
     private final Song song;
 
@@ -260,7 +276,7 @@ final class MeasureMapper {
      * that lost one is reported once.
      *
      * @return every tuplet, ending, hairpin, beam, trill and tie the file pairs, unjudged, each on
-     *     a line of {@code song} and each offset in staff spaces
+     *     a line of {@code song}
      */
     static PendingMarks map(ScorePartwise score, Song song, Set<SupportedFeature> features)
         throws SAXException {
@@ -369,7 +385,7 @@ final class MeasureMapper {
             var fifths = ProxyMusicAccess.keyFifths(key);
 
             if (fifths != null) {
-                applyFifths(fifths, measureIndex);
+                applyFifths(fifths, key.getRelativeX(), measureIndex);
             }
         }
 
@@ -385,8 +401,10 @@ final class MeasureMapper {
      * A {@code <key>} in any measure other than the one that opened the line is a mid-line
      * change, so only the notes <em>after</em> it are re-spelled. A {@code <key>} before any
      * line has started is ignored.
+     *
+     * @param relativeX {@code null} when the document does not state it
      */
-    private void applyFifths(int fifths, int measureIndex) throws SAXException {
+    private void applyFifths(int fifths, @Nullable BigDecimal relativeX, int measureIndex) throws SAXException {
         var draft = currentDraft;
 
         if (draft == null) {
@@ -416,7 +434,9 @@ final class MeasureMapper {
         }
 
         requireKeyChangePosition(line);
-        draft.append(new KeyChangeElement(key));
+        var keyChange = new KeyChangeElement(key);
+        keyChange.setUserXOffsetSs(MusicXmlUnits.horizontalOffsetSs(relativeX));
+        draft.append(keyChange);
     }
 
     /**
@@ -552,11 +572,11 @@ final class MeasureMapper {
         var mapped = NoteMapper.map(pmNote, draft, features);
         var placed = mapped.placed();
 
-        if (mapped.usedLegacyAccidental()) {
+        if (mapped.facts().contains(NoteMapper.NoteFact.USED_RETIRED_ACCIDENTAL)) {
             changes.accidentalConverted();
         }
 
-        if (mapped.droppedLyric()) {
+        if (mapped.facts().contains(NoteMapper.NoteFact.DROPPED_LYRIC)) {
             changes.lyricDropped(placed.line());
         }
 
@@ -564,8 +584,12 @@ final class MeasureMapper {
         site.annotationHost = placed.element();
         site.lastElement = placed;
 
-        if (mapped.hasBreathMark()) {
-            site.lastElement = appendToCurrentLine(ElementType.BREATH_MARK);
+        var breathMarkXOffsetSs = mapped.breathMarkXOffsetSs();
+
+        if (breathMarkXOffsetSs != null) {
+            var breathMark = appendToCurrentLine(ElementType.BREATH_MARK);
+            breathMark.element().setUserXOffsetSs(breathMarkXOffsetSs);
+            site.lastElement = breathMark;
         }
     }
 
@@ -581,8 +605,8 @@ final class MeasureMapper {
         for (var site : sites) {
             var noteSite = site.noteSite;
 
-            if (noteSite != null && open != null && open.anchor() == null) {
-                open = new OpenEnding(noteSite.placed(), open.yOffsetSs(), noteSite.line());
+            if (noteSite != null && open instanceof AwaitingNote awaiting) {
+                open = new Anchored(noteSite.placed(), awaiting.offset());
             }
 
             if (site.child instanceof Barline barline) {
@@ -600,8 +624,10 @@ final class MeasureMapper {
                         // A note-anchored start (a null host) defers to the next note, which the
                         // invisible barline carrying it always precedes — including across a
                         // line break.
-                        open = new OpenEnding(
-                            host, MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, marker.relativeY()), site.line);
+                        var offset = MusicXmlUnits.readOffset(marker.relativeX(), marker.relativeY());
+                        open = host != null
+                            ? new Anchored(host, offset)
+                            : new AwaitingNote(offset, site.line);
                     } else if (MusicXmlTags.NUMBER_2.equals(marker.number()) && isStop) {
                         if (open == null) {
                             dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, on(site.line));
@@ -630,17 +656,15 @@ final class MeasureMapper {
      * @param end {@code null} when no element precedes the stop
      */
     private void closeEnding(OpenEnding open, @Nullable ElementInLine end) {
-        var anchor = open.anchor();
-
-        if (anchor == null || end == null) {
+        if (!(open instanceof Anchored anchored) || end == null) {
             dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, on(open.line()));
             return;
         }
 
-        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, anchor, end);
+        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, anchored.anchor(), end);
 
         if (ends != null) {
-            pendingEndings.add(new PendingEnding(ends, open.yOffsetSs()));
+            pendingEndings.add(new PendingEnding(ends, open.offset()));
         }
     }
 
@@ -706,7 +730,7 @@ final class MeasureMapper {
             : AnnotationXml.fromXml(halign);
 
         return ReadAnnotation.fromText(words.getValue(), alignment, AnnotationXml.fromXml(placement),
-            MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, words.getRelativeY()));
+            MusicXmlUnits.readOffset(words.getRelativeX(), words.getRelativeY()));
     }
 
     private static DirectionContent readDirection(Direction direction) {
@@ -748,8 +772,8 @@ final class MeasureMapper {
         // "The first" measure is taken from document order, not from the number attribute.
         var firstMeasureIndex = sites.getFirst().measureIndex;
         var songTempoTaken = false;
-        Unbound<BuiltTempo> pendingTempo = null;
-        Unbound<BeatChange> pendingBeatChange = null;
+        Unbound<MovedMark<BuiltTempo>> pendingTempo = null;
+        Unbound<MovedMark<BeatChange>> pendingBeatChange = null;
 
         for (var site : sites) {
             if (site.child instanceof Direction direction) {
@@ -771,7 +795,7 @@ final class MeasureMapper {
                     }
 
                     dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingBeatChange);
-                    pendingBeatChange = new Unbound<>(beatChange, site.line);
+                    pendingBeatChange = new Unbound<>(movedMark(beatChange, metronome), site.line);
                     continue;
                 }
 
@@ -792,7 +816,7 @@ final class MeasureMapper {
                     dropDamaged(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNREADABLE, on(site.line));
                 } else {
                     dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingTempo);
-                    pendingTempo = new Unbound<>(built, site.line);
+                    pendingTempo = new Unbound<>(movedMark(built, metronome), site.line);
                 }
 
                 continue;
@@ -807,8 +831,10 @@ final class MeasureMapper {
             var element = noteSite.element();
 
             if (pendingTempo != null) {
-                var builtTempo = pendingTempo.mark();
-                DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(builtTempo.tempo()));
+                var tempoChange = pendingTempo.mark();
+                var builtTempo = tempoChange.mark();
+                DocumentValidation.attachUnique(
+                    LOG, element, new TempoChangeAttachment(builtTempo.tempo()), tempoChange.offset());
 
                 if (builtTempo.shownHidden()) {
                     changes.hiddenTempoShown(noteSite.line());
@@ -818,13 +844,20 @@ final class MeasureMapper {
             }
 
             if (pendingBeatChange != null) {
-                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(pendingBeatChange.mark()));
+                var beatChange = pendingBeatChange.mark();
+                DocumentValidation.attachUnique(
+                    LOG, element, new BeatChangeAttachment(beatChange.mark()), beatChange.offset());
                 pendingBeatChange = null;
             }
         }
 
         dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingTempo);
         dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingBeatChange);
+    }
+
+    private static <T> MovedMark<T> movedMark(T mark, Metronome metronome) throws SAXException {
+        return new MovedMark<>(
+            mark, MusicXmlUnits.readOffset(metronome.getRelativeX(), metronome.getRelativeY()));
     }
 
     /**
@@ -984,9 +1017,7 @@ final class MeasureMapper {
 
             dropDangling(ChangeHeading.HAIRPINS_REMOVED, started);
             started = new OpenHairpin(noteSite, new WedgeStart(
-                kind,
-                MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_X, wedge.getRelativeX()),
-                MusicXmlUnits.offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, wedge.getRelativeY())));
+                kind, MusicXmlUnits.readOffset(wedge.getRelativeX(), wedge.getRelativeY())));
         }
 
         if (started == null) {
@@ -1025,8 +1056,7 @@ final class MeasureMapper {
         if (ends != null) {
             var start = open.start();
 
-            pendingHairpins.add(new PendingHairpin(
-                start.kind(), ends, new UserOffset(start.xOffsetSs(), start.yOffsetSs())));
+            pendingHairpins.add(new PendingHairpin(start.kind(), ends, start.offset()));
         }
     }
 
@@ -1126,12 +1156,12 @@ final class MeasureMapper {
         for (var note : notes) {
             var marker = NoteMapper.tupletMarker(note.pmNote());
 
-            if (marker.start()) {
+            if (marker.ends().contains(NoteMapper.SpanEnd.START)) {
                 dropDangling(ChangeHeading.TUPLETS_REMOVED, open);
                 open = new OpenTuplet(note, marker);
             }
 
-            if (!marker.stop()) {
+            if (!marker.ends().contains(NoteMapper.SpanEnd.STOP)) {
                 continue;
             }
 
@@ -1180,7 +1210,7 @@ final class MeasureMapper {
             return;
         }
 
-        pendingTuplets.add(new PendingTuplet(ends, grade, statedRatio, marker.yOffsetSs()));
+        pendingTuplets.add(new PendingTuplet(ends, grade, statedRatio, marker.offset()));
     }
 
     /**
@@ -1203,12 +1233,12 @@ final class MeasureMapper {
         for (var note : notes) {
             var marker = NoteMapper.trillMarker(note.pmNote());
 
-            if (marker.start()) {
+            if (marker.ends().contains(NoteMapper.SpanEnd.START)) {
                 dropDangling(ChangeHeading.TRILLS_REMOVED, open);
-                open = new OpenTrill(note, marker.yOffsetSs());
+                open = new OpenTrill(note, marker.offset());
             }
 
-            if (!marker.stop()) {
+            if (!marker.ends().contains(NoteMapper.SpanEnd.STOP)) {
                 continue;
             }
 
@@ -1228,7 +1258,7 @@ final class MeasureMapper {
         var ends = endsOnOneLine(ChangeHeading.TRILLS_REMOVED, open.opener().placed(), end.placed());
 
         if (ends != null) {
-            pendingTrills.add(new PendingTrill(ends, open.yOffsetSs()));
+            pendingTrills.add(new PendingTrill(ends, open.offset()));
         }
     }
 

@@ -36,7 +36,7 @@ import songscribe.dom.UserOffset;
  * <p>A pair so that neither reader can hand over a finished annotation and leave its position
  * behind.
  */
-public record ReadAnnotation(Annotation annotation, double userYOffsetSs) {
+public record ReadAnnotation(Annotation annotation, UserOffset offset) {
 
     private static final Logger LOG = LoggerFactory.getLogger(ReadAnnotation.class);
 
@@ -49,20 +49,17 @@ public record ReadAnnotation(Annotation annotation, double userYOffsetSs) {
         @Nullable String text,
         Annotation.Alignment alignment,
         Direction placement,
-        double userYOffsetSs
+        UserOffset offset
     ) {
         if (text == null || !Annotation.hasText(text)) {
             LOG.warn("Corrupt document: annotation with no text, dropping it");
             return null;
         }
 
-        return new ReadAnnotation(Annotation.of(text, alignment, placement), userYOffsetSs);
+        return new ReadAnnotation(Annotation.of(text, alignment, placement), offset);
     }
 
     public void attachTo(StaffElement element) throws SAXException {
-        var attachment = new AnnotationAttachment(annotation);
-
-        attachment.setUserOffset(UserOffset.vertical(userYOffsetSs));
-        DocumentValidation.attachUnique(LOG, element, attachment);
+        DocumentValidation.attachUnique(LOG, element, new AnnotationAttachment(annotation), offset);
     }
 }

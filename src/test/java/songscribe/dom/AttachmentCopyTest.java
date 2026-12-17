@@ -44,8 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AttachmentCopyTest extends UnitTest {
 
-    private static final double USER_X_OFFSET_SS = 1.5;
-    private static final double USER_Y_OFFSET_SS = -2.25;
+    private static final UserOffset USER_OFFSET = new UserOffset(1.5, -2.25);
 
     static Stream<AttachmentCase> casesWithAPayload() {
         return AttachmentCase.cases().filter(testCase -> testCase.payload() != null);
@@ -55,13 +54,12 @@ class AttachmentCopyTest extends UnitTest {
     @MethodSource("songscribe.dom.AttachmentCase#cases")
     void testACopyIsASeparateAttachmentOfTheSameKindWithTheOriginalsOffsets(AttachmentCase testCase) {
         var original = testCase.builder().get();
-        original.setUserOffset(new UserOffset(USER_X_OFFSET_SS, USER_Y_OFFSET_SS));
+        original.setUserOffset(USER_OFFSET);
 
         var copy = original.copy();
 
         assertThat(copy).isNotSameAs(original).isInstanceOf(testCase.attachmentClass());
-        assertThat(copy.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
-        assertThat(copy.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+        assertThat(copy.getUserOffset()).isEqualTo(USER_OFFSET);
     }
 
     @ParameterizedTest(name = "{0}")

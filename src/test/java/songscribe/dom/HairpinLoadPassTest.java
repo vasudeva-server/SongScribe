@@ -54,8 +54,7 @@ class HairpinLoadPassTest extends UnitTest {
 
     private static final String FOUR_NOTES = PITCH + " " + PITCH + " " + PITCH + " " + PITCH;
 
-    private static final double X_OFFSET_SS = 0.75;
-    private static final double Y_OFFSET_SS = 1.5;
+    private static final UserOffset OFFSET = new UserOffset(0.75, 1.5);
 
     /**
      * One pending hairpin over {@link #SPAN} that the pass adds.
@@ -84,8 +83,7 @@ class HairpinLoadPassTest extends UnitTest {
         assertThat(line.spanRegistry().findSpans(Hairpin.class)).singleElement().satisfies(hairpin -> {
             assertThat(hairpin.getKind()).isEqualTo(testCase.kind());
             assertThat(hairpin.range()).isEqualTo(SPAN);
-            assertThat(hairpin.getUserXOffsetSs()).isEqualTo(X_OFFSET_SS);
-            assertThat(hairpin.getUserYOffsetSs()).isEqualTo(Y_OFFSET_SS);
+            assertThat(hairpin.getUserOffset()).isEqualTo(OFFSET);
         });
     }
 
@@ -151,6 +149,6 @@ class HairpinLoadPassTest extends UnitTest {
     }
 
     private static PendingHairpin pending(Hairpin.Kind kind, Line line, ElementRange range) {
-        return new PendingHairpin(kind, MarkEnds.in(line, range), new UserOffset(X_OFFSET_SS, Y_OFFSET_SS));
+        return new PendingHairpin(kind, MarkEnds.in(line, range), OFFSET);
     }
 }

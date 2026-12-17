@@ -282,8 +282,7 @@ class ElementSubstitutionTest extends UnitTest {
 
             assertThat(kept).isNotNull();
             assertThat(kept.getAnnotation()).isEqualTo(testCase.kept().getAnnotation());
-            assertThat(kept.getUserXOffsetSs()).isEqualTo(testCase.kept().getUserXOffsetSs());
-            assertThat(kept.getUserYOffsetSs()).isEqualTo(testCase.kept().getUserYOffsetSs());
+            assertThat(kept.getUserOffset()).isEqualTo(testCase.kept().getUserOffset());
             assertThat(changes).extracting(ReportedChange::reason).isEqualTo(testCase.reported());
             assertThat(changes).extracting(ReportedChange::heading)
                 .allMatch(heading -> heading == ChangeHeading.ANNOTATIONS_REMOVED);

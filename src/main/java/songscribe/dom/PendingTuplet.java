@@ -29,12 +29,11 @@ import org.jspecify.annotations.Nullable;
  * not a span: nothing outside the load path sees one.
  *
  * @param statedRatio {@code null} when the file states none and the load pass is to derive one
- * @param yOffsetSs   in staff spaces, positive downward
  */
 public record PendingTuplet(
     MarkEnds ends,
     TupletGrade grade,
     @Nullable TupletNormalTime statedRatio,
-    double yOffsetSs
+    UserOffset offset
 ) {
 }

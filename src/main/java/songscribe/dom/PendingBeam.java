@@ -23,7 +23,7 @@ package songscribe.dom;
 /**
  * A beam as a reader found it in a file, judged by {@link Beam#spanning}.
  */
-public record PendingBeam(MarkEnds ends) implements LineJudgedSpan<Beam> {
+public record PendingBeam(MarkEnds ends) implements LineJudgedPendingSpan<Beam> {
 
     @Override
     public Spanning<Beam> spanning() {

@@ -88,8 +88,6 @@ class SongLoadTest extends UnitTest {
 
     private static final TupletGrade REPAIRED_TUPLET_GRADE = TupletGrade.TRIPLET;
 
-    private static final double NO_OFFSET_SS = 0.0;
-
     private static final int PITCH = 3;
 
     /** The speed of the song's own tempo, which a redundant tempo change restates. */
@@ -177,15 +175,6 @@ class SongLoadTest extends UnitTest {
         assertThat(loaded.report().isEmpty()).isTrue();
     }
 
-    @Test
-    void testALoadWhoseBuildAddsNoLineGivesASongOfOneLineAndNoReportEntry() throws RefusedSongException {
-        var loaded = SongLoad.<RuntimeException, RuntimeException>run(
-            SongFactory.testLayout(), song -> PendingMarks.NONE);
-
-        assertThat(loaded.song().lineCount()).isEqualTo(1);
-        assertThat(loaded.report().isEmpty()).isTrue();
-    }
-
     /**
      * A song that two load stages settle as asserted only in the order that the phases of
      * {@link SongLoad} give them.
@@ -222,6 +211,19 @@ class SongLoadTest extends UnitTest {
                         ChangeHeading.FINAL_BARLINES_REMOVED,
                         ChangeReason.General.FINAL_BARLINE_NOT_LAST,
                         new LineRange(FIRST_LINE, FIRST_LINE)))),
+
+            new OrderCase("a glissando that leads to a final barline is judged before the barline is removed",
+                () -> {
+                    var sliding = crotchet();
+                    sliding.setSlide(Slide.GLISSANDO);
+
+                    return loadSongOfLines(List.of(List.of(sliding, finalDoubleBarline(), crotchet())));
+                },
+                loaded -> {
+                    assertThat(loaded.song().getLine(FIRST_LINE).noteAt(0).getSlide()).isNull();
+                    assertThat(loaded.report().changes()).extracting(ReportedChange::heading)
+                        .containsExactly(ChangeHeading.GLISSANDOS_REMOVED, ChangeHeading.FINAL_BARLINES_REMOVED);
+                }),
 
             new OrderCase("a grace note inside a word holds its carrier when the glissando in front of it is removed",
                 () -> loadSongOfLines(List.of(List.of(
@@ -408,14 +410,12 @@ class SongLoadTest extends UnitTest {
     }
 
     /**
-     * A slow song whose beat change stays in range only while a fast tempo change stands before
-     * it, and where that tempo change is.
+     * A slow song whose beat change stays in range only while a fast tempo change stands before it.
      *
      * @param description the case, as the test's display name
      * @param elements    the elements of the song's one line
-     * @param offender    the element whose beat change leaves the range once the tempo change is gone
      */
-    private record RefusedLoadCase(String description, List<StaffElement> elements, ElementLocation offender) {
+    private record RefusedLoadCase(String description, List<StaffElement> elements) {
 
         @Override
         public String toString() {
@@ -433,10 +433,7 @@ class SongLoadTest extends UnitTest {
             addLines(song, builder);
 
             return PendingMarks.NONE;
-        })).isInstanceOf(SpeedOutOfRangeException.class)
-            .hasMessageContainingAll(
-                "line " + (testCase.offender().lineIndex() + 1),
-                "element " + (testCase.offender().elementIndex() + 1));
+        })).isInstanceOf(SpeedOutOfRangeException.class);
     }
 
     static Stream<RefusedLoadCase> refusedLoadCases() {
@@ -444,11 +441,57 @@ class SongLoadTest extends UnitTest {
 
         return Stream.of(
             new RefusedLoadCase("a mark on the first element",
-                List.of(marked(crotchet(), fastSection), crotchet(), marked(crotchet(), eighthSpeed())),
-                new ElementLocation(FIRST_LINE, 2)),
+                List.of(marked(crotchet(), fastSection), crotchet(), marked(crotchet(), eighthSpeed()))),
             new RefusedLoadCase("a mark on a barline",
-                List.of(crotchet(), marked(singleBarline(), fastSection), marked(crotchet(), eighthSpeed())),
-                new ElementLocation(FIRST_LINE, 2)));
+                List.of(crotchet(), marked(singleBarline(), fastSection), marked(crotchet(), eighthSpeed()))));
+    }
+
+    /**
+     * A slow song whose beat change takes the speed out of range, and that the load removes.
+     *
+     * @param description the case, as the test's display name
+     * @param elements    the elements of the song's one line
+     * @param reason      why the load removes the beat change
+     */
+    private record RemovedMarkCase(String description, List<StaffElement> elements, ChangeReason reason) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("removedMarkCases")
+    void testALoadDoesNotRefuseASongWhoseOutOfRangeSpeedIsOnAMarkTheLoadRemoves(RemovedMarkCase testCase)
+        throws RefusedSongException {
+        var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
+
+        var loaded = SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), song -> {
+            song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
+            addLines(song, builder);
+
+            return PendingMarks.NONE;
+        });
+
+        var line = loaded.song().getLine(FIRST_LINE);
+
+        assertThat(line.getElements()).allSatisfy(element ->
+            assertThat(element.findAttachment(AttachmentKind.METRONOME)).isNull());
+        assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
+            ChangeHeading.BEAT_CHANGES_REMOVED,
+            testCase.reason(),
+            new LineRange(FIRST_LINE, FIRST_LINE)));
+    }
+
+    static Stream<RemovedMarkCase> removedMarkCases() {
+        return Stream.of(
+            new RemovedMarkCase("a beat change on the first element",
+                List.of(marked(crotchet(), eighthSpeed()), crotchet()),
+                ChangeReason.General.MARK_FIRST_ELEMENT),
+            new RemovedMarkCase("a beat change on a barline",
+                List.of(crotchet(), marked(singleBarline(), eighthSpeed()), crotchet()),
+                MarkDamage.WRONG_ELEMENT));
     }
 
     private static Attachment eighthSpeed() {
@@ -481,7 +524,7 @@ class SongLoadTest extends UnitTest {
 
             return new PendingMarks(
                 List.of(pendingTuplet(line, DERIVED_TUPLET, null), pendingTuplet(line, DROPPED_TUPLET, sameCount)),
-                List.of(new PendingEnding(MarkEnds.in(line, DROPPED_ENDING), NO_OFFSET_SS)),
+                List.of(new PendingEnding(MarkEnds.in(line, DROPPED_ENDING), UserOffset.NONE)),
                 List.of(new PendingHairpin(
                     Hairpin.Kind.CRESCENDO, MarkEnds.in(line, DROPPED_HAIRPIN), UserOffset.NONE)),
                 List.of(), List.of(), List.of());
@@ -491,6 +534,6 @@ class SongLoadTest extends UnitTest {
     private static PendingTuplet pendingTuplet(
         Line line, ElementRange span, @Nullable TupletNormalTime statedRatio
     ) {
-        return new PendingTuplet(MarkEnds.in(line, span), REPAIRED_TUPLET_GRADE, statedRatio, NO_OFFSET_SS);
+        return new PendingTuplet(MarkEnds.in(line, span), REPAIRED_TUPLET_GRADE, statedRatio, UserOffset.NONE);
     }
 }

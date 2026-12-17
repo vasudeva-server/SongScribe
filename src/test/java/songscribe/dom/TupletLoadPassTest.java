@@ -21,9 +21,11 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -39,7 +41,8 @@ import static songscribe.dom.SpanFactory.ratioOf;
  * {@link TupletLoadPass#run}: the one place a read tuplet becomes a {@link Tuplet}. A stated ratio
  * is kept when the validator accepts it, an absent one is derived and reported, and a tuplet the
  * validator rejects is dropped with the validator's reason. An added tuplet carries the offset the
- * file stated.
+ * file stated. A later tuplet replaces an earlier one that starts on the same note, and the one
+ * replaced is reported.
  */
 class TupletLoadPassTest extends UnitTest {
 
@@ -51,16 +54,35 @@ class TupletLoadPassTest extends UnitTest {
 
     private static final int TRIPLET_GRADE = TupletGrade.TRIPLET.number();
 
-    /** The three crotchets every case's tuplet spans. */
+    /** Three crotchets, which {@link #SPAN} covers. */
     private static final String THREE_NOTES = PITCH + " " + PITCH + " " + PITCH;
     private static final ElementRange SPAN = new ElementRange(0, 2);
 
     private static final TupletNormalTime TWO_CROTCHETS = ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER);
 
+    /** Six crotchets, which {@link #LONGER_SPAN} covers and which last as long as three minims. */
+    private static final String SIX_NOTES = THREE_NOTES + " " + THREE_NOTES;
+    private static final ElementRange LONGER_SPAN = new ElementRange(0, 5);
+
+    private static final TupletNormalTime TWO_MINIMS = ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.HALF);
+
     /** A ratio whose normal-note count equals the grade, which states no tuplet at all. */
     private static final TupletNormalTime SAME_COUNT = ratioOf(TRIPLET_GRADE, NoteValue.QUARTER);
 
-    private static final double Y_OFFSET_SS = 1.5;
+    /**
+     * Five crotchets, which {@link #FIVE_NOTE_SPAN} covers. Under the default beat their quintuplet
+     * is five in the time of four; under a dotted-crotchet beat it is {@link #THREE_CROTCHETS}.
+     */
+    private static final String FIVE_NOTES = THREE_NOTES + " " + PITCH + " " + PITCH;
+    private static final int SPAN_BEGIN = 0;
+    private static final int FIVE_NOTE_LAST = 4;
+    private static final ElementRange FIVE_NOTE_SPAN = new ElementRange(SPAN_BEGIN, FIVE_NOTE_LAST);
+
+    private static final int DOTTED_BEAT_QUINTUPLET_NORMAL_NOTES = 3;
+    private static final TupletNormalTime THREE_CROTCHETS =
+        ratioOf(DOTTED_BEAT_QUINTUPLET_NORMAL_NOTES, NoteValue.QUARTER);
+
+    private static final UserOffset OFFSET = new UserOffset(0.75, 1.5);
 
     /**
      * One pending tuplet over {@link #SPAN} that the pass adds.
@@ -92,12 +114,10 @@ class TupletLoadPassTest extends UnitTest {
 
         assertThat(loaded.report().changes()).isEqualTo(testCase.expectedReport());
         assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().satisfies(tuplet -> {
-            assertThat(tuplet.getRatio().normalNotes()).isEqualTo(TRIPLET_NORMAL_NOTES);
-            assertThat(tuplet.getUserYOffsetSs()).isEqualTo(Y_OFFSET_SS);
-
-            if (testCase.statedRatio() != null) {
-                assertThat(tuplet.getRatio()).isEqualTo(testCase.statedRatio());
-            }
+            assertThat(tuplet.range()).isEqualTo(SPAN);
+            assertThat(tuplet.getGrade()).isEqualTo(TupletGrade.TRIPLET);
+            assertThat(tuplet.getRatio()).isEqualTo(TWO_CROTCHETS);
+            assertThat(tuplet.getUserOffset()).isEqualTo(OFFSET);
         });
     }
 
@@ -111,6 +131,27 @@ class TupletLoadPassTest extends UnitTest {
                     new ChangeReason.RatioDerived(TupletGrade.TRIPLET, TWO_CROTCHETS),
                     lineRange())))
         );
+    }
+
+    @Test
+    void testAnAbsentRatioIsDerivedAtTheBeatThatAnotherTempoGives() throws RefusedSongException {
+        var loaded = loadWithTuplets(
+            FIVE_NOTES,
+            line -> {
+                line.getElement(SPAN_BEGIN).putAttachment(new TempoChangeAttachment(SongFactory.DOTTED_BEAT_TEMPO));
+
+                return List.of(pendingOver(line, FIVE_NOTE_SPAN, TupletGrade.QUINTUPLET, null));
+            });
+        var line = loaded.song().getLine(LINE);
+
+        assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
+            ChangeHeading.TUPLETS_UPDATED,
+            new ChangeReason.RatioDerived(TupletGrade.QUINTUPLET, THREE_CROTCHETS),
+            lineRange()));
+        assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().satisfies(tuplet -> {
+            assertThat(tuplet.range()).isEqualTo(FIVE_NOTE_SPAN);
+            assertThat(tuplet.getRatio()).isEqualTo(THREE_CROTCHETS);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -134,17 +175,47 @@ class TupletLoadPassTest extends UnitTest {
         );
     }
 
+    @Test
+    void testTheLaterOfTwoTupletsThatStartOnOneNoteReplacesTheEarlier() throws RefusedSongException {
+        var loaded = loadWithTuplets(
+            SIX_NOTES,
+            line -> List.of(
+                pendingOver(line, SPAN, TWO_CROTCHETS),
+                pendingOver(line, LONGER_SPAN, TWO_MINIMS)));
+        var line = loaded.song().getLine(LINE);
+
+        assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
+            ChangeHeading.TUPLETS_REMOVED,
+            ChangeReason.General.REPLACED,
+            lineRange()));
+        assertThat(line.spanRegistry().findSpans(Tuplet.class)).singleElement().satisfies(tuplet -> {
+            assertThat(tuplet.range()).isEqualTo(LONGER_SPAN);
+            assertThat(tuplet.getRatio()).isEqualTo(TWO_MINIMS);
+        });
+    }
+
     /**
-     * Loads a song whose {@link #LINE} holds {@link #THREE_NOTES}, behind a line of one note, with
-     * one pending tuplet over {@link #SPAN} as the only mark the reader found.
+     * Loads a song whose {@link #LINE} holds {@link #THREE_NOTES}, with one pending tuplet over
+     * {@link #SPAN}.
      */
     private static SongLoad.LoadedSong loadWithTuplet(@Nullable TupletNormalTime statedRatio)
         throws RefusedSongException {
+        return loadWithTuplets(THREE_NOTES, line -> List.of(pendingOver(line, SPAN, statedRatio)));
+    }
+
+    /**
+     * Loads a song whose {@link #LINE} holds {@code notes}, behind a line of one note, with the
+     * given pending tuplets as the only marks the reader found.
+     *
+     * @param tupletsOn gives the pending tuplets of {@link #LINE}, in the order the reader found them
+     */
+    private static SongLoad.LoadedSong loadWithTuplets(String notes, Function<Line, List<PendingTuplet>> tupletsOn)
+        throws RefusedSongException {
         return loadCompactSong(
             song -> new PendingMarks(
-                List.of(pendingOver(song.getLine(LINE), statedRatio, Y_OFFSET_SS)),
+                tupletsOn.apply(song.getLine(LINE)),
                 List.of(), List.of(), List.of(), List.of(), List.of()),
-            Key.NO_ACCIDENTALS, LEADING_LINE, THREE_NOTES);
+            Key.NO_ACCIDENTALS, LEADING_LINE, notes);
     }
 
     /** The range every report entry of this class names: the line under test. */
@@ -152,7 +223,15 @@ class TupletLoadPassTest extends UnitTest {
         return new LineRange(LINE, LINE);
     }
 
-    private static PendingTuplet pendingOver(Line line, @Nullable TupletNormalTime statedRatio, double yOffsetSs) {
-        return new PendingTuplet(MarkEnds.in(line, SPAN), TupletGrade.TRIPLET, statedRatio, yOffsetSs);
+    private static PendingTuplet pendingOver(
+        Line line, ElementRange span, @Nullable TupletNormalTime statedRatio
+    ) {
+        return pendingOver(line, span, TupletGrade.TRIPLET, statedRatio);
+    }
+
+    private static PendingTuplet pendingOver(
+        Line line, ElementRange span, TupletGrade grade, @Nullable TupletNormalTime statedRatio
+    ) {
+        return new PendingTuplet(MarkEnds.in(line, span), grade, statedRatio, OFFSET);
     }
 }

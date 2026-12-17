@@ -44,11 +44,10 @@ final class SpanLoadPass {
      * Adds to {@code song} every pending span that is well formed, and records every one it
      * dropped.
      *
-     * <p>A pending span is well formed when its kind's factory ({@link LineJudgedSpan#spanning},
-     * {@link PendingEnding#spanning}) accepts its range, judged against the spans already added. A hairpin merges with each
-     * hairpin of its kind already there that it overlaps or touches. Of two pending endings that
-     * overlap or sit back to back, and of two pending hairpins of opposite kinds that share more
-     * than one element, the pass drops the later.
+     * <p>A pending span is well formed when its kind's factory ({@link LineJudgedPendingSpan#spanning})
+     * accepts its range, judged against the spans already added. A hairpin merges with each
+     * hairpin of its kind already there that it overlaps or touches. Of two pending hairpins of
+     * opposite kinds that share more than one element, the pass drops the later.
      *
      * @param song         the song being loaded, whose lines hold every pending span
      * @param pendingSpans the hairpins, beams or trills the reader found in {@code song}
@@ -56,14 +55,27 @@ final class SpanLoadPass {
      *     the load's report, in the order of {@code pendingSpans}, every pending span the pass
      *     dropped, as {@link Spanning.Refused#entryAt} states it on the span's line
      */
-    static <S extends Span<?>> void run(Song song, List<? extends LineJudgedSpan<S>> pendingSpans) {
+    static <S extends Span<?>> void run(Song song, List<? extends LineJudgedPendingSpan<S>> pendingSpans) {
         for (var pending : pendingSpans) {
             place(song, pending, pending.spanning());
         }
     }
 
     /**
-     * As {@link #run}, for the endings the reader found.
+     * Adds to {@code song} every pending ending that is well formed, and records every one it
+     * dropped.
+     *
+     * <p>A pending ending is well formed when {@link Ending#spanning} accepts its range, judged
+     * against the endings already added. Of two that share an element, the later in
+     * {@code pendingEndings} is dropped. An ending whose split closes no open repeat section is
+     * dropped too, such as the later of two back-to-back endings with no repeat opened between
+     * them.
+     *
+     * @param song           the song being loaded, whose lines hold every pending ending
+     * @param pendingEndings the endings the reader found in {@code song}
+     * @effects adds an ending to its anchor's line for every pending ending not dropped; records
+     *     to the load's report, in the order of {@code pendingEndings}, every one dropped, as
+     *     {@link Spanning.Refused#entryAt} states it on its line
      */
     static void runEndings(Song song, List<PendingEnding> pendingEndings) {
         // The placement of an ending changes no element, so one set of sections serves them all.

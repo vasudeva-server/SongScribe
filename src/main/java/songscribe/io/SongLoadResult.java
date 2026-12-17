@@ -77,7 +77,7 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
     /**
      * A speed out of range gives {@link ParseError}, so the user sees a damaged file.
      *
-     * @param log the reader's, which gets the place of a speed out of range as an error
+     * @param log gets the place of a speed out of range as an error
      */
     static Failure refused(Logger log, File file, RefusedSongException cause) {
         return switch (cause) {

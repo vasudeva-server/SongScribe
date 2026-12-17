@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.dom.Annotation;
 import songscribe.dom.Direction;
+import songscribe.dom.UserOffset;
 
 public final class AnnotationIO {
 
@@ -150,7 +151,7 @@ public final class AnnotationIO {
             var readAlignment = alignment == null ? Annotation.DEFAULT_ALIGNMENT : alignment;
             var readPlacement = placement == null ? Annotation.DEFAULT_PLACEMENT : placement;
 
-            return ReadAnnotation.fromText(text, readAlignment, readPlacement, 0);
+            return ReadAnnotation.fromText(text, readAlignment, readPlacement, UserOffset.NONE);
         }
 
         public void characters(char[] ch, int start, int length) {

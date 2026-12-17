@@ -23,13 +23,11 @@ package songscribe.dom;
 /**
  * A span as a reader found it in a file, before the load has judged it.
  * <p>
- * A reader records what the file said here, and {@link SpanLoadPass} turns each pending span
- * into a span on its anchor's line or drops it. A pending span is not a span: nothing outside the
- * load path sees one.
+ * A pending span is not a span: nothing outside the load path sees one.
  *
  * @param <S> the kind of span it becomes
  */
-public sealed interface PendingSpan<S extends Span<?>> permits LineJudgedSpan, PendingEnding {
+public sealed interface PendingSpan<S extends Span<?>> permits LineJudgedPendingSpan, PendingEnding {
 
     MarkEnds ends();
 }

@@ -642,14 +642,14 @@ public interface StaffElementRun {
     }
 
     /**
-     * Returns the barlines that stand first in this run, the ones {@link SongStartRule} says a song
-     * may not start with, each widened to the pair it belongs to, so a key change behind one goes
+     * Returns the barlines and repeats that stand first in this run, the ones
+     * {@link SongStartRule} says a song may not start with, each widened to the pair it belongs to, so a key change behind one goes
      * with it.
      *
      * <p>A line's terminal is never among them, because the walk stops at
      * {@link #effectiveElementCount}.
      *
-     * @return {@code null} when this run does not start with a barline
+     * @return {@code null} when this run does not start with a barline or repeat
      */
     default @Nullable LeadingBars leadingBars() {
         var ranges = new ArrayList<EffectiveRange>();

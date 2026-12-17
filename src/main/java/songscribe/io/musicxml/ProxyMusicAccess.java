@@ -182,14 +182,19 @@ final class ProxyMusicAccess {
             return null;
         }
 
-        return new EndingMarker(ending.getNumber(), ending.getType(), ending.getRelativeY());
+        return new EndingMarker(
+            ending.getNumber(), ending.getType(), ending.getRelativeX(), ending.getRelativeY());
     }
 
     /**
      * {@code number} and {@code type} may be null for malformed input.
      */
     record EndingMarker(
-        @Nullable String number, @Nullable StartStopDiscontinue type, @Nullable BigDecimal relativeY) {}
+        @Nullable String number,
+        @Nullable StartStopDiscontinue type,
+        @Nullable BigDecimal relativeX,
+        @Nullable BigDecimal relativeY
+    ) {}
 
     /** {@code null} when the note omits the element. */
     static @Nullable String noteTypeToken(Note note) {

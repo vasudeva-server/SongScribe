@@ -38,8 +38,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  */
 class AnnotationControllerTest extends UnitTest {
 
-    private static final double X_OFFSET_SS = 1.5;
-    private static final double Y_OFFSET_SS = -2.25;
+    private static final UserOffset OFFSET = new UserOffset(1.5, -2.25);
     private static final String TEXT = "dolce";
     private static final String OTHER_TEXT = "cresc.";
 
@@ -53,8 +52,7 @@ class AnnotationControllerTest extends UnitTest {
         var held = target.element().findAttachment(AttachmentKind.ANNOTATION);
         assertThat(held).isNotNull();
         assertThat(held.getAnnotation().text()).isEqualTo(OTHER_TEXT);
-        assertThat(held.getUserXOffsetSs()).isEqualTo(X_OFFSET_SS);
-        assertThat(held.getUserYOffsetSs()).isEqualTo(Y_OFFSET_SS);
+        assertThat(held.getUserOffset()).isEqualTo(OFFSET);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -67,8 +65,7 @@ class AnnotationControllerTest extends UnitTest {
         var held = target.element().findAttachment(AttachmentKind.ANNOTATION);
         assertThat(held).isNotNull();
         assertThat(held.getAnnotation().placement()).isEqualTo(placement.opposite());
-        assertThat(held.getUserXOffsetSs()).isZero();
-        assertThat(held.getUserYOffsetSs()).isZero();
+        assertThat(held.getUserOffset()).isEqualTo(UserOffset.NONE);
     }
 
     private static AttachmentTarget targetWithPlacedAnnotation(Direction placement) {
@@ -77,7 +74,7 @@ class AnnotationControllerTest extends UnitTest {
         var attachment = new AnnotationAttachment(
             Annotation.of(TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
         element.putAttachment(attachment);
-        attachment.setUserOffset(new UserOffset(X_OFFSET_SS, Y_OFFSET_SS));
+        attachment.setUserOffset(OFFSET);
 
         return new AttachmentTarget(line, element);
     }

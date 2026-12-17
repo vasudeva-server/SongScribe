@@ -22,10 +22,8 @@ package songscribe.dom;
 
 /**
  * An ending as a reader found it in a file, judged by {@link Ending#spanning}.
- *
- * @param yOffsetSs in staff spaces, positive downward
  */
-public record PendingEnding(MarkEnds ends, double yOffsetSs) implements PendingSpan<Ending> {
+public record PendingEnding(MarkEnds ends, UserOffset offset) implements PendingSpan<Ending> {
 
     /**
      * @param sections the repeat sections of the song this ending is in, built after the last
@@ -34,6 +32,6 @@ public record PendingEnding(MarkEnds ends, double yOffsetSs) implements PendingS
      */
     Spanning<Ending> spanning(RepeatSections sections) {
         return Ending.spanning(ends.line(), ends.range(), sections)
-            .adjusting(ending -> ending.setUserOffset(UserOffset.vertical(yOffsetSs)));
+            .adjusting(ending -> ending.setUserOffset(offset));
     }
 }

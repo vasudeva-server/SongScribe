@@ -26,15 +26,14 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 
 import songscribe.dom.ArticulationType;
-import songscribe.layout.CollisionRegion;
 import songscribe.dom.Direction;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.IntrinsicHeight;
 import songscribe.dom.Line;
-import songscribe.dom.LineElement;
 import songscribe.dom.NoteElement;
+import songscribe.dom.OffsetMark;
 import songscribe.dom.Span;
 import songscribe.dom.Tuplet;
 import songscribe.engraving.StemMetrics;
@@ -42,6 +41,7 @@ import songscribe.engraving.TupletMetrics;
 import songscribe.layout.Beaming;
 import songscribe.layout.BracketRange;
 import songscribe.layout.Chord;
+import songscribe.layout.CollisionRegion;
 import songscribe.layout.ColumnsByElement;
 import songscribe.layout.DynamicGeometry;
 import songscribe.layout.ElementColumn;
@@ -511,7 +511,7 @@ public class StructuralStacker {
      * {@code innerEdgeOffsetSs} is how far the member's inner edge sits below the group's reference
      * line. The member's height is always the element's own, never a component.
      */
-    private record DynamicPlacement<E extends LineElement & IntrinsicHeight>(
+    private record DynamicPlacement<E extends OffsetMark & IntrinsicHeight>(
         E element,
         Footprint footprint,
         double marginSs,

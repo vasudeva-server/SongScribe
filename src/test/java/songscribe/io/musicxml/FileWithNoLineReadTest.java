@@ -20,11 +20,9 @@
 
 package songscribe.io.musicxml;
 
-import java.nio.file.Path;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -62,9 +60,8 @@ class FileWithNoLineReadTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("readerCases")
-    void testADocumentWithNoLineOpensWithOneEmptyLineAndReportsNothing(ReaderCase testCase, @TempDir Path directory)
-        throws Exception {
-        var result = testCase.read().from(directory);
+    void testADocumentWithNoLineOpensWithOneEmptyLineAndReportsNothing(ReaderCase testCase) throws Exception {
+        var result = testCase.read().load();
         var song = result.song();
 
         assertThat(song.getLines()).hasSize(1);
@@ -75,9 +72,9 @@ class FileWithNoLineReadTest extends UnitTest {
     }
 
     @Test
-    void testTheLineTakesTheKeyThatALegacyDocumentStates(@TempDir Path directory) throws Exception {
+    void testTheLineTakesTheKeyThatALegacyDocumentStates() throws Exception {
         var legacyReader = ReaderCase.ofEachReader(MUSICXML_DOCUMENT, LEGACY_DOCUMENT).toList().getLast();
 
-        assertThat(legacyReader.read().from(directory).song().getStartingKey()).isEqualTo(LEGACY_KEY);
+        assertThat(legacyReader.read().load().song().getStartingKey()).isEqualTo(LEGACY_KEY);
     }
 }

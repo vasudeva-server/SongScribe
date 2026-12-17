@@ -37,8 +37,8 @@ import songscribe.dom.Direction;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
-import songscribe.dom.LineElement;
 import songscribe.dom.NoteValue;
+import songscribe.dom.OffsetMark;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StoredLayout;
@@ -91,7 +91,7 @@ class MovedMarkHeightTest extends UnitTest {
         Function<LayoutResult, LayoutResult.DecorationLayout> placeIn
     ) {
 
-        static MovableMark of(Line line, LineElement mark) {
+        static MovableMark of(Line line, OffsetMark mark) {
             return new MovableMark(
                 () -> LineLayouts.layOut(line),
                 userYOffsetSs -> {

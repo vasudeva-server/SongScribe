@@ -365,7 +365,7 @@ public final class Song {
      *     the notes after the new line hold no lyric of it
      * @effects the line after a new first line keeps the key that it ran in, and the new line runs in
      *     that key
-     * @effects a new last line takes the terminal, with its annotation and its hand-placed offsets
+     * @effects a new last line takes the terminal, with its annotation and its horizontal offset
      */
     public Line insertEmptyLine(int index) {
         var line = new Line(this);
@@ -490,7 +490,7 @@ public final class Song {
 
     /**
      * @effects the song ends with a barline of {@code incomingType}, which carries the annotation
-     *     of the barline it replaces, with its hand-placed offsets
+     *     of the barline it replaces, with its horizontal offset
      * @effects nothing changes, and nothing is recorded, when the song already ends with a barline
      *     of {@code incomingType}
      */

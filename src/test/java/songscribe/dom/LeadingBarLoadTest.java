@@ -39,8 +39,8 @@ import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 
 /**
- * {@link SongStartRule#removeLeadingBars}, as {@link SongLoad#run} runs it: a barline that stands
- * first in a loaded song is removed and reported on the line it stood on, with the key change behind
+ * {@link SongStartRule#removeLeadingBars}, as {@link SongLoad#run} runs it: a barline or repeat that
+ * stands first in a loaded song is removed and reported on the line it stood on, with the key change behind
  * it, before any span that its removal takes; the song's terminal is never removed.
  */
 class LeadingBarLoadTest extends UnitTest {
@@ -159,13 +159,28 @@ class LeadingBarLoadTest extends UnitTest {
                         addCompactElements(second, "3 3 F");
                     }),
                 SECOND_LINE, TWO_NOTES_AND_FINAL_BAR, Key.FOUR_SHARPS, Key.FOUR_SHARPS,
-                List.of(removed(ChangeReason.General.LEADING_BAR_KEY, ON_FIRST_LINE))),
-
-            new LoadCase("a song built with no element loads holding only its terminal and reports nothing",
-                () -> loadSong(line -> line.line().setKey(Key.NO_ACCIDENTALS)),
-                FIRST_LINE, List.of(ElementType.FINAL_DOUBLE_BARLINE), Key.NO_ACCIDENTALS, Key.NO_ACCIDENTALS,
-                List.of())
+                List.of(removed(ChangeReason.General.LEADING_BAR_KEY, ON_FIRST_LINE)))
         );
+    }
+
+    static Stream<ElementType> startingBarTypes() {
+        return StaffElementFactory.barTypes().filter(type -> type != ElementType.FINAL_DOUBLE_BARLINE);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("startingBarTypes")
+    void testABarOfAnyTypeButTheTerminalThatStartsASongIsRemovedAndReported(ElementType type)
+        throws RefusedSongException {
+        var loaded = loadSong(line -> {
+            line.line().setKey(Key.NO_ACCIDENTALS);
+            line.append(StaffElementFactory.bar(type));
+            addCompactElements(line, "3 3");
+        });
+
+        assertThat(loaded.song().getLine(FIRST_LINE).getElements().stream().map(StaffElement::getType))
+            .containsExactlyElementsOf(TWO_NOTES_AND_FINAL_BAR);
+        assertThat(loaded.report().changes())
+            .containsExactly(removed(ChangeReason.General.LEADING_BAR, ON_FIRST_LINE));
     }
 
     /** A leading barline, two notes, a right repeat and two notes. */

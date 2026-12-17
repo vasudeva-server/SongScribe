@@ -33,7 +33,6 @@ import songscribe.UnitTest;
 import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -162,7 +161,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     private static String withNoteOffset(String relativeX) throws Exception {
         var song = SongFactory.buildSong(line -> {
             var note = crotchet();
-            note.setUserOffset(UserOffset.horizontal(1.0));
+            note.setUserXOffsetSs(1.0);
             line.append(note);
         });
         var written = writeToString(song);
