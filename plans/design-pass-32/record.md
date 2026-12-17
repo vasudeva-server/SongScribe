@@ -17,7 +17,7 @@ Run by `/design-pass 32` — register row `32`, *Report*.
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | Carried by e2e tests: the drawn cell texts of change and lint rows (`MessagesPanelDriver.drawnTexts`), the toolbar icon (`MessagesPanelToggleTest`), and the deletion of a note a finding names. |
-| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Adversarial review | 🔄 | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
