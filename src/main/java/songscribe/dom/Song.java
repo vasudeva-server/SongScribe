@@ -488,9 +488,11 @@ public final class Song {
      * line first inserts a fresh one after it, which takes the sole line's own key, and removing
      * the last line installs the terminal on the new last line. A closing repeat at the end of that
      * line stays a closing repeat, so {@code :|:} becomes {@code :|}, and any other line then ends
-     * in a final double barline. A fresh line always ends in a final double barline. Both repairs
-     * are skipped while replaying, because the batch already holds their changes. During a load or
-     * a suspension of mutation tracking both are skipped too, so the line must not be the sole one.
+     * in a final double barline. The final double barline takes the place of a single or a double
+     * barline that ends that line, and follows any other element. A fresh line always ends in a
+     * final double barline. Both repairs are skipped while replaying, because the batch already
+     * holds their changes. During a load or a suspension of mutation tracking both are skipped too,
+     * so the line must not be the sole one.
      *
      * <p>The removed line keeps its elements, and they keep pointing at it, so undo can put it
      * back unchanged. The last note of the line before is untied, and the change report has no

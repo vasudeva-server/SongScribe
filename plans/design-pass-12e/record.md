@@ -22,6 +22,8 @@ Tests of other rows that also test members of the target:
 - `src/test/java/songscribe/dom/LineDeletionTest.java`
 - `src/test/java/songscribe/dom/LineTest.java`
 - `src/test/java/songscribe/dom/SongLoadTest.java`
+- `src/test/java/songscribe/dom/TerminalMoveTest.java`
+- `src/test/java/songscribe/dom/TerminalReplacementTest.java`
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -60,9 +62,9 @@ delete every note that no later step acts on. A finding for a later step goes in
 Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
-- `Line` holds a concrete `Song` (`dom/Line.java:73`) and calls eight of its
+- `Line` holds a concrete `Song` (`dom/Line.java:73`) and calls ten of its
   members: `lineCount`, `applyChange`, `modifyElement`, `getLine`, `indexOfLine`,
-  `keyInheritance`, `terminal` and `isReplaying`. The three policy checks and `isTerminal` are on
+  `keyInheritance`, `terminal`, `isReplaying`, `report` and `firstNonEmptyLineIndex`. The three policy checks and `isTerminal` are on
   the `TerminalMaintainer` that `terminal` answers. `LineSpans` and `Span` also call
   `isReplaying`, and `Span` calls `report`. `UnitTest.minimalSongMock()` therefore mocks the whole `Song` class. Row 12
   decides the narrow interface a line needs from its song. `Line.nextRun` and `previousRun`,

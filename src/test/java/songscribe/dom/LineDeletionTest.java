@@ -329,17 +329,12 @@ class LineDeletionTest extends UnitTest {
                 ? annotatedBar(ElementType.REPEAT_LEFT_RIGHT)
                 : SongFactory.compactElement(token),
             lineBefore, "3 3");
-        var before = SongReading.of(song);
         var annotation = song.getLine(0).getElements().getLast().findAttachment(AttachmentKind.ANNOTATION);
 
         assertThat(annotation).as("the fixture reaches the case only if the repeat is annotated").isNotNull();
 
-        var recorder = new BatchRecorder();
-
-        try {
-            song.withModification(() -> song.deleteLine(1));
-
-            var terminal = song.getLines().getLast().getElements().getLast();
+        assertAfterDeletingTheLastLineThatUndoRestoresTheSong(song, newLastLine -> {
+            var terminal = newLastLine.getElements().getLast();
 
             assertThat(terminal.getType()).isEqualTo(ElementType.REPEAT_RIGHT);
 
@@ -352,6 +347,56 @@ class LineDeletionTest extends UnitTest {
 
             assertThat(sections.unclosedOpeners()).isEmpty();
             assertThat(sections.unopenedClosers()).isEmpty();
+        });
+    }
+
+    /**
+     * The last line deleted from a song of two lines.
+     *
+     * @param lineBefore the first line, in compact notation
+     * @param expected   the types on the first line afterwards
+     */
+    private record LastLineCase(String description, String lineBefore, List<ElementType> expected) {}
+
+    static Stream<LastLineCase> lastLineCases() {
+        return Stream.of(
+            new LastLineCase("the terminal follows a note", "3",
+                List.of(ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE)),
+            new LastLineCase("the terminal takes the place of a single barline", "3 |",
+                List.of(ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE)),
+            new LastLineCase("the terminal takes the place of a double barline", "3 ||",
+                List.of(ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE)),
+            new LastLineCase("the terminal follows an opening repeat", "3 |:",
+                List.of(ElementType.CROTCHET, ElementType.REPEAT_LEFT, ElementType.FINAL_DOUBLE_BARLINE)),
+            new LastLineCase("a closing repeat is the terminal", "3 :|",
+                List.of(ElementType.CROTCHET, ElementType.REPEAT_RIGHT)),
+            new LastLineCase("the terminal is the one element of an empty line", "",
+                List.of(ElementType.FINAL_DOUBLE_BARLINE)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lastLineCases")
+    void testDeletingTheLastLineEndsTheLineBeforeItInATerminalAndUndoRestoresTheSong(LastLineCase testCase) {
+        var song = compactSong(LINE_KEY, testCase.lineBefore(), "3 3");
+
+        assertAfterDeletingTheLastLineThatUndoRestoresTheSong(song, newLastLine ->
+            assertThat(newLastLine.getElements())
+                .extracting(StaffElement::getType)
+                .containsExactlyElementsOf(testCase.expected()));
+    }
+
+    /**
+     * Deletes the last line of {@code song}, runs {@code assertion} on the line that is then last, and
+     * asserts that one undo restores the song.
+     */
+    private static void assertAfterDeletingTheLastLineThatUndoRestoresTheSong(Song song, Consumer<Line> assertion) {
+        var before = SongReading.of(song);
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> song.deleteLine(song.lineCount() - 1));
+
+            assertion.accept(song.getLines().getLast());
 
             recorder.edits().getFirst().undo();
 

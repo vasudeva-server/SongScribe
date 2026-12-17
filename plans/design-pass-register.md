@@ -131,8 +131,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | 🔄 | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. `plans/design-pass-12d/record.md` holds the progress of the pass. |
-| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes row `12d`, so it is last, and it holds each item that spans both rows. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
+| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
@@ -186,7 +185,7 @@ reviewed.
   `ElementChange`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
-  `KeyChangeStranding`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
+  `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
   `Line`, `LineContent`, `LineElement`, `LineRange`, `LineSpans`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
   `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
@@ -194,12 +193,13 @@ reviewed.
   `NestingCounter`, `NotatableValue`,
   `NoteElement`, `NoteValue`, `NoteheadAppearance`, `PartialDate`, `PendingEnding`,
   `PendingHairpin`, `PendingSpan`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
-  `ProjectedEdit`, `ProjectedElements`, `ProvisionalInsertion`, `QuarterNotesPerMinute`, `RecordedChange`,
-  `ReportedChange`, `RestElement`, `Size`, `Slide`, `SongMetadata`,
-  `SongNumber`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
+  `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`,
+  `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RepeatSections`,
+  `ReportedChange`, `RestElement`, `SamePitchRule`, `Size`, `Slide`, `SongMetadata`,
+  `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
   `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StructuralElement`,
   `Syllabic`, `SyllabicSequence`, `SyllableEnd`, `SyllableText`, `Tempo`,
-  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `Tie`, `TieLoadPass`, `TieReach`,
+  `TempoChangeAttachment`, `TempoMap`, `TempoMarking`, `TerminalMaintainer`, `TerminalType`, `Tie`, `TieLoadPass`, `TieReach`,
   `TieRule`, `Trill`, `Tuplet`, `TupletGrade`, `TupletLoadPass`, `TupletNormalTime`,
   `TupletValidator`, `ViewPx`
 
@@ -214,8 +214,24 @@ the reason for it is still in hand.
   `redo` take the batch alone. `MutationReplayer` (`dom/MutationReplayer.java:97`, `:98`, `:119`,
   `:120`) calls `Song.removeLine` and `Song.addLine`, so item 4 of row 12e puts its two primitives
   there. A `ProvisionalInsertion` holds a `NoteElement`.
-- **→ Pass 12e.** Items 10, 13, 14, 15, 16 and 18 of step 3, which the `findings-3.md` of rows
-  `12d` and `12e` name, are built. One open item builds on them: `SongLoad.SongBuild.build`
+- **→ Pass 12e.** Items 11, 12b and 12c of step 3, which the `findings-3.md` of row 12e names, are
+  built. `SongStart`, `Song.newTerminalElement` and `TerminalMaintainer.terminalElementReplacing`,
+  which `plans/design-pass-12/findings-1-2.md` still names, are deleted.
+  `SongStartRule.removeLeadingBars` removes the leading barlines, `Line.isSongStartAt` answers
+  whether an index of a line is the song start, and `TerminalType.newElement` and
+  `elementReplacing` make a terminal. `Song.deleteLine` sweeps the key changes that the deletion
+  strands before it calls `removeLine`, so the sweep stays in the edit when item 4 divides
+  `removeLine`. Pass 12d left three members for row 12e to change:
+  - `TerminalMaintainer.maintainOnLastLineChange`, with its private `moveTerminal`: item 4 divides
+    it.
+  - `TerminalMaintainer.isTerminal`: item 7 replaces it. It keeps two guards for that item, because
+    `LineDraft.append` asks it through `Line.effectiveElementCount` before a reader places the first
+    line. The song can then have no line, and the line no element.
+  - `KeyInheritance.settleFirstLine`: item 4 retires its check of `repairsItself()`. It has no check
+    for a song with no line. Outside an edit, the caller of `Song.removeLine` must not remove the
+    sole line, and `takeOutLine` of item 4 takes that precondition.
+- **→ Pass 12e.** Items 10, 13, 14, 15, 16 and 18 of step 3, which the `findings-3.md` of row
+  12e names, are built. One open item builds on them: `SongLoad.SongBuild.build`
   (`dom/SongLoad.java`) answers the `PendingMarks` alone, so `SongBuild.Result` of item 17
   replaces that return type, and no type that a reader extends. `SongMetadata` has four
   components: the number, the title, the subtitle and the attribution. `unofficialTranslation` is
@@ -223,7 +239,7 @@ the reason for it is still in hand.
   `SongMetadata.creditsTranslation`, which `plans/design-pass-12/findings-1-2.md` still names.
 - **→ Pass 33.** `AttachmentLoadPassTest`, `LeadingBarLoadPassTest`, `SongLoadTest` and
   `TerminalLoadPassTest` were added or changed by pass 12b and are untriaged: their subject is the
-  load.
+  load. Pass 12d also changed the last one, for a song that a file ends in `:|:`.
 - **→ Pass 33.** The Javadoc of `PlacedLoad.repair` gives nine reasons for the order of its stages.
   One has no test: the gaps in words are filled before the lyric repairs. Pass 12b read the code
   and found no valid file that loads differently in the other order, so a test could not fail. Row
@@ -393,9 +409,13 @@ the reason for it is still in hand.
   (an annotation on a bar), `InsertionSpacingCalculatorTest` (a rest in the place of the second
   note of a glissando) and `VoltaAlignmentFixtureTest` (it compares only the `<part>` element of
   the document with the fixture).
+- **→ Pass 18.** `layout/AccidentalFitGateTest` and `layout/KeyEditFitCalculatorTest` were changed by
+  pass 12d and are untriaged: their subject is whether an edit fits on a line.
 - **→ Pass 21.** `ui/clipboard/FragmentTest` (the glissando of a copied note, and the bar in front of
   a key change that restates the key) and `ui/clipboard/PasteSpanReconciliationTest` (one test of
-  an accepted span in place of two) were changed by pass 12c and are untriaged.
+  an accepted span in place of two) were changed by pass 12c and are untriaged. Pass 12d also
+  changed `FragmentTest`, for the leading barline that a reduced fragment drops.
+- **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d and is untriaged.
 - **→ Pass 25.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
   click of `PreviewElementInserter`.
 - **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
