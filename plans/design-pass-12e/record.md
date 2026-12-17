@@ -35,7 +35,7 @@ Tests of other rows that also test members of the target:
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -98,9 +98,23 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 7.** The Song Settings dialog gathers its fonts in a new way: each tab writes its
-  chosen fonts into the fonts that the dialog was given. The line insertions and deletions at both
-  ends of a song also changed.
+- **→ Step 7.** What the pass changed that a user can see, for the choice of e2e targets and visual
+  checks:
+  - The Song Settings dialog gathers its fonts in a new way: each tab writes its chosen fonts into
+    the fonts that the dialog was given, and the attribution preview takes one set of fonts.
+  - A line inserted before the first line or after the last one, and the deletion of the first, the
+    last and the sole line, with undo and redo: the key of the first line and the bar that ends the
+    song.
+  - A MusicXML file with a damaged number does not open. It gets the alert of a damaged file.
+  - The preview over the bar that ends the song, and the gap after the last element of a line, ask
+    `Line.isTerminalAt` and `StaffElement.isSongTerminal`.
+- **→ Step 8.** The pass starts after commit `48d481dc`, so `git diff 48d481dc HEAD` is all that it
+  made. `SongFactory.atLayout` and `atLineWidth` are a scope in test code, and stay: no production
+  code reads the scope, and the sweeps build their songs through suppliers that take no parameter.
+- **→ Step 9.** Two defects are corrected, for the report. A number that is not finite passed the
+  MusicXML reader, in the header and in the position of a mark (`io/DocumentValidation.java`,
+  `io/musicxml/MusicXmlUnits.java`). A line width that is not positive, and a line rest below the
+  minimum, were replaced and nobody was told; the file is now refused.
 
 ## Domain promises decided
 

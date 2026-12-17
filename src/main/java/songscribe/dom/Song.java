@@ -467,8 +467,8 @@ public final class Song {
         if (lineIndex > 0) {
             var lineBefore = lines.get(lineIndex - 1);
             lineBefore.repairChainsAfterDeletion(lineBefore.elementCount(), scriptsWithWordEnd);
-        } else if (lineIndex < lines.size()) {
-            lines.get(lineIndex).repairChainsAfterDeletion(0, scriptsWithWordEnd);
+        } else {
+            lines.getFirst().repairChainsAfterDeletion(0, scriptsWithWordEnd);
         }
     }
 

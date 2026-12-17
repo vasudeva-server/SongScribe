@@ -26,15 +26,20 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.SongSubtitle;
+import songscribe.dom.Ss;
+import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.InstalledFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.TEST_LINE_WIDTH;
+import static songscribe.dom.SongFactory.atLayout;
 import static songscribe.dom.SongMetadataFactory.fullMetadata;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
@@ -43,11 +48,14 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * What the head of a song keeps through a write and a read: the number, the title, the subtitle,
- * the credits, the place, the dates, and the fonts of the eight roles.
+ * the credits, the place, the dates, the fonts of the eight roles, and the layout values: the line
+ * width, the line rest, the offset of the attribution and the row height adjustment.
  */
 class HeaderRoundTripTest extends UnitTest {
 
     private static final int FIRST_NON_DEFAULT_SIZE = 31;
+
+    private static final double EXTRA_SS = 2.5;
 
     private static final Set<FontKey> ALL_ROLES = EnumSet.allOf(FontKey.class);
 
@@ -59,6 +67,34 @@ class HeaderRoundTripTest extends UnitTest {
 
         assertThat(reopened.getMetadata()).isEqualTo(song.getMetadata());
         assertThat(reopened.getFonts()).isEqualTo(song.getFonts());
+    }
+
+    @Test
+    void testTheTextBlocksBelowTheScoreSurviveASaveAndAReopen() throws Exception {
+        var song = fullSong(EnumSet.noneOf(FontKey.class));
+        song.setTranslatedLyrics("translation");
+
+        var reopened = roundTrip(song);
+
+        assertThat(reopened.getUnderLyrics()).isEqualTo(song.getUnderLyrics());
+        assertThat(reopened.getBanglaLyrics()).isEqualTo(song.getBanglaLyrics());
+        assertThat(reopened.getTranslatedLyrics()).isEqualTo("translation");
+        assertThat(reopened.getFootnotes()).isEqualTo(song.getFootnotes());
+    }
+
+    @Test
+    void testTheLayoutValuesOfAFileSurviveASaveAndAReopen() throws Exception {
+        var layout = new StoredLayout(
+            new Ss(TEST_LINE_WIDTH.value() + EXTRA_SS), new LineRest(LineRest.DEFAULT.valueSs() + EXTRA_SS), EXTRA_SS);
+        var song = atLayout(layout, () -> fullSong(EnumSet.noneOf(FontKey.class)));
+        song.setRowHeightAdjustmentSs(EXTRA_SS);
+
+        var reopened = roundTrip(song);
+
+        assertThat(reopened.getLineWidthSs()).isEqualTo(layout.lineWidth());
+        assertThat(reopened.getLineRest()).isEqualTo(layout.lineRest());
+        assertThat(reopened.getAttributionUserYOffsetSs()).isEqualTo(layout.attributionUserYOffsetSs());
+        assertThat(reopened.getRowHeightAdjustmentSs()).isEqualTo(EXTRA_SS);
     }
 
     @Test

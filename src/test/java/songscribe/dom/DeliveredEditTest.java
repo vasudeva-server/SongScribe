@@ -313,6 +313,33 @@ class DeliveredEditTest extends UnitTest {
         }
     }
 
+    @Test
+    void testTheRevisionChangesWithEachDeliveredEditUndoAndRedoButNotWithAnUntrackedChange() {
+        var song = compactSong(Key.NO_ACCIDENTALS, TIED + " " + OTHER);
+        var line = song.getLine(FIRST_LINE);
+        var recorder = new BatchRecorder();
+
+        try {
+            var initial = song.getRevision();
+
+            song.withoutMutationTracking(() -> move(line, FIRST_ELEMENT, OTHER));
+            assertThat(song.getRevision()).as("after an untracked change").isEqualTo(initial);
+
+            song.withModification(() -> move(line, FIRST_ELEMENT, TIED));
+            var afterEdit = song.getRevision();
+            assertThat(afterEdit).as("after an edit").isNotEqualTo(initial);
+
+            recorder.edits().getFirst().undo();
+            var afterUndo = song.getRevision();
+            assertThat(afterUndo).as("after the undo").isNotEqualTo(afterEdit);
+
+            recorder.edits().getFirst().redo();
+            assertThat(song.getRevision()).as("after the redo").isNotIn(initial, afterEdit, afterUndo);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
     private static int staffPositionOf(StaffElement note) {
         return ((NoteElement) note).getStaffPosition().value();
     }

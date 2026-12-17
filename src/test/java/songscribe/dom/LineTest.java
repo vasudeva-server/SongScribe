@@ -298,6 +298,25 @@ class LineTest extends UnitTest {
     }
 
     @Test
+    void testOnlyTheBarThatEndsTheSongIsItsTerminal() {
+        var song = new Song(SongFactory.TEST_LINE_WIDTH);
+        var terminal = lastLine(song).getElement(terminalIndex(song));
+
+        assertThat(terminal.isSongTerminal()).as("the bar that ends the song").isTrue();
+        assertThat(terminal.clone().isSongTerminal()).as("a copy of it").isFalse();
+        assertThat(crotchet().isSongTerminal()).as("an element in no line").isFalse();
+    }
+
+    @Test
+    void testAnElementAnswersTheLineAndTheIndexItStandsAt() {
+        var song = new Song(SongFactory.TEST_LINE_WIDTH);
+        var line = lastLine(song);
+        var terminal = line.getElement(terminalIndex(song));
+
+        assertThat(terminal.location()).isEqualTo(new ElementLocation(line.index(), terminalIndex(song)));
+    }
+
+    @Test
     void testTheSpansOfAReplacedElementFollowTheReplacement() {
         var line = detachedLine();
         var before = crotchet();

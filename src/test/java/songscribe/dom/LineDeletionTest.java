@@ -240,6 +240,12 @@ class LineDeletionTest extends UnitTest {
                     List.of(syllable("b", SyllableEnd.CONTINUES)),
                     List.of(syllable("c", SyllableEnd.WORD_END))),
                 List.of(List.of("a-"), List.of("c"))),
+            new LineDeletionCase("a word that crosses an empty line stays one word across the gap",
+                List.of(
+                    List.of(syllable("a", SyllableEnd.CONTINUES)),
+                    List.of(),
+                    List.of(syllable("c", SyllableEnd.WORD_END))),
+                List.of(List.of("a-"), List.of("c"))),
             new LineDeletionCase("a word whose carrier filled the line stays one word across the gap",
                 List.of(
                     List.of(syllable("a", SyllableEnd.CONTINUES)),

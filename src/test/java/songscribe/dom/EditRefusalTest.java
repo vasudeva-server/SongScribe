@@ -190,6 +190,7 @@ class EditRefusalTest extends UnitTest {
         assertThat(TempoMap.of(song).firstOutOfRange()).as("the fixture starts in range").isNull();
 
         var before = SongReading.of(song);
+        var revisionBefore = song.getRevision();
 
         try (var undo = new SongUndo()) {
             EventRecorder.whileRecording(events -> {
@@ -203,6 +204,7 @@ class EditRefusalTest extends UnitTest {
             });
 
             assertThat(SongReading.of(song)).isEqualTo(before);
+            assertThat(song.getRevision()).as("the revision").isEqualTo(revisionBefore);
             assertThat(undo.history().isModified()).as("the song is modified").isFalse();
         }
     }
