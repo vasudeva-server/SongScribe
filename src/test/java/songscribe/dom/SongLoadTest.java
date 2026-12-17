@@ -50,6 +50,7 @@ import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
+import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 import static songscribe.dom.TempoSongs.beatChange;
 import static songscribe.dom.TempoSongs.marked;
@@ -116,6 +117,8 @@ class SongLoadTest extends UnitTest {
 
     private static final String TIED_QUAVERS = "Q Q";
 
+    private static final ElementRange TIED_PAIR = new ElementRange(0, 1);
+
     private static final List<ElementType> TWO_NOTES_AND_TERMINAL =
         List.of(ElementType.CROTCHET, ElementType.CROTCHET, ElementType.FINAL_DOUBLE_BARLINE);
 
@@ -175,8 +178,8 @@ class SongLoadTest extends UnitTest {
     }
 
     /**
-     * A song that two load stages settle as asserted only in the order that
-     * {@link StampedLoad#place} or {@link PlacedLoad#repair} gives them.
+     * A song that two load stages settle as asserted only in the order that the phases of
+     * {@link SongLoad} give them.
      *
      * @param description  the case, as the test's display name
      * @param verification asserts the settled song and its report
@@ -220,6 +223,15 @@ class SongLoadTest extends UnitTest {
                 loaded -> assertThat(notation(loaded.song().getLine(FIRST_LINE)))
                     .containsExactly("a", "b_", "|", "", "")),
 
+            new OrderCase("a grace note inside a word holds its carrier when the glissando in front of it is removed",
+                () -> loadSongOfLines(List.of(List.of(
+                    syllable("a", SyllableEnd.CONTINUES),
+                    pairedGrace(null),
+                    graceQuaver(),
+                    syllable("b", SyllableEnd.WORD_END)))),
+                loaded -> assertThat(notation(loaded.song().getLine(FIRST_LINE)))
+                    .containsExactly("a-", "-", "-", "b", "")),
+
             new OrderCase("a tempo change that a removed leading barline leaves on the first element is removed",
                 () -> loadSongOfLines(List.of(List.of(
                     singleBarline(), marked(crotchet(), tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)), crotchet()))),
@@ -243,8 +255,8 @@ class SongLoadTest extends UnitTest {
                         var line = song.getLine(FIRST_LINE);
 
                         return marksOf(
-                            List.of(new PendingBeam(line.getElement(0), line.getElement(1))),
-                            List.of(new PendingTie(line.getElement(0))));
+                            List.of(new PendingBeam(MarkEnds.in(line, TIED_PAIR))),
+                            List.of(new PendingTie(ElementInLine.at(line, TIED_PAIR.begin()))));
                     },
                     DOCUMENT_KEY, TIED_QUAVERS),
                 loaded -> {
@@ -463,24 +475,20 @@ class SongLoadTest extends UnitTest {
                 });
             song.report(RecordedChange.accidentalsConverted());
 
-            var elements = song.getLine(REPORTED_LINE_INDEX).getElements();
+            var line = song.getLine(REPORTED_LINE_INDEX);
 
             return new PendingMarks(
-                List.of(pendingTuplet(elements, DERIVED_TUPLET, REPAIRED_TUPLET_GRADE, null),
-                    pendingTuplet(elements, DROPPED_TUPLET, REPAIRED_TUPLET_GRADE, sameCount)),
-                List.of(new PendingEnding(
-                    elements.get(DROPPED_ENDING.begin()), elements.get(DROPPED_ENDING.end()), NO_OFFSET_SS)),
+                List.of(pendingTuplet(line, DERIVED_TUPLET, null), pendingTuplet(line, DROPPED_TUPLET, sameCount)),
+                List.of(new PendingEnding(MarkEnds.in(line, DROPPED_ENDING), NO_OFFSET_SS)),
                 List.of(new PendingHairpin(
-                    Hairpin.Kind.CRESCENDO, elements.get(DROPPED_HAIRPIN.begin()),
-                    elements.get(DROPPED_HAIRPIN.end()), UserOffset.NONE)),
+                    Hairpin.Kind.CRESCENDO, MarkEnds.in(line, DROPPED_HAIRPIN), UserOffset.NONE)),
                 List.of(), List.of(), List.of());
         });
     }
 
     private static PendingTuplet pendingTuplet(
-        List<StaffElement> elements, ElementRange span, TupletGrade grade, @Nullable TupletNormalTime statedRatio
+        Line line, ElementRange span, @Nullable TupletNormalTime statedRatio
     ) {
-        return new PendingTuplet(
-            elements.get(span.begin()), elements.get(span.end()), grade, statedRatio, NO_OFFSET_SS);
+        return new PendingTuplet(MarkEnds.in(line, span), REPAIRED_TUPLET_GRADE, statedRatio, NO_OFFSET_SS);
     }
 }

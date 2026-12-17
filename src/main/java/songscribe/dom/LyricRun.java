@@ -140,63 +140,18 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      */
     default void repairChainsAfterReplacement(int index, Set<Script> scriptsWithWordEnd) {
         if (getElement(index).getType().interruptsLyricChain()) {
-            settleChainsAcross(index, script -> LyricChain.GapCrossing.BREAKS);
-            settleChainsAcross(index + 1, script -> LyricChain.GapCrossing.BREAKS);
+            endChainsAround(index);
         } else {
             repairChainsAfterDeletion(index, scriptsWithWordEnd);
         }
     }
 
     /**
-     * Ends every word and every melisma that runs across a repeat, which a chain walk does not
-     * cross. A file can hold one that does.
-     *
-     * <p>Must be called during a load. Idempotent.
+     * Ends every word and every melisma that crosses into the element at {@code index} or out of it.
      */
-    default void endChainsAtRepeats() {
-        for (var index = 0; index < elementCount(); index++) {
-            if (!getElement(index).getType().bearsLyricChain()) {
-                settleChainsAcross(index, script -> LyricChain.GapCrossing.BREAKS);
-                settleChainsAcross(index + 1, script -> LyricChain.GapCrossing.BREAKS);
-            }
-        }
-    }
-
-    /**
-     * Gives, in each script, every note between a syllable on this run and its word's next
-     * syllable the word's carrier, because a file stores no lyric on those notes. A word that
-     * reaches no next syllable gets none.
-     *
-     * <p>Must be called during a load. Idempotent.
-     */
-    default void fillWordGaps() {
-        for (var script : Script.values()) {
-            var chain = lyricChain(script);
-
-            for (var index = 0; index < elementCount(); index++) {
-                chain.fillWordGapAfter(index);
-            }
-        }
-    }
-
-    /**
-     * Ends, in each script, the word that the song's last syllable continues, because no syllable
-     * follows it. A file can hold one.
-     *
-     * <p>Must be called during a load, on the song's last line. Idempotent.
-     */
-    default void endWordsAtSongEnd() {
-        for (var script : Script.values()) {
-            lyricChain(script).settleWordAcross(elementCount(), LyricChain.GapCrossing.BREAKS);
-        }
-    }
-
-    /**
-     * A file can hold a melisma that no note follows. Must be called during a load, on the song's
-     * last line. Idempotent.
-     */
-    default void stopMelismasAtSongEnd() {
-        stopMelismasAt(elementCount());
+    default void endChainsAround(int index) {
+        settleChainsAcross(index, script -> LyricChain.GapCrossing.BREAKS);
+        settleChainsAcross(index + 1, script -> LyricChain.GapCrossing.BREAKS);
     }
 
     /**
@@ -240,46 +195,15 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Afterwards, in each script, a host's syllable stands on its paired grace note when the grace
-     * note held no lyric or only a word carrier, and every word-final syllable on a paired grace
-     * note sustains a melisma over its host.
+     * Afterwards, in each script, the host's syllable stands on the grace note when the grace note
+     * held no lyric or only a word carrier, and a word-final syllable on the grace note sustains a
+     * melisma over the host.
      *
-     * <p>Must be called during a load.
-     */
-    default void repairGraceHostMelismas() {
-        for (var index = 0; index < elementCount(); index++) {
-            if (!isPairedGraceNote(index)) {
-                continue;
-            }
-
-            normalizeGracePair(index);
-        }
-    }
-
-    /**
-     * The element at {@code graceIndex} is a paired grace note.
+     * @param graceIndex the index of a paired grace note
      */
     default void normalizeGracePair(int graceIndex) {
         moveHostSyllablesToGrace(graceIndex);
         syncGraceHostMelisma(graceIndex);
-    }
-
-    /**
-     * Afterwards, in each script, every melisma that stopped on a paired grace note stops on the
-     * lyric before the grace note, and the grace note holds no lyric.
-     *
-     * <p>Must be called during a load. Idempotent.
-     */
-    default void endMelismasBeforePairedGraceNotes() {
-        for (var index = 0; index < elementCount(); index++) {
-            if (!isPairedGraceNote(index)) {
-                continue;
-            }
-
-            for (var script : Script.values()) {
-                lyricChain(script).endMelismaBeforeGrace(index);
-            }
-        }
     }
 
     private void moveHostSyllablesToGrace(int graceIndex) {

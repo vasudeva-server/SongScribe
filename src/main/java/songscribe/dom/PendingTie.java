@@ -23,8 +23,6 @@ package songscribe.dom;
 /**
  * A tie as a reader found it in a file, before the load has judged it. A tie's end is derived
  * from its anchor, so the anchor is all a pending tie holds.
- *
- * @param anchor in a line of the song being read
  */
-public record PendingTie(StaffElement anchor) {
+public record PendingTie(ElementInLine anchor) {
 }

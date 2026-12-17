@@ -24,8 +24,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Turns the tuplets a reader found into the song's tuplets, or drops them.
@@ -41,16 +39,7 @@ import org.slf4j.LoggerFactory;
  */
 final class TupletLoadPass {
 
-    private static final Logger LOG = LoggerFactory.getLogger(TupletLoadPass.class);
-
     private TupletLoadPass() {
-    }
-
-    private record Counts(int dropped, int updated) {
-
-        boolean isEmpty() {
-            return dropped == 0 && updated == 0;
-        }
     }
 
     /**
@@ -66,59 +55,33 @@ final class TupletLoadPass {
      *
      * @param song           the song to add the tuplets to, immediately after parsing and before
      *                       it is installed
-     * @param pendingTuplets the tuplets the reader found in {@code song}. Each one's anchor and
-     *                       end sit in the same line of {@code song}, the end at or after the
-     *                       anchor, and no two overlap
+     * @param pendingTuplets the tuplets the reader found in {@code song}, of which no two overlap
      * @effects adds a {@link Tuplet} to its anchor's line for every pending tuplet not dropped;
      *     records to the load's report, in document order, every pending tuplet the pass dropped
      *     and every one it updated, that is, added with a derived ratio; a pending tuplet added
      *     with its stated ratio is not recorded
      */
     static void run(Song song, List<PendingTuplet> pendingTuplets) {
-        var counts = placeTuplets(song, pendingTuplets);
-
-        if (!counts.isEmpty()) {
-            LOG.info("Tuplet load pass: {} dropped, {} updated", counts.dropped(), counts.updated());
-        }
-    }
-
-    private static Counts placeTuplets(Song song, List<PendingTuplet> pendingTuplets) {
         var startLineIndex = song.firstNonEmptyLineIndex();
 
         if (startLineIndex == null) {
-            return new Counts(0, 0);
+            return;
         }
 
         var byAnchor = new IdentityHashMap<StaffElement, PendingTuplet>();
 
         for (var pending : pendingTuplets) {
-            byAnchor.put(pending.anchor(), pending);
+            byAnchor.put(pending.ends().anchor(), pending);
         }
-
-        var dropped = 0;
-        var updated = 0;
 
         for (var sited : TupletValidator.sitesFrom(
             song, new ElementLocation(startLineIndex, 0), (line, index) -> pendingAnchoredAt(byAnchor, line, index))
         ) {
-            switch (place(song, sited)) {
-                case DROPPED -> dropped++;
-                case UPDATED -> updated++;
-                case STATED -> {
-                }
-            }
+            place(song, sited);
         }
-
-        return new Counts(dropped, updated);
     }
 
-    private enum Placement {
-        DROPPED,
-        UPDATED,
-        STATED
-    }
-
-    private static Placement place(Song song, TupletValidator.Sited<PendingTuplet> sited) {
+    private static void place(Song song, TupletValidator.Sited<PendingTuplet> sited) {
         var pending = sited.tuplet();
         var site = sited.site();
         var grade = pending.grade();
@@ -127,24 +90,18 @@ final class TupletLoadPass {
             ? Tuplet.spanning(site, grade, TupletValidator.Strictness.LENIENT)
             : Tuplet.spanningStated(site, grade, statedRatio, TupletValidator.Strictness.LENIENT);
 
-        return switch (spanning) {
-            case Spanning.Refused<Tuplet> refused -> {
-                song.report(refused.entryAt(ChangeLines.on(site.line())));
-                yield Placement.DROPPED;
-            }
+        switch (spanning) {
+            case Spanning.Refused<Tuplet> refused -> song.report(refused.entryAt(ChangeLines.on(site.line())));
 
             case Spanning.Spanned(var tuplet, _) -> {
                 tuplet.setUserOffset(UserOffset.vertical(pending.yOffsetSs()));
                 tuplet.addTo();
 
-                if (statedRatio != null) {
-                    yield Placement.STATED;
+                if (statedRatio == null) {
+                    song.report(RecordedChange.tupletUpdated(site.line(), tuplet));
                 }
-
-                song.report(RecordedChange.tupletUpdated(site.line(), tuplet));
-                yield Placement.UPDATED;
             }
-        };
+        }
     }
 
     private static TupletValidator.@Nullable Anchored<PendingTuplet> pendingAnchoredAt(
@@ -152,8 +109,6 @@ final class TupletLoadPass {
     ) {
         var pending = byAnchor.get(line.getElement(index));
 
-        return pending == null
-            ? null
-            : new TupletValidator.Anchored<>(pending, line.getElementIndex(pending.end()));
+        return pending == null ? null : new TupletValidator.Anchored<>(pending, pending.ends().range().end());
     }
 }

@@ -51,6 +51,7 @@ import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
+import songscribe.dom.ElementInLine;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.LineDraft;
 import songscribe.dom.Lyric;
@@ -88,7 +89,7 @@ final class NoteMapper {
      * that its own element cannot carry.
      */
     record MappedNote(
-        StaffElement element,
+        ElementInLine placed,
         boolean usedLegacyAccidental,
         boolean droppedLyric,
         boolean hasBreathMark
@@ -178,13 +179,13 @@ final class NoteMapper {
         }
 
         // Append before adding attachments so each attachment's parent line is wired.
-        line.append(element);
+        var placed = line.append(element);
 
         var notations = readNotations(pmNote);
         applyNotationAttachments(notations, element);
         var droppedLyric = putLyrics(pmNote, element);
 
-        return new MappedNote(element, usedLegacyAccidental, droppedLyric, notations.hasBreathMark());
+        return new MappedNote(placed,usedLegacyAccidental, droppedLyric, notations.hasBreathMark());
     }
 
     /**

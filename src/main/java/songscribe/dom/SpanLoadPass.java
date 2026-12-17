@@ -21,12 +21,9 @@
 package songscribe.dom;
 
 import java.util.List;
-import java.util.function.BiFunction;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import songscribe.dom.StaffElementRun.ElementRange;
 
 /**
  * Turns the endings, hairpins, beams and trills a reader found into the song's spans, or drops
@@ -51,28 +48,17 @@ final class SpanLoadPass {
      * {@link PendingEnding#spanning}) accepts its range, judged against the spans already added. A hairpin merges with each
      * hairpin of its kind already there that it overlaps or touches. Of two pending endings that
      * overlap or sit back to back, and of two pending hairpins of opposite kinds that share more
-     * than one element, the pass drops the later. Every pending span's indices are the ones the
-     * reader built.
+     * than one element, the pass drops the later.
      *
-     * <p>No reader records a span whose anchor and end are on different lines: the MusicXML reader
-     * drops a span still open when its line ends, and the legacy format stores each span as a pair
-     * of indices into one line, which the legacy reader rejects unless the first is at or before
-     * the second. So an anchor and an end on different lines is a reader's bug, not file input, and
-     * the pass rejects it rather than reporting it.
-     *
-     * @param song         the song being loaded, whose lines hold every anchor and end
-     * @param pendingSpans the hairpins, beams or trills the reader found in {@code song}.
-     *                     Each one's anchor sits in a line of {@code song}, and its end sits in the
-     *                     same line at or after the anchor
-     * @throws IllegalArgumentException if a pending span's anchor sits in no line of
-     *     {@code song}, or its end does not sit in the anchor's line at or after the anchor
+     * @param song         the song being loaded, whose lines hold every pending span
+     * @param pendingSpans the hairpins, beams or trills the reader found in {@code song}
      * @effects adds a span to its anchor's line for every pending span not dropped; records to
      *     the load's report, in the order of {@code pendingSpans}, every pending span the pass
      *     dropped, as {@link Spanning.Refused#entryAt} states it on the span's line
      */
     static <S extends Span<?>> void run(Song song, List<? extends LineJudgedSpan<S>> pendingSpans) {
         for (var pending : pendingSpans) {
-            place(song, pending, pending::spanning);
+            place(song, pending, pending.spanning());
         }
     }
 
@@ -84,29 +70,20 @@ final class SpanLoadPass {
         var sections = RepeatSections.of(song);
 
         for (var pending : pendingEndings) {
-            place(song, pending, (line, range) -> pending.spanning(line, range, sections));
+            place(song, pending, pending.spanning(sections));
         }
     }
 
-    private static <S extends Span<?>> void place(
-        Song song, PendingSpan<S> pending, BiFunction<Line, ElementRange, Spanning<S>> judge
-    ) {
-        var anchor = pending.anchor();
-        var line = anchor.getParentLine();
-        var lineIndex = line == null ? null : song.indexOfLine(line);
-
-        if (line == null || lineIndex == null) {
-            throw new IllegalArgumentException("pending span's anchor is in no line of the song");
-        }
-
-        var range = new ElementRange(line.getElementIndex(anchor), line.getElementIndex(pending.end()));
-
-        switch (judge.apply(line, range)) {
+    private static <S extends Span<?>> void place(Song song, PendingSpan<S> pending, Spanning<S> spanning) {
+        switch (spanning) {
             case Spanning.Spanned(var span, _) -> span.addTo();
 
             case Spanning.Refused<S> refused -> {
+                var line = pending.ends().line();
+                var range = pending.ends().range();
+
                 LOG.warn("Load pass: dropped an ill-formed span ({}) over elements {}-{} of line {} ({})",
-                    refused.heading(), range.begin(), range.end(), lineIndex, refused.reason());
+                    refused.heading(), range.begin(), range.end(), line.index(), refused.reason());
 
                 song.report(refused.entryAt(ChangeLines.on(line)));
             }

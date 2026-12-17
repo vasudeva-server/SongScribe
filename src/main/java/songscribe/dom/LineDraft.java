@@ -47,8 +47,11 @@ public final class LineDraft {
     /**
      * Must be called before {@link #place}.
      */
-    public void append(StaffElement element) {
-        line.addElement(element);
+    public ElementInLine append(StaffElement element) {
+        var index = line.elementCount();
+        line.addElement(index, element);
+
+        return ElementInLine.at(line, index);
     }
 
     /**

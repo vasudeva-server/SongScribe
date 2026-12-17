@@ -131,15 +131,11 @@ class BreathMarkLoadPassTest extends UnitTest {
     void testTheEntryForARemovedBreathMarkPrecedesTheEntryForTheTupletItsRemovalTakes()
         throws RefusedSongException {
         var loaded = loadCompactSong(
-            song -> {
-                var line = song.getLine(FIRST_LOSING_LINE_INDEX);
-
-                return new PendingMarks(
-                    List.of(new PendingTuplet(
-                        line.getElement(TUPLET.begin()), line.getElement(TUPLET.end()), TupletGrade.TRIPLET,
-                        ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER), NO_OFFSET_SS)),
-                    List.of(), List.of(), List.of(), List.of(), List.of());
-            },
+            song -> new PendingMarks(
+                List.of(new PendingTuplet(
+                    MarkEnds.in(song.getLine(FIRST_LOSING_LINE_INDEX), TUPLET), TupletGrade.TRIPLET,
+                    ratioOf(TRIPLET_NORMAL_NOTES, NoteValue.QUARTER), NO_OFFSET_SS)),
+                List.of(), List.of(), List.of(), List.of(), List.of()),
             Key.NO_ACCIDENTALS, TUPLET_AROUND_BREATH_MARKS);
 
         assertThat(loaded.report().changes()).extracting(ReportedChange::heading)

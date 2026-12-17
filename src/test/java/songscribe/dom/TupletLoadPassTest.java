@@ -153,7 +153,6 @@ class TupletLoadPassTest extends UnitTest {
     }
 
     private static PendingTuplet pendingOver(Line line, @Nullable TupletNormalTime statedRatio, double yOffsetSs) {
-        return new PendingTuplet(
-            line.getElement(SPAN.begin()), line.getElement(SPAN.end()), TupletGrade.TRIPLET, statedRatio, yOffsetSs);
+        return new PendingTuplet(MarkEnds.in(line, SPAN), TupletGrade.TRIPLET, statedRatio, yOffsetSs);
     }
 }

@@ -50,6 +50,7 @@ import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
+import songscribe.dom.ElementInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
@@ -57,6 +58,7 @@ import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.MarkDamage;
+import songscribe.dom.MarkEnds;
 import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
@@ -118,7 +120,16 @@ final class MeasureMapper {
     // (duration equals beat), so the writer emits exactly two <metronome-note>s.
     private static final int METRIC_MODULATION_NOTE_COUNT = 2;
 
-    private record NoteSite(Note pmNote, StaffElement element, Line line) {}
+    private record NoteSite(Note pmNote, ElementInLine placed) {
+
+        StaffElement element() {
+            return placed.element();
+        }
+
+        Line line() {
+            return placed.line();
+        }
+    }
 
     /**
      * One child of one measure, together with what the structural walk built from it.
@@ -134,10 +145,10 @@ final class MeasureMapper {
 
         /** The last element this child appended, or null when it appended none. */
         @Nullable
-        private StaffElement lastElement = null;
+        private ElementInLine lastElement = null;
 
         @Nullable
-        private StaffElement endingHost = null;
+        private ElementInLine endingHost = null;
 
         @Nullable
         private StaffElement annotationHost = null;
@@ -190,7 +201,7 @@ final class MeasureMapper {
      * @param line the anchor's line, or the line the start was met on while it awaits its note;
      *     {@code null} when that was before the first line
      */
-    private record OpenEnding(@Nullable StaffElement anchor, double yOffsetSs, @Nullable Line line) {}
+    private record OpenEnding(@Nullable ElementInLine anchor, double yOffsetSs, @Nullable Line line) {}
 
     /**
      * A mark that awaits the element it binds to.
@@ -489,19 +500,19 @@ final class MeasureMapper {
         }
 
         var backwardHalf = site.mergedBackwardHalf;
-        var element = appendToCurrentLine(backwardHalf == null ? elementType : ElementType.REPEAT_LEFT_RIGHT);
-        site.lastElement = element;
-        site.endingHost = element;
+        var placed = appendToCurrentLine(backwardHalf == null ? elementType : ElementType.REPEAT_LEFT_RIGHT);
+        site.lastElement = placed;
+        site.endingHost = placed;
 
         if (backwardHalf == null) {
-            site.annotationHost = element;
+            site.annotationHost = placed.element();
         } else {
             // Both halves' <ending> markers attach to the merged element, and the
             // ending pass reads them in document order — the backward half's first.
             // The annotation slot belongs to the backward half alone, so a direction
             // sitting between the two halves binds past the merged element instead.
-            backwardHalf.endingHost = element;
-            backwardHalf.annotationHost = element;
+            backwardHalf.endingHost = placed;
+            backwardHalf.annotationHost = placed.element();
         }
     }
 
@@ -521,11 +532,8 @@ final class MeasureMapper {
         return BarlineStyleMapping.forBarStyle(barStyle, ProxyMusicAccess.repeatDirectionToken(barline));
     }
 
-    private StaffElement appendToCurrentLine(ElementType elementType) throws SAXException {
-        var draft = requireCurrentDraft("barline element");
-        var element = elementType.newInstance();
-        draft.append(element);
-        return element;
+    private ElementInLine appendToCurrentLine(ElementType elementType) throws SAXException {
+        return requireCurrentDraft("barline element").append(elementType.newInstance());
     }
 
     private LineDraft requireCurrentDraft(String construct) throws SAXException {
@@ -541,21 +549,20 @@ final class MeasureMapper {
 
     private void walkNote(ChildSite site, Note pmNote) throws SAXException {
         var draft = requireCurrentDraft("<note>");
-        var line = draft.line();
         var mapped = NoteMapper.map(pmNote, draft, features);
-        var element = mapped.element();
+        var placed = mapped.placed();
 
         if (mapped.usedLegacyAccidental()) {
             changes.accidentalConverted();
         }
 
         if (mapped.droppedLyric()) {
-            changes.lyricDropped(line);
+            changes.lyricDropped(placed.line());
         }
 
-        site.noteSite = new NoteSite(pmNote, element, line);
-        site.annotationHost = element;
-        site.lastElement = element;
+        site.noteSite = new NoteSite(pmNote, placed);
+        site.annotationHost = placed.element();
+        site.lastElement = placed;
 
         if (mapped.hasBreathMark()) {
             site.lastElement = appendToCurrentLine(ElementType.BREATH_MARK);
@@ -569,13 +576,13 @@ final class MeasureMapper {
      */
     private void resolveEndings(List<ChildSite> sites) throws SAXException {
         OpenEnding open = null;
-        StaffElement lastElement = null;
+        ElementInLine lastElement = null;
 
         for (var site : sites) {
             var noteSite = site.noteSite;
 
             if (noteSite != null && open != null && open.anchor() == null) {
-                open = new OpenEnding(noteSite.element(), open.yOffsetSs(), noteSite.line());
+                open = new OpenEnding(noteSite.placed(), open.yOffsetSs(), noteSite.line());
             }
 
             if (site.child instanceof Barline barline) {
@@ -622,13 +629,18 @@ final class MeasureMapper {
     /**
      * @param end {@code null} when no element precedes the stop
      */
-    private void closeEnding(OpenEnding open, @Nullable StaffElement end) {
+    private void closeEnding(OpenEnding open, @Nullable ElementInLine end) {
         var anchor = open.anchor();
 
         if (anchor == null || end == null) {
             dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, on(open.line()));
-        } else if (pairsOnOneLine(ChangeHeading.ENDINGS_REMOVED, anchor, end)) {
-            pendingEndings.add(new PendingEnding(anchor, end, open.yOffsetSs()));
+            return;
+        }
+
+        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, anchor, end);
+
+        if (ends != null) {
+            pendingEndings.add(new PendingEnding(ends, open.yOffsetSs()));
         }
     }
 
@@ -997,8 +1009,8 @@ final class MeasureMapper {
 
         if (open == null) {
             dropOrphanStop(ChangeHeading.HAIRPINS_REMOVED, noteSite);
-        } else if (pairsOnOneLine(ChangeHeading.HAIRPINS_REMOVED, open.opener().element(), noteSite.element())) {
-            buildHairpin(open, noteSite.element());
+        } else {
+            buildHairpin(open, noteSite);
         }
 
         return null;
@@ -1007,11 +1019,15 @@ final class MeasureMapper {
     /**
      * Builds no {@link Hairpin}: the span load pass judges each record once the song is complete.
      */
-    private void buildHairpin(OpenHairpin open, StaffElement end) {
-        var start = open.start();
+    private void buildHairpin(OpenHairpin open, NoteSite end) {
+        var ends = endsOnOneLine(ChangeHeading.HAIRPINS_REMOVED, open.opener().placed(), end.placed());
 
-        pendingHairpins.add(new PendingHairpin(
-            start.kind(), open.opener().element(), end, new UserOffset(start.xOffsetSs(), start.yOffsetSs())));
+        if (ends != null) {
+            var start = open.start();
+
+            pendingHairpins.add(new PendingHairpin(
+                start.kind(), ends, new UserOffset(start.xOffsetSs(), start.yOffsetSs())));
+        }
     }
 
     // The per-note range-span passes each run over the part's whole note list in document order
@@ -1033,7 +1049,9 @@ final class MeasureMapper {
                 var glissando = markedNote(open.opener());
 
                 if (glissando == null || markedNote(note) == null) {
-                    dropDamaged(ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT, through(open.opener().element(), note.element()));
+                    dropDamaged(
+                        ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT,
+                        through(open.opener().placed(), note.placed()));
                 } else {
                     glissando.setSlide(Slide.GLISSANDO);
                 }
@@ -1072,8 +1090,10 @@ final class MeasureMapper {
     }
 
     private void closeBeam(OpenBeam open, NoteSite end) {
-        if (pairsOnOneLine(ChangeHeading.BEAMS_REMOVED, open.opener().element(), end.element())) {
-            pendingBeams.add(new PendingBeam(open.opener().element(), end.element()));
+        var ends = endsOnOneLine(ChangeHeading.BEAMS_REMOVED, open.opener().placed(), end.placed());
+
+        if (ends != null) {
+            pendingBeams.add(new PendingBeam(ends));
         }
     }
 
@@ -1083,7 +1103,7 @@ final class MeasureMapper {
     private void resolveTies(List<NoteSite> notes) {
         for (var note : notes) {
             if (NoteMapper.startsTie(note.pmNote())) {
-                pendingTies.add(new PendingTie(note.element()));
+                pendingTies.add(new PendingTie(note.placed()));
             }
         }
     }
@@ -1128,10 +1148,11 @@ final class MeasureMapper {
     }
 
     private void buildTuplet(OpenTuplet open, NoteSite end) {
-        var first = open.opener().element();
-        var last = end.element();
+        var first = open.opener().placed();
+        var last = end.placed();
+        var ends = endsOnOneLine(ChangeHeading.TUPLETS_REMOVED, first, last);
 
-        if (!pairsOnOneLine(ChangeHeading.TUPLETS_REMOVED, first, last)) {
+        if (ends == null) {
             return;
         }
 
@@ -1159,8 +1180,7 @@ final class MeasureMapper {
             return;
         }
 
-        pendingTuplets.add(new PendingTuplet(
-            first, last, grade, statedRatio, marker.yOffsetSs()));
+        pendingTuplets.add(new PendingTuplet(ends, grade, statedRatio, marker.yOffsetSs()));
     }
 
     /**
@@ -1197,30 +1217,33 @@ final class MeasureMapper {
                 continue;
             }
 
-            if (pairsOnOneLine(ChangeHeading.TRILLS_REMOVED, open.opener().element(), note.element())) {
-                closeTrill(open, note);
-            }
-
+            closeTrill(open, note);
             open = null;
         }
 
         dropDangling(ChangeHeading.TRILLS_REMOVED, open);
     }
 
-    /**
-     * @param open a trill whose opener is on the line {@code end} is on
-     */
     private void closeTrill(OpenTrill open, NoteSite end) {
-        pendingTrills.add(new PendingTrill(open.opener().element(), end.element(), open.yOffsetSs()));
+        var ends = endsOnOneLine(ChangeHeading.TRILLS_REMOVED, open.opener().placed(), end.placed());
+
+        if (ends != null) {
+            pendingTrills.add(new PendingTrill(ends, open.yOffsetSs()));
+        }
     }
 
-    private boolean pairsOnOneLine(ChangeHeading heading, StaffElement opener, StaffElement end) {
-        if (end.requireParentLine() == opener.requireParentLine()) {
-            return true;
+    /**
+     * @return {@code null} when the two are in different lines, which it has then reported as damage
+     *     under {@code heading}
+     */
+    private @Nullable MarkEnds endsOnOneLine(ChangeHeading heading, ElementInLine opener, ElementInLine end) {
+        var ends = MarkEnds.of(opener, end);
+
+        if (ends == null) {
+            dropDamaged(heading, MarkDamage.LINE_BREAK, through(opener, end));
         }
 
-        dropDamaged(heading, MarkDamage.LINE_BREAK, through(opener, end));
-        return false;
+        return ends;
     }
 
     /**
@@ -1257,11 +1280,8 @@ final class MeasureMapper {
         song.report(entry);
     }
 
-    /**
-     * Every element this reads sits on a line of the song.
-     */
-    private static ChangeLines through(StaffElement opener, StaffElement end) {
-        return new ChangeLines(opener.requireParentLine(), end.requireParentLine());
+    private static ChangeLines through(ElementInLine opener, ElementInLine end) {
+        return new ChangeLines(opener.line(), end.line());
     }
 
     /**

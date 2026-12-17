@@ -60,7 +60,6 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
-import songscribe.dom.SongLoad;
 import songscribe.dom.SongNumber;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
@@ -314,7 +313,8 @@ public final class ScoreView
 
     public boolean openFile(File file) {
         return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidthSs())) {
-            case SongLoadResult.Success(SongLoad.LoadedSong(var song, var report)) -> {
+            case SongLoadResult.Success(var loaded) -> {
+                var song = loaded.song();
                 var lineWidthInches = DocumentScale.ssToInches(song.getLineWidthSs().value());
 
                 if (lineWidthInches > PageModel.MAX_LINE_WIDTH_INCHES) {
@@ -334,7 +334,7 @@ public final class ScoreView
 
                 // A save never writes the legacy format, so a legacy file is not the document's file.
                 var isLegacyFile = FileUtils.hasExtension(file, FileExtensions.SONGWRITER);
-                setDocument(new SongDocument(song, report, isLegacyFile ? null : file));
+                setDocument(new SongDocument(song, loaded.report(), isLegacyFile ? null : file));
 
                 LOG.info("Song loaded: {}", file.getName());
                 yield true;

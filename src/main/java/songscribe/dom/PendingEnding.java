@@ -20,28 +20,20 @@
 
 package songscribe.dom;
 
-import songscribe.dom.StaffElementRun.ElementRange;
-
 /**
  * An ending as a reader found it in a file, judged by {@link Ending#spanning}.
  *
- * @param anchor    in a line of the song being read
- * @param end       in the anchor's line at or after the anchor
  * @param yOffsetSs in staff spaces, positive downward
  */
-public record PendingEnding(
-    StaffElement anchor,
-    StaffElement end,
-    double yOffsetSs
-) implements PendingSpan<Ending> {
+public record PendingEnding(MarkEnds ends, double yOffsetSs) implements PendingSpan<Ending> {
 
     /**
-     * @param sections the repeat sections of {@code line}'s song, built after the last change to
-     *     the song's elements
+     * @param sections the repeat sections of the song this ending is in, built after the last
+     *     change to the song's elements
      * @return a spanned ending carries the user offset the file gave this ending
      */
-    Spanning<Ending> spanning(Line line, ElementRange range, RepeatSections sections) {
-        return Ending.spanning(line, range, sections)
+    Spanning<Ending> spanning(RepeatSections sections) {
+        return Ending.spanning(ends.line(), ends.range(), sections)
             .adjusting(ending -> ending.setUserOffset(UserOffset.vertical(yOffsetSs)));
     }
 }

@@ -19,9 +19,6 @@
  */
 package songscribe.dom;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 /**
  * Drops every breath mark in a freshly parsed song that does not follow a duration element.
  *
@@ -30,8 +27,6 @@ import org.slf4j.LoggerFactory;
  * complete, and moves or repairs nothing into a place the file did not say.
  */
 final class BreathMarkLoadPass {
-
-    private static final Logger LOG = LoggerFactory.getLogger(BreathMarkLoadPass.class);
 
     private BreathMarkLoadPass() {
     }
@@ -52,16 +47,6 @@ final class BreathMarkLoadPass {
      *     removals take
      */
     static void run(Song song) {
-        var removedCount = removeUnhostedBreathMarks(song);
-
-        if (removedCount > 0) {
-            LOG.info("Breath mark load pass: {} removed", removedCount);
-        }
-    }
-
-    private static int removeUnhostedBreathMarks(Song song) {
-        var removedCount = 0;
-
         for (var lineIndex = 0; lineIndex < song.lineCount(); lineIndex++) {
             var line = song.getLine(lineIndex);
             var lineReported = false;
@@ -75,13 +60,10 @@ final class BreathMarkLoadPass {
                     }
 
                     line.removeElement(i);
-                    removedCount++;
                 } else {
                     i++;
                 }
             }
         }
-
-        return removedCount;
     }
 }

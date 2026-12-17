@@ -31,13 +31,5 @@ package songscribe.dom;
  */
 public sealed interface PendingSpan<S extends Span<?>> permits LineJudgedSpan, PendingEnding {
 
-    /**
-     * @return in a line of the song being read
-     */
-    StaffElement anchor();
-
-    /**
-     * @return in the anchor's line at or after the anchor
-     */
-    StaffElement end();
+    MarkEnds ends();
 }

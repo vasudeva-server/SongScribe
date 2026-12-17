@@ -28,14 +28,11 @@ import org.jspecify.annotations.Nullable;
  * from the beat at the anchor, which a later tempo change may still redefine. A pending tuplet is
  * not a span: nothing outside the load path sees one.
  *
- * @param anchor      in a line of the song being read
- * @param end         in the anchor's line at or after the anchor
  * @param statedRatio {@code null} when the file states none and the load pass is to derive one
  * @param yOffsetSs   in staff spaces, positive downward
  */
 public record PendingTuplet(
-    StaffElement anchor,
-    StaffElement end,
+    MarkEnds ends,
     TupletGrade grade,
     @Nullable TupletNormalTime statedRatio,
     double yOffsetSs

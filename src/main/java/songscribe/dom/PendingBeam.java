@@ -20,18 +20,13 @@
 
 package songscribe.dom;
 
-import songscribe.dom.StaffElementRun.ElementRange;
-
 /**
  * A beam as a reader found it in a file, judged by {@link Beam#spanning}.
- *
- * @param anchor in a line of the song being read
- * @param end    in the anchor's line at or after the anchor
  */
-public record PendingBeam(StaffElement anchor, StaffElement end) implements LineJudgedSpan<Beam> {
+public record PendingBeam(MarkEnds ends) implements LineJudgedSpan<Beam> {
 
     @Override
-    public Spanning<Beam> spanning(Line line, ElementRange range) {
-        return Beam.spanning(line, range);
+    public Spanning<Beam> spanning() {
+        return Beam.spanning(ends.line(), ends.range());
     }
 }

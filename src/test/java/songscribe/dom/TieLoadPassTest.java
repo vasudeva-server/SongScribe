@@ -77,7 +77,8 @@ class TieLoadPassTest extends UnitTest {
             song -> new PendingMarks(
                 List.of(), List.of(), List.of(), List.of(), List.of(),
                 testCase.anchors().stream()
-                    .map(anchor -> new PendingTie(song.getLine(anchor.lineIndex()).getElement(anchor.elementIndex())))
+                    .map(anchor -> new PendingTie(
+                        ElementInLine.at(song.getLine(anchor.lineIndex()), anchor.elementIndex())))
                     .toList()),
             STARTING_KEY, testCase.notations());
         var song = loaded.song();

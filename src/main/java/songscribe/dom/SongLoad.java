@@ -45,7 +45,24 @@ public final class SongLoad {
     /**
      * A loaded song, open for editing, with the report of what the load changed.
      */
-    public record LoadedSong(Song song, ChangeReport report) {
+    public static final class LoadedSong {
+
+        private final Song song;
+
+        private final ChangeReport report;
+
+        private LoadedSong(Song song, ChangeReport report) {
+            this.song = song;
+            this.report = report;
+        }
+
+        public Song song() {
+            return song;
+        }
+
+        public ChangeReport report() {
+            return report;
+        }
     }
 
     private SongLoad() {
@@ -71,12 +88,129 @@ public final class SongLoad {
         var load = Song.newInLoad(storedLayout);
         var song = load.song();
 
-        try {
-            new RawLoad(song, build.build(song)).settle().stamp().place().repair();
-        } finally {
-            song.openForEditing();
-        }
+        new RawLoad(song, build.build(song)).settle().stamp().place().repair();
+        song.openForEditing();
 
         return new LoadedSong(song, load.buildReport());
+    }
+
+    /**
+     * The first phase of a load: the song as its reader built it, with the marks the reader left for
+     * the load to place.
+     *
+     * @param marks each mark on a line of {@code song}
+     */
+    private record RawLoad(Song song, PendingMarks marks) {
+
+        /**
+         * Precedes every load stage, because the stranding check of
+         * {@link KeyInheritance#settleAfterParsing} judges the song as the file wrote it. Example:
+         * line 0 is in G, and the file starts with a barline and a key change to G. If
+         * {@link SongStartRule#removeLeadingBars} ran first, it would remove that pair, and the file
+         * would be accepted.
+         *
+         * <p>A song whose file has no line has one empty line afterwards.
+         */
+        KeyedLoad settle() throws StrandedKeyChangeException {
+            if (song.lineCount() == 0) {
+                new LineDraft(song).place();
+            }
+
+            song.keyInheritance().settleAfterParsing();
+            return new KeyedLoad(song, marks);
+        }
+    }
+
+    /**
+     * The second phase of a load: every inherited key is settled, and the marks are not yet placed.
+     *
+     * @param marks each mark on a line of {@code song}
+     */
+    private record KeyedLoad(Song song, PendingMarks marks) {
+
+        /**
+         * The accidental stamp precedes the tie placement of {@link StampedLoad#place}, because
+         * {@link Tie#judge} compares the sounding alteration of the two notes, which a bare note has
+         * only once stamped.
+         */
+        StampedLoad stamp() {
+            TupletLoadPass.run(song, marks.tuplets());
+            SpanLoadPass.runEndings(song, marks.endings());
+            SpanLoadPass.run(song, marks.hairpins());
+            song.stampAccidentalsAfterParsing();
+            return new StampedLoad(song, marks);
+        }
+    }
+
+    /**
+     * The third phase of a load: every note holds a stamped accidental, and the ties, beams and
+     * trills are not yet placed.
+     *
+     * @param marks each mark on a line of {@code song}
+     */
+    private record StampedLoad(Song song, PendingMarks marks) {
+
+        /**
+         * The tie placement precedes the beam placement: {@link Beam#spanning} refuses a beam over a
+         * tied pair, so a file that beams two tied notes loses the beam and keeps the tie, as
+         * {@link Tie}'s class invariant requires. In the other order nothing removes the beam,
+         * because {@link TieRule} runs only when a bracket closes, and a load closes none.
+         *
+         * <p>The marks end here. A mark names its endpoints as element instances, and the later
+         * stages remove and replace elements.
+         */
+        PlacedLoad place() {
+            TieLoadPass.run(song, marks.ties());
+            SpanLoadPass.run(song, marks.beams());
+            SpanLoadPass.run(song, marks.trills());
+            return new PlacedLoad(song);
+        }
+    }
+
+    /**
+     * The last phase of a load: every mark the file carried is placed or reported, and the repairs
+     * that remove and replace elements have not run.
+     */
+    private record PlacedLoad(Song song) {
+
+        /**
+         * The order has these reasons:
+         * <ul>
+         *   <li>The attachments that an element cannot hold are removed first, because a stage that
+         *       removes or replaces an element takes its attachments with it and does not report
+         *       them.</li>
+         *   <li>The glissando stage precedes the terminal stage, because the removal of a final
+         *       barline can put a note behind a glissando that the file leads to the barline.</li>
+         *   <li>The glissando stage precedes the lyric stage, because a grace note that has a
+         *       glissando is paired with the element after it, and the lyric stage reads the pair: it
+         *       gives a host no carrier of a word, and it repairs the lyrics of grace note and host
+         *       together.</li>
+         *   <li>The terminal stage runs after the placements, so a span on a final barline it removes,
+         *       or on a last element it replaces, is judged by the span sweep and reported.</li>
+         *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
+         *       first is removed and can leave a barline first.</li>
+         *   <li>The metronome marks are settled after every stage that removes an element, because a
+         *       removal can leave a mark on the song's first element. The speeds are judged there and
+         *       not before, because a mark that a repair removes is no reason to refuse the file.</li>
+         *   <li>The final accidental stamp is last, because every removal changes what the chain walk
+         *       reads.</li>
+         * </ul>
+         */
+        void repair() throws SpeedOutOfRangeException {
+            AttachmentLoadPass.run(song);
+            GlissandoLoadPass.run(song);
+            TerminalLoadPass.run(song);
+            LyricLoadPass.repair(song);
+            BreathMarkLoadPass.run(song);
+            SongStartRule.removeLeadingBars(song);
+
+            var outOfRange = MetronomeMarks.settle(song);
+
+            if (outOfRange != null) {
+                throw new SpeedOutOfRangeException(outOfRange);
+            }
+
+            song.stampAccidentalsAfterParsing();
+        }
     }
 }

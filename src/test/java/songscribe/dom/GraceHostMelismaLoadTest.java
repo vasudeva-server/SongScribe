@@ -39,7 +39,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 /**
  * A load moves a host's syllable onto its paired grace note when the grace note holds no lyric or
  * only a word carrier, and a word-final syllable on a paired grace note then holds a melisma over
- * its host, as {@link LyricRun#repairGraceHostMelismas()} promises. Each expected lyric is written
+ * its host, as {@link LyricRun#normalizeGracePair} promises. Each expected lyric is written
  * in the notation of {@link LyricNotes#notation(Line)}; every loaded line ends in the song's
  * terminal barline.
  */

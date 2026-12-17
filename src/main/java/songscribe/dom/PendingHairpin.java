@@ -20,23 +20,18 @@
 
 package songscribe.dom;
 
-import songscribe.dom.StaffElementRun.ElementRange;
-
 /**
  * A hairpin as a reader found it in a file, judged by {@link Hairpin#spanning}.
- *
- * @param anchor in a line of the song being read
- * @param end    in the anchor's line at or after the anchor
  */
 public record PendingHairpin(
     Hairpin.Kind kind,
-    StaffElement anchor,
-    StaffElement end,
+    MarkEnds ends,
     UserOffset offset
 ) implements LineJudgedSpan<Hairpin> {
 
     @Override
-    public Spanning<Hairpin> spanning(Line line, ElementRange range) {
-        return Hairpin.spanning(line, kind, range).adjusting(hairpin -> hairpin.setUserOffset(offset));
+    public Spanning<Hairpin> spanning() {
+        return Hairpin.spanning(ends.line(), kind, ends.range())
+            .adjusting(hairpin -> hairpin.setUserOffset(offset));
     }
 }

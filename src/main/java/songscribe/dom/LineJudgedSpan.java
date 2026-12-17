@@ -20,8 +20,6 @@
 
 package songscribe.dom;
 
-import songscribe.dom.StaffElementRun.ElementRange;
-
 /**
  * A pending span of a kind that is judged from its line alone. An ending is judged against the
  * repeat sections of the whole song, so {@link PendingEnding} is not one.
@@ -32,5 +30,5 @@ public sealed interface LineJudgedSpan<S extends Span<?>> extends PendingSpan<S>
     /**
      * @return a spanned span carries the user offsets the file gave this span
      */
-    Spanning<S> spanning(Line line, ElementRange range);
+    Spanning<S> spanning();
 }

@@ -32,10 +32,12 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
+import songscribe.dom.ElementInLine;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.MarkDamage;
+import songscribe.dom.MarkEnds;
 import songscribe.dom.PendingBeam;
 import songscribe.dom.PendingEnding;
 import songscribe.dom.PendingHairpin;
@@ -45,6 +47,7 @@ import songscribe.dom.PendingTrill;
 import songscribe.dom.PendingTuplet;
 import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.UserOffset;
 import songscribe.util.StringUtils;
@@ -188,11 +191,18 @@ public final class LineIO {
             forEachIndexPair(str, (anchor, end) -> pendingBeamPairs.add(new BeamPair(anchor, end)));
         }
 
+        /**
+         * @param kind names the mark in the error for a corrupt index
+         */
+        private static MarkEnds endsIn(Line line, int anchor, int end, String kind) throws SAXException {
+            DocumentValidation.requireIndexInRange(LOG, anchor, end, line.elementCount(), kind);
+
+            return MarkEnds.in(line, new ElementRange(anchor, end));
+        }
+
         private void createBeamsFromPending(Line line) throws SAXException {
             for (var pair : pendingBeamPairs) {
-                DocumentValidation.requireIndexInRange(LOG, pair.anchor(), pair.end(), line.elementCount(), "beam");
-
-                pendingBeamData.add(new PendingBeam(line.getElement(pair.anchor()), line.getElement(pair.end())));
+                pendingBeamData.add(new PendingBeam(endsIn(line, pair.anchor(), pair.end(), "beam")));
             }
 
             pendingBeamPairs.clear();
@@ -202,7 +212,7 @@ public final class LineIO {
             for (var anchorIndex : pendingTieAnchors) {
                 DocumentValidation.requireIndexInRange(LOG, anchorIndex, anchorIndex, line.elementCount(), "tie");
 
-                pendingTieData.add(new PendingTie(line.getElement(anchorIndex)));
+                pendingTieData.add(new PendingTie(ElementInLine.at(line, anchorIndex)));
             }
 
             pendingTieAnchors.clear();
@@ -217,12 +227,8 @@ public final class LineIO {
                 var label = kind.name().toLowerCase(Locale.ROOT);
 
                 for (var entry : entries.getValue()) {
-                    DocumentValidation.requireIndexInRange(
-                        LOG, entry.anchor(), entry.end(), line.elementCount(), label);
-
                     pendingHairpinData.add(new PendingHairpin(
-                        kind, line.getElement(entry.anchor()), line.getElement(entry.end()),
-                        UserOffset.NONE));
+                        kind, endsIn(line, entry.anchor(), entry.end(), label), UserOffset.NONE));
                 }
             }
 
@@ -263,9 +269,7 @@ public final class LineIO {
 
         private void createTupletsFromPending(Line line) throws SAXException {
             for (var segment : pendingTupletSegments) {
-                DocumentValidation.requireIndexInRange(
-                    LOG, segment.anchor(), segment.end(), line.elementCount(), "tuplet");
-
+                var ends = endsIn(line, segment.anchor(), segment.end(), "tuplet");
                 var grade = TupletGrade.of(segment.grade());
 
                 if (grade == null) {
@@ -275,8 +279,7 @@ public final class LineIO {
                     continue;
                 }
 
-                pendingTupletData.add(new PendingTuplet(
-                    line.getElement(segment.anchor()), line.getElement(segment.end()), grade, null, 0));
+                pendingTupletData.add(new PendingTuplet(ends, grade, null, 0));
             }
 
             pendingTupletSegments.clear();
@@ -407,9 +410,7 @@ public final class LineIO {
 
         private void createEndingsFromPendingPairs(Line line) throws SAXException {
             for (var pair : pendingEndingPairs) {
-                DocumentValidation.requireIndexInRange(LOG, pair[0], pair[1], line.elementCount(), "ending");
-
-                pendingEndingData.add(new PendingEnding(line.getElement(pair[0]), line.getElement(pair[1]), 0));
+                pendingEndingData.add(new PendingEnding(endsIn(line, pair[0], pair[1], "ending"), 0));
             }
 
             pendingEndingPairs.clear();
@@ -417,10 +418,7 @@ public final class LineIO {
 
         private void createTrillsFromPendingPairs(Line line) throws SAXException {
             for (var pair : pendingTrillPairs) {
-                DocumentValidation.requireIndexInRange(LOG, pair.anchor(), pair.end(), line.elementCount(), "trill");
-
-                pendingTrillData.add(new PendingTrill(
-                    line.getElement(pair.anchor()), line.getElement(pair.end()), 0));
+                pendingTrillData.add(new PendingTrill(endsIn(line, pair.anchor(), pair.end(), "trill"), 0));
             }
 
             pendingTrillPairs.clear();

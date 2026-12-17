@@ -151,7 +151,6 @@ class HairpinLoadPassTest extends UnitTest {
     }
 
     private static PendingHairpin pending(Hairpin.Kind kind, Line line, ElementRange range) {
-        return new PendingHairpin(
-            kind, line.getElement(range.begin()), line.getElement(range.end()), new UserOffset(X_OFFSET_SS, Y_OFFSET_SS));
+        return new PendingHairpin(kind, MarkEnds.in(line, range), new UserOffset(X_OFFSET_SS, Y_OFFSET_SS));
     }
 }

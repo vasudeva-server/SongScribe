@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 
 /**
  * Gives the lyrics of a loaded song the form that {@link LyricChain} and {@link GracePairLyrics}
@@ -35,15 +36,11 @@ final class LyricLoadPass {
     }
 
     /**
-     * Reports nothing, because a file stores no lyric on a note inside a word.
-     */
-    static void fillWordGaps(Song song) {
-        song.getLines().forEach(Line::fillWordGaps);
-    }
-
-    /**
      * The order has these reasons:
      * <ul>
+     *   <li>The word gaps are filled first and unreported, because a file stores no lyric on a note
+     *       inside a word, and each repair after them then starts from lyrics that hold the rule
+     *       that {@link LyricChain} states for the notes of a word.</li>
      *   <li>The chain repairs, which end the chains at a repeat and the words and melismas at the
      *       song's end, precede the shortening of a melisma that stops on a paired grace note,
      *       because each can stop a melisma on a paired grace note, which the shortening then moves
@@ -55,15 +52,67 @@ final class LyricLoadPass {
      */
     static void repair(Song song) {
         var lines = song.getLines();
-        repairReported(song, () -> lines.forEach(Line::endChainsAtRepeats), RecordedChange::lyricChainsEnded);
+        lines.forEach(LyricLoadPass::fillWordGaps);
+        repairReported(
+            song, () -> lines.forEach(LyricLoadPass::endChainsAtRepeats), RecordedChange::lyricChainsEnded);
 
         var lastLine = lines.getLast();
-        repairReported(song, lastLine::endWordsAtSongEnd, RecordedChange::songEndWordEnded);
-        repairReported(song, lastLine::stopMelismasAtSongEnd, RecordedChange::songEndMelismaStopped);
+        var songEnd = lastLine.elementCount();
+        repairReported(song, () -> endWordsAt(lastLine, songEnd), RecordedChange::songEndWordEnded);
+        repairReported(song, () -> lastLine.stopMelismasAt(songEnd), RecordedChange::songEndMelismaStopped);
 
         repairReported(
-            song, () -> lines.forEach(Line::endMelismasBeforePairedGraceNotes), RecordedChange::melismasShortened);
-        lines.forEach(Line::repairGraceHostMelismas);
+            song,
+            () -> lines.forEach(LyricLoadPass::endMelismasBeforePairedGraceNotes),
+            RecordedChange::melismasShortened);
+        lines.forEach(LyricLoadPass::normalizeGracePairs);
+    }
+
+    /**
+     * A word that reaches no next syllable gets no carrier.
+     */
+    private static void fillWordGaps(Line line) {
+        for (var script : Script.values()) {
+            var chain = line.lyricChain(script);
+
+            for (var index = 0; index < line.elementCount(); index++) {
+                chain.fillWordGapAfter(index);
+            }
+        }
+    }
+
+    private static void endChainsAtRepeats(Line line) {
+        for (var index = 0; index < line.elementCount(); index++) {
+            if (!line.getElement(index).getType().bearsLyricChain()) {
+                line.endChainsAround(index);
+            }
+        }
+    }
+
+    private static void endWordsAt(Line line, int gapIndex) {
+        for (var script : Script.values()) {
+            line.lyricChain(script).settleWordAcross(gapIndex, LyricChain.GapCrossing.BREAKS);
+        }
+    }
+
+    private static void endMelismasBeforePairedGraceNotes(Line line) {
+        forEachPairedGraceNote(line, index -> {
+            for (var script : Script.values()) {
+                line.lyricChain(script).endMelismaBeforeGrace(index);
+            }
+        });
+    }
+
+    private static void normalizeGracePairs(Line line) {
+        forEachPairedGraceNote(line, line::normalizeGracePair);
+    }
+
+    private static void forEachPairedGraceNote(Line line, IntConsumer action) {
+        for (var index = 0; index < line.elementCount(); index++) {
+            if (line.isPairedGraceNote(index)) {
+                action.accept(index);
+            }
+        }
     }
 
     /**

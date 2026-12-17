@@ -22,8 +22,6 @@ package songscribe.dom;
 
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 /**
  * Turns the ties a reader found into the song's ties, or drops them.
  */
@@ -46,9 +44,9 @@ final class TieLoadPass {
      */
     static void run(Song song, List<PendingTie> ties) {
         for (var pending : ties) {
-            var line = pending.anchor().requireParentLine();
+            var line = pending.anchor().line();
 
-            if (!(tieableAnchor(pending) instanceof NoteElement note)) {
+            if (!(pending.anchor().element() instanceof NoteElement note && note.canCarryTie())) {
                 song.report(RecordedChange.damagedMark(
                     ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT, ChangeLines.on(line)));
             } else if (Tie.judge(note) instanceof Tie.Judgment.Broken broken) {
@@ -57,12 +55,5 @@ final class TieLoadPass {
                 line.addTie(note);
             }
         }
-    }
-
-    /**
-     * @return {@code null} when the anchor cannot carry a tie
-     */
-    private static @Nullable NoteElement tieableAnchor(PendingTie pending) {
-        return pending.anchor() instanceof NoteElement note && note.canCarryTie() ? note : null;
     }
 }

@@ -20,23 +20,16 @@
 
 package songscribe.dom;
 
-import songscribe.dom.StaffElementRun.ElementRange;
-
 /**
  * A trill as a reader found it in a file, judged by {@link Trill#spanning}.
  *
- * @param anchor    in a line of the song being read
- * @param end       in the anchor's line at or after the anchor
  * @param yOffsetSs in staff spaces, positive downward
  */
-public record PendingTrill(
-    StaffElement anchor,
-    StaffElement end,
-    double yOffsetSs
-) implements LineJudgedSpan<Trill> {
+public record PendingTrill(MarkEnds ends, double yOffsetSs) implements LineJudgedSpan<Trill> {
 
     @Override
-    public Spanning<Trill> spanning(Line line, ElementRange range) {
-        return Trill.spanning(line, range).adjusting(trill -> trill.setUserOffset(UserOffset.vertical(yOffsetSs)));
+    public Spanning<Trill> spanning() {
+        return Trill.spanning(ends.line(), ends.range())
+            .adjusting(trill -> trill.setUserOffset(UserOffset.vertical(yOffsetSs)));
     }
 }

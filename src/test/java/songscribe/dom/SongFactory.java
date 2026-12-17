@@ -425,15 +425,10 @@ public final class SongFactory {
         ElementRange ending, Key startingKey, String... notations
     ) throws RefusedSongException {
         return loadCompactSong(
-            song -> {
-                var line = song.getLine(0);
-
-                return new PendingMarks(
-                    List.of(),
-                    List.of(new PendingEnding(
-                        line.getElement(ending.begin()), line.getElement(ending.end()), 0)),
-                    List.of(), List.of(), List.of(), List.of());
-            },
+            song -> new PendingMarks(
+                List.of(),
+                List.of(new PendingEnding(MarkEnds.in(song.getLine(0), ending), 0)),
+                List.of(), List.of(), List.of(), List.of()),
             startingKey, notations);
     }
 
