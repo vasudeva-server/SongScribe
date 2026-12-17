@@ -34,12 +34,8 @@ import org.junit.jupiter.api.Test;
 import songscribe.Fixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
-import songscribe.dom.Script;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
-import songscribe.lint.Linter;
-import songscribe.report.ReportRows;
-import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.LineComponent;
 import songscribe.ui.component.score.PreviewElementManager;
@@ -91,19 +87,12 @@ class MessagesPanelMarksTest extends E2ETest {
     @Test
     void testOpeningAFileWithFindingsShowsTheHiddenPanel() throws Exception {
         score.newSong();
-        var loadedStatus = GuiActionRunner.execute(() -> {
-            var loaded = Fixtures.load(SongFixture.ACCIDENTAL_LOAD.fileName());
-            var song = loaded.song();
-            var lintReport = new Linter(song).getReport(Script.LATIN);
-
-            return ReportStatus.of(ReportRows.of(lintReport, loaded.report()));
-        });
-        assertThat(loadedStatus).as("the fixture's load gives findings").isNotEqualTo(ReportStatus.EMPTY);
         panel.hideMessagesPanel();
 
         app.openFile(Fixtures.file(SongFixture.ACCIDENTAL_LOAD.fileName()));
 
         assertThat(panel.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
+        assertThat(panel.rowCount()).as("the panel lists a finding").isGreaterThan(panel.changeRowCount());
     }
 
     @Test

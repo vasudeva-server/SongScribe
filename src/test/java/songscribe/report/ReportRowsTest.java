@@ -107,8 +107,8 @@ class ReportRowsTest extends UnitTest {
         var changeRowCount = MIXED_CHANGES.changes().size();
 
         assertThat(rows).as("the song has findings").hasSizeGreaterThan(changeRowCount);
-        assertThat(rows.subList(0, changeRowCount)).allMatch(ChangeRow.class::isInstance);
-        assertThat(rows.subList(changeRowCount, rows.size())).allMatch(LintRow.class::isInstance);
+        assertThat(rows.subList(0, changeRowCount)).hasOnlyElementsOfType(ChangeRow.class);
+        assertThat(rows.subList(changeRowCount, rows.size())).hasOnlyElementsOfType(LintRow.class);
     }
 
     @Test
@@ -124,9 +124,7 @@ class ReportRowsTest extends UnitTest {
         var song = songWithFindings();
         var lintReport = lintReportOf(song);
         var findingMarks = lintReport.findings().stream().map(LintFinding::mark).toList();
-        var rowMarks = ReportRows.of(lintReport, ChangeReport.EMPTY).rows().stream()
-                                 .map(row -> ((LintRow) row).mark())
-                                 .toList();
+        var rowMarks = lintRowsOf(lintReport).stream().map(LintRow::mark).toList();
 
         assertThat(findingMarks).as("the song has more than one finding").hasSizeGreaterThan(1);
         assertThat(rowMarks).containsExactlyElementsOf(findingMarks);
@@ -155,12 +153,12 @@ class ReportRowsTest extends UnitTest {
     @Test
     void testALintRowNamesTheLineAndElementOfItsMarkCountedFromOne() {
         var song = songWithFindings();
-        var lintRows = ReportRows.of(lintReportOf(song), ChangeReport.EMPTY).rows();
+        var lintRows = lintRowsOf(lintReportOf(song));
 
         assertThat(lintRows).as("the song has findings").isNotEmpty();
 
         for (var row : lintRows) {
-            var element = ((LintRow) row).mark().element();
+            var element = row.mark().element();
             var expected = locationOf(element);
 
             assertThat(row.location()).as("the row of the mark on %s", element).isEqualTo(expected);
@@ -182,6 +180,16 @@ class ReportRowsTest extends UnitTest {
 
     private static LintReport lintReportOf(Song song) {
         return new Linter(song).getReport(Script.LATIN);
+    }
+
+    private static List<LintRow> lintRowsOf(LintReport lintReport) {
+        return ReportRows.of(lintReport, ChangeReport.EMPTY).rows().stream()
+                         .<LintRow>mapMulti((row, sink) -> {
+                             if (row instanceof LintRow lintRow) {
+                                 sink.accept(lintRow);
+                             }
+                         })
+                         .toList();
     }
 
     private static List<ReportRow> rowsWithNoFindings(ChangeReport changes) {

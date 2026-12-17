@@ -20,22 +20,23 @@
 
 package songscribe.e2e;
 
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Fixtures;
+import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
-import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
-import songscribe.dom.ReportedChange;
 import songscribe.e2e.SongFixture.Place;
-import songscribe.report.ReportRow.ChangeRow;
+import songscribe.report.ReportRow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
 
 /**
@@ -68,7 +69,8 @@ class AttachmentNotHeldReportTest extends E2ETest {
         app.clickAt(score.elementScreenPoint(markedNote));
 
         assertThat(typeAt(markedNote)).as("the note becomes a barline").isEqualTo(ElementType.SINGLE_BARLINE);
-        assertThat(messages.changeRows()).containsExactlyInAnyOrder(
+        assertThat(messages.changeRows()).extracting(ReportRow::heading, ReportRow::location, ReportRow::description)
+            .containsExactlyInAnyOrder(
             firstLineRow(ChangeHeading.FERMATAS_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD),
             firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, ChangeReason.General.BAR_CANNOT_HOLD));
 
@@ -87,15 +89,15 @@ class AttachmentNotHeldReportTest extends E2ETest {
         app.openFile(Fixtures.legacyFile(SongFixture.ATTACHMENTS_ON_BAR_AND_BREATH_MARK.fileName()));
 
         assertThat(messages.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
-        assertThat(messages.changeRows()).containsExactlyInAnyOrder(
+        assertThat(messages.changeRows()).extracting(ReportRow::heading, ReportRow::location, ReportRow::description)
+            .containsExactlyInAnyOrder(
             firstLineRow(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.WRONG_ELEMENT),
             firstLineRow(ChangeHeading.FERMATAS_REMOVED, MarkDamage.WRONG_ELEMENT));
     }
 
-    private static ChangeRow firstLineRow(ChangeHeading heading, ChangeReason reason) {
-        var firstLine = new LineRange(ScoreDriver.FIRST_LINE, ScoreDriver.FIRST_LINE);
-
-        return new ChangeRow(new ReportedChange(heading, reason, firstLine));
+    private static Tuple firstLineRow(ChangeHeading heading, ChangeReason reason) {
+        return tuple(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, ScoreDriver.FIRST_LINE + 1),
+            reason.text());
     }
 
     private ElementType typeAt(ElementLocation location) {

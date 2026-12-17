@@ -171,8 +171,11 @@ final class MessagesPanelDriver {
 
     List<ReportRow.ChangeRow> changeRows() {
         return rows().stream()
-            .filter(ReportRow.ChangeRow.class::isInstance)
-            .map(ReportRow.ChangeRow.class::cast)
+            .<ReportRow.ChangeRow>mapMulti((row, sink) -> {
+                if (row instanceof ReportRow.ChangeRow changeRow) {
+                    sink.accept(changeRow);
+                }
+            })
             .toList();
     }
 
@@ -189,9 +192,11 @@ final class MessagesPanelDriver {
     }
 
     LintFinding findingOfRow(int row) {
-        var reportRow = rows().get(row);
-        assertThat(reportRow).as("row " + row + " is a lint row").isInstanceOf(ReportRow.LintRow.class);
-        var mark = ((ReportRow.LintRow) reportRow).mark();
+        if (!(rows().get(row) instanceof ReportRow.LintRow lintRow)) {
+            throw new AssertionError("row " + row + " is not a lint row");
+        }
+
+        var mark = lintRow.mark();
 
         return findings().stream()
             .filter(finding -> finding.mark().equals(mark))

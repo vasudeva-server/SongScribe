@@ -13,7 +13,7 @@ Run by `/design-pass 32` — register row `32`, *Report*.
 | 2 Class design | ✅ | ✅ | — | Findings agent a3948dbff041dcc71. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent a15509b81928c4f93. |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -44,7 +44,9 @@ delete every note that no later step acts on. A finding for a later step goes in
 Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
-- `report/ReportRowsTest` is untriaged.
+- `report/ReportRowsTest`: all five tests kept (order, lint order, change location cases, lint location); casts
+  and `isInstance` classification replaced. `ReportStatusTest` kept; its cases already pin the urgency order
+  (a change row alone is `CHANGES`, a lint row with a change row is `FINDINGS`), so no case was added.
 - What `report` takes from `lint`, which pass 31 finished. `LintFinding` is the
   public record `(LintReason reason, StaffElement element)`. Its public members are `reason()`,
   `element()`, `mark()`, `heading()` (a `LintHeading`, text from `text()`) and `description()`
@@ -65,14 +67,12 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `e2e/AttachmentNotHeldReportTest` builds a `ChangeRow` by hand from a
-  `ReportedChange`. `e2e/MessagesPanelMarksTest.java:99` computes `ReportStatus.of(ReportRows.of(...))`
-  itself, and does not read the panel. `e2e/MessagesPanelDriver.java:174-194` and
-  `report/ReportRowsTest.java:110-111,128,163` classify rows with `isInstance` and casts.
-- **→ Step 5.** `ReportStatusTest` should pin the urgency order.
-- **→ Step 7a.** Step 2 changed `e2e/AttachmentNotHeldReportTest` (both methods compare
-  `ChangeRow`s built from a `ReportedChange`) and `e2e/MessagesPanelMarksTest.testOpeningAFileWithFindingsShowsTheHiddenPanel`.
-  Neither ran since.
+- **→ Step 7a.** Steps 2 and 5 changed e2e tests that have not run since:
+  `AttachmentNotHeldReportTest.testANoteThatBecomesABarlineLosesItsMarksAndOneUndoRestoresThem` and
+  `.testOpeningAnOldFileListsTheMarksThatTheLoadTook` (rows compared by heading, location and description),
+  `MessagesPanelMarksTest.testOpeningAFileWithFindingsShowsTheHiddenPanel` (after opening, the panel lists more
+  rows than change rows, so it lists a finding; it no longer computes the status), and the helpers `MessagesPanelDriver.changeRows` and
+  `.findingOfRow` (no casts; `findingOfRow` throws `AssertionError` for a non-lint row).
 
 ## Domain promises decided
 
