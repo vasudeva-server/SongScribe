@@ -55,7 +55,7 @@ to be. Deleted from the register when claimed.
   subject is the linter. **→ Step 5.** Triaged: all three kept. `MissingLyricCheckTest` is one
   parameterized table of 17 contract cases; `LintSongs` is the shared notation helper of the
   check tests; `PlayBlockedByLintTest` is the one wiring path of play-blocking (e2e). Added to
-  `LintReportTest`: one mark for two findings on one element, and which rule blocks playback
+  `LintReportTest`: every finding behind one mark, and which rule blocks playback
   (rows asserted to cover `LintRule.values()`). Test-only surface, kind "genuinely
   test-only" (a visibility relaxed for tests): `LintReport.of` was `public`, and its only callers
   outside the package were `MessagesPanelMarksTest`, `ReportStatusTest` and `ReportRowsTest`. It is

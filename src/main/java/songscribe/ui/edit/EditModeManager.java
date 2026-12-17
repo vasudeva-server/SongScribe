@@ -20,6 +20,8 @@
 
 package songscribe.ui.edit;
 
+import java.util.function.Consumer;
+
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
@@ -254,7 +256,11 @@ public final class EditModeManager {
 
         line.getSong().whenAccepted(() -> {
             armInsertion(line, elementIndex);
-            renewPreviewElement(placedElement);
+
+            // This runs before the layout of the line is discarded, so nothing here may ask what
+            // is under the pointer: the layout does not hold the placed element yet. The handler of
+            // the song change in PreviewElementManager places the preview.
+            renewPreviewElement(placedElement, instance().scoreActions::replacePreviewElement);
         });
     }
 
@@ -264,10 +270,12 @@ public final class EditModeManager {
      * @param elementIndex the index the placed element has now
      */
     public static void elementWasPlacedProvisionally(Line line, int elementIndex) {
-        renewPreviewElement(line.getElement(elementIndex));
+        renewPreviewElement(line.getElement(elementIndex), instance().scoreActions::setPreviewElement);
     }
 
-    private static void renewPreviewElement(StaffElement placedElement) {
+    private static void renewPreviewElement(
+        StaffElement placedElement, Consumer<? super StaffElement> previewSetter
+    ) {
         var inst = instance();
 
         if (inst.previewElement == null) {
@@ -279,7 +287,7 @@ public final class EditModeManager {
         var nextElement = inst.previewElement.getType().newInstance();
 
         decorateElement(nextElement);
-        inst.scoreActions.setPreviewElement(nextElement);
+        previewSetter.accept(nextElement);
         inst.scoreActions.repaint();
 
         if (playedNote != null) {

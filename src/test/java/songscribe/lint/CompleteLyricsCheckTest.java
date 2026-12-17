@@ -25,6 +25,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
@@ -46,11 +47,11 @@ import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
- * Which slots {@link MissingLyricCheck} reports: a slot that holds no lyric of the active script,
+ * Which slots {@link CompleteLyricsCheck} reports: a slot that holds no lyric of the active script,
  * including a paired grace note, and no slot that holds a carrier of a word or a melisma, that a tie
  * reaches, that is the host of a paired grace note, or that only another script leaves bare.
  */
-class MissingLyricCheckTest extends UnitTest {
+class CompleteLyricsCheckTest extends UnitTest {
 
     /** A song, the active script, and the slots the check must report on the song. */
     private record Scenario(Song song, Script activeScript, List<StaffElement> expected) {
@@ -74,46 +75,51 @@ class MissingLyricCheckTest extends UnitTest {
     void testReportsExactlyTheSlotsNoSyllableIsSungOn(LyricCase testCase) {
         var scenario = testCase.scenario().get();
 
-        var findings = new MissingLyricCheck().check(scenario.song(), scenario.activeScript());
+        var findings = new CompleteLyricsCheck().check(scenario.song(), scenario.activeScript());
 
         assertThat(findings).extracting(LintFinding::element).containsExactlyInAnyOrderElementsOf(scenario.expected());
         assertThat(findings).extracting(LintFinding::reason)
             .allSatisfy(reason -> assertThat(reason).isEqualTo(LintReason.LYRIC_MISSING));
     }
 
+    @ParameterizedTest
+    @EnumSource(Lyric.Carrier.Kind.class)
+    void testANoteHoldingACarrierOfAnyKindIsNotReported(Lyric.Carrier.Kind kind) {
+        var song = songOfLine(carrier(kind));
+
+        var findings = new CompleteLyricsCheck().check(song, Script.LATIN);
+
+        assertThat(findings).isEmpty();
+    }
+
     static Stream<LyricCase> lyricCases() {
         return Stream.of(
-            new LyricCase("a slot with no lyric and no open chain is flagged",
-                MissingLyricCheckTest::bareSlotAfterSyllable),
-            new LyricCase("the inner notes of a melisma, which hold its carriers, are not flagged",
-                MissingLyricCheckTest::melisma),
-            new LyricCase("the inner notes of a word, which hold its carriers, are not flagged",
-                MissingLyricCheckTest::hyphenRun),
+            new LyricCase("a slot with no lyric after a finished word is flagged",
+                CompleteLyricsCheckTest::bareSlotAfterSyllable),
             new LyricCase("an empty note between two syllables of a word is flagged",
-                MissingLyricCheckTest::emptyNoteInsideWord),
+                CompleteLyricsCheckTest::emptyNoteInsideWord),
             new LyricCase("an empty note between a melisma's syllable and its carrier is flagged",
-                MissingLyricCheckTest::emptyNoteInsideMelisma),
-            new LyricCase("a chain across a line break is not flagged", MissingLyricCheckTest::chainAcrossLineBreak),
-            new LyricCase("after a chain across a line break, only the bare slot is flagged",
-                MissingLyricCheckTest::bareSlotAfterChainAcrossLineBreak),
+                CompleteLyricsCheckTest::emptyNoteInsideMelisma),
+            new LyricCase("a bare slot on a later line is flagged",
+                CompleteLyricsCheckTest::bareSlotOnLaterLine),
             new LyricCase("the host of a paired grace note is not flagged",
-                MissingLyricCheckTest::pairedGraceNoteHost),
+                CompleteLyricsCheckTest::pairedGraceNoteHost),
             new LyricCase("a paired grace note with no syllable is flagged and its host is not",
-                MissingLyricCheckTest::bareGraceNoteOfPair),
+                CompleteLyricsCheckTest::bareGraceNoteOfPair),
             new LyricCase("the note a tie from the note before it reaches is not flagged",
-                MissingLyricCheckTest::tiedNote),
-            new LyricCase("rests and barlines are not flagged", MissingLyricCheckTest::restAndBarline),
+                CompleteLyricsCheckTest::tiedNote),
+            new LyricCase("rests and barlines are not flagged", CompleteLyricsCheckTest::restAndBarline),
             new LyricCase("with the Latin script active, a slot only the Bengali script leaves bare is not flagged",
-                MissingLyricCheckTest::secondScriptMissingOnOneNote),
+                CompleteLyricsCheckTest::secondScriptMissingOnOneNote),
             new LyricCase("with the Bengali script active, a slot the Bengali lyrics leave bare is flagged",
-                MissingLyricCheckTest::bengaliActiveBengaliBare),
+                CompleteLyricsCheckTest::bengaliActiveBengaliBare),
             new LyricCase("with the Bengali script active, a slot only the Latin lyrics leave bare is not flagged",
-                MissingLyricCheckTest::bengaliActiveLatinBare),
+                CompleteLyricsCheckTest::bengaliActiveLatinBare),
             new LyricCase("a song with no lyrics at all flags every slot",
-                MissingLyricCheckTest::noLyricsAtAll),
+                CompleteLyricsCheckTest::noLyricsAtAll),
             new LyricCase("a song with lyrics only in the other script flags every slot",
-                MissingLyricCheckTest::lyricsOnlyInOtherScript),
-            new LyricCase("an unpaired grace note is a slot", MissingLyricCheckTest::unpairedGraceNote)
+                CompleteLyricsCheckTest::lyricsOnlyInOtherScript),
+            new LyricCase("an unpaired grace note is a slot", CompleteLyricsCheckTest::unpairedGraceNote)
         );
     }
 
@@ -184,33 +190,7 @@ class MissingLyricCheckTest extends UnitTest {
         return new Scenario(song, List.of(bare));
     }
 
-    private static Scenario melisma() {
-        return new Scenario(
-            songOfLine(
-                syllable("la", SyllableEnd.MELISMA),
-                carrier(Lyric.Carrier.Kind.MELISMA),
-                carrier(Lyric.Carrier.Kind.MELISMA_END)),
-            List.of());
-    }
-
-    private static Scenario hyphenRun() {
-        return new Scenario(
-            songOfLine(
-                syllable("ha", SyllableEnd.CONTINUES),
-                carrier(Lyric.Carrier.Kind.HYPHEN),
-                syllable("le", SyllableEnd.WORD_END)),
-            List.of());
-    }
-
-    private static Scenario chainAcrossLineBreak() {
-        var firstLine = List.<StaffElement>of(syllable("ha", SyllableEnd.CONTINUES));
-        var secondLine = List.<StaffElement>of(
-            carrier(Lyric.Carrier.Kind.HYPHEN), syllable("le", SyllableEnd.WORD_END));
-
-        return new Scenario(SongFactory.songOfLines(firstLine, secondLine), List.of());
-    }
-
-    private static Scenario bareSlotAfterChainAcrossLineBreak() {
+    private static Scenario bareSlotOnLaterLine() {
         var bare = crotchet();
         var firstLine = List.<StaffElement>of(syllable("ha", SyllableEnd.CONTINUES));
         var secondLine = List.<StaffElement>of(

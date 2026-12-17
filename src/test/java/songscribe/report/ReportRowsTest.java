@@ -38,6 +38,7 @@ import songscribe.dom.ReportedChange;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.dom.StaffElement;
 import songscribe.lint.LintFinding;
 import songscribe.lint.LintReport;
 import songscribe.lint.Linter;
@@ -111,7 +112,7 @@ class ReportRowsTest extends UnitTest {
     }
 
     @Test
-    void testChangesTheOrderDoesNotSeparateKeepTheReportOrder() {
+    void testChangeRowsWithNoPlaceComeFirstThenByFirstLineAndTiesKeepTheReportOrder() {
         var rows = rowsWithNoFindings(MIXED_CHANGES);
 
         assertThat(rows).extracting(ReportRow::description)
@@ -160,7 +161,7 @@ class ReportRowsTest extends UnitTest {
 
         for (var row : lintRows) {
             var element = ((LintRow) row).mark().element();
-            var expected = locationOf(song, element);
+            var expected = locationOf(element);
 
             assertThat(row.location()).as("the row of the mark on %s", element).isEqualTo(expected);
         }
@@ -187,23 +188,10 @@ class ReportRowsTest extends UnitTest {
         return ReportRows.of(new Song(SongFactory.TEST_LINE_WIDTH), LintReport.EMPTY, changes).rows();
     }
 
-    /**
-     * The element location the user reads for {@code element}, found by identity in the lines of
-     * {@code song}.
-     */
-    private static String locationOf(Song song, Object element) {
-        for (var lineIndex = 0; lineIndex < song.lineCount(); lineIndex++) {
-            var elements = song.getLine(lineIndex).getElements();
+    private static String locationOf(StaffElement element) {
+        var location = element.location();
 
-            for (var elementIndex = 0; elementIndex < elements.size(); elementIndex++) {
-                //noinspection ObjectEquality
-                if (elements.get(elementIndex) == element) {
-                    return Strings.get(Strings.REPORT_LOCATION_ELEMENT, lineIndex + 1, elementIndex + 1);
-                }
-            }
-        }
-
-        throw new IllegalArgumentException("not an element of the song: " + element);
+        return Strings.get(Strings.REPORT_LOCATION_ELEMENT, location.lineIndex() + 1, location.elementIndex() + 1);
     }
 
     private static ReportedChange change(ChangeReason reason, @Nullable LineRange where) {

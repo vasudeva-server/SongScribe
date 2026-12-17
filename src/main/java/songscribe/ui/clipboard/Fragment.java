@@ -300,8 +300,8 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
     }
 
     /**
-     * What {@link #withoutRedundantKeyChanges}, and then {@link #withoutLeadingBars}, leave of a
-     * fragment.
+     * What {@link #withoutRedundantKeyChanges}, and then {@link #withoutLeadingBreathMark} and
+     * {@link #withoutLeadingBars}, leave of a fragment.
      *
      * @param strandedSpans the spans left out because an endpoint was removed, never added to any
      *     line; in the order the reductions ran, and within one reduction in the original
@@ -341,6 +341,17 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
             stranded.addAll(reduced.strandedSpans());
 
             return new Reduction(reduced.fragment(), stranded, leadingBars);
+        }
+
+        /** The fragment must start with a breath mark. */
+        public Reduction withoutLeadingBreathMark() {
+            var elements = fragment.elements();
+
+            // A breath mark anchors no span, so every fragment span survives.
+            return new Reduction(
+                new Fragment(elements.subList(1, elements.size()), fragment.spans()),
+                strandedSpans,
+                droppedLeadingBars);
         }
     }
 }

@@ -30,7 +30,7 @@ import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 
 /**
- * The check of {@link LintRule#UNBALANCED_FINE}: every Fine stands where the song can end, and
+ * The check of {@link LintRule#BALANCED_FINE}: every Fine stands where the song can end, and
  * every Fine and every reference to one come in a pair, the Fine first.
  *
  * <p>Two kinds of annotation take part, and every other annotation is ignored:
@@ -59,11 +59,11 @@ import songscribe.dom.StaffElement;
  *       before it in song order.</li>
  * </ul>
  */
-final class UnbalancedFineCheck implements LintCheck {
+final class BalancedFineCheck implements LintCheck {
 
     private static final String FINE_TEXT = "fine";
 
-    private static final Pattern REFERENCE_PATTERN = Pattern.compile("\\bfine\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REFERENCE_PATTERN = Pattern.compile("\\b" + FINE_TEXT + "\\b", Pattern.CASE_INSENSITIVE);
 
     @Override
     public List<LintFinding> check(Song song, Script activeScript) {

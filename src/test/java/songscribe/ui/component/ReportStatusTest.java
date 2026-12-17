@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * {@link ReportStatus#of}: a lint row outranks a change row, and a change row outranks nothing.
+ * {@link ReportStatus#of}: a lint row outranks a change row, and the status is empty only when there is no row.
  */
 class ReportStatusTest extends UnitTest {
 

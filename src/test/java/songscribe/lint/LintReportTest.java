@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * What {@link LintReport} promises across its rules: the order of {@link LintReport#findings()}, one
- * mark for findings on one element that draw the same mark, and which findings block playback with
+ * every finding behind one mark, and which findings block playback with
  * repeats.
  */
 class LintReportTest extends UnitTest {
@@ -46,14 +46,17 @@ class LintReportTest extends UnitTest {
 
     @Test
     void testFindingsOfDifferentRulesComeInSongOrder() {
-        // Both notes lack a lyric, and the second :| closes no section; BALANCED_REPEATS is declared
-        // before MISSING_LYRIC, so declaration order would list it first.
-        var song = LintSongs.song("N", "N :| :|");
+        // Every note lacks a lyric, and the second :| closes no section. The second finding of the first
+        // line stands later in its line than the first finding of the second line, so comparing the
+        // position before the line gives another order. BALANCED_REPEATS is declared before
+        // COMPLETE_LYRICS, so declaration order would list it first.
+        var song = LintSongs.song("N N", "N :| :|");
 
         assertThat(placedFindings(song)).containsExactly(
-            new Placed(LintRule.MISSING_LYRIC, 0),
-            new Placed(LintRule.MISSING_LYRIC, 1),
-            new Placed(LintRule.BALANCED_REPEATS, 3));
+            new Placed(LintRule.COMPLETE_LYRICS, 0),
+            new Placed(LintRule.COMPLETE_LYRICS, 1),
+            new Placed(LintRule.COMPLETE_LYRICS, 2),
+            new Placed(LintRule.BALANCED_REPEATS, 4));
     }
 
     @Test
@@ -62,21 +65,20 @@ class LintReportTest extends UnitTest {
         var song = LintSongs.song("N :| :|@Fine N");
 
         assertThat(placedFindings(song)).containsExactly(
-            new Placed(LintRule.MISSING_LYRIC, 0),
+            new Placed(LintRule.COMPLETE_LYRICS, 0),
             new Placed(LintRule.BALANCED_REPEATS, 2),
-            new Placed(LintRule.UNBALANCED_FINE, 2),
-            new Placed(LintRule.MISSING_LYRIC, 3));
+            new Placed(LintRule.BALANCED_FINE, 2),
+            new Placed(LintRule.COMPLETE_LYRICS, 3));
     }
 
     @Test
-    void testTwoFindingsOnOneElementWithTheSameMarkGiveOneMark() {
+    void testFindingsThatShareAMarkAreAllFoundAtItInTheOrderOfTheirReasons() {
         // The Fine on a note is not on a bar and is not referenced: two findings, one annotation mark.
         var song = LintSongs.song("N@Fine | N |");
         var report = LintReport.of(song, Script.LATIN);
         var note = song.getLine(0).getElement(0);
         var mark = new LintMark.FlaggedAnnotation(note);
 
-        assertThat(report.marksOn(note)).contains(mark).doesNotHaveDuplicates();
         assertThat(report.findingsAt(mark)).extracting(LintFinding::reason)
             .containsExactly(LintReason.FINE_NOT_ON_BAR, LintReason.FINE_NOT_REFERENCED);
     }
@@ -87,8 +89,8 @@ class LintReportTest extends UnitTest {
     static Stream<BlockCase> blockCases() {
         return Stream.of(
             new BlockCase(LintRule.BALANCED_REPEATS, true, "|: N"),
-            new BlockCase(LintRule.MISSING_LYRIC, false, "N"),
-            new BlockCase(LintRule.UNBALANCED_FINE, false, "N |@Fine N |"));
+            new BlockCase(LintRule.COMPLETE_LYRICS, false, "N"),
+            new BlockCase(LintRule.BALANCED_FINE, false, "N |@Fine N |"));
     }
 
     @Test

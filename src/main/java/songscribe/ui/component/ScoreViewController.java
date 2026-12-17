@@ -1049,11 +1049,7 @@ public final class ScoreViewController {
                 return new PastePreparation.Stopped(FragmentInsertOutcome.CANCELLED);
             }
 
-            // A breath mark anchors no span, so every fragment span survives.
-            reduction = new Fragment.Reduction(
-                new Fragment(elements.subList(1, elements.size()), reduction.fragment().spans()),
-                reduction.strandedSpans(),
-                reduction.droppedLeadingBars());
+            reduction = reduction.withoutLeadingBreathMark();
         }
 
         // Follows the breath mark, because a barline can stand behind it.

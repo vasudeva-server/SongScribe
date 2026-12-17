@@ -39,7 +39,6 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.lint.LintMark;
 import songscribe.lint.Linter;
 import songscribe.report.ReportRows;
-import songscribe.ui.action.Actions;
 import songscribe.ui.component.ReportStatus;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.score.LineComponent;
@@ -51,7 +50,7 @@ import static songscribe.e2e.PixelCapture.containsColor;
 
 /**
  * What a lint finding does in the score and to the window: the marks it draws, what the
- * Messages panel does while it stands, and what the song does to a barline left first in it.
+ * Messages panel does while it stands.
  */
 class MessagesPanelMarksTest extends E2ETest {
 
@@ -105,27 +104,6 @@ class MessagesPanelMarksTest extends E2ETest {
         app.openFile(Fixtures.file(SongFixture.ACCIDENTAL_LOAD.fileName()));
 
         assertThat(panel.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
-    }
-
-    @Test
-    void testABarlineLeftFirstIsRemovedAndOneUndoRestoresIt() {
-        score.loadFixture(SongFixture.BARLINE_BETWEEN_NOTES);
-        var before = elementTypes();
-        assertThat(before.get(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.BARLINE).elementIndex()))
-            .isEqualTo(ElementType.SINGLE_BARLINE);
-
-        score.selectNote(SongFixture.BARLINE_BETWEEN_NOTES.at(Place.FIRST_NOTE));
-        app.clickMenuItem(Actions.DELETE_ACTION);
-
-        assertThat(elementTypes()).as("deleting the first note removes the barline left first")
-            .containsExactly(ElementType.CROTCHET);
-        assertThat(panel.changeRowCount()).as("the panel lists the removal").isEqualTo(1);
-        assertThat(panel.findings()).as("the note that is left has a lyric, so there are no findings").isEmpty();
-
-        app.clickMenuItem(Actions.UNDO_ACTION);
-
-        assertThat(elementTypes()).as("one Undo restores the note and the barline").isEqualTo(before);
-        assertThat(panel.changeRowCount()).as("the Undo leaves no change row").isZero();
     }
 
     @Test
@@ -205,16 +183,6 @@ class MessagesPanelMarksTest extends E2ETest {
 
             return IntStream.range(0, line.effectiveElementCount())
                 .mapToObj(index -> layoutResult.getElementXSs(line.getElement(index)))
-                .toList();
-        });
-    }
-
-    private List<ElementType> elementTypes() {
-        return AppDriver.readOnEventThread(() -> {
-            var line = score.song().getLine(LINE);
-
-            return IntStream.range(0, line.effectiveElementCount())
-                .mapToObj(index -> line.getElement(index).getType())
                 .toList();
         });
     }

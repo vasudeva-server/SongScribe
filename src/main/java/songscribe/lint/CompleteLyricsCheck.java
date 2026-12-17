@@ -28,7 +28,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 
 /**
- * The check of {@link LintRule#MISSING_LYRIC}: in the active script, every slot is sung on some
+ * The check of {@link LintRule#COMPLETE_LYRICS}: in the active script, every slot is sung on some
  * syllable.
  *
  * <p>A <em>slot</em> is an element a syllable can go on: a note or a grace note, but not the host
@@ -46,7 +46,7 @@ import songscribe.dom.Song;
  * <p>Each slot sung on no syllable gives exactly one finding, with the reason
  * {@link LintReason#LYRIC_MISSING}.
  */
-final class MissingLyricCheck implements LintCheck {
+final class CompleteLyricsCheck implements LintCheck {
 
     @Override
     public List<LintFinding> check(Song song, Script activeScript) {

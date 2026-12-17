@@ -111,9 +111,8 @@ last line or a note as its last element, so those test cases go.
 
 ### C6. Guards and `@Nullable` that stay
 
-- `LintReport` constructor `if (!marks.contains(mark))` (`lint/LintReport.java:60`) is reached: `UnbalancedFineCheck` gives a Fine on a non-bar element that no reference follows both `FINE_NOT_ON_BAR` (`:137`) and `FINE_NOT_REFERENCED` (`:108`), two findings with equal `FlaggedAnnotation` marks on one element, and the element then has one mark. Stays.
 - `LintReport.marksOn` answers `List.of()` for an element with no mark (`:109-112`): a map lookup that misses, honestly partial and total in its contract. Stays.
-- `UnbalancedFineCheck.visit` returns for `attachment == null` (`:117-119`): `StaffElement.findAttachment` is a lookup that misses. Stays.
-- `LineInvariants.drawnLyricPlaceholder` `@Nullable` return: after D1-B it is the miss of `LayoutResult.getLyricPlaceholder`. Stays. The `IllegalStateException`s of `LineSelectionHandler.markBoundsSs` (`:233`, `:243`) are for the rows that own `ui/component/score`.
-- `Pass.lastElement` and `Song.lastElement()`: C3.
+- `BalancedFineCheck.visit` returns for `attachment == null` (`:117-119`): `StaffElement.findAttachment` is a lookup that misses. Stays.
+- `LayoutResult.getLyricPlaceholder` is a lookup that misses for an element with a syllable or one that cannot bear one, so its null is honest. `LineSelectionHandler.markBoundsSs` throws when a missing-lyric mark has no box, and the pointer test uses it.
+- The check of the Fine rule (`BalancedFineCheck`) holds no last element, and asks `StaffElement.isSongTerminal()`.
 - No guard of the target throws or returns an early default for a value that no caller produces, other than D1's.

@@ -88,6 +88,7 @@ import songscribe.ui.LocalizedMessage;
 import songscribe.ui.Mode;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
+import songscribe.ui.Output;
 import songscribe.ui.ViewScale;
 import songscribe.ui.ZoomController;
 import songscribe.ui.clipboard.ClipboardManager;
@@ -485,20 +486,7 @@ public final class ScoreView
 
     @Override
     public void setPreviewElement(@Nullable StaffElement element) {
-        if (element != null) {
-            var currentPreviewElement = EditModeManager.getPreviewElement();
-
-            if (currentPreviewElement != null) {
-                if (element instanceof NoteElement note
-                    && currentPreviewElement instanceof NoteElement currentNote) {
-                    note.setStaffPosition(currentNote.getStaffPosition());
-                }
-            } else {
-                EditModeManager.setPreviewElement(element);
-            }
-        }
-
-        EditModeManager.setPreviewElement(element);
+        replacePreviewElement(element);
 
         // The preview overlay caches the ink the renderers produced for the previous element,
         // so a new element is a rebuild, not merely a repaint. It must also re-anchor to the
@@ -506,6 +494,16 @@ public final class ScoreView
         // tracked, or the preview draws in the wrong spot until the mouse actually moves.
         PreviewElementManager.previewElementTypeDidChange();
         repaint();
+    }
+
+    @Override
+    public void replacePreviewElement(@Nullable StaffElement element) {
+        if (element instanceof NoteElement note
+            && EditModeManager.getPreviewElement() instanceof NoteElement currentNote) {
+            note.setStaffPosition(currentNote.getStaffPosition());
+        }
+
+        EditModeManager.setPreviewElement(element);
     }
 
     public void clearSelection() {
@@ -740,9 +738,20 @@ public final class ScoreView
     }
 
     /**
+     * The lyric in an open editor is committed first, because it changes the findings that decide
+     * the answer.
+     *
+     * @return false when the output must not be made: the user was already told why, so the caller
+     *     shows nothing more
+     */
+    public boolean confirmOutput(Output output) {
+        return finishPendingEntry() && output.confirm(this, getLintReport());
+    }
+
+    /**
      * Commits the lyric in an open editor, removes a grace note that waits for its host, and
-     * cancels a placement that waits for a click. Call it before the song is saved, and before the
-     * question whether the song is modified, because the lyric changes the song.
+     * cancels a placement that waits for a click. Call it before the question whether the song is
+     * modified, because the lyric changes the song.
      *
      * @return false when the lyric does not fit on its line: the user has seen the alert and the
      *     editor is still open, so the caller must stop

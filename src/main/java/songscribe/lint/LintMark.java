@@ -25,9 +25,6 @@ import songscribe.dom.StaffElement;
 /**
  * Where a lint finding sits in the score, and what the score view draws there.
  *
- * <p>Only a {@link Flagged} mark competes for its element's color, where playing, selection and
- * hover each win over the lint color.
- *
  * <p>A switch over these kinds has no default, so a new kind does not compile until each switch
  * handles it.
  */
@@ -36,6 +33,7 @@ public sealed interface LintMark {
     /** The mark stays on this element when an edit moves it. */
     StaffElement element();
 
+    /** The element itself takes the lint color. */
     record Flagged(StaffElement element) implements LintMark {
     }
 

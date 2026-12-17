@@ -45,7 +45,7 @@ Read `LyricChain` first.
 - `LyricNumbers`
 - `StoredLyric`
 - `LegacyLyricsImporter`
-- `MissingLyricCheck`
+- `CompleteLyricsCheck`
 
 ## Rules
 

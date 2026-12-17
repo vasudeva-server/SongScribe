@@ -532,7 +532,7 @@ public class LineComponent extends ScoreComponent
         var missingLyric = lyricHit == null
             ? selectionHandler.hitTestMissingLyricViewPoint(e.getPoint())
             : null;
-        var missingLyricElement = missingLyric == null ? null : missingLyric.mark().element();
+        var missingLyricElement = missingLyric == null ? null : missingLyric.element();
 
         if (lyricHit != null || missingLyricElement != null) {
             // Consumed either way: the press already selected the lyric, or mouseMoved hid the
@@ -825,7 +825,7 @@ public class LineComponent extends ScoreComponent
      * @param region       {@code null} when a click there gets none
      * @param missingLyric {@code null} when the point is on no "?"
      */
-    private record PointerHit(@Nullable HitRegion region, LineSelectionHandler.@Nullable MissingLyricHit missingLyric) {}
+    private record PointerHit(@Nullable HitRegion region, LintMark.@Nullable MissingLyric missingLyric) {}
 
     private PointerHit pointerHitAt(Point viewPoint) {
         return new PointerHit(

@@ -864,8 +864,6 @@ public class MainFrame extends JFrame {
         setTitle(title);
 
         if (titleBarLabel != null) {
-            var labelFg = UIManager.getColor("Label.foreground");
-
             if (isModified) {
                 var titleColor = UIManager.getColor("Label.foreground");
                 var editedColor = UIManager.getColor("Label.disabledForeground");
@@ -1033,32 +1031,19 @@ public class MainFrame extends JFrame {
 
     @Handler
     public void handleSaveAs(SaveAsCommand message) {
-        saveAs();
+        if (scoreView.confirmOutput(Output.SAVE)) {
+            chooseFileAndWrite();
+        }
     }
 
     public boolean save() {
-        if (!saveCanStart()) {
+        if (!scoreView.confirmOutput(Output.SAVE)) {
             return false;
         }
 
         var file = scoreView.getDocument().getFile();
 
         return file == null ? chooseFileAndWrite() : writeSong(file);
-    }
-
-    private boolean saveAs() {
-        return saveCanStart() && chooseFileAndWrite();
-    }
-
-    private boolean saveCanStart() {
-        // The pending entry ends first, because a lyric changes the lint report that decides
-        // whether the save is allowed.
-        return scoreView.finishPendingEntry() && saveIsAllowed();
-    }
-
-    /** Asked before the file chooser opens, because a "No" after it discards the user's choice of file. */
-    private boolean saveIsAllowed() {
-        return Output.SAVE.confirm(this, scoreView.getLintReport());
     }
 
     /** A file that is written is the file of the document afterwards; a failure leaves the document alone. */
@@ -1082,6 +1067,10 @@ public class MainFrame extends JFrame {
         return true;
     }
 
+    /**
+     * The user has already confirmed the save, because a "No" after the file chooser discards the
+     * user's choice of file.
+     */
     private boolean chooseFileAndWrite() {
         var document = scoreView.getDocument();
         var suggestedFileName = document.getFile() == null
@@ -1130,7 +1119,7 @@ public class MainFrame extends JFrame {
                     @Override
                     public void mouseClicked(MouseEvent e) {
                         if (UIUtils.isLeftDoubleClick(e)) {
-                            MainFrame.this.toggleZoom();
+                            toggleZoom();
                         }
                     }
                 }

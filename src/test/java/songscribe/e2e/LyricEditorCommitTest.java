@@ -36,8 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * What the lyric editor writes when Enter commits text that reaches it by a paste, past the keys
- * the editor handles itself, and what happens to the typed text when a command replaces the song or
- * the editor loses the focus.
+ * the editor handles itself, and what happens to the typed text when a command replaces or prints
+ * the song or the editor loses the focus.
  */
 class LyricEditorCommitTest extends E2ETest {
 
@@ -75,6 +75,19 @@ class LyricEditorCommitTest extends E2ETest {
         var question = dialogs.awaitAlertFromMenu("File > New", item -> item.getAction() instanceof NewAction);
         question.requireTitle(Strings.get(Strings.CONFIRM_TITLE_SAVE_CHANGES));
         dialogs.pressButton(question, Strings.get(Strings.BUTTON_DONT_SAVE));
+    }
+
+    @Test
+    void testPrintJudgesTheSongWithTheSyllableThatIsStillInTheEditor() {
+        typeASyllableOnTheNoteWithoutOne();
+
+        var alert = dialogs.awaitAlertFromMenu(Actions.PRINT_ACTION);
+
+        assertThat(dialogs.messageOf(alert))
+            .as("the typed syllable leaves the song with no error, so Print is not refused")
+            .isEqualTo(Strings.get(Strings.ALERT_PRINT_NOT_IMPLEMENTED));
+        alert.okButton().click();
+        app.robot().waitForIdle();
     }
 
     @Test

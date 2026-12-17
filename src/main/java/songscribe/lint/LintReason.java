@@ -27,6 +27,9 @@ import songscribe.dom.StaffElement;
 
 /**
  * One way to break a {@link LintRule}.
+ *
+ * <p>The declaration order is the order in which the user reads two findings of one rule on one
+ * element.
  */
 public enum LintReason {
 
@@ -36,15 +39,15 @@ public enum LintReason {
         Strings.LINT_REASON_REPEAT_NESTED, LintMark.Flagged::new),
     REPEAT_NOT_CLOSED(LintRule.BALANCED_REPEATS, LintHeading.REPEATS_UNBALANCED,
         Strings.LINT_REASON_REPEAT_NOT_CLOSED, LintMark.Flagged::new),
-    LYRIC_MISSING(LintRule.MISSING_LYRIC, LintHeading.LYRIC_MISSING,
+    LYRIC_MISSING(LintRule.COMPLETE_LYRICS, LintHeading.LYRIC_MISSING,
         Strings.LINT_REASON_LYRIC_MISSING, LintMark.MissingLyric::new),
-    FINE_NOT_ON_BAR(LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED,
+    FINE_NOT_ON_BAR(LintRule.BALANCED_FINE, LintHeading.FINE_UNBALANCED,
         Strings.LINT_REASON_FINE_NOT_ON_BAR, LintMark.FlaggedAnnotation::new),
-    FINE_ON_LAST_BAR(LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED,
+    FINE_ON_LAST_BAR(LintRule.BALANCED_FINE, LintHeading.FINE_UNBALANCED,
         Strings.LINT_REASON_FINE_ON_LAST_BAR, LintMark.FlaggedAnnotation::new),
-    FINE_NOT_REFERENCED(LintRule.UNBALANCED_FINE, LintHeading.FINE_UNBALANCED,
+    FINE_NOT_REFERENCED(LintRule.BALANCED_FINE, LintHeading.FINE_UNBALANCED,
         Strings.LINT_REASON_FINE_NOT_REFERENCED, LintMark.FlaggedAnnotation::new),
-    FINE_REFERENCE_WITHOUT_FINE(LintRule.UNBALANCED_FINE, LintHeading.FINE_MISSING,
+    FINE_REFERENCE_WITHOUT_FINE(LintRule.BALANCED_FINE, LintHeading.FINE_MISSING,
         Strings.LINT_REASON_FINE_REFERENCE_WITHOUT_FINE, LintMark.FlaggedAnnotation::new);
 
     private final LintRule rule;
@@ -67,9 +70,6 @@ public enum LintReason {
         return heading;
     }
 
-    /**
-     * @return plain text; a line break in it is {@code \n}
-     */
     String description() {
         return Strings.get(descriptionKey);
     }

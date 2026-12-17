@@ -28,7 +28,7 @@ import songscribe.dom.Song;
 /**
  * Gives the current {@link LintReport} of one song.
  *
- * <p>EDT only, by contract; reads the song only.
+ * <p>EDT only, by contract.
  */
 public final class Linter {
 

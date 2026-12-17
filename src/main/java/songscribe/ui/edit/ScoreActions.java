@@ -46,6 +46,12 @@ public interface ScoreActions {
 
     void setPreviewElement(@Nullable StaffElement element);
 
+    /**
+     * The preview is not placed. Call this only inside an edit, because the change of the song
+     * then places it. Elsewhere, call {@link #setPreviewElement}.
+     */
+    void replacePreviewElement(@Nullable StaffElement element);
+
     /** Reads exactly the keys in {@link #PLAYBACK_SYNC_PREFS_KEYS}, so the two change together. */
     void syncPlaybackPrefs();
 

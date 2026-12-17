@@ -47,19 +47,11 @@ public final class LintReport {
 
     private final Map<StaffElement, List<LintMark>> marksByElement = new IdentityHashMap<>();
 
-    /**
-     * @param findings in the order {@link #findings()} states
-     */
     private LintReport(List<LintFinding> findings) {
         this.findings = List.copyOf(findings);
 
         for (var finding : this.findings) {
-            var mark = finding.mark();
-            var marks = marksByElement.computeIfAbsent(finding.element(), _ -> new ArrayList<>());
-
-            if (!marks.contains(mark)) {
-                marks.add(mark);
-            }
+            marksByElement.computeIfAbsent(finding.element(), _ -> new ArrayList<>()).add(finding.mark());
         }
 
         marksByElement.replaceAll((_, marks) -> List.copyOf(marks));
@@ -74,19 +66,24 @@ public final class LintReport {
 
         findings.sort(
             Comparator.comparing((LintFinding finding) -> finding.element().location(), ElementLocation.SONG_ORDER)
-                      .thenComparing(LintFinding::rule));
+                      .thenComparing(LintFinding::rule)
+                      .thenComparing(LintFinding::reason));
 
         return new LintReport(findings);
     }
 
     /**
      * @return in the song order of the elements the findings mark, line first; findings on one
-     *     element in the declaration order of their {@link LintRule}s
+     *     element in the declaration order of their {@link LintRule}s, and findings of one rule in
+     *     the declaration order of their {@link LintReason}s
      */
     public List<LintFinding> findings() {
         return findings;
     }
 
+    /**
+     * @return every finding that draws {@code mark}, in the order of {@link #findings()}
+     */
     public List<LintFinding> findingsAt(LintMark mark) {
         return findings.stream().filter(finding -> finding.mark().equals(mark)).toList();
     }
@@ -96,8 +93,7 @@ public final class LintReport {
     }
 
     /**
-     * While this holds, the song cannot start to play with repeats. A playback that already runs is
-     * not stopped.
+     * Playback cannot follow the repeats of the song until its findings are corrected.
      */
     public boolean blocksPlaybackWithRepeats() {
         return findings.stream().anyMatch(finding -> finding.rule().blocksPlaybackWithRepeats());

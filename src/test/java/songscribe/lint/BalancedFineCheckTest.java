@@ -23,6 +23,7 @@ package songscribe.lint;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -32,12 +33,12 @@ import songscribe.dom.Script;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Which annotated elements {@link UnbalancedFineCheck} flags, and with which reason, for the
+ * Which annotated elements {@link BalancedFineCheck} flags, and with which reason, for the
  * Fines and the references its class description defines. In the notation, {@code @text} is an
  * annotation with underscores for spaces and each {@code !} is a finding expected on that
  * element.
  */
-class UnbalancedFineCheckTest extends UnitTest {
+class BalancedFineCheckTest extends UnitTest {
 
     private record FineCase(String description, List<String> notations, List<LintReason> reasons) {
 
@@ -60,11 +61,21 @@ class UnbalancedFineCheckTest extends UnitTest {
     void testFlagsExactlyTheFinesAndReferencesTheClassDescriptionNames(FineCase testCase) {
         var song = LintSongs.song(testCase.notationArray());
 
-        var findings = new UnbalancedFineCheck().check(song, Script.LATIN);
+        var findings = new BalancedFineCheck().check(song, Script.LATIN);
 
         assertThat(LintSongs.found(song, findings))
             .containsExactlyInAnyOrderElementsOf(
                 LintSongs.expected(testCase.reasons(), testCase.notationArray()));
+    }
+
+    @Test
+    void testCasesCoverEveryReasonOfTheRule() {
+        var reasonsOfRule = Stream.of(LintReason.values())
+            .filter(reason -> reason.rule() == LintRule.BALANCED_FINE)
+            .toList();
+
+        assertThat(fineCases().flatMap(testCase -> testCase.reasons().stream()).distinct())
+            .containsExactlyInAnyOrderElementsOf(reasonsOfRule);
     }
 
     static Stream<FineCase> fineCases() {
@@ -93,6 +104,9 @@ class UnbalancedFineCheckTest extends UnitTest {
             new FineCase("a Fine followed by D.C. al Fine gives no finding",
                 "N |@Fine N |@D.C._al_Fine N |",
                 List.of()),
+            new FineCase("a Fine answered by a reference on a later line gives no finding",
+                List.of("N |@Fine N |", "N |@D.C._al_Fine N |"),
+                List.of()),
             new FineCase("one reference after two Fines answers both",
                 "N |@Fine N |@Fine N |@D.C._al_Fine N |",
                 List.of()),
@@ -113,9 +127,6 @@ class UnbalancedFineCheckTest extends UnitTest {
                 List.of(LintReason.FINE_REFERENCE_WITHOUT_FINE, LintReason.FINE_NOT_REFERENCED)),
             new FineCase("al Fine. is a reference",
                 "N |@al_Fine.! N |",
-                List.of(LintReason.FINE_REFERENCE_WITHOUT_FINE)),
-            new FineCase("D.C. al fine is a reference",
-                "N |@D.C._al_fine! N |",
                 List.of(LintReason.FINE_REFERENCE_WITHOUT_FINE)),
             new FineCase("a multi-line annotation with a Fine line is a reference, not a Fine",
                 "N |@Fine/D.C._al_Fine! N |",

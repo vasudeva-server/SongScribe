@@ -27,12 +27,19 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.dom.StaffElement;
+import songscribe.dom.SyllableEnd;
 import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LyricNotes.syllable;
+import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
-/** When {@link Linter#getReport} answers a new report, and when the same one. */
+/**
+ * {@link Linter#getReport} answers the same report while nothing changes, and after a change the
+ * findings of the song and the script as they then are.
+ */
 class LinterTest extends UnitTest {
 
     private static Song song() {
@@ -67,18 +74,25 @@ class LinterTest extends UnitTest {
             undo.history().undo();
             var afterUndo = linter.getReport(Script.LATIN);
 
-            assertThat(afterEdit).isNotSameAs(before);
             assertThat(afterEdit.findings()).as("the new note has no lyric either").hasSize(before.findings().size() + 1);
-            assertThat(afterUndo).isNotSameAs(afterEdit);
             assertThat(afterUndo.findings()).hasSameSizeAs(before.findings());
         }
     }
 
     @Test
-    void testAChangeOfScriptGivesANewReport() {
-        var linter = new Linter(song());
-        var latin = linter.getReport(Script.LATIN);
+    void testAChangeOfScriptGivesTheFindingsOfThatScript() {
+        var note = syllable("la", SyllableEnd.WORD_END);
+        var linter = new Linter(songOfLines(List.<StaffElement>of(note)));
 
-        assertThat(linter.getReport(Script.BENGALI)).isNotSameAs(latin);
+        var latin = linter.getReport(Script.LATIN);
+        var bengali = linter.getReport(Script.BENGALI);
+
+        assertThat(latin.findings()).isEmpty();
+        assertThat(bengali.findings()).hasSize(1);
+
+        var finding = bengali.findings().getFirst();
+
+        assertThat(finding.reason()).isEqualTo(LintReason.LYRIC_MISSING);
+        assertThat(finding.element()).isSameAs(note);
     }
 }

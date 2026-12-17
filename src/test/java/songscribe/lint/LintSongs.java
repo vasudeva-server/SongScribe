@@ -44,7 +44,8 @@ import songscribe.dom.StaffElement;
  *       annotation with a line break is placed below the staff, because one above it has a
  *       single line;</li>
  *   <li>a token ends in one {@value #FINDING_MARK} for each finding a check is expected to
- *       report on it; the mark takes no part in the song (see {@link #markedPositions}).</li>
+ *       report on it; the mark takes no part in the song, and the marks of a token are the findings expected at its position in
+ *       song order.</li>
  * </ul>
  *
  * <p>Several notations make a song of several lines, one line each.
@@ -62,23 +63,11 @@ final class LintSongs {
     private LintSongs() {
     }
 
-    /**
-     * A song of one line per notation.
-     *
-     * @param notations one notation per line, in song order
-     * @return the song
-     */
     static Song song(String... notations) {
         return SongFactory.compactSong(Key.NO_ACCIDENTALS, (lineIndex, line, token) -> element(token), notations);
     }
 
-    /**
-     * The elements of {@code song}, line by line, in the order a lint check walks them.
-     *
-     * @param song the song to read
-     * @return every element of every line
-     */
-    static List<StaffElement> elementsInSongOrder(Song song) {
+    private static List<StaffElement> elementsInSongOrder(Song song) {
         var elements = new ArrayList<StaffElement>();
 
         for (var line : song.getLines()) {
@@ -88,34 +77,11 @@ final class LintSongs {
         return elements;
     }
 
-    /**
-     * The position of {@code element} in {@code song}'s song order.
-     *
-     * @param song    the song holding the element
-     * @param element an element of {@code song}, found by identity
-     * @return its index in {@link #elementsInSongOrder}
-     */
     static int positionOf(Song song, StaffElement element) {
-        var elements = elementsInSongOrder(song);
-
-        for (var i = 0; i < elements.size(); i++) {
-            //noinspection ObjectEquality
-            if (elements.get(i) == element) {
-                return i;
-            }
-        }
-
-        throw new IllegalArgumentException("not an element of the song: " + element);
+        return elementsInSongOrder(song).indexOf(element);
     }
 
-    /**
-     * The song positions that {@code notations} mark as wrong: a token followed by one
-     * {@value #FINDING_MARK} per finding it is expected to carry.
-     *
-     * @param notations the notations of {@link #song}, one per line
-     * @return one position per mark, in song order
-     */
-    static List<Integer> markedPositions(String... notations) {
+    private static List<Integer> markedPositions(String... notations) {
         var positions = new ArrayList<Integer>();
         var position = 0;
 
@@ -134,19 +100,9 @@ final class LintSongs {
         return positions;
     }
 
-    /**
-     * A finding as a test reads it: where it sits in song order, and its reason.
-     */
     record Found(int position, LintReason reason) {
     }
 
-    /**
-     * The findings as a test reads them.
-     *
-     * @param song     the song the findings are about
-     * @param findings the findings of a check
-     * @return one {@link Found} per finding, in the order given
-     */
     static List<Found> found(Song song, List<LintFinding> findings) {
         return findings.stream()
                        .map(finding -> new Found(positionOf(song, finding.element()), finding.reason()))
@@ -154,13 +110,7 @@ final class LintSongs {
     }
 
     /**
-     * The findings that {@code notations} mark as expected, each with its reason.
-     *
-     * @param reasons  the reason of each finding, one per mark of {@code notations} and in the same
-     *                 order
-     * @param notations the notations of {@link #song}, one per line
-     * @return one {@link Found} per mark
-     * @throws IllegalArgumentException when the marks and the reasons differ in number
+     * @param reasons one reason for each mark of {@code notations}, in the same order
      */
     static List<Found> expected(List<LintReason> reasons, String... notations) {
         var positions = markedPositions(notations);

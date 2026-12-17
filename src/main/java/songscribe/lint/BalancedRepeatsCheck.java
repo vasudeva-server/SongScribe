@@ -29,16 +29,17 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 
 /**
- * The check of {@link LintRule#BALANCED_REPEATS}: every repeat section is opened once and
- * closed once, by repeats, and no section opens inside another. What opens, closes and nests a
- * section is {@link RepeatSections}' rule.
+ * The check of {@link LintRule#BALANCED_REPEATS}: a repeat opens every repeat section, or the
+ * start of the song opens the first one; a right repeat closes each section once; and no section
+ * opens inside another. What opens, closes and nests a section is {@link RepeatSections}' rule.
  *
  * <p>Each finding is on the offending bar:
  *
  * <ul>
- *   <li>{@link LintReason#REPEAT_NOT_OPENED} on each closer with no open section.</li>
+ *   <li>{@link LintReason#REPEAT_NOT_OPENED} on each right repeat with no open section.</li>
  *   <li>{@link LintReason#REPEAT_NESTED} on each opener inside an open section.</li>
- *   <li>{@link LintReason#REPEAT_NOT_CLOSED} on each opener never closed.</li>
+ *   <li>{@link LintReason#REPEAT_NOT_CLOSED} on each opener that is not nested and whose section
+ *       no right repeat closes.</li>
  * </ul>
  */
 final class BalancedRepeatsCheck implements LintCheck {

@@ -23,6 +23,7 @@ package songscribe.lint;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -33,8 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The findings {@link BalancedRepeatsCheck} makes from the {@code RepeatSections} model: none for
- * a balanced song, and one row for each kind of finding: a closer with no open section, an opener
- * never closed, and a nested opener. The
+ * a balanced song, and one row for each kind of finding: a right repeat with no open section, an
+ * opener never closed, and a nested opener. The
  * repeat rules themselves are stated by {@code RepeatSectionsTest}. A bar the check must flag
  * ends in {@code !} in the notation.
  */
@@ -60,15 +61,25 @@ class BalancedRepeatsCheckTest extends UnitTest {
                 LintSongs.expected(testCase.reasons(), testCase.notation()));
     }
 
+    @Test
+    void testCasesCoverEveryReasonOfTheRule() {
+        var reasonsOfRule = Stream.of(LintReason.values())
+            .filter(reason -> reason.rule() == LintRule.BALANCED_REPEATS)
+            .toList();
+
+        assertThat(repeatCases().flatMap(testCase -> testCase.reasons().stream()).distinct())
+            .containsExactlyInAnyOrderElementsOf(reasonsOfRule);
+    }
+
     static Stream<RepeatCase> repeatCases() {
         return Stream.of(
             new RepeatCase("a balanced song gives no finding",
                 "N |: N :| N",
                 List.of()),
-            new RepeatCase("a closer after its section is closed is flagged as not opened",
+            new RepeatCase("a right repeat after its section is closed is flagged as not opened",
                 "|: N :| N :|!",
                 List.of(LintReason.REPEAT_NOT_OPENED)),
-            new RepeatCase("an opener with no closer after it is flagged as not closed",
+            new RepeatCase("an opener with no right repeat after it is flagged as not closed",
                 "|:! N",
                 List.of(LintReason.REPEAT_NOT_CLOSED)),
             new RepeatCase("an opener inside an open section is flagged as nested",

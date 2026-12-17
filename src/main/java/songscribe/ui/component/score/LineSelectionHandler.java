@@ -149,7 +149,7 @@ class LineSelectionHandler {
     /**
      * @return {@code null} when the point is not over a "?"
      */
-    @Nullable MissingLyricHit hitTestMissingLyricViewPoint(Point viewPoint) {
+    LintMark.@Nullable MissingLyric hitTestMissingLyricViewPoint(Point viewPoint) {
         var line = lc.getLine();
         var report = lc.getScoreView().getLintReport();
 
@@ -166,16 +166,8 @@ class LineSelectionHandler {
                     continue;
                 }
 
-                var placeholder = layoutResult.getLyricPlaceholder(element);
-
-                if (placeholder == null) {
-                    continue;
-                }
-
-                var boundsSs = layoutResult.lyricBoxRectSs(placeholder);
-
-                if (boundsSs.contains(pointSs)) {
-                    return new MissingLyricHit(missingLyric, boundsSs);
+                if (markBoundsSs(missingLyric, layoutResult).contains(pointSs)) {
+                    return missingLyric;
                 }
             }
         }
@@ -194,19 +186,15 @@ class LineSelectionHandler {
      */
     @Nullable LintMarkHit lintMarkAt(
         @Nullable HitRegion region,
-        @Nullable MissingLyricHit missingLyric,
+        LintMark.@Nullable MissingLyric missingLyric,
         LintReport report,
         LayoutResult layoutResult
     ) {
-        if (missingLyric != null) {
-            return new LintMarkHit(missingLyric.mark(), missingLyric.boundsSs());
-        }
+        LintMark mark = missingLyric;
 
-        if (region == null) {
-            return null;
+        if (mark == null && region != null) {
+            mark = lintMarkOf(region.target(), report);
         }
-
-        var mark = lintMarkOf(region.target(), report);
 
         if (mark == null) {
             return null;
@@ -299,8 +287,6 @@ class LineSelectionHandler {
             case LintMark.MissingLyric _ -> false;
         };
     }
-
-    record MissingLyricHit(LintMark.MissingLyric mark, Rectangle2D boundsSs) { }
 
     record LintMarkHit(LintMark mark, Rectangle2D boundsSs) { }
 
