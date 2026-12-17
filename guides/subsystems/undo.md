@@ -12,6 +12,7 @@ Read `ModificationSession` first.
 - `ModificationRules`
 - `DeliveredEdit`
 - `MutationReplayer`
+- `ProvisionalInsertion`
 - `SongDidChangeNotification`
 - `EditWasRefusedNotification`
 - `UndoStateDidChangeNotification`

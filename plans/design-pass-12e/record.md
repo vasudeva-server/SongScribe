@@ -26,7 +26,7 @@ Tests of other rows that also test members of the target:
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
-| 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | `.idea/inspectionProfiles/Project_Default.xml` is changed and is not the pass's work: keep it out of every commit. |
+| 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
 | 3 Unrepresentable states and placement | 🔄 | 📝 | — | The advisor check of `findings-3.md` is in progress. Checked: items 1, 2, 4, 6 and 7, the defect of item 2, and the table of guards that no caller can reach. Left: items 12a and 17, and the `@Nullable`s that stay. The structure of item 17 is new. Each item that is left was corrected after an answer of the advisor, and the advisor did not see the corrected text. |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
@@ -60,11 +60,11 @@ delete every note that no later step acts on. A finding for a later step goes in
 Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
-- `Line` holds a concrete `Song` (`dom/Line.java:75`) and calls ten of its
-  members: `lineCount`, `applyChange`, `getLine`, `indexOfLine`, `keyInheritance`,
-  `checkTerminalPolicyForInsertion`, `checkTerminalPolicyForReplacement`,
-  `checkTerminalPolicyForRemoval`, `isTerminal` and `isReplaying`; `LineSpans` also calls
-  `isReplaying`. `UnitTest.minimalSongMock()` therefore mocks the whole `Song` class. Row 12
+- `Line` holds a concrete `Song` (`dom/Line.java:73`) and calls eight of its
+  members: `lineCount`, `applyChange`, `modifyElement`, `getLine`, `indexOfLine`,
+  `keyInheritance`, `terminal` and `isReplaying`. The three policy checks and `isTerminal` are on
+  the `TerminalMaintainer` that `terminal` answers. `LineSpans` and `Span` also call
+  `isReplaying`, and `Span` calls `report`. `UnitTest.minimalSongMock()` therefore mocks the whole `Song` class. Row 12
   decides the narrow interface a line needs from its song. `Line.nextRun` and `previousRun`,
   which carry lyric chains across a line break, reach the neighboring lines through
   `indexOfLine`, `lineCount` and `getLine`, so the narrow interface must give a line its

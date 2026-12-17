@@ -178,11 +178,9 @@ class NoteDragHandler {
             return;
         }
 
-        if (dragLine == null || dragElementIndex == null) {
+        if (!isDragActive()) {
             return;
         }
-
-        var elementIndex = dragElementIndex;
 
         var clampedDelta = PitchShifter.clampDelta(dragGroup, deltaSp);
 
@@ -192,7 +190,7 @@ class NoteDragHandler {
             return;
         }
 
-        PitchShifter.moveGroup(dragLine, dragGroup, elementIndex, clampedDelta);
+        PitchShifter.moveGroup(dragGroup, clampedDelta);
 
         lastPlayedStaffPositionSp = originalDragStaffPositionSp + clampedDelta;
 

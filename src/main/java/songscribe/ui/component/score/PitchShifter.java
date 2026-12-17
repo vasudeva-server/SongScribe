@@ -85,7 +85,7 @@ public final class PitchShifter {
         var anchorIndex = group.getFirst().index();
 
         // Exactly what a mouse drag does on each move: shift the group.
-        moveGroup(line, group, anchorIndex, clampedDelta);
+        moveGroup(group, clampedDelta);
 
         commitPitchShift(line, group);
 
@@ -102,7 +102,7 @@ public final class PitchShifter {
      * {@code clampedDelta} must already be clamped via {@link #clampDelta}. A moved note's
      * accidental is left untouched: the song's chain walk decides it once the move is committed.
      */
-    static void moveGroup(Line line, List<PitchShiftEntry> group, int anchorIndex, int clampedDelta) {
+    static void moveGroup(List<PitchShiftEntry> group, int clampedDelta) {
         for (var entry : group) {
             var note = entry.line().noteAt(entry.index());
             note.setStaffPosition(new StaffPosition(entry.originalStaffPosition().value() + clampedDelta));

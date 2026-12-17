@@ -131,9 +131,8 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 12c | Edit and load recording | `dom`: `ModificationSession`, `EditSession`, `LoadSession`, `NestingCounter`, `EditOutcome`, `EditAnswer`, `DeliveredEdit`, `MutationReplayer`, `ProvisionalInsertion` | 🔄 | The bracket of an edit, what it records, and its replay. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12c/`. |
 | 12d | Song-wide invariants | `dom`: `TerminalMaintainer`, `TerminalType`, `KeyInheritance`, `SongStart`, `SongStartRule`, `SamePitchRule`, `RepeatSections`, `RedundantKeyRule`, `KeyEdit`, `ProjectedLine`, `ProjectedSong` | ⏳ | The rules that span lines: the terminal, the inherited key, the song start and the repeat sections. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12d/`. |
-| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes rows `12c` and `12d`, so it is last, and it holds each item that spans two of them. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
+| 12e | The document | `dom`: `Song`, `IndexedList`, `LineDraft`, `Script` | ⏳ | The large model, less key state, which is reviewed. It consumes row `12d`, so it is last, and it holds each item that spans both rows. `plans/design-pass-12/findings-1-2.md` holds the decisions of steps 1 and 2. The pass resumes at step 3, in `plans/design-pass-12e/`. |
 | 33 | Load | `dom`: `SongLoad`, `RawLoad`, `KeyedLoad`, `StampedLoad`, `PlacedLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `LeadingBarLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException` | ⏳ | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, so it follows row 12e, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. Its checks walk a `Song`, so it follows row 12e. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
@@ -181,19 +180,21 @@ reviewed.
   `BarElement`, `Beam`, `BeamLevel`, `BeatChange`, `BeatChangeAttachment`, `BeatUnit`,
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
   `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
-  `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
-  `DottableGlyphAppearance`, `DynamicAttachment`, `ElementAppearance`, `ElementBounds`,
-  `ElementChange`, `ElementLocation`, `ElementType`, `Ending`, `EndingSectionRule`,
+  `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
+  `DottableGlyphAppearance`, `DynamicAttachment`, `EditAnswer`, `EditOutcome`, `EditSession`,
+  `ElementAppearance`, `ElementBounds`,
+  `ElementChange`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
-  `Line`, `LineContent`, `LineElement`, `LineRange`, `LineSpans`, `Lyric`, `LyricAt`, `LyricChain`,
+  `Line`, `LineContent`, `LineElement`, `LineRange`, `LineSpans`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
   `LyricEdit`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
-  `MonthStyle`, `MusicCredit`, `MusicSource`, `NotatableValue`,
+  `ModificationSession`, `MonthStyle`, `MusicCredit`, `MusicSource`, `MutationReplayer`,
+  `NestingCounter`, `NotatableValue`,
   `NoteElement`, `NoteValue`, `NoteheadAppearance`, `PartialDate`, `PendingEnding`,
   `PendingHairpin`, `PendingSpan`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
-  `ProjectedEdit`, `ProjectedElements`, `QuarterNotesPerMinute`, `RecordedChange`,
+  `ProjectedEdit`, `ProjectedElements`, `ProvisionalInsertion`, `QuarterNotesPerMinute`, `RecordedChange`,
   `ReportedChange`, `RestElement`, `Size`, `Slide`, `SongMetadata`,
   `SongNumber`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
   `Ss`, `StaffElement`, `StaffElementRun`, `StartingMark`, `Stem`, `StructuralElement`,
@@ -219,8 +220,17 @@ the reason for it is still in hand.
   factories and the two span types build an entry.
 - **→ Pass 12d.** `KeyInheritanceLoadTest` was added by pass 12b and is untriaged: its subject is
   `KeyInheritance.settleAfterParsing`.
+- **→ Pass 12d.** `TerminalMoveTest` and `StrandedKeyChangeRemovalTest` were added by pass 12c and
+  are untriaged. The subject of the first is the terminal, which moves to a line that is added at
+  the end of the song. The subject of the second is an edit or a paste that removes a key change
+  which then restates the key, through `KeyInheritance` and `KeyEdit`.
+- **→ Pass 12d, → Pass 12e.** Items 5 and 8 of step 3, which the `findings-3.md` of both rows name,
+  are built. An `EditSession` holds one `MutationReplayer`, built with its song, and its `undo` and
+  `redo` take the batch alone. `MutationReplayer` (`dom/MutationReplayer.java:97`, `:98`, `:119`,
+  `:120`) calls `Song.removeLine` and `Song.addLine`, so item 4 of row 12e puts its two primitives
+  there. A `ProvisionalInsertion` holds a `NoteElement`.
 - **→ Pass 12e.** Items 10, 13, 14, 15, 16 and 18 of step 3, which the `findings-3.md` of rows
-  `12c` to `12e` name, are built. One open item builds on them: `SongLoad.SongBuild.build`
+  `12d` and `12e` name, are built. One open item builds on them: `SongLoad.SongBuild.build`
   (`dom/SongLoad.java`) answers the `PendingMarks` alone, so `SongBuild.Result` of item 17
   replaces that return type, and no type that a reader extends. `SongMetadata` has four
   components: the number, the title, the subtitle and the attribution. `unofficialTranslation` is
@@ -313,31 +323,37 @@ the reason for it is still in hand.
   does with one.
 - **→ Pass 13.** `ElementModification` (`message/mutation`) states as prose that
   `beforeElement` and `afterElement` are snapshots of one element, but its public record
-  constructor accepts any pair. `Line.java:520` is the one production site;
+  constructor accepts any pair. `EditSession.modifyElement` (`dom/EditSession.java:315`) is the one
+  production site that builds one from an element, and it makes both clones itself.
+  `ElementModification.inverse` builds one from the two snapshots of another, and
   `ChainEditTest.java:49` builds one by hand. So `ChainEdit.modified` and
   `ChainEdit.isRestamp` keep branches for pairs that no production code records: an
   `after` that is not a note, and `endsInForce(after)` that differs from
   `endsInForce(before)`. They answer such a pair correctly, so they are not defects. The
   correct structure: `ElementModification` becomes a final class with a private
-  constructor and one factory that takes the element and the mutator and makes both
-  clones itself. It is not a record, for the JLS §8.10.4 reason `ChainedAccidental`'s
+  constructor and one factory that takes the line, the index, the fields and the mutator, and
+  makes both clones itself. The session checks that an edit is open before it calls the
+  factory, because the factory runs the mutator. `inverse` uses the private constructor. It is
+  not a record, for the JLS §8.10.4 reason `ChainedAccidental`'s
   class Javadoc states. `ChainEdit.modified` then reads one element type.
-- **→ Pass 13.** Recording completeness (the first rule in `guides/subsystems/undo.md`)
+- **→ Pass 13.** Recording completeness (the Javadoc of `Song.withModification`)
   is a contract on the modification bracket, and no type enforces it. Every setter on a
   live element is public, for example `NoteElement.setStaffPosition`
   (`NoteElement.java:82`), `choose` (`:332`), `pitchAs` (`:336`) and `adopt` (`:340`).
-  A write outside a `Line.modifyElement` mutator (`Line.java:493`, `:507`) is not
+  A write outside a `Line.modifyElement` mutator (`Line.java:463`, `:490`) is not
   recorded, so undo does not see it, and `Song.applyChange` runs no chain walk for it:
   the note keeps a stale or undecided accidental state, and
   `NoteElement.chainedAccidental()` throws later. No production caller does this by
   mistake today. Two write live notes outside a recorded change on purpose:
-  `PitchShifter.moveGroup` (`ui/component/score/PitchShifter.java:145`) moves staff
+  `PitchShifter.moveGroup` (`ui/component/score/PitchShifter.java:105`) moves staff
   positions live during a drag, and `commitPitchShift` puts them back and records the
-  move; `GraceModeManager.enterGraceNote` (`ui/edit/GraceModeManager.java:406`) and
-  `abort` (`:565`) insert and remove a grace note untracked and stamp its neighbors
-  plainly through `AccidentalChain.Restamp.stamp`. Row 13 decides the route by which a
-  write to a live element is recorded, and the form those two sites take for a change
-  that is deliberately not recorded. A fix for accidental intent alone is a special case
+  move; `ProvisionalInsertion` (`dom/ProvisionalInsertion.java`) is a type for such a change: it
+  inserts a note under a suspension and stamps the notes that its landing reaches, and `commit`
+  records all of it or `abort` takes it back. Row 13 decides the route by which a
+  write to a live element is recorded, and whether the live drag takes the form of
+  `ProvisionalInsertion`. The user answers the second question, because it changes what the
+  score shows: today every accidental stays as it was until the drag ends, and with that form
+  the accidentals would change during the drag. A fix for accidental intent alone is a special case
   of this rule, not a fix.
 - **→ Pass 18.** `ElementColumn.setXSs` is package-private, and three `layout`
   methods write a column's X through it: `LayoutEngine.placeColumnsHorizontally`
@@ -386,6 +402,17 @@ the reason for it is still in hand.
   and are untriaged: their subject is the line layout.
 - **→ Pass 18.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
   subject is the layout of the attribution block.
+- **→ Pass 16.** `MusicXmlAnnotationTest` was extended by pass 12c, with an annotation on a bar, and
+  is untriaged.
+- **→ Pass 18.** These tests were changed by pass 12c and are untriaged: `AnnotationPlacementTest`
+  (an annotation on a bar), `InsertionSpacingCalculatorTest` (a rest in the place of the second
+  note of a glissando) and `VoltaAlignmentFixtureTest` (it compares only the `<part>` element of
+  the document with the fixture).
+- **→ Pass 21.** `ui/clipboard/FragmentTest` (the glissando of a copied note, and the bar in front of
+  a key change that restates the key) and `ui/clipboard/PasteSpanReconciliationTest` (one test of
+  an accepted span in place of two) were changed by pass 12c and are untriaged.
+- **→ Pass 25.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
+  click of `PreviewElementInserter`.
 - **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
   the double-click on the attribution block, which opens Song Settings.
 - **→ Pass 31.** `MissingLyricCheckTest`, `LintSongs` and `e2e/PlayBlockedByLintTest` are

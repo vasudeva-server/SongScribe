@@ -34,8 +34,7 @@ Read `KeyChangeElement` first.
   key changes stranded, lines measured before a commit) from the one enumeration of key-moving
   changes, because a second enumeration disagrees silently.
 - Remove a stranded key change in every edit that moves a key, and reject a file that holds
-  one, because neither covers the other. Of the bars in front of it, remove only a single barline
-  without an annotation, because an edit in another place must not lose what the user wrote.
+  one, because neither covers the other.
 - Ask the placement predicate whether a position accepts a key change, and keep every position
   rule out of command availability, because an unavailable position must show as an insertion
   marker that disappears.

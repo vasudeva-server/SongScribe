@@ -38,5 +38,5 @@ In `RepeatSections.OpenSection` (`dom/RepeatSections.java:148`), a null `opener`
 
 ### What stays, and the defects
 
-- **Guards that stay.** The three policy checks of `TerminalMaintainer`. They keep the invariant of the song against each `Line` primitive. `TerminalMaintainer.currentTerminalType`, with no terminal (`dom/TerminalMaintainer.java:179`). It is an impossible state, and it stops the application.
+- **Guards that stay.** The three policy checks of `TerminalMaintainer`. They keep the invariant of the song against each `Line` primitive. `TerminalMaintainer.currentTerminalType`, with no terminal (`dom/TerminalMaintainer.java:179`). It is an impossible state, and it stops the application. Item 7 of row 12e changes the parameters of `TerminalMaintainer.isTerminal`, because it spans both rows.
 - **`@Nullable`s that stay.** `ElementType.terminalType`, `KeyInheritance.inheritedKeyOf`, `keyMoveOf`, `InheritanceChain.stop` and `RepeatSections.sectionStart`. Each is honestly partial.

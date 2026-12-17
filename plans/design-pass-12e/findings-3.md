@@ -120,10 +120,11 @@ If you refuse item 4, `place()` calls `Song.addLine(int, Line)`.
 - `Song.isTerminal(StaffElement, Line)` takes an element and the line it is on, and nothing keeps the two in agreement. Its three outside callers (`PreviewElementManager:590`, `HorizontalSpacingCalculator:415`, `LayoutHitTester:227`) change as follows, and the method is deleted:
   - `PreviewElementManager` asks `line.isTerminalAt(lastIdx)`, and `LayoutHitTester` asks `line.isTerminalAt(i)`.
   - `HorizontalSpacingCalculator` asks `lastElement.isSongTerminal()`, because it has the element of a column and no index. That element can be a projected clone. The test compares the element with the last element of its line by identity, so a clone answers false, with a parent line or without one, as today.
+- `TerminalMaintainer.isTerminal(StaffElement, Line)` takes the same two parameters, and its callers (`Line.isTerminalAt` and two policy checks of `TerminalMaintainer`) each pass the element at an index of the line. It becomes `isTerminalAt(Line, int)`.
 
 ### 12a. One "set and record" helper on `Song`
 
-`setMetadata`, `setFonts`, `mutateMetadata`, `mutateLayout` and `mutateLyrics` (`dom/Song.java:357`–`:450`) each write "when the value is equal, stop; else record the change in a bracket". One private method holds it: `change(Object current, Object newValue, Mutation mutation, Runnable apply)`. It compares with `equals`. Its parameters are not null, because no caller passes null. `mutateLyrics` calls it inside its labeled bracket, and a bracket that records nothing delivers nothing.
+`setFonts`, `mutateMetadata`, `mutateLayout` and `mutateLyrics` (`dom/Song.java:365`–`:425`) each write "when the value is equal, stop; else record the change in a bracket". One private method holds it: `change(Object current, Object newValue, Mutation mutation, Runnable apply)`. It compares with `equals`. Its parameters are not null, because no caller passes null. `mutateLyrics` calls it inside its labeled bracket, and a bracket that records nothing delivers nothing.
 
 ### What stays, and the defects
 
