@@ -104,7 +104,7 @@ adversarial review.
 **`KeyEdit`**
 
 ```
-`KeyEdit` (class Javadoc)
+`KeyEdit` (class Javadoc): accepted by the user in step 8
 
   Proposing: a key edit that gives an existing key change the key in front of it
   deletes that key change, because it would draw nothing.
