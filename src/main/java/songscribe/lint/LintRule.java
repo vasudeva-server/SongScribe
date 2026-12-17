@@ -24,6 +24,7 @@ import java.util.List;
 
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+
 /**
  * A rule the song as it is now must keep. Every breach is an error: there is no severity, and
  * every breach restricts the output of the song.
@@ -42,10 +43,10 @@ public enum LintRule {
         }
     },
 
-    /** Every slot carries a lyric in the active script, or an open lyric chain covers it. */
+    /** Every element that can bear a syllable is sung in the active script: it holds a lyric, or a tie reaches it. */
     MISSING_LYRIC(new MissingLyricCheck()),
 
-    /** Every Fine stands on a bar, before the end, with a later reference to it, and the reverse. */
+    /** Every Fine stands on a bar before the end of the song and a reference follows it, and every reference follows a Fine. */
     UNBALANCED_FINE(new UnbalancedFineCheck());
 
     private final LintCheck check;

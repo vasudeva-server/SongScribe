@@ -65,9 +65,6 @@ public final class LintReport {
         marksByElement.replaceAll((_, marks) -> List.copyOf(marks));
     }
 
-    /**
-     * @param activeScript the script the score shows
-     */
     public static LintReport of(Song song, Script activeScript) {
         var findings = new ArrayList<LintFinding>();
 

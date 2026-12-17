@@ -33,20 +33,17 @@ import songscribe.dom.StaffElement;
  * The check of {@link LintRule#UNBALANCED_FINE}: every Fine stands where the song can end, and
  * every Fine and every reference to one come in a pair, the Fine first.
  *
- * <p>An element's annotation is the one text annotation it carries. Two kinds of annotation
- * take part, and every other annotation is ignored:
+ * <p>Two kinds of annotation take part, and every other annotation is ignored:
  *
  * <ul>
  *   <li>A <em>Fine</em> is an annotation whose whole text, without surrounding whitespace, is
  *       {@value #FINE_TEXT} in any case: {@code Fine} and {@code FINE} are both a Fine.</li>
  *   <li>A <em>reference</em> is any other annotation whose text holds {@value #FINE_TEXT} as a
  *       whole word, in any case. {@code D.C. al Fine}, {@code D.C. al fine} and
- *       {@code al Fine.} are references; {@code Finest} is not.</li>
+ *       {@code al Fine.} are references; {@code Finest} is not. Whatever else the text says, the
+ *       bare word makes it a reference, so {@code a fine tone} with no Fine before it is a
+ *       finding.</li>
  * </ul>
- *
- * <p>The reference test is deliberately the bare word: any annotation with {@value #FINE_TEXT}
- * as a whole word, in any case, is taken to refer to a Fine, whatever else it says. So
- * {@code a fine tone} with no Fine before it is a finding.
  *
  * <p>Each finding is on the annotated element, and one element may carry several:
  *
@@ -68,16 +65,6 @@ final class UnbalancedFineCheck implements LintCheck {
 
     private static final Pattern REFERENCE_PATTERN = Pattern.compile("\\bfine\\b", Pattern.CASE_INSENSITIVE);
 
-    /**
-     * Finds every misplaced or unmatched Fine, and every reference with no Fine, in
-     * {@code song}.
-     *
-     * @param song the song to examine; read only
-     * @return the findings
-     * @invariant a song with no Fine and no reference gives no finding
-     * @invariant a Fine on a bar before the last element, followed later by a reference, gives
-     *     no finding, and neither does that reference
-     */
     @Override
     public List<LintFinding> check(Song song, Script activeScript) {
         return new Pass().run(song);

@@ -40,7 +40,7 @@ public record LintFinding(LintReason reason, StaffElement element) {
     }
 
     /**
-     * @return display text
+     * @return plain text; a line break in it is {@code \n}
      */
     public String description() {
         return reason.description();

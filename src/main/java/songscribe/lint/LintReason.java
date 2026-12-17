@@ -68,7 +68,7 @@ public enum LintReason {
     }
 
     /**
-     * @return display text
+     * @return plain text; a line break in it is {@code \n}
      */
     public String description() {
         return Strings.get(descriptionKey);

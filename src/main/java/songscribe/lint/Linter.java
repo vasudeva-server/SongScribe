@@ -55,8 +55,6 @@ public final class Linter {
     /**
      * Answers the same instance while {@link Song#getRevision} and {@code activeScript} are
      * unchanged.
-     *
-     * @param activeScript the script the score shows
      */
     public LintReport getReport(Script activeScript) {
         var current = linted;

@@ -44,17 +44,11 @@ import songscribe.dom.Song;
  * <p>Only the active script is checked, because the score shows and edits that script only. A
  * song with elements and no lyric in the active script gives a finding for every slot.
  *
- * <p>Each slot sung on no syllable gives one finding, with the reason
+ * <p>Each slot sung on no syllable gives exactly one finding, with the reason
  * {@link LintReason#LYRIC_MISSING}.
  */
 final class MissingLyricCheck implements LintCheck {
 
-    /**
-     * @param song         the song to examine; read only
-     * @param activeScript the script the score shows
-     * @return the findings; empty only when every slot of the song is sung in the active script
-     * @invariant a slot gets at most one finding
-     */
     @Override
     public List<LintFinding> check(Song song, Script activeScript) {
         var findings = new ArrayList<LintFinding>();

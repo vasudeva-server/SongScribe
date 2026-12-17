@@ -19,7 +19,7 @@ Tests, under `src/test/java/songscribe/lint/`: `BalancedRepeatsCheckTest.java`,
 | 1 Map | ✅ | ✅ | — | One system, the whole target, and nothing without a clear owner. The types that show findings belong to rows 14, 18 and 25. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | An incremental compile can fail with a NullAway error at `ScoreViewController.java:1056`, where the parameter is `@Nullable`. `./scripts/compile.sh clean --test` passes. This holds for each later step. |
+| 4 Contracts | ✅ | n/a | — | An incremental compile can fail with a NullAway error at `ScoreViewController.java:1056`, where the parameter is `@Nullable`. `./scripts/compile.sh clean --test` passes. This holds for each later step. |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -63,10 +63,6 @@ register at step 9, before this file is deleted.
 
 Each is a report of the map's read, and the step that takes it confirms it in the tree.
 
-- **→ Step 4.** The Javadoc of `UnbalancedFineCheck` describes its mechanism, and the Javadoc of
-  `BalancedRepeatsCheck.check` and `UnbalancedFineCheck.check` restates the method.
-- **→ Step 4.** The Javadoc of `LintMark` says that every consumer switches over the kinds with no
-  default. `LineSelectionHandler.hitTestMissingLyricViewPoint` uses `instanceof`.
 - **→ Pass 24.** `TrillAction.lintInputsDidChange` (`ui/action/TrillAction.java:89`) and the override
   in `TupletAction.java:108` refresh action state from the lint message.
 
@@ -75,3 +71,6 @@ Each is a report of the map's read, and the step that takes it confirms it in th
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
+
+None. Every domain promise of `UnbalancedFineCheck` and `MissingLyricCheck` stood in their Javadoc at
+`6581b2ea`, the start commit, and so is settled.

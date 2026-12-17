@@ -32,8 +32,7 @@ import songscribe.dom.Song;
 interface LintCheck {
 
     /**
-     * @param song         the song to examine; read only
-     * @param activeScript the script the score shows
+     * @param song the song to examine; read only
      * @return every breach of the rule in {@code song}, in any order
      */
     List<LintFinding> check(Song song, Script activeScript);

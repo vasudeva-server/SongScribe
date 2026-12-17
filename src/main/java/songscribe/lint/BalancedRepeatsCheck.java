@@ -43,15 +43,6 @@ import songscribe.dom.Song;
  */
 final class BalancedRepeatsCheck implements LintCheck {
 
-    /**
-     * Finds every unbalanced repeat in {@code song}.
-     *
-     * @param song the song to examine; read only
-     * @return the findings
-     * @invariant a balanced song, and a song with no repeat, gives no finding
-     * @invariant every finding is on a bar for which
-     *     {@code ElementType.closesRepeat()} or {@code ElementType.opensRepeatSection()} holds
-     */
     @Override
     public List<LintFinding> check(Song song, Script activeScript) {
         var sections = RepeatSections.of(song);
