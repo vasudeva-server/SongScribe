@@ -22,8 +22,8 @@ judged against what it promises; the promise against what the domain requires; a
 test against whether the design could have enforced it instead. Nothing in this
 skill is judged by how many lines or branches ran.
 
-Once the review is done and fixes are applied, stop: the user decides what runs
-next.
+Once the review is done and fixes are applied, commit the work, per *Close the
+review*, and stop: the user decides what runs next.
 
 ### The main session directs, and the agents read
 
@@ -428,7 +428,16 @@ into the section, and stop as that rule states.
 
 ### Close the review
 
-Set the Status line to `Fixed`. Read the **Result:** paragraphs, and summarize what
+Set the Status line to `Fixed`.
+
+Commit every change in the working tree except `plans/check-findings.md`: invoke
+the `commit` skill with the argument *"Commit every changed and untracked file
+except `plans/check-findings.md`."* The findings file stays uncommitted, because
+it is this skill's working state and a new review refuses to start while it
+exists. This instruction is the user's standing request for that commit, so do
+not ask before it.
+
+Read the **Result:** paragraphs, and summarize what
 changed, design and contract changes first. For each fix, say what the code or
 test did before, what it does now, and what that means in practice, in the plain
 language that `reference/check-findings.md` asks for. Name each decision that the
