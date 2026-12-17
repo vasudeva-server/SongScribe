@@ -85,11 +85,11 @@ final class MusicXmlUnits {
     }
 
     /**
-     * Never rounds, because a rounded line width would move on every open and save.
+     * Never rounds, because a rounded line width would move on every open and save. Refuses a
+     * position that is out of the range of a {@code double}.
      *
      * @param tenths null when the document does not state the position
      * @return null when {@code tenths} is null
-     * @throws SAXException when {@code tenths} is out of the range of a {@code double}
      */
     static @Nullable Double statedSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
         if (tenths == null) {

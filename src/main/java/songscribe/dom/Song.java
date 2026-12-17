@@ -44,7 +44,15 @@ import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
 
 /**
- * The model for data that is read from and written to SongScribe files.
+ * The document of SongScribe: the header values and the lines of one song.
+ *
+ * <p>A song is in a load or open for editing. {@code new Song(Ss)} gives a song open for editing,
+ * with one line. {@link #newInLoad} gives a song with no line, which is in a load until
+ * {@link #openForEditing}. In a load, and under {@link #withoutMutationTracking}, a change records
+ * nothing for undo and posts nothing, and the song repairs nothing that an edit would repair.
+ *
+ * <p>Outside a load and a suspension of mutation tracking, the song has at least one line. A setter
+ * that is given the value that the song holds records nothing.
  */
 public final class Song {
 
@@ -396,17 +404,18 @@ public final class Song {
     }
 
     /**
-     * The song keeps at least one line: a fresh line takes the place of a sole line, with the key
-     * that the sole line starts in. The removal of the last line leaves a terminal on the new last
-     * line. A closing repeat at the end of that line stays a closing repeat, so {@code :|:} becomes
-     * {@code :|}, and any other line then ends in a final double barline. The final double barline
-     * takes the place of a single or a double barline that ends that line, and follows any other
-     * element.
+     * Must be called inside a modification bracket. It repairs no lyric chain: {@link #deleteLine}
+     * is the deletion that a user performs.
      *
-     * <p>The last note of the line before is untied, and the change report has no entry for that
-     * untie. No lyric chain is repaired: {@link #deleteLine} is the deletion that a user performs.
-     *
-     * <p>Must be called in an edit.
+     * @effects a sole line is replaced by a new line that starts in the key that the sole line
+     *     started in and ends in a final double barline, whatever bar ended the sole line
+     * @effects a line that becomes the first line keeps the key that it ran in
+     * @effects when the last line is removed, the new last line ends in a terminal: a closing repeat
+     *     that ends it stays a closing repeat, so {@code :|:} becomes {@code :|}, and any other
+     *     ending becomes a final double barline, which takes the place of a single or a double
+     *     barline and follows any other element
+     * @effects the last note of the line before is untied, and the change report has no entry for
+     *     that untie
      */
     void removeLine(int index) {
         var deletedLine = lines.get(index);
@@ -440,13 +449,13 @@ public final class Song {
     }
 
     /**
-     * Deletes the line at {@code lineIndex} with {@link #removeLine} and repairs the words and
-     * melismas that ran across it, on the lines that now stand on either side of the gap.
+     * Must be called inside a modification bracket.
      *
-     * <p>Must be called inside a modification bracket.
-     *
+     * @effects each effect of {@link #removeLine}
      * @effects each key change that the deletion leaves restating the key before it is removed, on
      *     every line that the moved key reaches
+     * @effects in each script, the words and melismas on the two sides of the gap stay apart when
+     *     the deleted line held the end of a word in that script, and otherwise join across the gap
      */
     public void deleteLine(int lineIndex) {
         var deletedLine = lines.get(lineIndex);
@@ -488,14 +497,6 @@ public final class Song {
      */
     public void replaceTerminal(TerminalType incomingType) {
         terminal.replaceTerminal(incomingType);
-    }
-
-    /**
-     * {@code false} in a load and under a suspension of mutation tracking; {@code true} in an undo
-     * and in a redo.
-     */
-    boolean recordsChanges() {
-        return modifications.recordsChanges();
     }
 
     /**
@@ -630,8 +631,7 @@ public final class Song {
     }
 
     /**
-     * Changes one element of {@code line} in place. An edit must be open, except in a load or
-     * under a suspension. A recorded change decides accidental states as {@link #applyChange} does.
+     * A recorded change decides accidental states as {@link #applyChange} does.
      *
      * @param fields  the spans, the keys and the accidentals are judged by these alone, so a change
      *                to a field that is not named leaves them wrong

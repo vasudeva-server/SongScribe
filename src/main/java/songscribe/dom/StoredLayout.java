@@ -22,15 +22,12 @@ package songscribe.dom;
 /**
  * The layout values of a song that its file states and that no edit changes.
  *
- * @param lineWidth                 positive
+ * @param lineWidth                 must be positive
  * @param attributionUserYOffsetSs positive downward, from the position that layout gives the
  *                                 attribution block
  */
 public record StoredLayout(Ss lineWidth, LineRest lineRest, double attributionUserYOffsetSs) {
 
-    /**
-     * The values of a song that no file states.
-     */
     public static StoredLayout ofNewSong(Ss lineWidth) {
         return new StoredLayout(lineWidth, LineRest.DEFAULT, 0);
     }

@@ -21,9 +21,10 @@
 package songscribe.dom;
 
 /**
- * A new line that is built element by element before {@link #place} puts it in its song, during a
- * load or a suspension of mutation tracking. An append repairs nothing around the element, which is
- * correct only while the line is in no song: no lyric chain or glissando can reach it yet.
+ * A new line that is built element by element before {@link #place} puts it at the end of the song
+ * that it was built for, during a load or a suspension of mutation tracking. An append repairs
+ * nothing around the element, which is correct only while the line is in no song: no lyric chain or
+ * glissando can reach it yet.
  */
 public final class LineDraft {
 
@@ -37,23 +38,23 @@ public final class LineDraft {
     }
 
     /**
-     * The line's own state, such as its key, is set on it directly.
+     * The line that {@link #place} puts in the song: the same object before and after it.
      */
     public Line line() {
         return line;
     }
 
     /**
-     * The line is not placed yet.
+     * Must be called before {@link #place}.
      */
     public void append(StaffElement element) {
         line.addElement(element);
     }
 
     /**
-     * The line becomes the last line of its song. It is not placed yet, and the song is in a load or
-     * under a suspension of mutation tracking: nothing is repaired at the line break in front of the
-     * line, so in an edit a word or a melisma that crosses that break would stay unrepaired.
+     * Must be called once, while the song is in a load or under a suspension of mutation tracking.
+     * Nothing is repaired at the line break in front of the line, so in an edit a word or a
+     * melisma that crosses that break would stay unrepaired.
      */
     public void place() {
         song.insertLine(song.lineCount(), line);

@@ -193,8 +193,9 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
         return line;
     }
-/**
-     * The element is in a line of its song.
+
+    /**
+     * The element must be in a line of its song.
      */
     public ElementLocation location() {
         var line = requireParentLine();
@@ -218,7 +219,6 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
 
         return line.isTerminalAt(lastIdx) && line.getElement(lastIdx) == this;
     }
-
 
     /**
      * Only {@code Line.attach} and {@code Line.detach} call it, to keep the class's two-way tie.

@@ -49,8 +49,6 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
 
     abstract boolean isReplaying();
 
-    abstract boolean recordsChanges();
-
     abstract boolean repairsItself();
 
     abstract void withoutMutationTracking(Runnable body);

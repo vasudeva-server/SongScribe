@@ -81,7 +81,8 @@ public final class DocumentValidation {
     }
 
     /**
-     * A value that is no finite number is refused as malformed.
+     * Refuses a value that is no finite number as malformed, though its text parses: {@code NaN}
+     * and {@code Infinity}.
      */
     public static double parseDoubleOrThrow(Logger log, String tag, String raw) throws SAXException {
         double value;

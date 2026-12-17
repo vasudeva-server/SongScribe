@@ -32,7 +32,7 @@ Tests of other rows that also test members of the target:
 | 1 Map | ✅ | ✅ | — | Row 12 ran steps 1 and 2 as one pass before it was split. `plans/design-pass-12/findings-1-2.md` holds the **Decision:** lines of step 2 for all five rows, and `plans/design-pass-12/step-2-build.md` is its plan. The last of rows `12a` to `12e` to close deletes `plans/design-pass-12/`. |
 | 2 Class design | ✅ | ✅ | [step-2-build.md](../design-pass-12/step-2-build.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -97,10 +97,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 4.** Step 3 also changed these types outside the target: `TerminalMaintainer`,
-  `KeyInheritance`, `StaffElement` (`location`, `isSongTerminal`), `DocumentFonts`, `FontKey`,
-  `HeaderMapper`, `MusicXmlUnits` (`statedSs`, `offsetSs`), `DocumentValidation` and
-  `SongSettingsOutput`. Their contracts are read with those of the target.
+- **→ Step 5.** `Song.removeLine` has no production caller but `Song.deleteLine`, and six test
+  classes call it directly (`SongAccidentalWalkTest`, `LineDeletionTest`, `InheritedKeyPropagationTest`,
+  `EndingSectionRuleTest`, `ChangeReportResolutionTest`, `DeliveredEditTest`). Each such case skips
+  the stranded-key sweep and the lyric repair of `deleteLine`, which a user's deletion always runs.
 - **→ Step 5.** No test states these results of step 3:
   - A damaged MusicXML number refuses the file: a width that is zero, negative or not finite, a
     line rest below the minimum or not finite, a row height adjustment that is `NaN`, and a
@@ -120,3 +120,71 @@ register at step 9, before this file is deleted.
 Every domain promise step 4 wrote without confirmation, grouped by class, in the
 four-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
+
+**`Song`**
+
+`Song.insertEmptyLine(int)`
+
+  Proposing: an empty line breaks no lyric chain, so a word or a melisma that crosses a place where
+  an empty line is inserted still crosses it. A new first line starts in the key that the old first
+  line ran in, and the old first line keeps its key.
+
+  Today: both agree with the code. The chain sentence was already in the Javadoc and I kept it; the
+  code only inserts the line and repairs no chain.
+
+  Also defensible: an inserted line is a line break like any other, which ends a melisma, as a
+  notator who thinks "new line, new phrase" would expect.
+
+`Song.removeLine(int)`
+
+  Proposing: a line that becomes first keeps the key it ran in. When the last line goes, a closing
+  repeat that ends the new last line stays a closing repeat (`:|:` becomes `:|`), and any other
+  ending becomes a final double barline.
+
+  Today: agrees. The user confirmed the sole-line case (new line, the key of the sole line, final
+  double barline). The longer-song terminal sentence was already in the Javadoc and the first-line
+  key was in no Javadoc; both are read from the body.
+
+  Also defensible: `:|:` ends the song with a final double barline, because `:|` at the end of a
+  song has nothing to repeat to.
+
+`Song.deleteLine(int)`
+
+  Proposing: in each script, the words and melismas on the two sides of the gap stay apart when the
+  deleted line held the end of a word in that script, and join across the gap otherwise.
+
+  Today: agrees; read from `LyricRun.repairChainsAfterDeletion`.
+
+  Also defensible: they always stay apart, so a deletion never makes a syllable continue into a
+  syllable that it was not written next to.
+
+`Song.replaceTerminal(TerminalType)`
+
+  Proposing: the new final barline carries the annotation and the hand-placed offsets of the one it
+  replaces.
+
+  Today: agrees (approved at step 2, item 4); the Javadoc was already there.
+
+  Also defensible: none found.
+
+`Song.lyricWords(Script)`
+
+  Proposing: each syllable is in exactly one word and a word is all its syllables across notes and
+  line breaks; a melisma adds nothing to its word and ends it; a word holds a hyphen only where a
+  compound joins or a syllable's text has one.
+
+  Today: agrees with `SongLyricWordsTest` and the code. Kept from the existing Javadoc, read from
+  the body.
+
+  Also defensible: a melisma ends a word only at the melisma's last note, not at its first.
+
+**`LineRest`**
+
+`LineRest.MIN_SS`
+
+  Proposing: a line rest below 1.0 staff space is refused, and the minimum is part of the contract.
+
+  Today: agrees. The value is the clamp that a past commit applied; no source says why it is 1.0.
+
+  Also defensible: any other floor, or none, with layout then clamping the spring; I found no
+  musical reason for 1.0.

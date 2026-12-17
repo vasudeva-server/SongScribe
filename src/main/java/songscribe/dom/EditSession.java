@@ -95,8 +95,7 @@ final class EditSession extends ModificationSession {
         return replayMode.isOn();
     }
 
-    @Override
-    boolean recordsChanges() {
+    private boolean recordsChanges() {
         return !suspension.isOn();
     }
 

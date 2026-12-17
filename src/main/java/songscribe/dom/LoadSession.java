@@ -61,11 +61,6 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    boolean recordsChanges() {
-        return false;
-    }
-
-    @Override
     boolean repairsItself() {
         return false;
     }
