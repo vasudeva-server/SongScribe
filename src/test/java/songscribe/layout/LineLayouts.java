@@ -29,6 +29,7 @@ import songscribe.dom.Song;
 import songscribe.font.DocumentFonts;
 
 import static songscribe.dom.SongFactory.atLineWidth;
+import static songscribe.dom.SongFactory.lineWidths;
 
 /**
  * Lays out and measures lines of songs in the default document fonts, with Latin lyrics, at the line
@@ -56,11 +57,17 @@ public final class LineLayouts {
      * too full. {@code build} runs once for each width tried.
      */
     public static Song narrowestSongToFit(Supplier<Song> build, int lineIndex) {
-        for (var lineWidthSs = NARROWEST_LINE_WIDTH_SS;lineWidthSs <= WIDEST_LINE_WIDTH_SS;
-             lineWidthSs += LINE_WIDTH_STEP_SS) {
-            var song = atLineWidth(lineWidthSs, build);
+        return narrowestSongToFit(build, lineIndex, LYRIC_MEASUREMENT);
+    }
 
-            if (InsertionSpacingCalculator.fitsInPlace(song.getLine(lineIndex), Map.of(), LYRIC_MEASUREMENT)) {
+    /** As {@link #narrowestSongToFit(Supplier, int)}, with the lyrics measured by {@code lyricMeasurement}. */
+    public static Song narrowestSongToFit(Supplier<Song> build, int lineIndex, LyricMeasurement lyricMeasurement) {
+        var lineWidths = lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS, LINE_WIDTH_STEP_SS).iterator();
+
+        while (lineWidths.hasNext()) {
+            var song = atLineWidth(lineWidths.nextDouble(), build);
+
+            if (InsertionSpacingCalculator.fitsInPlace(song.getLine(lineIndex), Map.of(), lyricMeasurement)) {
                 return song;
             }
         }

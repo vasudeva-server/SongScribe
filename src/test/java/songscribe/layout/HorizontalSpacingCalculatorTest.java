@@ -24,7 +24,6 @@ import java.awt.Font;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.function.Supplier;
-import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -46,6 +45,7 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.note;
 
@@ -130,9 +130,7 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             .as("the fixture reaches the case only if the line ends with the note that opens the connector")
             .isNotNull();
 
-        var margins = DoubleStream
-            .iterate(NARROWEST_MARGIN_SS, marginSs -> marginSs <= WIDEST_MARGIN_SS, marginSs -> marginSs + MARGIN_STEP_SS)
-            .toArray();
+        var margins = lineWidths(NARROWEST_MARGIN_SS, WIDEST_MARGIN_SS, MARGIN_STEP_SS).toArray();
         var fittingCount = 0;
 
         for (var marginSs : margins) {

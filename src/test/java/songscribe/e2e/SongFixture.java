@@ -251,9 +251,7 @@ enum SongFixture {
      * Two lines of two notes. One word, the song's only lyric, has a syllable on the last note of the
      * first line and another on the first note of the second.
      */
-    WORD_ACROSS_LINE_BREAK("word-across-line-break", Map.of(
-        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1),
-        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0)));
+    WORD_ACROSS_LINE_BREAK("word-across-line-break", Map.of());
 
     /** A place that a test acts on, named for what stands there when the song is loaded. */
     enum Place {

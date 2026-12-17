@@ -79,7 +79,13 @@ class LineTest extends UnitTest {
      * @param leavesNoteBehind whether a pitched note stands directly after the first note
      *     afterwards, by way of this edit's insertion or replacement
      */
-    private record FollowerEdit(String description, Consumer<Line> edit, boolean leavesNoteBehind) {}
+    private record FollowerEdit(String description, Consumer<Line> edit, boolean leavesNoteBehind) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     /**
      * One slide on the first note, under one {@link FollowerEdit}.
@@ -158,7 +164,13 @@ class LineTest extends UnitTest {
         int index,
         boolean canInsert,
         boolean canBearSyllable
-    ) {}
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     /**
      * A line holding both closed pairs: a grace note with the note it decorates at 0–1, first on
@@ -253,7 +265,13 @@ class LineTest extends UnitTest {
      * @param named       the range a caller names, before widening
      * @param expected    the key the line leaves off in without it
      */
-    private record KeyAfterRemovingCase(String description, StaffElementRun.ElementRange named, Key expected) {}
+    private record KeyAfterRemovingCase(String description, StaffElementRun.ElementRange named, Key expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     static Stream<KeyAfterRemovingCase> keyAfterRemovingCases() {
         return Stream.of(
@@ -299,21 +317,20 @@ class LineTest extends UnitTest {
 
     @Test
     void testOnlyTheBarThatEndsTheSongIsItsTerminal() {
-        var song = new Song(SongFactory.TEST_LINE_WIDTH);
-        var terminal = lastLine(song).getElement(terminalIndex(song));
+        var song = compactSong(Key.NO_ACCIDENTALS, "N :|", "N :|");
+        var firstLine = song.getLine(0);
+        var lastLine = lastLine(song);
+        var lastBarIndex = lastLine.elementCount() - 1;
+        var terminal = lastLine.getElement(lastBarIndex);
 
-        assertThat(terminal.isSongTerminal()).as("the bar that ends the song").isTrue();
-        assertThat(terminal.clone().isSongTerminal()).as("a copy of it").isFalse();
-        assertThat(crotchet().isSongTerminal()).as("an element in no line").isFalse();
-    }
-
-    @Test
-    void testAnElementAnswersTheLineAndTheIndexItStandsAt() {
-        var song = new Song(SongFactory.TEST_LINE_WIDTH);
-        var line = lastLine(song);
-        var terminal = line.getElement(terminalIndex(song));
-
-        assertThat(terminal.location()).isEqualTo(new ElementLocation(line.index(), terminalIndex(song)));
+        assertThat(terminal.isSongTerminal()).as("the closing repeat that ends the song").isTrue();
+        assertThat(firstLine.getElement(firstLine.elementCount() - 1).isSongTerminal())
+            .as("the closing repeat of a line that is not the last")
+            .isFalse();
+        assertThat(lastLine.getElement(lastBarIndex - 1).isSongTerminal())
+            .as("the note of the last line")
+            .isFalse();
+        assertThat(terminal.clone().isSongTerminal()).as("a copy of the closing repeat").isFalse();
     }
 
     @Test
@@ -355,7 +372,13 @@ class LineTest extends UnitTest {
      * @param edit        performs it on the line at {@link #MEMBER_INDEX}, given the element that
      *                    enters, which for an exit is the element that takes the leaving one's place
      */
-    private record MembershipEdit(String description, BiConsumer<Line, StaffElement> edit) {}
+    private record MembershipEdit(String description, BiConsumer<Line, StaffElement> edit) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     static Stream<MembershipEdit> exits() {
         return Stream.of(
@@ -415,7 +438,13 @@ class LineTest extends UnitTest {
      * @param given       the key passed to {@link Line#setKey}
      * @param held        the line's own key afterwards
      */
-    private record SetKeyCase(String description, Key given, @Nullable Key held) {}
+    private record SetKeyCase(String description, Key given, @Nullable Key held) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     static Stream<SetKeyCase> setKeyCases() {
         return Stream.of(

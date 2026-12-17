@@ -69,7 +69,7 @@ final class HeaderMapper {
 
     private Ss lineWidth;
     private LineRest lineRest = LineRest.DEFAULT;
-    private double attributionUserYOffsetSs = 0;
+    private @Nullable Double attributionUserYOffsetSs = null;
 
     private double rowHeightAdjustmentSs = 0;
 
@@ -114,10 +114,6 @@ final class HeaderMapper {
     // empty are indistinguishable).
     private String subtitle = "";
 
-    // True once the attribution Y offset has been recovered. The writer emits the
-    // same relative-y on every attribution credit, so only the first is read.
-    private boolean attributionOffsetRead = false;
-
     private HeaderMapper(Ss lineWidth) {
         this.lineWidth = lineWidth;
     }
@@ -135,7 +131,8 @@ final class HeaderMapper {
     }
 
     StoredLayout storedLayout() {
-        return new StoredLayout(lineWidth, lineRest, attributionUserYOffsetSs);
+        return new StoredLayout(lineWidth, lineRest,
+                attributionUserYOffsetSs == null ? 0 : attributionUserYOffsetSs);
     }
 
     /**
@@ -312,7 +309,7 @@ final class HeaderMapper {
      * The writer emits the same {@code relative-y} on every attribution credit.
      */
     private void readAttributionOffsetOnce(@Nullable FormattedText creditWords) throws SAXException {
-        if (attributionOffsetRead || creditWords == null) {
+        if (attributionUserYOffsetSs != null || creditWords == null) {
             return;
         }
 
@@ -323,7 +320,6 @@ final class HeaderMapper {
         }
 
         attributionUserYOffsetSs = offsetSs;
-        attributionOffsetRead = true;
     }
 
     /**

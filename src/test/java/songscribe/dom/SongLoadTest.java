@@ -181,7 +181,13 @@ class SongLoadTest extends UnitTest {
      * @param description  the case, as the test's display name
      * @param verification asserts the settled song and its report
      */
-    private record OrderCase(String description, SongSource source, Verification verification) {}
+    private record OrderCase(String description, SongSource source, Verification verification) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("orderCases")
@@ -310,7 +316,13 @@ class SongLoadTest extends UnitTest {
      * @param lines       builds the song's lines
      * @param lineNumber  the 1-based number of the line that holds the first stranded key change
      */
-    private record StrandedCase(String description, LineBuilder[] lines, int lineNumber) {}
+    private record StrandedCase(String description, LineBuilder[] lines, int lineNumber) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     static Stream<StrandedCase> strandedCases() {
         return Stream.of(
@@ -391,7 +403,13 @@ class SongLoadTest extends UnitTest {
      * @param elements    the elements of the song's one line
      * @param offender    the element whose beat change leaves the range once the tempo change is gone
      */
-    private record RefusedLoadCase(String description, List<StaffElement> elements, ElementLocation offender) {}
+    private record RefusedLoadCase(String description, List<StaffElement> elements, ElementLocation offender) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusedLoadCases")

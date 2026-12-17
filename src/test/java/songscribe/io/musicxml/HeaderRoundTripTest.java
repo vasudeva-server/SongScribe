@@ -48,14 +48,21 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * What the head of a song keeps through a write and a read: the number, the title, the subtitle,
- * the credits, the place, the dates, the fonts of the eight roles, and the layout values: the line
+ * the credits, the place, the dates, the fonts of the eight roles, the text blocks below the score,
+ * and the layout values: the line
  * width, the line rest, the offset of the attribution and the row height adjustment.
  */
 class HeaderRoundTripTest extends UnitTest {
 
     private static final int FIRST_NON_DEFAULT_SIZE = 31;
 
-    private static final double EXTRA_SS = 2.5;
+    private static final double LINE_WIDTH_EXTRA_SS = 1.5;
+
+    private static final double LINE_REST_EXTRA_SS = 2.5;
+
+    private static final double ATTRIBUTION_OFFSET_SS = 3.5;
+
+    private static final double ROW_HEIGHT_ADJUSTMENT_SS = 4.5;
 
     private static final Set<FontKey> ALL_ROLES = EnumSet.allOf(FontKey.class);
 
@@ -85,16 +92,18 @@ class HeaderRoundTripTest extends UnitTest {
     @Test
     void testTheLayoutValuesOfAFileSurviveASaveAndAReopen() throws Exception {
         var layout = new StoredLayout(
-            new Ss(TEST_LINE_WIDTH.value() + EXTRA_SS), new LineRest(LineRest.DEFAULT.valueSs() + EXTRA_SS), EXTRA_SS);
+            new Ss(TEST_LINE_WIDTH.value() + LINE_WIDTH_EXTRA_SS),
+            new LineRest(LineRest.DEFAULT.valueSs() + LINE_REST_EXTRA_SS),
+            ATTRIBUTION_OFFSET_SS);
         var song = atLayout(layout, () -> fullSong(EnumSet.noneOf(FontKey.class)));
-        song.setRowHeightAdjustmentSs(EXTRA_SS);
+        song.setRowHeightAdjustmentSs(ROW_HEIGHT_ADJUSTMENT_SS);
 
         var reopened = roundTrip(song);
 
         assertThat(reopened.getLineWidthSs()).isEqualTo(layout.lineWidth());
         assertThat(reopened.getLineRest()).isEqualTo(layout.lineRest());
         assertThat(reopened.getAttributionUserYOffsetSs()).isEqualTo(layout.attributionUserYOffsetSs());
-        assertThat(reopened.getRowHeightAdjustmentSs()).isEqualTo(EXTRA_SS);
+        assertThat(reopened.getRowHeightAdjustmentSs()).isEqualTo(ROW_HEIGHT_ADJUSTMENT_SS);
     }
 
     @Test

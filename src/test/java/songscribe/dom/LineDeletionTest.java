@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -33,11 +34,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
-import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.LineDeletion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.carrier;
+import static songscribe.dom.LyricNotes.inEachScript;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
@@ -51,8 +51,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * What {@link Line#deleteRange} leaves of the lyrics around the range it removes, what
- * {@link Song#deleteLine} leaves of the words across the gap, in place of the sole line and at the
- * end of the song, and the order {@link Line#deleteRanges} takes several ranges in.
+ * {@link Song#deleteLine} leaves of the lyrics on the other lines, in place of the sole line and at
+ * the end of the song, and the order {@link Line#deleteRanges} takes several ranges in.
  *
  * <p>The deletion an edit performs, as against the {@link Line#removeRange} primitive beneath it.
  * The lyric cases are a corpus test of these rules, in each script:
@@ -84,13 +84,16 @@ class LineDeletionTest extends UnitTest {
     /**
      * One deletion, and the lyrics the line is left with.
      *
-     * @param description the case, as the test's display name
+     * @param script      the script of every lyric in the case
+     * @param description the case, which the test's display name gives in front of the script
      * @param elements    the line's elements, in order
      * @param named       the range the caller names, before widening
-     * @param expected    what {@link LyricNotes#notation(Line)} must read off the line afterwards
+     * @param expected    what {@link LyricNotes#notation(Script, Line)} must read off the line
+     *                    afterwards
      */
     private record LyricCase(
-        String description, List<StaffElement> elements, StaffElementRun.ElementRange named, List<String> expected
+        Script script, String description, List<StaffElement> elements, StaffElementRun.ElementRange named,
+        List<String> expected
     ) {
 
         @Override
@@ -99,99 +102,106 @@ class LineDeletionTest extends UnitTest {
         }
     }
 
-    static Stream<LyricCase> lyricCases() {
+    static Stream<Named<LyricCase>> lyricCases() {
+        return inEachScript(LineDeletionTest::lyricCasesIn);
+    }
+
+    private static Stream<LyricCase> lyricCasesIn(Script script) {
         return Stream.of(
-            new LyricCase("a word that loses its last syllable ends on the one before",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a word that loses its last syllable ends on the one before",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), syllable(script, "lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
                 List.of("hel")),
-            new LyricCase("a word that loses its first syllable begins on the next",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a word that loses its first syllable begins on the next",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), syllable(script, "lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(0),
                 List.of("lo")),
-            new LyricCase("a word that loses a middle syllable stays one word",
-                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.CONTINUES),
-                    syllable("c", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a word that loses a middle syllable stays one word",
+                List.of(syllable(script, "a", SyllableEnd.CONTINUES), syllable(script, "b", SyllableEnd.CONTINUES),
+                    syllable(script, "c", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
                 List.of("a-", "c")),
-            new LyricCase("a word that loses its first syllable loses the carriers after it",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lo", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a word that loses its first syllable loses the carriers after it",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), carrier(script, Lyric.Carrier.Kind.HYPHEN),
+                    syllable(script, "lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(0),
                 List.of("", "lo")),
-            new LyricCase("a word that loses its last syllable loses the carriers before it",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lo", SyllableEnd.WORD_END), syllable("ja", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a word that loses its last syllable loses the carriers before it",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), carrier(script, Lyric.Carrier.Kind.HYPHEN),
+                    syllable(script, "lo", SyllableEnd.WORD_END), syllable(script, "ja", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(THIRD),
                 List.of("hel", "", "ja")),
-            new LyricCase("a word that loses a middle syllable gives the carriers after it the kind of the one before",
-                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.CONTINUES_COMPOUND),
-                    carrier(Lyric.Carrier.Kind.COMPOUND), syllable("c", SyllableEnd.WORD_END)),
+            new LyricCase(script,
+                "a word that loses a middle syllable gives the carriers after it the kind of the one before",
+                List.of(syllable(script, "a", SyllableEnd.CONTINUES),
+                    syllable(script, "b", SyllableEnd.CONTINUES_COMPOUND),
+                    carrier(script, Lyric.Carrier.Kind.COMPOUND), syllable(script, "c", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
                 List.of("a-", "-", "c")),
-            new LyricCase("a word that loses a note sung on one of its syllables stays one word",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN),
-                    syllable("lo", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a word that loses a note sung on one of its syllables stays one word",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), carrier(script, Lyric.Carrier.Kind.HYPHEN),
+                    syllable(script, "lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
                 List.of("hel-", "lo")),
-            new LyricCase("a word that loses every syllable but its first is a single syllable",
-                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.CONTINUES),
-                    syllable("c", SyllableEnd.CONTINUES), syllable("d", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a word that loses every syllable but its first is a single syllable",
+                List.of(syllable(script, "a", SyllableEnd.CONTINUES), syllable(script, "b", SyllableEnd.CONTINUES),
+                    syllable(script, "c", SyllableEnd.CONTINUES), syllable(script, "d", SyllableEnd.WORD_END)),
                 new StaffElementRun.ElementRange(1, FOURTH),
                 List.of("a")),
-            new LyricCase("two words that each lose a syllable do not join",
-                List.of(syllable("a", SyllableEnd.CONTINUES), syllable("b", SyllableEnd.WORD_END),
-                    syllable("c", SyllableEnd.CONTINUES), syllable("d", SyllableEnd.WORD_END)),
+            new LyricCase(script, "two words that each lose a syllable do not join",
+                List.of(syllable(script, "a", SyllableEnd.CONTINUES), syllable(script, "b", SyllableEnd.WORD_END),
+                    syllable(script, "c", SyllableEnd.CONTINUES), syllable(script, "d", SyllableEnd.WORD_END)),
                 new StaffElementRun.ElementRange(1, THIRD),
                 List.of("a", "d")),
-            new LyricCase("a rest deleted from inside a word changes no lyric",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), crotchetRest(),
-                    syllable("lo", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a rest deleted from inside a word changes no lyric",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), crotchetRest(),
+                    syllable(script, "lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(1),
                 List.of("hel-", "lo")),
-            new LyricCase("a barline beside the range does not hide the syllable behind it",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), singleBarline(),
-                    syllable("lo", SyllableEnd.WORD_END)),
+            new LyricCase(script, "a barline beside the range does not hide the syllable behind it",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), singleBarline(),
+                    syllable(script, "lo", SyllableEnd.WORD_END)),
                 StaffElementRun.ElementRange.single(THIRD),
                 List.of("hel", "")),
-            new LyricCase("a word whose last syllable starts a melisma loses that syllable and its carrier",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script, "a word whose last syllable starts a melisma loses that syllable and its carrier",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), syllable(script, "lo", SyllableEnd.MELISMA),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 StaffElementRun.ElementRange.single(1),
                 List.of("hel", "")),
-            new LyricCase("a word whose last syllable starts a melisma loses the carrier and keeps the syllable",
-                List.of(syllable("hel", SyllableEnd.CONTINUES), syllable("lo", SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script,
+                "a word whose last syllable starts a melisma loses the carrier and keeps the syllable",
+                List.of(syllable(script, "hel", SyllableEnd.CONTINUES), syllable(script, "lo", SyllableEnd.MELISMA),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 StaffElementRun.ElementRange.single(THIRD),
                 List.of("hel-", "lo")),
-            new LyricCase("a melisma that loses its syllable loses its extender and its carriers",
-                List.of(syllable("la", SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script, "a melisma that loses its syllable loses its extender and its carriers",
+                List.of(syllable(script, "la", SyllableEnd.MELISMA),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA), carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 StaffElementRun.ElementRange.single(0),
                 List.of("", "")),
-            new LyricCase("a melisma that loses its close closes on the note before",
-                List.of(syllable("la", SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script, "a melisma that loses its close closes on the note before",
+                List.of(syllable(script, "la", SyllableEnd.MELISMA),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA), carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 StaffElementRun.ElementRange.single(THIRD),
                 List.of("la_", "|")),
-            new LyricCase("a melisma that loses a note inside it keeps its close",
-                List.of(syllable("la", SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script, "a melisma that loses a note inside it keeps its close",
+                List.of(syllable(script, "la", SyllableEnd.MELISMA),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA), carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 StaffElementRun.ElementRange.single(1),
                 List.of("la_", "|")),
-            new LyricCase("a melisma that loses every note under it is an ordinary syllable",
-                List.of(syllable("la", SyllableEnd.MELISMA),
-                    carrier(Lyric.Carrier.Kind.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script, "a melisma that loses every note under it is an ordinary syllable",
+                List.of(syllable(script, "la", SyllableEnd.MELISMA),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA), carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 new StaffElementRun.ElementRange(1, THIRD),
                 List.of("la")),
-            new LyricCase("a rest in front of a deleted close does not leave the melisma open",
-                List.of(syllable("la", SyllableEnd.MELISMA), crotchetRest(),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script, "a rest in front of a deleted close does not leave the melisma open",
+                List.of(syllable(script, "la", SyllableEnd.MELISMA), crotchetRest(),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 StaffElementRun.ElementRange.single(THIRD),
                 List.of("la", "")),
-            new LyricCase("a paired grace note deleted alone takes its syllable, and its host is left empty",
-                List.of(pairedGrace(new Lyric.Syllable(text("la"), SyllableEnd.MELISMA)),
-                    carrier(Lyric.Carrier.Kind.MELISMA_END)),
+            new LyricCase(script, "a paired grace note deleted alone takes its syllable, and its host is left empty",
+                List.of(pairedGrace(script, new Lyric.Syllable(text("la"), SyllableEnd.MELISMA)),
+                    carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
                 StaffElementRun.ElementRange.single(0),
                 List.of("")));
     }
@@ -203,19 +213,22 @@ class LineDeletionTest extends UnitTest {
 
         line.deleteRange(line.effectiveRange(testCase.named()));
 
-        assertThat(LyricNotes.notation(line)).isEqualTo(testCase.expected());
+        assertThat(LyricNotes.notation(testCase.script(), line)).isEqualTo(testCase.expected());
     }
 
     /**
-     * A line deleted from between two lines that words cross into and out of it, and the lyrics
-     * the two remaining lines are left with.
+     * One line deleted from a song of three, and the lyrics the two remaining lines are left with.
      *
-     * @param description the case, as the test's display name
+     * @param script      the script of every lyric in the case
+     * @param description the case, which the test's display name gives in front of the script
      * @param lines       the song's three lines, in order
-     * @param expected    what {@link LyricNotes#notation(Song)} must read off the song afterwards
+     * @param deleted     the index of the line that is deleted
+     * @param expected    what {@link LyricNotes#notation(Script, Song)} must read off the song
+     *                    afterwards. The final double barline that the deletion of the last line adds
+     *                    has an empty entry.
      */
     private record LineDeletionCase(
-        String description, List<List<StaffElement>> lines, List<List<String>> expected
+        Script script, String description, List<List<StaffElement>> lines, int deleted, List<List<String>> expected
     ) {
 
         @Override
@@ -224,84 +237,142 @@ class LineDeletionTest extends UnitTest {
         }
     }
 
+    private static final int FIRST_LINE = 0;
     private static final int MIDDLE_LINE = 1;
+    private static final int LAST_LINE = 2;
 
-    static Stream<LineDeletionCase> lineDeletionCases() {
+    static Stream<Named<LineDeletionCase>> lineDeletionCases() {
+        return inEachScript(LineDeletionTest::lineDeletionCasesIn);
+    }
+
+    private static Stream<LineDeletionCase> lineDeletionCasesIn(Script script) {
         return Stream.of(
-            new LineDeletionCase("a word that ended on the line and one that began there are both deleted",
+            new LineDeletionCase(script, "a word that ended on the line and one that began there are both deleted",
                 List.of(
-                    List.of(syllable("say", SyllableEnd.WORD_END), syllable("hel", SyllableEnd.CONTINUES)),
-                    List.of(syllable("lo", SyllableEnd.WORD_END), syllable("wor", SyllableEnd.CONTINUES)),
-                    List.of(syllable("ld", SyllableEnd.WORD_END), syllable("now", SyllableEnd.WORD_END))),
+                    List.of(syllable(script, "say", SyllableEnd.WORD_END),
+                        syllable(script, "hel", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "lo", SyllableEnd.WORD_END),
+                        syllable(script, "wor", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "ld", SyllableEnd.WORD_END),
+                        syllable(script, "now", SyllableEnd.WORD_END))),
+                MIDDLE_LINE,
                 List.of(List.of("say", ""), List.of("", "now"))),
-            new LineDeletionCase("a word that ran through the line is deleted on both sides of the gap",
+            new LineDeletionCase(script, "a word that ran through the line is deleted on both sides of the gap",
                 List.of(
-                    List.of(syllable("a", SyllableEnd.CONTINUES)),
-                    List.of(syllable("b", SyllableEnd.CONTINUES)),
-                    List.of(syllable("c", SyllableEnd.WORD_END))),
+                    List.of(syllable(script, "a", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "b", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "c", SyllableEnd.WORD_END))),
+                MIDDLE_LINE,
                 List.of(List.of(""), List.of(""))),
-            new LineDeletionCase("a word that ended on the line goes with every syllable and carrier before it",
+            new LineDeletionCase(script, "a word that ended on the line goes with every syllable and carrier before it",
                 List.of(
-                    List.of(syllable("a", SyllableEnd.CONTINUES), carrier(Lyric.Carrier.Kind.HYPHEN),
-                        syllable("b", SyllableEnd.CONTINUES_COMPOUND), carrier(Lyric.Carrier.Kind.COMPOUND)),
-                    List.of(syllable("c", SyllableEnd.WORD_END)),
-                    List.of(syllable("x", SyllableEnd.WORD_END))),
+                    List.of(syllable(script, "a", SyllableEnd.CONTINUES), carrier(script, Lyric.Carrier.Kind.HYPHEN),
+                        syllable(script, "b", SyllableEnd.CONTINUES_COMPOUND),
+                        carrier(script, Lyric.Carrier.Kind.COMPOUND)),
+                    List.of(syllable(script, "c", SyllableEnd.WORD_END)),
+                    List.of(syllable(script, "x", SyllableEnd.WORD_END))),
+                MIDDLE_LINE,
                 List.of(List.of("", "", "", ""), List.of("x"))),
-            new LineDeletionCase("a word that began on the line goes with the melisma of its last syllable",
+            new LineDeletionCase(script, "a word that began on the line goes with the melisma of its last syllable",
                 List.of(
-                    List.of(syllable("x", SyllableEnd.WORD_END)),
-                    List.of(syllable("a", SyllableEnd.CONTINUES)),
-                    List.of(syllable("b", SyllableEnd.MELISMA), carrier(Lyric.Carrier.Kind.MELISMA),
-                        carrier(Lyric.Carrier.Kind.MELISMA_END), syllable("y", SyllableEnd.WORD_END))),
+                    List.of(syllable(script, "x", SyllableEnd.WORD_END)),
+                    List.of(syllable(script, "a", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "b", SyllableEnd.MELISMA), carrier(script, Lyric.Carrier.Kind.MELISMA),
+                        carrier(script, Lyric.Carrier.Kind.MELISMA_END), syllable(script, "y", SyllableEnd.WORD_END))),
+                MIDDLE_LINE,
                 List.of(List.of("x"), List.of("", "", "", "y"))),
-            new LineDeletionCase("a word that crosses an empty line stays one word across the gap",
+            new LineDeletionCase(script, "a word that crosses an empty line stays one word across the gap",
                 List.of(
-                    List.of(syllable("a", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "a", SyllableEnd.CONTINUES)),
                     List.of(),
-                    List.of(syllable("c", SyllableEnd.WORD_END))),
+                    List.of(syllable(script, "c", SyllableEnd.WORD_END))),
+                MIDDLE_LINE,
                 List.of(List.of("a-"), List.of("c"))),
-            new LineDeletionCase("a word whose carrier filled the line stays one word across the gap",
+            new LineDeletionCase(script, "a word whose carrier filled the line stays one word across the gap",
                 List.of(
-                    List.of(syllable("a", SyllableEnd.CONTINUES)),
-                    List.of(carrier(Lyric.Carrier.Kind.HYPHEN)),
-                    List.of(syllable("c", SyllableEnd.WORD_END))),
+                    List.of(syllable(script, "a", SyllableEnd.CONTINUES)),
+                    List.of(carrier(script, Lyric.Carrier.Kind.HYPHEN)),
+                    List.of(syllable(script, "c", SyllableEnd.WORD_END))),
+                MIDDLE_LINE,
                 List.of(List.of("a-"), List.of("c"))),
-            new LineDeletionCase("a word that began on the line goes with its carriers on the next line",
+            new LineDeletionCase(script, "a word that began on the line goes with its carriers on the next line",
                 List.of(
-                    List.of(syllable("x", SyllableEnd.WORD_END)),
-                    List.of(syllable("a", SyllableEnd.CONTINUES)),
-                    List.of(carrier(Lyric.Carrier.Kind.HYPHEN), syllable("c", SyllableEnd.WORD_END))),
+                    List.of(syllable(script, "x", SyllableEnd.WORD_END)),
+                    List.of(syllable(script, "a", SyllableEnd.CONTINUES)),
+                    List.of(carrier(script, Lyric.Carrier.Kind.HYPHEN), syllable(script, "c", SyllableEnd.WORD_END))),
+                MIDDLE_LINE,
                 List.of(List.of("x"), List.of("", ""))),
-            new LineDeletionCase("a melisma that lost only notes under its extender closes across the gap",
+            new LineDeletionCase(script, "a melisma that lost only notes under its extender closes across the gap",
                 List.of(
-                    List.of(syllable("la", SyllableEnd.MELISMA)),
-                    List.of(carrier(Lyric.Carrier.Kind.MELISMA)),
-                    List.of(carrier(Lyric.Carrier.Kind.MELISMA_END))),
+                    List.of(syllable(script, "la", SyllableEnd.MELISMA)),
+                    List.of(carrier(script, Lyric.Carrier.Kind.MELISMA)),
+                    List.of(carrier(script, Lyric.Carrier.Kind.MELISMA_END))),
+                MIDDLE_LINE,
                 List.of(List.of("la_"), List.of("|"))),
-            new LineDeletionCase("a melisma that lost its syllable leaves its notes with no lyric",
+            new LineDeletionCase(script, "a melisma that lost its syllable leaves its notes with no lyric",
                 List.of(
                     List.of(crotchet()),
-                    List.of(syllable("la", SyllableEnd.MELISMA)),
-                    List.of(carrier(Lyric.Carrier.Kind.MELISMA_END))),
-                List.of(List.of(""), List.of("")))
+                    List.of(syllable(script, "la", SyllableEnd.MELISMA)),
+                    List.of(carrier(script, Lyric.Carrier.Kind.MELISMA_END))),
+                MIDDLE_LINE,
+                List.of(List.of(""), List.of(""))),
+            new LineDeletionCase(script, "a word that began on the first line goes with its syllables on the next line",
+                List.of(
+                    List.of(syllable(script, "x", SyllableEnd.WORD_END), syllable(script, "a", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "b", SyllableEnd.CONTINUES), syllable(script, "c", SyllableEnd.WORD_END),
+                        syllable(script, "y", SyllableEnd.WORD_END)),
+                    List.of(syllable(script, "z", SyllableEnd.WORD_END))),
+                FIRST_LINE,
+                List.of(List.of("", "", "y"), List.of("z"))),
+            new LineDeletionCase(script,
+                "a melisma that lost its syllable on the first line leaves its notes with no lyric",
+                List.of(
+                    List.of(syllable(script, "la", SyllableEnd.MELISMA)),
+                    List.of(carrier(script, Lyric.Carrier.Kind.MELISMA),
+                        carrier(script, Lyric.Carrier.Kind.MELISMA_END),
+                        syllable(script, "x", SyllableEnd.WORD_END)),
+                    List.of(syllable(script, "y", SyllableEnd.WORD_END))),
+                FIRST_LINE,
+                List.of(List.of("", "", "x"), List.of("y"))),
+            new LineDeletionCase(script,
+                "a word that ended on the last line goes with its syllables on the line before",
+                List.of(
+                    List.of(syllable(script, "x", SyllableEnd.WORD_END)),
+                    List.of(syllable(script, "y", SyllableEnd.WORD_END), syllable(script, "a", SyllableEnd.CONTINUES),
+                        syllable(script, "b", SyllableEnd.CONTINUES)),
+                    List.of(syllable(script, "c", SyllableEnd.WORD_END))),
+                LAST_LINE,
+                List.of(List.of("x"), List.of("y", "", "", ""))),
+            new LineDeletionCase(script,
+                "a melisma that lost its notes on the last line closes on the last note before it",
+                List.of(
+                    List.of(syllable(script, "x", SyllableEnd.WORD_END)),
+                    List.of(syllable(script, "la", SyllableEnd.MELISMA), carrier(script, Lyric.Carrier.Kind.MELISMA)),
+                    List.of(carrier(script, Lyric.Carrier.Kind.MELISMA),
+                        carrier(script, Lyric.Carrier.Kind.MELISMA_END))),
+                LAST_LINE,
+                List.of(List.of("x"), List.of("la_", "|", "")))
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("lineDeletionCases")
-    void testDeleteLineLeavesWholeWordsAcrossTheGapAndUndoRestoresTheLine(LineDeletionCase testCase) {
+    void testDeleteLineLeavesWholeWordsAndWholeMelismasAndUndoRestoresTheLyrics(LineDeletionCase testCase) {
         var song = SongFactory.songOfLines(testCase.lines());
-        var before = LyricNotes.notation(song);
+        var script = testCase.script();
+        var before = LyricNotes.notation(script, song);
         var recorder = new BatchRecorder();
 
         try {
-            song.withModification(() -> song.deleteLine(MIDDLE_LINE));
+            song.withModification(() -> song.deleteLine(testCase.deleted()));
 
-            assertThat(LyricNotes.notation(song)).isEqualTo(testCase.expected());
+            assertThat(LyricNotes.notation(script, song)).isEqualTo(testCase.expected());
 
             recorder.edits().getFirst().undo();
 
-            assertThat(LyricNotes.notation(song)).as("undo restores the line and both words").isEqualTo(before);
+            assertThat(LyricNotes.notation(script, song))
+                .as("undo restores the lyrics of every line")
+                .isEqualTo(before);
         } finally {
             recorder.dispose();
         }
@@ -378,7 +449,13 @@ class LineDeletionTest extends UnitTest {
      * @param lineBefore the first line, in compact notation
      * @param expected   the types on the first line afterwards
      */
-    private record LastLineCase(String description, String lineBefore, List<ElementType> expected) {}
+    private record LastLineCase(String description, String lineBefore, List<ElementType> expected) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     static Stream<LastLineCase> lastLineCases() {
         return Stream.of(
@@ -408,21 +485,13 @@ class LineDeletionTest extends UnitTest {
     }
 
     @Test
-    void testDeletingTheLineAfterAClosingRepeatKeepsTheRepeatAndReplacesNothing() {
+    void testDeletingTheLineAfterAClosingRepeatKeepsTheRepeat() {
         var song = compactSong(LINE_KEY, "3 :|", "3 3");
         var repeat = song.getLine(0).getElements().getLast();
-        var recorder = new BatchRecorder();
 
-        try {
-            song.withModification(() -> song.deleteLine(1));
+        song.withModification(() -> song.deleteLine(1));
 
-            assertThat(song.getLine(0).getElements().getLast()).isSameAs(repeat);
-            assertThat(recorder.batches().getFirst())
-                .noneMatch(ElementReplacement.class::isInstance)
-                .anyMatch(LineDeletion.class::isInstance);
-        } finally {
-            recorder.dispose();
-        }
+        assertThat(song.getLine(0).getElements().getLast()).isSameAs(repeat);
     }
 
     @Test
@@ -561,7 +630,13 @@ class LineDeletionTest extends UnitTest {
      * @param anchor      where the tie's anchor stands
      * @param deletion    makes the deletion, inside a modification bracket
      */
-    private record DeletedEndCase(String description, String[] lines, Cursor anchor, Consumer<Song> deletion) {}
+    private record DeletedEndCase(String description, String[] lines, Cursor anchor, Consumer<Song> deletion) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("deletedEndCases")

@@ -64,7 +64,8 @@ public final class KeyInheritance {
      * Unlike {@link Line#getRunningKey()}, ignores the line's own key.
      *
      * @return null when nothing precedes it — line 0 or a line not in this song — and for any line
-     *         while a load whose line 0 holds no key of its own is still in progress
+     *         while line 0 has no key of its own: in a load that is still in progress, and inside
+     *         an edit that puts in a new first line, until the key of that line is set
      */
     @Nullable
     Key inheritedKeyOf(Line line) {
@@ -72,20 +73,15 @@ public final class KeyInheritance {
     }
 
     void maintainInvariant(Mutation mutation) {
-        switch (mutation) {
-            case LineDeletion deletion -> {
-                // A line out of the song inherits from nothing, so it must not go on answering
-                // with what it inherited while it was in one. Dropping the entry also bounds the
-                // line's lifetime: LineDeletion holds the line for undo, and without this the map
-                // would keep it reachable for the song's whole life after that record is gone.
-                inheritedKeys.remove(deletion.deletedLine());
+        if (mutation instanceof LineDeletion deletion) {
+            // A line out of the song inherits from nothing, so it must not go on answering
+            // with what it inherited while it was in one. Dropping the entry also bounds the
+            // line's lifetime: LineDeletion holds the line for undo, and without this the map
+            // would keep it reachable for the song's whole life after that record is gone.
+            inheritedKeys.remove(deletion.deletedLine());
 
-                // The line that is now the first inherits from nothing either.
-                inheritedKeys.remove(song.getLines().getFirst());
-            }
-            default -> {
-                // Only a deletion can leave a line that inherited a key with nothing before it.
-            }
+            // The line that is now the first inherits from nothing either.
+            inheritedKeys.remove(song.getLines().getFirst());
         }
 
         propagateInheritedKeys(keyMoveOf(mutation));
@@ -219,9 +215,12 @@ public final class KeyInheritance {
 
         var lines = song.getLines();
 
-        // A document under construction may not have put line 0 in a key yet, and until it does
-        // there is no key for any later line to be in either. The load settles the whole list in
-        // one pass at the end.
+        // Line 0 can have no key in two states, and in both there is no key for a later line to
+        // inherit, so returning is correct. In a load, line 0 may not have its key yet, and the
+        // load settles every line in one pass at the end. In an edit that puts in a new first
+        // line (Song.insertEmptyLine(0), and its undo and redo), line 0 has no key between the
+        // change of the lines and the change of the key, and the change of the key passes the key
+        // on. Do not turn this return into an error: both states are part of normal operation.
         if (lines.getFirst().getKey() == null) {
             return;
         }

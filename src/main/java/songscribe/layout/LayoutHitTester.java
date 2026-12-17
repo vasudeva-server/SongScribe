@@ -270,7 +270,7 @@ public final class LayoutHitTester {
             // honours the song's line rest instead of a fixed default gap.
             var naturalXSs = lastColumn.getXSs()
                 + HorizontalSpacingCalculator.buildSpring(
-                    lastColumn, insertionColumn, song.getLineRest().valueSs()).naturalLengthSs();
+                    lastColumn, insertionColumn, song.getLineRest()).naturalLengthSs();
 
             // The line can already be visually full — its committed elements compressed to fit —
             // so the preview's default spacing can overrun what room is actually left. The nearest

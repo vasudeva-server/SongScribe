@@ -35,6 +35,7 @@ import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
+import songscribe.dom.LineRest;
 import songscribe.dom.Lyric;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
@@ -191,12 +192,12 @@ public final class HorizontalSpacingCalculator {
         }
 
         /** Excludes the left column's ink. */
-        double restSs(double lineRestSs) {
+        double restSs(LineRest lineRest) {
             return switch (this) {
                 case GRACE_TO_HOST -> GRACE_HOST_REST_SS;
                 case BARLINE_TO_KEY_SIGNATURE -> EngravingConstants.KEY_SIGNATURE_PADDING_SS;
-                case TIGHT_BEAM -> BEAM_GROUP_INTERNAL_REST_FACTOR * lineRestSs;
-                case NORMAL -> lineRestSs;
+                case TIGHT_BEAM -> BEAM_GROUP_INTERNAL_REST_FACTOR * lineRest.valueSs();
+                case NORMAL -> lineRest.valueSs();
             };
         }
 
@@ -247,8 +248,8 @@ public final class HorizontalSpacingCalculator {
      * insertion: a delta-X (Ss) between the two columns' origins. Grace, key signature and
      * glissando are folded in here, so a {@code Spring} needs no post-processing.
      */
-    public static Spring buildSpring(ElementColumn prev, ElementColumn curr, double lineRestSs) {
-        return buildSpring(prev, curr, lineRestSs, null, null, null);
+    public static Spring buildSpring(ElementColumn prev, ElementColumn curr, LineRest lineRest) {
+        return buildSpring(prev, curr, lineRest, null, null, null);
     }
 
     /**
@@ -259,13 +260,13 @@ public final class HorizontalSpacingCalculator {
     public static Spring buildSpring(
         ElementColumn prev,
         ElementColumn curr,
-        double lineRestSs,
+        LineRest lineRest,
         @Nullable Line line,
         @Nullable ElementColumn beforePrev,
         @Nullable ElementColumn afterCurr) {
 
         var gapKind = GapKind.of(prev, curr);
-        var restSs = leftInkSs(prev, curr) + gapKind.restSs(lineRestSs);
+        var restSs = leftInkSs(prev, curr) + gapKind.restSs(lineRest);
         var strutSs = Math.max(
             calculateMinimumColumnSpacingSs(prev, curr),
             Math.max(
@@ -307,14 +308,14 @@ public final class HorizontalSpacingCalculator {
      *                this list.
      */
     public static List<Spring> buildSprings(List<ElementColumn> columns, Line line) {
-        var lineRestSs = line.getSong().getLineRest().valueSs();
+        var lineRest = line.getSong().getLineRest();
         var springs = new ArrayList<Spring>();
 
         for (var i = 1; i < columns.size(); i++) {
             var beforePrev = i >= 2 ? columns.get(i - 2) : null;
             var afterCurr = i + 1 < columns.size() ? columns.get(i + 1) : null;
             springs.add(
-                buildSpring(columns.get(i - 1), columns.get(i), lineRestSs, line, beforePrev, afterCurr));
+                buildSpring(columns.get(i - 1), columns.get(i), lineRest, line, beforePrev, afterCurr));
         }
 
         return springs;
@@ -401,9 +402,9 @@ public final class HorizontalSpacingCalculator {
      * {@link EngravingConstants#KEY_SIGNATURE_PADDING_SS}.
      */
     private static double glyphTrailingReservationSs(ElementColumn lastColumn, Line line, LineKeys keys) {
-        var lineRestSs = line.getSong().getLineRest().valueSs();
+        var lineRest = line.getSong().getLineRest();
         var lastElement = lastColumn.getElement();
-        var cautionary = CautionaryKeySignature.of(keys, lastElement, lineRestSs);
+        var cautionary = CautionaryKeySignature.of(keys, lastElement, lineRest);
 
         if (cautionary != null) {
             return lastColumn.getRightExtentSs() + cautionary.reservationSs();
@@ -412,7 +413,7 @@ public final class HorizontalSpacingCalculator {
         // The song's own terminal-identity test, not a bare type check: a barline that merely looks
         // like a terminal — one ending a non-last line, or a projected clone that is not the line's
         // element — is not pinned flush-right, so it still owes the trailing rest.
-        var trailingGapSs = lastElement.isSongTerminal() ? 0.0 : lineRestSs;
+        var trailingGapSs = lastElement.isSongTerminal() ? 0.0 : lineRest.valueSs();
 
         return lastColumn.getRightExtentSs() + trailingGapSs;
     }

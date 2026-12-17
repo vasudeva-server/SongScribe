@@ -54,6 +54,7 @@ import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
+import songscribe.font.AttributionFonts;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
@@ -458,7 +459,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      */
     private AttributionPreviewWidget.PreviewState buildPreviewState() {
         return new AttributionPreviewWidget.PreviewState(
-            withChosenFonts(FontSettingRow.defaultFonts()),
+            new AttributionFonts(attributionFont.get(), subAttributionFont.get()),
             getAttribution().lines(hasTranslation.get())
         );
     }
@@ -579,7 +580,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
          * One value, so the binding can compare against what it last wrote and the tab's re-pack
          * effect fires only on a change to what is drawn.
          */
-        record PreviewState(DocumentFonts fonts, AttributionLines lines) {}
+        record PreviewState(AttributionFonts fonts,AttributionLines lines) {}
 
         AttributionPreviewWidget(PreviewState initialState) {
             content = contentOf(initialState);

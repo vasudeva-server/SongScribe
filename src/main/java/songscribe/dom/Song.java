@@ -378,14 +378,14 @@ public final class Song {
                 previousLine.stopMelismasAt(previousLine.elementCount());
             }
 
-            insertLine(index, line);
+            insertLineStructurally(index, line);
 
             if (index == 0) {
                 line.setKey(lines.get(1).getRunningKey());
             }
 
             if (line.isLast()) {
-                terminal.moveTerminal(lines.get(index - 1), line);
+                terminal.moveTerminalToLastLine();
             }
         });
 
@@ -398,52 +398,20 @@ public final class Song {
      *
      * @param line built for this song, and not one of its lines
      */
-    void insertLine(int index, Line line) {
+    void insertLineStructurally(int index, Line line) {
         applyChange(new LineInsertion(index, line), () -> lineList.insert(index, line));
     }
 
     /**
-     * Repairs nothing, as {@link #insertLine} does. The line must not be the sole one. It keeps its
-     * elements, and they keep pointing at it, so {@link #insertLine} puts it back unchanged.
+     * Repairs nothing, as {@link #insertLineStructurally} does. The line must not be the sole one.
+     * It keeps its elements, and they keep pointing at it, so {@link #insertLineStructurally} puts
+     * it back unchanged.
      */
-    void takeOutLine(int index) {
+    void removeLineStructurally(int index) {
         applyChange(new LineDeletion(index, lines.get(index)), () -> lineList.remove(index));
     }
 
-    private void removeLine(int index) {
-        var deletedLine = lines.get(index);
-        var wasLast = deletedLine.isLast();
-
-        withModification(() -> {
-            // Recorded before the deletion, so reverse-order undo puts the line back before it
-            // re-ties the anchor.
-            deletedLine.untieEntering();
-
-            // The first line inherits from nothing, so it needs a key of its own before it becomes
-            // the first. setKey drops a key equal to the one that the line still inherits.
-            if (lines.size() == 1) {
-                var freshLine = new Line(this);
-                insertLine(1, freshLine);
-                freshLine.writeKey(deletedLine.getRunningKey());
-            } else if (index == 0) {
-                var newFirstLine = lines.get(1);
-
-                if (newFirstLine.getKey() == null) {
-                    newFirstLine.writeKey(newFirstLine.getRunningKey());
-                }
-            }
-
-            takeOutLine(index);
-
-            if (wasLast) {
-                terminal.ensureTerminalAtEndOf(lines.getLast());
-            }
-        });
-    }
-
     /**
-     * Must be called inside a modification bracket.
-     *
      * @effects a sole line is replaced by a new line that starts in the key that the sole line
      *     started in and ends in a final double barline, whatever bar ended the sole line
      * @effects a line that becomes the first line keeps the key that it ran in
@@ -451,6 +419,8 @@ public final class Song {
      *     that ends it stays a closing repeat, so {@code :|:} becomes {@code :|}, and any other
      *     ending becomes a final double barline, which takes the place of a single or a double
      *     barline and follows any other element
+     * @effects when the last line is deleted and the new last line already ends in a terminal, that
+     *     barline stays the same element, so a span that ends on it stays whole
      * @effects the last note of the line before is untied, and the change report has no entry for
      *     that untie
      * @effects each key change that the deletion leaves restating the key before it is removed, on
@@ -461,24 +431,50 @@ public final class Song {
      */
     public void deleteLine(int lineIndex) {
         var deletedLine = lines.get(lineIndex);
+        var wasLast = deletedLine.isLast();
 
-        // Before the removal, because the stranding is read from the line's place in the song.
-        KeyChangeStranding.ofLineDeletion(deletedLine).sweep();
+        withModification(() -> {
+            // Before the removal, because the stranding is read from the line's place in the song.
+            KeyChangeStranding.ofLineDeletion(deletedLine).sweep();
 
-        var deletedCount = deletedLine.elementCount();
-        var scriptsWithWordEnd = deletedCount == 0
-            ? EnumSet.noneOf(Script.class)
-            : deletedLine.scriptsWithWordEndIn(new StaffElementRun.ElementRange(0, deletedCount - 1));
+            var deletedCount = deletedLine.elementCount();
+            var scriptsWithWordEnd = deletedCount == 0
+                ? EnumSet.noneOf(Script.class)
+                : deletedLine.scriptsWithWordEndIn(new StaffElementRun.ElementRange(0, deletedCount - 1));
 
-        SplitWords.ofLineDeletion(deletedLine).delete();
-        removeLine(lineIndex);
+            SplitWords.ofLineDeletion(deletedLine).delete();
 
-        if (lineIndex > 0) {
-            var lineBefore = lines.get(lineIndex - 1);
-            lineBefore.repairChainsAfterDeletion(lineBefore.elementCount(), scriptsWithWordEnd);
-        } else {
-            lines.getFirst().repairChainsAfterDeletion(0, scriptsWithWordEnd);
-        }
+            // Recorded before the deletion, so reverse-order undo puts the line back before it
+            // re-ties the anchor.
+            deletedLine.untieEntering();
+
+            // The first line inherits from nothing, so it needs a key of its own before it becomes
+            // the first. setKey drops a key equal to the one that the line still inherits.
+            if (lines.size() == 1) {
+                var freshLine = new Line(this);
+                insertLineStructurally(1, freshLine);
+                freshLine.writeKey(deletedLine.getRunningKey());
+            } else if (lineIndex == 0) {
+                var newFirstLine = lines.get(1);
+
+                if (newFirstLine.getKey() == null) {
+                    newFirstLine.writeKey(newFirstLine.getRunningKey());
+                }
+            }
+
+            removeLineStructurally(lineIndex);
+
+            if (wasLast) {
+                terminal.ensureTerminalAtEndOf(lines.getLast());
+            }
+
+            if (lineIndex > 0) {
+                var lineBefore = lines.get(lineIndex - 1);
+                lineBefore.repairChainsAfterDeletion(lineBefore.elementCount(), scriptsWithWordEnd);
+            } else {
+                lines.getFirst().repairChainsAfterDeletion(0, scriptsWithWordEnd);
+            }
+        });
     }
 
     TerminalMaintainer terminal() {

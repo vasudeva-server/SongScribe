@@ -43,6 +43,7 @@ import static org.assertj.core.api.Assertions.within;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.SongFactory.atLineWidth;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.lineWidths;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.keyChange;
@@ -238,8 +239,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
 
     /** Steps far narrower than half a word space, which a check with a wrong syllable gap is off by. */
     private static DoubleStream fineLineWidths() {
-        return DoubleStream.iterate(
-            0, lineWidthSs -> lineWidthSs <= STAFF_RIGHT_MARGIN_SS, lineWidthSs -> lineWidthSs + FINE_STEP_SS);
+        return lineWidths(FINE_STEP_SS, STAFF_RIGHT_MARGIN_SS, FINE_STEP_SS);
     }
 
     /** One line of three notes, with a glissando from the first to the second. */

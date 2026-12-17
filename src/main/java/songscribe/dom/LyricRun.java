@@ -192,19 +192,16 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
     }
 
     /**
-     * Stops, in each script, the melisma that the song's last lyric sustains, because no note
-     * follows to carry it: on its last carrier, or, when it has none, by ending its syllable's word.
-     * A file can hold one.
-     *
-     * <p>Must be called during a load, on the song's last line. Idempotent.
+     * A file can hold a melisma that no note follows. Must be called during a load, on the song's
+     * last line. Idempotent.
      */
     default void stopMelismasAtSongEnd() {
         stopMelismasAt(elementCount());
     }
 
     /**
-     * Stops, in each script, the melisma that crosses the gap on the last lyric before it. The notes
-     * after the gap that held its carriers hold no lyric. A word that crosses the gap still does.
+     * The notes after the gap that held carriers of the melisma hold no lyric afterwards. A word that
+     * crosses the gap still crosses it.
      */
     default void stopMelismasAt(int gapIndex) {
         for (var script : Script.values()) {

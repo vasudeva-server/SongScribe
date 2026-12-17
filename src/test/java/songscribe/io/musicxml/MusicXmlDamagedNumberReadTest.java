@@ -21,16 +21,17 @@
 package songscribe.io.musicxml;
 
 import java.util.concurrent.Callable;
+import java.util.function.ToDoubleFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.xml.sax.SAXException;
 
 import songscribe.UnitTest;
 import songscribe.dom.LineRest;
+import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +59,9 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     private static final String OUT_OF_RANGE = "1E+400";
 
     private static final double VALID_PAGE_WIDTH_TENTHS = 1000.0;
+    private static final double VALID_LINE_REST_SS = 3.5;
+    private static final double VALID_ROW_HEIGHT_ADJUSTMENT_SS = 1.5;
+    private static final double VALID_NOTE_OFFSET_TENTHS = 25.0;
 
     private static final String NOT_A_NUMBER = "NaN";
     private static final String INFINITY = "Infinity";
@@ -100,11 +104,47 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
         assertThatThrownBy(() -> parse(testCase.document().call())).isInstanceOf(SAXException.class);
     }
 
-    @Test
-    void testTheFixtureOfAPageWidthIsReadWhenTheWidthIsPositive() throws Exception {
-        var song = parse(withPageWidth(Double.toString(VALID_PAGE_WIDTH_TENTHS)));
+    /**
+     * @param document the file's text, with a valid number where the damaged files have a bad one
+     * @param numberRead the number that the song holds, read through its public API
+     * @param expected the number the file states, in staff spaces
+     */
+    private record ValidFileCase(String description, Callable<String> document, ToDoubleFunction<Song> numberRead,
+                                 double expected) {
 
-        assertThat(song.getLineWidthSs().value()).isEqualTo(VALID_PAGE_WIDTH_TENTHS / MusicXmlTags.TENTHS_PER_STAFF_SPACE);
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<ValidFileCase> validFileCases() {
+        return Stream.of(
+            new ValidFileCase("a page width",
+                () -> withPageWidth(Double.toString(VALID_PAGE_WIDTH_TENTHS)),
+                song -> song.getLineWidthSs().value(),
+                VALID_PAGE_WIDTH_TENTHS / MusicXmlTags.TENTHS_PER_STAFF_SPACE),
+            new ValidFileCase("a line rest",
+                () -> withField(MiscellaneousField.DEFAULT_REST_LENGTH, Double.toString(VALID_LINE_REST_SS)),
+                song -> song.getLineRest().valueSs(),
+                VALID_LINE_REST_SS),
+            new ValidFileCase("a row height adjustment",
+                () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, Double.toString(VALID_ROW_HEIGHT_ADJUSTMENT_SS)),
+                Song::getRowHeightAdjustmentSs,
+                VALID_ROW_HEIGHT_ADJUSTMENT_SS),
+            new ValidFileCase("a position of a note",
+                () -> withNoteOffset(Double.toString(VALID_NOTE_OFFSET_TENTHS)),
+                song -> song.getLine(0).getElement(0).getUserXOffsetSs(),
+                VALID_NOTE_OFFSET_TENTHS / MusicXmlTags.TENTHS_PER_STAFF_SPACE)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("validFileCases")
+    void testAFileThatStatesAValidNumberIsReadWithThatNumber(ValidFileCase testCase) throws Exception {
+        var song = parse(testCase.document().call());
+
+        assertThat(testCase.numberRead().applyAsDouble(song)).isEqualTo(testCase.expected());
     }
 
     private static String withPageWidth(String pageWidth) {

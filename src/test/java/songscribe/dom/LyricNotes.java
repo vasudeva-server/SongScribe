@@ -22,16 +22,17 @@ package songscribe.dom;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.IntStream;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Named;
 
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * Notes that carry a lyric, and the {@link Script#LATIN} lyric read back off a line, for
- * tests that arrange words and melismas. Every helper that takes no script writes and reads the
- * Latin script.
+ * Notes that carry a lyric, and the lyrics read back off a line, for tests that arrange words and
+ * melismas. Every helper that takes no script writes and reads the {@link Script#LATIN} script.
  */
 public final class LyricNotes {
 
@@ -46,15 +47,31 @@ public final class LyricNotes {
     }
 
     /**
+     * The cases of every script, each named by its own description and its script.
+     *
+     * @param casesIn must make new elements on each call, because an element can be in one song only
+     */
+    public static <T> Stream<Named<T>> inEachScript(Function<? super Script, ? extends Stream<T>> casesIn) {
+        return Stream.of(Script.values())
+                     .flatMap(script -> casesIn.apply(script)
+                                               .map(testCase -> Named.of(testCase + ", in " + script, testCase)));
+    }
+
+    /**
      * A paired grace note: a grace quaver with a glissando into the note after it.
      *
      * @param lyric {@code null} for a grace note that holds no lyric
      */
     public static NoteElement pairedGrace(@Nullable Lyric lyric) {
+        return pairedGrace(Script.LATIN, lyric);
+    }
+
+    /** {@link #pairedGrace(Lyric)} in {@code script}. */
+    public static NoteElement pairedGrace(Script script, @Nullable Lyric lyric) {
         var grace = StaffElementFactory.graceQuaver();
         grace.setSlide(Slide.GLISSANDO);
 
-        return lyric == null ? grace : withLyric(grace, Script.LATIN, lyric);
+        return lyric == null ? grace : withLyric(grace, script, lyric);
     }
 
     /**
@@ -75,7 +92,12 @@ public final class LyricNotes {
      * {@link #notation(Line)}.
      */
     public static List<List<String>> notation(Song song) {
-        return song.getLines().stream().map(LyricNotes::notation).toList();
+        return notation(Script.LATIN, song);
+    }
+
+    /** {@link #notation(Song)} in {@code script}. */
+    public static List<List<String>> notation(Script script, Song song) {
+        return song.getLines().stream().map(line -> notation(script, line)).toList();
     }
 
     /**
@@ -86,15 +108,22 @@ public final class LyricNotes {
      * stops one; and an empty string is no lyric.
      */
     public static List<String> notation(Line line) {
-        return IntStream.range(0, line.elementCount())
-                        .mapToObj(index -> notation(lyricAt(line, index)))
-                        .toList();
+        return notation(Script.LATIN, line);
+    }
+
+    /** {@link #notation(Line)} in {@code script}. */
+    public static List<String> notation(Script script, Line line) {
+        return notation(script, line.getElements());
     }
 
     /** The notation of {@link #notation(Line)} for each of {@code elements}, in order. */
     public static List<String> notation(List<? extends StaffElement> elements) {
+        return notation(Script.LATIN, elements);
+    }
+
+    private static List<String> notation(Script script, List<? extends StaffElement> elements) {
         return elements.stream()
-                       .map(element -> notation(element.getLyricForScript(Script.LATIN)))
+                       .map(element -> notation(element.getLyricForScript(script)))
                        .toList();
     }
 
@@ -144,11 +173,6 @@ public final class LyricNotes {
         note.putLyric(script, lyric);
 
         return note;
-    }
-
-    /** {@code null} when the element holds no lyric. */
-    private static @Nullable Lyric lyricAt(Line line, int index) {
-        return line.getElement(index).getLyricForScript(Script.LATIN);
     }
 
 }

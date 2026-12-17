@@ -653,8 +653,7 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * Deletes every syllable of the word, the carriers between them, and the melisma of its last
-     * syllable.
+     * A melisma that the last syllable of the word starts is deleted with the word.
      *
      * @param firstSyllable on any run
      */

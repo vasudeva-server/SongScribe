@@ -33,7 +33,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
@@ -487,9 +486,7 @@ public final class PreviewElementManager {
 
         // Suppress preview over the song's auto-maintained terminal (unless the
         // active preview element can legally replace it — exemption in isPositionBlockedByTerminal).
-        var song = line.getSong();
-
-        if (isPositionBlockedByTerminal(song, line, xIndex, elementAtX != null)) {
+        if (isPositionBlockedByTerminal(line, xIndex, elementAtX != null)) {
             clearPreviewElement();
             return;
         }
@@ -621,8 +618,7 @@ public final class PreviewElementManager {
         PreviewOverlayRegistry.previewDidChange();
     }
 
-    static boolean isPositionBlockedByTerminal(
-        Song song, Line line, int xIndex, boolean xMatchesElement) {
+    static boolean isPositionBlockedByTerminal(Line line, int xIndex, boolean xMatchesElement) {
         var elementCount = line.elementCount();
 
         if (elementCount == 0) {
@@ -645,7 +641,7 @@ public final class PreviewElementManager {
             }
 
             var terminalType = previewElement.getType().terminalType();
-            return terminalType == null || !song.canReplaceTerminal(terminalType);
+            return terminalType == null || !line.getSong().canReplaceTerminal(terminalType);
         }
 
         // Mouse is at the append slot immediately after the terminal — always blocked.

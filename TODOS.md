@@ -156,35 +156,6 @@ per-test `initialize()` call guarantees fresh constants.
 See the "Automated guard" TODO below for turning the manual verification greps into
 an enforced test.
 
-## Attribution ownership across line insert/delete under undo
-
-**What:** Decide whether first-line attribution ownership needs to survive line
-insert/delete under undo, and if so model it as a recorded mutation.
-
-**Why:** `Song.insertEmptyLine(0)` / `Song.removeLine(0)` emit only `LineInsertion` /
-`LineDeletion`. The only ATTRIBUTION mutation is the `MetadataChange` from
-`Song.setMetadata()`. Nothing records the migration of attribution ownership when
-the first line changes identity, so undoing such an edit may leave attribution
-attached to the wrong line.
-
-**Context:** This is unfinished design work, not groundwork awaiting a consumer —
-there is no existing mutation to wire up. `MetadataChange` lives in
-`songscribe.message.mutation`; its canonical constructor validates
-`oldValue`/`newValue` against `MetadataField.getExpectedType()`
-(= `SongMetadata.class` for `ATTRIBUTION`). Start by reproducing the bug: insert
-a line at index 0 on a song with attribution, undo, and check where attribution
-lands.
-
-**Depends on / blocked by:** Nothing. The replay engine it would plug into
-already exists.
-
-NOTE (corrected 2026-07-21): This entry previously claimed the replay engine did
-not exist and was blocked on issue #14. That is no longer true —
-`songscribe.undo.UndoHistory` and `songscribe.dom.MutationReplayer` both
-ship, and `MutationReplayer.applyMetadataField` handles the coarse
-`MetadataChange(SONG_METADATA, …)` record swap correctly. Only the line
-insert/delete question above remains open.
-
 ## Automated guard: no action path may reach `MainFrame.getInstance()`
 
 **What:** Add a test (ArchUnit-style, or a focused reflection/source scan test)

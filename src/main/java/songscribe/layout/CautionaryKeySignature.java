@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.Key;
 import songscribe.dom.KeySignatureExtent;
 import songscribe.dom.Line;
+import songscribe.dom.LineRest;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BarStroke;
 import songscribe.engraving.EngravingConstants;
@@ -46,14 +47,13 @@ import songscribe.engraving.EngravingConstants;
  * @param nextKey       the key the following line begins in, never equal to {@code previousKey}
  * @param drawsBarLine  whether the cautionary draws a barline of its own, false when the line
  *                      already ends in a barline or a repeat
- * @param lineRestSs    the song's line rest, which separates the music from a barline the
- *                      cautionary draws for itself
+ * @param lineRest      separates the music from a barline the cautionary draws for itself
  */
 public record CautionaryKeySignature(
     Key previousKey,
     Key nextKey,
     boolean drawsBarLine,
-    double lineRestSs
+    LineRest lineRest
 ) {
 
     /**
@@ -85,7 +85,7 @@ public record CautionaryKeySignature(
         var elementCount = line.elementCount();
         var lastElement = elementCount == 0 ? null : line.getElement(elementCount - 1);
 
-        return of(LineKeys.of(line), lastElement, line.getSong().getLineRest().valueSs());
+        return of(LineKeys.of(line), lastElement, line.getSong().getLineRest());
     }
 
     /**
@@ -98,14 +98,13 @@ public record CautionaryKeySignature(
      * @param keys        the keys to read the change off
      * @param lastElement the line's last element, or {@code null} when the line holds none, which
      *                    leaves the cautionary to draw its own barline
-     * @param lineRestSs  the song's line rest
      * @return the cautionary, or {@code null} when {@code keys} names no next line or the next line
      *         begins in the key the line leaves off in
      */
     public static @Nullable CautionaryKeySignature of(
         LineKeys keys,
         @Nullable StaffElement lastElement,
-        double lineRestSs
+        LineRest lineRest
     ) {
         var nextRunningKey = keys.nextRunningKey();
         var keyAtEndOfLine = keys.keyAtEndOfLine();
@@ -118,7 +117,7 @@ public record CautionaryKeySignature(
             keyAtEndOfLine,
             nextRunningKey,
             lastElement == null || !endsAtBarLine(lastElement),
-            lineRestSs);
+            lineRest);
     }
 
     private static boolean endsAtBarLine(StaffElement lastElement) {
@@ -210,7 +209,7 @@ public record CautionaryKeySignature(
             return EngravingConstants.KEY_SIGNATURE_PADDING_SS;
         }
 
-        return lineRestSs
+        return lineRest.valueSs()
             + BarStroke.THIN.widthSs()
             + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
     }

@@ -43,18 +43,22 @@ final class TerminalMaintainer {
     }
 
     /**
-     * Must be called inside an open modification bracket.
-     *
-     * @param from it ends in the terminal
-     * @param to   the new last line, which is empty
+     * Must be called inside an open modification bracket. The last line of the song must be empty,
+     * and the line before it must end in the terminal.
      */
-    void moveTerminal(Line from, Line to) {
-        maintenance.during(() -> {
-            var lastIdx = from.elementCount() - 1;
-            var terminal = requireTerminalTypeAtEndOf(from).elementReplacing(from.getElement(lastIdx));
+    void moveTerminalToLastLine() {
+        var lines = song.getLines();
+        var lastLineIdx = lines.size() - 1;
+        var lastLine = lines.get(lastLineIdx);
+        var previousLine = lines.get(lastLineIdx - 1);
 
-            from.removeElement(lastIdx);
-            to.addElement(terminal);
+        maintenance.during(() -> {
+            var lastIdx = previousLine.elementCount() - 1;
+            var terminal = requireTerminalTypeAtEndOf(previousLine)
+                .elementReplacing(previousLine.getElement(lastIdx));
+
+            previousLine.removeElement(lastIdx);
+            lastLine.addElement(terminal);
         });
     }
 

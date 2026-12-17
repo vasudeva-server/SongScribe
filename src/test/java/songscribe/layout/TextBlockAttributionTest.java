@@ -30,8 +30,7 @@ import org.junit.jupiter.api.Test;
 import songscribe.UnitTest;
 import songscribe.dom.AttributionLines;
 import songscribe.dom.DocumentScale;
-import songscribe.font.DocumentFonts;
-import songscribe.font.FontKey;
+import songscribe.font.AttributionFonts;
 import songscribe.font.TextMeasurement;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -76,9 +75,7 @@ class TextBlockAttributionTest extends UnitTest {
             CREDITS.stream().map(text -> new SourceLine(text, ATTRIBUTION_FONT)),
             DETAILS.stream().map(text -> new SourceLine(text, SUB_ATTRIBUTION_FONT))
         ).toList();
-        var fonts = DocumentFonts.defaultFonts()
-            .withFont(FontKey.ATTRIBUTION, ATTRIBUTION_FONT)
-            .withFont(FontKey.SUB_ATTRIBUTION, SUB_ATTRIBUTION_FONT);
+        var fonts = new AttributionFonts(ATTRIBUTION_FONT, SUB_ATTRIBUTION_FONT);
         var block = TextBlock.forAttributionLines(new AttributionLines(CREDITS, DETAILS), fonts);
         var typesetLines = block.lines();
 

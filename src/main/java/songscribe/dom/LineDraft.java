@@ -57,6 +57,6 @@ public final class LineDraft {
      * melisma that crosses that break would stay unrepaired.
      */
     public void place() {
-        song.insertLine(song.lineCount(), line);
+        song.insertLineStructurally(song.lineCount(), line);
     }
 }

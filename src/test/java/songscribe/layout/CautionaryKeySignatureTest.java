@@ -28,6 +28,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Key;
+import songscribe.dom.LineRest;
 import songscribe.dom.StaffElement;
 import songscribe.engraving.BarStroke;
 import songscribe.engraving.EngravingConstants;
@@ -50,7 +51,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 class CautionaryKeySignatureTest extends UnitTest {
 
     /** The song's line rest for every case here — the gap ahead of a barline the cautionary draws. */
-    private static final double LINE_REST_SS = 2.5;
+    private static final LineRest LINE_REST = new LineRest(2.5);
 
     /** A staff width wide enough that no case's reservation reaches back past the line's start. */
     private static final double LINE_WIDTH_SS = 100.0;
@@ -89,7 +90,7 @@ class CautionaryKeySignatureTest extends UnitTest {
     private record NoCautionaryCase(String description, LineKeys keys) {}
 
     static Stream<LineEndingCase> lineEndingCases() {
-        var drawnLeadInSs = LINE_REST_SS
+        var drawnLeadInSs = LINE_REST.valueSs()
             + BarStroke.THIN.widthSs()
             + EngravingConstants.KEY_SIGNATURE_PADDING_SS;
 
@@ -159,7 +160,7 @@ class CautionaryKeySignatureTest extends UnitTest {
         if (placement instanceof CautionaryKeySignature.Placement.WithBarLine withBarLine) {
             assertThat(withBarLine.barLineXSs() - lastElementInkEndSs)
                 .as("the barline it draws for itself clears the music by the song's line rest")
-                .isCloseTo(LINE_REST_SS, within(TOLERANCE_SS));
+                .isCloseTo(LINE_REST.valueSs(),within(TOLERANCE_SS));
         }
     }
 
@@ -216,7 +217,7 @@ class CautionaryKeySignatureTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("noCautionaryCases")
     void testNoCautionaryWhereTheNextLineWarnsOfNothing(NoCautionaryCase testCase) {
-        assertThat(CautionaryKeySignature.of(testCase.keys(), crotchet(), LINE_REST_SS)).isNull();
+        assertThat(CautionaryKeySignature.of(testCase.keys(), crotchet(), LINE_REST)).isNull();
     }
 
     private static @Nullable CautionaryKeySignature cautionaryAfter(
@@ -225,6 +226,6 @@ class CautionaryKeySignatureTest extends UnitTest {
         return CautionaryKeySignature.of(
             new LineKeys(PREVIOUS_KEY, PREVIOUS_KEY, NEXT_KEY),
             lastElement,
-            LINE_REST_SS);
+            LINE_REST);
     }
 }

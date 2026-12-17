@@ -56,7 +56,8 @@ import static songscribe.dom.SpanFactory.tripletOver;
 
 /**
  * The height of a line reaches exactly its highest and its lowest mark where they are drawn, for
- * each kind of mark that the user can move. Only an annotation adds the room of the lint squiggle
+ * each kind of mark that can stand away from its natural place, by the hand of the user or by the
+ * file. Only an annotation adds the room of the lint squiggle
  * to the painted bounds.
  */
 class MovedMarkHeightTest extends UnitTest {

@@ -58,12 +58,8 @@ public final class DocumentFonts {
         return getFont(FontKey.LYRICS);
     }
 
-    public Font getAttributionFont() {
-        return getFont(FontKey.ATTRIBUTION);
-    }
-
-    public Font getSubAttributionFont() {
-        return getFont(FontKey.SUB_ATTRIBUTION);
+    public AttributionFonts attributionFonts() {
+        return new AttributionFonts(getFont(FontKey.ATTRIBUTION), getFont(FontKey.SUB_ATTRIBUTION));
     }
 
     public Font getAnnotationFont() {

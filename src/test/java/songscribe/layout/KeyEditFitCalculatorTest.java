@@ -70,6 +70,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
     private static final double WIDEST_LINE_WIDTH_SS = 200.0;
+    private static final double LINE_WIDTH_STEP_SS = 1.0;
 
     /** Too narrow for {@link #FULL_LINE}, and wide enough for a line of a few notes and key changes. */
     private static final double FULL_LINE_WIDTH_SS = 40.0;
@@ -154,7 +155,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     }
 
     private static DoubleStream lineWidths() {
-        return SongFactory.lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS);
+        return SongFactory.lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS, LINE_WIDTH_STEP_SS);
     }
 
     private static KeyEditFitCalculator.Verdict judge(KeyEdit edit) {

@@ -204,8 +204,6 @@ public abstract sealed class StaffElement extends LineElement implements LineCon
     }
 
     /**
-     * Whether this is the bar that ends its song.
-     *
      * @return {@code false} for an element in no line, and for a copy of the bar that ends the song
      */
     public boolean isSongTerminal() {

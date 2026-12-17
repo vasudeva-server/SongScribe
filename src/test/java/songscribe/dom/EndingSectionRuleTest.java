@@ -117,7 +117,13 @@ class EndingSectionRuleTest extends UnitTest {
      */
     private record RemovedCase(
         String description, int anchorIndex, String[] lines, Consumer<Song> edit, LineRange reportedAt
-    ) {}
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     /**
      * An edit that keeps the ending.
@@ -127,7 +133,13 @@ class EndingSectionRuleTest extends UnitTest {
      * @param lines        the fixture's lines in compact notation
      * @param edit         makes the edit, inside a modification bracket
      */
-    private record KeptCase(String description, int anchorIndex, String[] lines, Consumer<Song> edit) {}
+    private record KeptCase(String description, int anchorIndex, String[] lines, Consumer<Song> edit) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("removedCases")

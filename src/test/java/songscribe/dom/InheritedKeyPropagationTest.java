@@ -46,18 +46,13 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 /**
  * What an edit that moves a key does to the keys the lines behind it run in: a line's own key
  * changing, a mid-line key change inserted, removed, replaced or edited in place, and a line
- * arriving at or leaving an index.
+ * entering or leaving the song. A line enters an open song as a new empty line, or by the undo of
+ * its deletion.
  *
- * <p>A line arriving or leaving moves no key of its own, and that is what makes it the dangerous
- * one: it changes which line each later line <em>follows</em>, so a line the edit never named ends
- * up running in a key nothing put it in. Nothing reports the miss — the line simply draws a
- * different header signature and re-spells every note under it — so what each case asserts is the
- * key <em>every</em> line runs in, not the one line the edit was about.
- *
- * <p>The forward walk that re-derives those keys stops at the first line establishing a key of its
- * own, which is sound only while that line keeps the same predecessor. An arriving line is the one
- * thing that breaks it, so the cases cover a line arriving both keyed and inheriting, arriving at
- * index 0, and leaving.
+ * <p>A line that enters or leaves changes which line the next line <em>follows</em>, so a line the
+ * edit never named can end up in the wrong key. Nothing reports the miss — the line simply draws a
+ * different header signature and re-spells every note under it — so what each propagation case
+ * asserts is the key <em>every</em> line runs in, not the one line the edit was about.
  */
 class InheritedKeyPropagationTest extends UnitTest {
 
@@ -142,16 +137,15 @@ class InheritedKeyPropagationTest extends UnitTest {
         };
     }
 
-    /** Takes the line at {@code from} out of the song and puts it back in at {@code to}. */
-    private static Consumer<Song> moveLine(int from, int to) {
-        return song -> {
-            var line = song.getLine(from);
+    private static void deleteTheSecondLineAndUndo(Song song) {
+        var recorder = new BatchRecorder();
 
-            song.withModification(() -> {
-                song.deleteLine(from);
-                song.insertLine(to, line);
-            });
-        };
+        try {
+            song.withModification(() -> song.deleteLine(SECOND_LINE));
+            recorder.edits().getFirst().undo();
+        } finally {
+            recorder.dispose();
+        }
     }
 
     private static List<Key> runningKeysOf(Song song) {
@@ -167,14 +161,15 @@ class InheritedKeyPropagationTest extends UnitTest {
     static Stream<PropagationCase> propagationCases() {
         return Stream.of(
             new PropagationCase(
-                "a keyed line arriving ahead of inheriting lines moves what they run in",
+                "the undo of the deletion of a keyed line ahead of inheriting lines moves what they run in",
                 () -> songWithKeyMoveOnTheSecondLine(OWN_KEY, inheritingLine(), inheritingLine()),
-                moveLine(SECOND_LINE, SECOND_LINE),
+                InheritedKeyPropagationTest::deleteTheSecondLineAndUndo,
                 List.of(DOCUMENT_KEY, OWN_KEY, MID_LINE_KEY, MID_LINE_KEY)),
             new PropagationCase(
-                "an inheriting line arriving ahead of inheriting lines moves what they run in",
+                "the undo of the deletion of an inheriting line ahead of inheriting lines moves what they "
+                    + "run in",
                 () -> songWithKeyMoveOnTheSecondLine(null, inheritingLine(), inheritingLine()),
-                moveLine(SECOND_LINE, SECOND_LINE),
+                InheritedKeyPropagationTest::deleteTheSecondLineAndUndo,
                 List.of(DOCUMENT_KEY, DOCUMENT_KEY, MID_LINE_KEY, MID_LINE_KEY)),
             new PropagationCase(
                 "a line leaving hands its place on to the next line and moves nothing past it",
@@ -182,11 +177,6 @@ class InheritedKeyPropagationTest extends UnitTest {
                     OWN_KEY, inheritingLine(), keyedLine(), inheritingLine()),
                 song -> song.deleteLine(SECOND_LINE),
                 List.of(DOCUMENT_KEY, DOCUMENT_KEY, FOLLOWER_KEY, FOLLOWER_KEY)),
-            new PropagationCase(
-                "a keyed line arriving at index 0 keeps its own key and displaces the line there",
-                () -> songWithKeyMoveOnTheSecondLine(OWN_KEY, inheritingLine()),
-                moveLine(SECOND_LINE, FIRST_LINE),
-                List.of(OWN_KEY, DOCUMENT_KEY, DOCUMENT_KEY)),
             new PropagationCase(
                 "a line's own key changing leaves the lines past its mid-line key change where they were",
                 () -> songWithKeyMoveOnTheSecondLine(null, inheritingLine(), inheritingLine()),
@@ -243,7 +233,12 @@ class InheritedKeyPropagationTest extends UnitTest {
                     var line = song.getLine(SECOND_LINE);
                     song.withModification(() -> line.setElement(KEY_CHANGE_INDEX, keyChange(OWN_KEY)));
                 },
-                List.of(DOCUMENT_KEY, DOCUMENT_KEY, OWN_KEY, OWN_KEY)));
+                List.of(DOCUMENT_KEY, DOCUMENT_KEY, OWN_KEY, OWN_KEY)),
+            new PropagationCase(
+                "an empty line inserted before the first line runs in the key the old first line ran in",
+                () -> buildSong(lineIn(OWN_KEY)),
+                song -> song.insertEmptyLine(FIRST_LINE),
+                List.of(OWN_KEY, OWN_KEY)));
     }
 
     /** A line that establishes {@code key} and holds a single note. */

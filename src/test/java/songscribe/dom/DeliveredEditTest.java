@@ -133,7 +133,7 @@ class DeliveredEditTest extends UnitTest {
             caseOf("a note's pitch changed", ElementModification.class,
                 song -> () -> move(song.getLine(FIRST_LINE), FIRST_ELEMENT, OTHER)),
             caseOf("an element replaced", ElementReplacement.class,
-                song -> () -> song.getLine(FIRST_LINE).setElementStructurally(FIRST_ELEMENT, quaver())),
+                song -> () -> song.getLine(FIRST_LINE).setElement(FIRST_ELEMENT, quaver())),
             caseOf("a line inserted", LineInsertion.class,
                 song -> () -> song.insertEmptyLine(PLACE_AFTER_FIRST_LINE)),
             caseOf("a line deleted", LineDeletion.class, song -> () -> song.deleteLine(FIRST_LINE)),

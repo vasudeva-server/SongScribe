@@ -76,8 +76,7 @@ final class PreviewElementInserter {
 
         // Belt-and-braces: block clicks that would try to insert past the auto-maintained
         // terminal. trackMouse already clears the preview at these positions.
-        if (PreviewElementManager.isPositionBlockedByTerminal(
-                line.getSong(), line, hover.insertionIndex(), hover.overElementX())) {
+        if (PreviewElementManager.isPositionBlockedByTerminal(line, hover.insertionIndex(), hover.overElementX())) {
             return null;
         }
 

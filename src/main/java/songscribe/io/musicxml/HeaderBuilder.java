@@ -43,8 +43,6 @@ import org.audiveris.proxymusic.Supports;
 import org.audiveris.proxymusic.TypedText;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.dom.CreditedName;
 import songscribe.dom.LineRest;
@@ -58,8 +56,6 @@ import songscribe.font.FontKey;
  * and the {@code <credit>} list.
  */
 final class HeaderBuilder {
-
-    private static final Logger LOG = LoggerFactory.getLogger(HeaderBuilder.class);
 
     private HeaderBuilder() {}
 

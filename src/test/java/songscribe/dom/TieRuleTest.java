@@ -62,10 +62,16 @@ class TieRuleTest extends UnitTest {
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;
 
-    /** The place of a removal on the one line of {@link #TIED_PAIR}. */
+    /**
+     * The place of a removal when the edit leaves the tie from the first line with no element to
+     * reach in another line.
+     */
     private static final LineRange ON_FIRST_LINE = new LineRange(FIRST_LINE, FIRST_LINE);
 
-    /** The place of a removal of the tie that crosses from the first line into the second. */
+    /**
+     * The place of a removal when the edit leaves the tie from the first line with an element to
+     * reach in the second.
+     */
     private static final LineRange ACROSS_THE_LINE_BREAK = new LineRange(FIRST_LINE, SECOND_LINE);
 
     /** A line with a tie from its first note to its second, and a note after them. */
@@ -87,7 +93,13 @@ class TieRuleTest extends UnitTest {
      */
     private record EditCase(
         String description, Consumer<Line> edit, @Nullable Integer endIndex, @Nullable ChangeReason reason
-    ) {}
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("editCases")
@@ -185,8 +197,8 @@ class TieRuleTest extends UnitTest {
     }
 
     /**
-     * An edit that touches only the line after the first line, and breaks the tie from the first
-     * line's last note into the line after it.
+     * An edit that leaves the first line as it is, and breaks the tie from that line's last note
+     * into the second line.
      *
      * @param description the edit, as the test's display name
      * @param lines       the song's lines in compact notation; the first line ends in {@code ~}, so
@@ -194,12 +206,21 @@ class TieRuleTest extends UnitTest {
      * @param edit        makes the edit, inside a modification bracket
      * @param reason      the reason the rule reports the removal under
      *                    {@link ChangeHeading#TIES_REMOVED}
+     * @param where       the place the rule reports the removal at
      */
-    private record CrossLineCase(String description, String[] lines, Consumer<Song> edit, ChangeReason reason) {}
+    private record CrossLineCase(
+        String description, String[] lines, Consumer<Song> edit, ChangeReason reason, LineRange where
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("crossLineCases")
-    void testAnEditOnTheLineAfterAnAnchorRemovesTheTieItBreaks(CrossLineCase testCase) {
+    void testAnEditAfterTheLineOfAnAnchorRemovesTheTieItBreaks(CrossLineCase testCase) {
         var song = compactSong(Key.NO_ACCIDENTALS, testCase.lines());
         var firstLine = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) firstLine.getElement(firstLine.elementCount() - 1);
@@ -212,7 +233,7 @@ class TieRuleTest extends UnitTest {
             song.withModification(() -> testCase.edit().accept(song));
 
             assertThat(anchor.isTiedToNext()).isFalse();
-            assertTieReport(reports, testCase.reason(), ACROSS_THE_LINE_BREAK);
+            assertTieReport(reports, testCase.reason(), testCase.where());
         });
     }
 
@@ -220,15 +241,12 @@ class TieRuleTest extends UnitTest {
         return Stream.of(
             new CrossLineCase("moving the next line's first note to another pitch removes it",
                 new String[] {TIED + " ~", TIED + " " + OTHER},
-                song -> move(song.getLine(SECOND_LINE), ANCHOR, OTHER), Tie.Judgment.Reason.NOT_HELD),
-            new CrossLineCase("inserting a line after it, whose first note is at another pitch, removes it",
+                song -> move(song.getLine(SECOND_LINE), ANCHOR, OTHER),
+                Tie.Judgment.Reason.NOT_HELD, ACROSS_THE_LINE_BREAK),
+            new CrossLineCase("inserting an empty line between the two lines removes it, with no note following",
                 new String[] {TIED + " ~", "" + TIED},
-                song -> {
-                    var inserted = new Line(song);
-                    song.withoutMutationTracking(() -> inserted.addElement(note(OTHER)));
-                    song.insertLine(SECOND_LINE, inserted);
-                },
-                Tie.Judgment.Reason.NOT_HELD)
+                song -> song.insertEmptyLine(SECOND_LINE),
+                Tie.Judgment.Reason.NO_FOLLOWING_NOTE, ON_FIRST_LINE)
         );
     }
 }

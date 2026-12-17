@@ -28,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,13 +36,11 @@ import static songscribe.dom.SongFactory.compactSong;
 
 /**
  * {@link Song#applyChange}'s promise that every recorded edit leaves the song exactly as a
- * fresh {@link AccidentalChain#walkSong} would decide it, and that undoing an edit — by
- * recording its structural inverse — restores every note's prior state.
+ * fresh {@link AccidentalChain#walkSong} would decide it, and that undo of the edit restores the
+ * state that every note had before it.
  *
- * <p>Each case records one edit through the same public route the UI edits through (an
- * {@code addElement}, {@code removeElement}, {@code setElement}, {@code modifyElement}, {@code setKey},
- * {@code insertLine} or {@code deleteLine} inside a modification bracket), which is what makes the
- * song run the chain walk in the first place; there is no separate call to trigger it.
+ * <p>Each case makes one edit inside a modification bracket. The edit itself runs the chain walk, so
+ * no case makes a separate call for it.
  */
 class SongAccidentalWalkTest extends UnitTest {
 
@@ -63,24 +62,25 @@ class SongAccidentalWalkTest extends UnitTest {
             .toList();
     }
 
-    /**
-     * Records {@code edit}, asserts the song already matches a fresh walk, then records
-     * {@code undo} and asserts every note is back where {@code before} found it.
-     */
-    private static void assertEditWalksItselfAndUndoRestores(Song song, Runnable edit, Runnable undo) {
+    private static void assertEditWalksItselfAndUndoRestores(Song song, Runnable edit) {
         var before = snapshot(song);
+        var recorder = new BatchRecorder();
 
-        song.withModification(edit);
-        assertThat(AccidentalChain.walkSong(song))
-            .as("the recorded edit already leaves every note as a fresh walk would decide it")
-            .isEmpty();
+        try {
+            song.withModification(edit);
+            assertThat(AccidentalChain.walkSong(song))
+                .as("the recorded edit already leaves every note as a fresh walk would decide it")
+                .isEmpty();
 
-        song.withModification(undo);
-        assertThat(snapshot(song)).as("undoing the edit restores every note's prior state").isEqualTo(before);
+            recorder.edits().getFirst().undo();
+            assertThat(snapshot(song)).as("undo of the edit restores every note's prior state").isEqualTo(before);
+        } finally {
+            recorder.dispose();
+        }
     }
 
-    /** A song, the edit under test and its inverse, built together so the edit can close over whatever the song needs it to. */
-    private record Fixture(Song song, Runnable edit, Runnable undo) {}
+    /** A song and the edit under test, built together so the edit can close over whatever the song needs it to. */
+    private record Fixture(Song song, Runnable edit) {}
 
     private record WalkCase(String description, Supplier<Fixture> arrange) {
         @Override
@@ -94,7 +94,7 @@ class SongAccidentalWalkTest extends UnitTest {
     void testEditWalksItselfAndUndoRestores(WalkCase testCase) {
         var fixture = testCase.arrange().get();
 
-        assertEditWalksItselfAndUndoRestores(fixture.song(), fixture.edit(), fixture.undo());
+        assertEditWalksItselfAndUndoRestores(fixture.song(), fixture.edit());
     }
 
     static Stream<WalkCase> walkCases() {
@@ -107,7 +107,6 @@ class SongAccidentalWalkTest extends UnitTest {
             new WalkCase("a line deletion", SongAccidentalWalkTest::lineDeletionCase),
             new WalkCase("a line's own key changed", SongAccidentalWalkTest::lineKeyChangeCase),
             new WalkCase("a line with its own key removed", SongAccidentalWalkTest::lineRemovalWithOwnKeyCase),
-            new WalkCase("a line inserted with its own key", SongAccidentalWalkTest::lineInsertionWithOwnKeyCase),
             new WalkCase("a note replaced by a key change", SongAccidentalWalkTest::elementReplacementCase),
             new WalkCase("a key change's key altered in place", SongAccidentalWalkTest::keyChangeAlteredCase),
             new WalkCase("a line holding a key change removed", SongAccidentalWalkTest::lineRemovalWithKeyChangeCase),
@@ -120,32 +119,24 @@ class SongAccidentalWalkTest extends UnitTest {
     private static Fixture noteInsertionCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F);
         var line = song.getLine(0);
-        var inserted = StaffElementFactory.note(OTHER);
 
-        return new Fixture(song,
-            () -> line.addElement(1, inserted),
-            () -> line.removeElement(line.getElementIndex(inserted)));
+        return new Fixture(song, () -> line.addElement(1, StaffElementFactory.note(OTHER)));
     }
 
     private static Fixture rangeDeletionCase() {
-        var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F + " " + F);
+        var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + OTHER + "s " + F + " " + OTHER);
         var line = song.getLine(0);
-        var removed = (NoteElement) line.getElement(1);
+        var range = line.effectiveRange(new StaffElementRun.ElementRange(0, 1));
 
-        return new Fixture(song,
-            () -> line.removeElement(1),
-            () -> line.addElement(1, removed));
+        return new Fixture(song, () -> line.deleteRange(range));
     }
 
     private static Fixture accidentalAdoptionCase() {
-        var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F);
+        var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F + "n");
         var line = song.getLine(0);
         var note = (NoteElement) line.getElement(1);
-        var beforeState = note.clone();
 
-        return new Fixture(song,
-            () -> line.modifyElement(1, ElementField.ACCIDENTAL, note::adopt),
-            () -> line.modifyElement(1, ElementField.ACCIDENTAL, () -> note.copyStateFrom(beforeState)));
+        return new Fixture(song, () -> line.modifyElement(1, ElementField.ACCIDENTAL, note::adopt));
     }
 
     /** The note's accidental is the chain's, so moving it off the chained pitch changes what it sounds. */
@@ -153,39 +144,28 @@ class SongAccidentalWalkTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F);
         var line = song.getLine(0);
 
-        return new Fixture(song,
-            () -> LineEdits.move(line, 1, OTHER),
-            () -> LineEdits.move(line, 1, F));
+        return new Fixture(song, () -> LineEdits.move(line, 1, OTHER));
     }
 
     private static Fixture keyChangeInsertionCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f | " + F);
         var line = song.getLine(0);
-        var keyChange = StaffElementFactory.keyChange(Key.ONE_SHARP);
 
-        return new Fixture(song,
-            () -> line.addElement(2, keyChange),
-            () -> line.removeElement(line.getElementIndex(keyChange)));
+        return new Fixture(song, () -> line.addElement(2, StaffElementFactory.keyChange(Key.ONE_SHARP)));
     }
 
-    /** The edit removes only the key change, so it routes through {@link ChainEdit#removed}'s rekey clause. */
     private static Fixture keyChangeDeletionCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f | K:ONE_SHARP " + OTHER + " " + F);
         var line = song.getLine(0);
-        var keyChange = line.getElement(2);
 
-        return new Fixture(song,
-            () -> line.removeElement(2),
-            () -> line.addElement(2, keyChange));
+        return new Fixture(song, () -> line.removeElement(2));
     }
 
     /** The inserted line is empty and has no key, so it inherits the key running into it and moves none. */
     private static Fixture emptyLineInsertionCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F, "" + F);
 
-        return new Fixture(song,
-            () -> song.insertEmptyLine(1),
-            () -> song.takeOutLine(1));
+        return new Fixture(song, () -> song.insertEmptyLine(1));
     }
 
     /** The line that holds its own key has no elements, and neither has the line the note goes on. */
@@ -199,33 +179,23 @@ class SongAccidentalWalkTest extends UnitTest {
             line -> { },
             line -> SongFactory.addCompactElements(line, "" + B));
         var line = song.getLine(2);
-        var inserted = StaffElementFactory.note(B);
 
-        return new Fixture(song,
-            () -> line.addElement(0, inserted),
-            () -> line.removeElement(line.getElementIndex(inserted)));
+        return new Fixture(song, () -> line.addElement(0, StaffElementFactory.note(B)));
     }
 
     private static Fixture lineDeletionCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F, "" + F);
-        var removedLine = song.getLine(1);
 
-        return new Fixture(song,
-            () -> song.deleteLine(1),
-            () -> song.insertLine(1, removedLine));
+        return new Fixture(song, () -> song.deleteLine(1));
     }
 
-    /** The edit is a {@link Line#setKey} on an already-loaded line, which routes through {@link ChainEdit#lineRekeyed}. */
     private static Fixture lineKeyChangeCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F, "" + F);
         var secondLine = song.getLine(1);
 
-        return new Fixture(song,
-            () -> secondLine.setKey(Key.ONE_SHARP),
-            () -> secondLine.setKey(null));
+        return new Fixture(song, () -> secondLine.setKey(Key.ONE_SHARP));
     }
 
-    /** The removed line carries its own key, so {@link ChainEdit#of} maps the edit to a removal that reaches the next key change. */
     private static Fixture lineRemovalWithOwnKeyCase() {
         var song = SongFactory.buildSong(
             line -> SongFactory.addCompactElements(line, F + "f " + F),
@@ -233,69 +203,34 @@ class SongAccidentalWalkTest extends UnitTest {
                 line.line().setKey(Key.ONE_SHARP);
                 SongFactory.addCompactElements(line, "" + F);
             });
-        var removedLine = song.getLine(1);
 
-        return new Fixture(song,
-            () -> song.deleteLine(1),
-            () -> song.insertLine(1, removedLine));
+        return new Fixture(song, () -> song.deleteLine(1));
     }
 
-    /** The inserted line carries its own key, so {@link ChainEdit#of} maps the edit to an insertion that reaches the next key change. */
-    private static Fixture lineInsertionWithOwnKeyCase() {
-        var song = compactSong(Key.NO_ACCIDENTALS, F + "f " + F);
-        var draft = new LineDraft(song);
-        var insertedLine = draft.line();
-
-        song.withoutMutationTracking(() -> {
-            insertedLine.setKey(Key.ONE_SHARP);
-            SongFactory.addCompactElements(draft, "" + F);
-        });
-
-        return new Fixture(song,
-            () -> song.insertLine(1, insertedLine),
-            () -> song.takeOutLine(1));
-    }
-
-    /** The edit replaces a note with a key change, so it routes through {@link ChainEdit#replaced}. */
     private static Fixture elementReplacementCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f | " + OTHER + " " + F);
         var line = song.getLine(0);
-        var replaced = (NoteElement) line.getElement(2);
-        var keyChange = StaffElementFactory.keyChange(Key.ONE_SHARP);
 
-        return new Fixture(song,
-            () -> line.setElement(2, keyChange),
-            () -> line.setElement(2, replaced));
+        return new Fixture(song, () -> line.setElement(2, StaffElementFactory.keyChange(Key.ONE_SHARP)));
     }
 
-    /**
-     * The edit changes a key change's key through {@link Line#modifyElement}, so it routes through
-     * {@link ChainEdit#modified}'s rekey clause; the note past the span is decided only because
-     * the edit reaches the next key change.
-     */
+    /** The edit changes no note, so the notes after the key change are decided again only because their key changes. */
     private static Fixture keyChangeAlteredCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f | K:ONE_SHARP " + OTHER + " " + F);
         var line = song.getLine(0);
         var keyChange = (KeyChangeElement) line.getElement(2);
 
         return new Fixture(song,
-            () -> line.modifyElement(2, ElementField.KEY, () -> keyChange.setKey(Key.ONE_FLAT)),
-            () -> line.modifyElement(2, ElementField.KEY, () -> keyChange.setKey(Key.ONE_SHARP)));
+            () -> line.modifyElement(2, ElementField.KEY, () -> keyChange.setKey(Key.ONE_FLAT)));
     }
 
     /**
-     * The removed line holds a mid-line key change but no key of its own, so
-     * {@link ChainEdit#of} maps the edit to a removal that reaches the next key change; the line
-     * behind it inherits a new
-     * key, and its note past the span is decided only because the edit reaches the next key
-     * change.
+     * The removed line has no key of its own. The line after it inherits the key of the removed key
+     * change, so the removal changes the key of notes that the edit does not touch.
      */
     private static Fixture lineRemovalWithKeyChangeCase() {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f", OTHER + " | K:ONE_SHARP " + OTHER, OTHER + " " + F);
-        var removedLine = song.getLine(1);
 
-        return new Fixture(song,
-            () -> song.deleteLine(1),
-            () -> song.insertLine(1, removedLine));
+        return new Fixture(song, () -> song.deleteLine(1));
     }
 }

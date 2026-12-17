@@ -27,7 +27,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AttributionLines;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Song;
-import songscribe.font.DocumentFonts;
+import songscribe.font.AttributionFonts;
 import songscribe.font.ReferenceInk;
 import songscribe.font.TextMeasurement;
 
@@ -87,21 +87,22 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
 
     public static TextBlock forAttribution(Song song) {
         return forAttributionLines(
-            song.getMetadata().attribution().lines(song.hasTranslation()), song.getFonts());
+            song.getMetadata().attribution().lines(song.hasTranslation()),
+            song.getFonts().attributionFonts());
     }
 
     /**
      * Each line's ink is centered in the block, and the width is the widest line's ink width,
      * never zero.
      */
-    public static TextBlock forAttributionLines(AttributionLines lines, DocumentFonts fonts) {
+    public static TextBlock forAttributionLines(AttributionLines lines, AttributionFonts fonts) {
         var stack = new LineStack();
-        var measured = new ArrayList<>(stackLines(lines.credits(), fonts.getAttributionFont(), stack));
+        var measured = new ArrayList<>(stackLines(lines.credits(), fonts.credits(), stack));
         var details = lines.details();
 
         if (!details.isEmpty()) {
             stack.addGap(ATTRIBUTION_LEADING_SS + SUB_ATTRIBUTION_GAP_SS);
-            measured.addAll(stackLines(details, fonts.getSubAttributionFont(), stack));
+            measured.addAll(stackLines(details, fonts.details(), stack));
         }
 
         var widthSs = measured.stream().mapToDouble(MeasuredLine::inkWidthSs).max().orElseThrow();
