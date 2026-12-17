@@ -15,8 +15,8 @@ Run by `/design-pass 32` — register row `32`, *Report*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | Checklist given to the user; waiting for their run. |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -67,12 +67,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 7a.** Steps 2 and 5 changed e2e tests that have not run since:
-  `AttachmentNotHeldReportTest.testANoteThatBecomesABarlineLosesItsMarksAndOneUndoRestoresThem` and
-  `.testOpeningAnOldFileListsTheMarksThatTheLoadTook` (rows compared by heading, location and description),
-  `MessagesPanelMarksTest.testOpeningAFileWithFindingsShowsTheHiddenPanel` (after opening, the panel lists more
-  rows than change rows, so it lists a finding; it no longer computes the status), and the helpers `MessagesPanelDriver.changeRows` and
-  `.findingOfRow` (no casts; `findingOfRow` throws `AssertionError` for a non-lint row).
 
 ## Domain promises decided
 
