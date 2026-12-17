@@ -445,6 +445,18 @@ class LineTest extends UnitTest {
                 song -> {
                     var first = song.getLine(0);
                     first.addElement(first.elementCount(), finalDoubleBarline());
+                }),
+            new TerminalEdit("replacing an element of a line before the last with a final double barline",
+                song -> {
+                    var first = song.getLine(0);
+                    first.addElement(0, crotchet());
+                    first.setElement(0, finalDoubleBarline());
+                }),
+            new TerminalEdit("replacing an element in front of the terminal with a final double barline",
+                song -> {
+                    var last = lastLine(song);
+                    last.addElement(0, crotchet());
+                    last.setElement(0, finalDoubleBarline());
                 }));
     }
 

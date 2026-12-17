@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.message.mutation.ElementInsertion;
+import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.Mutation;
 
@@ -187,6 +188,18 @@ class InheritanceChainTest extends UnitTest {
                     return new ElementInsertion(line, line.getElementIndex(change), change);
                 },
                 List.of(SECOND_LINE, THIRD_LINE)),
+            new ReachCase(
+                "a deletion of the last line reaches nothing once a later deletion in the same batch "
+                    + "has removed the line it re-derives from",
+                song -> {
+                    var lastLine = song.getLine(LAST_LINE);
+                    song.withModification(() -> {
+                        song.deleteLine(LAST_LINE);
+                        song.deleteLine(KEYED_LINE);
+                    });
+                    return new LineDeletion(LAST_LINE, lastLine);
+                },
+                List.of()),
             new ReachCase(
                 "an edit moving no key reaches nothing",
                 song -> {

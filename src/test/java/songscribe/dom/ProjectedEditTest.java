@@ -21,9 +21,11 @@
 package songscribe.dom;
 
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -92,6 +94,53 @@ class ProjectedEditTest extends UnitTest {
         assertThat(edit.decidedFor(inserted).sounding()).isEqualTo(testCase.expected());
     }
 
+    /**
+     * @param description the case, as the test's display name
+     * @param song        builds the song before the edit
+     * @param edit        the edit to the first line
+     * @param expected    the key the line after the edited one starts in once the edit lands, or null
+     *                    when the edited line is the last
+     */
+    private record NextLineCase(
+        String description, Supplier<Song> song, Function<Line, ProjectedEdit> edit, @Nullable Key expected
+    ) {
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nextLineCases")
+    void testTheLineAfterTheEditedOneStartsInTheKeyItWillHaveOnceTheEditLands(NextLineCase testCase) {
+        var line = testCase.song().get().getLine(0);
+
+        assertThat(testCase.edit().apply(line).nextLineStartKey()).isEqualTo(testCase.expected());
+    }
+
+    static Stream<NextLineCase> nextLineCases() {
+        return Stream.of(
+            new NextLineCase("an edited line that is the last",
+                () -> compactSong(Key.NO_ACCIDENTALS, F + " " + OTHER),
+                line -> ProjectedEdit.inserting(line, 0, List.of(StaffElementFactory.note(F))), null),
+            new NextLineCase("a following line that inherits the key the edit moves the edited line to",
+                () -> compactSong(Key.NO_ACCIDENTALS, F + " " + OTHER, String.valueOf(OTHER)),
+                line -> ProjectedEdit.inserting(line, 0, List.of(StaffElementFactory.note(F)))
+                    .movingLineKeyTo(Key.ONE_SHARP),
+                Key.ONE_SHARP),
+            new NextLineCase("a following line that inherits the key a fragment ends the edited line in",
+                () -> compactSong(Key.NO_ACCIDENTALS, F + " " + OTHER, String.valueOf(OTHER)),
+                line -> ProjectedEdit.inserting(line, line.elementCount(), List.of(
+                    StaffElementFactory.singleBarline(), StaffElementFactory.keyChange(Key.ONE_SHARP))),
+                Key.ONE_SHARP),
+            new NextLineCase("a following line with a key of its own",
+                () -> songWithKeyedSecondLine(Key.ONE_FLAT, F + " " + OTHER, String.valueOf(OTHER)),
+                line -> ProjectedEdit.inserting(line, 0, List.of(StaffElementFactory.note(F)))
+                    .movingLineKeyTo(Key.ONE_SHARP),
+                Key.ONE_FLAT)
+        );
+    }
+
     static Stream<DecidedCase> decidedCases() {
         return Stream.of(
             new DecidedCase("a bare note adopts the sharp in force at its staff position",
@@ -113,7 +162,31 @@ class ProjectedEditTest extends UnitTest {
             new ProjectionCase("a line emptied under a new starting key",
                 ProjectedEditTest::emptiedUnderNewStartingKeyCase),
             new ProjectionCase("a key change that makes the own key of the next line redundant",
-                ProjectedEditTest::redundantFollowingKeyCase));
+                ProjectedEditTest::redundantFollowingKeyCase),
+            new ProjectionCase("a line after the first, with a key of its own that ends the walk back",
+                ProjectedEditTest::ownKeyOfEditedLineAfterTheFirstCase));
+    }
+
+    /**
+     * The edited line is not the first, so the line before it is not projected, and the key that
+     * line leaves off in decides whether the own key of the edited line restates it. It does not,
+     * so the own key ends the walk back: an accidental in force at the end of the line before is
+     * not in force at the start of the edited line, and the inserted note does not adopt it.
+     */
+    private static Fixture ownKeyOfEditedLineAfterTheFirstCase() {
+        var song = SongFactory.buildSong(
+            line -> {
+                line.line().setKey(Key.ONE_FLAT);
+                line.append(StaffElementFactory.note(F, Accidental.SHARP));
+            },
+            line -> {
+                line.line().setKey(Key.NO_ACCIDENTALS);
+                line.append(StaffElementFactory.note(OTHER));
+            });
+        var line = song.getLine(1);
+        var inserted = List.<StaffElement>of(StaffElementFactory.note(F));
+
+        return new Fixture(song, ProjectedEdit.inserting(line, 0, inserted), () -> line.insertRun(0, inserted));
     }
 
     private static Fixture replacementCase() {
