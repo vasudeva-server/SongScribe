@@ -684,36 +684,20 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     /**
-     * Must be called during a load, with the index of a paired grace note.
+     * A melisma that stops on the grace note is no conflict.
+     *
+     * @param graceIndex the index of a paired grace note
      */
-    HostSyllableDrop dropHostSyllable(int graceIndex) {
-        var gracePosition = at(graceIndex);
-        var hostPosition = at(graceIndex + 1);
-
-        if (!(lyricAt(gracePosition) instanceof Lyric.Syllable graceSyllable)
-                || !(lyricAt(hostPosition) instanceof Lyric.Syllable hostSyllable)) {
-            return HostSyllableDrop.NONE;
+    boolean hostSyllableConflictsWithGrace(int graceIndex) {
+        if (!(lyricAt(at(graceIndex + 1)) instanceof Lyric.Syllable)) {
+            return false;
         }
 
-        trace("dropHostSyllable(grace={}): grace={} host={}", graceIndex, graceSyllable, hostSyllable);
-        eraseWithCarriers(new LyricAt<>(hostPosition, hostSyllable));
-
-        if (!graceSyllable.end().continuesWord()) {
-            return HostSyllableDrop.SYLLABLE;
-        }
-
-        endWordAt(new LyricAt<>(gracePosition, graceSyllable));
-        return HostSyllableDrop.SYLLABLE_AND_WORD_ENDED;
-    }
-
-    /**
-     * What a host lost because its paired grace note also held a syllable.
-     */
-    enum HostSyllableDrop {
-        NONE,
-        SYLLABLE,
-        /** The host's syllable was the next one of the grace note's word, which ends on the grace note. */
-        SYLLABLE_AND_WORD_ENDED
+        return switch (lyricAt(at(graceIndex))) {
+            case null -> false;
+            case Lyric.Syllable _ -> true;
+            case Lyric.Carrier carrier -> carrier.kind() == Lyric.Carrier.Kind.MELISMA;
+        };
     }
 
     void removeLyric(int index) {
@@ -808,16 +792,9 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     private boolean stopsOnPairedGrace(LyricPosition<R> position) {
-        if (!position.isPairedGraceNote() || !(lyricAt(position) instanceof Lyric.Carrier carrier)) {
-            return false;
-        }
-
-        return switch (carrier.kind()) {
-            case MELISMA_END -> true;
-            // A damaged file can run the melisma on into a syllable on the host, which cuts it off.
-            case MELISMA -> lyricAt(position.melismaStop()) instanceof Lyric.Syllable;
-            case HYPHEN, COMPOUND -> false;
-        };
+        return position.isPairedGraceNote()
+            && lyricAt(position) instanceof Lyric.Carrier carrier
+            && carrier.kind() == Lyric.Carrier.Kind.MELISMA_END;
     }
 
     /**

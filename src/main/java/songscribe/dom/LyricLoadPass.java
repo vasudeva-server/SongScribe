@@ -21,11 +21,11 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.IntConsumer;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Gives the lyrics of a loaded song the form that {@link LyricChain} and {@link GracePairLyrics}
@@ -39,16 +39,16 @@ final class LyricLoadPass {
     /**
      * The order has these reasons:
      * <ul>
-     *   <li>The word gaps are filled first and unreported, because a file stores no lyric on a note
+     *   <li>The refusal precedes every repair, so it judges the lyrics as the file wrote them, and
+     *       each repair of a grace pair can rely on a host's syllable that its grace note can
+     *       take.</li>
+     *   <li>The word gaps are filled next and unreported, because a file stores no lyric on a note
      *       inside a word, and each repair after them then starts from lyrics that hold the rule
      *       that {@link LyricChain} states for the notes of a word.</li>
      *   <li>The chain repairs, which end the chains at a repeat and the words and melismas at the
      *       song's end, precede the shortening of a melisma that stops on a paired grace note,
      *       because each can stop a melisma on a paired grace note, which the shortening then moves
      *       to the lyric before it.</li>
-     *   <li>The deletion of a host's syllable whose paired grace note holds one precedes the
-     *       grace-host melisma repair, because that repair erases such a syllable with no entry and
-     *       leaves the word of the grace note open.</li>
      *   <li>The grace-host melisma repair is last, because it moves a host's syllable only onto an
      *       empty grace note, and because it gives a word-final syllable on a paired grace note its
      *       melisma over the host, which an ended word can need.</li>
@@ -77,20 +77,15 @@ final class LyricLoadPass {
      *           is stopped;</li>
      *       <li>{@link ChangeHeading#MELISMAS_SHORTENED} with
      *           {@link ChangeReason.General#MELISMA_ON_GRACE_NOTE}: a melisma that stopped on a
-     *           paired grace note, or that a syllable on the host cut off there, stops on the lyric
-     *           before it;</li>
-     *       <li>{@link ChangeHeading#LYRICS_REMOVED} with
-     *           {@link ChangeReason.General#SYLLABLES_NOT_PLACED}: a host's syllable is deleted,
-     *           because its paired grace note holds one. The carriers that follow the syllable, of
-     *           its word or of its melisma, are deleted with it. The entry is on the line of the
-     *           syllable, and a line that loses only such carriers has none;</li>
-     *       <li>{@link ChangeHeading#WORDS_ENDED} with {@link ChangeReason.General#WORD_CUT}: the
-     *           word of a paired grace note is ended, because its next syllable was on the
-     *           host.</li>
+     *           paired grace note stops on the lyric before it.</li>
      *     </ul>
      * @effects records nothing for a syllable that moves from a host to its paired grace note
+     * @throws ConflictingHostSyllableException when, in a script, a host holds a syllable, and its
+     *     paired grace note holds a syllable or a melisma that does not stop there
      */
-    static void repair(Song song) {
+    static void repair(Song song) throws ConflictingHostSyllableException {
+        refuseConflictingHostSyllables(song);
+
         var lines = song.getLines();
         lines.forEach(LyricLoadPass::fillWordGaps);
         repairReported(
@@ -105,8 +100,26 @@ final class LyricLoadPass {
             song,
             () -> lines.forEach(LyricLoadPass::endMelismasBeforePairedGraceNotes),
             RecordedChange::melismasShortened);
-        dropHostSyllables(song);
         lines.forEach(LyricLoadPass::normalizeGracePairs);
+    }
+
+    private static void refuseConflictingHostSyllables(Song song) throws ConflictingHostSyllableException {
+        for (var lineIndex = 0; lineIndex < song.lineCount(); lineIndex++) {
+            var line = song.getLine(lineIndex);
+            var graceIndex = pairedGraceNotes(line)
+                .filter(index -> holdsConflictingHostSyllable(line, index))
+                .findFirst();
+
+            if (graceIndex.isPresent()) {
+                throw new ConflictingHostSyllableException(
+                    new ElementLocation(lineIndex, graceIndex.getAsInt() + 1));
+            }
+        }
+    }
+
+    private static boolean holdsConflictingHostSyllable(Line line, int graceIndex) {
+        return Stream.of(Script.values())
+            .anyMatch(script -> line.lyricChain(script).hostSyllableConflictsWithGrace(graceIndex));
     }
 
     private static void fillWordGaps(Line line) {
@@ -134,47 +147,19 @@ final class LyricLoadPass {
     }
 
     private static void endMelismasBeforePairedGraceNotes(Line line) {
-        forEachPairedGraceNote(line, index -> {
+        pairedGraceNotes(line).forEach(index -> {
             for (var script : Script.values()) {
                 line.lyricChain(script).endMelismaBeforeGrace(index);
             }
         });
     }
 
-    private static void dropHostSyllables(Song song) {
-        var linesThatDroppedSyllables = new LinkedHashSet<Line>();
-        var linesThatEndedWords = new LinkedHashSet<Line>();
-
-        for (var line : song.getLines()) {
-            forEachPairedGraceNote(line, index -> {
-                for (var script : Script.values()) {
-                    switch (line.lyricChain(script).dropHostSyllable(index)) {
-                        case NONE -> {
-                        }
-                        case SYLLABLE -> linesThatDroppedSyllables.add(line);
-                        case SYLLABLE_AND_WORD_ENDED -> {
-                            linesThatDroppedSyllables.add(line);
-                            linesThatEndedWords.add(line);
-                        }
-                    }
-                }
-            });
-        }
-
-        linesThatDroppedSyllables.stream().map(RecordedChange::syllableDropped).forEach(song::report);
-        linesThatEndedWords.stream().map(RecordedChange::wordEnded).forEach(song::report);
-    }
-
     private static void normalizeGracePairs(Line line) {
-        forEachPairedGraceNote(line, line::normalizeGracePair);
+        pairedGraceNotes(line).forEach(line::normalizeGracePair);
     }
 
-    private static void forEachPairedGraceNote(Line line, IntConsumer action) {
-        for (var index = 0; index < line.elementCount(); index++) {
-            if (line.isPairedGraceNote(index)) {
-                action.accept(index);
-            }
-        }
+    private static IntStream pairedGraceNotes(Line line) {
+        return IntStream.range(0, line.elementCount()).filter(line::isPairedGraceNote);
     }
 
     /**

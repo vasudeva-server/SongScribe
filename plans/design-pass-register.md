@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 33 | Load | `dom`: `SongLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException`, `ElementInLine`, `MarkEnds`, `LyricLoadPass`, `LineJudgedPendingSpan` | 🔄 | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, and the readers of row 16 consume it. |
+| 33 | Load | `dom`: `SongLoad`, `PendingMarks`, `PendingBeam`, `PendingTie`, `PendingTrill`, `TerminalLoadPass`, `StrandedKeyChangeException`, `UserOffset`, `AttachmentLoadPass`, `RefusedSongException`, `SpeedOutOfRangeException`, `ElementInLine`, `MarkEnds`, `LyricLoadPass`, `LineJudgedPendingSpan`, `ConflictingHostSyllableException` | 🔄 | The one route from what a file reader builds to a song open for editing. It builds a `Song` and runs the load passes of lines, spans, ties and lyrics, and the readers of row 16 consume it. |
 | 31 | Lint | `lint` | ⏳ | `guides/subsystems/lint.md`. |
 | 32 | Report | `report` | ⏳ | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`, so it follows row 31. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
@@ -468,6 +468,10 @@ when the user changes the decision.
   syllables are on the line before or on the line after. This holds in every script.
 - The insertion of a line into a melisma stops the melisma on the last note before the line, and
   asks nothing.
+- A file is refused as damaged when the note after a paired grace note holds a syllable, and the grace
+  note holds a syllable or a melisma that does not stop there. SongScribe never writes such a file.
+- A syllable that moves from a note to the paired grace note in front of it keeps its melisma, which
+  ends on the same note as before. This holds for an edit and for a load.
 - The title that Song Settings takes from the lyrics joins the syllables of a word with no hyphen,
   except between the parts of a compound word or where the text of a syllable has one. A melisma
   ends its word.

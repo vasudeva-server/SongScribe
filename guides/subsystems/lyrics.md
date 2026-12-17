@@ -19,6 +19,7 @@ Read `LyricChain` first.
 - `GracePairLyrics`
 - `LyricRun`
 - `LyricLoadPass`
+- `ConflictingHostSyllableException`
 - `SplitWords`
 - `SplitWordPrompt`
 - `LyricsChange`

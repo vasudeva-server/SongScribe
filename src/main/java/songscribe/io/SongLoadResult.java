@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.SpeedOutOfRangeException;
@@ -75,15 +76,16 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
     record UnsupportedVersion(File file, String version) implements Failure {}
 
     /**
-     * A speed out of range gives {@link ParseError}, so the user sees a damaged file.
+     * Every refusal except a stranded key change gives {@link ParseError}, so the user sees a damaged
+     * file.
      *
-     * @param log gets the place of a speed out of range as an error
+     * @param log gets what is wrong, and where, as an error for a {@link ParseError}
      */
     static Failure refused(Logger log, File file, RefusedSongException cause) {
         return switch (cause) {
             case StrandedKeyChangeException stranded -> new StrandedKeyChange(file, stranded);
-            case SpeedOutOfRangeException outOfRange ->
-                new ParseError(file, DocumentValidation.corrupt(log, "Corrupt document: {}", outOfRange.getMessage()));
+            case ConflictingHostSyllableException _, SpeedOutOfRangeException _ ->
+                new ParseError(file, DocumentValidation.corrupt(log, "Corrupt document: {}", cause.getMessage()));
         };
     }
 }

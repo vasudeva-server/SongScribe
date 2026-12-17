@@ -24,7 +24,7 @@ package songscribe.dom;
  * document cannot be read.
  */
 public abstract sealed class RefusedSongException extends Exception
-    permits StrandedKeyChangeException, SpeedOutOfRangeException {
+    permits StrandedKeyChangeException, ConflictingHostSyllableException, SpeedOutOfRangeException {
 
     private final String message;
 

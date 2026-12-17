@@ -33,6 +33,7 @@ import songscribe.UnitTest;
 import songscribe.dom.SongFactory.LineBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.LyricNotes.carrier;
 import static songscribe.dom.LyricNotes.inEachScript;
 import static songscribe.dom.LyricNotes.melismaStoppingOnAPairedGraceNote;
@@ -50,7 +51,8 @@ import static songscribe.dom.StaffElementFactory.repeatRight;
  * {@link LyricLoadPass#repair}, as {@link SongLoad#run} runs it: a load ends a stored word and a
  * stored melisma that cross a repeat or run past the song's end, moves a melisma that stops on a
  * paired grace note back before it, and gives a paired grace note and its host the lyric that
- * {@link LyricRun#normalizeGracePair} promises, and reports each line it changed. The class
+ * {@link LyricRun#normalizeGracePair} promises, reports each line it changed, and refuses a host's
+ * syllable that the grace note cannot take. The class
  * derives from the contract of {@link LyricLoadPass#repair}, run through {@link SongLoad#run}.
  * Each case runs in each {@link Script}, and each expected lyric is written in the notation of
  * {@link LyricNotes#notation(Script, Song)}; the last line ends in the song's terminal barline.
@@ -60,7 +62,6 @@ class LyricLoadPassTest extends UnitTest {
     private static final int FIRST_LINE = 0;
     private static final int SECOND_LINE = 1;
     private static final int THIRD_LINE = 2;
-    private static final int LAST_LINE = 3;
 
     private static final List<Supplier<BarElement>> REPEATS = List.of(
         StaffElementFactory::repeatLeft, StaffElementFactory::repeatRight, StaffElementFactory::repeatLeftRight);
@@ -126,20 +127,60 @@ class LyricLoadPassTest extends UnitTest {
             syllable("a", SyllableEnd.CONTINUES), repeatRight(), syllable("b", SyllableEnd.WORD_END)).getFirst();
         var shortenedLine = oneLine(
             syllable("a", SyllableEnd.MELISMA), pairedGrace(stopCarrier()), crotchet()).getFirst();
-        var droppedLine = oneLine(
-            pairedGrace(new Lyric.Syllable(text("la"), SyllableEnd.CONTINUES)),
-            syllable("ta", SyllableEnd.WORD_END), syllable("ma", SyllableEnd.WORD_END)).getFirst();
         var lastLine = oneLine(crotchet(), lastNote).getFirst();
 
-        var loaded = loadSong(repeatLine, shortenedLine, droppedLine, lastLine);
+        var loaded = loadSong(repeatLine, shortenedLine, lastLine);
 
         assertThat(loaded.report().changes()).containsExactly(
             chainsEndedEntry(FIRST_LINE),
-            songEndEntry(LAST_LINE),
-            melismaEndedEntry(LAST_LINE),
-            shortenedEntry(SECOND_LINE),
-            syllableDroppedEntry(THIRD_LINE),
-            wordCutEntry(THIRD_LINE));
+            songEndEntry(THIRD_LINE),
+            melismaEndedEntry(THIRD_LINE),
+            shortenedEntry(SECOND_LINE));
+    }
+
+    /**
+     * @param description the case, as the test's display name
+     * @param graceLyric  a lyric that leaves no room for the syllable on the host
+     */
+    private record ConflictCase(String description, Lyric graceLyric) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<ConflictCase> conflictCases() {
+        return Stream.concat(
+            Stream.of(SyllableEnd.values()).map(end ->
+                new ConflictCase("a grace syllable that ends as " + end, new Lyric.Syllable(text("la"), end))),
+            Stream.of(new ConflictCase(
+                "a melisma that runs on from the grace note", new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("conflictCases")
+    void testALoadRefusesAHostSyllableThatItsGraceNoteCannotTakeInEachScript(ConflictCase testCase) {
+        assertThat(Script.values()).allSatisfy(script -> {
+            var lines = oneLine(
+                syllable(script, "ma", SyllableEnd.MELISMA),
+                pairedGrace(script, testCase.graceLyric()),
+                syllable(script, "ta", SyllableEnd.WORD_END));
+
+            assertThatThrownBy(() -> loadSong(lines.toArray(LineBuilder[]::new)))
+                .isInstanceOf(ConflictingHostSyllableException.class);
+        });
+    }
+
+    @Test
+    void testALoadAcceptsTheSyllablesOfAGraceNoteAndItsHostInDifferentScripts() throws RefusedSongException {
+        var grace = pairedGrace(Script.LATIN, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END));
+        var host = syllable(Script.BENGALI, "ta", SyllableEnd.WORD_END);
+
+        var song = loadSong(oneLine(grace, host).getFirst()).song();
+
+        assertThat(notation(Script.LATIN, song)).containsExactly(List.of("la_", "|", ""));
+        assertThat(notation(Script.BENGALI, song)).containsExactly(List.of("ta_", "|", ""));
     }
 
     static Stream<Named<LoadCase>> repeatCases() {
@@ -306,14 +347,6 @@ class LyricLoadPassTest extends UnitTest {
                     crotchet()),
                 List.of(List.of("a", "b_", "|", "", "")),
                 List.of(shortenedEntry(FIRST_LINE))),
-            new LoadCase(script,
-                "a melisma that a host's syllable cuts off on a grace note is shortened, and the syllable moves",
-                oneLine(
-                    syllable(script, "a", SyllableEnd.MELISMA),
-                    pairedGrace(script, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA)),
-                    syllable(script, "b", SyllableEnd.WORD_END)),
-                List.of(List.of("a", "b_", "|", "")),
-                List.of(shortenedEntry(FIRST_LINE))),
             new LoadCase(script, "a stop that moves onto an earlier paired grace note moves on again",
                 oneLine(
                     syllable(script, "a", SyllableEnd.MELISMA),
@@ -382,53 +415,6 @@ class LyricLoadPassTest extends UnitTest {
                     syllable(script, "lu", SyllableEnd.WORD_END),
                     crotchet()),
                 List.of(List.of("hal--", "lu_", "|", "", "")), List.of()),
-            new LoadCase(script, "a host's syllable is deleted when its grace note holds a word-final one",
-                oneLine(
-                    pairedGrace(script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END)),
-                    syllable(script, "ta", SyllableEnd.WORD_END)),
-                List.of(List.of("la_", "|", "")), List.of(syllableDroppedEntry(FIRST_LINE))),
-            new LoadCase(script,
-                "a word that continues from a grace note onto its host's deleted syllable ends on the grace note",
-                oneLine(
-                    pairedGrace(script, new Lyric.Syllable(text("la"), SyllableEnd.CONTINUES)),
-                    syllable(script, "ta", SyllableEnd.WORD_END),
-                    syllable(script, "ma", SyllableEnd.WORD_END)),
-                List.of(List.of("la_", "|", "ma", "")),
-                List.of(syllableDroppedEntry(FIRST_LINE), wordCutEntry(FIRST_LINE))),
-            new LoadCase(script,
-                "a word that continues onto the deleted syllable of the song's last note ends on the grace note",
-                oneLine(
-                    pairedGrace(script, new Lyric.Syllable(text("la"), SyllableEnd.CONTINUES)),
-                    syllable(script, "ta", SyllableEnd.WORD_END)),
-                List.of(List.of("la_", "|", "")),
-                List.of(syllableDroppedEntry(FIRST_LINE), wordCutEntry(FIRST_LINE))),
-            new LoadCase(script, "a host's deleted syllable takes the carriers of its melisma with it",
-                oneLine(
-                    pairedGrace(script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END)),
-                    syllable(script, "ta", SyllableEnd.MELISMA),
-                    carrier(script, Lyric.Carrier.Kind.MELISMA),
-                    carrier(script, Lyric.Carrier.Kind.MELISMA_END)),
-                List.of(List.of("la_", "|", "", "", "")), List.of(syllableDroppedEntry(FIRST_LINE))),
-            new LoadCase(script, "a host's deleted syllable takes the carriers of its word with it",
-                oneLine(
-                    pairedGrace(script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END)),
-                    syllable(script, "ta", SyllableEnd.CONTINUES),
-                    crotchet(),
-                    syllable(script, "ma", SyllableEnd.WORD_END)),
-                List.of(List.of("la_", "|", "", "ma", "")), List.of(syllableDroppedEntry(FIRST_LINE))),
-            new LoadCase(script,
-                "a host's deleted melisma whose carriers run onto the next line is reported on the first line only",
-                List.of(
-                    line -> {
-                        line.append(pairedGrace(script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END)));
-                        line.append(syllable(script, "ta", SyllableEnd.MELISMA));
-                    },
-                    line -> {
-                        line.append(carrier(script, Lyric.Carrier.Kind.MELISMA));
-                        line.append(carrier(script, Lyric.Carrier.Kind.MELISMA_END));
-                    }),
-                List.of(List.of("la_", "|"), List.of("", "", "")),
-                List.of(syllableDroppedEntry(FIRST_LINE))),
             new LoadCase(script, "a melisma that began before an empty paired grace note keeps its stop on the host",
                 oneLine(
                     syllable(script, "ma", SyllableEnd.MELISMA),
@@ -465,14 +451,6 @@ class LyricLoadPassTest extends UnitTest {
 
     private static ReportedChange shortenedEntry(int lineIndex) {
         return entry(ChangeHeading.MELISMAS_SHORTENED, ChangeReason.General.MELISMA_ON_GRACE_NOTE, lineIndex);
-    }
-
-    private static ReportedChange syllableDroppedEntry(int lineIndex) {
-        return entry(ChangeHeading.LYRICS_REMOVED, ChangeReason.General.SYLLABLES_NOT_PLACED, lineIndex);
-    }
-
-    private static ReportedChange wordCutEntry(int lineIndex) {
-        return entry(ChangeHeading.WORDS_ENDED, ChangeReason.General.WORD_CUT, lineIndex);
     }
 
     private static ReportedChange entry(ChangeHeading heading, ChangeReason reason, int lineIndex) {

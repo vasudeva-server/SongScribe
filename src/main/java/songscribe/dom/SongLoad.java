@@ -81,9 +81,11 @@ public final class SongLoad {
      * @throws X when {@code build} throws it
      * @throws Y when {@code build} throws it
      * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
-     *     {@code build} built holds a key change that restates the key already in effect, and a
-     *     {@link SpeedOutOfRangeException} when a speed in the song is out of range once the load
-     *     stages have removed every mark that the song cannot keep
+     *     {@code build} built holds a key change that restates the key already in effect; a
+     *     {@link ConflictingHostSyllableException} when the host of a paired grace note holds a
+     *     syllable, in a script in which the grace note holds a syllable or a melisma that does not
+     *     stop there; and a {@link SpeedOutOfRangeException} when a speed in the song is out of range
+     *     once the load stages have removed every mark that the song cannot keep
      */
     public static <X extends Exception, Y extends Exception> LoadedSong run(
         StoredLayout storedLayout, SongBuild<X, Y> build) throws X, Y, RefusedSongException {
@@ -174,8 +176,9 @@ public final class SongLoad {
          *       barline can put a note behind a glissando that the file leads to the barline.</li>
          *   <li>The glissando stage precedes the lyric stage, because a grace note that has a
          *       glissando is paired with the element after it, and the lyric stage reads the pair: it
-         *       gives a host no carrier of a word, and it repairs the lyrics of grace note and host
-         *       together.</li>
+         *       gives a host no carrier of a word, it repairs the lyrics of grace note and host
+         *       together, and it refuses a pair whose lyrics conflict. A glissando that a repair
+         *       removes is no reason to refuse the file.</li>
          *   <li>The terminal stage runs after the placements, so a span on a final barline it removes,
          *       or on a last element it replaces, is judged by the span sweep and reported.</li>
          *   <li>The breath-mark stage precedes the leading-bar stage, because a breath mark that stands
@@ -187,7 +190,7 @@ public final class SongLoad {
          *       reads.</li>
          * </ul>
          */
-        void repair() throws SpeedOutOfRangeException {
+        void repair() throws ConflictingHostSyllableException, SpeedOutOfRangeException {
             AttachmentLoadPass.run(song);
             GlissandoLoadPass.run(song);
             TerminalLoadPass.run(song);

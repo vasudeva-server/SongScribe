@@ -53,8 +53,9 @@ public final class SongFileLoader {
      *         {@link SongLoadResult.StrandedKeyChange}; {@link SongLoadResult.ParseError} for a
      *         document that is not well formed, has no {@code <song>} or {@code <composition>}
      *         element, has no readable {@code version} attribute on that element, holds a value
-     *         damaged beyond reading, or has a speed out of range; {@link SongLoadResult.IoError}
-     *         when the file cannot be read.
+     *         damaged beyond reading, has a speed out of range, or has a syllable on the host of a
+     *         paired grace note that conflicts with the lyric of the grace note;
+     *         {@link SongLoadResult.IoError} when the file cannot be read.
      *     <li>{@code .musicxml} or {@code .xml}: {@link SongLoadResult.Success};
      *         {@link SongLoadResult.InvalidFileFormat} for a root element other than
      *         {@code <score-partwise>}, or a MusicXML version that is missing, unparseable or
@@ -68,7 +69,8 @@ public final class SongFileLoader {
      *         unknown kind of syllable;
      *         {@link SongLoadResult.StrandedKeyChange};
      *         {@link SongLoadResult.ParseError} for a document that is not well formed, holds a
-     *         value damaged beyond reading, or has a speed out of range;
+     *         value damaged beyond reading, has a speed out of range, or has a syllable on the host
+     *         of a paired grace note that conflicts with the lyric of the grace note;
      *         {@link SongLoadResult.IoError} when the file cannot be read.
      *     <li>any other extension, or none: {@link SongLoadResult.UnsupportedFileFormat}, naming
      *         the extension.
