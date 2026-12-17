@@ -19,6 +19,7 @@
  */
 package songscribe.ui.component;
 
+import java.util.Comparator;
 import java.util.function.BiFunction;
 import javax.swing.Icon;
 
@@ -51,21 +52,15 @@ public enum ReportStatus {
      *         {@link #CHANGES} when it holds a {@link ReportRow.ChangeRow}, else {@link #EMPTY}
      */
     public static ReportStatus of(ReportRows rows) {
-        var status = EMPTY;
+        // The constants are declared from the least urgent to the most.
+        return rows.rows().stream().map(ReportStatus::of).max(Comparator.naturalOrder()).orElse(EMPTY);
+    }
 
-        for (var row : rows.rows()) {
-            var rowStatus = switch (row) {
-                case ReportRow.ChangeRow _ -> CHANGES;
-                case ReportRow.LintRow _ -> FINDINGS;
-            };
-
-            // The constants are declared from the least urgent to the most.
-            if (rowStatus.compareTo(status) > 0) {
-                status = rowStatus;
-            }
-        }
-
-        return status;
+    private static ReportStatus of(ReportRow row) {
+        return switch (row) {
+            case ReportRow.ChangeRow _ -> CHANGES;
+            case ReportRow.LintRow _ -> FINDINGS;
+        };
     }
 
     public Icon icon(int size) {

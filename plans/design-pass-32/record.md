@@ -11,7 +11,7 @@ Run by `/design-pass 32` — register row `32`, *Report*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the report rows: `ReportRow` (`ChangeRow`, `LintRow`), `ReportRows`; test `ReportRowsTest`. After `lint` and `dom`, before `ui/component/ReportPanel` and `ReportStatus`. No ownership question. Findings agent a202c410f1b9a9920. |
 | 2 Class design | ✅ | ✅ | — | Findings agent a3948dbff041dcc71. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent a15509b81928c4f93. |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -84,6 +84,10 @@ register at step 9, before this file is deleted.
   strings. `e2e/MessagesPanelMarksTest.java:99` computes `ReportStatus.of(ReportRows.of(...))`
   itself, and does not read the panel. `e2e/MessagesPanelDriver.java:174-194` and
   `report/ReportRowsTest.java:110-111,128,163` classify rows with `isInstance` and casts.
+- **→ Step 4.** `ReportStatus` needs a type Javadoc that states the urgency order (its
+  declaration order); the comment in `of` moves there. Under step 3's C1 the precondition of
+  `ReportRows.of` is also the precondition of `LintRow.of`.
+- **→ Step 5.** `ReportStatusTest` should pin the urgency order.
 - **→ Step 7a.** Step 2 changed `e2e/AttachmentNotHeldReportTest` (both methods compare
   `ChangeRow`s built from a `ReportedChange`) and `e2e/MessagesPanelMarksTest.testOpeningAFileWithFindingsShowsTheHiddenPanel`.
   Neither ran since.

@@ -23,11 +23,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import songscribe.Strings;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
-import songscribe.lint.LintFinding;
 import songscribe.lint.LintReport;
 import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
@@ -69,7 +67,7 @@ public final class ReportRows {
         changes.changes().stream().sorted(CHANGE_ORDER).map(ChangeRow::new).forEach(rows::add);
 
         for (var finding : lintReport.findings()) {
-            rows.add(lintRow(finding));
+            rows.add(LintRow.of(finding));
         }
 
         return new ReportRows(rows);
@@ -77,15 +75,5 @@ public final class ReportRows {
 
     public List<ReportRow> rows() {
         return rows;
-    }
-
-    private static LintRow lintRow(LintFinding finding) {
-        var elementLocation = finding.element().location();
-
-        // Indices are 0-based in the model and shown 1-based, as the user counts them.
-        var location = Strings.get(Strings.REPORT_LOCATION_ELEMENT,
-                                   elementLocation.lineIndex() + 1,
-                                   elementLocation.elementIndex() + 1);
-        return new LintRow(finding, location);
     }
 }

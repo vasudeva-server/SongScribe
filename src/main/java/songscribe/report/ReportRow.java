@@ -22,6 +22,7 @@ package songscribe.report;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
 import songscribe.lint.LintFinding;
@@ -75,11 +76,32 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
 
     /**
      * A lint finding.
-     *
-     * @param location the place of the finding's element, taken when the row was built, because a
-     *                 later edit can remove the element from its song
      */
-    record LintRow(LintFinding finding, String location) implements ReportRow {
+    final class LintRow implements ReportRow {
+
+        private final LintFinding finding;
+
+        // Taken when the row is built, because a later edit can remove the element from its song,
+        // and StaffElement.location() then throws.
+        private final ElementLocation place;
+
+        private LintRow(LintFinding finding, ElementLocation place) {
+            this.finding = finding;
+            this.place = place;
+        }
+
+        /**
+         * {@code finding} is from the current lint report of its song.
+         */
+        static LintRow of(LintFinding finding) {
+            return new LintRow(finding, finding.element().location());
+        }
+
+        @Override
+        public String location() {
+            // Indices are 0-based in the model and shown 1-based, as the user counts them.
+            return Strings.get(Strings.REPORT_LOCATION_ELEMENT, place.lineIndex() + 1, place.elementIndex() + 1);
+        }
 
         @Override
         public String heading() {
