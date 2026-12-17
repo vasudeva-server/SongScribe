@@ -486,10 +486,11 @@ public final class Song {
     /**
      * A normally-tracked removal always leaves the song with at least one line: removing the sole
      * line first inserts a fresh one after it, which takes the sole line's own key, and removing
-     * the last line installs the terminal on the new last line. A fresh line always ends in a
-     * final double barline. Both are skipped while replaying, because the batch already holds
-     * their changes. During a load or a suspension of mutation tracking both are skipped too, so
-     * the line must not be the sole one.
+     * the last line installs the terminal on the new last line. A closing repeat at the end of that
+     * line stays a closing repeat, so {@code :|:} becomes {@code :|}, and any other line then ends
+     * in a final double barline. A fresh line always ends in a final double barline. Both repairs
+     * are skipped while replaying, because the batch already holds their changes. During a load or
+     * a suspension of mutation tracking both are skipped too, so the line must not be the sole one.
      *
      * <p>The removed line keeps its elements, and they keep pointing at it, so undo can put it
      * back unchanged. The last note of the line before is untied, and the change report has no
@@ -531,13 +532,17 @@ public final class Song {
      * Deletes the line at {@code lineIndex} with {@link #removeLine} and repairs the words and
      * melismas that ran across it, on the lines that now stand on either side of the gap.
      *
-     * <p>Sweeps no stranded key change and asks nothing. A line deletion that moves a key owes a
-     * stranding sweep over every line that key reaches, so the caller runs it before calling this.
-     *
      * <p>Must be called inside a modification bracket.
+     *
+     * @effects each key change that the deletion leaves restating the key before it is removed, on
+     *     every line that the moved key reaches
      */
     public void deleteLine(int lineIndex) {
         var deletedLine = lines.get(lineIndex);
+
+        // Before the removal, because the stranding is read from the line's place in the song.
+        KeyChangeStranding.ofLineDeletion(deletedLine).sweep();
+
         var deletedCount = deletedLine.elementCount();
         var scriptsWithWordEnd = deletedCount == 0
             ? EnumSet.noneOf(Script.class)
@@ -571,10 +576,19 @@ public final class Song {
         return terminal;
     }
 
+    /**
+     * @return {@code false} when the song already ends with a barline of {@code incomingType}
+     */
     public boolean canReplaceTerminal(TerminalType incomingType) {
         return terminal.canReplaceTerminal(incomingType);
     }
 
+    /**
+     * @effects the song ends with a barline of {@code incomingType}, which carries the annotation
+     *     of the barline it replaces, with its hand-placed offsets
+     * @effects nothing changes, and nothing is recorded, when the song already ends with a barline
+     *     of {@code incomingType}
+     */
     public void replaceTerminal(TerminalType incomingType) {
         terminal.replaceTerminal(incomingType);
     }

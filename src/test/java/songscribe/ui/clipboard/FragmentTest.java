@@ -39,6 +39,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.Span;
 import songscribe.dom.StaffElement;
+import songscribe.dom.StaffElementRun.EffectiveRange;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.Trill;
@@ -423,23 +424,28 @@ class FragmentTest extends UnitTest {
         var onPair = spanAnchoredOn(fragment, elements.get(SECOND_ENDING_ANCHOR_INDEX));
         var trill = spanAnchoredOn(fragment, elements.get(FIRST_NOTE_INDEX));
 
-        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY);
-        var drop = reduction.withoutLeadingBars();
+        var reduction = fragment.withoutRedundantKeyChanges(FRAGMENT_KEY).withoutLeadingBars();
+        var dropped = reduction.droppedLeadingBars();
 
-        assertThat(drop).isNotNull();
+        assertThat(dropped).isNotNull();
+        assertThat(dropped.ranges())
+            .as("the leading barline is the one dropped")
+            .extracting(EffectiveRange::range)
+            .containsExactly(ElementRange.single(LEADING_BAR_INDEX));
+        assertThat(dropped.movedKey()).as("no key change stands behind it").isNull();
 
         var staying = new ArrayList<>(elements);
         staying.remove(PAIR_KEY_CHANGE_INDEX);
         staying.remove(PAIR_BARLINE_INDEX);
         staying.remove(LEADING_BAR_INDEX);
 
-        assertThat(drop.reduction().fragment().elements())
+        assertThat(reduction.fragment().elements())
             .as("the leading barline and the redundant pair go")
             .containsExactlyElementsOf(staying);
-        assertThat(drop.reduction().fragment().spans())
+        assertThat(reduction.fragment().spans())
             .as("a span clear of every dropped element stays")
             .containsExactly(trill);
-        assertThat(drop.reduction().strandedSpans())
+        assertThat(reduction.strandedSpans())
             .as("the span stranded before the drop, then the span the drop strands")
             .satisfiesExactly(
                 stranded -> assertThat(stranded).isSameAs(onPair),

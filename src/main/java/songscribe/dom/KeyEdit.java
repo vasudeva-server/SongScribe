@@ -27,7 +27,7 @@ import songscribe.message.mutation.ElementField;
 
 /**
  * A key written at a {@link KeyChangeSite}, before it happens: the elements it inserts, the key
- * changes it deletes, and every line it reaches as it will leave that line.
+ * changes it deletes, and every line it changes as it will leave that line.
  *
  * <p>An existing key change that is given the key in front of it is deleted, because it would draw
  * nothing.
@@ -47,8 +47,9 @@ public final class KeyEdit {
     }
 
     /**
-     * @param site a {@link KeyChangeSite.NewPosition} is at a position that
-     *             {@link Line#canInsertKeyChangeAt} accepts
+     * @param key not the key in effect at {@code site} (see {@link KeyChangeSite#wouldChangeAnything}),
+     *            because a new key change that restates the key before it draws nothing, and a song
+     *            may not hold one
      */
     public static KeyEdit of(KeyChangeSite site, Key key) {
         return new KeyEdit(switch (site) {
@@ -80,19 +81,27 @@ public final class KeyEdit {
     }
 
     private List<ProjectedLine> projectLines() {
-        var editedLine = write.line();
+        var strandedLines = stranding.lines();
+        var editedLine = write.project(afterSweep(strandedLines.getFirst()));
+        var previousLine = write.line().previousLine();
         var projected = new ArrayList<ProjectedLine>();
-        var previousLine = editedLine.previousLine();
 
-        if (previousLine != null) {
+        if (previousLine != null && editedLine.startsInMovedKey()) {
             projected.add(ProjectedLine.asItStands(previousLine));
         }
 
-        for (var stranded : stranding.lines()) {
-            var swept = afterSweep(stranded);
-            projected.add(stranded.line() == editedLine
-                ? write.project(swept)
-                : swept.inheriting(projected.getLast().keyAtEndOfLine()));
+        projected.add(editedLine);
+
+        for (var stranded : strandedLines.subList(1, strandedLines.size())) {
+            var followingLine = afterSweep(stranded).inheriting(projected.getLast().keyAtEndOfLine());
+
+            // A line that starts in the key it started in also ends in the key it ended in, so no
+            // line after it changes.
+            if (!followingLine.startsInMovedKey()) {
+                break;
+            }
+
+            projected.add(followingLine);
         }
 
         return List.copyOf(projected);
@@ -104,10 +113,17 @@ public final class KeyEdit {
     }
 
     /**
-     * In song order and consecutive: the line before the edited one, when there is one, because
-     * its cautionary key signature shows the key that the edited line starts in; the edited line;
-     * then each line that inherits its key from it. A line after these changes only when its own key
-     * restates the key it will inherit: it loses that key, and {@link #walk} can name its notes.
+     * The line that the key is written on, which is always one of {@link #lines()}.
+     */
+    public Line editedLine() {
+        return write.line();
+    }
+
+    /**
+     * In song order and consecutive: the line before the edited one, when the edit moves the key
+     * that the edited line starts in, because its cautionary key signature shows that key; the
+     * edited line; then each following line whose starting key the edit moves. No other line is laid
+     * out differently, except one where a note gains or loses an accidental.
      */
     public List<ProjectedLine> lines() {
         return lines;
@@ -115,6 +131,9 @@ public final class KeyEdit {
 
     /**
      * Touches no note.
+     *
+     * @return the accidental state of each note whose state the edit changes, as it will be once
+     * the edit lands; the notes can be on lines that this edit does not hold
      */
     public List<AccidentalChain.Restamp> walk() {
         return AccidentalChain.walk(new ProjectedSong(lines), write.chainEdit());

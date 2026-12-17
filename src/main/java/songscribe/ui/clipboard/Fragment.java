@@ -306,41 +306,41 @@ public record Fragment(List<StaffElement> elements, List<Span<?>> spans) {
      * @param strandedSpans the spans left out because an endpoint was removed, never added to any
      *     line; in the order the reductions ran, and within one reduction in the original
      *     fragment's order; empty when nothing was removed
+     * @param droppedLeadingBars the barlines dropped from the start of the fragment, with the key
+     *     the drop moves; its ranges index the fragment before the drop; {@code null} when none
+     *     were dropped
      */
-    public record Reduction(Fragment fragment, List<Span<?>> strandedSpans) {
+    public record Reduction(
+        Fragment fragment, List<Span<?>> strandedSpans, StaffElementRun.@Nullable LeadingBars droppedLeadingBars
+    ) {
 
         public Reduction {
             strandedSpans = List.copyOf(strandedSpans);
         }
 
+        /** A reduction that dropped no leading barlines. */
+        public Reduction(Fragment fragment, List<Span<?>> strandedSpans) {
+            this(fragment, strandedSpans, null);
+        }
+
         /**
          * For a paste that lands at the start of the song, where no barline may stand
-         * ({@link songscribe.dom.Line#isSongStartAt}).
+         * ({@link Line#isSongStartAt}).
          *
-         * @return {@code null} when the fragment does not start with a barline, and nothing is
-         *     dropped
+         * @return this reduction when the fragment does not start with a barline
          */
-        public @Nullable LeadingBarDrop withoutLeadingBars() {
+        public Reduction withoutLeadingBars() {
             var leadingBars = fragment.run().leadingBars();
 
             if (leadingBars == null) {
-                return null;
+                return this;
             }
 
             var reduced = fragment.without(leadingBars.ranges());
             var stranded = new ArrayList<>(strandedSpans);
             stranded.addAll(reduced.strandedSpans());
 
-            return new LeadingBarDrop(new Reduction(reduced.fragment(), stranded), leadingBars);
+            return new Reduction(reduced.fragment(), stranded, leadingBars);
         }
-    }
-
-    /**
-     * What {@link Reduction#withoutLeadingBars} leaves of a fragment, and what it dropped.
-     *
-     * @param dropped the barlines left out, with the key the drop moves; its ranges index the
-     *     fragment before the drop
-     */
-    public record LeadingBarDrop(Reduction reduction, StaffElementRun.LeadingBars dropped) {
     }
 }

@@ -35,14 +35,11 @@ import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
-import static songscribe.dom.StaffElementFactory.finalDoubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.quaver;
@@ -59,8 +56,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * {@link Line#canBearSyllableAt} are the two questions every caller asks about a position, and
  * both turn on the closed pairs a line can hold. {@link Line#keyAtEndOfLineAfterRemoving} reads
  * the key the line leaves off in once a range is gone, and an append keeps the
- * song's terminal last. An edit that breaks the terminal policy throws, and the one final double
- * barline the policy allows, appended to the last line, does not.
+ * song's terminal last.
  *
  * <p>An element is on a line exactly while the line holds it, and so is everything hanging on it.
  * {@link Line#setKey} holds no key where the line would inherit the one it is given.
@@ -425,59 +421,6 @@ class LineTest extends UnitTest {
         assertThat(inheriting.getKey()).isEqualTo(testCase.held());
     }
 
-    /**
-     * One edit through {@link Line} that breaks the song's terminal policy.
-     *
-     * @param description the case, as the test's display name
-     * @param edit        performs it on a song of two lines, the last carrying the terminal
-     */
-    private record TerminalEdit(String description, Consumer<Song> edit) {}
-
-    static Stream<TerminalEdit> terminalEdits() {
-        return Stream.of(
-            new TerminalEdit("removing the terminal",
-                song -> lastLine(song).removeRange(StaffElementRun.ElementRange.single(terminalIndex(song)))),
-            new TerminalEdit("replacing the terminal with a note",
-                song -> lastLine(song).setElement(terminalIndex(song), crotchet())),
-            new TerminalEdit("inserting a final double barline in front of the terminal",
-                song -> lastLine(song).addElement(terminalIndex(song), finalDoubleBarline())),
-            new TerminalEdit("appending a final double barline to a line before the last",
-                song -> {
-                    var first = song.getLine(0);
-                    first.addElement(first.elementCount(), finalDoubleBarline());
-                }),
-            new TerminalEdit("replacing an element of a line before the last with a final double barline",
-                song -> {
-                    var first = song.getLine(0);
-                    first.addElement(0, crotchet());
-                    first.setElement(0, finalDoubleBarline());
-                }),
-            new TerminalEdit("replacing an element in front of the terminal with a final double barline",
-                song -> {
-                    var last = lastLine(song);
-                    last.addElement(0, crotchet());
-                    last.setElement(0, finalDoubleBarline());
-                }));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("terminalEdits")
-    void testAnEditThatBreaksTheTerminalPolicyThrows(TerminalEdit testCase) {
-        var song = twoLineSong();
-
-        assertThatThrownBy(() -> song.withModification(() -> testCase.edit().accept(song)))
-            .isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void testAFinalDoubleBarlineMayBeAppendedToTheLastLine() {
-        var song = twoLineSong();
-        var line = lastLine(song);
-
-        assertThatCode(() -> song.withModification(() -> line.addElement(line.elementCount(), finalDoubleBarline())))
-            .doesNotThrowAnyException();
-    }
-
     @Test
     void testATieIsOwnedOnceByEachLineThatDrawsItAndTheEnteringHalfComesFirst() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED + " ~ " + TIED + " " + TIED + " ~", TIED + " ~ " + TIED);
@@ -500,18 +443,6 @@ class LineTest extends UnitTest {
             .containsExactly(
                 tuple(acrossTheBreak, ElementRange.single(0), Line.Edge.START),
                 tuple(inSecondLine, new ElementRange(0, 1), null));
-    }
-
-    /** A song of two lines, the last carrying the song's terminal. */
-    private static Song twoLineSong() {
-        var song = new Song(SongFactory.TEST_LINE_WIDTH);
-        song.withModification(() -> song.addLine(0, new Line(song)));
-
-        assertThat(song.isTerminalOfItsSong(lastLine(song).getElement(terminalIndex(song))))
-            .as("the fixture reaches the cases only if the last line carries its song's terminal")
-            .isTrue();
-
-        return song;
     }
 
     private static Line lastLine(Song song) {

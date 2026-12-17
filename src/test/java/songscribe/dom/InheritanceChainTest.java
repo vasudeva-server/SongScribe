@@ -21,7 +21,8 @@
 package songscribe.dom;
 
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -30,8 +31,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.message.mutation.ElementDeletion;
+import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
+import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.LineDeletion;
+import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.Mutation;
 
@@ -72,6 +78,9 @@ class InheritanceChainTest extends UnitTest {
     private static final int KEYED_LINE = 3;
     private static final int LAST_LINE = 4;
 
+    /** Where the second line's key change stands: after a note and the barline that precedes it. */
+    private static final int KEY_CHANGE_INDEX = 2;
+
     /**
      * One expected line of a chain: one that inherits, or the one that stops the chain.
      *
@@ -103,17 +112,48 @@ class InheritanceChainTest extends UnitTest {
     }
 
     /**
-     * One edit, and the lines its key move reaches.
+     * One edit, and the record of it whose reach is asked for.
      *
      * @param description the case, which doubles as the parameterized display name
-     * @param edit        makes the edit on a fresh song and returns the mutation it recorded
-     * @param expected    the indices of the lines reached, in song order, once the edit is made
+     * @param edit        makes one edit, in a modification bracket of its own
+     * @param askedAbout  accepts exactly one record of the batch the edit delivers
      */
-    private record ReachCase(String description, Function<Song, Mutation> edit, List<Integer> expected) {
+    private record RecordedEdit(String description, Consumer<Song> edit, Predicate<Mutation> askedAbout) {
+
+        /** The reach, in {@code song} as the edit leaves it, of the record the song made. */
+        List<Line> makeAndAskReach(Song song) {
+            var recorder = new BatchRecorder();
+
+            try {
+                edit.accept(song);
+
+                assertThat(recorder.batches()).as("the batches the edit delivers").hasSize(1);
+                var records = recorder.batches().getFirst().stream().filter(askedAbout).toList();
+                assertThat(records).as("the records asked about").hasSize(1);
+
+                return song.keyInheritance().keyMoveReach(records.getFirst());
+            } finally {
+                recorder.dispose();
+            }
+        }
 
         @Override
         public String toString() {
             return description;
+        }
+    }
+
+    /**
+     * One edit that moves a key, and the lines the move reaches.
+     *
+     * @param expected the indices of the lines reached, in song order, in the song as the edit
+     *                 leaves it
+     */
+    private record ReachCase(RecordedEdit edit, List<Integer> expected) {
+
+        @Override
+        public String toString() {
+            return edit.toString();
         }
     }
 
@@ -167,48 +207,83 @@ class InheritanceChainTest extends UnitTest {
     static Stream<ReachCase> reachCases() {
         return Stream.of(
             new ReachCase(
-                "a line's own key reaches the line before it, itself, and every line inheriting past "
-                    + "it, whether or not that line's key moved",
-                song -> {
-                    var line = song.getLine(SECOND_LINE);
-                    song.withModification(() -> line.setKey(SUPPOSED_KEY));
-                    return new LineKeyChange(line, null, SUPPOSED_KEY);
-                },
+                new RecordedEdit(
+                    "a line's own key reaches the line before it, itself, and every line inheriting past "
+                        + "it, whether or not that line's key moved",
+                    song -> song.withModification(() -> song.getLine(SECOND_LINE).setKey(SUPPOSED_KEY)),
+                    LineKeyChange.class::isInstance),
                 List.of(FIRST_LINE, SECOND_LINE, THIRD_LINE)),
             new ReachCase(
-                "a mid-line key change reaches its own line and the lines inheriting past it",
-                song -> {
-                    var line = song.getLine(SECOND_LINE);
-                    var change = keyChange(SUPPOSED_KEY);
-                    song.withModification(() -> {
+                new RecordedEdit(
+                    "a mid-line key change reaches its own line and the lines inheriting past it",
+                    song -> song.withModification(() -> {
+                        var line = song.getLine(SECOND_LINE);
                         line.addElement(singleBarline());
-                        line.addElement(change);
+                        line.addElement(keyChange(SUPPOSED_KEY));
                         line.addElement(crotchet());
-                    });
-                    return new ElementInsertion(line, line.getElementIndex(change), change);
-                },
+                    }),
+                    mutation -> mutation instanceof ElementInsertion insertion
+                        && insertion.element().getType().isKeyChange()),
                 List.of(SECOND_LINE, THIRD_LINE)),
             new ReachCase(
-                "a deletion of the last line reaches nothing once a later deletion in the same batch "
-                    + "has removed the line it re-derives from",
-                song -> {
-                    var lastLine = song.getLine(LAST_LINE);
-                    song.withModification(() -> {
-                        song.deleteLine(LAST_LINE);
-                        song.deleteLine(KEYED_LINE);
-                    });
-                    return new LineDeletion(LAST_LINE, lastLine);
-                },
-                List.of()),
+                new RecordedEdit(
+                    "an empty line inserted reaches the line before it, itself, and the line that inherits "
+                        + "past it",
+                    song -> song.withModification(() -> song.insertEmptyLine(THIRD_LINE)),
+                    LineInsertion.class::isInstance),
+                List.of(SECOND_LINE, THIRD_LINE, KEYED_LINE)),
             new ReachCase(
-                "an edit moving no key reaches nothing",
-                song -> {
-                    var line = song.getLine(THIRD_LINE);
-                    var note = crotchet();
-                    song.withModification(() -> line.addElement(note));
-                    return new ElementInsertion(line, line.getElementIndex(note), note);
-                },
-                List.of()));
+                new RecordedEdit(
+                    "a mid-line key change deleted reaches its own line and the lines inheriting past it",
+                    song -> {
+                        var line = song.getLine(SECOND_LINE);
+                        song.withModification(() -> line.deleteRange(line.effectiveRange(
+                            StaffElementRun.ElementRange.single(KEY_CHANGE_INDEX))));
+                    },
+                    mutation -> mutation instanceof ElementDeletion deletion
+                        && deletion.deletedElements().stream().anyMatch(element -> element.getType().isKeyChange())),
+                List.of(SECOND_LINE, THIRD_LINE)),
+            new ReachCase(
+                new RecordedEdit(
+                    "a mid-line key change edited in place reaches its own line and the lines inheriting "
+                        + "past it",
+                    song -> {
+                        var line = song.getLine(SECOND_LINE);
+                        var keyChange = (KeyChangeElement) line.getElement(KEY_CHANGE_INDEX);
+                        song.withModification(() -> line.modifyElement(
+                            KEY_CHANGE_INDEX, ElementField.KEY, () -> keyChange.setKey(SUPPOSED_KEY)));
+                    },
+                    mutation -> mutation instanceof ElementModification modification
+                        && modification.fields().contains(ElementField.KEY)),
+                List.of(SECOND_LINE, THIRD_LINE)),
+            new ReachCase(
+                new RecordedEdit(
+                    "a line deleted reaches the line before it and the lines that inherit past that line",
+                    song -> song.withModification(() -> song.deleteLine(SECOND_LINE)),
+                    LineDeletion.class::isInstance),
+                List.of(FIRST_LINE, SECOND_LINE)),
+            new ReachCase(
+                new RecordedEdit(
+                    "the own key of the first line reaches itself and every line inheriting past it",
+                    song -> song.withModification(() -> song.getLine(FIRST_LINE).setKey(SUPPOSED_KEY)),
+                    LineKeyChange.class::isInstance),
+                List.of(FIRST_LINE, SECOND_LINE, THIRD_LINE)));
+    }
+
+    static Stream<RecordedEdit> editsReachingNoLine() {
+        return Stream.of(
+            new RecordedEdit(
+                "a deletion of the last line, once a later deletion in the same batch has removed the "
+                    + "line it re-derives from",
+                song -> song.withModification(() -> {
+                    song.deleteLine(LAST_LINE);
+                    song.deleteLine(KEYED_LINE);
+                }),
+                mutation -> mutation instanceof LineDeletion deletion && deletion.lineIndex() == LAST_LINE),
+            new RecordedEdit(
+                "an insertion of a note",
+                song -> song.withModification(() -> song.getLine(THIRD_LINE).addElement(crotchet())),
+                ElementInsertion.class::isInstance));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -232,11 +307,18 @@ class InheritanceChainTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("reachCases")
-    void testAKeyMoveReachesTheOriginAndEveryLineInheritingPastIt(ReachCase testCase) {
+    void testAKeyMoveReachesItsLineTheLineBeforeWhenItsCautionaryChangesAndEveryLineInheritingPastIt(
+        ReachCase testCase) {
         var song = fiveLineSong();
-        var mutation = testCase.edit().apply(song);
 
-        assertThat(song.keyInheritance().keyMoveReach(mutation))
-            .containsExactlyElementsOf(testCase.expected().stream().map(song::getLine).toList());
+        var reach = testCase.edit().makeAndAskReach(song);
+
+        assertThat(reach).containsExactlyElementsOf(testCase.expected().stream().map(song::getLine).toList());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("editsReachingNoLine")
+    void testAnEditThatMovesNoKeyOrLeavesNoLineToReDeriveFromReachesNoLine(RecordedEdit edit) {
+        assertThat(edit.makeAndAskReach(fiveLineSong())).isEmpty();
     }
 }

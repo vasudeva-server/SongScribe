@@ -19,11 +19,6 @@
  */
 package songscribe.ui.dialog;
 
-import java.util.List;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import songscribe.Strings;
 import songscribe.dom.ElementType;
 import songscribe.dom.Key;
@@ -33,6 +28,7 @@ import songscribe.dom.KeyEdit;
 import songscribe.dom.Line;
 import songscribe.layout.KeyEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
+import songscribe.ui.FitRefusals;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.component.MainFrame;
 
@@ -44,20 +40,17 @@ import songscribe.ui.component.MainFrame;
  * the place the change is bound to.
  *
  * <p><strong>An edit that cannot be drawn is refused before it is written.</strong> A key change
- * claims horizontal space on every line it re-keys, and {@link #validate} measures all of them.
- * The dialog stays open on the refused choice.
+ * claims horizontal space on every line it re-keys, and can add accidentals to other lines. A
+ * refusal names the line with no room: "this line" only for the line that holds the key change, and
+ * the accidentals when they are what does not fit. The dialog stays open on the refused choice.
  */
 public final class KeyChangeDialogController extends DialogController<Key, Key> {
 
-    private static final Logger LOG = LoggerFactory.getLogger(KeyChangeDialogController.class);
-
     private final KeyChangeSite site;
-    private final Line line;
     private final LyricMeasurement lyricMeasurement;
 
     public KeyChangeDialogController(KeyChangeSite site, LyricMeasurement lyricMeasurement) {
         this.site = site;
-        line = site.line();
         this.lyricMeasurement = lyricMeasurement;
     }
 
@@ -78,10 +71,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     }
 
     /**
-     * The position has already been accepted by {@link Line#canInsertKeyChangeAt}, so this is for
-     * a position with no key change on it; {@link #editKeyChange} is for one that has.
-     *
-     * @param insertionIndex the index it will land at, an index the insertion predicate accepted
+     * @param insertionIndex an index that {@link Line#canInsertKeyChangeAt} accepts
      */
     public static void addKeyChange(MainFrame mainFrame, Line line, int insertionIndex) {
         open(mainFrame, new KeyChangeSite.NewPosition(line, insertionIndex));
@@ -108,20 +98,29 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
 
     /**
      * Refuses a key change that will not fit, and takes no other view of the notator's choice.
-     * The two refusals name different lines — see {@link #lineKeyRefusal()}.
+     * The refusal names the line with no room: "this line" only for the line that holds the key
+     * change, and the accidentals when they are what does not fit.
      */
     @Override
     protected ValidationResult validate(Key values) {
-        if (KeyEditFitCalculator.fits(KeyEdit.of(site, values), lyricMeasurement)) {
-            return ValidationResult.valid();
-        }
-
-        var message = switch (site) {
-            case KeyChangeSite.LineKey _ -> lineKeyRefusal();
-            case KeyChangeSite.ExistingKeyChange _, KeyChangeSite.NewPosition _ -> midLineKeyRefusal();
+        return switch (KeyEditFitCalculator.judge(KeyEdit.of(site, values), lyricMeasurement)) {
+            case FITS -> ValidationResult.valid();
+            case EDITED_LINE_FULL -> refusal(editedLineFull());
+            case OTHER_LINE_FULL -> refusal(new LocalizedMessage(Strings.ERROR_LINE_FULL_KEY_CHANGE));
+            case ACCIDENTALS_FULL -> refusal(new LocalizedMessage(Strings.ERROR_LINE_FULL_OTHER_LINE));
         };
+    }
 
+    private static ValidationResult refusal(LocalizedMessage message) {
         return ValidationResult.invalid(new ValidationFailure(Strings.ALERT_TITLE_LINE_TOO_FULL, message));
+    }
+
+    private LocalizedMessage editedLineFull() {
+        return switch (site) {
+            case KeyChangeSite.LineKey _ -> new LocalizedMessage(Strings.ERROR_LINE_FULL_KEY_CHANGE);
+            case KeyChangeSite.ExistingKeyChange _, KeyChangeSite.NewPosition _ ->
+                FitRefusals.elementDoesNotFit(ElementType.Kind.KEY_CHANGE);
+        };
     }
 
     /**
@@ -131,12 +130,16 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     protected AfterCommit commit(Key values) {
         var edit = KeyEdit.of(site, values);
 
-        return AfterCommit.of(line.getSong().edit(label(), edit::apply));
+        return AfterCommit.of(site.line().getSong().edit(label(), edit::apply));
     }
 
+    /**
+     * The name of the edit in the Undo menu: "Add" when the commit gives the song a key change or a
+     * line its own key, "Change" when it changes one that exists.
+     */
     private String label() {
         return switch (site) {
-            case KeyChangeSite.LineKey _ -> lineKeyLabel();
+            case KeyChangeSite.LineKey(var line) -> lineKeyLabel(line);
             case KeyChangeSite.ExistingKeyChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
             case KeyChangeSite.NewPosition _ -> Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY);
         };
@@ -145,27 +148,9 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     /**
      * Read before the mutation, so it describes what the notator did, not what the line stores.
      */
-    private String lineKeyLabel() {
+    private static String lineKeyLabel(Line line) {
         return Strings.get(line.getKey() != null
             ? Strings.ACTION_EDIT_OP_CHANGE_KEY
             : Strings.ACTION_EDIT_OP_ADD_KEY);
-    }
-
-    /**
-     * <b>Deliberately does not say "this line"</b>: the refusal can be for a line the notator did
-     * not click, such as the previous line's cautionary or a line down the inheritance chain.
-     */
-    private static LocalizedMessage lineKeyRefusal() {
-        return new LocalizedMessage(Strings.ERROR_LINE_FULL_KEY_CHANGE);
-    }
-
-    /**
-     * A mid-line key change occupies a column on the line the notator is looking at, so the
-     * message says "this line" and names what did not fit.
-     */
-    private static LocalizedMessage midLineKeyRefusal() {
-        return new LocalizedMessage(
-            Strings.ERROR_LINE_FULL_ELEMENT,
-            List.of(new LocalizedMessage(ElementType.Kind.KEY_CHANGE.labelKey())));
     }
 }

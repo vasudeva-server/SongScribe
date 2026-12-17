@@ -34,6 +34,8 @@ final class TerminalLoadPass {
      * @invariant afterwards {@code song} holds no {@link ElementType#FINAL_DOUBLE_BARLINE} other
      *     than its last element, and when it has a line, its last element is a valid terminal
      *     ({@link TerminalType})
+     * @invariant a last line that the file ends with {@code :|} or {@code :|:} ends in a right
+     *     repeat
      * @effects records to the load's report, in document order, one entry under
      *     {@link ChangeHeading#FINAL_BARLINES_REMOVED} with
      *     {@link ChangeReason.General#FINAL_BARLINE_NOT_LAST} on the line of each final double bar

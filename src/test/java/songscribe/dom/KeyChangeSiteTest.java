@@ -30,22 +30,21 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
+import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * That each of the three places a key change can be bound to answers the key actually sounding
- * there, and says correctly whether writing a given key there would change anything.
+ * That each of the three places a key change can be bound to answers the key in effect there, and
+ * that a line that inherits its key is in the inherited key, which is then no change.
  *
- * <p>All three cases run against <b>one line</b>, keyed so that every place answers a different
+ * <p>The three cases run against <b>one line</b>, keyed so that every place answers a different
  * key: the line's own key, the key a mid-line key change establishes, and the key running at
  * a position between two key changes. A site reading the wrong place would answer one of the other
  * two rather than something obviously absent, which is what makes the fixture worth its length.
  *
- * <p>What rides on the answer is what the key dialog opens on and what its OK refuses. The key
- * already in effect is the choice that would otherwise record an undo step for a change that
- * changes nothing, and {@link KeyChangeSite#wouldChangeAnything} is built on this — so a site
- * naming the wrong place would open the dialog on the wrong key <em>and</em> refuse the wrong one.
+ * <p>A site that answers the wrong key opens the key dialog on that key, and lets the dialog write
+ * the key that is in effect, which {@link KeyEdit#of} forbids.
  *
  * <p>"Each of the three" is kept true by {@link #testCasesCoverEveryKindOfSite}, which pins the case
  * table to the types {@link KeyChangeSite} permits.
@@ -55,20 +54,20 @@ class KeyChangeSiteTest extends UnitTest {
     /** The key the test line's header establishes. */
     private static final Key LINE_KEY = Key.TWO_SHARPS;
 
-    /** The key the key change at {@link #EARLIER_KEY_CHANGE_INDEX} establishes. */
+    /** The key that the first key change of the test line establishes. */
     private static final Key EARLIER_KEY_CHANGE = Key.THREE_FLATS;
 
     /** The key the key change at {@link #LATER_KEY_CHANGE_INDEX} establishes. */
     private static final Key LATER_KEY_CHANGE = Key.FOUR_SHARPS;
 
-    private static final int EARLIER_KEY_CHANGE_INDEX = 1;
-    private static final int LATER_KEY_CHANGE_INDEX = 3;
+    private static final String KEYED_LINE_NOTATION =
+        "N | K:" + EARLIER_KEY_CHANGE.name() + " N N | K:" + LATER_KEY_CHANGE.name() + " N";
 
-    /** A position with no key change on it, between the two key changes. */
-    private static final int BETWEEN_KEY_CHANGES_INDEX = 2;
+    /** The index of the second key change in {@link #KEYED_LINE_NOTATION}. */
+    private static final int LATER_KEY_CHANGE_INDEX = 6;
 
-    /** A key no place on the test line is in, so writing it anywhere is a change. */
-    private static final Key UNUSED_KEY = Key.ONE_FLAT;
+    /** The index of the second note between the two key changes of {@link #KEYED_LINE_NOTATION}. */
+    private static final int BETWEEN_KEY_CHANGES_INDEX = 4;
 
     /** The key an inheriting line runs in without establishing one of its own. */
     private static final Key INHERITED_KEY = Key.FIVE_SHARPS;
@@ -107,22 +106,11 @@ class KeyChangeSiteTest extends UnitTest {
     }
 
     /**
-     * A line in {@link #LINE_KEY} carrying two mid-line key changes, so that each place has a
-     * different key in effect at the index it is bound to.
-     *
-     * @return the line, unattached to a song
+     * The only line of a song in {@link #LINE_KEY}, carrying two mid-line key changes, so that each
+     * place has a different key in effect at the index it is bound to.
      */
     private static Line keyedLine() {
-        var line = detachedLine();
-
-        line.setKey(LINE_KEY);
-        line.addElement(crotchet());
-        line.addElement(new KeyChangeElement(EARLIER_KEY_CHANGE));
-        line.addElement(crotchet());
-        line.addElement(new KeyChangeElement(LATER_KEY_CHANGE));
-        line.addElement(crotchet());
-
-        return line;
+        return compactSong(LINE_KEY, KEYED_LINE_NOTATION).getLine(0);
     }
 
     /**
@@ -150,28 +138,12 @@ class KeyChangeSiteTest extends UnitTest {
         assertThat(site.keyInEffect()).isEqualTo(testCase.keyInEffect());
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("siteCases")
-    void testWritingTheKeyAlreadyInEffectChangesNothing(SiteCase testCase) {
-        var site = testCase.site().apply(keyedLine());
-
-        assertThat(site.wouldChangeAnything(testCase.keyInEffect())).isFalse();
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("siteCases")
-    void testWritingAKeyThatIsNotInEffectChangesSomething(SiteCase testCase) {
-        var site = testCase.site().apply(keyedLine());
-
-        assertThat(site.wouldChangeAnything(UNUSED_KEY)).isTrue();
-    }
-
     /**
      * The case the table cannot reach: every row of the table runs against a line that has a key
      * of its own.
      */
     @Test
-    void testWritingTheInheritedKeyToALineThatInheritsItChangesNothing() {
+    void testALineThatInheritsItsKeyIsInTheInheritedKeyAndThatKeyIsNoChange() {
         var site = new KeyChangeSite.LineKey(inheritingLine());
 
         assertThat(site.keyInEffect()).isEqualTo(INHERITED_KEY);

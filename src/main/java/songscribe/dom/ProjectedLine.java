@@ -29,6 +29,8 @@ import org.jspecify.annotations.Nullable;
  * in. The line itself does not change.
  *
  * <p>Read before the edit commits.
+ *
+ * <p>The edit leaves the song's terminal, when the line holds it, as the last element.
  */
 public final class ProjectedLine implements StaffElementRun {
 
@@ -42,10 +44,19 @@ public final class ProjectedLine implements StaffElementRun {
     private final List<Slot> slots;
     private final Start start;
 
-    /**
-     * @param isOwn whether the line establishes {@code key}, or inherits it
-     */
-    private record Start(Key key, boolean isOwn) {}
+    private sealed interface Start {
+        Key key();
+
+        /**
+         * The line establishes {@code key}.
+         */
+        record Own(Key key) implements Start {}
+
+        /**
+         * The line inherits {@code key}.
+         */
+        record Inherited(Key key) implements Start {}
+    }
 
     private ProjectedLine(Line line, List<Slot> slots, Start start) {
         this.line = line;
@@ -68,21 +79,24 @@ public final class ProjectedLine implements StaffElementRun {
             slots.add(new Slot(line.getElement(i), i));
         }
 
-        return new ProjectedLine(line, slots, new Start(line.getRunningKey(), line.getKey() != null));
+        var runningKey = line.getRunningKey();
+        Start start = line.getKey() != null ? new Start.Own(runningKey) : new Start.Inherited(runningKey);
+
+        return new ProjectedLine(line, slots, start);
     }
 
     /**
      * The line with {@code key} as its own.
      */
     ProjectedLine rekeyedTo(Key key) {
-        return new ProjectedLine(line, slots, new Start(key, true));
+        return new ProjectedLine(line, slots, new Start.Own(key));
     }
 
     /**
      * The line with no key of its own, after a line that ends in {@code key}.
      */
     ProjectedLine inheriting(Key key) {
-        return new ProjectedLine(line, slots, new Start(key, false));
+        return new ProjectedLine(line, slots, new Start.Inherited(key));
     }
 
     /**
@@ -134,11 +148,15 @@ public final class ProjectedLine implements StaffElementRun {
         return start.key();
     }
 
+    boolean startsInMovedKey() {
+        return start.key() != line.getRunningKey();
+    }
+
     /**
      * @return null when the line inherits the key it starts in
      */
     @Nullable Key ownKey() {
-        return start.isOwn() ? start.key() : null;
+        return start instanceof Start.Own own ? own.key() : null;
     }
 
     /**

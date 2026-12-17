@@ -38,7 +38,7 @@ import static songscribe.dom.SongFactory.loadCompactSongWithEnding;
  * {@link TerminalLoadPass#run}, as {@link SongLoad#run} runs it: a final double barline stands
  * only as the song's last element, each one that does not is removed and reported on its line,
  * before any span that its removal takes, and the song's last element is a valid terminal
- * afterwards.
+ * afterwards, which is a right repeat when the file ends the song with a closing repeat.
  */
 class TerminalLoadPassTest extends UnitTest {
 
@@ -92,6 +92,15 @@ class TerminalLoadPassTest extends UnitTest {
                 new String[] {"3 F 3 F 3"}, List.of(0, 0)),
             new TerminalCase("a final barline that is the last element stays and nothing is reported",
                 new String[] {"3 3", "3 F"}, List.of()));
+    }
+
+    @Test
+    void testALeftRightRepeatEndingTheSongBecomesARightRepeatAndNothingIsReported() throws RefusedSongException {
+        var loaded = loadCompactSong(STARTING_KEY, "3 |: 3 3 :|:");
+
+        assertThat(loaded.song().getLine(0).getElements()).extracting(StaffElement::getType)
+            .endsWith(ElementType.CROTCHET, ElementType.REPEAT_RIGHT);
+        assertThat(loaded.report().isEmpty()).isTrue();
     }
 
     @Test

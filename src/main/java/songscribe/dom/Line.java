@@ -47,11 +47,11 @@ import songscribe.message.mutation.TieRemoval;
  * modification bracket ({@link Song#withModification}).
  *
  * <p><b>Elements.</b> An edit places or takes away an element through {@link #insertRun},
- * {@link #deleteRange}, {@link #deleteRanges} and {@link #replace}, which repair what the change
- * breaks around it. Three other routes repair nothing, each for a caller that must not repair: a
- * {@link LineDraft} builds a line that is in no song yet, a {@link ProvisionalInsertion} owes its
- * repairs to its commit, and the {@link MutationReplayer} applies a batch that already holds its
- * repairs. An edit that took one of them would skip the repairs. Every placement or removal first
+ * {@link #deleteElements}, {@link #deleteRange}, {@link #deleteRanges} and {@link #replace}, which
+ * repair what the change breaks around it. Three other routes repair nothing, each for a caller
+ * that must not repair: a {@link LineDraft} builds a line that is in no song yet, a
+ * {@link ProvisionalInsertion} owes its repairs to its commit, and the {@link MutationReplayer}
+ * applies a batch that already holds its repairs. An edit that took one of them would skip the repairs. Every placement or removal first
  * asks the song whether it may touch the terminal position, because the last element of the last
  * line is the song's to maintain: see {@link TerminalMaintainer}.
  *
@@ -172,7 +172,7 @@ public final class Line implements LyricRun<Line> {
      * @return the own key {@link #setKey} leaves this line with when it is handed {@code key}
      */
     @Nullable Key normalizedOwnKey(@Nullable Key key) {
-        return key != null && key.equals(song.keyInheritance().inheritedKeyOf(this)) ? null : key;
+        return RedundantKeyRule.keptOwnKey(key, song.keyInheritance().inheritedKeyOf(this));
     }
 
     /**
@@ -331,7 +331,7 @@ public final class Line implements LyricRun<Line> {
      *     {@code 0..}{@link #elementCount()}
      */
     void addElement(int index, StaffElement element) {
-        song.terminal().checkTerminalPolicyForInsertion(this, index, element.getType());
+        song.terminal().checkTerminalPolicyForInsertion(element.getType());
 
         // Companion span changes precede the primary insertion so reverse-order undo restores
         // the primary element before re-adding dependent spans.
@@ -628,9 +628,26 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Sweeps no stranded key change and asks nothing. A deletion that moves a key owes a stranding
-     * sweep over every line that key reaches, and this line's share of it names the indices it was
-     * computed at, so the caller runs it before calling this.
+     * The deletion an edit makes.
+     *
+     * @param effectiveRange as in {@link #deleteRange}
+     * @effects as {@link #deleteRange}
+     * @effects each key change that the deletion leaves restating the key before it is removed, on
+     *     this line and on every line that the moved key reaches
+     */
+    public void deleteElements(EffectiveRange effectiveRange) {
+        var stranding = KeyChangeStranding.ofRangeDeletion(this, effectiveRange);
+
+        // The stranded ranges name pre-removal indices, so they go before the range does.
+        stranding.sweep();
+        deleteRange(effectiveRange);
+    }
+
+    /**
+     * Sweeps no stranded key change: {@link #deleteElements} is the deletion that an edit makes. A
+     * deletion that moves a key owes a stranding sweep over every line that key reaches, and this
+     * line's share of it names the indices it was computed at, so the caller runs it before calling
+     * this, or shifts that share by what its edit moved.
      *
      * @param effectiveRange the range to delete, in the indices this line holds now: a range
      *     computed before another deletion on this line does not qualify
@@ -664,9 +681,6 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * The report has one entry for the {@link #leadingBars}, before the entries of the spans that
-     * their removal takes.
-     *
      * @return how many barlines it removed
      */
     int removeLeadingBars() {
@@ -678,7 +692,7 @@ public final class Line implements LyricRun<Line> {
 
         // Adopted before the removal, so the elements behind the bars never run in any key but the
         // one they ran in under the key change.
-        adoptKeyAndReport(leadingBars);
+        adoptKeyOfDroppedLeadingBars(leadingBars);
 
         var ranges = leadingBars.ranges();
         deleteRanges(ranges);
@@ -687,24 +701,20 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * Must be called before the rest of the run lands, so the stranded key changes are measured
-     * against the key this line then starts in.
+     * Must be called before the rest of the run lands, or before the barlines are removed from this
+     * line, so the stranded key changes are measured against the key this line then starts in.
      *
      * @param dropped the barlines dropped from the start of a run that is to land at the start of
-     *     the song; they are on no line
+     *     the song, or the {@link #leadingBars} of this line, which the caller then removes
      */
-    public void adoptDroppedLeadingBars(LeadingBars dropped) {
-        adoptKeyAndReport(dropped);
-    }
-
-    private void adoptKeyAndReport(LeadingBars leadingBars) {
-        var movedKey = leadingBars.movedKey();
+    public void adoptKeyOfDroppedLeadingBars(LeadingBars dropped) {
+        var movedKey = dropped.movedKey();
 
         if (movedKey != null) {
             setKey(movedKey);
         }
 
-        song.report(RecordedChange.leadingBarsRemoved(this, leadingBars));
+        song.report(RecordedChange.leadingBarsRemoved(this, dropped));
     }
 
     /**

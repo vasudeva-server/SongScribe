@@ -36,7 +36,6 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.Hairpin;
-import songscribe.dom.KeyChangeStranding;
 import songscribe.dom.Line;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricWrite;
@@ -744,10 +743,9 @@ public final class ScoreViewController {
     private void deleteSelectedRange(@Nullable String label, Selection.Range selected, Runnable whenAccepted) {
         var line = selected.line();
 
-        // Widened once here and passed to each prediction and to the deletion, so the range they
-        // are computed against is the range that goes.
+        // Widened once here and passed to the prediction and to the deletion, so the range the
+        // question is asked about is the range that goes.
         var bounds = line.effectiveRange(selected.range());
-        var stranding = deletionStranding(line, bounds);
         var startingMarkStep = StartingMarkPrompt.ask(
             StartingMark.ofEdit(ProjectedEdit.replacing(line, bounds.range(), List.of())));
 
@@ -758,9 +756,7 @@ public final class ScoreViewController {
         // Not fit-gated: the range freed the head and accidental of the note after it, so the line
         // can never get wider.
         editSelection(label, () -> {
-            // The stranded ranges name pre-removal indices, so they go before the range does.
-            stranding.sweep();
-            line.deleteRange(bounds);
+            line.deleteElements(bounds);
             startingMarkStep.run();
             line.getSong().whenAccepted(whenAccepted);
         });
@@ -809,11 +805,6 @@ public final class ScoreViewController {
         }
     }
 
-    /**
-     * The two branches that move a key — the element range and the line — compute what they
-     * strand before opening a bracket and sweep it inside, so the stranded key changes and the
-     * deletion are one undo step.
-     */
     void handleDelete() {
         var song = score.getSong();
 
@@ -861,19 +852,13 @@ public final class ScoreViewController {
             outcome = deleteSelectedTarget(targetLine, selectedTarget);
         } else if (score.canDeleteLine()) {
             var lineIndex = requireSelectedLine();
-            var deletedLine = song.getLine(lineIndex);
-
-            // Computed against the lines as they stand, before the bracket opens. The stranding
-            // never names the deleted line itself: the line deletion takes it away whole.
-            var stranding = KeyChangeStranding.ofLineDeletion(deletedLine);
-            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofLineDeletion(deletedLine));
+            var startingMarkStep = StartingMarkPrompt.ask(StartingMark.ofLineDeletion(song.getLine(lineIndex)));
 
             if (startingMarkStep == null) {
                 return;
             }
 
             outcome = song.edit(OpNames.deleteLineLabel(), () -> {
-                stranding.sweep();
                 song.deleteLine(lineIndex);
                 startingMarkStep.run();
             });
@@ -971,23 +956,6 @@ public final class ScoreViewController {
     }
 
     /**
-     * Callers compute it <b>before</b> opening a modification bracket, and sweep it inside before
-     * the range goes.
-     */
-    private static KeyChangeStranding deletionStranding(Line line, StaffElementRun.EffectiveRange bounds) {
-        var range = bounds.range();
-
-        // A deletion that takes a key change with it leaves the key that was running before the
-        // range running past it, which can leave a later key change on this same line restating
-        // it.
-        var keyAfterRemoval = line.keyBefore(range.begin());
-        var strandedAfter = line.redundantKeyChangeRanges(range.end() + 1, keyAfterRemoval);
-
-        return KeyChangeStranding.ofMidLineEdit(
-            line, strandedAfter, line.keyAtEndOfLineAfterRemoving(bounds));
-    }
-
-    /**
      * Why a paste does not go ahead. Nothing in the song changed.
      */
     public enum FragmentInsertOutcome {
@@ -1073,24 +1041,16 @@ public final class ScoreViewController {
             // A breath mark anchors no span, so every fragment span survives.
             reduction = new Fragment.Reduction(
                 new Fragment(elements.subList(1, elements.size()), reduction.fragment().spans()),
-                reduction.strandedSpans());
+                reduction.strandedSpans(),
+                reduction.droppedLeadingBars());
         }
 
-        // Follows the breath mark, because a barline can stand behind it. A key change dropped with
-        // its barline set the key the rest of the fragment sounds in, so that key becomes the
-        // line's own key when the paste lands.
-        StaffElementRun.@Nullable LeadingBars droppedBars = null;
-
+        // Follows the breath mark, because a barline can stand behind it.
         if (line.isSongStartAt(insertIndex)) {
-            var drop = reduction.withoutLeadingBars();
-
-            if (drop != null) {
-                reduction = drop.reduction();
-                droppedBars = drop.dropped();
-            }
+            reduction = reduction.withoutLeadingBars();
         }
 
-        var edit = projectedPaste(line, target, reduction.fragment().elements(), droppedBars);
+        var edit = projectedPaste(line, target, reduction);
         var refusal = refusalToLand(edit);
 
         if (refusal != null) {
@@ -1104,27 +1064,23 @@ public final class ScoreViewController {
         }
 
         var landingReduction = reduction;
-        var landingDroppedBars = droppedBars;
 
         return new PastePreparation.Ready(() -> {
-            landFragment(line, target, landingReduction, landingDroppedBars);
+            FragmentPaste.paste(line, target, landingReduction);
             startingMarkStep.run();
         });
     }
 
-    /**
-     * The line as the paste will leave it, starting in the key a dropped key change moves onto it.
-     *
-     * @param droppedBars as in {@link #landFragment}
-     */
+    /** The line as the paste will leave it, starting in the key a dropped key change moves onto it. */
     private static ProjectedEdit projectedPaste(
-        Line line, StaffElementRun.InsertionTarget target, List<StaffElement> clones,
-        StaffElementRun.@Nullable LeadingBars droppedBars
+        Line line, StaffElementRun.InsertionTarget target, Fragment.Reduction reduction
     ) {
+        var clones = reduction.fragment().elements();
         var deleteRange = target.deleteRange();
         var splice = (deleteRange == null)
             ? ProjectedEdit.inserting(line, target.insertIndex(), clones)
             : ProjectedEdit.replacing(line, deleteRange.range(), clones);
+        var droppedBars = reduction.droppedLeadingBars();
         var movedKey = (droppedBars == null) ? null : droppedBars.movedKey();
 
         return (movedKey == null) ? splice : splice.movingLineKeyTo(movedKey);
@@ -1172,21 +1128,6 @@ public final class ScoreViewController {
                 null, Strings.ALERT_TITLE_INSERT_ERROR, new LocalizedMessage(Strings.ERROR_LINE_FULL_PASTE)));
 
         return fits ? null : FragmentInsertOutcome.LINE_FULL;
-    }
-
-    /**
-     * @param droppedBars the barlines dropped from the start of the fragment; {@code null} when
-     *     the paste dropped none
-     */
-    private static void landFragment(
-        Line line, StaffElementRun.InsertionTarget target, Fragment.Reduction reduction,
-        StaffElementRun.@Nullable LeadingBars droppedBars
-    ) {
-        if (droppedBars != null) {
-            line.adoptDroppedLeadingBars(droppedBars);
-        }
-
-        FragmentPaste.paste(line, target, reduction);
     }
 
     private void handlePaste() {

@@ -35,6 +35,7 @@ Read `KeyChangeElement` first.
   changes, because a second enumeration disagrees silently.
 - Remove a stranded key change in every edit that moves a key, and reject a file that holds
   one, because neither covers the other.
+- Put that removal inside the operation that makes the edit, never in the controller that calls it.
 - Ask the placement predicate whether a position accepts a key change, and keep every position
   rule out of command availability, because an unavailable position must show as an insertion
   marker that disappears.

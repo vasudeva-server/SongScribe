@@ -33,7 +33,9 @@ import songscribe.dom.StaffElementRun;
  * Lands a fragment on a line: the paste itself, once the gestures around it have settled what
  * lands and where, and that it fits.
  *
- * <p>The order of the steps is forced. The straddle rule and the destination removals read
+ * <p>The order of the steps is forced. The key of the dropped leading barlines becomes the line's
+ * own key first, because every stranding is measured from the key the fragment's elements sound in.
+ * The straddle rule and the destination removals read
  * indices of the line as it stood before the paste, so they precede the deletion and the
  * insertion. The target rule and the report entries read the fragment's spans through their
  * anchors' line, so they follow the insertion. Every clone is in before the first span is added,
@@ -56,18 +58,18 @@ public final class FragmentPaste {
      * <p>The fragment's elements and spans are taken as they are: a fresh instantiation, which
      * this paste consumes, already reduced by {@link Fragment#withoutRedundantKeyChanges} for the
      * key in effect at {@code target}, and without a leading breath mark the line cannot take
-     * there. At the start of the song the caller has also dropped the fragment's leading bar
-     * lines ({@link Fragment.Reduction#withoutLeadingBars}) and already made the key of a key
-     * change it dropped {@code line}'s own key, so the key in effect at {@code target} — which
-     * every stranding here is measured from — is the one the fragment's elements sound in. The
-     * paste is not fit-gated here; the caller has already decided that the fragment fits.
+     * there. At the start of the song, the fragment is also reduced by
+     * {@link Fragment.Reduction#withoutLeadingBars}. The paste is not fit-gated here; the caller
+     * has already decided that the fragment fits.
      *
      * @param line      the destination line, one of its song's lines
      * @param target    where the fragment lands, and the range a paste-replace deletes first;
      *                  indices of {@code line} as it stands when this is called
-     * @param reduction the fragment to land, and the spans its key-change reduction left out
+     * @param reduction the fragment to land, and what its reductions left out
      * @throws IllegalStateException if the song has neither an open modification bracket nor
      *     suspended mutation tracking
+     * @effects when the reduction dropped barlines, {@code line}'s own key is the key that they
+     *     moved, if they moved one, and the first entry of the report names them
      * @effects the stranded key changes are gone from every line the fragment's key reaches
      * @effects each destination span the paste straddles is removed
      * @effects {@code target}'s range, when it has one, is deleted, and the fragment's elements
@@ -81,6 +83,12 @@ public final class FragmentPaste {
      *     and has no place when none did
      */
     public static void paste(Line line, StaffElementRun.InsertionTarget target, Fragment.Reduction reduction) {
+        var droppedLeadingBars = reduction.droppedLeadingBars();
+
+        if (droppedLeadingBars != null) {
+            line.adoptKeyOfDroppedLeadingBars(droppedLeadingBars);
+        }
+
         var fragment = reduction.fragment();
         var clones = fragment.elements();
         var insertIndex = target.insertIndex();

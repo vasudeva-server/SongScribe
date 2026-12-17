@@ -33,8 +33,8 @@ public sealed interface KeyChangeSite {
     Key keyInEffect();
 
     /**
-     * Whether writing {@code key} here would change the document. A line that inherits its key
-     * and is given the key it inherits stays inheriting, so that write changes nothing.
+     * @return false for the key already in effect here, which for a line that inherits its key is the
+     *     key it inherits; no {@link KeyEdit} may then be made
      */
     default boolean wouldChangeAnything(Key key) {
         return key != keyInEffect();
@@ -66,7 +66,7 @@ public sealed interface KeyChangeSite {
     }
 
     /**
-     * @param index the index the key change will land at, which carries no key change today
+     * @param index an index that {@link Line#canInsertKeyChangeAt} accepts
      */
     record NewPosition(Line line, int index) implements KeyChangeSite {
 

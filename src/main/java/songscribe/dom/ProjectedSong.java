@@ -75,7 +75,7 @@ final class ProjectedSong implements AccidentalScanView {
             return key;
         }
 
-        return key.equals(keyAtEndOf(lineIndex - 1)) ? null : key;
+        return RedundantKeyRule.keptOwnKey(key, keyAtEndOf(lineIndex - 1));
     }
 
     @Override

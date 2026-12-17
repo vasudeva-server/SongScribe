@@ -20,6 +20,7 @@
 
 package songscribe.dom;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -31,15 +32,22 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.dom.StaffElementRun.InsertionTarget;
+import songscribe.ui.clipboard.Fragment;
+import songscribe.ui.clipboard.FragmentPaste;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.keyChange;
+import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * The song-start rule as {@link SongStartRule} keeps it when an edit's modification bracket
  * closes: an edit that leaves a barline first in the song removes the barline, moves the key
- * change behind it onto the line and reports the removal. {@link Line#adoptDroppedLeadingBars} is
- * the same removal for a run that is to land at the start of the song.
+ * change behind it onto the line and reports the removal. A paste at the start of the song does the
+ * same for the barlines that {@link Fragment.Reduction#withoutLeadingBars} dropped from its
+ * fragment.
  */
 class SongStartRuleTest extends UnitTest {
 
@@ -100,14 +108,21 @@ class SongStartRuleTest extends UnitTest {
     @Test
     void testTheKeyOfBarsDroppedFromARunBecomesTheKeyOfTheLineTheRunLandsOnAndIsReported() {
         var song = compactSong(Key.NO_ACCIDENTALS, "3 3");
-        var dropped = compactSong(Key.NO_ACCIDENTALS, LEADING_BAR_AND_KEY_CHANGE).getLine(FIRST_LINE).leadingBars();
+        var line = song.getLine(FIRST_LINE);
+        var expected = new ArrayList<>(line.getElements());
+        var pasted = crotchet();
+        expected.addFirst(pasted);
 
-        assertThat(dropped).isNotNull();
+        var reduction = new Fragment(List.of(singleBarline(), keyChange(Key.TWO_SHARPS), pasted), List.of())
+            .withoutRedundantKeyChanges(line.keyBefore(FIRST_NOTE_INDEX))
+            .withoutLeadingBars();
 
         ReportRecorder.whileRecording(reports -> {
-            song.withModification(() -> song.getLine(FIRST_LINE).adoptDroppedLeadingBars(dropped));
+            song.withModification(() ->
+                FragmentPaste.paste(line, new InsertionTarget.AtIndex(FIRST_NOTE_INDEX), reduction));
 
-            assertThat(song.getLine(FIRST_LINE).getKey()).isEqualTo(Key.TWO_SHARPS);
+            assertThat(line.getElements()).containsExactlyElementsOf(expected);
+            assertThat(line.getKey()).isEqualTo(Key.TWO_SHARPS);
             assertThat(reports.reports()).singleElement().isEqualTo(List.of(LEADING_BAR_KEY_REPORTED));
         });
     }

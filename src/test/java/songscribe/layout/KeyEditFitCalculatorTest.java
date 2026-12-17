@@ -27,8 +27,6 @@ import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -37,32 +35,24 @@ import songscribe.UnitTest;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeSite;
 import songscribe.dom.KeyEdit;
+import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
-import songscribe.dom.SongFactory.LineBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.keyChangeAt;
 import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.dom.SongFactory.songWithKeyedSecondLine;
-import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * Which lines a key edit is measured over, and that the measurement agrees with the layout the
- * edit leaves.
+ * A key edit is judged on the lines that it changes, and only on those.
  *
- * <p>A change to a line's own key is measured at every line width in a range over two songs that
- * differ only in whether their dense second line inherits the edited key or has one of its own. A
- * second line that inherits is re-keyed by the edit and so is measured; one with a key of its own
- * is not. So an edit the inheriting song accepts is one the keyed song accepts too, and at some
- * width the inheriting song's second line is what refuses it.
- *
- * <p>Every kind of key edit is measured at every width against the song that it leaves once
- * committed, each of whose lines is solved as the committed layout solves it: the query accepts
- * exactly where every line of that song fits.
+ * <p>Every kind of key edit is measured at every line width in a range against the song that it
+ * leaves once committed, each of whose lines is solved as the committed layout solves it. Where the
+ * edit changes every line that can overflow, the query accepts exactly where every line of that song
+ * fits. A line that the edit does not change never refuses it, however full that line is.
  */
 class KeyEditFitCalculatorTest extends UnitTest {
 
@@ -72,13 +62,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
     /** The key the edit establishes: the widest there is, so the header it puts on an inheriting line is too. */
     private static final Key EDITED_KEY = Key.SEVEN_SHARPS;
 
-    /** The key the dense second line establishes in the song where it does not inherit. */
-    private static final Key FOLLOWER_OWN_KEY = Key.ONE_FLAT;
-
-    /** How many notes the second line holds: far more than the first, so it is the line that overflows. */
-    private static final int DENSE_NOTE_COUNT = 24;
-
-    /** Between the first line's two notes, where an inserted key change needs a barline in front of it. */
+    /** Between a line's first two notes, where an inserted key change needs a barline in front of it. */
     private static final int INSERTION_INDEX = 1;
 
     /** Where {@link songscribe.dom.SongFactory#notesAroundKeyChange} puts its key change. */
@@ -86,6 +70,9 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
     private static final double WIDEST_LINE_WIDTH_SS = 200.0;
+
+    /** Too narrow for {@link #FULL_LINE}, and wide enough for a line of a few notes and key changes. */
+    private static final double FULL_LINE_WIDTH_SS = 40.0;
 
     private static final int LYRICS_FONT_SIZE = 12;
 
@@ -99,8 +86,12 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
     private static final String ONE_NOTE_LINE = "N";
 
+    private static final String TWO_NOTE_LINE = "N N";
+
     /** Enough notes that this line, rather than the other line of its song, is the one that overflows. */
     private static final String DENSE_LINE = "N N N N N N N N N N N N";
+
+    private static final String FULL_LINE = DENSE_LINE + " " + DENSE_LINE;
 
     /** Its second note, at the position of the note of {@link #ONE_NOTE_LINE}, has a note in front of it. */
     private static final String E_THEN_DENSE_LINE = "4 " + DENSE_LINE;
@@ -111,17 +102,8 @@ class KeyEditFitCalculatorTest extends UnitTest {
     /** As {@link #KEY_CHANGE_LINE}, with room for a key change in front of the one it holds. */
     private static final String TWO_NOTES_THEN_KEY_CHANGE_LINE = "N N | K:FOUR_SHARPS N";
 
-    /** A first line holding one note. */
-    private static final LineBuilder ONE_NOTE = line -> line.append(crotchet());
-
-    /**
-     * The line-key edit measured at one line width, over both songs.
-     *
-     * @param lineWidthSs            the line width measured at
-     * @param inheritingFollowerFits whether the edit fits when the second line inherits
-     * @param keyedFollowerFits      whether it fits when the second line has a key of its own
-     */
-    private record FitsAt(double lineWidthSs, boolean inheritingFollowerFits, boolean keyedFollowerFits) {}
+    /** As {@link #KEY_CHANGE_LINE}, with a later key change to one sharp. */
+    private static final String TWO_KEY_CHANGES_LINE = KEY_CHANGE_LINE + " | K:ONE_SHARP N";
 
     /**
      * @param newSong builds the song before the edit
@@ -160,67 +142,34 @@ class KeyEditFitCalculatorTest extends UnitTest {
      */
     private record VerdictAt(double lineWidthSs, boolean editFits, boolean leftSongFits) {}
 
-    private List<FitsAt> measurements;
-
-    @BeforeAll
-    void measureTheLineKeyEditAtEveryLineWidth() {
-        var inheritingFollower = songWithDenseSecondLine(ONE_NOTE, null);
-        var keyedFollower = songWithDenseSecondLine(ONE_NOTE, FOLLOWER_OWN_KEY);
-
-        measurements = lineWidths()
-            .mapToObj(lineWidthSs -> new FitsAt(
-                lineWidthSs,
-                lineKeyChangeFitsAt(inheritingFollower, lineWidthSs),
-                lineKeyChangeFitsAt(keyedFollower, lineWidthSs)))
-            .toList();
-    }
-
     /**
-     * A first line in {@link #DOCUMENT_KEY} holding what {@code firstLine} adds, and a second line
-     * holding {@link #DENSE_NOTE_COUNT} notes.
-     *
-     * @param firstLine      adds the first line's elements
-     * @param followerOwnKey the key the second line establishes, or null to leave it inheriting
+     * @param fullLineIndex the line that holds {@link #FULL_LINE}, which the edit does not change
      */
-    private static Song songWithDenseSecondLine(LineBuilder firstLine, @Nullable Key followerOwnKey) {
-        return buildSong(
-            line -> {
-                line.line().setKey(DOCUMENT_KEY);
-                firstLine.build(line);
-            },
-            line -> {
-                if (followerOwnKey != null) {
-                    line.line().setKey(followerOwnKey);
-                }
+    private record FullLineCase(KeyEditCase keyEditCase, int fullLineIndex) {
 
-                for (var noteCount = 0; noteCount < DENSE_NOTE_COUNT; noteCount++) {
-                    line.append(crotchet());
-                }
-            });
+        @Override
+        public String toString() {
+            return keyEditCase.description();
+        }
     }
 
     private static DoubleStream lineWidths() {
         return SongFactory.lineWidths(NARROWEST_LINE_WIDTH_SS, WIDEST_LINE_WIDTH_SS);
     }
 
-    private static boolean lineKeyChangeFitsAt(Song song, double lineWidthSs) {
-        setLineWidth(song, lineWidthSs);
-
-        return KeyEditFitCalculator.fits(
-            KeyEdit.of(new KeyChangeSite.LineKey(song.getLine(FIRST_LINE)), EDITED_KEY), LYRIC_MEASUREMENT);
+    private static KeyEditFitCalculator.Verdict judge(KeyEdit edit) {
+        return KeyEditFitCalculator.judge(edit, LYRIC_MEASUREMENT);
     }
 
-    /** Whether every line of {@code song} fits, as the committed layout solves it. */
+    /** Whether {@code line} fits, as the committed layout solves it. */
+    private static boolean lineFits(Line line) {
+        var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
+
+        return !HorizontalSpacingCalculator.solveLine(columns, line).isInfeasible();
+    }
+
     private static boolean everyLineFits(Song song) {
-        for (var line : song.getLines()) {
-            var columns = new ElementColumnBuilder(LYRIC_MEASUREMENT).buildColumns(line);
-
-            if (HorizontalSpacingCalculator.solveLine(columns, line).isInfeasible()) {
-                return false;
-            }
-        }
-
-        return true;
+        return song.getLines().stream().allMatch(KeyEditFitCalculatorTest::lineFits);
     }
 
     private static KeyChangeSite lineKeyOf(Song song, int lineIndex) {
@@ -231,8 +180,8 @@ class KeyEditFitCalculatorTest extends UnitTest {
         return new KeyChangeSite.ExistingKeyChange(keyChangeAt(song.getLine(FIRST_LINE), KEY_CHANGE_INDEX));
     }
 
-    private static KeyChangeSite betweenFirstTwoNotesOf(Song song) {
-        return new KeyChangeSite.NewPosition(song.getLine(FIRST_LINE), INSERTION_INDEX);
+    private static KeyChangeSite betweenFirstTwoNotesOf(Song song, int lineIndex) {
+        return new KeyChangeSite.NewPosition(song.getLine(lineIndex), INSERTION_INDEX);
     }
 
     static Stream<KeyEditCase> keyEditCases() {
@@ -254,43 +203,65 @@ class KeyEditFitCalculatorTest extends UnitTest {
                 () -> songWithKeyedSecondLine(EDITED_KEY, ONE_NOTE_LINE, E_THEN_DENSE_LINE),
                 song -> lineKeyOf(song, FIRST_LINE), EDITED_KEY),
             new KeyEditCase("a key change inserted between two notes, behind the barline it needs",
-                DOCUMENT_KEY, List.of("N N", DENSE_LINE),
-                KeyEditFitCalculatorTest::betweenFirstTwoNotesOf, EDITED_KEY),
+                DOCUMENT_KEY, List.of(TWO_NOTE_LINE, DENSE_LINE),
+                song -> betweenFirstTwoNotesOf(song, FIRST_LINE), EDITED_KEY),
             new KeyEditCase("an inserted key change that makes a later key change cancel more",
                 Key.TWO_SHARPS, List.of(TWO_NOTES_THEN_KEY_CHANGE_LINE),
-                KeyEditFitCalculatorTest::betweenFirstTwoNotesOf, Key.SEVEN_FLATS),
+                song -> betweenFirstTwoNotesOf(song, FIRST_LINE), Key.SEVEN_FLATS),
             new KeyEditCase("an inserted key change that deletes a later key change",
                 Key.TWO_SHARPS, List.of(TWO_NOTES_THEN_KEY_CHANGE_LINE),
-                KeyEditFitCalculatorTest::betweenFirstTwoNotesOf, Key.FOUR_SHARPS),
+                song -> betweenFirstTwoNotesOf(song, FIRST_LINE), Key.FOUR_SHARPS),
             new KeyEditCase("a key change swapped for one establishing a wider key",
                 DOCUMENT_KEY, List.of(KEY_CHANGE_LINE, DENSE_LINE),
                 KeyEditFitCalculatorTest::keyChangeIn, EDITED_KEY),
             new KeyEditCase("a swapped key change that makes a later key change cancel more",
-                Key.TWO_SHARPS, List.of(KEY_CHANGE_LINE + " | K:ONE_SHARP N"),
+                Key.TWO_SHARPS, List.of(TWO_KEY_CHANGES_LINE),
                 KeyEditFitCalculatorTest::keyChangeIn, Key.SEVEN_FLATS),
             new KeyEditCase("a key change given the key in front of it, which deletes it",
                 Key.TWO_SHARPS, List.of(KEY_CHANGE_LINE), KeyEditFitCalculatorTest::keyChangeIn, Key.TWO_SHARPS));
     }
 
-    @Test
-    void testAnEditThatFitsOverAnInheritingLineFitsWhenThatLineHasAKeyOfItsOwn() {
-        assertThat(measurements).allSatisfy(fitsAt ->
-            assertThat(!fitsAt.inheritingFollowerFits() || fitsAt.keyedFollowerFits())
-                .as("at a line width of %s ss", fitsAt.lineWidthSs())
-                .isTrue());
+    static Stream<FullLineCase> fullLineCases() {
+        return Stream.of(
+            new FullLineCase(
+                new KeyEditCase("a line key change before a full line with a key of its own",
+                    () -> songWithKeyedSecondLine(Key.ONE_FLAT, ONE_NOTE_LINE, FULL_LINE),
+                    song -> lineKeyOf(song, FIRST_LINE), EDITED_KEY),
+                SECOND_LINE),
+            new FullLineCase(
+                new KeyEditCase("a key change inserted in the middle of the line after a full line",
+                    DOCUMENT_KEY, List.of(FULL_LINE, TWO_NOTE_LINE),
+                    song -> betweenFirstTwoNotesOf(song, SECOND_LINE), EDITED_KEY),
+                FIRST_LINE),
+            new FullLineCase(
+                new KeyEditCase("a swapped key change before a full line that inherits a later key change",
+                    DOCUMENT_KEY, List.of(TWO_KEY_CHANGES_LINE, FULL_LINE),
+                    KeyEditFitCalculatorTest::keyChangeIn, EDITED_KEY),
+                SECOND_LINE));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fullLineCases")
+    void testAFullLineThatTheEditDoesNotChangeDoesNotRefuseTheEdit(FullLineCase testCase) {
+        var keyEditCase = testCase.keyEditCase();
+        var song = keyEditCase.newSong().get();
+        setLineWidth(song, FULL_LINE_WIDTH_SS);
+
+        assertThat(lineFits(song.getLine(testCase.fullLineIndex())))
+            .as("the line that the edit does not change fits")
+            .isFalse();
+        assertThat(judge(keyEditCase.editOf(song))).isEqualTo(KeyEditFitCalculator.Verdict.FITS);
     }
 
     @Test
-    void testALineInheritingTheEditedKeyIsMeasuredAndCanRefuseTheEdit() {
-        assertThat(measurements).anySatisfy(fitsAt -> {
-            assertThat(fitsAt.keyedFollowerFits()).isTrue();
-            assertThat(fitsAt.inheritingFollowerFits()).isFalse();
-        });
+    void testCasesCoverEveryKindOfSite() {
+        assertThat(keyEditCases().<Class<?>>map(testCase -> testCase.site().apply(testCase.newSong().get()).getClass()))
+            .containsAll(List.of(KeyChangeSite.class.getPermittedSubclasses()));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("keyEditCases")
-    void testAKeyEditIsAcceptedExactlyWhereTheSongItLeavesFits(KeyEditCase testCase) {
+    void testAKeyEditIsAcceptedExactlyWhereEveryLineItChangesFits(KeyEditCase testCase) {
         var songBefore = testCase.newSong().get();
         var songLeft = testCase.newSong().get();
         songLeft.withModification(testCase.editOf(songLeft)::apply);
@@ -302,7 +273,7 @@ class KeyEditFitCalculatorTest extends UnitTest {
 
                 return new VerdictAt(
                     lineWidthSs,
-                    KeyEditFitCalculator.fits(testCase.editOf(songBefore), LYRIC_MEASUREMENT),
+                    judge(testCase.editOf(songBefore)) == KeyEditFitCalculator.Verdict.FITS,
                     everyLineFits(songLeft));
             })
             .toList();

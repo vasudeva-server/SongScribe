@@ -106,6 +106,29 @@ public record KeyChangeStranding(List<Stranded> lines) {
     }
 
     /**
+     * Returns what deleting {@code effectiveRange} from {@code line} strands: on {@code line}
+     * itself behind the range, and on every line inheriting from it.
+     *
+     * <p>A deletion that takes a key change with it leaves the key in effect before the range
+     * running past it, which a later key change can then restate.
+     *
+     * <p>Pure and pre-mutation, like every factory here.
+     *
+     * @param line           the line the elements are deleted from; one of its song's lines
+     * @param effectiveRange the range about to be deleted, in the indices {@code line} holds now
+     * @return the stranding, whose {@link #lines()} always begin with {@code line}
+     */
+    public static KeyChangeStranding ofRangeDeletion(Line line, EffectiveRange effectiveRange) {
+        var range = effectiveRange.range();
+        var keyAfterRemoval = line.keyBefore(range.begin());
+
+        return ofMidLineEdit(
+            line,
+            line.redundantKeyChangeRanges(range.end() + 1, keyAfterRemoval),
+            line.keyAtEndOfLineAfterRemoving(effectiveRange));
+    }
+
+    /**
      * Returns what an edit that adds, removes or replaces a mid-line key change on {@code line}
      * strands: {@code onLine} on {@code line} itself, then whatever the key the line then leaves
      * off in strands on every line inheriting from it.

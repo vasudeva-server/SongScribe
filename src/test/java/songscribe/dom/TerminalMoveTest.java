@@ -29,8 +29,9 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.AnnotatedTerminals.annotatedTerminal;
+import static songscribe.dom.AnnotatedTerminals.assertKeepsTheAnnotation;
 import static songscribe.dom.SongFactory.songOfLines;
-import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -40,23 +41,13 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 class TerminalMoveTest extends UnitTest {
 
     private static final int FIRST_LINE = 0;
-    private static final double USER_X_OFFSET_SS = 1.5;
-    private static final double USER_Y_OFFSET_SS = 3.25;
 
     @ParameterizedTest
     @EnumSource(TerminalType.class)
     void testALineAddedAtTheEndTakesTheTerminalWithItsAnnotationAndOneUndoRestoresTheSong(
         TerminalType terminalType
     ) {
-        var annotation = Annotation.of("Fine");
-        var attachment = new AnnotationAttachment(annotation);
-        attachment.setUserXOffsetSs(USER_X_OFFSET_SS);
-        attachment.setUserYOffsetSs(USER_Y_OFFSET_SS);
-
-        var terminal = bar(terminalType.elementType());
-        terminal.putAttachment(attachment);
-
-        var song = songOfLines(List.of(crotchet(), terminal));
+        var song = songOfLines(List.of(crotchet(), annotatedTerminal(terminalType)));
         var before = SongReading.of(song);
         var recorder = new BatchRecorder();
 
@@ -68,12 +59,7 @@ class TerminalMoveTest extends UnitTest {
             assertThat(newLine.getElements()).extracting(StaffElement::getType)
                 .containsExactly(terminalType.elementType());
 
-            var moved = newLine.getElement(0).findAttachment(AttachmentKind.ANNOTATION);
-
-            assertThat(moved).isNotNull();
-            assertThat(moved.getAnnotation()).isEqualTo(annotation);
-            assertThat(moved.getUserXOffsetSs()).isEqualTo(USER_X_OFFSET_SS);
-            assertThat(moved.getUserYOffsetSs()).isEqualTo(USER_Y_OFFSET_SS);
+            assertKeepsTheAnnotation(newLine.getElement(0));
             assertThat(recorder.edits()).hasSize(1);
 
             recorder.edits().getFirst().undo();

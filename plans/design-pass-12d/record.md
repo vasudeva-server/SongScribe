@@ -20,7 +20,7 @@ Production:
 - `src/main/java/songscribe/dom/ProjectedSong.java`
 - `src/main/java/songscribe/dom/KeyChangeSite.java`, which step 3 made a sealed type
 - The members that step 3 moved to or added on other types: `Line.isSongStartAt`,
-  `removeLeadingBars` and `adoptDroppedLeadingBars`, and `RecordedChange.leadingBarsRemoved`
+  `removeLeadingBars` and `adoptKeyOfDroppedLeadingBars`, and `RecordedChange.leadingBarsRemoved`
 
 Tests:
 

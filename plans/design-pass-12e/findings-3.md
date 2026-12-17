@@ -9,7 +9,7 @@ Item numbers are those of the step 3 findings of row 12 before the row was split
 | | Count | What |
 |---|---|---|
 | Guards retired | 7 | Items 2, 6 and 7, listed below |
-| Mode checks retired | 3 | Item 4: `repairsItself()` in `Song.addLine` and `Song.removeLine` |
+| Mode checks retired | 4 | Item 4: `repairsItself()` in `Song.addLine`, `Song.removeLine` (2) and `KeyInheritance.settleFirstLine` |
 | `@Nullable`s retired | 7 | Items 4 (5) and 12a (2): the two value parameters of `Song.mutateMetadata` |
 | Types introduced | 2 | `LineRest` (item 2), `SongBuild.Result` (item 17) |
 
@@ -93,9 +93,11 @@ The correct structure:
 - Two package-private primitives, `insertLine(int, Line)` and `takeOutLine(int)`, record the one change and repair nothing. `MutationReplayer` and item 6 use them.
 - `TerminalMaintainer.maintainOnLastLineChange(@Nullable Line, Line)` becomes two operations:
   - `moveTerminal(Line from, Line to)`, for `insertEmptyLine`. `to` is empty, because an edit inserts only an empty line. The terminal keeps its annotation and the hand-placed offsets: the new one is built from the outgoing one, as the method does now.
-  - `ensureTerminalAtEndOf(Line)`, for `removeLine` and for a load. It does nothing when the line ends in a terminal already.
+  - `ensureTerminalAtEndOf(Line)`, for `removeLine` and for a load. It does nothing when the line ends in a terminal already. A line that ends in `:|:` gets a right repeat, which keeps the annotation.
 
-This retires three mode checks, the null that means "no terminal moves", and the suppressed inspection (`dom/TerminalMaintainer.java:68`).
+- `Song.insertEmptyLine` and `Song.removeLine` give the first line its key, so `KeyInheritance.settleFirstLine` no longer asks `repairsItself()`.
+
+This retires four mode checks, the null that means "no terminal moves", and the suppressed inspection (`dom/TerminalMaintainer.java:68`).
 
 One result changes. When a right repeat becomes the terminal because the line after it was deleted, the song today replaces it with an equal right repeat (`:82`–`:95`). It then stays the same element, as it already does in a load. The edit records no `ElementReplacement` for it. No reader of the batch needs that record, because the same batch holds the `LineDeletion`: `ScoreViewController` rebuilds every line for it, `EndingSectionRule` judges every ending for it, and an equal barline changes no accidental and no tie. A span that ends on the repeat keeps its end.
 

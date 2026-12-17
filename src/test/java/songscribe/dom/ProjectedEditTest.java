@@ -193,10 +193,11 @@ class ProjectedEditTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f | " + OTHER + " " + F);
         var line = song.getLine(0);
         var keyChange = StaffElementFactory.keyChange(Key.ONE_SHARP);
+        var noteBehindTheBarline = 2;
 
         return new Fixture(song,
-            ProjectedEdit.replacing(line, ElementRange.single(2), List.of(keyChange)),
-            () -> line.setElement(2, keyChange));
+            ProjectedEdit.replacing(line, ElementRange.single(noteBehindTheBarline), List.of(keyChange)),
+            () -> line.setElement(noteBehindTheBarline, keyChange));
     }
 
     /**

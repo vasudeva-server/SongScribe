@@ -51,7 +51,7 @@ class KeyInheritanceLoadTest extends UnitTest {
         assertThat(song.getLine(FIRST_LINE).getKey()).isEqualTo(DOCUMENT_KEY);
         assertThat(song.getLine(SECOND_LINE).getKey()).isNull();
         assertThat(song.getLine(THIRD_LINE).getKey()).isEqualTo(OTHER_KEY);
-        assertThat(loaded.report().isEmpty()).isTrue();
+        assertThat(loaded.report().changes()).isEmpty();
     }
 
     @Test

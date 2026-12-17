@@ -34,7 +34,6 @@ import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
-import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.StaffElementFactory;
 
@@ -42,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.SongFactory.setLineWidth;
 import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
+import static songscribe.layout.LineLayouts.narrowToFit;
 
 /**
  * {@link AccidentalFitGate#judge}'s promise: a refusal leaves every note — live and detached —
@@ -51,13 +51,10 @@ import static songscribe.layout.LineLayouts.LYRIC_MEASUREMENT;
 class AccidentalFitGateTest extends UnitTest {
 
     private static final int F = 3;
-    private static final int D = 1;
+    private static final int A = 1;
 
-    private static final double NARROWEST_LINE_WIDTH_SS = 1.0;
-    private static final double WIDEST_LINE_WIDTH_SS = 100.0;
-
-    /** Far narrower than any accidental, so the narrowest fitting width leaves no room for one. */
-    private static final double LINE_WIDTH_STEP_SS = 0.1;
+    /** Too narrow for any note. */
+    private static final double TOO_NARROW_LINE_WIDTH_SS = 1.0;
 
     /**
      * A line of two decided notes, a detached note projected between them carrying a sharp that
@@ -120,14 +117,12 @@ class AccidentalFitGateTest extends UnitTest {
 
     @Test
     void testARestampThatWidensAnotherFullLineIsRefusedAndLeavesEveryNoteAsItWas() {
-        // A line's first accidental hangs into the header gap and widens nothing, so the restamped
-        // note on the other line follows another note.
-        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), D + " " + F);
+        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F);
         var editedLine = song.getLine(0);
         var otherLine = song.getLine(1);
         var other = (NoteElement) otherLine.getElement(1);
         var detached = StaffElementFactory.note(F, Accidental.FLAT);
-        narrowToFit(song, otherLine);
+        narrowToFit(otherLine);
 
         var restamps = ProjectedEdit.inserting(editedLine, editedLine.elementCount(), List.of(detached)).walk();
         var otherStateBefore = other.accidentalState();
@@ -161,13 +156,13 @@ class AccidentalFitGateTest extends UnitTest {
 
     @Test
     void testAnotherFullLineWhoseDrawnAccidentalsStayTheSameDoesNotRefuseTheEdit() {
-        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), D + " " + F + "s");
+        var song = SongFactory.compactSong(Key.NO_ACCIDENTALS, String.valueOf(F), A + " " + F + "s");
         var editedLine = song.getLine(0);
         var otherLine = song.getLine(1);
         var other = (NoteElement) otherLine.getElement(1);
         var drawnBefore = other.accidentalState().drawn();
         var detached = StaffElementFactory.note(F, Accidental.SHARP);
-        setLineWidth(song, NARROWEST_LINE_WIDTH_SS);
+        setLineWidth(song, TOO_NARROW_LINE_WIDTH_SS);
 
         var restamps = ProjectedEdit.inserting(editedLine, editedLine.elementCount(), List.of(detached)).walk();
 
@@ -182,22 +177,5 @@ class AccidentalFitGateTest extends UnitTest {
             new AccidentalFitGate.Edit(List.of(editedLine), restamps, List.of(detached)), LYRIC_MEASUREMENT, () -> true);
 
         assertThat(verdict).isEqualTo(AccidentalFitGate.Verdict.FITS);
-    }
-
-    /**
-     * Narrows {@code song}'s line width to the narrowest width in the sweep at which {@code line},
-     * as it stands, still fits, so that any column it widens no longer fits.
-     */
-    private static void narrowToFit(Song song, Line line) {
-        for (var lineWidthSs = NARROWEST_LINE_WIDTH_SS; lineWidthSs <= WIDEST_LINE_WIDTH_SS;
-             lineWidthSs += LINE_WIDTH_STEP_SS) {
-            setLineWidth(song, lineWidthSs);
-
-            if (InsertionSpacingCalculator.fitsInPlace(line, Map.of(), LYRIC_MEASUREMENT)) {
-                return;
-            }
-        }
-
-        throw new AssertionError("the line fits at no width in the sweep");
     }
 }

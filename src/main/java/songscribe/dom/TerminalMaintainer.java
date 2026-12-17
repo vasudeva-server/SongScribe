@@ -112,15 +112,13 @@ final class TerminalMaintainer {
             && line.getElement(lastIdx) == element;
     }
 
-    void checkTerminalPolicyForInsertion(Line line, int index, ElementType incoming) {
+    void checkTerminalPolicyForInsertion(ElementType incoming) {
         if (isPolicyBypassed() || incoming != ElementType.FINAL_DOUBLE_BARLINE) {
             return;
         }
 
-        if (!line.isLast() || index != line.elementCount()) {
-            throw new IllegalStateException(
-                "FINAL_DOUBLE_BARLINE may only be appended to the last line");
-        }
+        throw new IllegalStateException(
+            "A FINAL_DOUBLE_BARLINE cannot be inserted: only the song places its terminal");
     }
 
     void checkTerminalPolicyForReplacement(Line line, int index, ElementType incoming) {
@@ -171,7 +169,7 @@ final class TerminalMaintainer {
     }
 
     void replaceTerminal(TerminalType incomingType) {
-        if (incomingType == currentTerminalType()) {
+        if (!canReplaceTerminal(incomingType)) {
             return;
         }
 
@@ -210,7 +208,9 @@ final class TerminalMaintainer {
             return outgoingTerminalType;
         }
 
-        var currentType = terminalTypeAtEndOf(newLastLine);
-        return currentType != null ? currentType : TerminalType.FINAL_DOUBLE_BARLINE;
+        var lastIdx = newLastLine.elementCount() - 1;
+        var endsInClosingRepeat = lastIdx >= 0 && newLastLine.getElement(lastIdx).getType().closesRepeat();
+
+        return endsInClosingRepeat ? TerminalType.REPEAT_RIGHT : TerminalType.FINAL_DOUBLE_BARLINE;
     }
 }

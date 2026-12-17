@@ -46,13 +46,10 @@ import org.jspecify.annotations.Nullable;
  *       closer.</li>
  *   <li>A {@code ||} closes every open section, as a final barline does.</li>
  *   <li>A {@code :|:} first closes the open section as a right repeat, then opens a new one.</li>
- *   <li>A song whose first element is a {@code :|} or {@code :|:} closes the song-start section:
- *       the bar is not one of {@link #unopenedClosers()}, and its {@link #sectionStart} is the
- *       bar itself.</li>
  *   <li>An opener that comes while a section is open is nested; it still opens a section, which
  *       the next right repeat closes.</li>
  *   <li>An opener whose section a closing bar or the end of the song ends first is never closed,
- *       unless it is nested: a nested opener is not also reported as never closed.</li>
+ *       unless it is nested.</li>
  * </ul>
  *
  * <p>A snapshot of the song when {@link #of(Song)} built it; it does not follow later edits.
@@ -103,9 +100,6 @@ public final class RepeatSections {
         return unopenedClosers;
     }
 
-    /**
-     * Leaves out the openers in {@link #nestedOpeners()}.
-     */
     public List<ElementLocation> unclosedOpeners() {
         return unclosedOpeners;
     }

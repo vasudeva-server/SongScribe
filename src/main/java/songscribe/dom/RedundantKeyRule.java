@@ -21,6 +21,8 @@ package songscribe.dom;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -41,5 +43,15 @@ final class RedundantKeyRule implements ModificationRule {
     @Override
     public void apply(Song song, List<Mutation> batch) {
         song.keyInheritance().clearRedundantKeys();
+    }
+
+    /**
+     * @param ownKey       null when the line establishes no key
+     * @param inheritedKey null when nothing precedes the line, which then keeps its own key
+     * @return the own key that the line keeps; null when it has none, or when its own key equals the
+     *     one it inherits
+     */
+    static @Nullable Key keptOwnKey(@Nullable Key ownKey, @Nullable Key inheritedKey) {
+        return ownKey != null && ownKey.equals(inheritedKey) ? null : ownKey;
     }
 }

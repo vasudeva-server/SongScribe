@@ -41,8 +41,15 @@ public final class FitRefusals {
         OptionDialogs.showErrorMessage(
             parent,
             Strings.ALERT_TITLE_INSERT_ERROR,
-            LocalizedMessage.of(Strings.ERROR_LINE_FULL_ELEMENT, new LocalizedMessage(kind.labelKey()))
+            elementDoesNotFit(kind)
         );
+    }
+
+    /**
+     * Says "this line", so it is only for a refusal where the element's own line has no room.
+     */
+    public static LocalizedMessage elementDoesNotFit(ElementType.Kind kind) {
+        return LocalizedMessage.of(Strings.ERROR_LINE_FULL_ELEMENT, new LocalizedMessage(kind.labelKey()));
     }
 
     /** @param parent {@code null} for the default */

@@ -110,6 +110,9 @@ public final class ProjectedEdit {
 
     /**
      * Touches no note.
+     *
+     * @return the accidental state of each note whose state the edit changes, as it will be once
+     * the edit lands; the notes can be on lines that this edit does not hold
      */
     public List<AccidentalChain.Restamp> walk() {
         var start = new Cursor(line.index(), index);

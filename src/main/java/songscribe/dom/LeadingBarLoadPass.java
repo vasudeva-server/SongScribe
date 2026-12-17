@@ -23,10 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Removes every barline that stands first in a freshly parsed song.
- *
- * <p>The rule is the one {@link SongStartRule} states. A key change behind a removed barline goes with it, and the song still sounds as the file
- * wrote it; nothing else is moved or repaired into a place the file did not say.
+ * Removes every barline that stands first in a freshly parsed song, by the rule of {@link SongStartRule}.
  */
 final class LeadingBarLoadPass {
 
@@ -36,9 +33,6 @@ final class LeadingBarLoadPass {
     }
 
     /**
-     * Removes each barline that stands first in {@code song}, until its first element is not a
-     * barline or is its terminal, and records what it removed.
-     *
      * @param song the song to settle, immediately after parsing and before it is installed
      * @effects as {@link SongStartRule#removeLeadingBars}, reporting to the load's report
      */

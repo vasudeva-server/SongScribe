@@ -290,6 +290,7 @@ public final class KeyInheritance {
         }
 
         /**
+         * @param line         establishes a key of its own
          * @param inheritedKey the key the line before it leaves off in, which the line runs in the
          *                     moment it gives up its own key
          */

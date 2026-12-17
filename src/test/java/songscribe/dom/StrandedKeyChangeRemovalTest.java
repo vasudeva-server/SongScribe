@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
+import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StaffElementRun.InsertionTarget;
 import songscribe.ui.clipboard.Fragment;
 import songscribe.ui.clipboard.FragmentPaste;
@@ -144,9 +145,12 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
                     Key.NO_ACCIDENTALS)),
             new EditCase("a deleted line strands a key change on the line after it",
                 List.of("N", "N | K:ONE_SHARP N", "N BAR K:NO_ACCIDENTALS N", EMPTY_LINE), THIRD_LINE,
+                song -> song.deleteLine(SECOND_LINE)),
+            new EditCase("a deleted key change strands a key change on the next line",
+                List.of("N | K:ONE_SHARP N", "N BAR K:NO_ACCIDENTALS N", EMPTY_LINE), SECOND_LINE,
                 song -> {
-                    KeyChangeStranding.ofLineDeletion(song.getLine(SECOND_LINE)).sweep();
-                    song.deleteLine(SECOND_LINE);
+                    var line = song.getLine(FIRST_LINE);
+                    line.deleteElements(line.effectiveRange(ElementRange.single(KEY_CHANGE_INDEX)));
                 }),
             new EditCase("a pasted key change strands a later one on its line",
                 List.of("N N BAR K:ONE_SHARP N", EMPTY_LINE), FIRST_LINE,

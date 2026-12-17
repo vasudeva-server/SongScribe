@@ -29,6 +29,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.AnnotatedTerminals.annotatedTerminal;
+import static songscribe.dom.AnnotatedTerminals.assertKeepsTheAnnotation;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.bar;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -51,10 +53,7 @@ class TerminalReplacementTest extends UnitTest {
     @ParameterizedTest
     @MethodSource("replacements")
     void testTheTerminalBecomesTheIncomingTypeAndKeepsItsAnnotation(Replacement replacement) {
-        var annotation = Annotation.of("Fine");
-        var terminal = bar(replacement.current().elementType());
-        terminal.putAttachment(new AnnotationAttachment(annotation));
-
+        var terminal = annotatedTerminal(replacement.current());
         var song = songOfLines(List.of(crotchet(), terminal));
 
         assertThat(song.canReplaceTerminal(replacement.incoming())).isTrue();
@@ -66,7 +65,7 @@ class TerminalReplacementTest extends UnitTest {
         var replaced = elements.getLast();
 
         assertThat(replaced.getType()).isEqualTo(replacement.incoming().elementType());
-        assertThat(replaced.findAttachment(AttachmentKind.ANNOTATION)).isNotNull();
+        assertKeepsTheAnnotation(replaced);
         assertThat(elements).hasSize(2);
     }
 

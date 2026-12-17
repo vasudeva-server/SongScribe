@@ -28,6 +28,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
@@ -39,6 +40,7 @@ import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
 import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.StaffElementFactory.annotatedBar;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.keyChange;
@@ -47,8 +49,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
  * What {@link Line#deleteRange} leaves of the lyrics around the range it removes, what
- * {@link Song#deleteLine} leaves of the words across the gap and in place of the sole line, and
- * the order {@link Line#deleteRanges} takes several ranges in.
+ * {@link Song#deleteLine} leaves of the words across the gap, in place of the sole line and at the
+ * end of the song, and the order {@link Line#deleteRanges} takes several ranges in.
  *
  * <p>The deletion an edit performs, as against the {@link Line#removeRange} primitive beneath it.
  * The lyric cases are a corpus test of these rules, in each script:
@@ -313,6 +315,47 @@ class LineDeletionTest extends UnitTest {
             assertThat(song.getLines()).containsExactly(soleLine);
             assertThat(soleLine.getKey()).isEqualTo(ownKey);
             assertThat(soleLine.getElements()).containsExactlyElementsOf(elements);
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"|: 3 3 :|:", "3 3 :|:"})
+    void testDeletingTheLastLineEndsTheSongInTheClosingRepeatBeforeItAndUndoRestoresTheSong(String lineBefore) {
+        var song = compactSong(
+            LINE_KEY,
+            (lineIndex, line, token) -> ":|:".equals(token)
+                ? annotatedBar(ElementType.REPEAT_LEFT_RIGHT)
+                : SongFactory.compactElement(token),
+            lineBefore, "3 3");
+        var before = SongReading.of(song);
+        var annotation = song.getLine(0).getElements().getLast().findAttachment(AttachmentKind.ANNOTATION);
+
+        assertThat(annotation).as("the fixture reaches the case only if the repeat is annotated").isNotNull();
+
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> song.deleteLine(1));
+
+            var terminal = song.getLines().getLast().getElements().getLast();
+
+            assertThat(terminal.getType()).isEqualTo(ElementType.REPEAT_RIGHT);
+
+            var keptAnnotation = terminal.findAttachment(AttachmentKind.ANNOTATION);
+
+            assertThat(keptAnnotation).isNotNull();
+            assertThat(keptAnnotation.getAnnotation()).isEqualTo(annotation.getAnnotation());
+
+            var sections = RepeatSections.of(song);
+
+            assertThat(sections.unclosedOpeners()).isEmpty();
+            assertThat(sections.unopenedClosers()).isEmpty();
+
+            recorder.edits().getFirst().undo();
+
+            assertThat(SongReading.of(song)).isEqualTo(before);
         } finally {
             recorder.dispose();
         }
