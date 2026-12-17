@@ -40,7 +40,7 @@ Tests of other rows that also test members of the target:
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | The pass moved no measurement, geometry or drawing call, so it reached nothing a person can see that a test does not read. |
-| 8 Adversarial review | 🔄 | n/a | — | complete only when the user says it passed. The promises are answered and built. The review of the code is open. |
+| 8 Adversarial review | 🔄 | n/a | — | complete only when the user says it passed. The promises are answered and built, and the user approved the text of the confirms. The user runs the review of the code in a new session. |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
