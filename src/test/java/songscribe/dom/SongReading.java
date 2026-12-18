@@ -42,13 +42,13 @@ record SongReading(List<LineReading> lines, String document) {
      */
     private record LineReading(Line line, List<StaffElement> elements, @Nullable Key ownKey, Key runningKey) {
 
-        static LineReading of(Line line) {
+        static LineReading from(Line line) {
             return new LineReading(line, List.copyOf(line.getElements()), line.getKey(), line.getRunningKey());
         }
     }
 
-    static SongReading of(Song song) {
+    static SongReading from(Song song) {
         return new SongReading(
-            song.getLines().stream().map(LineReading::of).toList(), XmlFixtures.musicXmlDocument(song));
+            song.getLines().stream().map(LineReading::from).toList(), XmlFixtures.musicXmlDocument(song));
     }
 }

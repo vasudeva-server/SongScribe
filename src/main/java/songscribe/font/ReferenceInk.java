@@ -38,7 +38,7 @@ public record ReferenceInk(double aboveBaselineSs, double heightSs) {
      * @param reference must not be empty
      * @param font      sized in document pixels
      */
-    public static ReferenceInk of(String reference, Font font) {
+    public static ReferenceInk from(String reference, Font font) {
         var boundsPx = TextMeasurement.requireVisualBounds(reference, font);
 
         return new ReferenceInk(

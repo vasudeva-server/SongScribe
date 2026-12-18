@@ -112,7 +112,7 @@ public final class TempoIO {
 
         private static BeatsPerMinute parseBeatsPerMinute(String str) throws SAXException {
             try {
-                var beatsPerMinute = BeatsPerMinute.of(Integer.parseInt(str));
+                var beatsPerMinute = BeatsPerMinute.from(Integer.parseInt(str));
 
                 if (beatsPerMinute != null) {
                     return beatsPerMinute;

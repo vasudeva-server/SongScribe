@@ -46,7 +46,7 @@ public enum TupletGrade {
     /**
      * @return {@code null} when no grade prints {@code number}
      */
-    public static @Nullable TupletGrade of(int number) {
+    public static @Nullable TupletGrade from(int number) {
         for (var grade : values()) {
             if (grade.number == number) {
                 return grade;

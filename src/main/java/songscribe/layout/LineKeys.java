@@ -36,14 +36,14 @@ import songscribe.dom.ProjectedLine;
  */
 public record LineKeys(Key headerKey, Key keyAtEndOfLine, @Nullable Key nextRunningKey) {
 
-    public static LineKeys of(Line line) {
+    public static LineKeys from(Line line) {
         return new LineKeys(line.getRunningKey(), line.keyAtEndOfLine(), line.nextLineRunningKey());
     }
 
     /**
      * @param nextRunningKey as the component
      */
-    public static LineKeys of(ProjectedLine projectedLine, @Nullable Key nextRunningKey) {
+    public static LineKeys from(ProjectedLine projectedLine, @Nullable Key nextRunningKey) {
         return new LineKeys(projectedLine.startKey(), projectedLine.keyAtEndOfLine(), nextRunningKey);
     }
 }

@@ -66,7 +66,7 @@ final class HeaderBuilder {
      */
     record HeaderText(String rights, String encodingDate) {
 
-        static HeaderText of(Clock clock) {
+        static HeaderText from(Clock clock) {
             var currentDate = LocalDate.now(clock);
             var rights = String.format(Locale.ROOT, MusicXmlTags.COPYRIGHT, currentDate.getYear());
             var encodingDate = currentDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
@@ -181,7 +181,7 @@ final class HeaderBuilder {
 
         for (var fontKey : FontKey.values()) {
             var font = fonts.getFont(fontKey);
-            var fontFields = FontFields.of(fontKey);
+            var fontFields = FontFields.from(fontKey);
             fields.put(fontFields.name(), font.getPSName());
             fields.put(fontFields.size(), String.valueOf(font.getSize()));
         }

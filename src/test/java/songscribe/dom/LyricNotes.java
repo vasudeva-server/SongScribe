@@ -155,7 +155,7 @@ public final class LyricNotes {
     }
 
     public static SyllableText text(String raw) {
-        return Objects.requireNonNull(SyllableText.of(raw));
+        return Objects.requireNonNull(SyllableText.from(raw));
     }
 
     public static NoteElement syllable(String text, SyllableEnd end) {

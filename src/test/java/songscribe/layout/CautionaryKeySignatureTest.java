@@ -217,13 +217,13 @@ class CautionaryKeySignatureTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("noCautionaryCases")
     void testNoCautionaryWhereTheNextLineWarnsOfNothing(NoCautionaryCase testCase) {
-        assertThat(CautionaryKeySignature.of(testCase.keys(), crotchet(), LINE_REST)).isNull();
+        assertThat(CautionaryKeySignature.from(testCase.keys(), crotchet(), LINE_REST)).isNull();
     }
 
     private static @Nullable CautionaryKeySignature cautionaryAfter(
         @Nullable StaffElement lastElement
     ) {
-        return CautionaryKeySignature.of(
+        return CautionaryKeySignature.from(
             new LineKeys(PREVIOUS_KEY, PREVIOUS_KEY, NEXT_KEY),
             lastElement,
             LINE_REST);

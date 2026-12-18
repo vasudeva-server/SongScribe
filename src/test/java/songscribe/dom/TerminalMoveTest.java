@@ -48,7 +48,7 @@ class TerminalMoveTest extends UnitTest {
         TerminalType terminalType
     ) {
         var song = songOfLines(List.of(crotchet(), annotatedTerminal(terminalType)));
-        var before = SongReading.of(song);
+        var before = SongReading.from(song);
         var recorder = new BatchRecorder();
 
         try {
@@ -64,7 +64,7 @@ class TerminalMoveTest extends UnitTest {
 
             recorder.edits().getFirst().undo();
 
-            assertThat(SongReading.of(song)).isEqualTo(before);
+            assertThat(SongReading.from(song)).isEqualTo(before);
         } finally {
             recorder.dispose();
         }

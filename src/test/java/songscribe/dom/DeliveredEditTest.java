@@ -198,16 +198,16 @@ class DeliveredEditTest extends UnitTest {
         var recorder = new BatchRecorder();
 
         try {
-            var before = SongReading.of(song);
+            var before = SongReading.from(song);
             song.withModification(edit);
-            var afterEdit = SongReading.of(song);
+            var afterEdit = SongReading.from(song);
 
             var delivered = recorder.edits().getFirst();
             delivered.undo();
-            var afterUndo = SongReading.of(song);
+            var afterUndo = SongReading.from(song);
 
             delivered.redo();
-            var afterRedo = SongReading.of(song);
+            var afterRedo = SongReading.from(song);
 
             return new Outcome(before, afterEdit, afterUndo, afterRedo, delivered.mutations());
         } finally {

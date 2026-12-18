@@ -602,7 +602,7 @@ class LineSelectionHandler {
             return null;
         }
 
-        return SweepRange.of(lc.getLine(), layoutResult);
+        return SweepRange.from(lc.getLine(), layoutResult);
     }
 
     /**

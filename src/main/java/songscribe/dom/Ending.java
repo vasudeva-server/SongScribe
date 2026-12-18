@@ -104,7 +104,7 @@ public final class Ending extends Span<StaffElement> {
      *     {@code line} is not one of its song's lines
      */
     public static Spanning<Ending> spanning(Line line, ElementRange range) {
-        return spanning(line, range, RepeatSections.of(line.getSong()));
+        return spanning(line, range, RepeatSections.from(line.getSong()));
     }
 
     /**

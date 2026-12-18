@@ -169,7 +169,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
             var lineLeft = songLeft.getLine(0);
             songLeft.withModification(restOnSecondNote(lineLeft)::make);
 
-            var measuredLine = MeasuredLine.of(restOnSecondNote(lineBefore).projectedEdit(), LYRIC_MEASUREMENT);
+            var measuredLine = MeasuredLine.from(restOnSecondNote(lineBefore).projectedEdit(), LYRIC_MEASUREMENT);
 
             return new EditedLines(measuredLine, lineLeft);
         });

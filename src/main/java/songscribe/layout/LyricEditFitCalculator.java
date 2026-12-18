@@ -44,7 +44,7 @@ public final class LyricEditFitCalculator {
      */
     public static boolean lineFits(Line line, LyricMeasurement lyricMeasurement) {
         return MeasuredLine
-            .of(ProjectedLine.asItStands(line), line.nextLineRunningKey(), lyricMeasurement)
+            .from(ProjectedLine.asItStands(line), line.nextLineRunningKey(), lyricMeasurement)
             .fits();
     }
 

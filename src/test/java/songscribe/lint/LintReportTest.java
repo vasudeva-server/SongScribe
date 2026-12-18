@@ -75,7 +75,7 @@ class LintReportTest extends UnitTest {
     void testFindingsThatShareAMarkAreAllFoundAtItInTheOrderOfTheirReasons() {
         // The Fine on a note is not on a bar and is not referenced: two findings, one annotation mark.
         var song = LintSongs.song("N@Fine | N |");
-        var report = LintReport.of(song, Script.LATIN);
+        var report = LintReport.from(song, Script.LATIN);
         var note = song.getLine(0).getElement(0);
         var mark = new LintMark.FlaggedAnnotation(note);
 
@@ -101,7 +101,7 @@ class LintReportTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("blockCases")
     void testOnlyAFindingOfTheRepeatRuleBlocksPlaybackWithRepeats(BlockCase testCase) {
-        var report = LintReport.of(LintSongs.song(testCase.notation()), Script.LATIN);
+        var report = LintReport.from(LintSongs.song(testCase.notation()), Script.LATIN);
 
         assertThat(report.findings()).as("the song reaches the rule")
             .anyMatch(finding -> finding.rule() == testCase.rule());
@@ -109,7 +109,7 @@ class LintReportTest extends UnitTest {
     }
 
     private static List<Placed> placedFindings(Song song) {
-        return LintReport.of(song, Script.LATIN)
+        return LintReport.from(song, Script.LATIN)
                          .findings()
                          .stream()
                          .map(finding -> new Placed(finding.rule(), LintSongs.positionOf(song, finding.element())))

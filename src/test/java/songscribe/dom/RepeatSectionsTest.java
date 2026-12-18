@@ -88,7 +88,7 @@ class RepeatSectionsTest extends UnitTest {
     }
 
     /**
-     * A song and the model {@link RepeatSections#of} must build from it.
+     * A song and the model {@link RepeatSections#from} must build from it.
      *
      * @param description     the case, as the test's display name
      * @param notation        the song
@@ -110,7 +110,7 @@ class RepeatSectionsTest extends UnitTest {
     @MethodSource("sectionsCases")
     void testTheModelPairsEveryRepeatBarOrLeavesItUnmatched(SectionsCase testCase) {
         var notated = notated(testCase.notation());
-        var model = RepeatSections.of(notated.song());
+        var model = RepeatSections.from(notated.song());
 
         for (var closedSection : testCase.closedSections()) {
             assertThat(model.sectionStart(notated.at(closedSection.closer())))
@@ -206,7 +206,7 @@ class RepeatSectionsTest extends UnitTest {
         var notated = notated(testCase.notation());
         var expected = testCase.expected();
 
-        assertThat(RepeatSections.of(notated.song()).sectionStart(notated.at(testCase.query())))
+        assertThat(RepeatSections.from(notated.song()).sectionStart(notated.at(testCase.query())))
             .isEqualTo(expected == null ? null : notated.at(expected));
     }
 

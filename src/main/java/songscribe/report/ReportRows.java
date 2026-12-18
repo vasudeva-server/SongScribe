@@ -55,7 +55,7 @@ public final class ReportRows {
      * @invariant change rows that this order does not separate keep the order of {@code changes}
      * @invariant the lint rows keep the order of {@code lintReport}
      */
-    public static ReportRows of(LintReport lintReport, ChangeReport changes) {
+    public static ReportRows from(LintReport lintReport, ChangeReport changes) {
         var rows = new ArrayList<ReportRow>();
 
         // Stream.sorted is stable on an ordered stream.

@@ -125,7 +125,7 @@ public class StructuralStacker {
             var anchorColumn = spanColumns.anchorColumn();
             var endColumn = spanColumns.endColumn();
 
-            var style = TupletGeometry.Style.of(tuplet);
+            var style = TupletGeometry.Style.from(tuplet);
             var heightSs = style.heightSs();
             var marginSs = style.marginSs();
             var anchorXSs = anchorColumn.getXSs();

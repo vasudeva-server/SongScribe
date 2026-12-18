@@ -436,7 +436,7 @@ class LineDeletionTest extends UnitTest {
             assertThat(keptAnnotation).isNotNull();
             assertThat(keptAnnotation.getAnnotation()).isEqualTo(annotation.getAnnotation());
 
-            var sections = RepeatSections.of(song);
+            var sections = RepeatSections.from(song);
 
             assertThat(sections.unclosedOpeners()).isEmpty();
             assertThat(sections.unopenedClosers()).isEmpty();
@@ -498,7 +498,7 @@ class LineDeletionTest extends UnitTest {
     void testDeletingTheFirstLineLeavesTheNextLineInTheKeyItRanInAndUndoRestoresTheSong() {
         var song = compactSong(LINE_KEY, "3 | K:" + Key.TWO_SHARPS.name() + " 3", "3 3");
         var keyBefore = song.getLine(1).getRunningKey();
-        var before = SongReading.of(song);
+        var before = SongReading.from(song);
         var recorder = new BatchRecorder();
 
         assertThat(keyBefore).as("the fixture reaches the case only if the line runs in another key")
@@ -512,7 +512,7 @@ class LineDeletionTest extends UnitTest {
 
             recorder.edits().getFirst().undo();
 
-            assertThat(SongReading.of(song)).isEqualTo(before);
+            assertThat(SongReading.from(song)).isEqualTo(before);
         } finally {
             recorder.dispose();
         }
@@ -523,7 +523,7 @@ class LineDeletionTest extends UnitTest {
      * asserts that one undo restores the song.
      */
     private static void assertAfterDeletingTheLastLineThatUndoRestoresTheSong(Song song, Consumer<Line> assertion) {
-        var before = SongReading.of(song);
+        var before = SongReading.from(song);
         var recorder = new BatchRecorder();
 
         try {
@@ -533,7 +533,7 @@ class LineDeletionTest extends UnitTest {
 
             recorder.edits().getFirst().undo();
 
-            assertThat(SongReading.of(song)).isEqualTo(before);
+            assertThat(SongReading.from(song)).isEqualTo(before);
         } finally {
             recorder.dispose();
         }

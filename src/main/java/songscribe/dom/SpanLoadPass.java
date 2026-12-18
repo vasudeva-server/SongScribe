@@ -79,7 +79,7 @@ final class SpanLoadPass {
      */
     static void runEndings(Song song, List<PendingEnding> pendingEndings) {
         // The placement of an ending changes no element, so one set of sections serves them all.
-        var sections = RepeatSections.of(song);
+        var sections = RepeatSections.from(song);
 
         for (var pending : pendingEndings) {
             place(song, pending, pending.spanning(sections));

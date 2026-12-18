@@ -320,12 +320,12 @@ class LineRenderer {
     }
 
     /**
-     * The cautionary comes from {@link CautionaryKeySignature#of(Line)}, the same answer
+     * The cautionary comes from {@link CautionaryKeySignature#from(Line)}, the same answer
      * {@code HorizontalSpacingCalculator.trailingReservationSs} reserves room against, so what
      * is drawn and what layout kept clear come from one source.
      */
     private void renderKeyChanges(Graphics2D g2, LineInvariants invariants) {
-        var cautionary = CautionaryKeySignature.of(invariants.requireCurrentLine());
+        var cautionary = CautionaryKeySignature.from(invariants.requireCurrentLine());
 
         if (cautionary == null) {
             return;

@@ -37,7 +37,7 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * The band is the interval between the press point and the pointer, and neither end is widened
  * to the notation under it, so the band's edge tracks the pointer even inside a column.
  * <p>
- * The song's auto-maintained terminal is excluded by where {@link #of} stops collecting columns.
+ * The song's auto-maintained terminal is excluded by where {@link #from} stops collecting columns.
  * <p>
  * An instance is a snapshot of one layout. Build a new one per drag event, since a line's content
  * can change under a live gesture.
@@ -68,7 +68,7 @@ public final class SweepRange {
      *         terminal), or when the layout has no column for one of the line's elements because
      *         it went stale under a live gesture
      */
-    public static @Nullable SweepRange of(Line line, LayoutResult layoutResult) {
+    public static @Nullable SweepRange from(Line line, LayoutResult layoutResult) {
         var sweepableCount = line.effectiveElementCount();
 
         if (sweepableCount == 0) {

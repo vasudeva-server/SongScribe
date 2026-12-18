@@ -92,7 +92,7 @@ public final class StoredLyric {
             compound = stripped.hadMarker();
         }
 
-        var syllableText = SyllableText.of(text);
+        var syllableText = SyllableText.from(text);
 
         if (syllableText == null) {
             return null;

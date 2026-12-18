@@ -58,7 +58,7 @@ public final class TempoMap {
         this.redundantMarks = redundantMarks;
     }
 
-    public static TempoMap of(Song song) {
+    public static TempoMap from(Song song) {
         return walk(song, (_, element) -> element.findAttachment(AttachmentKind.METRONOME));
     }
 
@@ -69,7 +69,7 @@ public final class TempoMap {
      * @param song     it is not changed
      * @param location names an element of {@code song}
      * @param mark     it need not be on any element
-     * @return a map whose every answer equals that of {@link #of} for a song that differs from
+     * @return a map whose every answer equals that of {@link #from} for a song that differs from
      *     {@code song} only in that mark
      */
     public static TempoMap withMark(Song song, ElementLocation location, MetronomeAttachment mark) {
@@ -149,7 +149,7 @@ public final class TempoMap {
      * @param lines at least one line has an element
      */
     private static Set<ElementLocation> repeatRestatementSites(Song song, List<InForce[]> lines) {
-        var repeatSections = RepeatSections.of(song);
+        var repeatSections = RepeatSections.from(song);
         var locations = locationsIn(lines);
         var sites = new HashSet<ElementLocation>();
 

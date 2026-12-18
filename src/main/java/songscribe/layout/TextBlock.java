@@ -65,7 +65,7 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
      * @param font sized in document pixels
      */
     public static TextBlock forAnnotation(Annotation annotation, Font font) {
-        var sharedBox = ReferenceInk.of(ANNOTATION_BOX_REFERENCE, font);
+        var sharedBox = ReferenceInk.from(ANNOTATION_BOX_REFERENCE, font);
         var gapSs = ANNOTATION_LINE_GAP_RATIO * sharedBox.heightSs();
         var scaledFont = DocumentScale.fontSizedInSs(font);
         var annotationLines = annotation.lines();
@@ -136,7 +136,7 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
         double baselineOffsetSs) {}
 
     private static List<MeasuredLine> stackLines(List<String> lines, Font font, LineStack stack) {
-        var lineBox = ReferenceInk.of(ATTRIBUTION_BOX_REFERENCE, font);
+        var lineBox = ReferenceInk.from(ATTRIBUTION_BOX_REFERENCE, font);
         var scaledFont = DocumentScale.fontSizedInSs(font);
         var measured = new ArrayList<MeasuredLine>(lines.size());
 

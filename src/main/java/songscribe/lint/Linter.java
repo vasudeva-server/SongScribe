@@ -34,8 +34,8 @@ public final class Linter {
 
     private record Linted(LintReport report, int revision, Script activeScript) {
 
-        static Linted of(Song song, Script activeScript) {
-            return new Linted(LintReport.of(song, activeScript), song.getRevision(), activeScript);
+        static Linted from(Song song, Script activeScript) {
+            return new Linted(LintReport.from(song, activeScript), song.getRevision(), activeScript);
         }
 
         boolean isCurrent(Song song, Script shownScript) {
@@ -60,7 +60,7 @@ public final class Linter {
         var current = linted;
 
         if (current == null || !current.isCurrent(song, activeScript)) {
-            current = Linted.of(song, activeScript);
+            current = Linted.from(song, activeScript);
             linted = current;
         }
 

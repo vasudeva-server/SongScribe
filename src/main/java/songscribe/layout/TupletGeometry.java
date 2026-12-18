@@ -54,7 +54,7 @@ public final class TupletGeometry {
         BRACKETED,
         NUMBER_ONLY;
 
-        public static Style of(Tuplet tuplet) {
+        public static Style from(Tuplet tuplet) {
             return tuplet.isNumberOnly() ? NUMBER_ONLY : BRACKETED;
         }
 
@@ -124,7 +124,7 @@ public final class TupletGeometry {
      */
     public record BracketFrame(double leftEdgeXSs, double rightEdgeXSs, LayoutResult.DecorationLayout.Sloped layout) {
 
-        public static BracketFrame of(
+        public static BracketFrame from(
             Tuplet tuplet, LayoutResult.DecorationLayout.Sloped layout, LayoutResult layoutResult
         ) {
             var anchorXSs = layout.xSs();

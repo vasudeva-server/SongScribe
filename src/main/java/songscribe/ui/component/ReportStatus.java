@@ -53,11 +53,11 @@ public enum ReportStatus {
     /**
      * @return the most urgent status of the kinds of {@code rows}, {@link #EMPTY} for no row
      */
-    public static ReportStatus of(ReportRows rows) {
-        return rows.rows().stream().map(ReportStatus::of).max(Comparator.naturalOrder()).orElse(EMPTY);
+    public static ReportStatus from(ReportRows rows) {
+        return rows.rows().stream().map(ReportStatus::from).max(Comparator.naturalOrder()).orElse(EMPTY);
     }
 
-    private static ReportStatus of(ReportRow row) {
+    private static ReportStatus from(ReportRow row) {
         return switch (row) {
             case ReportRow.ChangeRow _ -> CHANGES;
             case ReportRow.LintRow _ -> FINDINGS;

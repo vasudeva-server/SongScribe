@@ -812,7 +812,7 @@ public final class LyricEditor extends MyJTextField {
         var beforeText = existingLyric instanceof Lyric.Syllable existingSyllable
             ? existingSyllable.text().value()
             : "";
-        var afterText = SyllableText.of(commitText());
+        var afterText = SyllableText.from(commitText());
         return OpNames.lyricLabel(beforeText, afterText == null ? "" : afterText.value());
     }
 
@@ -1062,7 +1062,7 @@ public final class LyricEditor extends MyJTextField {
     }
 
     private void startMelismaOnNextElement() {
-        var text = SyllableText.of(commitText());
+        var text = SyllableText.from(commitText());
 
         if (text == null) {
             reject("underscore with no syllable text to start a melisma");

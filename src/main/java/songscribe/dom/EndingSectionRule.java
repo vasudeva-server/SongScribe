@@ -63,7 +63,7 @@ final class EndingSectionRule implements ModificationRule {
 
         // Removing an ending changes no element, so one model built after the batch's
         // mutations stays true for the whole run.
-        var sections = RepeatSections.of(song);
+        var sections = RepeatSections.from(song);
 
         for (var line : song.getLines()) {
             for (var ending : List.copyOf(line.spanRegistry().findEndings())) {

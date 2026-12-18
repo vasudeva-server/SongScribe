@@ -653,7 +653,7 @@ public final class Song {
             return;
         }
 
-        var edit = ChainEdit.of(mutation);
+        var edit = ChainEdit.from(mutation);
 
         if (edit == null) {
             return;

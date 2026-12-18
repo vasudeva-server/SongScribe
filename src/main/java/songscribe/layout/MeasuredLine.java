@@ -44,17 +44,17 @@ public record MeasuredLine(Line line, List<ElementColumn> columns, LineKeys keys
      * @param nextLineStartKey the key the next line starts in once the edit lands; null when the
      *                         line is its song's last line
      */
-    public static MeasuredLine of(
+    public static MeasuredLine from(
         ProjectedLine projectedLine, @Nullable Key nextLineStartKey, LyricMeasurement lyricMeasurement) {
 
         return new MeasuredLine(
             projectedLine.line(),
             new ElementColumnBuilder(lyricMeasurement).buildColumns(projectedLine),
-            LineKeys.of(projectedLine, nextLineStartKey));
+            LineKeys.from(projectedLine, nextLineStartKey));
     }
 
-    public static MeasuredLine of(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
-        return of(edit.projectedLine(), edit.nextLineStartKey(), lyricMeasurement);
+    public static MeasuredLine from(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
+        return from(edit.projectedLine(), edit.nextLineStartKey(), lyricMeasurement);
     }
 
     /**

@@ -68,6 +68,6 @@ abstract class DocumentDialogController<I extends @Nullable Copyable<I>, O exten
      * @param label the undo-step name, already resolved to display text
      */
     protected final AfterCommit edit(String label, Runnable mutator) {
-        return AfterCommit.of(getSong().edit(label, mutator));
+        return AfterCommit.from(getSong().edit(label, mutator));
     }
 }

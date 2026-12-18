@@ -397,7 +397,7 @@ final class HeaderMapper {
 
     private void applyFontFields() throws SAXException {
         for (var fontKey : FontKey.values()) {
-            var fontFields = FontFields.of(fontKey);
+            var fontFields = FontFields.from(fontKey);
             var name = fontFieldTexts.get(fontFields.name());
             var sizeField = fontFields.size();
             var sizeText = fontFieldTexts.get(sizeField);

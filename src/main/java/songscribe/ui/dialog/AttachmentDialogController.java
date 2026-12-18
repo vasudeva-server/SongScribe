@@ -82,7 +82,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         var elementIndex = target.elementIndex();
         var field = kind().field();
 
-        return AfterCommit.of(
+        return AfterCommit.from(
             line.getSong().edit(opLabel(op), () -> line.modifyElement(elementIndex, field, mutator)));
     }
 

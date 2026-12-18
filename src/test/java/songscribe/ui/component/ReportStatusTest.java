@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * {@link ReportStatus#of}: a lint row outranks a change row, and the status is empty only when there is no row.
+ * {@link ReportStatus#from}: a lint row outranks a change row, and the status is empty only when there is no row.
  */
 class ReportStatusTest extends UnitTest {
 
@@ -71,7 +71,7 @@ class ReportStatusTest extends UnitTest {
         var song = SongFactory.buildSong(testCase.line());
         var lintReport = new Linter(song).getReport(Script.LATIN);
 
-        assertThat(ReportStatus.of(ReportRows.of(lintReport, testCase.changes()))).isEqualTo(testCase.expected());
+        assertThat(ReportStatus.from(ReportRows.from(lintReport, testCase.changes()))).isEqualTo(testCase.expected());
     }
 
     static Stream<StatusCase> statusCases() {

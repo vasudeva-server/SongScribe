@@ -24,7 +24,7 @@ import songscribe.font.FontKey;
 /** The two {@code <miscellaneous-field>}s that store the font of one role: its PostScript name and its point size. */
 record FontFields(MiscellaneousField name, MiscellaneousField size) {
 
-    static FontFields of(FontKey key) {
+    static FontFields from(FontKey key) {
         return switch (key) {
             case TITLE ->
                 new FontFields(MiscellaneousField.TITLE_FONT, MiscellaneousField.TITLE_FONT_SIZE);

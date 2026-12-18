@@ -85,7 +85,7 @@ class SongNumberTest extends UnitTest {
         var stated = testCase.stated();
         var changes = new ArrayList<RecordedChange>();
 
-        assertThat(SongNumber.of(stated)).isEqualTo(testCase.expected());
+        assertThat(SongNumber.from(stated)).isEqualTo(testCase.expected());
         assertThat(SongNumber.ofFileText(stated, changes::add)).isEqualTo(testCase.expected());
         assertThat(changes).extracting(RecordedChange::reason)
             .isEqualTo(switch (testCase.report()) {

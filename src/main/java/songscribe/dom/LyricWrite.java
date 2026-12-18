@@ -29,7 +29,7 @@ public sealed interface LyricWrite permits LyricWrite.Erase, LyricWrite.Store {
      * Whitespace-only text erases the syllable exactly as an empty string does.
      */
     static LyricWrite syllable(String rawText, SyllableEnd end) {
-        var text = SyllableText.of(rawText);
+        var text = SyllableText.from(rawText);
         return text == null ? new Erase() : new Store(new Lyric.Syllable(text, end));
     }
 

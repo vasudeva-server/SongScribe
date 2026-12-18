@@ -323,7 +323,7 @@ public final class TupletValidator {
         Song song, ElementLocation from, AnchoredTuplets<T> tuplets
     ) {
         var sited = new ArrayList<Sited<T>>();
-        var tempoMap = TempoMap.of(song);
+        var tempoMap = TempoMap.from(song);
         var firstIndex = from.elementIndex();
 
         for (var lineIndex = from.lineIndex(); lineIndex < song.lineCount(); lineIndex++) {

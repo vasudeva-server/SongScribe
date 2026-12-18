@@ -80,12 +80,12 @@ final class ScorePartwiseBuilder {
 
         // Must be an IdentityHashMap; see BuildIndex.
         var index = new BuildIndex(new IdentityHashMap<>());
-        var context = new BuildContext(song, factory, index, TempoMap.of(song));
+        var context = new BuildContext(song, factory, index, TempoMap.from(song));
 
         var scorePartwise = factory.createScorePartwise();
         scorePartwise.setVersion(MusicXmlTags.VERSION_VALUE);
 
-        var headerText = HeaderBuilder.HeaderText.of(clock);
+        var headerText = HeaderBuilder.HeaderText.from(clock);
 
         HeaderBuilder.buildMovementInfo(context, scorePartwise);
         HeaderBuilder.buildIdentification(context, scorePartwise, headerText);

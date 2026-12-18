@@ -53,7 +53,7 @@ public final class SongTempoController extends DialogController<Tempo, Tempo> {
 
     @Override
     protected AfterCommit commit(Tempo tempo) {
-        return AfterCommit.of(
+        return AfterCommit.from(
             song.edit(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_TEMPO), () -> song.setTempo(tempo)));
     }
 }

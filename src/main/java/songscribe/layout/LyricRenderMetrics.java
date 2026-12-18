@@ -163,6 +163,6 @@ public final class LyricRenderMetrics {
     private static ReferenceInk lyricInk(Font font) {
         return lyricInkCache.computeIfAbsent(
             new FontInfo(font.getPSName(), font.getSize2D()),
-            _ -> ReferenceInk.of(LYRIC_EXTENT_REFERENCE, font));
+            _ -> ReferenceInk.from(LYRIC_EXTENT_REFERENCE, font));
     }
 }

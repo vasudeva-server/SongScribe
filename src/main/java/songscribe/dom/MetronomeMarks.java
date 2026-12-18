@@ -48,7 +48,7 @@ final class MetronomeMarks {
      *     {@code null} when every speed in the song is in range
      * @effects afterwards the first element of the song holds no mark, and the song's own tempo
      *     is as before
-     * @effects afterwards {@link TempoMap#redundantMarks()} of {@link TempoMap#of TempoMap.of(song)}
+     * @effects afterwards {@link TempoMap#redundantMarks()} of {@link TempoMap#from TempoMap.from(song)}
      *     is empty
      * @effects every mark that was neither on the first element nor redundant once the first
      *     element held none is still on its element
@@ -61,7 +61,7 @@ final class MetronomeMarks {
         // Before the map is built, because this removal can change the speeds.
         removeFromFirstElement(song);
 
-        var tempoMap = TempoMap.of(song);
+        var tempoMap = TempoMap.from(song);
 
         for (var redundant : tempoMap.redundantMarks()) {
             remove(song, redundant, redundancyReason(redundant.mark()));

@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * The rows of the Messages panel: the order {@link ReportRows#of} gives them, and the location
+ * The rows of the Messages panel: the order {@link ReportRows#from} gives them, and the location
  * each row names.
  */
 class ReportRowsTest extends UnitTest {
@@ -109,7 +109,7 @@ class ReportRowsTest extends UnitTest {
     @Test
     void testEveryChangeRowComesBeforeEveryLintRow() {
         var song = songWithFindings();
-        var rows = ReportRows.of(lintReportOf(song), MIXED_CHANGES).rows();
+        var rows = ReportRows.from(lintReportOf(song), MIXED_CHANGES).rows();
         var changeRowCount = MIXED_CHANGES.changes().size();
 
         assertThat(rows).as("the song has findings").hasSizeGreaterThan(changeRowCount);
@@ -119,7 +119,7 @@ class ReportRowsTest extends UnitTest {
 
     @Test
     void testChangeRowsWithNoPlaceComeFirstThenByFirstLineAndTiesKeepTheReportOrder() {
-        var rows = ReportRows.of(lintReportOf(new Song(SongFactory.TEST_LINE_WIDTH)), MIXED_CHANGES).rows();
+        var rows = ReportRows.from(lintReportOf(new Song(SongFactory.TEST_LINE_WIDTH)), MIXED_CHANGES).rows();
         var changes = rows.stream().map(row -> ((ChangeRow) row).change()).toList();
 
         assertThat(changes).containsExactlyElementsOf(MIXED_CHANGES_IN_ROW_ORDER);
@@ -190,7 +190,7 @@ class ReportRowsTest extends UnitTest {
     }
 
     private static List<LintRow> lintRowsOf(LintReport lintReport) {
-        return ReportRows.of(lintReport, ChangeReport.EMPTY).rows().stream()
+        return ReportRows.from(lintReport, ChangeReport.EMPTY).rows().stream()
                          .<LintRow>mapMulti((row, sink) -> {
                              if (row instanceof LintRow lintRow) {
                                  sink.accept(lintRow);

@@ -87,7 +87,7 @@ class OriginalVersionReadTest extends UnitTest {
             .containsExactly(FIRST_NOTE_POSITION_SP, SECOND_NOTE_POSITION_SP);
         assertThat(notePositions(song.getLine(SECOND_LINE_INDEX)))
             .containsExactly(THIRD_NOTE_POSITION_SP, FOURTH_NOTE_POSITION_SP);
-        assertThat(song.getMetadata().number()).isEqualTo(SongNumber.of(String.valueOf(SONG_NUMBER)));
+        assertThat(song.getMetadata().number()).isEqualTo(SongNumber.from(String.valueOf(SONG_NUMBER)));
         assertThat(song.getMetadata().title().text()).isEqualTo(SONG_TITLE);
         assertThat(song.getStartingKey()).isEqualTo(Key.ofFifths(SHARPS_IN_KEY));
     }

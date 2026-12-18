@@ -393,7 +393,7 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     SongNumber getSongNumber() {
-        return SongNumber.of(number.get());
+        return SongNumber.from(number.get());
     }
 
     /**

@@ -156,7 +156,7 @@ class MetronomeContentTest extends UnitTest {
         var equalsSign = textItems(content).getFirst();
 
         assertThat(region.yOffsetSs() + region.heightSs() / 2).isCloseTo(
-            equalsSign.baselineOffsetSs() + ReferenceInk.of(equalsSign.text(), FONT).centerYSs(),
+            equalsSign.baselineOffsetSs() + ReferenceInk.from(equalsSign.text(), FONT).centerYSs(),
             TOLERANCE);
     }
 
@@ -210,11 +210,11 @@ class MetronomeContentTest extends UnitTest {
     void testEqualsSignIsCenteredOnTheXHeightOfADescription() {
         var texts = textItems(tempoContent(BeatUnit.CROTCHET, "a tempo"));
         var equalsCenterYSs = texts.getFirst().baselineOffsetSs()
-            + ReferenceInk.of(texts.getFirst().text(), FONT).centerYSs();
+            + ReferenceInk.from(texts.getFirst().text(), FONT).centerYSs();
         var textBaselineYSs = texts.getLast().baselineOffsetSs();
 
         assertThat(equalsCenterYSs)
-            .isCloseTo(textBaselineYSs + ReferenceInk.of("x", FONT).centerYSs(), TOLERANCE);
+            .isCloseTo(textBaselineYSs + ReferenceInk.from("x", FONT).centerYSs(), TOLERANCE);
     }
 
     @Test

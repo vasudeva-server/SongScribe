@@ -228,7 +228,7 @@ public final class ChainEdit {
      *     tie, beaming, tuplet or hairpin mutation, a layout, font, lyrics or metadata change,
      *     an element modification of other fields, or the walk's own restamp
      */
-    public static @Nullable ChainEdit of(Mutation mutation) {
+    public static @Nullable ChainEdit from(Mutation mutation) {
         return switch (mutation) {
             case ElementInsertion insertion ->
                 inserted(placeOn(insertion.line(), insertion.index()), List.of(insertion.element()));

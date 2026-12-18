@@ -38,7 +38,7 @@ public final class SyllableText {
     /**
      * @return {@code null} when the cleaned text is blank
      */
-    public static @Nullable SyllableText of(String raw) {
+    public static @Nullable SyllableText from(String raw) {
         var text = StringUtils.processText(raw, ShortA.STRIP);
         return text.isBlank() ? null : new SyllableText(text);
     }

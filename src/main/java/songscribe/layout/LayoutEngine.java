@@ -162,7 +162,7 @@ public class LayoutEngine {
         // The header (clef and key signature) depends on the line's key alone, so the builder
         // opens with it.
         var builder = LayoutResult.builder(
-            createStaffHeader(line), lyricMeasurement, ColumnsByElement.of(columns));
+            createStaffHeader(line), lyricMeasurement, ColumnsByElement.from(columns));
         builder.setOverflowsStaffWidth(!fitsStaffWidth);
 
         calculateBeams(line, builder);

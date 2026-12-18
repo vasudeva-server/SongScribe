@@ -59,7 +59,7 @@ public final class InsertionSpacingCalculator {
         var line = edit.line();
         var insertIndex = edit.index();
         var projectedLine = edit.projectedLine();
-        var measuredLine = MeasuredLine.of(edit, lyricMeasurement);
+        var measuredLine = MeasuredLine.from(edit, lyricMeasurement);
 
         // Layout pins the terminal barline flush right, so the insertion does not shift it.
         var columns = measuredLine.columns().subList(0, projectedLine.effectiveElementCount());
@@ -94,7 +94,7 @@ public final class InsertionSpacingCalculator {
      * paste removes because the fragment's key makes them restate the key in effect.
      */
     public static MeasuredLine calculateFragmentInsertion(ProjectedEdit edit, LyricMeasurement lyricMeasurement) {
-        return MeasuredLine.of(
+        return MeasuredLine.from(
             edit.projectedLine().withoutRestatedKeyChanges(), edit.nextLineStartKey(), lyricMeasurement);
     }
 
@@ -168,7 +168,7 @@ public final class InsertionSpacingCalculator {
         }
 
         return MeasuredLine
-            .of(projectedLine, line.nextLineRunningKey(), lyricMeasurement)
+            .from(projectedLine, line.nextLineRunningKey(), lyricMeasurement)
             .fits();
     }
 }

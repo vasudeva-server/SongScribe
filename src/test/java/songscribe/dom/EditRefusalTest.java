@@ -187,9 +187,9 @@ class EditRefusalTest extends UnitTest {
     @MethodSource("refusedCases")
     void testARefusedEditLeavesTheSongAsItWasAndRunsNoFollowUp(RefusedCase testCase) {
         var song = testCase.song().get();
-        assertThat(TempoMap.of(song).firstOutOfRange()).as("the fixture starts in range").isNull();
+        assertThat(TempoMap.from(song).firstOutOfRange()).as("the fixture starts in range").isNull();
 
-        var before = SongReading.of(song);
+        var before = SongReading.from(song);
         var revisionBefore = song.getRevision();
 
         try (var undo = new SongUndo()) {
@@ -203,7 +203,7 @@ class EditRefusalTest extends UnitTest {
                 assertThat(events).containsExactly(EDIT_WAS_REFUSED);
             });
 
-            assertThat(SongReading.of(song)).isEqualTo(before);
+            assertThat(SongReading.from(song)).isEqualTo(before);
             assertThat(song.getRevision()).as("the revision").isEqualTo(revisionBefore);
             assertThat(undo.history().isModified()).as("the song is modified").isFalse();
         }

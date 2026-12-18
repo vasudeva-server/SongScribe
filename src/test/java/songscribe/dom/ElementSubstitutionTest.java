@@ -102,7 +102,7 @@ class ElementSubstitutionTest extends UnitTest {
      */
     private static void makeThenUndo(Line line, ElementSubstitution substitution, IntConsumer afterEdit) {
         var song = line.getSong();
-        var before = SongReading.of(song);
+        var before = SongReading.from(song);
         var resultIndex = new AtomicInteger();
         var recorder = new BatchRecorder();
 
@@ -114,7 +114,7 @@ class ElementSubstitutionTest extends UnitTest {
 
             recorder.edits().getFirst().undo();
 
-            assertThat(SongReading.of(song)).as("one undo restores the song").isEqualTo(before);
+            assertThat(SongReading.from(song)).as("one undo restores the song").isEqualTo(before);
         } finally {
             recorder.dispose();
         }

@@ -81,11 +81,11 @@ public record CautionaryKeySignature(
      * @return {@code null} when {@code line} is the song's last line or the next line begins in
      *         the key {@code line} leaves off in
      */
-    public static @Nullable CautionaryKeySignature of(Line line) {
+    public static @Nullable CautionaryKeySignature from(Line line) {
         var elementCount = line.elementCount();
         var lastElement = elementCount == 0 ? null : line.getElement(elementCount - 1);
 
-        return of(LineKeys.of(line), lastElement, line.getSong().getLineRest());
+        return from(LineKeys.from(line), lastElement, line.getSong().getLineRest());
     }
 
     /**
@@ -101,7 +101,7 @@ public record CautionaryKeySignature(
      * @return the cautionary, or {@code null} when {@code keys} names no next line or the next line
      *         begins in the key the line leaves off in
      */
-    public static @Nullable CautionaryKeySignature of(
+    public static @Nullable CautionaryKeySignature from(
         LineKeys keys,
         @Nullable StaffElement lastElement,
         LineRest lineRest

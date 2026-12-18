@@ -70,7 +70,7 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
 
         private static final CreditKey BY_SRI_CHINMOY = new CreditKey(CreditedName.SRI_CHINMOY, CreditForm.BY);
 
-        private static CreditKey of(Credit<?> credit) {
+        private static CreditKey from(Credit<?> credit) {
             return new CreditKey(credit.name(), credit.creditForm());
         }
     }
@@ -126,8 +126,8 @@ public record Attribution(String place, MusicCredit music, Credit<LyricsSource> 
 
     private List<String> creditLines(boolean hasTranslation) {
         var rolesByCredit = new LinkedHashMap<CreditKey, Set<Role>>();
-        addRole(rolesByCredit, CreditKey.of(words), Role.WORDS);
-        addRole(rolesByCredit, CreditKey.of(music.credit()), Role.MUSIC);
+        addRole(rolesByCredit, CreditKey.from(words), Role.WORDS);
+        addRole(rolesByCredit, CreditKey.from(music.credit()), Role.MUSIC);
 
         if (music.arrangement()) {
             addRole(rolesByCredit, CreditKey.BY_SRI_CHINMOY, Role.ARRANGEMENT);

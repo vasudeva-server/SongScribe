@@ -154,7 +154,7 @@ public record MetronomeContent(
          * @return the sign where the font puts it, on the text baseline
          */
         private static EqualsSign asDesigned(Font font) {
-            return new EqualsSign(ReferenceInk.of(EQUALS_STR, font).centerYSs(), 0);
+            return new EqualsSign(ReferenceInk.from(EQUALS_STR, font).centerYSs(), 0);
         }
 
         /**
@@ -164,10 +164,10 @@ public record MetronomeContent(
          * @return the sign centered halfway up the lowercase letters
          */
         private static EqualsSign centeredOnXHeight(Font font) {
-            var centerYSs = ReferenceInk.of(X_HEIGHT_LETTER, font).centerYSs();
+            var centerYSs = ReferenceInk.from(X_HEIGHT_LETTER, font).centerYSs();
 
             return new EqualsSign(
-                centerYSs, centerYSs - ReferenceInk.of(EQUALS_STR, font).centerYSs());
+                centerYSs, centerYSs - ReferenceInk.from(EQUALS_STR, font).centerYSs());
         }
     }
 

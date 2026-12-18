@@ -74,13 +74,13 @@ public class MidiSequenceBuilder {
     }
 
     public Sequence buildFullSequence() throws InvalidMidiDataException {
-        var tempoMap = TempoMap.of(song);
+        var tempoMap = TempoMap.from(song);
         return buildSequence(
             tempoMap, new ElementLocation(0, 0), song.getTempo().quarterNotesPerMinute());
     }
 
     public Sequence buildFromNoteToEnd(ElementLocation start) throws InvalidMidiDataException {
-        var tempoMap = TempoMap.of(song);
+        var tempoMap = TempoMap.from(song);
         return buildSequence(tempoMap, start, tempoMap.quarterNotesPerMinuteAt(start));
     }
 
@@ -168,7 +168,7 @@ public class MidiSequenceBuilder {
     ) throws InvalidMidiDataException {
         var ticks = 0;
         var lines = song.getLines();
-        var repeatSections = RepeatSections.of(song);
+        var repeatSections = RepeatSections.from(song);
         var repeating = false;
         var slideHelper = new SlideMidiHelper();
 

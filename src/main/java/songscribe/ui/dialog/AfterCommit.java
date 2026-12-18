@@ -39,7 +39,7 @@ public enum AfterCommit {
     /**
      * @return {@link #CLOSE} when the song kept the edit, otherwise {@link #STAY_OPEN}
      */
-    public static AfterCommit of(EditOutcome outcome) {
+    public static AfterCommit from(EditOutcome outcome) {
         return switch (outcome) {
             case ACCEPTED -> CLOSE;
             case REFUSED -> STAY_OPEN;

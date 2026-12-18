@@ -116,7 +116,7 @@ class MetronomeMarksTest extends UnitTest {
     @MethodSource("redundantEditCases")
     void testAnEditThatMakesAMarkRedundantRemovesAndReportsItAndOneUndoRestoresTheSong(RedundantEditCase testCase) {
         var song = testCase.song().get();
-        var before = SongReading.of(song);
+        var before = SongReading.from(song);
         var recorder = new BatchRecorder();
 
         try {
@@ -127,7 +127,7 @@ class MetronomeMarksTest extends UnitTest {
                     assertThat(song.elementAt(removal.location()).findAttachment(AttachmentKind.METRONOME)).isNull();
                 }
 
-                assertThat(TempoMap.of(song).redundantMarks()).isEmpty();
+                assertThat(TempoMap.from(song).redundantMarks()).isEmpty();
                 assertThat(reports.reports()).singleElement()
                     .isEqualTo(testCase.removals().stream().map(Removal::report).toList());
             });
@@ -136,7 +136,7 @@ class MetronomeMarksTest extends UnitTest {
 
             recorder.edits().getFirst().undo();
 
-            assertThat(SongReading.of(song)).isEqualTo(before);
+            assertThat(SongReading.from(song)).isEqualTo(before);
         } finally {
             recorder.dispose();
         }

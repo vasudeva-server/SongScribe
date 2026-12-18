@@ -130,7 +130,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     protected AfterCommit commit(Key values) {
         var edit = KeyEdit.of(site, values);
 
-        return AfterCommit.of(site.line().getSong().edit(label(), edit::apply));
+        return AfterCommit.from(site.line().getSong().edit(label(), edit::apply));
     }
 
     /**

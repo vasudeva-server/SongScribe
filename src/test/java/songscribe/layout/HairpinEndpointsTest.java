@@ -144,7 +144,7 @@ class HairpinEndpointsTest extends UnitTest {
             columns.add(column);
         }
 
-        return new Fixture(wedge, line, ColumnsByElement.of(columns));
+        return new Fixture(wedge, line, ColumnsByElement.from(columns));
     }
 
     private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, StaffElement element) {

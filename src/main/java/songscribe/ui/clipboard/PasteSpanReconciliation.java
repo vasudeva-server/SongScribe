@@ -233,8 +233,8 @@ public record PasteSpanReconciliation(
         var spansToAdd = new ArrayList<Span<?>>(fragmentSpansKept.size());
         var reports = new ArrayList<RecordedChange>();
         var song = line.getSong();
-        var sections = RepeatSections.of(song);
-        var tempoMap = TempoMap.of(song);
+        var sections = RepeatSections.from(song);
+        var tempoMap = TempoMap.from(song);
 
         for (var dropped : fragmentSpansDropped) {
             reports.add(dropped.span().entry(dropped.reason()));

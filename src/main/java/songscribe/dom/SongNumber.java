@@ -42,7 +42,7 @@ public sealed interface SongNumber {
      * @return no number when {@code text} holds anything other than digits, or a value that is not
      *     from {@value #MIN} to {@value #MAX}
      */
-    static SongNumber of(String text) {
+    static SongNumber from(String text) {
         var stripped = text.strip();
 
         // Nine digits after the zeros always fit in an int, and ten may not.
@@ -56,14 +56,14 @@ public sealed interface SongNumber {
     }
 
     /**
-     * Converts as {@link #of} does.
+     * Converts as {@link #from} does.
      *
      * @param stated the whole text, as the file states it
      * @effects {@code report} gets one entry, which quotes {@code stated}, when {@code stated} is not
      *     blank and gives no number, and nothing otherwise
      */
     static SongNumber ofFileText(String stated, Consumer<RecordedChange> report) {
-        var number = of(stated);
+        var number = from(stated);
 
         if (number instanceof NoNumber && !stated.isBlank()) {
             report.accept(RecordedChange.songNumberRemoved(stated));

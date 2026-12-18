@@ -143,7 +143,7 @@ public final class HorizontalSpacingCalculator {
         ElementColumn currColumn) {
 
         return rightExtentFacingSs(prevColumn, currColumn)
-            + GapKind.of(prevColumn, currColumn).minimumInkGapSs()
+            + GapKind.from(prevColumn, currColumn).minimumInkGapSs()
             + Math.abs(currColumn.getLeftExtentSs());
     }
 
@@ -175,7 +175,7 @@ public final class HorizontalSpacingCalculator {
          * A key change's position invariant guarantees a barline or repeat in front of it,
          * so the pair is named by {@code curr} alone.
          */
-        static GapKind of(ElementColumn prev, ElementColumn curr) {
+        static GapKind from(ElementColumn prev, ElementColumn curr) {
             if (prev.isGraceNote()) {
                 return GRACE_TO_HOST;
             }
@@ -265,7 +265,7 @@ public final class HorizontalSpacingCalculator {
         @Nullable ElementColumn beforePrev,
         @Nullable ElementColumn afterCurr) {
 
-        var gapKind = GapKind.of(prev, curr);
+        var gapKind = GapKind.from(prev, curr);
         var restSs = leftInkSs(prev, curr) + gapKind.restSs(lineRest);
         var strutSs = Math.max(
             calculateMinimumColumnSpacingSs(prev, curr),
@@ -404,7 +404,7 @@ public final class HorizontalSpacingCalculator {
     private static double glyphTrailingReservationSs(ElementColumn lastColumn, Line line, LineKeys keys) {
         var lineRest = line.getSong().getLineRest();
         var lastElement = lastColumn.getElement();
-        var cautionary = CautionaryKeySignature.of(keys, lastElement, lineRest);
+        var cautionary = CautionaryKeySignature.from(keys, lastElement, lineRest);
 
         if (cautionary != null) {
             return lastColumn.getRightExtentSs() + cautionary.reservationSs();
@@ -430,7 +430,7 @@ public final class HorizontalSpacingCalculator {
      * @param columns never empty
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line) {
-        return solveLine(columns, line, LineKeys.of(line));
+        return solveLine(columns, line, LineKeys.from(line));
     }
 
     /**
@@ -439,7 +439,7 @@ public final class HorizontalSpacingCalculator {
      * ({@link KeyEditFitCalculator}).
      *
      * @param columns never empty
-     * @param keys    {@link LineKeys#of(Line)} is what the committed layout uses
+     * @param keys    {@link LineKeys#from(Line)} is what the committed layout uses
      */
     public static LineSolution solveLine(List<ElementColumn> columns, Line line, LineKeys keys) {
         var lineWidthSs = line.getSong().getLineWidthSs().value();
@@ -650,7 +650,7 @@ public final class HorizontalSpacingCalculator {
      * scales each gap's share by.
      */
     public static double restFactorFor(ElementColumn prev, ElementColumn curr) {
-        return GapKind.of(prev, curr).weight();
+        return GapKind.from(prev, curr).weight();
     }
 
     private static boolean isBeamInternalGap(ElementColumn prev, ElementColumn curr) {

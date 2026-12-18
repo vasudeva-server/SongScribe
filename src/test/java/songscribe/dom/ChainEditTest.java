@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
 
 /**
- * {@link ChainEdit#of}'s promise that a mutation stops meaning an edit once it is the walk's own
+ * {@link ChainEdit#from}'s promise that a mutation stops meaning an edit once it is the walk's own
  * restamp — the one case the method answers null for that a caller could mistake for a bug: an
  * {@link ElementModification} the walk itself just posted, which must not send
  * {@link Song#applyChange} back through the walk a second time.
@@ -48,6 +48,6 @@ class ChainEditTest extends UnitTest {
         var note = (NoteElement) line.getElement(0);
         var restamp = new ElementModification(line, 0, EnumSet.of(ElementField.ACCIDENTAL), note, note);
 
-        assertThat(ChainEdit.of(restamp)).isNull();
+        assertThat(ChainEdit.from(restamp)).isNull();
     }
 }

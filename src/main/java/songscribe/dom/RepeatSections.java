@@ -52,7 +52,7 @@ import org.jspecify.annotations.Nullable;
  *       unless it is nested.</li>
  * </ul>
  *
- * <p>A snapshot of the song when {@link #of(Song)} built it; it does not follow later edits.
+ * <p>A snapshot of the song when {@link #from(Song)} built it; it does not follow later edits.
  *
  * @invariant a right repeat of the song is one of {@link #unopenedClosers()} exactly when its
  *            {@link #sectionStart} is {@code null}
@@ -79,7 +79,7 @@ public final class RepeatSections {
     /**
      * @param song read only, never changed
      */
-    public static RepeatSections of(Song song) {
+    public static RepeatSections from(Song song) {
         var walk = new Walk();
         var lines = song.getLines();
 

@@ -891,7 +891,7 @@ final class MeasureMapper {
 
         var visibleTempo = MusicXmlUnits.parseIntOrThrow(MusicXmlTags.PER_MINUTE, perMinuteValue);
 
-        var beatsPerMinute = BeatsPerMinute.of(visibleTempo);
+        var beatsPerMinute = BeatsPerMinute.from(visibleTempo);
 
         if (beatsPerMinute == null) {
             throw DocumentValidation.corrupt(LOG, "Corrupt document: invalid <per-minute>: {}", visibleTempo);
@@ -1203,7 +1203,7 @@ final class MeasureMapper {
             statedRatio = new TupletNormalTime(normalNotes, new NotatableValue(noteValue, marker.normalDots()));
         }
 
-        var grade = TupletGrade.of(marker.actualNotes());
+        var grade = TupletGrade.from(marker.actualNotes());
 
         if (grade == null) {
             dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(first, last));

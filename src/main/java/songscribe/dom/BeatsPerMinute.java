@@ -47,7 +47,7 @@ public record BeatsPerMinute(int value) {
      *
      * @return {@code null} when {@code value} is outside {@value #MIN} to {@value #MAX}
      */
-    public static @Nullable BeatsPerMinute of(int value) {
+    public static @Nullable BeatsPerMinute from(int value) {
         return isInRange(value) ? new BeatsPerMinute(value) : null;
     }
 

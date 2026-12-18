@@ -59,7 +59,7 @@ public final class Tuplet extends Span<StaffElement> {
     public record Site(Line line, ElementRange range, TempoMap tempoMap) {
 
         public static Site at(Line line, ElementRange range) {
-            return new Site(line, range, TempoMap.of(line.getSong()));
+            return new Site(line, range, TempoMap.from(line.getSong()));
         }
     }
 

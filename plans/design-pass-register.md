@@ -418,7 +418,7 @@ the reason for it is still in hand.
   the user, and it has no other identity. Its `index >= 0` guard is reached by an edit that removes
   the change. `showSelectedMark` passes `null` to `LintMarkSelectionDidChangeNotification` for a row
   that is not a lint row. The badge `switch` over `ReportRow` in `CellRenderer` is exhaustive, so a
-  new variant must be handled there and in `ReportStatus.of`. The panel's Javadoc states that a load
+  new variant must be handled there and in `ReportStatus.from`. The panel's Javadoc states that a load
   whose `ReportStatus` is `EMPTY` hides the panel.
 - **→ Pass 21.** `Fragment.Reduction.withoutLeadingBreathMark` (`ui/clipboard/Fragment.java`) was
   added by pass 31 and has no test.

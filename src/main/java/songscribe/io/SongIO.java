@@ -284,7 +284,7 @@ public final class SongIO {
         }
 
         private FileDate musicDate() {
-            return FileDate.of(new FileDate.Parts(year, month, day));
+            return FileDate.from(new FileDate.Parts(year, month, day));
         }
     }
 }

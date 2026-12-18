@@ -135,7 +135,7 @@ class HeaderRoundTripTest extends UnitTest {
         var result = xml;
 
         for (var fontKey : FontKey.values()) {
-            var fontFields = FontFields.of(fontKey);
+            var fontFields = FontFields.from(fontKey);
 
             for (var field : new MiscellaneousField[] {fontFields.name(), fontFields.size()}) {
                 var element = Pattern.compile(

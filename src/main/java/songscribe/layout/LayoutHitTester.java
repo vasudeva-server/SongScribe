@@ -61,7 +61,7 @@ public final class LayoutHitTester {
      *         drawn run of accidentals
      */
     public @Nullable Line hitTestCautionaryKeyEdit(double mouseXSs, Line line) {
-        var cautionary = CautionaryKeySignature.of(line);
+        var cautionary = CautionaryKeySignature.from(line);
 
         if (cautionary == null) {
             return null;

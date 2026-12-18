@@ -29,7 +29,7 @@ import songscribe.UnitTest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@link BeatsPerMinute#of}: the conversion at the file boundary accepts exactly the values from
+ * {@link BeatsPerMinute#from}: the conversion at the file boundary accepts exactly the values from
  * {@link BeatsPerMinute#MIN} to {@link BeatsPerMinute#MAX}.
  */
 class BeatsPerMinuteTest extends UnitTest {
@@ -42,7 +42,7 @@ class BeatsPerMinuteTest extends UnitTest {
                 IntStream.rangeClosed(BeatsPerMinute.MIN - 1, BeatsPerMinute.MAX + 1),
                 IntStream.of(Integer.MAX_VALUE)));
 
-        var converted = tried.mapToObj(BeatsPerMinute::of)
+        var converted = tried.mapToObj(BeatsPerMinute::from)
             .filter(Objects::nonNull)
             .map(BeatsPerMinute::value)
             .toList();

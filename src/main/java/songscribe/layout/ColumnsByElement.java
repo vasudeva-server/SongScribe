@@ -47,7 +47,7 @@ public final class ColumnsByElement {
     /**
      * @param columns the columns of one line, one for each element
      */
-    public static ColumnsByElement of(List<ElementColumn> columns) {
+    public static ColumnsByElement from(List<ElementColumn> columns) {
         var byElement = new HashMap<StaffElement, ElementColumn>(columns.size() * 2);
 
         for (var column : columns) {

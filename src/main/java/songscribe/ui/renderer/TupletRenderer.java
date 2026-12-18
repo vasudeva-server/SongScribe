@@ -28,7 +28,6 @@ import songscribe.dom.Tuplet;
 import songscribe.engraving.EngravingConstants;
 import songscribe.engraving.TupletMetrics;
 import songscribe.hit.HitTarget;
-import songscribe.layout.LayoutResult;
 import songscribe.layout.TupletGeometry;
 import songscribe.shape.TupletBracketShape;
 import songscribe.util.GraphicUtils;
@@ -66,7 +65,7 @@ public final class TupletRenderer {
 
         for (var entry : layoutResult.decorationLayouts().tuplets().entrySet()) {
             var tuplet = entry.getKey();
-            var bracketFrame = TupletGeometry.BracketFrame.of(tuplet, entry.getValue(), layoutResult);
+            var bracketFrame = TupletGeometry.BracketFrame.from(tuplet, entry.getValue(), layoutResult);
 
             renderTuplet(g2, invariants, frame, tuplet, bracketFrame);
         }
@@ -86,7 +85,7 @@ public final class TupletRenderer {
         TupletGeometry.BracketFrame bracketFrame
     ) {
         var grade = tuplet.getGrade().number();
-        var style = TupletGeometry.Style.of(tuplet);
+        var style = TupletGeometry.Style.from(tuplet);
         var leftXSs = bracketFrame.leftEdgeXSs();
         var rightXSs = bracketFrame.rightEdgeXSs();
         var centerXSs = bracketFrame.centerXSs();

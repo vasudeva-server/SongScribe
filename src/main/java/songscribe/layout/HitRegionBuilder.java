@@ -290,7 +290,7 @@ public final class HitRegionBuilder {
 
         // A bracket reaches past the notes it spans at both ends, so the edges come from the frame
         // the renderer draws from, not from the anchor-to-end run.
-        var frame = TupletGeometry.BracketFrame.of(tuplet, layout, layoutResult);
+        var frame = TupletGeometry.BracketFrame.from(tuplet, layout, layoutResult);
         var leftEdgeXSs = frame.leftEdgeXSs();
         var rightEdgeXSs = frame.rightEdgeXSs();
         var numberRectSs = tupletNumberRectSs(tuplet, frame);

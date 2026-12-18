@@ -109,17 +109,17 @@ public final class FileDate {
      *
      * <p>The years of a person are not judged.
      */
-    public static FileDate of(Parts parts) {
+    public static FileDate from(Parts parts) {
         var stated = parts.text();
 
-        return stated.isEmpty() ? NONE : of(parts, stated);
+        return stated.isEmpty() ? NONE : from(parts, stated);
     }
 
     /**
      * @param parts  states at least one part
      * @param stated the whole date as the user is told about it
      */
-    private static FileDate of(Parts parts, String stated) {
+    private static FileDate from(Parts parts, String stated) {
         var year = PartialDate.parseYear(parts.year());
 
         if (year == null) {
@@ -158,7 +158,7 @@ public final class FileDate {
 
     /**
      * Converts text of the form {@code YYYY}, {@code YYYY-MM} or {@code YYYY-MM-DD} as
-     * {@link #of(Parts)} converts its parts, but a report quotes the text itself. Blank text gives no
+     * {@link #from(Parts)} converts its parts, but a report quotes the text itself. Blank text gives no
      * date, and no change to report. Text of any other form gives no date, and the report that it is
      * not a date.
      *
@@ -177,7 +177,7 @@ public final class FileDate {
             return notADate(stated);
         }
 
-        return of(new Parts(matcher.group(1), numberOf(matcher.group(2)), numberOf(matcher.group(3))), stated);
+        return from(new Parts(matcher.group(1), numberOf(matcher.group(2)), numberOf(matcher.group(3))), stated);
     }
 
     private static @Nullable Integer numberOf(@Nullable String digits) {

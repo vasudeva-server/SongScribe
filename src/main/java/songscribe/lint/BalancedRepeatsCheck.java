@@ -46,7 +46,7 @@ final class BalancedRepeatsCheck implements LintCheck {
 
     @Override
     public List<LintFinding> check(Song song, Script activeScript) {
-        var sections = RepeatSections.of(song);
+        var sections = RepeatSections.from(song);
         var findings = new ArrayList<LintFinding>();
         addFindings(findings, song, sections.unopenedClosers(), LintReason.REPEAT_NOT_OPENED);
         addFindings(findings, song, sections.nestedOpeners(), LintReason.REPEAT_NESTED);

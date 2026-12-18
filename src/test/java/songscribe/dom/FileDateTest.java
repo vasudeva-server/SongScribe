@@ -163,7 +163,7 @@ class FileDateTest extends UnitTest {
         PartialDate expected,
         @Nullable Function<DatedPart, ChangeReason> reason
     ) {
-        return new DateCase("parts: " + description, FileDate.of(parts), expected, reason);
+        return new DateCase("parts: " + description, FileDate.from(parts), expected, reason);
     }
 
     private static PartialDate.YearOnly year(String year) {

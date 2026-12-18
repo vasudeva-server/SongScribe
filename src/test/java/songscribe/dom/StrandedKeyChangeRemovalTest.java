@@ -98,7 +98,7 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
             .orElseThrow();
         var bar = line.getElement(line.getElementIndex(stranded) - 1);
         var annotation = bar.findAttachment(AttachmentKind.ANNOTATION);
-        var before = SongReading.of(song);
+        var before = SongReading.from(song);
 
         ReportRecorder.whileRecording(reportRecorder -> {
             var batchRecorder = new BatchRecorder();
@@ -113,7 +113,7 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
 
                 batchRecorder.edits().getFirst().undo();
 
-                assertThat(SongReading.of(song)).isEqualTo(before);
+                assertThat(SongReading.from(song)).isEqualTo(before);
             } finally {
                 batchRecorder.dispose();
             }

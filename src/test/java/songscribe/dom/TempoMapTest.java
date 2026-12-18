@@ -85,7 +85,7 @@ class TempoMapTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("inForceCases")
     void testEachMarkSetsWhatIsInForceAtItsElementAndAfterIt(InForceCase testCase) {
-        var tempoMap = TempoMap.of(songOf(SONG_TEMPO, testCase.lines()));
+        var tempoMap = TempoMap.from(songOf(SONG_TEMPO, testCase.lines()));
         var actual = new ArrayList<InForce>();
 
         for (var i = 0; i < testCase.lines().size(); i++) {
@@ -161,7 +161,7 @@ class TempoMapTest extends UnitTest {
             lines(marks(
                 beatChange(BeatUnit.CROTCHET_DOTTED, BeatUnit.CROTCHET),
                 beatChange(beat, beat))));
-        var tempoMap = TempoMap.of(song);
+        var tempoMap = TempoMap.from(song);
         var scaled = new ElementLocation(0, 0);
         var restated = new ElementLocation(0, 1);
 
@@ -185,7 +185,7 @@ class TempoMapTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("outOfRangeCases")
     void testTheFirstElementWhoseMarkLeavesTheRangeIsTheFirstInSongOrder(OutOfRangeCase testCase) {
-        var tempoMap = TempoMap.of(songOf(SONG_TEMPO, testCase.lines()));
+        var tempoMap = TempoMap.from(songOf(SONG_TEMPO, testCase.lines()));
 
         assertThat(tempoMap.firstOutOfRange()).isEqualTo(testCase.expected());
     }
@@ -221,7 +221,7 @@ class TempoMapTest extends UnitTest {
     void testAMarkIsRedundantWhenItLeavesTheBeatAndTheSpeedAsTheyWereUnlessItRestatesATempoForARepeat(
         RedundantCase testCase
     ) {
-        var tempoMap = TempoMap.of(songOfElements(SONG_TEMPO, testCase.lines()));
+        var tempoMap = TempoMap.from(songOfElements(SONG_TEMPO, testCase.lines()));
 
         assertThat(tempoMap.redundantMarks()).extracting(TempoMap.PlacedMark::location)
             .containsExactlyElementsOf(testCase.expected());
@@ -356,7 +356,7 @@ class TempoMapTest extends UnitTest {
 
         var withMark = TempoMap.withMark(song, testCase.location(), testCase.mark());
 
-        assertThat(answersOf(twin, withMark)).isEqualTo(answersOf(twin, TempoMap.of(twin)));
+        assertThat(answersOf(twin, withMark)).isEqualTo(answersOf(twin, TempoMap.from(twin)));
         assertThat(marksOf(song)).isEqualTo(marksBefore);
     }
 

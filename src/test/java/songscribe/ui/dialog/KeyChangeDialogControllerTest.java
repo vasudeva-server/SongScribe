@@ -97,7 +97,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
      */
     private record LineContents(@Nullable Key ownKey, List<Object> elements) {
 
-        static LineContents of(Line line) {
+        static LineContents from(Line line) {
             var elements = line.getElements().stream()
                                .map(element -> element instanceof KeyChangeElement keyChange
                                    ? (Object) keyChange.getKey()
@@ -170,17 +170,17 @@ class KeyChangeDialogControllerTest extends UnitTest {
     void testACommitThatStrandsAKeyChangeRemovesItWithItsBarlineInOneUndoStep(StrandingCase testCase) {
         var song = compactSong(DOCUMENT_KEY, testCase.notation());
         var line = song.getLine(FIRST_LINE);
-        var before = LineContents.of(line);
+        var before = LineContents.from(line);
 
         try (var undo = new SongUndo()) {
             commit(testCase.site().apply(line), testCase.key());
 
-            assertThat(LineContents.of(line)).as("the line after the commit").isEqualTo(testCase.expected());
+            assertThat(LineContents.from(line)).as("the line after the commit").isEqualTo(testCase.expected());
             assertThat(undo.edits()).as("the edits").hasSize(1);
 
             undo.history().undo();
 
-            assertThat(LineContents.of(line)).as("the line after one undo").isEqualTo(before);
+            assertThat(LineContents.from(line)).as("the line after one undo").isEqualTo(before);
         }
     }
 
@@ -224,19 +224,19 @@ class KeyChangeDialogControllerTest extends UnitTest {
     void testAnInsertionStandsBehindABarlineAndOneUndoTakesItBack(InsertionCase testCase) {
         var song = compactSong(DOCUMENT_KEY, testCase.notation());
         var line = song.getLine(FIRST_LINE);
-        var before = LineContents.of(line);
+        var before = LineContents.from(line);
 
         try (var undo = new SongUndo()) {
             commit(new KeyChangeSite.NewPosition(line, testCase.insertionIndex()), OTHER_KEY);
 
-            assertThat(LineContents.of(line)).as("the line after the insertion").isEqualTo(new LineContents(
+            assertThat(LineContents.from(line)).as("the line after the insertion").isEqualTo(new LineContents(
                 DOCUMENT_KEY,
                 List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY, ElementType.CROTCHET)));
             assertThat(undo.edits()).as("the edits").hasSize(1);
 
             undo.history().undo();
 
-            assertThat(LineContents.of(line)).as("the line after one undo").isEqualTo(before);
+            assertThat(LineContents.from(line)).as("the line after one undo").isEqualTo(before);
         }
     }
 

@@ -284,7 +284,7 @@ final class PreviewElementInserter {
         // the projection measures the right widths.
         var verdict = AccidentalFitGate.judge(
             new AccidentalFitGate.Edit(List.of(edit.line()), edit.walk(), edit.inserted()), lyricMeasurement,
-            () -> MeasuredLine.of(edit, lyricMeasurement).fits());
+            () -> MeasuredLine.from(edit, lyricMeasurement).fits());
 
         return FitRefusals.accepts(
             verdict, null, () -> FitRefusals.tellElementDoesNotFit(null, element.getType().kind()));

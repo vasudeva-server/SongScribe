@@ -277,7 +277,7 @@ public final class LegacyLyricsImporter {
             }
 
             closeMelisma();
-            var text = SyllableText.of(token);
+            var text = SyllableText.from(token);
 
             if (text == null || !slot.bearsSyllable()) {
                 dropSyllable(cursor.line());

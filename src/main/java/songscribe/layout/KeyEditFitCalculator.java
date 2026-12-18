@@ -105,7 +105,7 @@ public final class KeyEditFitCalculator {
                 ? lines.get(i + 1).startKey()
                 : projectedLine.line().nextLineRunningKey();
 
-            if (!MeasuredLine.of(projectedLine, nextLineStartKey, lyricMeasurement).fits()) {
+            if (!MeasuredLine.from(projectedLine, nextLineStartKey, lyricMeasurement).fits()) {
                 return projectedLine.line() == edit.editedLine()
                     ? Verdict.EDITED_LINE_FULL
                     : Verdict.OTHER_LINE_FULL;

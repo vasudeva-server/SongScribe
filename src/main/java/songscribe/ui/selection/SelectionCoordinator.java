@@ -505,12 +505,12 @@ public final class SelectionCoordinator implements Disposable {
         }
 
         var selection = getSelection();
-        return selection == null ? null : contentCache.get(selection, SelectionContent::of);
+        return selection == null ? null : contentCache.get(selection, SelectionContent::from);
     }
 
     private record SelectionContent(boolean hasDurations, boolean hasRests) {
 
-        static SelectionContent of(ElementSelection selection) {
+        static SelectionContent from(ElementSelection selection) {
             var hasDurations = false;
 
             for (var element : selection.line().getElements(selection.range())) {

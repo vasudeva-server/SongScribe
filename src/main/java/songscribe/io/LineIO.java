@@ -270,7 +270,7 @@ public final class LineIO {
         private void createTupletsFromPending(Line line) throws SAXException {
             for (var segment : pendingTupletSegments) {
                 var ends = endsIn(line, segment.ends(), "tuplet");
-                var grade = TupletGrade.of(segment.grade());
+                var grade = TupletGrade.from(segment.grade());
 
                 if (grade == null) {
                     LOG.warn("Corrupt document: tuplet grade {} is outside 2..7, dropping tuplet", segment.grade());

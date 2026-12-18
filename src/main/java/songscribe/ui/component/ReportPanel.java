@@ -225,11 +225,11 @@ public final class ReportPanel extends JPanel {
     private void showRows() {
         var scoreView = mainFrame.getScoreView();
         var selected = list.getSelectedValue();
-        var rows = ReportRows.of(scoreView.getLintReport(), changeReport);
+        var rows = ReportRows.from(scoreView.getLintReport(), changeReport);
 
         model.clear();
         model.addAll(rows.rows());
-        status.set(ReportStatus.of(rows));
+        status.set(ReportStatus.from(rows));
 
         // An edit dismisses the lint callout, which clears the selection, so a restored lint row
         // would only scroll the score and flash the callout.
