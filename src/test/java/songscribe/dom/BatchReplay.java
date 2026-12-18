@@ -44,7 +44,7 @@ public final class BatchReplay {
      * Takes each edit, and the batch of each edit, undo and redo, that the class's bus delivers. The
      * caller disposes it.
      */
-    static final class BatchRecorder {
+    public static final class BatchRecorder {
         private final List<DeliveredEdit> edits = new ArrayList<>();
         private final List<List<Mutation>> batches = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
@@ -60,7 +60,7 @@ public final class BatchReplay {
         }
 
         /** The edits delivered since this recorder was made, in delivery order. */
-        List<DeliveredEdit> edits() {
+        public List<DeliveredEdit> edits() {
             return edits;
         }
 
@@ -69,7 +69,7 @@ public final class BatchReplay {
             return batches;
         }
 
-        void dispose() {
+        public void dispose() {
             subscription.dispose();
         }
     }

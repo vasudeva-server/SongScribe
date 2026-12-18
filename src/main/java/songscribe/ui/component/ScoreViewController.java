@@ -71,13 +71,15 @@ import songscribe.message.command.ToggleTupletCommand;
 import songscribe.message.command.UpdatePreviewElementCommand;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
+import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineScopedMutation;
 import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.RowHeightAdjustmentChange;
+import songscribe.message.mutation.SongMetadataChange;
+import songscribe.message.mutation.TempoChange;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.ElementTypeWasSelectedNotification;
@@ -555,7 +557,7 @@ public final class ScoreViewController {
     }
 
     private static List<Line> lineTouchedBy(Mutation mutation) {
-        return mutation instanceof LineScopedMutation lineScoped ? List.of(lineScoped.getLine()) : List.of();
+        return mutation instanceof LineScopedMutation lineScoped ? List.of(lineScoped.line()) : List.of();
     }
 
     /**
@@ -585,7 +587,7 @@ public final class ScoreViewController {
 
     private static boolean invalidatesEveryLine(SongDidChangeNotification message) {
         for (var mutation : message.getMutations()) {
-            if (mutation instanceof FontChange || mutation instanceof LayoutChange) {
+            if (mutation instanceof FontChange || mutation instanceof RowHeightAdjustmentChange) {
                 return true;
             }
         }
@@ -595,26 +597,25 @@ public final class ScoreViewController {
 
     /**
      * Runs whatever the staff branch decided, since a batch can carry a metadata change beside a
-     * line-scoped one.
+     * line-scoped one. The {@code default} arm stands for the mutations that no metadata view
+     * shows.
      */
     private static void invalidateMetadataViews(SongDidChangeNotification message, MainPanel mainPanel) {
         var firstLineAffected = false;
 
         for (var mutation : message.getMutations()) {
-            if (!(mutation instanceof MetadataChange metadataChange)) {
-                continue;
-            }
-
-            switch (metadataChange.field()) {
-                case SONG_METADATA -> {
+            switch (mutation) {
+                case SongMetadataChange _ -> {
                     firstLineAffected = true;
                     invalidate(mainPanel.getTitleComponent());
                     invalidate(mainPanel.getSubtitleComponent());
                 }
 
-                case TEMPO -> firstLineAffected = true;
+                case TempoChange _ -> firstLineAffected = true;
 
-                case FOOTNOTES -> invalidate(mainPanel.getFootnotesComponent());
+                case FootnotesChange _ -> invalidate(mainPanel.getFootnotesComponent());
+
+                default -> { }
             }
         }
 

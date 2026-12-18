@@ -44,21 +44,24 @@ import songscribe.lifecycle.Disposable;
 import songscribe.message.Message;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
 import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
+import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.MetadataChange;
-import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.RowHeightAdjustmentChange;
+import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TempoChange;
 import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 import songscribe.message.notification.DocumentWasSavedNotification;
@@ -293,6 +296,7 @@ public final class UndoHistory implements Disposable {
 
     /** Declared weakest first: a later constant outranks an earlier one. */
     private enum LabelPrecedence {
+        ACCIDENTAL_RESTAMP,
         SPAN_OR_TIE,
         PROPERTY,
         ELEMENT,
@@ -305,8 +309,8 @@ public final class UndoHistory implements Disposable {
             case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _ ->
                 LabelPrecedence.ELEMENT;
 
-            case MetadataChange _, LayoutChange _, LineKeyChange _, LyricsChange _,
-                 FontChange _ -> LabelPrecedence.PROPERTY;
+            case LineKeyChange _, DocumentMutation _ -> LabelPrecedence.PROPERTY;
+            case AccidentalRestamp _ -> LabelPrecedence.ACCIDENTAL_RESTAMP;
 
             case SpanAddition _, SpanRemoval _, TieAddition _, TieRemoval _ -> LabelPrecedence.SPAN_OR_TIE;
         };
@@ -332,15 +336,17 @@ public final class UndoHistory implements Disposable {
                 Strings.get(Strings.ACTION_EDIT_OP_DELETE_NOTE, deletion.range().size());
 
             case ElementReplacement _ -> Strings.get(Strings.ACTION_EDIT_OP_REPLACE_NOTE);
-            case ElementModification _ -> Strings.get(Strings.ACTION_EDIT_OP_EDIT_NOTE);
+            case ElementModification _, AccidentalRestamp _ -> Strings.get(Strings.ACTION_EDIT_OP_EDIT_NOTE);
             case LineInsertion _ -> Strings.get(Strings.ACTION_EDIT_OP_ADD_LINE);
             case LineDeletion _ -> Strings.get(Strings.ACTION_EDIT_OP_DELETE_LINE);
             case LineKeyChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
-            case LayoutChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
+            case RowHeightAdjustmentChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
             case TieAddition _, TieRemoval _ -> Strings.get(Strings.ACTION_EDIT_OP_TIE);
             case SpanAddition addition -> Strings.get(spanOpNameKey(addition.span()));
             case SpanRemoval removal -> Strings.get(spanOpNameKey(removal.span()));
-            case MetadataChange metadataChange -> Strings.get(metadataOpNameKey(metadataChange.field()));
+            case SongMetadataChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_ATTRIBUTION);
+            case TempoChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_TEMPO);
+            case FootnotesChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_FOOTNOTES);
             case FontChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_FONTS);
             case LyricsChange _ -> Strings.get(Strings.ACTION_EDIT_OP_EDIT_LYRICS);
         };
@@ -356,14 +362,6 @@ public final class UndoHistory implements Disposable {
             };
             case Trill _ -> Strings.ACTION_EDIT_OP_TRILL;
             case Ending _ -> Strings.ACTION_EDIT_OP_ENDING;
-        };
-    }
-
-    private static String metadataOpNameKey(MetadataField field) {
-        return switch (field) {
-            case SONG_METADATA -> Strings.ACTION_EDIT_OP_CHANGE_ATTRIBUTION;
-            case TEMPO -> Strings.ACTION_EDIT_OP_CHANGE_TEMPO;
-            case FOOTNOTES -> Strings.ACTION_EDIT_OP_CHANGE_FOOTNOTES;
         };
     }
 }

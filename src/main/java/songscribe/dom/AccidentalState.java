@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * read and within the one {@code Song.applyChange} call that set its intent.
  *
  * <p>A note gets a {@link ChainedAccidental} only from the walk
- * ({@link AccidentalChain.Restamp#stamp}), from {@link NoteElement.SavedAccidental#restore}, or
+ * ({@link AccidentalChain.Restamp#stamp}), from {@link NoteElement#restoreAccidentalState}, or
  * through {@link StaffElement#copyStateFrom}. Every other write sets an intent, which the next
  * walk replaces.
  */

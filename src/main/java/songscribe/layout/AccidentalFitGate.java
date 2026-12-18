@@ -31,7 +31,6 @@ import java.util.function.BooleanSupplier;
 
 import songscribe.dom.AccidentalChain;
 import songscribe.dom.Line;
-import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 
 /**
@@ -47,7 +46,7 @@ import songscribe.dom.StaffElement;
  */
 public final class AccidentalFitGate {
 
-    private record Stamped(Line line, NoteElement.SavedAccidental prior, boolean drawnChanged) {
+    private record Stamped(Line line, AccidentalChain.ProvisionalStamp provisional, boolean drawnChanged) {
     }
 
     /**
@@ -117,11 +116,10 @@ public final class AccidentalFitGate {
 
         for (var restamp : restamps) {
             var note = restamp.note();
-            var prior = note.saveAccidentalState();
             var drawnBefore = note.accidentalState().drawn();
-            restamp.stamp();
+            var provisional = restamp.stampProvisionally();
             var drawnChanged = !Objects.equals(drawnBefore, note.accidentalState().drawn());
-            stamped.add(new Stamped(restamp.line(), prior, drawnChanged));
+            stamped.add(new Stamped(restamp.line(), provisional, drawnChanged));
         }
 
         return stamped;
@@ -150,10 +148,10 @@ public final class AccidentalFitGate {
 
     private static void restore(List<Stamped> stamped, Set<StaffElement> keepStamped) {
         for (var stamp : stamped) {
-            var prior = stamp.prior();
+            var provisional = stamp.provisional();
 
-            if (!keepStamped.contains(prior.note())) {
-                prior.restore();
+            if (!keepStamped.contains(provisional.note())) {
+                provisional.restore();
             }
         }
     }

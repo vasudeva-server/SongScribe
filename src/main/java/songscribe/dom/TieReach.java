@@ -25,17 +25,15 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
@@ -94,8 +92,8 @@ public final class TieReach {
             case TieRemoval(var line, var anchor) -> tieAnchorOrigin(line, anchor);
             case SpanAddition(var line, var span) -> beamOrigin(line, span);
             case SpanRemoval(var line, var span) -> beamOrigin(line, span);
-            case LineInsertion _, LineDeletion _, LineKeyChange _, MetadataChange _,
-                 FontChange _, LayoutChange _, LyricsChange _ -> null;
+            case LineInsertion _, LineDeletion _, LineKeyChange _, AccidentalRestamp _,
+                 DocumentMutation _ -> null;
         };
     }
 

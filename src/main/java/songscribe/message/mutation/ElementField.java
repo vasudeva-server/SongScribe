@@ -25,7 +25,6 @@ import java.util.EnumSet;
 public enum ElementField {
     SLIDE,
     PITCH,
-    TRILL,
     STEM,
     FERMATA,
     ACCIDENTAL,

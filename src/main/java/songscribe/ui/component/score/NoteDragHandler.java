@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.Staff;
@@ -66,7 +67,8 @@ class NoteDragHandler {
     @Nullable
     private Line dragLine;
 
-    private final List<PitchShifter.PitchShiftEntry> dragGroup = new ArrayList<>();
+    @Nullable
+    private ProvisionalPitchShift dragShift = null;
 
     /**
      * Non-empty only for a group formed across a cross-line tie.
@@ -141,9 +143,10 @@ class NoteDragHandler {
         // Build the drag group from the captured selection range (which may be multi-note).
         // The press gate above admits any note (isNote), and buildPitchShiftGroup includes
         // every note in the range, so the group is never empty for an admitted hit.
-        dragGroup.clear();
-        dragGroup.addAll(PitchShifter.buildPitchShiftGroup(line, dragRange));
-        resolveForeignLineComponents();
+        var shift = ProvisionalPitchShift.of(PitchShifter.buildPitchShiftGroup(line, dragRange));
+
+        dragShift = shift;
+        resolveForeignLineComponents(shift);
 
         dragElementIndex = hitIndex;
         originalDragStaffPositionSp = note.getStaffPosition().value();
@@ -169,7 +172,7 @@ class NoteDragHandler {
         var deltaYSs = lc.getViewScale().toSs(new ViewPx(deltaYViewPx)).value();
         // A count of half spaces travelled, not a position: the mouse has moved this far from
         // where it was pressed, which says nothing about where on the grid that lands. What
-        // bounds the travel is the group's own room to move, and clampDelta below is what
+        // bounds the travel is the group's own room to move, and the shift's clamp below is what
         // knows it.
         var deltaSp = Staff.ssToHalfSpaces(deltaYSs);
         var newPositionSp = originalDragStaffPositionSp + deltaSp;
@@ -178,11 +181,13 @@ class NoteDragHandler {
             return;
         }
 
-        if (!isDragActive()) {
+        var shift = dragShift;
+
+        if (!isDragActive() || shift == null) {
             return;
         }
 
-        var clampedDelta = PitchShifter.clampDelta(dragGroup, deltaSp);
+        var clampedDelta = shift.clamp(deltaSp);
 
         // If the clamped delta lands on the last-played position, skip so a stationary
         // mouse does not retrigger the note.
@@ -190,7 +195,7 @@ class NoteDragHandler {
             return;
         }
 
-        PitchShifter.moveGroup(dragGroup, clampedDelta);
+        shift.moveBy(clampedDelta);
 
         lastPlayedStaffPositionSp = originalDragStaffPositionSp + clampedDelta;
 
@@ -210,22 +215,20 @@ class NoteDragHandler {
         }
     }
 
-    private void resolveForeignLineComponents() {
+    private void resolveForeignLineComponents(ProvisionalPitchShift shift) {
         foreignLineComponents.clear();
 
         var ownLine = lc.getLine();
         var scoreView = lc.getScoreView();
         var seen = new LinkedHashSet<Line>();
 
-        for (var entry : dragGroup) {
-            var entryLine = entry.line();
-
+        for (var shiftedLine : shift.lines()) {
             //noinspection ObjectEquality
-            if (entryLine == ownLine || !seen.add(entryLine)) {
+            if (shiftedLine == ownLine || !seen.add(shiftedLine)) {
                 continue;
             }
 
-            foreignLineComponents.add(scoreView.requireLineComponent(entryLine));
+            foreignLineComponents.add(scoreView.requireLineComponent(shiftedLine));
         }
     }
 
@@ -234,7 +237,7 @@ class NoteDragHandler {
             return;
         }
 
-        var elementIndex = dragElementIndex;
+        var elementIndex = dragElementIndex.intValue();
 
         if (!dragMoved && pressPreservedMultiSelection) {
             // Click without drag on a preserved selection — collapse to the clicked note.
@@ -245,14 +248,16 @@ class NoteDragHandler {
             lc.repaint();
         }
 
-        if (dragMoved) {
-            // The pitch mutations were already applied live during handleDrag, so
-            // commitPitchShift records each PITCH/ACCIDENTAL ElementModification with the
-            // press-time staff position, then the grace-note cleanup — one bracket, one undo step.
-            PitchShifter.commitPitchShift(dragLine, dragGroup);
+        var shift = dragShift;
+
+        if (dragMoved && shift != null) {
+            // The staff positions moved live during handleDrag and nothing else changed: commit
+            // records the moves, and the song decides the accidentals then — one bracket, one
+            // undo step.
+            shift.commit();
 
             // Nothing sounds during the live drag itself; the anchor is played only now, once
-            // the song's chain walk run by commitPitchShift has decided what it sounds.
+            // the song's chain walk run by commit has decided what it sounds.
             if (Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
                 PlayThread.sendNoteOn(dragLine.noteAt(elementIndex).getPitch());
                 PitchShifter.scheduleAnchorNoteOff(dragLine, elementIndex);
@@ -261,7 +266,7 @@ class NoteDragHandler {
 
         dragElementIndex = null;
         dragLine = null;
-        dragGroup.clear();
+        dragShift = null;
         foreignLineComponents.clear();
 
         PreviewElementManager.restorePreviewElement(lc);

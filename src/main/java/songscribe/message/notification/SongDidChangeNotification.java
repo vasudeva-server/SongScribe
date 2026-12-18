@@ -72,7 +72,7 @@ public abstract class SongDidChangeNotification extends LintInputsDidChangeNotif
 
         for (var mutation : getMutations()) {
             if (mutation instanceof LineScopedMutation lineMutation) {
-                var line = lineMutation.getLine();
+                var line = lineMutation.line();
 
                 if (result == null) {
                     result = line;
@@ -90,7 +90,7 @@ public abstract class SongDidChangeNotification extends LintInputsDidChangeNotif
 
     public boolean touchesLine(Line line) {
         for (var mutation : getMutations()) {
-            if (mutation instanceof LineScopedMutation lineMutation && lineMutation.getLine() == line) {
+            if (mutation instanceof LineScopedMutation lineMutation && lineMutation.line() == line) {
                 return true;
             }
         }

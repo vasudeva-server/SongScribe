@@ -22,27 +22,25 @@ package songscribe.dom;
 
 import java.util.List;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.error.RuntimeError;
+import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
 import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
-import songscribe.message.mutation.LayoutField;
+import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
-import songscribe.message.mutation.MetadataChange;
-import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.RowHeightAdjustmentChange;
+import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TempoChange;
 import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 
@@ -67,7 +65,7 @@ final class MutationReplayer {
      * @param mutations the whole batch of one edit, whose effect is the song's most recent
      *                  unreplayed change
      */
-    void undo(List<Mutation> mutations) {
+    void undo(List<? extends Mutation> mutations) {
         for (var i = mutations.size() - 1; i >= 0; i--) {
             applyUndo(mutations.get(i));
         }
@@ -77,7 +75,7 @@ final class MutationReplayer {
      * @param mutations the whole batch of one edit, whose effect is the song's next
      *                  unreplayed change
      */
-    void redo(List<Mutation> mutations) {
+    void redo(List<? extends Mutation> mutations) {
         mutations.forEach(this::applyRedo);
     }
 
@@ -97,14 +95,17 @@ final class MutationReplayer {
             case LineInsertion(var lineIndex, var _) -> song.removeLineStructurally(lineIndex);
             case LineDeletion(var lineIndex, var deletedLine) -> song.insertLineStructurally(lineIndex, deletedLine);
             case LineKeyChange(var line, var oldKey, var _) -> line.writeKey(oldKey);
-            case SpanAddition(var line, var span) -> span.removeFrom();
-            case SpanRemoval(var line, var span) -> span.addTo();
+            case SpanAddition(var _, var span) -> span.removeFrom();
+            case SpanRemoval(var _, var span) -> span.addTo();
             case TieAddition(var line, var anchor) -> line.removeTie(anchor);
             case TieRemoval(var line, var anchor) -> line.addTie(anchor);
-            case MetadataChange(var field, var oldValue, var _) -> applyMetadataField(field, oldValue);
-            case LayoutChange(var field, var oldValue, var _) -> applyLayoutField(field, oldValue);
-            case LyricsChange(var field, var oldText, var _) -> applyLyricsField(field, oldText);
-            case FontChange(var oldFonts, var _) -> song.setFonts(oldFonts);
+            case AccidentalRestamp restamp -> restoreAccidentalState(restamp.inverse());
+            case SongMetadataChange(var oldValue, var _) -> song.setMetadata(oldValue);
+            case TempoChange(var oldValue, var _) -> song.setTempo(oldValue);
+            case FootnotesChange(var oldValue, var _) -> song.setFootnotes(oldValue);
+            case RowHeightAdjustmentChange(var oldValue, var _) -> song.setRowHeightAdjustmentSs(oldValue);
+            case LyricsChange(var field, var oldValue, var _) -> applyLyricsField(field, oldValue);
+            case FontChange(var oldValue, var _) -> song.setFonts(oldValue);
         }
     }
 
@@ -119,14 +120,17 @@ final class MutationReplayer {
             case LineInsertion(var lineIndex, var line) -> song.insertLineStructurally(lineIndex, line);
             case LineDeletion(var lineIndex, var _) -> song.removeLineStructurally(lineIndex);
             case LineKeyChange(var line, var _, var newKey) -> line.writeKey(newKey);
-            case SpanAddition(var line, var span) -> span.addTo();
-            case SpanRemoval(var line, var span) -> span.removeFrom();
+            case SpanAddition(var _, var span) -> span.addTo();
+            case SpanRemoval(var _, var span) -> span.removeFrom();
             case TieAddition(var line, var anchor) -> line.addTie(anchor);
             case TieRemoval(var line, var anchor) -> line.removeTie(anchor);
-            case MetadataChange(var field, var _, var newValue) -> applyMetadataField(field, newValue);
-            case LayoutChange(var field, var _, var newValue) -> applyLayoutField(field, newValue);
-            case LyricsChange(var field, var _, var newText) -> applyLyricsField(field, newText);
-            case FontChange(var _, var newFonts) -> song.setFonts(newFonts);
+            case AccidentalRestamp restamp -> restoreAccidentalState(restamp);
+            case SongMetadataChange(var _, var newValue) -> song.setMetadata(newValue);
+            case TempoChange(var _, var newValue) -> song.setTempo(newValue);
+            case FootnotesChange(var _, var newValue) -> song.setFootnotes(newValue);
+            case RowHeightAdjustmentChange(var _, var newValue) -> song.setRowHeightAdjustmentSs(newValue);
+            case LyricsChange(var field, var _, var newValue) -> applyLyricsField(field, newValue);
+            case FontChange(var _, var newValue) -> song.setFonts(newValue);
         }
     }
 
@@ -139,18 +143,8 @@ final class MutationReplayer {
         line.applyChange(modification, () -> line.getElement(modification.index()).copyStateFrom(modification.afterElement()));
     }
 
-    private void applyMetadataField(MetadataField field, @Nullable Object value) {
-        switch (field) {
-            case SONG_METADATA -> song.setMetadata(cast(value, SongMetadata.class));
-            case TEMPO -> song.setTempo(cast(value, Tempo.class));
-            case FOOTNOTES -> song.setFootnotes(cast(value, String.class));
-        }
-    }
-
-    private void applyLayoutField(LayoutField field, @Nullable Object value) {
-        switch (field) {
-            case ROW_HEIGHT_ADJUSTMENT_SS -> song.setRowHeightAdjustmentSs(cast(value, Double.class));
-        }
+    private static void restoreAccidentalState(AccidentalRestamp restamp) {
+        restamp.line().applyChange(restamp, () -> restamp.note().restoreAccidentalState(restamp.after()));
     }
 
     private void applyLyricsField(LyricsField field, String text) {
@@ -159,13 +153,5 @@ final class MutationReplayer {
             case BANGLA -> song.setBanglaLyrics(text);
             case TRANSLATED -> song.setTranslatedLyrics(text);
         }
-    }
-
-    private static <T> T cast(@Nullable Object value, Class<T> type) {
-        if (value == null) {
-            throw RuntimeError.exit("Replayed mutation value is null, expected " + type.getSimpleName());
-        }
-
-        return type.cast(value);
     }
 }

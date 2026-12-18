@@ -33,10 +33,5 @@ import songscribe.dom.Span;
  * @param line the line whose registry the span left, which was its anchor's line at the time
  */
 public record SpanRemoval(Line line, Span<?> span)
-    implements Mutation, LineScopedMutation {
-
-    @Override
-    public Line getLine() {
-        return line;
-    }
+    implements LineScopedMutation {
 }

@@ -24,13 +24,10 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineScopedMutation;
-import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -80,9 +77,9 @@ final class TieRule implements ModificationRule {
 
     private static @Nullable Line touchedLine(Mutation mutation) {
         return switch (mutation) {
-            case LineScopedMutation scoped -> scoped.getLine();
+            case LineScopedMutation scoped -> scoped.line();
             case LineInsertion insertion -> insertion.line();
-            case LineDeletion _, MetadataChange _, FontChange _, LayoutChange _, LyricsChange _ -> null;
+            case LineDeletion _, DocumentMutation _ -> null;
         };
     }
 

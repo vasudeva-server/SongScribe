@@ -147,7 +147,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      * @param source an element of this element's own class, whose state to take
      * @effects replaces this element's state; leaves its identity and its parent line alone
      */
-    public final void copyStateFrom(StaffElement source) {
+    final void copyStateFrom(StaffElement source) {
         userXOffsetSs = source.userXOffsetSs;
         type = source.type;
 

@@ -23,7 +23,7 @@ package songscribe.message.mutation;
 import songscribe.font.DocumentFonts;
 
 /**
- * Mutation recording a change to the document's fonts, as full {@link DocumentFonts} snapshots.
+ * A change to the document's fonts, as full {@link DocumentFonts} snapshots.
  */
-public record FontChange(DocumentFonts oldFonts, DocumentFonts newFonts) implements DocumentMutation {
+public record FontChange(DocumentFonts oldValue, DocumentFonts newValue) implements DocumentMutation {
 }

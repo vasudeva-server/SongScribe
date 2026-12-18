@@ -22,7 +22,14 @@ package songscribe.message.mutation;
 
 import songscribe.dom.Line;
 
-@FunctionalInterface
-public interface LineScopedMutation {
-    Line getLine();
+/**
+ * A change confined to one line: its elements, its spans, its ties or its own key.
+ */
+public sealed interface LineScopedMutation extends Mutation
+    permits ElementInsertion, ElementDeletion, ElementModification, ElementReplacement,
+            LineKeyChange,
+            SpanAddition, SpanRemoval,
+            TieAddition, TieRemoval,
+            AccidentalRestamp {
+    Line line();
 }

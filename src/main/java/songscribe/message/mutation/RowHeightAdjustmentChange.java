@@ -20,12 +20,8 @@
 
 package songscribe.message.mutation;
 
-import org.jspecify.annotations.Nullable;
-
-public record MetadataChange(MetadataField field, @Nullable Object oldValue, @Nullable Object newValue)
-    implements DocumentMutation {
-
-    public MetadataChange {
-        FieldTypeValidator.validate("MetadataChange", field, field.getExpectedType(), oldValue, newValue);
-    }
+/**
+ * A change to the song's row height adjustment, in staff-spaces.
+ */
+public record RowHeightAdjustmentChange(Double oldValue, Double newValue) implements DocumentMutation {
 }

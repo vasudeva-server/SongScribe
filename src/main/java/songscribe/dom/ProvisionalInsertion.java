@@ -23,7 +23,7 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.List;
 
-import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementInsertion;
 
 /**
@@ -37,7 +37,7 @@ import songscribe.message.mutation.ElementInsertion;
  */
 public final class ProvisionalInsertion {
 
-    private record SavedState(Line line, NoteElement.SavedAccidental saved) {}
+    private record SavedState(Line line, NoteElement note, AccidentalState before) {}
 
     private final Line line;
 
@@ -61,7 +61,7 @@ public final class ProvisionalInsertion {
         var edit = ChainEdit.inserted(new Cursor(line.index(), index), List.of(note));
 
         for (var restamp : AccidentalChain.walk(song, edit)) {
-            savedStates.add(new SavedState(restamp.line(), restamp.note().saveAccidentalState()));
+            savedStates.add(new SavedState(restamp.line(), restamp.note(), restamp.note().accidentalState()));
             restamp.stamp();
         }
     }
@@ -109,18 +109,16 @@ public final class ProvisionalInsertion {
         line.applyChange(new ElementInsertion(line, index, note), () -> {});
 
         // The states the untracked walk decided are already on the notes, so the song's own walk
-        // after that record changes nothing. Each is put back to what it replaced and recorded
-        // from there, so undo restores the state the walk replaced, not the one it decided.
+        // after that record changes nothing. Each is put back to what it replaced and recorded as
+        // a restamp from there, so undo restores the state the walk replaced, not the one it decided.
         for (var savedState : savedStates) {
-            var saved = savedState.saved();
-            var restampedLine = savedState.line();
-            var decided = saved.note().saveAccidentalState();
-            saved.restore();
+            var restampedNote = savedState.note();
+            var decided = restampedNote.accidentalState();
+            restampedNote.restoreAccidentalState(savedState.before());
 
-            restampedLine.modifyElement(
-                restampedLine.getElementIndex(saved.note()),
-                ElementField.ACCIDENTAL,
-                decided::restore
+            savedState.line().applyChange(
+                new AccidentalRestamp(savedState.line(), restampedNote, savedState.before(), decided),
+                () -> restampedNote.restoreAccidentalState(decided)
             );
         }
 

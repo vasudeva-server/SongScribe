@@ -20,32 +20,24 @@
 
 package songscribe.ui.component.score;
 
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-import songscribe.Strings;
-import songscribe.dom.AccidentalState;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.ProvisionalPitchShift;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.engraving.StaffPosition;
-import songscribe.message.mutation.ElementField;
-import songscribe.message.mutation.ElementModification;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.OptionDialogs;
 import songscribe.ui.playback.PlayThread;
 
 /**
- * Shifts the pitch of a range of notes as a single recorded mutation: the one definition of
- * moving a selection's pitch, shared by the mouse drag ({@link NoteDragHandler}) and the
- * arrow-key press.
+ * Shifts the pitch of a range of notes as a single recorded mutation, for the arrow-key press.
+ * {@link ProvisionalPitchShift} is the one definition of moving a selection's pitch, shared with
+ * the mouse drag ({@link NoteDragHandler}).
  * <p>
  * A moved note has no pitch of its own at its new staff position: it adopts whatever the song's
- * chain walk decides is in force there once the move is committed. There is no prompt and no fit
+ * chain walk decides is in force there once the shift is committed. There is no prompt and no fit
  * gate, because a pitch shift changes no element's horizontal extent. The anchor note is played
  * only after that walk has run, since only then is its sounding pitch known.
  */
@@ -55,26 +47,19 @@ public final class PitchShifter {
     }
 
     /**
-     * {@code line} is the note's own line: a group across a cross-line tie holds entries from two
-     * lines. {@code originalStaffPosition} is the one the note is put back to before
-     * {@link #commitPitchShift} records its move, so the record's
-     * {@link ElementModification#beforeElement()} is the note's real prior state.
-     */
-    record PitchShiftEntry(Line line, int index, StaffPosition originalStaffPosition) {}
-
-    /**
      * A tie chain reaching {@code line}'s edge through a cross-line tie pulls the partner note in
      * the adjacent line into the group, so both endpoints move together. The whole move, across
      * both lines, is one modification bracket, so one undo restores every note it touched.
      */
     public static void shiftPitch(Line line, ElementRange range, int deltaSp) {
-        var group = buildPitchShiftGroup(line, range);
+        var notes = buildPitchShiftGroup(line, range);
 
-        if (group.isEmpty()) {
+        if (notes.isEmpty()) {
             return;
         }
 
-        var clampedDelta = clampDelta(group, deltaSp);
+        var shift = ProvisionalPitchShift.of(notes);
+        var clampedDelta = shift.clamp(deltaSp);
 
         if (clampedDelta == 0) {
             return;
@@ -82,30 +67,19 @@ public final class PitchShifter {
 
         // The first note in the range is the arrow-key analog of the grabbed note in a
         // drag: the group's anchor, the only note played as feedback.
-        var anchorIndex = group.getFirst().index();
+        var anchor = notes.getFirst();
 
-        // Exactly what a mouse drag does on each move: shift the group.
-        moveGroup(group, clampedDelta);
+        shift.moveBy(clampedDelta);
+        shift.commit();
 
-        commitPitchShift(line, group);
-
-        // Played only now, after the song's chain walk run by commitPitchShift has decided what
-        // the moved anchor sounds. A drag fires this on mouse release; an arrow press has no
-        // release, so fire it here to let the played note ring for its standard duration.
+        // Played only now, after the song's chain walk run by commit has decided what the moved
+        // anchor sounds. A drag fires this on mouse release; an arrow press has no release, so
+        // fire it here to let the played note ring for its standard duration.
         if (Prefs.getBoolean(PrefsKey.PLAY_SELECTED_NOTE)) {
-            PlayThread.sendNoteOn(line.noteAt(anchorIndex).getPitch());
-            scheduleAnchorNoteOff(line, anchorIndex);
-        }
-    }
+            var anchorLine = anchor.requireParentLine();
 
-    /**
-     * {@code clampedDelta} must already be clamped via {@link #clampDelta}. A moved note's
-     * accidental is left untouched: the song's chain walk decides it once the move is committed.
-     */
-    static void moveGroup(List<PitchShiftEntry> group, int clampedDelta) {
-        for (var entry : group) {
-            var note = entry.line().noteAt(entry.index());
-            note.setStaffPosition(new StaffPosition(entry.originalStaffPosition().value() + clampedDelta));
+            PlayThread.sendNoteOn(anchor.getPitch());
+            scheduleAnchorNoteOff(anchorLine, anchorLine.getElementIndex(anchor));
         }
     }
 
@@ -123,7 +97,7 @@ public final class PitchShifter {
      * Every note in the range, grace notes included, comes with its whole tie chain
      * ({@link NoteElement#tieChain()}), so tied notes move together, across lines too.
      */
-    static List<PitchShiftEntry> buildPitchShiftGroup(Line line, ElementRange range) {
+    static List<NoteElement> buildPitchShiftGroup(Line line, ElementRange range) {
         // Collected by note identity, not index arithmetic: a tie's two notes can sit in two
         // different lines, so an index only ever means something once it is paired with the
         // line it belongs to.
@@ -135,70 +109,6 @@ public final class PitchShifter {
             }
         }
 
-        var group = new ArrayList<PitchShiftEntry>();
-
-        for (var note : groupNotes) {
-            var noteLine = note.requireParentLine();
-            var index = noteLine.getElementIndex(note);
-            group.add(new PitchShiftEntry(noteLine, index, note.getStaffPosition()));
-        }
-
-        return group;
-    }
-
-    static int clampDelta(List<PitchShiftEntry> group, int deltaSp) {
-        var minDelta = Integer.MIN_VALUE;
-        var maxDelta = Integer.MAX_VALUE;
-
-        for (var entry : group) {
-            minDelta = Math.max(minDelta, StaffPosition.MIN.value() - entry.originalStaffPosition().value());
-            maxDelta = Math.min(maxDelta, StaffPosition.MAX.value() - entry.originalStaffPosition().value());
-        }
-
-        return Math.clamp(deltaSp, minDelta, maxDelta);
-    }
-
-    /**
-     * The staff positions must already have been mutated. Everything is coalesced into one
-     * modification bracket, so the shift and the accidental restamps the song's chain walk makes
-     * for it are one undo step, across both lines of a cross-line tie group.
-     * <p>
-     * Every group note is first put back to its {@code originalStaffPosition}, then each move is
-     * recorded: the song restamps between recorded moves, so only the restored notes give each
-     * record the note's real prior state. A note on another staff position is recorded
-     * {@link AccidentalState.Adopting Adopting}.
-     */
-    static void commitPitchShift(Line line, List<PitchShiftEntry> group) {
-        line.getSong().withModification(Strings.get(Strings.ACTION_EDIT_OP_MOVE_NOTE), () -> {
-            // Every note goes back before any move is recorded: a record's before-element is
-            // the note as it stands when the record is made, and the walk run by an earlier
-            // record reads the later notes where they really were.
-            var landedPositions = new ArrayList<StaffPosition>(group.size());
-
-            for (var entry : group) {
-                var note = entry.line().noteAt(entry.index());
-                landedPositions.add(note.getStaffPosition());
-                note.setStaffPosition(entry.originalStaffPosition());
-            }
-
-            for (var i = 0; i < group.size(); i++) {
-                var entry = group.get(i);
-                var landedPosition = landedPositions.get(i);
-                var note = entry.line().noteAt(entry.index());
-                var moved = !landedPosition.equals(note.getStaffPosition());
-
-                entry.line().modifyElement(
-                        entry.index(),
-                        EnumSet.of(ElementField.PITCH, ElementField.ACCIDENTAL),
-                        () -> {
-                            note.setStaffPosition(landedPosition);
-
-                            if (moved) {
-                                note.adopt();
-                            }
-                        }
-                );
-            }
-        });
+        return List.copyOf(groupNotes);
     }
 }

@@ -28,18 +28,16 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.engraving.StaffPosition;
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
@@ -149,21 +147,21 @@ public final class ChainEdit {
      *
      * @param at     the element's place
      * @param before the element as it stood before the change
-     * @param after  the element as it stands after it
+     * @param after  {@code before} after the change: an element of the same class and the same
+     *               {@link ElementType}
      * @return the edit, covering the one element, vacating {@code before}'s position when it is
-     *     a note and {@code after} is not a note at that same position, reaching the next key
-     *     change when either {@link ElementType#endsAccidentalsInForce() ends what is in force}
+     *     a note that {@code after} moved to another position, reaching the next key change when
+     *     the element {@link ElementType#endsAccidentalsInForce() ends what is in force}
      */
     public static ChainEdit modified(Cursor at, StaffElement before, StaffElement after) {
         var vacated = new HashSet<StaffPosition>();
 
         if ((before instanceof NoteElement noteBefore)
-                && !((after instanceof NoteElement noteAfter)
-                    && noteAfter.getStaffPosition().equals(noteBefore.getStaffPosition()))) {
+                && !noteBefore.getStaffPosition().equals(((NoteElement) after).getStaffPosition())) {
             vacated.add(noteBefore.getStaffPosition());
         }
 
-        return new ChainEdit(at, 1, vacated, Reach.of(endsInForce(before) || endsInForce(after)));
+        return new ChainEdit(at, 1, vacated, Reach.of(endsInForce(before)));
     }
 
     public static ChainEdit lineRekeyed(int lineIndex) {
@@ -214,19 +212,17 @@ public final class ChainEdit {
      *
      * <p>Every element and line mutation that moves a note, a key or an accidental maps to one
      * of the factories above. An {@link ElementModification} counts only when its fields include
-     * {@link ElementField#PITCH}, {@link ElementField#ACCIDENTAL} or {@link ElementField#KEY},
-     * and not when it is the walk's own restamp — its fields exactly
-     * {@code {ACCIDENTAL}}, its after element a note holding a {@link ChainedAccidental}, and
-     * its before element a note at the same staff position — because the walk has already
-     * decided that note.
+     * {@link ElementField#PITCH}, {@link ElementField#ACCIDENTAL} or {@link ElementField#KEY}.
+     * An {@link AccidentalRestamp} is the walk's own restamp, which the walk has already decided,
+     * so it answers null.
      *
      * <p>The switch is exhaustive with no default arm, so a new mutation kind does not compile
      * until it is classified here.
      *
      * @param mutation the recorded mutation
      * @return the edit, or null for a mutation that moves no note, key or accidental: a span,
-     *     tie, beaming, tuplet or hairpin mutation, a layout, font, lyrics or metadata change,
-     *     an element modification of other fields, or the walk's own restamp
+     *     tie, beaming, tuplet or hairpin mutation, a document change, an element modification
+     *     of other fields, or an {@link AccidentalRestamp}
      */
     public static @Nullable ChainEdit from(Mutation mutation) {
         return switch (mutation) {
@@ -244,42 +240,26 @@ public final class ChainEdit {
             case LineKeyChange keyChange -> lineRekeyed(keyChange.line().index());
             case SpanAddition _, SpanRemoval _,
                  TieAddition _, TieRemoval _,
-                 MetadataChange _, FontChange _, LayoutChange _, LyricsChange _ -> null;
+                 AccidentalRestamp _, DocumentMutation _ -> null;
         };
     }
 
     private static final EnumSet<ElementField> WALKED_FIELDS =
         EnumSet.of(ElementField.PITCH, ElementField.ACCIDENTAL, ElementField.KEY);
 
-    private static final EnumSet<ElementField> RESTAMP_FIELDS = EnumSet.of(ElementField.ACCIDENTAL);
-
     private static @Nullable ChainEdit ofModification(ElementModification modification) {
-        var fields = modification.fields();
-
-        if (Collections.disjoint(fields, WALKED_FIELDS)) {
+        if (Collections.disjoint(modification.fields(), WALKED_FIELDS)) {
             return null;
         }
 
-        var before = modification.beforeElement();
-        var after = modification.afterElement();
-
-        if (isRestamp(fields, before, after)) {
-            return null;
-        }
-
-        return modified(placeOn(modification.line(), modification.index()), before, after);
+        return modified(
+            placeOn(modification.line(), modification.index()),
+            modification.beforeElement(), modification.afterElement()
+        );
     }
 
     private static Cursor placeOn(Line line, int index) {
         return new Cursor(line.index(), index);
-    }
-
-    private static boolean isRestamp(EnumSet<ElementField> fields, StaffElement before, StaffElement after) {
-        return fields.equals(RESTAMP_FIELDS)
-            && (after instanceof NoteElement noteAfter)
-            && (noteAfter.accidentalState() instanceof ChainedAccidental)
-            && (before instanceof NoteElement noteBefore)
-            && noteBefore.getStaffPosition().equals(noteAfter.getStaffPosition());
     }
 
     private static Set<StaffPosition> positionsOf(List<? extends StaffElement> elements) {

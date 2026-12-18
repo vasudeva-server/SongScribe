@@ -28,17 +28,19 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.font.DocumentFonts;
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
-import songscribe.message.mutation.LayoutField;
+import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
-import songscribe.message.mutation.MetadataChange;
-import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.RowHeightAdjustmentChange;
+import songscribe.message.mutation.SongMetadataChange;
+import songscribe.message.mutation.TempoChange;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.util.StringUtils;
 import songscribe.util.StringUtils.ShortA;
@@ -281,7 +283,7 @@ public final class Song {
     }
 
     public void setTempo(Tempo tempo) {
-        changeMetadata(MetadataField.TEMPO, this.tempo, tempo, () -> this.tempo = tempo);
+        change(new TempoChange(this.tempo, tempo), () -> this.tempo = tempo);
     }
 
     /**
@@ -298,9 +300,7 @@ public final class Song {
     }
 
     public void setMetadata(SongMetadata newMetadata) {
-        changeMetadata(
-            MetadataField.SONG_METADATA, metadata, newMetadata, () -> metadata = newMetadata
-        );
+        change(new SongMetadataChange(metadata, newMetadata), () -> metadata = newMetadata);
     }
 
     public void setUnderLyrics(String text) {
@@ -322,38 +322,31 @@ public final class Song {
 
     public void setFootnotes(String text) {
         var newFootnotes = normalizeFootnotes(text);
-        changeMetadata(MetadataField.FOOTNOTES, footnotes, newFootnotes, () -> footnotes = newFootnotes);
+        change(new FootnotesChange(footnotes, newFootnotes), () -> footnotes = newFootnotes);
     }
 
     public void setFonts(DocumentFonts newFonts) {
-        change(fonts, newFonts, new FontChange(fonts, newFonts), () -> fonts = newFonts);
+        change(new FontChange(fonts, newFonts), () -> fonts = newFonts);
     }
 
     public void setRowHeightAdjustmentSs(double rowHeightAdjustment) {
         change(
-            rowHeightAdjustmentSs, rowHeightAdjustment,
-            new LayoutChange(LayoutField.ROW_HEIGHT_ADJUSTMENT_SS, rowHeightAdjustmentSs, rowHeightAdjustment),
+            new RowHeightAdjustmentChange(rowHeightAdjustmentSs, rowHeightAdjustment),
             () -> rowHeightAdjustmentSs = rowHeightAdjustment
         );
-    }
-
-    private void changeMetadata(MetadataField field, Object current, Object newValue, Runnable apply) {
-        change(current, newValue, new MetadataChange(field, current, newValue), apply);
     }
 
     private void changeLyrics(LyricsField field, String current, String newValue, Runnable apply) {
         withModification(
             Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LYRICS),
-            () -> change(current, newValue, new LyricsChange(field, current, newValue), apply));
+            () -> change(new LyricsChange(field, current, newValue), apply));
     }
 
     /**
-     * @param current  compared with {@code newValue} by {@code equals}, so that an equal value
-     *                 records nothing
-     * @param mutation the change from {@code current} to {@code newValue}
+     * An equal value records nothing.
      */
-    private void change(Object current, Object newValue, Mutation mutation, Runnable apply) {
-        if (!current.equals(newValue)) {
+    private void change(DocumentMutation mutation, Runnable apply) {
+        if (!mutation.changesNothing()) {
             withModification(() -> applyChange(mutation, apply));
         }
     }
@@ -617,7 +610,8 @@ public final class Song {
      *
      * <p>After a recorded change, the accidental state of every note that the change affects is
      * decided, and undo of the edit restores the states from before it. An undo, a redo, a load
-     * and a suspension decide nothing.
+     * and a suspension decide nothing. Each decided state is recorded as an
+     * {@link AccidentalRestamp}, which goes through this method and starts no second walk.
      *
      * @throws IllegalStateException if mutation tracking is on and no modification bracket is
      *     open; during a load or under a suspension no bracket is required
@@ -661,7 +655,10 @@ public final class Song {
 
         for (var restamp : AccidentalChain.walk(this, edit)) {
             var line = restamp.line();
-            line.modifyElement(line.getElementIndex(restamp.note()), ElementField.ACCIDENTAL, restamp::stamp);
+            var note = restamp.note();
+            var before = note.accidentalState();
+
+            line.applyChange(new AccidentalRestamp(line, note, before, restamp.state()), restamp::stamp);
         }
     }
 

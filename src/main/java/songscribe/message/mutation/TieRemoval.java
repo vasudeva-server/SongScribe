@@ -30,10 +30,5 @@ import songscribe.dom.NoteElement;
  * @param line {@code anchor}'s line
  */
 public record TieRemoval(Line line, NoteElement anchor)
-    implements Mutation, LineScopedMutation {
-
-    @Override
-    public Line getLine() {
-        return line;
-    }
+    implements LineScopedMutation {
 }

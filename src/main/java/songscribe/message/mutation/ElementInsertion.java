@@ -27,10 +27,5 @@ import songscribe.dom.StaffElement;
  * Mutation recording an element insertion at an index on a line.
  */
 public record ElementInsertion(Line line, int index, StaffElement element)
-    implements Mutation, LineScopedMutation {
-
-    @Override
-    public Line getLine() {
-        return line;
-    }
+    implements LineScopedMutation {
 }

@@ -33,10 +33,5 @@ import songscribe.dom.Line;
  * recorded as an ordinary element mutation instead.
  */
 public record LineKeyChange(Line line, @Nullable Key oldKey, @Nullable Key newKey)
-    implements Mutation, LineScopedMutation {
-
-    @Override
-    public Line getLine() {
-        return line;
-    }
+    implements LineScopedMutation {
 }

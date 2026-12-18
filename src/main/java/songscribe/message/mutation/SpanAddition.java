@@ -28,15 +28,10 @@ import songscribe.dom.Span;
  * carried, so identity survives an undo and redo round trip.
  *
  * <p>The line is recorded rather than derived from the span because the span's anchor may no
- * longer be in a line when subscribers read {@link #getLine()}.
+ * longer be in a line when subscribers read {@link #line()}.
  *
  * @param line the line whose registry the span joined, which was its anchor's line at the time
  */
 public record SpanAddition(Line line, Span<?> span)
-    implements Mutation, LineScopedMutation {
-
-    @Override
-    public Line getLine() {
-        return line;
-    }
+    implements LineScopedMutation {
 }

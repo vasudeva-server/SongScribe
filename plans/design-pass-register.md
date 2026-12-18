@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
+| 13 | Mutations | `message/mutation` | 🔄 | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
 | 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
@@ -287,40 +287,6 @@ the reason for it is still in hand.
   give that. If it cannot, the return is dead, and the contract of `addTie` can require an untied
   anchor. If it can, the second tie is a duplicate in the file, and the reader states what it
   does with one.
-- **→ Pass 13.** `ElementModification` (`message/mutation`) states as prose that
-  `beforeElement` and `afterElement` are snapshots of one element, but its public record
-  constructor accepts any pair. `EditSession.modifyElement` (`dom/EditSession.java:315`) is the one
-  production site that builds one from an element, and it makes both clones itself.
-  `ElementModification.inverse` builds one from the two snapshots of another, and
-  `ChainEditTest.java:49` builds one by hand. So `ChainEdit.modified` and
-  `ChainEdit.isRestamp` keep branches for pairs that no production code records: an
-  `after` that is not a note, and `endsInForce(after)` that differs from
-  `endsInForce(before)`. They answer such a pair correctly, so they are not defects. The
-  correct structure: `ElementModification` becomes a final class with a private
-  constructor and one factory that takes the line, the index, the fields and the mutator, and
-  makes both clones itself. The session checks that an edit is open before it calls the
-  factory, because the factory runs the mutator. `inverse` uses the private constructor. It is
-  not a record, for the JLS §8.10.4 reason `ChainedAccidental`'s
-  class Javadoc states. `ChainEdit.modified` then reads one element type.
-- **→ Pass 13.** Recording completeness (the Javadoc of `Song.withModification`)
-  is a contract on the modification bracket, and no type enforces it. Every setter on a
-  live element is public, for example `NoteElement.setStaffPosition`
-  (`NoteElement.java:82`), `choose` (`:331`), `pitchAs` (`:335`) and `adopt` (`:339`).
-  A write outside a `Line.modifyElement` mutator (`Line.java:463`, `:490`) is not
-  recorded, so undo does not see it, and `Song.applyChange` runs no chain walk for it:
-  the note keeps a stale or undecided accidental state, and
-  `NoteElement.chainedAccidental()` throws later. No production caller does this by
-  mistake today. Two write live notes outside a recorded change on purpose:
-  `PitchShifter.moveGroup` (`ui/component/score/PitchShifter.java:105`) moves staff
-  positions live during a drag, and `commitPitchShift` puts them back and records the
-  move; `ProvisionalInsertion` (`dom/ProvisionalInsertion.java`) is a type for such a change: it
-  inserts a note under a suspension and stamps the notes that its landing reaches, and `commit`
-  records all of it or `abort` takes it back. Row 13 decides the route by which a
-  write to a live element is recorded, and whether the live drag takes the form of
-  `ProvisionalInsertion`. The user answers the second question, because it changes what the
-  score shows: today every accidental stays as it was until the drag ends, and with that form
-  the accidentals would change during the drag. A fix for accidental intent alone is a special case
-  of this rule, not a fix.
 - **→ Pass 18.** `ElementColumn.setXSs` is package-private, and three `layout`
   methods write a column's X through it: `LayoutEngine.placeColumnsHorizontally`
   writes the solved X, then `LayoutEngine.positionTerminalFlushRight` and
@@ -443,28 +409,6 @@ the reason for it is still in hand.
   and `SongSettingsDialogTest`.
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
   untriaged.
-- **→ Pass 13.** `MetadataChange` (`message/mutation/MetadataChange.java:25`) holds its old and new
-  value as `@Nullable Object`, and its constructor checks each type at runtime through
-  `FieldTypeValidator`. A reader of a tempo change must therefore cast to `Tempo`. The correct
-  structure gives each metadata field a change with typed values, so a tempo change holds two
-  `Tempo`s. `LayoutChange` has the same form and takes the same structure.
-  `MutationReplayer.cast` (`dom/MutationReplayer.java`), which throws on a null value that no
-  caller records, goes with it.
-  Also in this pass:
-  - `FieldTypeValidator`, `MetadataField` and `LayoutField` go, because the record types carry
-    the value types.
-  - Each record that replaces a field of a document answers whether it changes nothing, so the
-    private `change` of `dom/Song.java` takes the mutation and the write alone, and not the two
-    values as `Object`s.
-  - The part of `dom/DeliveredEditTest` that tells the metadata and layout fields apart changes,
-    because one record type then stands for one value.
-  - `LyricsChange` holds typed text, so it keeps its field.
-- **→ Pass 13.** No edit makes a `LyricsChange`, a `LayoutChange` or a `MetadataChange` of the
-  footnotes. In production, only a load and `MutationReplayer` call `Song.setUnderLyrics`,
-  `setBanglaLyrics`, `setTranslatedLyrics`, `setFootnotes` and `setRowHeightAdjustmentSs`. The
-  records and the setters are not dead: the user plans an editor for the three lyric texts
-  (`TODOS.md`), for the footnotes and for the row height adjustment. The typed records of the
-  `MetadataChange` item keep one for the footnotes and one for the row height adjustment.
 - **→ Pass 23.** `TempoSectionTest` tests the wiring of a widget in a unit test: when the checkbox
   is enabled, and when the (none) row can be chosen. `guides/conventions/dialogs.md` puts tests on
   the controller, and wiring belongs in an e2e test.
@@ -560,6 +504,11 @@ when the user changes the decision.
 - A note, a rest, a key change inside a line and a breath mark move sideways only.
 - The tempo at the start of the song cannot be moved.
 - A mark that an old `.mssw` file holds moved up or down appears in its normal place.
+
+**Dragging notes**
+
+- While the user drags a note or a selection to another pitch, the accidental signs stay as they were.
+  The song decides them once, at the release.
 
 ## Blockers
 

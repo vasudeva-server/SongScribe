@@ -27,6 +27,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.engraving.StaffPosition;
+import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.smufl.Notehead;
 import songscribe.smufl.StemmedNotehead;
 
@@ -347,34 +348,12 @@ public final class NoteElement extends StaffElement implements Dottable {
         accidentalState = decided;
     }
 
-    public SavedAccidental saveAccidentalState() {
-        return new SavedAccidental(this, accidentalState);
-    }
-
     /**
-     * A note's accidental state as it stood when {@link #saveAccidentalState} was called; it
-     * restores onto that note only.
+     * Writes {@code state} without recording; pass it as the mutator of an
+     * {@link AccidentalRestamp}.
      */
-    public static final class SavedAccidental {
-
-        private final NoteElement note;
-        private final AccidentalState state;
-
-        private SavedAccidental(NoteElement note, AccidentalState state) {
-            this.note = note;
-            this.state = state;
-        }
-
-        public NoteElement note() {
-            return note;
-        }
-
-        /**
-         * Records nothing; pass it as the mutator of {@link Line#modifyElement}.
-         */
-        public void restore() {
-            note.accidentalState = state;
-        }
+    void restoreAccidentalState(AccidentalState state) {
+        accidentalState = state;
     }
 
     public int getPitch() {

@@ -20,6 +20,10 @@
 
 package songscribe.message.mutation;
 
-public record LyricsChange(LyricsField field, String oldText, String newText)
+/**
+ * A change to one of the song's lyric texts. No edit makes one until the planned lyric editor of
+ * {@code TODOS.md} does.
+ */
+public record LyricsChange(LyricsField field, String oldValue, String newValue)
     implements DocumentMutation {
 }

@@ -20,22 +20,10 @@
 
 package songscribe.message.mutation;
 
-import songscribe.dom.SongMetadata;
 import songscribe.dom.Tempo;
 
-public enum MetadataField {
-    /** Old and new values are {@link SongMetadata} instances. */
-    SONG_METADATA(SongMetadata.class),
-    TEMPO(Tempo.class),
-    FOOTNOTES(String.class);
-
-    private final Class<?> expectedType;
-
-    MetadataField(Class<?> expectedType) {
-        this.expectedType = expectedType;
-    }
-
-    public Class<?> getExpectedType() {
-        return expectedType;
-    }
+/**
+ * A change to the song's tempo.
+ */
+public record TempoChange(Tempo oldValue, Tempo newValue) implements DocumentMutation {
 }

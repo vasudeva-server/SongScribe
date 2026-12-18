@@ -21,17 +21,15 @@ package songscribe.dom;
 
 import java.util.List;
 
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.MetadataChange;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
@@ -90,10 +88,8 @@ final class EndingSectionRule implements ModificationRule {
             case SpanRemoval removal -> false;
             case TieAddition addition -> false;
             case TieRemoval removal -> false;
-            case MetadataChange change -> false;
-            case FontChange change -> false;
-            case LayoutChange change -> false;
-            case LyricsChange change -> false;
+            case AccidentalRestamp restamp -> false;
+            case DocumentMutation change -> false;
         };
     }
 }

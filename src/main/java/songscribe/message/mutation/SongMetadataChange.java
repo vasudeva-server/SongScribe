@@ -20,16 +20,10 @@
 
 package songscribe.message.mutation;
 
-public enum LayoutField {
-    ROW_HEIGHT_ADJUSTMENT_SS(Double.class);
+import songscribe.dom.SongMetadata;
 
-    private final Class<?> expectedType;
-
-    LayoutField(Class<?> expectedType) {
-        this.expectedType = expectedType;
-    }
-
-    public Class<?> getExpectedType() {
-        return expectedType;
-    }
+/**
+ * A change to the song's metadata, as full {@link SongMetadata} snapshots.
+ */
+public record SongMetadataChange(SongMetadata oldValue, SongMetadata newValue) implements DocumentMutation {
 }

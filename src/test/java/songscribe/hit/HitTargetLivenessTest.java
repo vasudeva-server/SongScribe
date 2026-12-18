@@ -19,6 +19,7 @@
  */
 package songscribe.hit;
 
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -31,15 +32,19 @@ import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentCase;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.SyllableEnd;
+import songscribe.engraving.StaffPosition;
+import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
+import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
@@ -55,7 +60,7 @@ class HitTargetLivenessTest extends UnitTest {
      */
     private abstract static class Subject {
 
-        final Line line = lineOf(crotchet());
+        final Line line = songOfLines(List.of(crotchet())).getLine(0);
         final NoteElement note = (NoteElement) line.getElement(0);
 
         abstract HitTarget.Selectable target();
@@ -65,10 +70,17 @@ class HitTargetLivenessTest extends UnitTest {
 
         abstract void remove();
 
+        /** Edits the note and undoes the edit, which restores its state onto the same note. */
         void restoreStateFromACopyOfTheNote() {
-            var snapshot = crotchet();
-            snapshot.copyStateFrom(note);
-            note.copyStateFrom(snapshot);
+            var recorder = new BatchRecorder();
+
+            try {
+                line.getSong().withModification(() -> line.modifyElement(0, ElementField.PITCH,
+                    () -> note.setStaffPosition(new StaffPosition(note.getStaffPosition().value() + 1))));
+                recorder.edits().getFirst().undo();
+            } finally {
+                recorder.dispose();
+            }
         }
     }
 
@@ -223,7 +235,7 @@ class HitTargetLivenessTest extends UnitTest {
         var subject = testCase.subject().get();
         var target = subject.target();
 
-        subject.remove();
+        subject.line.getSong().withModification(subject::remove);
 
         assertThat(target.isLiveOn(subject.line)).isFalse();
     }

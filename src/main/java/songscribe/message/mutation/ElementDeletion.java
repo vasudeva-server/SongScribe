@@ -33,14 +33,9 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * @param deletedElements the removed elements, in order; {@code range.size()} of them
  */
 public record ElementDeletion(Line line, ElementRange range, List<StaffElement> deletedElements)
-    implements Mutation, LineScopedMutation {
+    implements LineScopedMutation {
 
     public ElementDeletion {
         deletedElements = List.copyOf(deletedElements);
-    }
-
-    @Override
-    public Line getLine() {
-        return line;
     }
 }

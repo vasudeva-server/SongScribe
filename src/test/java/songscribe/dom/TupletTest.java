@@ -249,7 +249,7 @@ class TupletTest extends UnitTest {
         return switch (field) {
             case FERMATA -> TupletValidator.Reason.FERMATA;
             case DOT_COUNT -> ChangeReason.General.TUPLET_INTERIOR_CHANGED;
-            case SLIDE, PITCH, TRILL, STEM, ACCIDENTAL, ARTICULATION, DYNAMIC,
+            case SLIDE, PITCH, STEM, ACCIDENTAL, ARTICULATION, DYNAMIC,
                  METRONOME, ANNOTATION, LYRIC, KEY -> null;
         };
     }

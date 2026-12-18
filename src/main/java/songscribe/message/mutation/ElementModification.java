@@ -26,17 +26,65 @@ import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 
 /**
- * Mutation recording field changes on an existing element. {@code beforeElement} and
- * {@code afterElement} are clones, the source of truth for undo and redo; replay restores them
- * in place, preserving element identity.
+ * Field changes on an existing element. {@link #beforeElement()} and {@link #afterElement()} are
+ * clones of one element, taken around the mutator, and are the source of truth for undo and redo;
+ * replay restores them in place and preserves the identity of the element.
+ *
+ * <p>A final class and not a record, because a record's canonical constructor cannot be less
+ * accessible than the record (JLS §8.10.4), and only {@link #recording} may take the clones.
  */
-public record ElementModification(Line line, int index, EnumSet<ElementField> fields,
-                                  StaffElement beforeElement, StaffElement afterElement)
-    implements Mutation, LineScopedMutation {
+public final class ElementModification implements LineScopedMutation {
+
+    private final Line line;
+    private final int index;
+    private final EnumSet<ElementField> fields;
+    private final StaffElement beforeElement;
+    private final StaffElement afterElement;
+
+    private ElementModification(Line line, int index, EnumSet<ElementField> fields,
+                                StaffElement beforeElement, StaffElement afterElement) {
+        this.line = line;
+        this.index = index;
+        this.fields = fields;
+        this.beforeElement = beforeElement;
+        this.afterElement = afterElement;
+    }
+
+    /**
+     * Requires an open edit on {@code line}'s song, because {@code mutator} runs here and writes
+     * the element.
+     *
+     * @param fields every field of the element at {@code index} that {@code mutator} rewrites; it
+     *               rewrites nothing outside them
+     */
+    public static ElementModification recording(Line line, int index, EnumSet<ElementField> fields,
+                                                Runnable mutator) {
+        var element = line.getElement(index);
+        var beforeElement = element.clone();
+        mutator.run();
+        var afterElement = element.clone();
+        return new ElementModification(line, index, fields, beforeElement, afterElement);
+    }
 
     @Override
-    public Line getLine() {
+    public Line line() {
         return line;
+    }
+
+    public int index() {
+        return index;
+    }
+
+    public EnumSet<ElementField> fields() {
+        return fields;
+    }
+
+    public StaffElement beforeElement() {
+        return beforeElement;
+    }
+
+    public StaffElement afterElement() {
+        return afterElement;
     }
 
     public ElementModification inverse() {

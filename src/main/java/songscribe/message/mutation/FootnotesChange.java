@@ -20,12 +20,8 @@
 
 package songscribe.message.mutation;
 
-import org.jspecify.annotations.Nullable;
-
-public record LayoutChange(LayoutField field, @Nullable Object oldValue, @Nullable Object newValue)
-    implements DocumentMutation {
-
-    public LayoutChange {
-        FieldTypeValidator.validate("LayoutChange", field, field.getExpectedType(), oldValue, newValue);
-    }
+/**
+ * A change to the song's footnotes.
+ */
+public record FootnotesChange(String oldValue, String newValue) implements DocumentMutation {
 }

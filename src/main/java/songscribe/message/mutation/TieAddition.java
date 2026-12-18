@@ -30,10 +30,5 @@ import songscribe.dom.NoteElement;
  * @param line the line the tie was recorded on, which is {@code anchor}'s line
  */
 public record TieAddition(Line line, NoteElement anchor)
-    implements Mutation, LineScopedMutation {
-
-    @Override
-    public Line getLine() {
-        return line;
-    }
+    implements LineScopedMutation {
 }

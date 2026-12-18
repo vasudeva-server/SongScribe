@@ -308,10 +308,7 @@ final class EditSession extends ModificationSession {
         }
 
         var edit = requireOpenEdit("modifyElement");
-        var element = line.getElement(index);
-        var before = element.clone();
-        mutator.run();
-        var modification = new ElementModification(line, index, fields, before, element.clone());
+        var modification = ElementModification.recording(line, index, fields, mutator);
         edit.batch.add(modification);
         return modification;
     }

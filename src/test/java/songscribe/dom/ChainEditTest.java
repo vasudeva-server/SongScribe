@@ -20,13 +20,10 @@
 
 package songscribe.dom;
 
-import java.util.EnumSet;
-
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.message.mutation.ElementField;
-import songscribe.message.mutation.ElementModification;
+import songscribe.message.mutation.AccidentalRestamp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
@@ -34,7 +31,7 @@ import static songscribe.dom.SongFactory.compactSong;
 /**
  * {@link ChainEdit#from}'s promise that a mutation stops meaning an edit once it is the walk's own
  * restamp — the one case the method answers null for that a caller could mistake for a bug: an
- * {@link ElementModification} the walk itself just posted, which must not send
+ * {@link AccidentalRestamp} the walk itself just posted, which must not send
  * {@link Song#applyChange} back through the walk a second time.
  */
 class ChainEditTest extends UnitTest {
@@ -46,7 +43,7 @@ class ChainEditTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f");
         var line = song.getLine(0);
         var note = (NoteElement) line.getElement(0);
-        var restamp = new ElementModification(line, 0, EnumSet.of(ElementField.ACCIDENTAL), note, note);
+        var restamp = new AccidentalRestamp(line, note, note.accidentalState(), note.accidentalState());
 
         assertThat(ChainEdit.from(restamp)).isNull();
     }

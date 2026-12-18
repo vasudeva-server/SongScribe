@@ -32,11 +32,5 @@ package songscribe.message.mutation;
  * prompted it, so undo handles it before the line operation.
  */
 public sealed interface Mutation
-    permits ElementInsertion, ElementDeletion, ElementModification, ElementReplacement,
-            LineInsertion, LineDeletion,
-            LineKeyChange,
-            SpanAddition,
-            SpanRemoval,
-            TieAddition, TieRemoval,
-            DocumentMutation {
+    permits LineScopedMutation, LineInsertion, LineDeletion, DocumentMutation {
 }

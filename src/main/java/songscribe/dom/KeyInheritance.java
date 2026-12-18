@@ -27,6 +27,8 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
@@ -36,6 +38,10 @@ import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.SpanAddition;
+import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TieAddition;
+import songscribe.message.mutation.TieRemoval;
 
 /**
  * The key each line of a song inherits from the line before it.
@@ -127,7 +133,8 @@ public final class KeyInheritance {
                 changesKey(replacement.oldElement()) || changesKey(replacement.newElement()));
             case ElementModification modification ->
                 modificationKeyMove(modification.line(), modification.fields());
-            default -> null;
+            case SpanAddition _, SpanRemoval _, TieAddition _, TieRemoval _,
+                 AccidentalRestamp _, DocumentMutation _ -> null;
         };
     }
 

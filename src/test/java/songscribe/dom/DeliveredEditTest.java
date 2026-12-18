@@ -36,28 +36,30 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
 import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.LayoutChange;
-import songscribe.message.mutation.LayoutField;
+import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.LyricsField;
-import songscribe.message.mutation.MetadataChange;
-import songscribe.message.mutation.MetadataField;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.RowHeightAdjustmentChange;
+import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
 import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TempoChange;
 import songscribe.message.mutation.TieAddition;
 import songscribe.message.mutation.TieRemoval;
 import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.LineEdits.choose;
 import static songscribe.dom.LineEdits.move;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.lineOfQuavers;
@@ -158,19 +160,21 @@ class DeliveredEditTest extends UnitTest {
 
                 return () -> line.removeTie(anchor);
             }),
-            caseOf("the song's metadata changed", MetadataChange.class, MetadataField.SONG_METADATA,
+            caseOf("an accidental restamped by the chain walk", AccidentalRestamp.class,
+                song -> () -> choose(song.getLine(FIRST_LINE), FIRST_ELEMENT, Accidental.SHARP)),
+            caseOf("the song's metadata changed", SongMetadataChange.class,
                 song -> () -> song.setMetadata(withTitle(song.getMetadata(), NEW_TITLE))),
-            caseOf("the song's tempo changed", MetadataChange.class, MetadataField.TEMPO, song -> {
+            caseOf("the song's tempo changed", TempoChange.class, song -> {
                 var tempo = song.getTempo();
 
                 return () -> song.setTempo(
                     new Tempo(tempo.beat(), new BeatsPerMinute(NEW_BEATS_PER_MINUTE), tempo.marking()));
             }),
-            caseOf("the song's footnotes changed", MetadataChange.class, MetadataField.FOOTNOTES,
+            caseOf("the song's footnotes changed", FootnotesChange.class,
                 song -> () -> song.setFootnotes(FOOTNOTES)),
             caseOf("the song's fonts changed", FontChange.class,
                 song -> () -> song.setFonts(largerTitleFont(song))),
-            caseOf("the song's row height changed", LayoutChange.class, LayoutField.ROW_HEIGHT_ADJUSTMENT_SS,
+            caseOf("the song's row height changed", RowHeightAdjustmentChange.class,
                 song -> () -> song.setRowHeightAdjustmentSs(song.getRowHeightAdjustmentSs() + SHIFT_SS)),
             caseOf("the song's under lyrics changed", LyricsChange.class, LyricsField.UNDER,
                 song -> () -> song.setUnderLyrics(LYRICS)),
@@ -241,18 +245,13 @@ class DeliveredEditTest extends UnitTest {
 
     private static Stream<Enum<?>> fieldOf(Mutation mutation) {
         return switch (mutation) {
-            case MetadataChange change -> Stream.of(change.field());
-            case LayoutChange change -> Stream.of(change.field());
             case LyricsChange change -> Stream.of(change.field());
             default -> Stream.empty();
         };
     }
 
     private static List<Enum<?>> allFields() {
-        return Stream.of(MetadataField.values(), LayoutField.values(), LyricsField.values())
-            .flatMap(Arrays::stream)
-            .<Enum<?>>map(field -> field)
-            .toList();
+        return Arrays.<Enum<?>>asList(LyricsField.values());
     }
 
     /**
