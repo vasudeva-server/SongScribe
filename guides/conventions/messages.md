@@ -24,6 +24,8 @@
 
 - Name a priority only where the order between handlers of one message matters, because naming
   one reorders that handler against every handler that names none.
+- Name a level of `HandlerPriority`, never a literal or an arithmetic on a level, because a
+  literal compiles and falls outside the levels every other handler is ordered against.
 
 ## Handlers
 

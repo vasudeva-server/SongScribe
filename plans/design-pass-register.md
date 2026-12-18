@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 14a | Message bus | `message`: `Message`, `MessageCenter`, `MessageSubscription`, `HandlerPriority` | 🔄 | Taken first: every message extends `Message`. `MessageSubscription` implements `lifecycle.Disposable`, which row 15 owns, so row 15 keeps that contract. What the application does when a handler throws is row 30's question, not this pass's. |
 | 14b | Document and song-change notifications | `message/notification`: `LintInputsDidChangeNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `EditWasReplayedNotification`, `EditWasRefusedNotification`, `DocumentDidLoadNotification`, `ActiveScriptDidChangeNotification` | ⏳ | Payloads are `Song`, `Mutation` and `ChangeReport`, all reviewed. Row 15 consumes them. |
 | 14c | Commands | `message/command`, and `message`: `SelectableMessage` | ⏳ | Each of the 26 commands has exactly one handler, in `ScoreViewController` or `MainFrame` (row 25). Posters are in rows 24, 25 and 26. Taken before them all, because the pass decides for every command at once whether a request with one handler goes through the bus. |
 | 15 | Undo and lifecycle | `undo`, `lifecycle`; `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
@@ -168,6 +167,7 @@ reviewed.
   `MusescoreIconFont`, `TextMeasurement`
 - `ui/component`: `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
+- `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `io`: `FileInputSource`, `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`
 - `io/musicxml`: `FontFields`
@@ -495,6 +495,44 @@ the reason for it is still in hand.
 - **→ Pass 18.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
   write each decoration through `Line.write` on a song whose rules keep it, and check liveness
   across the undo of an edit in place of a snapshot copy.
+- **→ Pass 14c.** The message bus becomes an object. `MessageCenter` builds the one production
+  bus in a static field (`message/MessageCenter.java:35-36`, held by the private record
+  `Installed`, `:27`), and the package-private `MessageCenter.setBus` (`:45`) swaps it for the
+  whole process; its only callers are `src/test/java/songscribe/message/MessageCenterTestHelper.java:82`
+  and `:131`. Convert it whole in pass 14c: a public constructor that fixes the exit-on-error
+  policy inside `message` (`MessageCenter.exitOnPublicationError` stays private, because pass 14a
+  decided that no caller outside `message` installs a bus with another policy), the one instance
+  built in `SongScribe.main`, and every sender and listener handed that instance, in whichever row
+  owns it — senders and listeners sit in `dom/EditSession`, `undo/UndoHistory`, `prefs/Prefs`,
+  `prefs/RecentDocumentsManager`, `ui/clipboard/ClipboardManager`, `ui/dialog/BaseDialog`,
+  `ui/edit/EditModeManager`, `ui/edit/GraceModeManager`, `ui/edit/InsertionPointMode` as well as
+  in rows 24–26. A package-private constructor takes the error handler, for
+  `MessageCenterTestHelper`. `setBus`, `Installed`, `NoOpMessageBus` and the per-class swap in
+  `MessageCenterTestHelper` then go. It waits for 14c because 14c decides whether a request with
+  one handler goes through the bus, which decides which command post sites stay senders. "A
+  handler that throws is fatal" is one line of wiring and gets no test, before or after the
+  conversion. Pass 30's entry on the fatal-error path is unaffected.
+- **→ Pass 14c.** `Message` is the single root and is `abstract` (`message/Message.java:7`). Pass
+  14a added no `Command` or `Notification` supertype: every command and most notifications extend
+  `Message` directly, told apart by package and name suffix. Pass 14c adds such a supertype only
+  after it decides whether a request with one handler goes through the bus.
+- **→ Pass 25.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:162-163`)
+  runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:88`), and
+  its Javadoc (`:84-87`) needs only "after `ScoreViewController`'s handler", which runs at
+  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:147`, `:467-468`). Pass 14a checked
+  `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the reanchor reads is
+  written by a `LOW` handler there. These `SongDidChangeNotification` handlers were not traced:
+  `ui/component/TupletPopupButton.java:79` (`LOW`), `ui/action/TrillAction.java:93` (`LOW`),
+  `ui/action/TupletAction.java:108` (`LOW`), `ui/selection/SelectionCoordinator.java:592` (`HIGH`)
+  and `ui/selection/ActionReflector.java:229` (`LOW`, and `message/HandlerPriority.java:13-14`
+  names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
+  production use, so a move to `LOW` deletes the level.
+- **→ Pass 15.** `MessageSubscription` implements `lifecycle.Disposable`
+  (`message/MessageSubscription.java:66-74`); pass 15 owns that contract and keeps it.
+- **→ Pass 14b.** The bus holds a process listener strongly, and a subscription made with
+  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:54-63`).
+  A pass that judges one of the 16 process listeners decides only whether it has an owner, not
+  whether it stays reachable.
 
 ## Settled promises
 

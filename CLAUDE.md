@@ -44,7 +44,7 @@ Before a task that touches an area below, read the linked guide; these subsystem
 - **Lyrics or verses** — syllables, hyphen chains, melismas, the lyric editor, or anything indexed by verse: [Lyrics](guides/subsystems/lyrics.md) and [Lyrics concepts](guides/concepts/lyrics.md).
 - **Pixels, staff-spaces, or conversion between them**: [Spatial Units](guides/conventions/spatial-units.md) and [Spatial Unit concepts](guides/concepts/spatial-units.md).
 - **Zoom** — `ViewScale`, `ScoreView`'s zoom-apply path, `ZoomController`, the `Ss`/`DocPx`/`ViewPx` unit types, or the paint-transform scale factor: [Zoom](guides/subsystems/zoom.md).
-- **MBassador message bus** — posting, subscribing, `@Handler` methods, or reading code that uses them: [Messages](guides/conventions/messages.md).
+- **MBassador message bus** — posting, subscribing, `@Handler` methods, or reading code that uses them: [Messages](guides/subsystems/messages.md) and [Message conventions](guides/conventions/messages.md).
 - **Undo — `Mutation` records**, modification brackets, `ModificationRule`, or `SongDidChangeNotification`: [Undo](guides/subsystems/undo.md).
 - **The change report** — anything the song changes on its own during an edit or a load (a span or tie removed, a tuplet repaired), `ChangeReport`, `ReportedChange`, `Span.removeReported`, or the Messages panel: [The Change Report](guides/subsystems/change-report.md).
 - **Lint** — a lint rule, the linter, what a finding blocks, or how the score and the Messages panel show a finding: [Lint](guides/subsystems/lint.md).

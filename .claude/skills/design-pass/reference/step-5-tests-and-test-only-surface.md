@@ -71,8 +71,7 @@ Each finding is one of four kinds, and the kind decides the fix:
   it** is what tells a real scope from a test-only injection point in better
   clothes. When the whole set of conditions there does not point at a stack, a
   setter is the answer instead, and it states its restore obligation in its
-  contract — `MessageCenter.setErrorHandler` is the worked example: the policy
-  is process-wide, has no bounded lifetime, and has no owner to move to.
+  contract.
 - **Misnamed internal API** — it takes arguments and returns a value and is
   already a coherent unit. Rename it to its concept and write its contract.
 - **Lifecycle** — a class with `initialize()` and no way back has an incomplete
