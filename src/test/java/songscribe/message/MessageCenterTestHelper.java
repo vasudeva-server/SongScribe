@@ -33,8 +33,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A bus per class is what keeps one class's listeners out of the next: a listener a test
  * builds and never disposes stays registered on the bus it joined, and that bus is discarded
- * with the class. Between classes a {@link NoOpMessageBus} is in force, so a post from something
- * a finished class leaked reaches nobody.
+ * with the class. Before the first class and between classes a {@link NoOpMessageBus} is in
+ * force, so a post from a static initializer or from something a finished class leaked reaches
+ * nobody.
  *
  * <p>MBassador wraps its error handler in {@code catch(Throwable)}, so a {@code @Handler} that
  * throws during a post silently aborts delivery to every lower-priority subscriber of that post
@@ -81,8 +82,17 @@ public final class MessageCenterTestHelper {
         }
 
         classBus = null;
-        MessageCenter.setBus(new NoOpMessageBus());
+        installQuietBus();
         retired.shutdown();
+    }
+
+    /**
+     * Puts a {@link NoOpMessageBus} in force, so a post reaches no listener and a subscription is
+     * discarded with it. Call before anything a test class constructs can post, so that nothing
+     * reaches the production bus, whose error handler exits the process.
+     */
+    public static void installQuietBus() {
+        MessageCenter.setBus(new NoOpMessageBus());
     }
 
     /**

@@ -28,8 +28,6 @@ import java.util.List;
 import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
-import net.engio.mbassy.listener.Listener;
-import net.engio.mbassy.listener.References;
 
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
@@ -399,10 +397,7 @@ public final class Actions {
     private Actions() {
     }
 
-    /**
-     * Lives for the process; the bus holds it strongly because nothing else does.
-     */
-    @Listener(references = References.Strong)
+    /** Lives for the process. */
     private static final class ResetHandler {
 
         private ResetHandler() {

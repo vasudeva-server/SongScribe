@@ -36,8 +36,8 @@
 - Subscribe in the constructor, and implement `Disposable` in every class that does.
 - Keep a strong reference to a subscriber for as long as it should receive messages, because the
   bus holds subscribers weakly.
-- Annotate a process-lifetime subscriber that has no owner with
-  `@Listener(references = References.Strong)` and drop the reference; a static field kept only to
-  prevent collection means the annotation is missing.
+- Register a process-lifetime subscriber with `MessageSubscription.addProcessListener`, which
+  keeps it reachable, and drop the reference; a static field kept only to prevent collection is
+  not needed.
 - Dispose a subscriber to retire it, because it keeps receiving messages after its last
   reference is dropped until the collector runs.

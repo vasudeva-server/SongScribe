@@ -1,6 +1,6 @@
 package songscribe.message;
 
-public class Message {
+public abstract class Message {
 
     @Override
     public String toString() {

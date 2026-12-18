@@ -39,9 +39,6 @@ import javax.swing.JMenuItem;
 import com.formdev.flatlaf.util.SystemInfo;
 import com.uber.nullaway.annotations.Initializer;
 import net.engio.mbassy.listener.Handler;
-import net.engio.mbassy.listener.Listener;
-import net.engio.mbassy.listener.References;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -62,7 +59,6 @@ import songscribe.ui.action.SaveAsAction;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.platform.mac.MacNativeMenuController;
 
-@Listener(references = References.Strong)
 public class MenuController {
 
     private static final Logger LOG = LoggerFactory.getLogger(MenuController.class);

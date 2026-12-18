@@ -25,15 +25,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.engio.mbassy.listener.Handler;
-import net.engio.mbassy.listener.Listener;
-import net.engio.mbassy.listener.References;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.UIAction.AppMenuAction;
 
 /**
  * Disables native macOS application menu items while a blocking dialog is
@@ -45,7 +42,6 @@ import songscribe.ui.action.UIAction.AppMenuAction;
  * Each managed {@code NSMenuItem} is {@code -retain}ed and never released: the controller lives
  * for the process, so the OS reclaims the retains at exit.
  */
-@Listener(references = References.Strong)
 public class MacNativeMenuController {
 
     private static final Logger LOG = LoggerFactory.getLogger(MacNativeMenuController.class);

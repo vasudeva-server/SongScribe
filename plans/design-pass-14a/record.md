@@ -18,7 +18,7 @@ Run by `/design-pass 14a` — register row `14a`, *Message bus*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the message bus: `Message`, `MessageCenter`, `MessageSubscription`, `DebugMBassador`, in that order; tests `MessageSubscriptionTest`, `SubscriptionOwnershipTest` (corpus), support `MessageCenterTestHelper`, `NoOpMessageBus`; no unowned state. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -106,6 +106,22 @@ register at step 9, before this file is deleted.
   before a test installs its bus an owner.
 - **→ Step 5.** `describe` has no production caller under findings-2 D1. It must
   not stay as package-private production code that only the test helper calls.
+- **→ Step 4.** `guides/conventions/messages.md` *Priority*: `LOW` is 0, the value
+  of a bare `@Handler`, so only a level below `LOW` runs after a bare handler. The
+  Javadoc at `PreviewElementManager:87-90` says "after ScoreViewController's
+  layout-invalidating handler", which sits at `TUPLET_INFO_CACHE_PRIORITY`; the
+  level it uses is lower than that sentence needs. Check the
+  `ZoomDidChangeNotification` Javadoc ("strictly less than" `APPLY_PRIORITY`) after
+  findings-3 C3.
+- **→ Step 5.** `MessageCenterTestHelper.classBus` and its two
+  `IllegalStateException` guards: a JUnit class-scoped `CloseableResource` may carry
+  them. JUnit runs `@AfterAll` after a failed `@BeforeAll`, so `retireClassBus` can
+  throw and hide the first failure. `UnitTest` is `PER_CLASS`, so the test instance
+  is built before the static `@BeforeAll`; nobody checked whether a subclass field
+  initializer subscribes before `installClassBus`. A process-lifetime listener
+  registered on a class bus is lost when that bus retires.
+- Findings-2 C7 counted 17 production `addProcessListener` call sites; the
+  references query shows 15.
 - `MessageCenter.post` is the only poster: a text query for `.publish(`,
   `.publishAsync(` and `.asynchronously(` finds no match in either tree.
 

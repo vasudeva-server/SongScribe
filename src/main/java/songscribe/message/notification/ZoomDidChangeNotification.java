@@ -42,7 +42,7 @@ public class ZoomDidChangeNotification extends Message {
 
     public static final int APPLY_PRIORITY = HandlerPriority.HIGH;
 
-    public static final int BEFORE_APPLY_PRIORITY = APPLY_PRIORITY + 1;
+    public static final int BEFORE_APPLY_PRIORITY = HandlerPriority.ABOVE_HIGH;
 
     private final int oldZoomPercent;
     private final int newZoomPercent;

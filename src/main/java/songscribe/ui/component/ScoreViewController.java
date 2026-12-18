@@ -141,7 +141,7 @@ public final class ScoreViewController {
 
     // Runs before all HandlerPriority.HIGH subscribers so the tuplet info cache is warm
     // by the time TupletAction handlers (HandlerPriority.HIGH) read it.
-    static final int TUPLET_INFO_CACHE_PRIORITY = HandlerPriority.HIGH + 100;
+    static final int TUPLET_INFO_CACHE_PRIORITY = HandlerPriority.ABOVE_HIGH;
 
     private final ScoreView score;
     private final ScoreActions scoreActions;

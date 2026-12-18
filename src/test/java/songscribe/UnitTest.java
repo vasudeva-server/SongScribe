@@ -89,6 +89,7 @@ public abstract class UnitTest {
     static {
         OptionDialogs.setSuppressDialogs(true);
         RuntimeErrorTestHelper.install();
+        MessageCenterTestHelper.installQuietBus();
 
         // The graphics environment caches the face it resolves a name to, so once any song has
         // resolved its document fonts the answer is fixed for the process. Registering the

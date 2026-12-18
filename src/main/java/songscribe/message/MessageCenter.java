@@ -1,5 +1,8 @@
 package songscribe.message;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import net.engio.mbassy.bus.MBassador;
 import net.engio.mbassy.bus.error.PublicationError;
 import org.slf4j.Logger;
@@ -17,13 +20,26 @@ public final class MessageCenter {
 
     private static final Logger LOG = LoggerFactory.getLogger(MessageCenter.class);
 
-    private static volatile MBassador<Message> bus = new MBassador<>(MessageCenter::exitOnPublicationError);
+    /**
+     * The bus holds subscribers weakly, so a process listener stays reachable through
+     * {@link #processListeners}, which is replaced with the bus so that a retired bus releases
+     * its listeners.
+     */
+    private record Installed(MBassador<Message> bus, Set<Object> processListeners) {
+
+        Installed(MBassador<Message> bus) {
+            this(bus, ConcurrentHashMap.newKeySet());
+        }
+    }
+
+    private static volatile Installed installed =
+        new Installed(new MBassador<>(MessageCenter::exitOnPublicationError));
 
     private MessageCenter() {}
 
-    /** Subscriptions on the bus this replaces are not carried over. */
+    /** Subscriptions and process listeners on the bus this replaces are not carried over. */
     static void setBus(MBassador<Message> bus) {
-        MessageCenter.bus = bus;
+        installed = new Installed(bus);
     }
 
     /**
@@ -41,7 +57,7 @@ public final class MessageCenter {
             LOG.debug("{}", message);
         }
 
-        bus.post(message).now();
+        installed.bus().post(message).now();
     }
 
     /**
@@ -49,18 +65,21 @@ public final class MessageCenter {
      * registration to the lifetime that ends it. The bus holds subscribers weakly.
      */
     static void subscribe(Object listener) {
-        bus.subscribe(listener);
+        installed.bus().subscribe(listener);
+    }
+
+    static void subscribeForProcess(Object listener) {
+        var current = installed;
+        current.processListeners().add(listener);
+        current.bus().subscribe(listener);
     }
 
     static void unsubscribe(Object listener) {
-        bus.unsubscribe(listener);
+        installed.bus().unsubscribe(listener);
     }
 
     static String describe(PublicationError error) {
-        var detail = whichHandlerThrew(error);
-        var cause = error.getCause();
-
-        return cause != null ? detail + "\n  cause:    " + cause : detail;
+        return whichHandlerThrew(error) + "\n  cause:    " + error.getCause();
     }
 
     private static String whichHandlerThrew(PublicationError error) {
@@ -75,13 +94,6 @@ public final class MessageCenter {
     }
 
     static void exitOnPublicationError(PublicationError error) {
-        var detail = whichHandlerThrew(error);
-        var cause = error.getCause();
-
-        if (cause != null) {
-            throw RuntimeError.exit(detail, cause);
-        }
-
-        throw RuntimeError.exit(error.getMessage() != null ? error.getMessage() : detail);
+        throw RuntimeError.exit(whichHandlerThrew(error), error.getCause());
     }
 }

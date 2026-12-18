@@ -26,8 +26,6 @@ import java.util.List;
 import javax.swing.SwingUtilities;
 
 import net.engio.mbassy.listener.Handler;
-import net.engio.mbassy.listener.Listener;
-import net.engio.mbassy.listener.References;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
@@ -62,7 +60,6 @@ import songscribe.ui.playback.PlaybackController;
  * <p><b>Lifecycle:</b> the main window constructs one instance at startup, which subscribes to
  * the message bus for the life of the process and is never disposed.
  */
-@Listener(references = References.Strong)
 public final class PreviewElementManager {
 
     /**
@@ -88,7 +85,7 @@ public final class PreviewElementManager {
      * Runs after {@code ScoreViewController}'s layout-invalidating handler, so the preview is
      * placed on the new layout.
      */
-    private static final int AFTER_LAYOUT_INVALIDATION_PRIORITY = HandlerPriority.LOW - 1;
+    private static final int AFTER_LAYOUT_INVALIDATION_PRIORITY = HandlerPriority.BELOW_LOW;
 
     /** Used by LineRenderer to avoid Swing getMousePosition() returning null. */
     private static double currentMouseXSs = 0.0;

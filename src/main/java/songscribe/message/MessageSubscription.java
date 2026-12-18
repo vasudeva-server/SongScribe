@@ -51,12 +51,9 @@ public final class MessageSubscription implements Disposable {
         MessageCenter.subscribe(listener);
     }
 
-    /**
-     * The bus holds the listener weakly, so a process-lifetime listener with no owner of its
-     * own is annotated {@code @Listener(references = References.Strong)}.
-     */
+    /** The listener stays reachable for as long as the bus it joins, with no owner of its own. */
     public static void addProcessListener(Object listener) {
-        MessageCenter.subscribe(listener);
+        MessageCenter.subscribeForProcess(listener);
     }
 
     /**
