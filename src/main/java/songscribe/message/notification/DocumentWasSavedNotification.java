@@ -20,11 +20,9 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
 /**
  * The notification that the document was written to its file. A subscriber reads the document as
  * unmodified.
  */
-public class DocumentWasSavedNotification extends Message {
+public class DocumentWasSavedNotification extends ModifiedStateDidChangeNotification {
 }

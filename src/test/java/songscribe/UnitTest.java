@@ -37,6 +37,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.EditAnswer;
+import songscribe.dom.OpName;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
@@ -189,8 +190,8 @@ public abstract class UnitTest {
         when(songMock.keyInheritance()).thenReturn(mock(KeyInheritance.class));
         doAnswer(answerVoid(Runnable::run))
             .when(songMock).withModification(any(Runnable.class));
-        doAnswer(answerVoid((String label, Runnable body) -> body.run()))
-            .when(songMock).withModification(any(String.class), any(Runnable.class));
+        doAnswer(answerVoid((OpName label, Runnable body) -> body.run()))
+            .when(songMock).withModification(any(OpName.class), any(Runnable.class));
         doAnswer(invocation -> {
             invocation.<Runnable>getArgument(1).run();
             return EditOutcome.ACCEPTED;

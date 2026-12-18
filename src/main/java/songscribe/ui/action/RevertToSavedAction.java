@@ -24,9 +24,7 @@ import java.awt.event.ActionEvent;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
-import songscribe.message.HandlerPriority;
-import songscribe.message.notification.DocumentWasSavedNotification;
-import songscribe.message.notification.UndoStateDidChangeNotification;
+import songscribe.message.notification.ModifiedStateDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
 public final class RevertToSavedAction extends UIAction {
@@ -56,14 +54,9 @@ public final class RevertToSavedAction extends UIAction {
     }
 
     // A save leaves the document unmodified but posts no SongDidChangeNotification, so the
-    // inherited handlers never re-run; listen for the save directly to disable the action.
-    @Handler(priority = HandlerPriority.MEDIUM)
-    public void documentWasSaved(DocumentWasSavedNotification message) {
-        updateEnabledState();
-    }
-
+    // inherited handlers never re-run on a save.
     @Handler
-    public void undoStateDidChange(UndoStateDidChangeNotification message) {
+    public void modifiedStateDidChange(ModifiedStateDidChangeNotification message) {
         updateEnabledState();
     }
 

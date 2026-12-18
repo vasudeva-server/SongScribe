@@ -25,6 +25,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Dots;
+import songscribe.dom.OpName;
 import songscribe.dom.Dottable;
 import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementWrite;
@@ -186,7 +187,7 @@ final class PreviewElementInserter {
     /**
      * A refused edit keeps the selection.
      */
-    private static void editClearingSelection(LineComponent lc, String opLabel, Runnable body) {
+    private static void editClearingSelection(LineComponent lc, OpName opLabel, Runnable body) {
         var song = lc.getLine().getSong();
 
         song.withModification(opLabel, () -> {

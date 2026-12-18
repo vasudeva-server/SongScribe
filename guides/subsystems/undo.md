@@ -17,7 +17,10 @@ Read `ModificationSession` first.
 - `ElementWrite`
 - `SongDidChangeNotification`
 - `EditWasRefusedNotification`
+- `OpName`
+- `ModifiedStateDidChangeNotification`
 - `UndoStateDidChangeNotification`
+- `DocumentWasSavedNotification`
 - `songscribe.undo`
 - `UndoRedoAction`
 

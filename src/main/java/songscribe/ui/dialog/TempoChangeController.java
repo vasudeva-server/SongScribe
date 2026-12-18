@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.MetronomeAttachment;
+import songscribe.dom.OpName;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 
@@ -44,8 +45,8 @@ public final class TempoChangeController extends MetronomeDialogController<Tempo
     }
 
     @Override
-    protected String opLabel(AttachmentOp op) {
-        return Strings.get(switch (op) {
+    protected OpName opLabel(AttachmentOp op) {
+        return OpName.of(switch (op) {
             case ADD -> Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE;
             case CHANGE -> Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE;
             case REMOVE -> Strings.ACTION_EDIT_OP_REMOVE_TEMPO_CHANGE;

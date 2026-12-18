@@ -26,6 +26,7 @@ import java.util.Locale;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.TupletGrade;
 import songscribe.message.HandlerPriority;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
@@ -118,12 +119,12 @@ public final class TupletAction extends UIAction {
     }
 
     @Override
-    public String getUndoOpName() {
+    public OpName getUndoOpName() {
         if (getScoreViewController().tupletToggleInfo().existingGrade() != null) {
-            return Strings.get(Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE);
+            return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE);
         }
 
-        return Strings.get(baseAddKey());
+        return OpName.of(baseAddKey());
     }
 
     private String baseAddKey() {

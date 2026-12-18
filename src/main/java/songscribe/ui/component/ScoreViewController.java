@@ -38,6 +38,7 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricWrite;
+import songscribe.dom.OpName;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
@@ -554,7 +555,7 @@ public final class ScoreViewController {
      * @param label        as in {@link #editSelection}
      * @param whenAccepted a change to state outside the song that belongs to the deletion
      */
-    private void deleteSelectedRange(@Nullable String label, Selection.Range selected, Runnable whenAccepted) {
+    private void deleteSelectedRange(@Nullable OpName label, Selection.Range selected, Runnable whenAccepted) {
         var line = selected.line();
 
         // Widened once here and passed to the prediction and to the deletion, so the range the
@@ -586,7 +587,7 @@ public final class ScoreViewController {
      *              that runs
      * @param edit  always completes the gesture, so the selection goes
      */
-    private void editSelection(@Nullable String label, Runnable edit) {
+    private void editSelection(@Nullable OpName label, Runnable edit) {
         var song = score.getSong();
 
         var outcome = song.edit(label, () -> {
@@ -625,7 +626,7 @@ public final class ScoreViewController {
             var line = element.requireParentLine();
             var index = line.getElementIndex(element);
 
-            song.withModification(Strings.get(Strings.ACTION_EDIT_OP_DELETE_LYRIC), () ->
+            song.withModification(OpName.of(Strings.ACTION_EDIT_OP_DELETE_LYRIC), () ->
                 line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
 
             selectionCoordinator.getActionReflector().restoreSelectedActionStates();

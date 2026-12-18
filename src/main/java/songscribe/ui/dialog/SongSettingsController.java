@@ -22,6 +22,7 @@ package songscribe.ui.dialog;
 import java.awt.Font;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.font.FontKey;
@@ -97,7 +98,7 @@ public final class SongSettingsController extends DocumentDialogController<SongS
     protected AfterCommit commit(SongSettingsOutput values) {
         var song = getSong();
 
-        return edit(Strings.get(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
+        return edit(OpName.of(Strings.ACTION_EDIT_OP_SONG_SETTINGS), () -> {
             // The song records nothing for an equal value, so an unchanged commit needs no change
             // detection here.
             song.setMetadata(values.metadata());

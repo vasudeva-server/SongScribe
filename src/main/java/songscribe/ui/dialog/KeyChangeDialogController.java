@@ -26,6 +26,7 @@ import songscribe.dom.KeyChangeElement;
 import songscribe.dom.KeyChangeSite;
 import songscribe.dom.KeyEdit;
 import songscribe.dom.Line;
+import songscribe.dom.OpName;
 import songscribe.layout.KeyEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.ui.FitRefusals;
@@ -137,19 +138,19 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      * The name of the edit in the Undo menu: "Add" when the commit gives the song a key change or a
      * line its own key, "Change" when it changes one that exists.
      */
-    private String label() {
+    private OpName label() {
         return switch (site) {
             case KeyChangeSite.LineKey(var line) -> lineKeyLabel(line);
-            case KeyChangeSite.ExistingKeyChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
-            case KeyChangeSite.NewPosition _ -> Strings.get(Strings.ACTION_EDIT_OP_ADD_KEY);
+            case KeyChangeSite.ExistingKeyChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
+            case KeyChangeSite.NewPosition _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_KEY);
         };
     }
 
     /**
      * Read before the mutation, so it describes what the notator did, not what the line stores.
      */
-    private static String lineKeyLabel(Line line) {
-        return Strings.get(line.getKey() != null
+    private static OpName lineKeyLabel(Line line) {
+        return OpName.of(line.getKey() != null
             ? Strings.ACTION_EDIT_OP_CHANGE_KEY
             : Strings.ACTION_EDIT_OP_ADD_KEY);
     }

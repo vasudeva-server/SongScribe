@@ -25,6 +25,7 @@ import java.util.Arrays;
 import songscribe.Strings;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
+import songscribe.dom.OpName;
 import songscribe.dom.Slide;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LyricMeasurement;
@@ -111,7 +112,7 @@ public final class SlideOperations {
             .filter(index -> line.noteAt(index).getSlide() != slide)
             .toArray();
         var removing = addedIndices.length == 0;
-        String label;
+        OpName label;
 
         if (removing) {
             label = OpNames.deleteSlideLabel(slide);

@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
+import songscribe.dom.OpName;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -122,8 +123,8 @@ class OpNamesTest extends UnitTest {
         var singular = OpNames.deleteLabel(testCase.one());
         var plural = OpNames.deleteLabel(testCase.several());
 
-        assertThat(singular).isEqualTo(Strings.get(testCase.deleteKey(), 1));
-        assertThat(plural).isEqualTo(Strings.get(testCase.deleteKey(), SEVERAL));
+        assertThat(singular).isEqualTo(OpName.of(testCase.deleteKey(), 1));
+        assertThat(plural).isEqualTo(OpName.of(testCase.deleteKey(), SEVERAL));
 
         // The count has to reach the choice pattern, and the pattern has to distinguish on it.
         // Comparing the resolved forms is what catches a pattern whose branches say the same
@@ -136,7 +137,7 @@ class OpNamesTest extends UnitTest {
     void testAddLabelNamesAnInsertionByItsCategory(CategoryCase testCase) {
         var type = testCase.one().getFirst();
 
-        assertThat(OpNames.addLabel(type)).isEqualTo(Strings.get(testCase.addKey()));
+        assertThat(OpNames.addLabel(type)).isEqualTo(OpName.of(testCase.addKey()));
     }
 
     @Test
@@ -144,7 +145,7 @@ class OpNamesTest extends UnitTest {
         var types = List.of(ElementType.CROTCHET, ElementType.GRACE_QUAVER);
 
         assertThat(OpNames.deleteLabel(types))
-            .isEqualTo(Strings.get(Strings.ACTION_EDIT_OP_DELETE_NOTE, types.size()));
+            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_DELETE_NOTE, types.size()));
     }
 
     @Test
@@ -155,6 +156,6 @@ class OpNamesTest extends UnitTest {
         var types = List.of(ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE);
 
         assertThat(OpNames.deleteLabel(types))
-            .isEqualTo(Strings.get(Strings.ACTION_EDIT_OP_DELETE_ELEMENTS));
+            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_DELETE_ELEMENTS));
     }
 }

@@ -337,7 +337,7 @@ public final class Song {
 
     private void changeLyrics(LyricsField field, String current, String newValue, Runnable apply) {
         withModification(
-            Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LYRICS),
+            OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LYRICS),
             () -> change(new LyricsChange(field, current, newValue), apply));
     }
 
@@ -548,7 +548,7 @@ public final class Song {
      * {@code body} carries the same obligations, and a refusal has the same effects, as on
      * {@link #withModification(Runnable)}.
      */
-    public void withModification(String label, Runnable body) {
+    public void withModification(OpName label, Runnable body) {
         modifications.withModification(label, body);
     }
 
@@ -566,7 +566,7 @@ public final class Song {
      * @return whether the song kept the edit; during a load, always {@link EditOutcome#ACCEPTED}
      * @throws IllegalStateException if a modification bracket is open; {@code body} does not run
      */
-    public EditOutcome edit(@Nullable String label, Runnable body) {
+    public EditOutcome edit(@Nullable OpName label, Runnable body) {
         return modifications.edit(label, body);
     }
 

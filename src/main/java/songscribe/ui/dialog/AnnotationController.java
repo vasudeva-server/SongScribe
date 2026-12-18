@@ -26,6 +26,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.OpName;
 
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
@@ -45,8 +46,8 @@ public final class AnnotationController extends AttachmentDialogController<Annot
     }
 
     @Override
-    protected String opLabel(AttachmentOp op) {
-        return Strings.get(switch (op) {
+    protected OpName opLabel(AttachmentOp op) {
+        return OpName.of(switch (op) {
             case ADD -> Strings.ACTION_EDIT_OP_ADD_ANNOTATION;
             case CHANGE -> Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION;
             case REMOVE -> Strings.ACTION_EDIT_OP_REMOVE_ANNOTATION;

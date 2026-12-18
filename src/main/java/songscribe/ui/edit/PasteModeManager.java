@@ -22,6 +22,7 @@ package songscribe.ui.edit;
 
 import songscribe.Strings;
 import songscribe.dom.Line;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElementRun;
 import songscribe.ui.component.InsertionPointOverlay;
 import songscribe.ui.component.ScoreView;
@@ -88,7 +89,7 @@ public final class PasteModeManager implements InsertionPointMode.Client {
             // or Return keypress, not a Cmd+V dispatch), so the op-name of the paste is
             // given to the edit here.
             case ScoreViewController.PastePreparation.Ready(var landing) -> switch (
-                line.getSong().edit(Strings.get(Strings.ACTION_EDIT_OP_PASTE), landing)) {
+                line.getSong().edit(OpName.of(Strings.ACTION_EDIT_OP_PASTE), landing)) {
                 case ACCEPTED -> InsertionPointMode.Placement.COMPLETED;
                 case REFUSED -> InsertionPointMode.Placement.DECLINED;
             };

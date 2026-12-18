@@ -20,14 +20,8 @@
 
 package songscribe.message.notification;
 
-import songscribe.message.Message;
-
 /**
  * Posted whenever the steps that undo and redo can reach change.
- *
- * <p>Apart from a load ({@link DocumentDidLoadNotification}) and a save
- * ({@link DocumentWasSavedNotification}), the answer of
- * {@link songscribe.undo.UndoHistory#isModified} changes only with this notification.
  */
-public class UndoStateDidChangeNotification extends Message {
+public class UndoStateDidChangeNotification extends ModifiedStateDidChangeNotification {
 }

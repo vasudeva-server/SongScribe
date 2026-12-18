@@ -31,39 +31,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
-import songscribe.dom.Beam;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.DeliveredEdit;
-import songscribe.dom.Ending;
-import songscribe.dom.Hairpin;
-import songscribe.dom.Span;
-import songscribe.dom.Trill;
-import songscribe.dom.Tuplet;
+import songscribe.dom.OpName;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
-import songscribe.message.mutation.AccidentalRestamp;
-import songscribe.message.mutation.DocumentMutation;
-import songscribe.message.mutation.ElementDeletion;
-import songscribe.message.mutation.ElementInsertion;
-import songscribe.message.mutation.ElementModification;
-import songscribe.message.mutation.ElementReplacement;
-import songscribe.message.mutation.FontChange;
-import songscribe.message.mutation.FootnotesChange;
-import songscribe.message.mutation.LineDeletion;
-import songscribe.message.mutation.LineInsertion;
-import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.Mutation;
-import songscribe.message.mutation.MutationBatch;
-import songscribe.message.mutation.RowHeightAdjustmentChange;
-import songscribe.message.mutation.SongMetadataChange;
-import songscribe.message.mutation.SpanAddition;
-import songscribe.message.mutation.SpanRemoval;
-import songscribe.message.mutation.TempoChange;
-import songscribe.message.mutation.TieAddition;
-import songscribe.message.mutation.TieRemoval;
 import songscribe.message.notification.DocumentWasSavedNotification;
 import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
@@ -96,7 +70,7 @@ public final class UndoHistory implements Disposable {
     private static final int UNDO_STACK_MAX_DEPTH = 50;
 
     /** Compared by identity, so a step doubles as the clean marker. */
-    private record UndoStep(DeliveredEdit edit, String opName) {
+    private record UndoStep(DeliveredEdit edit, OpName opName) {
     }
 
     private sealed interface CleanPosition {
@@ -119,7 +93,7 @@ public final class UndoHistory implements Disposable {
 
     private CleanPosition cleanPosition;
 
-    private @Nullable String pendingOpName = null;
+    private @Nullable OpName pendingOpName = null;
 
     /**
      * @param loadReport what the load of the song changed, or {@link ChangeReport#EMPTY} for a song
@@ -165,14 +139,14 @@ public final class UndoHistory implements Disposable {
      * The notification must arrive before the edit returns to its caller. Otherwise the pending name
      * belongs to a different edit.
      */
-    private String resolveOpName(SongWasEditedNotification message) {
+    private OpName resolveOpName(SongWasEditedNotification message) {
         var label = message.getOpName();
 
         if (label != null) {
             return label;
         }
 
-        return pendingOpName != null ? pendingOpName : opName(dominantMutation(message.getBatch()));
+        return pendingOpName != null ? pendingOpName : OpNames.changesLabel(message.getBatch());
     }
 
     /**
@@ -218,7 +192,7 @@ public final class UndoHistory implements Disposable {
      * @param opName the name of the step of each edit in {@code body} that has no label of its own,
      *               or {@code null} to name the step from its changes
      */
-    public void withPendingOpName(@Nullable String opName, Runnable body) {
+    public void withPendingOpName(@Nullable OpName opName, Runnable body) {
         withPendingOpNameResult(opName, () -> {
             body.run();
             return null;
@@ -228,7 +202,7 @@ public final class UndoHistory implements Disposable {
     /**
      * @param opName as for {@link #withPendingOpName}
      */
-    public <T> T withPendingOpNameResult(@Nullable String opName, Supplier<T> body) {
+    public <T> T withPendingOpNameResult(@Nullable OpName opName, Supplier<T> body) {
         var priorOpName = pendingOpName;
         pendingOpName = opName;
 
@@ -291,76 +265,6 @@ public final class UndoHistory implements Disposable {
             return Strings.get(plainKey);
         }
 
-        return Strings.get(labeledKey, step.opName());
-    }
-
-    /** Declared weakest first: a later constant outranks an earlier one. */
-    private enum LabelPrecedence {
-        ACCIDENTAL_RESTAMP,
-        SPAN_OR_TIE,
-        PROPERTY,
-        ELEMENT,
-        LINE
-    }
-
-    private static LabelPrecedence precedenceOf(Mutation mutation) {
-        return switch (mutation) {
-            case LineInsertion _, LineDeletion _ -> LabelPrecedence.LINE;
-            case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _ ->
-                LabelPrecedence.ELEMENT;
-
-            case LineKeyChange _, DocumentMutation _ -> LabelPrecedence.PROPERTY;
-            case AccidentalRestamp _ -> LabelPrecedence.ACCIDENTAL_RESTAMP;
-
-            case SpanAddition _, SpanRemoval _, TieAddition _, TieRemoval _ -> LabelPrecedence.SPAN_OR_TIE;
-        };
-    }
-
-    private static Mutation dominantMutation(MutationBatch batch) {
-        var dominant = batch.first();
-
-        for (var mutation : batch.mutations()) {
-            if (precedenceOf(mutation).compareTo(precedenceOf(dominant)) > 0) {
-                dominant = mutation;
-            }
-        }
-
-        return dominant;
-    }
-
-    private static String opName(Mutation dominant) {
-        return switch (dominant) {
-            case ElementInsertion _ -> Strings.get(Strings.ACTION_EDIT_OP_ADD_NOTE);
-            case ElementDeletion deletion ->
-                Strings.get(Strings.ACTION_EDIT_OP_DELETE_NOTE, deletion.range().size());
-
-            case ElementReplacement _ -> Strings.get(Strings.ACTION_EDIT_OP_REPLACE_NOTE);
-            case ElementModification _, AccidentalRestamp _ -> Strings.get(Strings.ACTION_EDIT_OP_EDIT_NOTE);
-            case LineInsertion _ -> Strings.get(Strings.ACTION_EDIT_OP_ADD_LINE);
-            case LineDeletion _ -> Strings.get(Strings.ACTION_EDIT_OP_DELETE_LINE);
-            case LineKeyChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_KEY);
-            case RowHeightAdjustmentChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
-            case TieAddition _, TieRemoval _ -> Strings.get(Strings.ACTION_EDIT_OP_TIE);
-            case SpanAddition addition -> Strings.get(spanOpNameKey(addition.span()));
-            case SpanRemoval removal -> Strings.get(spanOpNameKey(removal.span()));
-            case SongMetadataChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_ATTRIBUTION);
-            case TempoChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_TEMPO);
-            case FootnotesChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_FOOTNOTES);
-            case FontChange _ -> Strings.get(Strings.ACTION_EDIT_OP_CHANGE_FONTS);
-            case LyricsChange _ -> Strings.get(Strings.ACTION_EDIT_OP_EDIT_LYRICS);
-        };
-    }
-
-    private static String spanOpNameKey(Span<?> span) {
-        return switch (span) {
-            case Beam _ -> Strings.ACTION_EDIT_OP_BEAMING;
-            case Tuplet _ -> Strings.ACTION_EDIT_OP_TUPLET;
-            case Hairpin hairpin -> switch (hairpin.getKind()) {
-                case CRESCENDO -> Strings.ACTION_EDIT_OP_CRESCENDO;
-                case DIMINUENDO -> Strings.ACTION_EDIT_OP_DIMINUENDO;
-            };
-            case Trill _ -> Strings.ACTION_EDIT_OP_TRILL;
-            case Ending _ -> Strings.ACTION_EDIT_OP_ENDING;
-        };
+        return Strings.get(labeledKey, step.opName().text());
     }
 }

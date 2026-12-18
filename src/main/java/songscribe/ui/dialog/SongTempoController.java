@@ -20,6 +20,7 @@
 package songscribe.ui.dialog;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.Song;
 import songscribe.dom.Tempo;
 import songscribe.ui.component.MainFrame;
@@ -54,6 +55,6 @@ public final class SongTempoController extends DialogController<Tempo, Tempo> {
     @Override
     protected AfterCommit commit(Tempo tempo) {
         return AfterCommit.from(
-            song.edit(Strings.get(Strings.ACTION_EDIT_OP_CHANGE_TEMPO), () -> song.setTempo(tempo)));
+            song.edit(OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TEMPO), () -> song.setTempo(tempo)));
     }
 }

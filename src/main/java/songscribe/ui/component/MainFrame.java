@@ -75,8 +75,7 @@ import songscribe.io.SongFileWriter;
 import songscribe.lifecycle.Shutdown;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
-import songscribe.message.notification.DocumentWasSavedNotification;
-import songscribe.message.notification.UndoStateDidChangeNotification;
+import songscribe.message.notification.ModifiedStateDidChangeNotification;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocumentsManager;
@@ -876,12 +875,7 @@ public class MainFrame extends JFrame {
     }
 
     @Handler
-    public void documentWasSaved(DocumentWasSavedNotification message) {
-        updateTitle();
-    }
-
-    @Handler
-    public void undoStateDidChange(UndoStateDidChangeNotification message) {
+    public void modifiedStateDidChange(ModifiedStateDidChangeNotification message) {
         updateTitle();
     }
 

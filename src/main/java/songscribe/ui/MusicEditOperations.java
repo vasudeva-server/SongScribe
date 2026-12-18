@@ -25,7 +25,6 @@ import java.util.LinkedHashSet;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
@@ -35,6 +34,7 @@ import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.OpName;
 import songscribe.dom.Spanning;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Stem;
@@ -282,7 +282,7 @@ public final class MusicEditOperations {
         var line = selection.line();
         var hairpin = applicable.hairpin();
 
-        line.getSong().withModification(Strings.get(applicable.nameKey()), () -> {
+        line.getSong().withModification(OpName.of(applicable.nameKey()), () -> {
             hairpin.addTo();
 
             // The hairpin is built over the range it holds once it has absorbed the

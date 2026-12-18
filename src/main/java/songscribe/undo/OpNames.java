@@ -26,14 +26,40 @@ import songscribe.Strings;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Attachment;
+import songscribe.dom.Beam;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementType;
+import songscribe.dom.Ending;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
+import songscribe.dom.OpName;
 import songscribe.dom.Slide;
-import songscribe.dom.StaffElement;
+import songscribe.dom.Span;
 import songscribe.dom.TempoChangeAttachment;
+import songscribe.dom.Trill;
+import songscribe.dom.Tuplet;
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
+import songscribe.message.mutation.ElementDeletion;
+import songscribe.message.mutation.ElementInsertion;
+import songscribe.message.mutation.ElementModification;
+import songscribe.message.mutation.ElementReplacement;
+import songscribe.message.mutation.FontChange;
+import songscribe.message.mutation.FootnotesChange;
+import songscribe.message.mutation.LineDeletion;
+import songscribe.message.mutation.LineInsertion;
+import songscribe.message.mutation.LineKeyChange;
+import songscribe.message.mutation.LyricsChange;
+import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
+import songscribe.message.mutation.RowHeightAdjustmentChange;
+import songscribe.message.mutation.SongMetadataChange;
+import songscribe.message.mutation.SpanAddition;
+import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TempoChange;
+import songscribe.message.mutation.TieAddition;
+import songscribe.message.mutation.TieRemoval;
 
 /**
  * Names an edit for the Edit menu, in the words the user would use for what they just
@@ -68,16 +94,16 @@ public final class OpNames {
      *              an empty list
      * @return the localized name for the deletion
      */
-    public static String deleteLabel(List<ElementType> types) {
+    public static OpName deleteLabel(List<ElementType> types) {
         var common = deleteKey(types.getFirst().kind());
 
         for (var type : types) {
             if (!common.equals(deleteKey(type.kind()))) {
-                return Strings.get(Strings.ACTION_EDIT_OP_DELETE_ELEMENTS);
+                return OpName.of(Strings.ACTION_EDIT_OP_DELETE_ELEMENTS);
             }
         }
 
-        return Strings.get(common, types.size());
+        return OpName.of(common, types.size());
     }
 
     /** A grace note deletes as a note. */
@@ -102,12 +128,12 @@ public final class OpNames {
      *             change
      * @return the localized name for the insertion
      */
-    public static String addLabel(ElementType type) {
+    public static OpName addLabel(ElementType type) {
         if (type.isGraceNote()) {
-            return Strings.get(Strings.ACTION_EDIT_OP_ADD_GRACE_NOTE);
+            return OpName.of(Strings.ACTION_EDIT_OP_ADD_GRACE_NOTE);
         }
 
-        return Strings.get(
+        return OpName.of(
             switch (type.kind()) {
                 case NOTE, GRACE_NOTE -> Strings.ACTION_EDIT_OP_ADD_NOTE;
                 case REST -> Strings.ACTION_EDIT_OP_ADD_REST;
@@ -118,63 +144,59 @@ public final class OpNames {
             });
     }
 
-    public static String addSlideLabel(Slide slide) {
-        return Strings.get(slide == Slide.FALL
+    public static OpName addSlideLabel(Slide slide) {
+        return OpName.of(slide == Slide.FALL
             ? Strings.ACTION_EDIT_OP_ADD_FALL
             : Strings.ACTION_EDIT_OP_ADD_GLISSANDO);
     }
 
     /** Worded as a removal, not a {@code Delete}, because a slide is not an element of its own. */
-    public static String deleteSlideLabel(Slide slide) {
-        return Strings.get(slide == Slide.FALL
+    public static OpName deleteSlideLabel(Slide slide) {
+        return OpName.of(slide == Slide.FALL
             ? Strings.ACTION_EDIT_OP_DELETE_FALL
             : Strings.ACTION_EDIT_OP_DELETE_GLISSANDO);
     }
 
-    public static String deleteHairpinLabel(Hairpin hairpin) {
-        return Strings.get(hairpin.getKind() == Hairpin.Kind.CRESCENDO
+    public static OpName deleteHairpinLabel(Hairpin hairpin) {
+        return OpName.of(hairpin.getKind() == Hairpin.Kind.CRESCENDO
             ? Strings.ACTION_EDIT_OP_DELETE_CRESCENDO
             : Strings.ACTION_EDIT_OP_DELETE_DIMINUENDO);
     }
 
-    public static String deleteEndingLabel() {
-        return Strings.get(Strings.ACTION_EDIT_OP_DELETE_ENDING);
+    public static OpName deleteEndingLabel() {
+        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_ENDING);
     }
 
-    public static String deleteLineLabel() {
-        return Strings.get(Strings.ACTION_EDIT_OP_DELETE_LINE);
+    public static OpName deleteLineLabel() {
+        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_LINE);
     }
 
-    public static String removeTieLabel() {
-        return Strings.get(Strings.ACTION_EDIT_OP_REMOVE_TIE);
+    public static OpName removeTieLabel() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TIE);
     }
 
-    public static String removeBeamLabel() {
-        return Strings.get(Strings.ACTION_EDIT_OP_REMOVE_BEAM);
+    public static OpName removeBeamLabel() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_BEAM);
     }
 
-    public static String removeTupletLabel() {
-        return Strings.get(Strings.ACTION_EDIT_OP_REMOVE_TUPLET);
+    public static OpName removeTupletLabel() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TUPLET);
     }
 
-    public static String removeTrillLabel() {
-        return Strings.get(Strings.ACTION_EDIT_OP_REMOVE_TRILL);
+    public static OpName removeTrillLabel() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TRILL);
     }
 
-    public static String removeAccidentalLabel() {
-        return Strings.get(Strings.ACTION_EDIT_OP_REMOVE_ACCIDENTAL);
-    }
-
-    public static String removeArticulationLabel(ArticulationType type) {
-        return Strings.get(switch (type) {
+    public static OpName removeArticulationLabel(ArticulationType type) {
+        return OpName.of(switch (type) {
             case STACCATO -> Strings.ACTION_EDIT_OP_REMOVE_STACCATO;
             case ACCENT -> Strings.ACTION_EDIT_OP_REMOVE_ACCENT;
         });
     }
 
     /** The kinds that also have a dialog share its Remove-button key: both reach the same edit. */
-    public static String removeAttachmentLabel(Attachment attachment) {
-        return Strings.get(switch (attachment) {
+    public static OpName removeAttachmentLabel(Attachment attachment) {
+        return OpName.of(switch (attachment) {
             case FermataAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_FERMATA;
             case DynamicAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_DYNAMIC;
             case AnnotationAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_ANNOTATION;
@@ -183,15 +205,88 @@ public final class OpNames {
         });
     }
 
-    public static String lyricLabel(String beforeText, String afterText) {
+    public static OpName lyricLabel(String beforeText, String afterText) {
         if (beforeText.isEmpty() && !afterText.isEmpty()) {
-            return Strings.get(Strings.ACTION_EDIT_OP_ADD_LYRIC);
+            return OpName.of(Strings.ACTION_EDIT_OP_ADD_LYRIC);
         }
 
         if (!beforeText.isEmpty() && afterText.isEmpty()) {
-            return Strings.get(Strings.ACTION_EDIT_OP_DELETE_LYRIC);
+            return OpName.of(Strings.ACTION_EDIT_OP_DELETE_LYRIC);
         }
 
-        return Strings.get(Strings.ACTION_EDIT_OP_EDIT_LYRIC);
+        return OpName.of(Strings.ACTION_EDIT_OP_EDIT_LYRIC);
+    }
+
+    /** Names an edit that has no name of its own by the change in it that outranks the others. */
+    public static OpName changesLabel(MutationBatch batch) {
+        return changeLabel(dominantMutation(batch));
+    }
+
+    /** Declared weakest first: a later constant outranks an earlier one. */
+    private enum LabelPrecedence {
+        ACCIDENTAL_RESTAMP,
+        SPAN_OR_TIE,
+        PROPERTY,
+        ELEMENT,
+        LINE
+    }
+
+    private static LabelPrecedence precedenceOf(Mutation mutation) {
+        return switch (mutation) {
+            case LineInsertion _, LineDeletion _ -> LabelPrecedence.LINE;
+            case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _ ->
+                LabelPrecedence.ELEMENT;
+
+            case LineKeyChange _, DocumentMutation _ -> LabelPrecedence.PROPERTY;
+            case AccidentalRestamp _ -> LabelPrecedence.ACCIDENTAL_RESTAMP;
+
+            case SpanAddition _, SpanRemoval _, TieAddition _, TieRemoval _ -> LabelPrecedence.SPAN_OR_TIE;
+        };
+    }
+
+    private static Mutation dominantMutation(MutationBatch batch) {
+        var dominant = batch.first();
+
+        for (var mutation : batch.mutations()) {
+            if (precedenceOf(mutation).compareTo(precedenceOf(dominant)) > 0) {
+                dominant = mutation;
+            }
+        }
+
+        return dominant;
+    }
+
+    private static OpName changeLabel(Mutation dominant) {
+        return switch (dominant) {
+            case ElementInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_NOTE);
+            case ElementDeletion deletion -> OpName.of(Strings.ACTION_EDIT_OP_DELETE_NOTE, deletion.range().size());
+            case ElementReplacement _ -> OpName.of(Strings.ACTION_EDIT_OP_REPLACE_NOTE);
+            case ElementModification _, AccidentalRestamp _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE);
+            case LineInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_LINE);
+            case LineDeletion _ -> OpName.of(Strings.ACTION_EDIT_OP_DELETE_LINE);
+            case LineKeyChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
+            case RowHeightAdjustmentChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
+            case TieAddition _, TieRemoval _ -> OpName.of(Strings.ACTION_EDIT_OP_TIE);
+            case SpanAddition addition -> spanLabel(addition.span());
+            case SpanRemoval removal -> spanLabel(removal.span());
+            case SongMetadataChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_ATTRIBUTION);
+            case TempoChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TEMPO);
+            case FootnotesChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_FOOTNOTES);
+            case FontChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_FONTS);
+            case LyricsChange _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LYRICS);
+        };
+    }
+
+    private static OpName spanLabel(Span<?> span) {
+        return OpName.of(switch (span) {
+            case Beam _ -> Strings.ACTION_EDIT_OP_BEAMING;
+            case Tuplet _ -> Strings.ACTION_EDIT_OP_TUPLET;
+            case Hairpin hairpin -> switch (hairpin.getKind()) {
+                case CRESCENDO -> Strings.ACTION_EDIT_OP_CRESCENDO;
+                case DIMINUENDO -> Strings.ACTION_EDIT_OP_DIMINUENDO;
+            };
+            case Trill _ -> Strings.ACTION_EDIT_OP_TRILL;
+            case Ending _ -> Strings.ACTION_EDIT_OP_ENDING;
+        });
     }
 }

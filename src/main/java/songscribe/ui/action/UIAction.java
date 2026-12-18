@@ -31,10 +31,10 @@ import javax.swing.KeyStroke;
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
-import songscribe.Strings;
 import songscribe.dom.ElementChange;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
+import songscribe.dom.OpName;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.message.HandlerPriority;
@@ -425,8 +425,8 @@ public class UIAction extends AbstractAction {
     /**
      * Returns {@code null} if none is declared.
      */
-    public @Nullable String getUndoOpName() {
-        return undoOpNameKey == null ? null : Strings.get(undoOpNameKey);
+    public @Nullable OpName getUndoOpName() {
+        return undoOpNameKey == null ? null : OpName.of(undoOpNameKey);
     }
 
     @Override

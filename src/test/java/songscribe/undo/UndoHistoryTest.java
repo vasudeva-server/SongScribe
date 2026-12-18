@@ -34,6 +34,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.Key;
+import songscribe.dom.OpName;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
@@ -52,8 +53,8 @@ class UndoHistoryTest extends UnitTest {
 
     private static final String ONE_NOTE = "0";
 
-    private static final String LABEL = "the edit's own label";
-    private static final String PENDING_NAME = "the pending name";
+    private static final OpName LABEL = OpName.of(Strings.ACTION_EDIT_OP_PASTE);
+    private static final OpName PENDING_NAME = OpName.of(Strings.ACTION_EDIT_OP_CUT);
 
     @Test
     void testADocumentStaysModifiedWhenTheHistoryDroppedItsFirstEdit() {
@@ -109,7 +110,7 @@ class UndoHistoryTest extends UnitTest {
      * @param pendingName  the name given around the edit, or null for none
      * @param expectedName the name of the step
      */
-    private record NameCase(String description, @Nullable String label, @Nullable String pendingName, String expectedName) {
+    private record NameCase(String description, @Nullable OpName label, @Nullable OpName pendingName, OpName expectedName) {
 
         @Override
         public String toString() {
@@ -118,7 +119,7 @@ class UndoHistoryTest extends UnitTest {
     }
 
     static Stream<NameCase> nameCases() {
-        var nameOfTheChange = Strings.get(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
+        var nameOfTheChange = OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
 
         return Stream.of(
             new NameCase("a label and a pending name", LABEL, PENDING_NAME, LABEL),
@@ -140,12 +141,12 @@ class UndoHistoryTest extends UnitTest {
                 () -> song.edit(testCase.label(), () -> song.setRowHeightAdjustmentSs(new Ss(1))));
 
             assertThat(history.undoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, testCase.expectedName()));
+                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, testCase.expectedName().text()));
 
             history.undo();
 
             assertThat(history.redoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_REDO_LABELED, testCase.expectedName()));
+                .isEqualTo(Strings.get(Strings.ACTION_EDIT_REDO_LABELED, testCase.expectedName().text()));
         }
     }
 

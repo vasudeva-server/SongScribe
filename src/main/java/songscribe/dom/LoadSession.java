@@ -75,12 +75,12 @@ final class LoadSession extends ModificationSession {
     }
 
     @Override
-    void withModification(String label, Runnable body) {
+    void withModification(OpName label, Runnable body) {
         body.run();
     }
 
     @Override
-    EditOutcome edit(@Nullable String label, Runnable body) {
+    EditOutcome edit(@Nullable OpName label, Runnable body) {
         body.run();
         return EditOutcome.ACCEPTED;
     }

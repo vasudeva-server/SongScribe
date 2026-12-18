@@ -25,6 +25,7 @@ import songscribe.Strings;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.MetronomeAttachment;
+import songscribe.dom.OpName;
 
 /**
  * Reads and writes the beat change on one element, for {@link BeatChangeDialog}. A beat change
@@ -40,8 +41,8 @@ public final class BeatChangeController extends MetronomeDialogController<BeatCh
     }
 
     @Override
-    protected String opLabel(AttachmentOp op) {
-        return Strings.get(switch (op) {
+    protected OpName opLabel(AttachmentOp op) {
+        return OpName.of(switch (op) {
             case ADD -> Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE;
             case CHANGE -> Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE;
             case REMOVE -> Strings.ACTION_EDIT_OP_REMOVE_BEAT_CHANGE;

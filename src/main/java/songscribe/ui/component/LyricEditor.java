@@ -71,6 +71,7 @@ import songscribe.dom.LyricChain;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricPosition;
 import songscribe.dom.LyricWrite;
+import songscribe.dom.OpName;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
@@ -813,7 +814,7 @@ public final class LyricEditor extends MyJTextField {
      * Evaluate before opening the modification bracket: the op-name is captured at the depth
      * 0->1 transition only.
      */
-    private String commitOpName() {
+    private OpName commitOpName() {
         var existingLyric = element.getLyricForScript(activeScript);
         var beforeText = existingLyric instanceof Lyric.Syllable existingSyllable
             ? existingSyllable.text().value()

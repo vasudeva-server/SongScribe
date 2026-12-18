@@ -62,7 +62,7 @@ final class EditSession extends ModificationSession {
 
     private static final class OpenEdit {
 
-        private final @Nullable String label;
+        private final @Nullable OpName label;
 
         // Mutable: each removal a modification rule records is appended while the rules run.
         private final List<Mutation> batch = new ArrayList<>();
@@ -75,7 +75,7 @@ final class EditSession extends ModificationSession {
 
         private int depth = 0;
 
-        OpenEdit(@Nullable String label) {
+        OpenEdit(@Nullable OpName label) {
             this.label = label;
             this.report = new ChangeReport.Builder();
         }
@@ -129,7 +129,7 @@ final class EditSession extends ModificationSession {
         replay(() -> replayer.redo(edit.batch().mutations()));
     }
 
-    private OpenEdit beginModification(@Nullable String label) {
+    private OpenEdit beginModification(@Nullable OpName label) {
         var edit = openEdit;
 
         if (edit == null) {
@@ -234,12 +234,12 @@ final class EditSession extends ModificationSession {
     }
 
     @Override
-    void withModification(String label, Runnable body) {
+    void withModification(OpName label, Runnable body) {
         inBracket(label, body);
     }
 
     @Override
-    EditOutcome edit(@Nullable String label, Runnable body) {
+    EditOutcome edit(@Nullable OpName label, Runnable body) {
         if (isModifying()) {
             throw new IllegalStateException("an edit was started inside an open modification bracket");
         }
@@ -274,7 +274,7 @@ final class EditSession extends ModificationSession {
      * A body that throws closes the bracket, and no rule can replace its exception with one of
      * its own.
      */
-    private EditOutcome inBracket(@Nullable String label, Runnable body) {
+    private EditOutcome inBracket(@Nullable OpName label, Runnable body) {
         var edit = beginModification(label);
 
         try {

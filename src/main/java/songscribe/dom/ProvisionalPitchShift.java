@@ -115,7 +115,7 @@ public final class ProvisionalPitchShift {
             return;
         }
 
-        song.withModification(Strings.get(Strings.ACTION_EDIT_OP_MOVE_NOTE), () -> {
+        song.withModification(OpName.of(Strings.ACTION_EDIT_OP_MOVE_NOTE), () -> {
             // Every note goes back before any move is recorded: a record's before-element is the
             // note as it stands when the record is made, and the chain walk run by an earlier
             // record reads the later notes where they really were.

@@ -25,6 +25,7 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AnnotationAttachment;
+import songscribe.dom.OpName;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
@@ -70,7 +71,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         return target.element();
     }
 
-    protected abstract String opLabel(AttachmentOp op);
+    protected abstract OpName opLabel(AttachmentOp op);
 
     protected abstract AttachmentKind<?> kind();
 

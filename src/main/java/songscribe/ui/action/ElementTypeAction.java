@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.ElementType;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.message.MessageCenter;
 import songscribe.message.notification.BarWasSelectedNotification;
@@ -284,7 +285,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     }
 
     @Override
-    public @Nullable String getUndoOpName() {
+    public @Nullable OpName getUndoOpName() {
         if (!isBarLineOrRepeatReplace()) {
             return super.getUndoOpName();
         }
@@ -298,11 +299,11 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
         var selectedType = selectedElements.getFirst().getType();
 
         if (selectedType.isRepeat()) {
-            return Strings.get(Strings.ACTION_EDIT_OP_CHANGE_REPEAT);
+            return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_REPEAT);
         }
 
         if (selectedType.isBarLine()) {
-            return Strings.get(Strings.ACTION_EDIT_OP_CHANGE_BARLINE);
+            return OpName.of(Strings.ACTION_EDIT_OP_CHANGE_BARLINE);
         }
 
         return super.getUndoOpName();
