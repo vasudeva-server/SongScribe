@@ -15,7 +15,7 @@ Tests: none (`src/test/java/songscribe/lifecycle/` does not exist).
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | `Shutdown` has no test and no seam: its at-most-once invariant and `now()`'s promise are reachable only through `System.exit` and the process hook, and no production caller needs a second sequence or another exit, so a seam would be a test-only injection point. Coverage of `Shutdown` is expected to be empty. |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
