@@ -58,6 +58,6 @@ public class QuitAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        Shutdown.now();
+        Shutdown.requestQuit();
     }
 }

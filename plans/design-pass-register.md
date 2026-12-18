@@ -560,7 +560,7 @@ the reason for it is still in hand.
 - **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
   Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:263`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
-  `Disposable` (`lifecycle/Disposable.java:39-40` bars that). The owner decides whether each has an
+  `Disposable` (`lifecycle/Disposable.java:26-27` bars that). The owner decides whether each has an
   owner, and whether it stays reachable.
 - **→ Pass 20.** `SelectionCoordinator.spliceElementRange` (`ui/selection/SelectionCoordinator.java:381`)
   folds the selected range over `notification.getBatch().mutations()` with

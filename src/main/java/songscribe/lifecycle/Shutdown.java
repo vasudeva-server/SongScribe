@@ -27,7 +27,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The quit sequence of the process, and the registry of the tasks it runs.
  *
- * <p>A task may be registered from any thread. An EDT task or a JVM task runs at most once,
+ * <p>A task may be registered from any thread. A task must be registered before the quit begins;
+ * one registered later may not run. An EDT task or a JVM task runs at most once,
  * whether the quit sequence or the shutdown hook reaches it first.
  */
 public final class Shutdown {
@@ -62,7 +63,7 @@ public final class Shutdown {
      * is still asking its confirm tasks. This call has then run no EDT task and no JVM task.
      * Otherwise the process exits.
      */
-    public static void now() {
+    public static void requestQuit() {
         if (shutdown()) {
             LOG.info("Application shutting down");
             System.exit(0);
@@ -77,7 +78,7 @@ public final class Shutdown {
 
     /**
      * The task runs on the EDT, and only when the quit sequence goes ahead. An exit that does not
-     * pass through {@link #now()} does not run it.
+     * pass through {@link #requestQuit()} does not run it.
      */
     public static void registerEDTTask(String tag, Runnable task) {
         INSTANCE.edtPhase.register(tag, task);
@@ -113,14 +114,9 @@ public final class Shutdown {
     }
 
     private static void runJVMTasksFromHook() {
-        try {
-            var ranCount = INSTANCE.jvmPhase.runLIFO();
-            if (ranCount > 0) {
-                LOG.info("Ran {} JVM tasks from the shutdown hook", ranCount);
-            }
-        } catch (Throwable t) {
-            // Boundary catch so the JVM doesn't print a raw stack trace on its way out.
-            LOG.error("Exception escaping JVM shutdown hook", t);
+        var ranCount = INSTANCE.jvmPhase.runLIFO();
+        if (ranCount > 0) {
+            LOG.info("Ran {} JVM tasks from the shutdown hook", ranCount);
         }
     }
 
@@ -152,7 +148,7 @@ public final class Shutdown {
                         ranCount++;
                         LOG.info("Ran {} cleanup: {}", name, task.tag());
                     }
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     LOG.error("Exception in {} cleanup task '{}'", name, task.tag(), e);
                 }
             }

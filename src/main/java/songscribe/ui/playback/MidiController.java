@@ -163,7 +163,6 @@ public final class MidiController {
             sequencer.getTransmitter().setReceiver(midiReceiver);
             sequencer.open();
             LOG.info("MIDI initialized");
-            Shutdown.registerJVMTask("midi", MidiController::closeMidi);
         } catch (Exception e) {
             LOG.warn("MIDI initialization failed", e);
             MainFrame.enqueueStartupError(new MainFrame.StartupError.Warning(
@@ -210,6 +209,7 @@ public final class MidiController {
     /** @return a latch that reaches zero when initialization is complete, in success or failure */
     public static CountDownLatch openMidiAsync() {
         var ready = new CountDownLatch(1);
+        Shutdown.registerJVMTask("midi", MidiController::closeMidi);
         var thread = new Thread(() -> {
             try {
                 openMidi();

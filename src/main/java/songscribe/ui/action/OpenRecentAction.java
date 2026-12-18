@@ -24,12 +24,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import songscribe.Strings;
+import songscribe.lifecycle.Disposable;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.component.MainFrame;
 
-public class OpenRecentAction extends UIAction {
+public class OpenRecentAction extends UIAction implements Disposable {
 
     private final Path path;
 
@@ -52,5 +53,10 @@ public class OpenRecentAction extends UIAction {
         }
 
         getMainFrame().openFile(path.toFile());
+    }
+
+    @Override
+    public void dispose() {
+        endSubscription();
     }
 }

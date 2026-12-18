@@ -33,7 +33,8 @@
 
 ## Subscribing
 
-- Subscribe in the constructor, and implement `Disposable` in every class that does.
+- Subscribe in the constructor. Implement `Disposable` when the class subscribes through a
+  `MessageSubscription` and an owner retires its instances.
 - Keep a strong reference to a subscriber for as long as it should receive messages.
 - Register a process-lifetime subscriber with `MessageSubscription.addProcessListener`, and drop
   the reference; a static field kept only to prevent collection is

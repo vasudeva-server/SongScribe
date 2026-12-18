@@ -35,20 +35,15 @@ public final class MessageSubscription implements Disposable {
 
     private final Object listener;
 
-    /**
-     * Registers {@code listener}'s {@code @Handler} methods with the bus.
-     *
-     * @effects the listener begins receiving messages
-     */
+    /** @effects the listener begins receiving messages */
     public MessageSubscription(Object listener) {
         this.listener = listener;
         MessageCenter.subscribe(listener);
     }
 
     /**
-     * Registers {@code listener}'s {@code @Handler} methods with the bus for the life of the
-     * process. The registration cannot be ended, so pass only a listener that must receive
-     * messages until the process exits.
+     * The registration cannot be ended, so pass only a listener that must receive messages until
+     * the process exits.
      *
      * @effects the listener begins receiving messages
      * @effects the listener stays reachable and registered for the life of the process, though

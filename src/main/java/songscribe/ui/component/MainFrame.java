@@ -227,7 +227,7 @@ public class MainFrame extends JFrame {
             new WindowAdapter() {
                 @Override
                 public void windowClosing(WindowEvent e) {
-                    Shutdown.now();
+                    Shutdown.requestQuit();
                 }
             }
         );
@@ -541,7 +541,7 @@ public class MainFrame extends JFrame {
 
         if (desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
             desktop.setQuitHandler((_, response) -> {
-                Shutdown.now();
+                Shutdown.requestQuit();
                 response.cancelQuit();
             });
         }

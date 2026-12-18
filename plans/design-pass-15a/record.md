@@ -47,9 +47,6 @@ other file holds.
 - **→ Pass 28.** `MessageSubscription` stores the listener but not the bus. After the test-only
   `MessageCenter.setBus` (callers in `MessageCenterTestHelper.java:82`, `:131`), `dispose` unsubscribes
   from a bus the listener never joined.
-- **Not traced, no step owns it yet.** `registerJVMTask("midi")` runs on the `midi-init` daemon thread
-  (`ui/playback/MidiController.java:166`). A quit that completes before MIDI init leaves `closeMidi`
-  unregistered and never run.
 - **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
   Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:263`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing

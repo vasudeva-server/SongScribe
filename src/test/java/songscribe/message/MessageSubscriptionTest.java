@@ -31,17 +31,10 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The contract {@link MessageSubscription} is written against: constructing one registers the
- * listener, and disposing it unregisters the listener. A listener
- * registered with {@link MessageSubscription#addProcessListener} keeps receiving messages after its
- * creator drops it.
- */
+/** Tests derived from the contract in the Javadoc of {@link MessageSubscription}. */
 class MessageSubscriptionTest extends UnitTest {
 
     private static final int MAX_GC_ATTEMPTS = 50;
-
-    private static final long GC_PAUSE_MILLIS = 20;
 
     /** Posted only by this test, so nothing else that posts on the class's bus reaches the listener. */
     private static final class ProbeMessage extends Message {}
@@ -61,10 +54,12 @@ class MessageSubscriptionTest extends UnitTest {
         var listener = new RecordingListener();
         var deliveredMessage = new ProbeMessage();
 
-        MessageCenter.post(deliveredMessage);
-        assertThat(listener.received).containsExactly(deliveredMessage);
-
-        listener.subscription.dispose();
+        try {
+            MessageCenter.post(deliveredMessage);
+            assertThat(listener.received).containsExactly(deliveredMessage);
+        } finally {
+            listener.subscription.dispose();
+        }
 
         MessageCenter.post(new ProbeMessage());
         assertThat(listener.received).containsExactly(deliveredMessage);
@@ -74,22 +69,23 @@ class MessageSubscriptionTest extends UnitTest {
      * A process listener keeps receiving messages after its creator drops it.
      *
      * <p>The test depends on the JVM honoring {@code System.gc()}: it collects until a control
-     * listener that nothing holds is gone. A failure of the control assertion means the collector
-     * did not run, not that the bus is wrong.
+     * listener that nothing holds is gone. A failure of the control assertion means either that the
+     * collector did not run within {@code MAX_GC_ATTEMPTS} attempts, or that the bus no longer
+     * holds subscribers weakly; in both cases the rest of the test proves nothing.
      */
     @Test
-    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt() throws InterruptedException {
+    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt() {
         var received = new ArrayList<ProbeMessage>();
         MessageSubscription.addProcessListener(new ProcessListener(received));
         var control = subscribeUnheldListener();
 
         for (var attempt = 0; attempt < MAX_GC_ATTEMPTS && control.get() != null; attempt++) {
             System.gc();
-            Thread.sleep(GC_PAUSE_MILLIS);
         }
 
         assertThat(control.get())
-            .as("a listener nothing holds is collected, so the bus holds weakly")
+            .as("a listener nothing holds is collected: either the collector did not run within "
+                + "MAX_GC_ATTEMPTS attempts, or the bus no longer holds subscribers weakly")
             .isNull();
 
         var message = new ProbeMessage();

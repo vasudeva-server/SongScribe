@@ -37,7 +37,6 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
-import songscribe.lifecycle.Disposable;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.BarWasSelectedNotification;
@@ -77,7 +76,7 @@ import songscribe.util.UIUtils;
  * {@code Timer}, {@code SwingWorker}, a non-modal dialog) declares its name with the labeled
  * {@code withModification(String, Runnable)} overload instead.
  */
-public class UIAction extends AbstractAction implements Disposable {
+public class UIAction extends AbstractAction {
 
     public enum Flag {
         NONE(0),
@@ -312,9 +311,11 @@ public class UIAction extends AbstractAction implements Disposable {
         subscription = new MessageSubscription(this);
     }
 
-    /** Must not be called on an action constant, which lives for the process. */
-    @Override
-    public void dispose() {
+    /**
+     * The action's enabled state no longer follows the app afterwards, so the action must not be
+     * used again.
+     */
+    protected final void endSubscription() {
         subscription.dispose();
     }
 
