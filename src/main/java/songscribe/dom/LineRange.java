@@ -29,4 +29,15 @@ package songscribe.dom;
  * @param lastIndex  the index of the line the change ends on, which is not less than
  *                   {@code firstIndex}
  */
-public record LineRange(int firstIndex, int lastIndex) { }
+public record LineRange(int firstIndex, int lastIndex) {
+
+    /** The first line as a person counts it, from 1. */
+    public int firstLineNumber() {
+        return firstIndex + 1;
+    }
+
+    /** The last line as a person counts it, from 1. */
+    public int lastLineNumber() {
+        return lastIndex + 1;
+    }
+}

@@ -57,7 +57,7 @@ final class BalancedRepeatsCheck implements LintCheck {
 
     private static void addFindings(List<LintFinding> findings, Song song, List<ElementLocation> locations, LintReason reason) {
         for (var location : locations) {
-            findings.add(new LintFinding(reason, song.elementAt(location)));
+            findings.add(new LintFinding(reason, song.elementAt(location), location));
         }
     }
 }

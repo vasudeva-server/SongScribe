@@ -31,7 +31,7 @@ public final class ConflictingHostSyllableException extends RefusedSongException
      */
     ConflictingHostSyllableException(ElementLocation location) {
         super(
-            "a syllable conflicts with the lyric of its paired grace note at line " + (location.lineIndex() + 1) +
-            ", element " + (location.elementIndex() + 1));
+            "a syllable conflicts with the lyric of its paired grace note at line " + location.lineNumber() +
+            ", element " + location.elementNumber());
     }
 }

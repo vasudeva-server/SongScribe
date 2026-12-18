@@ -29,7 +29,7 @@ public final class SpeedOutOfRangeException extends RefusedSongException {
      */
     SpeedOutOfRangeException(ElementLocation location) {
         super(
-            "the speed leaves its range at line " + (location.lineIndex() + 1) +
-            ", element " + (location.elementIndex() + 1));
+            "the speed leaves its range at line " + location.lineNumber() +
+            ", element " + location.elementNumber());
     }
 }

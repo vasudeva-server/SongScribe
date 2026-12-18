@@ -237,17 +237,16 @@ final class MessagesPanelDriver {
         throw new AssertionError("no lint row has the mark");
     }
 
+    ReportRow rowAt(int row) {
+        return rows().get(row);
+    }
+
     LintFinding findingOfRow(int row) {
         if (!(rows().get(row) instanceof ReportRow.LintRow lintRow)) {
             throw new AssertionError("row " + row + " is not a lint row");
         }
 
-        var mark = lintRow.mark();
-
-        return findings().stream()
-            .filter(finding -> finding.mark().equals(mark))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("no finding has the mark of row " + row));
+        return lintRow.finding();
     }
 
     static boolean isRepeatMark(LintMark mark) {

@@ -32,6 +32,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
+import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
 import songscribe.e2e.SongFixture.Place;
 
@@ -44,6 +45,8 @@ import static songscribe.e2e.AttachmentDialogDriver.TEMPO_CHANGE;
  * which attachment is unit-tested.
  */
 class AttachmentNotHeldReportTest extends E2ETest {
+
+    private static final LineRange FIRST_LINE_RANGE = new LineRange(ScoreDriver.FIRST_LINE, ScoreDriver.FIRST_LINE);
 
     private final DialogDriver dialogs = new DialogDriver(app);
     private final MessagesPanelDriver messages = new MessagesPanelDriver(score);
@@ -93,7 +96,7 @@ class AttachmentNotHeldReportTest extends E2ETest {
     }
 
     private static List<String> firstLineRow(ChangeHeading heading, ChangeReason reason) {
-        return List.of(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, ScoreDriver.FIRST_LINE + 1),
+        return List.of(heading.text(), Strings.get(Strings.REPORT_LOCATION_LINE, FIRST_LINE_RANGE.firstLineNumber()),
             reason.text());
     }
 

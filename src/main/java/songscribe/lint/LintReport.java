@@ -63,7 +63,7 @@ public final class LintReport {
         }
 
         findings.sort(
-            Comparator.comparing((LintFinding finding) -> finding.element().location(), ElementLocation.SONG_ORDER)
+            Comparator.comparing(LintFinding::location, ElementLocation.SONG_ORDER)
                       .thenComparing(LintFinding::rule)
                       .thenComparing(LintFinding::reason));
 

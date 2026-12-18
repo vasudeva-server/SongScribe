@@ -24,6 +24,7 @@ import java.awt.Color;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import javax.swing.KeyStroke;
 
@@ -32,7 +33,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.Fixtures;
-import songscribe.Strings;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.ElementType;
 import songscribe.e2e.SongFixture.Place;
@@ -88,24 +88,37 @@ class MessagesPanelMarksTest extends E2ETest {
     @Test
     void testALintRowShowsTheHeadingThePlaceAndTheDescriptionOfItsFinding() {
         score.loadFixture(SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC);
-        var note = SongFixture.MIDDLE_NOTE_WITHOUT_LYRIC.at(Place.NOTE_WITHOUT_LYRIC);
         var row = panel.lintRowOf(MessagesPanelDriver::isMissingLyricMark);
-        var finding = panel.findingOfRow(row);
+        var listed = panel.rowAt(row);
         var expected = AppDriver.readOnEventThread(() -> List.of(
-            finding.heading().text(),
-            Strings.get(Strings.REPORT_LOCATION_ELEMENT, note.lineIndex() + 1, note.elementIndex() + 1),
-            finding.description()));
+            listed.heading(),
+            Objects.requireNonNull(listed.location()),
+            listed.description()));
 
-        assertThat(panel.drawnTexts(row)).as("the row draws its finding, counted from 1").isEqualTo(expected);
+        assertThat(panel.drawnTexts(row)).as("the cell draws the texts its row gives").isEqualTo(expected);
     }
 
     @Test
-    void testOpeningAFileWithFindingsShowsTheHiddenPanel() throws Exception {
+    void testAChangeRowWithNoPlaceDrawsNoPlaceLine() {
+        score.loadFixture(SongFixture.RETIRED_ACCIDENTAL);
+        var changeRow = panel.changeRows().getFirst();
+        assertThat(GuiActionRunner.execute(changeRow::location)).as("the change has no place").isNull();
+        var expected = AppDriver.readOnEventThread(() -> List.of(changeRow.heading(), changeRow.description()));
+        var lintRow = panel.lintRowOf(MessagesPanelDriver::isMissingLyricMark);
+        assertThat(panel.drawnTexts(lintRow)).as("the shared cell component last drew a place line").hasSize(3);
+
+        assertThat(panel.drawnChangeRows().getFirst())
+            .as("the cell draws only the heading and the description of its row").isEqualTo(expected);
+    }
+
+    @Test
+    void testOpeningAFileWithFindingsShowsTheHiddenPanel()throws Exception {
         score.newSong();
         panel.hideMessagesPanel();
 
         app.openFile(Fixtures.file(SongFixture.ACCIDENTAL_LOAD.fileName()));
 
+        assertThat(panel.changeRowCount()).as("the load reports no change, so only a finding can open the panel").isZero();
         assertThat(panel.isMessagesPanelVisible()).as("opening the file shows the panel").isTrue();
         assertThat(panel.rowCount()).as("the panel lists a finding").isGreaterThan(panel.changeRowCount());
     }

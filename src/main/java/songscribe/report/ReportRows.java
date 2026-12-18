@@ -46,8 +46,6 @@ public final class ReportRows {
     }
 
     /**
-     * @param lintReport the current lint report of the song, so that each finding's element is in a
-     *                   line of the song
      * @param changes the report of the most recent edit, undo, redo or load of the song
      * @return a {@link ChangeRow} for each change in {@code changes} and a {@link LintRow} for each
      *         finding in {@code lintReport}
@@ -56,10 +54,6 @@ public final class ReportRows {
      *            ascending order of their first line
      * @invariant change rows that this order does not separate keep the order of {@code changes}
      * @invariant the lint rows keep the order of {@code lintReport}
-     * @invariant the location of a change row is {@code null} for a change with no place, else it
-     *            names the change's lines, counted from 1
-     * @invariant the location of a lint row names the line and the element of its finding's mark,
-     *            counted from 1, and the row holds that mark
      */
     public static ReportRows of(LintReport lintReport, ChangeReport changes) {
         var rows = new ArrayList<ReportRow>();
@@ -68,12 +62,15 @@ public final class ReportRows {
         changes.changes().stream().sorted(CHANGE_ORDER).map(ChangeRow::new).forEach(rows::add);
 
         for (var finding : lintReport.findings()) {
-            rows.add(LintRow.of(finding));
+            rows.add(new LintRow(finding));
         }
 
         return new ReportRows(rows);
     }
 
+    /**
+     * @return the rows; the list cannot be modified
+     */
     public List<ReportRow> rows() {
         return rows;
     }

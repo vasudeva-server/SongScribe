@@ -30,8 +30,8 @@ import songscribe.util.GraphicUtils;
 /**
  * What the Messages panel lists, named by the most urgent kind of row it holds.
  * <p>
- * The constants are declared from the least urgent to the most urgent, and {@link #of(ReportRows)}
- * compares them by that order.
+ * The constants are declared from the least urgent to the most urgent. Reordering them changes which
+ * status a list of mixed rows shows.
  */
 public enum ReportStatus {
 
@@ -64,6 +64,9 @@ public enum ReportStatus {
         };
     }
 
+    /**
+     * @param size the length of the icon's longer side, in pixels before the user-interface scale
+     */
     public Icon icon(int size) {
         return iconLoader.apply(iconFile, size);
     }

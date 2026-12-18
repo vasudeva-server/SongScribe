@@ -11,4 +11,14 @@ public record ElementLocation(int lineIndex, int elementIndex) {
     /** By line, then by element within the line. */
     public static final Comparator<ElementLocation> SONG_ORDER =
         Comparator.comparingInt(ElementLocation::lineIndex).thenComparingInt(ElementLocation::elementIndex);
+
+    /** The line as a person counts it, from 1. */
+    public int lineNumber() {
+        return lineIndex + 1;
+    }
+
+    /** The element within its line as a person counts it, from 1. */
+    public int elementNumber() {
+        return elementIndex + 1;
+    }
 }

@@ -184,6 +184,9 @@ enum SongFixture {
         Place.KEY_CHANGE_OF_THIRD_LINE, onThirdLine(3),
         Place.NOTE_AFTER_KEY_CHANGE_OF_THIRD_LINE, onThirdLine(4))),
 
+    /** One note with no lyric, whose accidental is the retired natural-flat. */
+    RETIRED_ACCIDENTAL("retired-accidental", Map.of()),
+
     /** Two notes, a left-right repeat and two notes; the second note has a lyric. */
     REPEAT_BETWEEN_NOTE_PAIRS("repeat-between-note-pairs", Map.of(
         Place.LAST_NOTE_BEFORE_REPEAT, onFirstLine(1),

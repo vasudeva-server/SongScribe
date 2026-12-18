@@ -83,6 +83,8 @@ import songscribe.util.UIUtils;
  * the rows of the other: the lint report is a state, the last {@link ChangeReport} an event that
  * every edit, undo, redo and load replaces (an undo or redo leaves none).
  *
+ * <p>A load shows the panel when it leaves any row and hides it when it leaves none.
+ *
  * <p>A selected lint row always has its tooltip on screen: the selection clears when the score
  * dismisses the tooltip, when the panel is hidden, and when the pointer leaves the list.
  *

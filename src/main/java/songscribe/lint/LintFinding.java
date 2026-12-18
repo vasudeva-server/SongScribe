@@ -20,12 +20,51 @@
 
 package songscribe.lint;
 
+import songscribe.dom.ElementLocation;
 import songscribe.dom.StaffElement;
 
 /**
  * One thing that is wrong with the song, and where.
  */
-public record LintFinding(LintReason reason, StaffElement element) {
+public final class LintFinding {
+
+    private final LintReason reason;
+
+    private final StaffElement element;
+
+    private final ElementLocation location;
+
+    /**
+     * @param element an element in a line of its song
+     */
+    LintFinding(LintReason reason, StaffElement element) {
+        this(reason, element, element.location());
+    }
+
+    /**
+     * @param location the place of {@code element} in its song
+     */
+    LintFinding(LintReason reason, StaffElement element, ElementLocation location) {
+        this.reason = reason;
+        this.element = element;
+        this.location = location;
+    }
+
+    public LintReason reason() {
+        return reason;
+    }
+
+    public StaffElement element() {
+        return element;
+    }
+
+    /**
+     * @return the place the element had when the finding was made; it stays answerable after an edit
+     *     removes the element from the song
+     */
+    public ElementLocation location() {
+        return location;
+    }
 
     public LintMark mark() {
         return reason.markOn(element);

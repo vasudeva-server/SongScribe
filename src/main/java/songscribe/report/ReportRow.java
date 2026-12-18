@@ -22,7 +22,6 @@ package songscribe.report;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.dom.ElementLocation;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
 import songscribe.lint.LintFinding;
@@ -50,6 +49,10 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
             return change.heading().text();
         }
 
+        /**
+         * @return {@code null} for a change with no place; otherwise the change's line, or its
+         *         first and last lines when it covers more than one, counted from 1
+         */
         @Override
         public @Nullable String location() {
             var where = change.where();
@@ -62,8 +65,8 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
         }
 
         private static String lineLocation(LineRange range) {
-            var first = range.firstIndex() + 1;
-            var last = range.lastIndex() + 1;
+            var first = range.firstLineNumber();
+            var last = range.lastLineNumber();
 
             if (first == last) {
                 return Strings.get(Strings.REPORT_LOCATION_LINE, first);
@@ -76,32 +79,16 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
     /**
      * A lint finding.
      */
-    final class LintRow implements ReportRow {
-
-        private final LintFinding finding;
-
-        // Taken when the row is built, because a later edit can remove the element from its song,
-        // and StaffElement.location() then throws.
-        private final ElementLocation place;
-
-        private LintRow(LintFinding finding, ElementLocation place) {
-            this.finding = finding;
-            this.place = place;
-        }
+    record LintRow(LintFinding finding) implements ReportRow {
 
         /**
-         * @param finding a finding of the current lint report of its song, so that its element is in a
-         *                line of the song; {@code StaffElement.location()} throws for an element that is
-         *                not
+         * @return the line and the element of its finding's place, counted from 1
          */
-        static LintRow of(LintFinding finding) {
-            return new LintRow(finding, finding.element().location());
-        }
-
         @Override
         public String location() {
-            // Indices are 0-based in the model and shown 1-based, as the user counts them.
-            return Strings.get(Strings.REPORT_LOCATION_ELEMENT, place.lineIndex() + 1, place.elementIndex() + 1);
+            var place = finding.location();
+
+            return Strings.get(Strings.REPORT_LOCATION_ELEMENT, place.lineNumber(), place.elementNumber());
         }
 
         @Override
@@ -114,6 +101,9 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
             return finding.description();
         }
 
+        /**
+         * @return the mark of this row's finding
+         */
         public LintMark mark() {
             return finding.mark();
         }
