@@ -134,7 +134,7 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     /**
-     * For a caller already inside a precondition that guarantees a range is selected.
+     * The caller must have a range selected.
      */
     public Selection.Range requireRange() {
         var range = getRange();
@@ -218,6 +218,7 @@ public final class SelectionCoordinator implements Disposable {
             anchor);
     }
 
+    /** The caller must have an active line with at least one selectable element. */
     public void selectAll() {
         var line = getActiveLine();
 
@@ -479,7 +480,7 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     /**
-     * For a caller already inside a precondition that guarantees a line is selected.
+     * The caller must have a whole line selected.
      */
     public int requireSelectedLine() {
         var selectedLine = getSelectedLine();

@@ -97,7 +97,7 @@ public final class SongDocument implements Disposable {
     }
 
     /**
-     * For a caller already inside a precondition that guarantees a file holds the song.
+     * The caller must have a file that holds the song, as {@link #getFile()} states.
      */
     public File requireFile() {
         if (file == null) {

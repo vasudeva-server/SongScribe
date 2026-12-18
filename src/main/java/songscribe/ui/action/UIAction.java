@@ -488,8 +488,8 @@ public class UIAction extends AbstractAction implements Disposable {
     }
 
     /**
-     * Selectable actions should call {@code toggleOnKeyboardShortcut(e)} for keyboard
-     * shortcut support.
+     * A {@link Selectable} action calls {@link Selectable#toggleOnKeyboardShortcut} first, or a
+     * keyboard shortcut does not change its selected state.
      */
     protected void performAction(ActionEvent e) {
     }

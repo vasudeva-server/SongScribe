@@ -14,7 +14,7 @@ Run by `/design-pass 14c` — register row `14c`, *Commands*.
 | 1 Map | ✅ | ✅ | — | One system, the command requests: the 26 commands and `SelectableMessage`, no tests; no order to set; no state without an owner. |
 | 2 Class design | ✅ | ✅ | — | Findings agent: a5efe8839c33be650. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -102,17 +102,12 @@ register at step 9, before this file is deleted.
   returns in handlers whose actions carry `REQUIRES_SELECTION` flags.
 - **→ Step 3.** `Actions.java:379`: the static `resetToDefaults` reaches the controller only
   through `MainFrame.getInstance()` when a request is a method call.
-- **→ Step 4.** The `UpdatePreviewElementCommand` Javadoc ("superclass…; `ScoreView` listens")
-  is false on both counts. `guides/conventions/messages.md:5`, `:11-12` state `*Command`
-  conventions. `guides/subsystems/messages.md` lists the members of the bus subsystem.
 - **→ Step 5.** `NoOpMessageBus` and the swap in `MessageCenterTestHelper` stay while the bus
   is a process-global.
-- **→ Step 4.** The `UIAction.performAction` Javadoc tells a selectable action to call
-  `toggleOnKeyboardShortcut(e)`, which exists only on the nested `Selectable` interface.
-- **→ Step 4.** `ScoreViewController`'s comments on `pasteboardIsUnavailable` and in `paste()`
-  name `handlePasteboardOp`, which no longer exists (`ScoreViewController.java:~1073`).
-- **→ Step 4.** `SelectableUIAction.java:101-103` carries the "must call super" Javadoc that
-  `findings-3.md` C1 deletes with its method.
+- **→ Step 5.** Preconditions written in step 4 throw `RuntimeError.exit`: `SelectionCoordinator`'s
+  `requireRange`, `requireSelectedLine` and `selectAll`, and `SongDocument.requireFile`. A test
+  that drives a request with the precondition broken, to see the throw, serves no caller.
+  `ScoreViewController.deselect`'s focus check has a caller that relies on it (`DeselectAction`).
 
 ## Domain promises decided
 

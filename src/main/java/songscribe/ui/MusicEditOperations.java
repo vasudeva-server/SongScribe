@@ -48,9 +48,12 @@ import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletToggleInfo;
 
 /**
- * The music editing commands over the current selection, and the queries that enable them.
+ * The music editing operations over the current selection, and the queries that enable them.
  * Each edit judges the selection again when it runs rather than trusting an answer a menu
  * cached.
+ *
+ * <p>An edit that takes no line and element index acts on the selected range, and the caller
+ * must have one selected.
  */
 public final class MusicEditOperations {
 
@@ -324,6 +327,7 @@ public final class MusicEditOperations {
             && RangeQueries.firstSecondEnding(selection) instanceof Spanning.Spanned<Ending>;
     }
 
+    /** @return {@code false} when the selection cannot form an ending and nothing changed */
     public boolean makeFirstSecondEnding() {
         var selection = requireSelectedRange();
 

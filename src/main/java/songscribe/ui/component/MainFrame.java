@@ -975,6 +975,7 @@ public class MainFrame extends JFrame {
         openFirstOf(List.of(file));
     }
 
+    /** The document must have a file, as {@link SongDocument#requireFile} states. */
     public void revertToSaved() {
         var file = scoreView.getDocument().requireFile();
         var confirm = new OptionDialogs.Confirm(

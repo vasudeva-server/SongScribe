@@ -30,6 +30,10 @@ import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
+/**
+ * An operation on the score's selection that the clipboard or a deletion defines. It runs only
+ * while the score holds keyboard focus.
+ */
 public abstract class PasteboardAction extends UIAction {
 
     protected PasteboardAction(
@@ -97,6 +101,7 @@ public abstract class PasteboardAction extends UIAction {
         return true;
     }
 
+    /** Called only while the score holds keyboard focus. */
     protected abstract void performOn(ScoreViewController controller);
 
     @Override

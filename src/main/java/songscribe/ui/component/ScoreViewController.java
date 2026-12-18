@@ -109,7 +109,12 @@ import songscribe.util.Debounce;
 import songscribe.util.UIUtils;
 
 /**
- * Coordinates message handling for the ScoreView component.
+ * Coordinates message handling for the ScoreView component, and carries out the edits that the
+ * score's actions request.
+ *
+ * <p>The beam, tie, glissando, fall, tuplet, hairpin, stem direction and ending requests, and
+ * {@link #cut} and {@link #copy}, act on the selected range, and the caller must have one
+ * selected.
  */
 public final class ScoreViewController {
 
@@ -196,6 +201,7 @@ public final class ScoreViewController {
         }
     }
 
+    /** A placement for which {@link LinePlacement#requiresLineSelection} holds needs a selected line. */
     public void insertLine(LinePlacement placement) {
         var song = score.getSong();
         var index = switch (placement) {
@@ -1029,12 +1035,14 @@ public final class ScoreViewController {
         }
     }
 
+    /** Does nothing unless the score holds keyboard focus, so a key aimed at another component keeps the selection. */
     public void deselect() {
         if (score.isFocusOwner()) {
             score.deselect();
         }
     }
 
+    /** The active line must have at least one selectable element. */
     public void selectAllElements() {
         selectionCoordinator.selectAll();
         score.selectionChanged();
