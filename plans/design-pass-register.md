@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 13 | Mutations | `message/mutation` | 🔄 | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
 | 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
@@ -162,7 +161,7 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `engraving`, `lint`, `report`, `smufl`
+- Whole packages: `engraving`, `lint`, `message/mutation`, `report`, `smufl`
 - `font`: `AttributionFonts`, `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
   `MusescoreIconFont`, `TextMeasurement`
 - `ui/component`: `ReportStatus`, `SplitWordPrompt`
@@ -180,7 +179,7 @@ reviewed.
   `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
   `DottableGlyphAppearance`, `DynamicAttachment`, `EditAnswer`, `EditOutcome`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
-  `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `Ending`, `EndingSectionRule`,
+  `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
@@ -192,7 +191,7 @@ reviewed.
   `NestingCounter`, `NotatableValue`,
   `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `PartialDate`, `PendingBeam`, `PendingEnding`,
   `PendingHairpin`, `PendingMarks`, `PendingSpan`, `PendingTie`, `PendingTrill`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
-  `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`,
+  `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`, `ProvisionalPitchShift`,
   `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RefusedSongException`, `RepeatSections`,
   `ReportedChange`, `RestElement`, `SamePitchRule`, `Script`, `Size`, `Slide`, `Song`, `SongLoad`, `SongMetadata`,
   `SongNumber`, `SongStartRule`, `SongSubtitle`, `SongTitle`, `Span`, `SpanLoadPass`, `SpanOutcome`, `Spanning`,
@@ -408,7 +407,7 @@ the reason for it is still in hand.
   (the driver), `KeyChangeDialogTest`, `KeyMoveStrandsKeyChangeTest`, `PreferencesDialogTest`
   and `SongSettingsDialogTest`.
 - **→ Pass 22.** `e2e/GraceEntryTest` was promoted from a manual grace-mode check and is
-  untriaged.
+  untriaged. Pass 13 added the grace pitch cases; they are untriaged too.
 - **→ Pass 23.** `TempoSectionTest` tests the wiring of a widget in a unit test: when the checkbox
   is enabled, and when the (none) row can be chosen. `guides/conventions/dialogs.md` puts tests on
   the controller, and wiring belongs in an e2e test.
@@ -421,6 +420,75 @@ the reason for it is still in hand.
   ending, so the skipped span starts at the start note and not at the bracket. `MidiRepeatTest` has
   one ending, whose second bracket ends on a note, and it always plays from the start of the song.
   `MidiPlaybackSpeedTest` plays from a given note, but in a song with no ending.
+- **→ Pass 15.** Undo replays one switch, and a `Mutation` states its own inverse.
+  `Mutation.inverse()` (`message/mutation/Mutation.java`) answers the records that take the song
+  back; `dom/MutationReplayer` replays the inverses of a batch in reverse order through the redo
+  arms, and there is no `applyUndo`. A new `Mutation` record implements `inverse()`, and compiles
+  only after `UndoHistory.precedenceOf` (`undo/UndoHistory.java:306`) and `UndoHistory.opName`
+  (`:332`) classify it: neither has a `default` arm. `opName` gives each `DocumentMutation` record
+  its own label, so a new document record needs a label string there. `AccidentalRestamp` has the
+  lowest `LabelPrecedence` (`ACCIDENTAL_RESTAMP`, `:299`) because a restamp never leads an undo
+  step: it follows the recorded change that caused the chain walk. A pass that changes how
+  `UndoHistory` labels a step keeps that order, or states why the restamp may lead one.
+- **→ Pass 15.** `undo/UndoHistoryTest` was changed by pass 13 and is untriaged.
+- **→ Pass 14.** `Mutation` is a sealed partition, and a consumer reads it by type. `Mutation`
+  permits `LineScopedMutation` (sealed; its method is `Line line()`), `LineInsertion`,
+  `LineDeletion` and `DocumentMutation` (six records: `SongMetadataChange`, `TempoChange`,
+  `FootnotesChange`, `RowHeightAdjustmentChange`, `LyricsChange`, `FontChange`).
+  `SongDidChangeNotification` reads a mutation's line through `LineScopedMutation.line()`
+  (`message/notification/SongDidChangeNotification.java:75`, `:93`). A change to the notification
+  or to the bus keeps one reading of "which line does this mutation touch": the
+  `LineScopedMutation` type.
+- **→ Pass 20.** `Selection.Range.splicedFor` (`ui/selection/Selection.java:120`) is an exhaustive
+  switch over `Mutation` with no `default` arm. A new mutation that moves element indices compiles
+  there only after the selection pass decides how it splices.
+- **→ Pass 24.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
+  (`ui/action/UIAction.java:195`) answers an `ElementWrite<? super E>` for an element; `plan`
+  applies it to a stand-in clone through `ElementWrite.applied`, and the plan's mutation lands it
+  through `Line.write`. The six implementers (`DotAction`, `NoteOnlyAction`, `ArticulationAction`,
+  `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no `ElementField` set. An
+  action the actions pass adds answers a write: the element setters are package-private in `dom`,
+  so a direct write does not compile outside `dom`.
+- **→ Pass 24.** `e2e/NoteActionUndoTest` was added by pass 13 and is untriaged: its subject is the
+  undo of a note command of the toolbar.
+- **→ Pass 16.** Detached elements are written through `ElementWrite.writeDetached`, which checks
+  and writes in place. The readers do: `io/musicxml/NoteMapper.java:177-184`,
+  `io/musicxml/MeasureMapper.java:439`, `:592`, `io/StaffElementIO.java:487-620`,
+  `io/DocumentValidation.java:62`. The MusicXML pass keeps a reader's element construction on that
+  route. It never calls a setter, because none is public. A load that writes an element already on
+  a line goes through `Line.write` under `LoadSession`, which records nothing
+  (`io/musicxml/MeasureMapper.java:1087`, `io/FormatMigrator.java:63-65`,
+  `io/LegacyLyricsImporter.java:339`, `io/DocumentValidation.java:64`).
+- **→ Pass 25.** Two decisions of pass 13 bind the score components.
+  - The live pitch drag is `dom/ProvisionalPitchShift`: `moveBy` writes staff positions only, so
+    no accidental sign changes while the mouse moves, and `commit()` records one undo step across
+    every line of the group. `commit()` records nothing and leaves no undo step when the last
+    `moveBy` distance is zero, so a caller commits at every release and never tests for movement
+    itself. It has no `abort()`, because nothing cancels a drag. It has two callers:
+    `NoteDragHandler` holds one from the press to the release
+    (`ui/component/score/NoteDragHandler.java:145`, `:255`), and `PitchShifter.shiftPitch`
+    (`ui/component/score/PitchShifter.java:61`) makes, moves and commits one for an arrow key. A
+    cancelable drag adds the abort to the type, never a second live-write path in the UI.
+  - The previews write their detached copies through `ElementWrite.writeDetached`
+    (`ui/component/score/PreviewElementInserter.java:254`,
+    `ui/component/score/PreviewElementManager.java:734`, `ui/edit/EditModeManager.java:244`), and
+    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:612`) is
+    an exhaustive switch over the `DocumentMutation` records, so the planned editors for the lyric
+    texts, the footnotes and the row height adjustment (`TODOS.md`) classify their record there.
+    `LyricsChange`, `FootnotesChange` and `RowHeightAdjustmentChange` have no edit that makes them
+    today.
+- **→ Pass 25.** `e2e/PitchMoveSignsTest` and `e2e/PreviewHoverTest` were added by pass 13 and are
+  untriaged: their subjects are the signs after a pitch drag or an arrow-key move, and the hover
+  preview.
+- **→ Pass 22.** `ui/edit/EditModeManager.java:244-245` writes the renewed preview element through
+  `ElementWrite.writeDetached`. `ui/edit/GraceModeManager` holds the live grace note as a
+  `dom/ProvisionalInsertion` (`ui/edit/GraceModeManager.java:84`), which commits or aborts it, and
+  writes the glissando of a paired grace note through `Line.write` inside one modification bracket
+  (`:566-576`). The edit-mode pass keeps the three routes: an element setter is package-private in
+  `dom`, so no other one compiles.
+- **→ Pass 18.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
+  write each decoration through `Line.write` on a song whose rules keep it, and check liveness
+  across the undo of an edit in place of a snapshot copy.
 
 ## Settled promises
 
