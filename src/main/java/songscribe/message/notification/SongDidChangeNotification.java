@@ -24,8 +24,8 @@ import songscribe.dom.Song;
 import songscribe.message.mutation.MutationBatch;
 
 /**
- * Posted when one or more mutations have been applied to the song. The batch holds every state
- * change the bracket made.
+ * The notification that the song changed. The batch holds every change that the edit, undo or redo
+ * made, and a song that did not change posts none.
  */
 public abstract sealed class SongDidChangeNotification extends LintInputsDidChangeNotification
     permits SongWasEditedNotification, EditWasReplayedNotification {

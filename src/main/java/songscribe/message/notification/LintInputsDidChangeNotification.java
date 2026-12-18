@@ -23,7 +23,9 @@ package songscribe.message.notification;
 import songscribe.message.Message;
 
 /**
- * The notification that a song's lint inputs changed.
+ * The notification that a lint input changed: a song that an edit, an undo or a redo changed, a
+ * document that was installed as the one being edited, or the active script. A lint report stays
+ * current until one of its subtypes is posted, so a new kind of lint input needs a subtype.
  */
 public abstract sealed class LintInputsDidChangeNotification extends Message
     permits SongDidChangeNotification, DocumentDidLoadNotification, ActiveScriptDidChangeNotification {

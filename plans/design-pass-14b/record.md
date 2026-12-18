@@ -22,7 +22,7 @@ Tests: no test class has one of these types as its subject. These test files use
 | 1 Map | ✅ | ✅ | — | One system, the notifications of lint inputs and edit outcomes; order: root `LintInputsDidChangeNotification`, then `SongDidChangeNotification`, then its two subtypes, the rest in any order after the root; no ownership question. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -79,10 +79,6 @@ Paths are under `src/main/java/songscribe/` unless a path starts with `src/test/
 - **→ Pass 20.** `ui/selection/SelectionCoordinator.spliceElementRange` folds the selected range
   through a `MutationBatch` by hand over `getBatch().list()`; a
   `Selection.Range.splicedFor(MutationBatch)` would own the fold, on a type that pass 20 owns.
-- **→ Step 4.** `message/notification/LintInputsDidChangeNotification.java` says "lint inputs
-  changed"; its Javadoc states which events the root covers.
-- **→ Step 4.** `message/mutation/MutationBatch.java` is new; its class Javadoc and the `@return` of
-  `of` were written at step 2 and are unchecked.
 - **→ Step 5.** `src/test/java/songscribe/ui/component/ReportPanelStatusTest.java:60`, `:81` are
   the only callers of the two public notification constructors other than `dom/EditSession.java`
   `deliver`.

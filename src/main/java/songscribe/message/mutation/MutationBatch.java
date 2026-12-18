@@ -41,7 +41,7 @@ public final class MutationBatch {
         this.mutations = mutations;
     }
 
-    /** @return {@code null} when {@code mutations} is empty, as a change that made none is no batch */
+    /** @return {@code null} when {@code mutations} is empty */
     public static @Nullable MutationBatch of(List<Mutation> mutations) {
         return mutations.isEmpty() ? null : new MutationBatch(List.copyOf(mutations));
     }
@@ -54,7 +54,10 @@ public final class MutationBatch {
         return mutations.getFirst();
     }
 
-    /** @return the lines that the line-scoped mutations change, compared by identity */
+    /**
+     * @return the lines that the line-scoped mutations change, compared by identity. A line that a
+     *     mutation inserts or deletes is not among them; {@link #deletes} answers for a deletion.
+     */
     public Set<Line> linesTouched() {
         var touched = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
 

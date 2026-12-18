@@ -23,8 +23,8 @@ package songscribe.message.notification;
 import songscribe.dom.ChangeReport;
 
 /**
- * Posted when a document is installed as the one being edited: File &gt; Open, File &gt; New and
- * Revert to Saved. The report ({@link #getReport()}) is empty for File &gt; New.
+ * The notification that a document was installed as the one being edited, whether opened, new or
+ * reverted. The report holds what the load changed on its own, and is empty for a new document.
  */
 public final class DocumentDidLoadNotification extends LintInputsDidChangeNotification {
 
