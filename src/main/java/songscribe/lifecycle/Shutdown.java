@@ -19,9 +19,7 @@
  */
 package songscribe.lifecycle;
 
-import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import javax.swing.SwingUtilities;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,17 +40,12 @@ public final class Shutdown {
     private final CleanupPhase edtPhase = new CleanupPhase("EDT");
     private final CleanupPhase jvmPhase = new CleanupPhase("JVM");
 
-    private volatile boolean inProgress = false;
+    private boolean inProgress = false;
 
     @FunctionalInterface
     public interface ConfirmTask {
         /** @return true to continue shutdown, false to abort */
         boolean confirm();
-    }
-
-    @FunctionalInterface
-    private interface Tagged {
-        String tag();
     }
 
     private Shutdown() {
@@ -61,10 +54,6 @@ public final class Shutdown {
     }
 
     public static void now() {
-        if (!SwingUtilities.isEventDispatchThread()) {
-            throw new IllegalStateException("Shutdown.now() must be called on the EDT");
-        }
-
         if (shutdown()) {
             LOG.info("Application shutting down");
             System.exit(0);
@@ -73,7 +62,6 @@ public final class Shutdown {
 
     /** Runs on the EDT; may show modal dialogs. */
     public static void registerConfirmTask(String tag, ConfirmTask task) {
-        checkUniqueTag(INSTANCE.confirmEntries, tag, "Duplicate confirm tag: " + tag);
         LOG.info("Registered confirm task: {}", tag);
         INSTANCE.confirmEntries.add(new ConfirmEntry(tag, task));
     }
@@ -86,12 +74,6 @@ public final class Shutdown {
     /** Runs on emergency JVM exit too, so the task MUST be thread-safe and EDT-independent. */
     public static void registerJVMTask(String tag, Runnable task) {
         INSTANCE.jvmPhase.register(tag, task);
-    }
-
-    private static void checkUniqueTag(List<? extends Tagged> items, String tag, String errorMsg) {
-        if (items.stream().anyMatch(e -> e.tag().equals(tag))) {
-            throw new IllegalArgumentException(errorMsg);
-        }
     }
 
     private static boolean shutdown() {
@@ -126,9 +108,9 @@ public final class Shutdown {
         }
     }
 
-    private record ConfirmEntry(String tag, ConfirmTask task) implements Tagged {}
+    private record ConfirmEntry(String tag, ConfirmTask task) {}
 
-    /** A named list of cleanup tasks: its tags are unique, and it runs them last-in, first-out. */
+    /** A named list of cleanup tasks, run last-in, first-out. */
     private static final class CleanupPhase {
         private final String name;
         private final CopyOnWriteArrayList<CleanupTask> tasks = new CopyOnWriteArrayList<>();
@@ -138,7 +120,6 @@ public final class Shutdown {
         }
 
         void register(String tag, Runnable body) {
-            checkUniqueTag(tasks, tag, "Duplicate " + name + "-task tag: " + tag);
             LOG.info("Registered {} task: {}", name, tag);
             tasks.add(new CleanupTask(tag, body));
         }
@@ -165,10 +146,10 @@ public final class Shutdown {
         }
     }
 
-    private static final class CleanupTask implements Tagged {
+    private static final class CleanupTask {
         private final String tag;
         private final Runnable body;
-        private volatile boolean ran;
+        private boolean ran;
 
         CleanupTask(String tag, Runnable body) {
             this.tag = tag;
@@ -185,7 +166,6 @@ public final class Shutdown {
             return true;
         }
 
-        @Override
         public String tag() { return tag; }
     }
 }

@@ -12,7 +12,7 @@ Tests: none (`src/test/java/songscribe/lifecycle/` does not exist).
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Row 15 splits in two: `lifecycle` (this pass) and `undo` (row 15b). |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -39,16 +39,21 @@ other file holds.
 
 ## Findings raised
 
-- **→ Step 3.** `Shutdown.checkUniqueTag` (`lifecycle/Shutdown.java`, the confirm list) may be unreachable:
-  the three registrations each run once per process (`ui/component/MainFrame.java:929-930`, and
-  `ui/playback/MidiController.java:166` from `openMidi`, whose one caller is `:215`). Whether
-  `openMidiAsync` can run twice was not traced.
-- **→ Step 3.** `volatile` on `Shutdown.inProgress` has no cross-thread reader, because `shutdown()`
-  runs only from `now()`, which throws off the EDT.
+- **→ Step 4.** `now()` has no Javadoc. With its EDT check deleted, its precondition (runs on the EDT)
+  is a clause the caller must know, and `inProgress` relies on it.
 - **→ Step 4.** `Shutdown`'s class Javadoc narrates the sequence. `MessageSubscription`'s class Javadoc
-  states who holds it. `UIAction.dispose`'s Javadoc names its callers. `MessageSubscription.dispose`
-  claims "Idempotent" on the strength of the bus's `unsubscribe`, which was not verified.
-- **→ Step 5.** No test covers the lifecycle package; `CleanupTask` and `CleanupPhase` are private.
+  states who holds it. `UIAction.dispose`'s Javadoc names its callers. `MessageSubscription.dispose`'s
+  "Idempotent" is verified true: the bus's `unsubscribe` returns false for an already-removed listener.
+- **→ Step 5.** `message/MessageSubscriptionTest.testSubscriptionDeliversUntilDisposedThenIgnoresRedisposal`
+  (`:67`, `:73`) pins redisposal. It belongs to `message`, so triage it there.
+- **→ Step 5.** `src/test/java/songscribe/e2e/AppDriver.java:196` calls `openMidiAsync` itself. With the
+  tag check gone, a second call in one JVM registers `closeMidi` twice without error.
+- **→ Pass 28.** `MessageSubscription` stores the listener but not the bus. After the test-only
+  `MessageCenter.setBus` (callers in `MessageCenterTestHelper.java:82`, `:131`), `dispose` unsubscribes
+  from a bus the listener never joined.
+- **Not traced, no step owns it yet.** `registerJVMTask("midi")` runs on the `midi-init` daemon thread
+  (`ui/playback/MidiController.java:166`). A quit that completes before MIDI init leaves `closeMidi`
+  unregistered and never run.
 - **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
   Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:263`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
