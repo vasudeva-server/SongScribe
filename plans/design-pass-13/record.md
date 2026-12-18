@@ -13,7 +13,7 @@ Run by `/design-pass 13` — register row `13`, *Mutations*.
 | 2 Class design | ✅ | ✅ | [plan-step-2.md](./plan-step-2.md) | The drag, the arrow key and the undo of a pitch move are covered by `e2e/PitchMoveSignsTest`, which passed. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | [plan-step-3.md](./plan-step-3.md) | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -108,9 +108,5 @@ to be. Deleted from the register when claimed.
 - **→ Step 3.** Form of D2-B (the line owns every write to an attached element). The setters of `StaffElement` and its subclasses become package-private in `dom`, and the 80-odd call sites in `io`, `layout`, `ui` and the preview code that write detached elements and clones take the value in a constructor or a builder. One candidate form from the plan agent: a sealed interface `ElementWrite` of records, one per field write, applied through `Line.write(index, ElementWrite...)`, with the fields of the `ElementModification` taken from the writes, so `Line.modifyElement` loses `fields` and its `Runnable`; `appliedTo()` gives a pure clone for previews; `LyricRun.modifyElement`, `UIAction.ElementModifiable.applyToElement`/`modifiedFields()` and `AttachmentDialogController.modifyTarget` take a write. Step 3 weighs it.
 - **→ Step 3.** `RowHeightAdjustmentChange` holds a bare `double` in staff spaces (`Ss` exists); `int index`/`int lineIndex` are bare ints where `Cursor` exists.
 - **→ Step 3.** `ModificationSession.modifyElement` returns `@Nullable ElementModification` (null when not recording).
-- **→ Step 5.** `ChainEditTest.java:49` hand-builds an `ElementModification`; `TupletTest.java:252` names `TRILL`; `DeliveredEditTest.java:244-252` switches on the field enums that C2 deletes.
-- **→ Step 5.** `AccidentalChainTest.java:338` and `:371` call `ChainEdit.modified` directly; check them if step 3 changes its signature.
-- **→ Step 5.** `DeliveredEditTest.deliveryCases` does not round-trip `LyricsChange`, `FootnotesChange` or `RowHeightAdjustmentChange`, because no edit makes them.
-- **→ Step 5.** The package has no test directory of its own. Coverage sits in `dom/DeliveredEditTest`. Check which tests belong with which type.
 
 ## Domain promises decided

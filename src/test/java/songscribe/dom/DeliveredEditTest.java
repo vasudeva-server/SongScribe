@@ -244,10 +244,7 @@ class DeliveredEditTest extends UnitTest {
     }
 
     private static Stream<Enum<?>> fieldOf(Mutation mutation) {
-        return switch (mutation) {
-            case LyricsChange change -> Stream.of(change.field());
-            default -> Stream.empty();
-        };
+        return (mutation instanceof LyricsChange change) ? Stream.of(change.field()) : Stream.empty();
     }
 
     private static List<Enum<?>> allFields() {
