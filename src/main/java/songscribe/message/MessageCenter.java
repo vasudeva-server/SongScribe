@@ -37,7 +37,11 @@ public final class MessageCenter {
 
     private MessageCenter() {}
 
-    /** Subscriptions and process listeners on the bus this replaces are not carried over. */
+    /**
+     * Replaces the bus process-wide, so the caller owns putting a bus back when it is done:
+     * nothing restores the one this replaces. Subscriptions and process listeners on the
+     * replaced bus are not carried over.
+     */
     static void setBus(MBassador<Message> bus) {
         installed = new Installed(bus);
     }
@@ -77,26 +81,20 @@ public final class MessageCenter {
         installed.bus().unsubscribe(listener);
     }
 
-    static String describe(PublicationError error) {
-        return whichHandlerThrew(error) + "\n  cause:    " + error.getCause();
-    }
-
-    private static String whichHandlerThrew(PublicationError error) {
-        var listener = error.getListener();
-        var handler  = error.getHandler();
-        var message  = error.getPublishedMessage();
-
-        return "Unhandled exception in @Handler\n" +
-            "  listener: " + (listener != null ? listener.getClass().getName() : "<null>") + '\n' +
-            "  handler:  " + (handler  != null ? handler.getName()             : "<null>") + '\n' +
-            "  message:  " + (message  != null ? message.getClass().getSimpleName()  : "<null>");
-    }
-
     /**
      * MBassador swallows what a publication-error handler throws, so the process exits inside
      * {@link RuntimeError#exit}, before the {@code throw} is reached.
      */
     static void exitOnPublicationError(PublicationError error) {
-        throw RuntimeError.exit(whichHandlerThrew(error), error.getCause());
+        var listener = error.getListener();
+        var handler  = error.getHandler();
+        var message  = error.getPublishedMessage();
+
+        var detail = "Unhandled exception in @Handler\n" +
+            "  listener: " + (listener != null ? listener.getClass().getName() : "<null>") + '\n' +
+            "  handler:  " + (handler  != null ? handler.getName()             : "<null>") + '\n' +
+            "  message:  " + (message  != null ? message.getClass().getSimpleName()  : "<null>");
+
+        throw RuntimeError.exit(detail, error.getCause());
     }
 }

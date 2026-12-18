@@ -25,73 +25,80 @@ import java.util.Collections;
 import java.util.List;
 
 import net.engio.mbassy.bus.MBassador;
-import org.jspecify.annotations.Nullable;
+import net.engio.mbassy.bus.error.PublicationError;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.ExtensionContext.Namespace;
+import org.junit.jupiter.api.extension.TestInstanceFactoryContext;
+import org.junit.jupiter.api.extension.TestInstancePreConstructCallback;
 
 /**
- * Gives each test class a message bus of its own, and fails a test loudly when a
- * {@code @Handler} throws during {@link MessageCenter#post}.
+ * A JUnit extension that gives each test class a message bus of its own, and fails a test
+ * loudly when a {@code @Handler} throws during {@link MessageCenter#post}.
  *
  * <p>A bus per class is what keeps one class's listeners out of the next: a listener a test
  * builds and never disposes stays registered on the bus it joined, and that bus is discarded
- * with the class. Before the first class and between classes a {@link NoOpMessageBus} is in
- * force, so a post from a static initializer or from something a finished class leaked reaches
- * nobody.
+ * with the class. The bus is put in force before the class's test instance is constructed, so a
+ * listener a field initializer subscribes joins the class's bus. Before the first class and
+ * between classes a {@link NoOpMessageBus} is in force, so a post from a static initializer or
+ * from something a finished class leaked reaches nobody.
  *
  * <p>MBassador wraps its error handler in {@code catch(Throwable)}, so a {@code @Handler} that
  * throws during a post silently aborts delivery to every lower-priority subscriber of that post
  * and the test keeps running. The class's bus is built with a handler that records the error,
  * so {@link #assertNoPublicationErrors} can report what MBassador would otherwise swallow.
  */
-public final class MessageCenterTestHelper {
+public final class MessageCenterTestHelper implements TestInstancePreConstructCallback {
+
+    private static final Namespace NAMESPACE = Namespace.create(MessageCenterTestHelper.class);
+
+    // JUnit registers the extension before it constructs the first test instance, so this runs
+    // before any test class initializes. It cannot live in UnitTest's static initializer: that
+    // runs during construction, after the class's bus is already in force, and would replace it.
+    static {
+        installQuietBus();
+    }
 
     // Synchronized because handlers may publish from non-test threads.
-    private static final List<String> publicationErrors = Collections.synchronizedList(new ArrayList<>());
-
-    private static @Nullable MBassador<Message> classBus = null;
+    private static final List<PublicationError> publicationErrors =
+        Collections.synchronizedList(new ArrayList<>());
 
     /**
-     * Puts a fresh bus in force for the test class about to run. Call from {@code @BeforeAll},
-     * before anything the class constructs can subscribe or post.
-     *
-     * @effects the new bus is the one every post, subscribe and unsubscribe in the class acts on
-     * @throws IllegalStateException if the previous class's bus was never retired
+     * The bus of one test class. The class's store closes it when the class ends, whether or not
+     * the class's setup succeeded.
      */
-    public static void installClassBus() {
-        if (classBus != null) {
-            throw new IllegalStateException("A test class bus is already in force; retireClassBus() was not called");
+    private static final class ClassBus implements ExtensionContext.Store.CloseableResource {
+
+        private final MBassador<Message> bus = new MBassador<>(publicationErrors::add);
+
+        ClassBus() {
+            publicationErrors.clear();
+            MessageCenter.setBus(bus);
         }
 
-        publicationErrors.clear();
-        classBus = new MBassador<>(error -> publicationErrors.add(MessageCenter.describe(error)));
-        MessageCenter.setBus(classBus);
+        @Override
+        public void close() {
+            installQuietBus();
+            bus.shutdown();
+        }
     }
 
     /**
-     * Discards the class's bus, with every listener still registered on it, and puts a
-     * {@link NoOpMessageBus} in force until the next class installs its own. Call from
-     * {@code @AfterAll}.
-     *
-     * @effects the class's dispatch threads are released; a post from now on reaches no listener
-     * @throws IllegalStateException if no class bus is in force
+     * JUnit builds the test instance of a {@code PER_CLASS} class before it runs
+     * {@code BeforeAllCallback}s, so the bus is made here, before the constructor. The class's
+     * own store makes a second call for the same class a no-op.
      */
-    public static void retireClassBus() {
-        var retired = classBus;
-
-        if (retired == null) {
-            throw new IllegalStateException("No test class bus is in force; installClassBus() was not called");
-        }
-
-        classBus = null;
-        installQuietBus();
-        retired.shutdown();
+    @Override
+    public void preConstructTestInstance(
+        TestInstanceFactoryContext factoryContext, ExtensionContext context) {
+        context.getStore(NAMESPACE).getOrComputeIfAbsent(ClassBus.class, key -> new ClassBus());
     }
 
     /**
      * Puts a {@link NoOpMessageBus} in force, so a post reaches no listener and a subscription is
-     * discarded with it. Call before anything a test class constructs can post, so that nothing
-     * reaches the production bus, whose error handler exits the process.
+     * discarded with it, and nothing reaches the production bus, whose error handler exits the
+     * process.
      */
-    public static void installQuietBus() {
+    private static void installQuietBus() {
         MessageCenter.setBus(new NoOpMessageBus());
     }
 
@@ -104,12 +111,12 @@ public final class MessageCenterTestHelper {
             return;
         }
 
-        var details = String.join("\n\n", publicationErrors);
+        var details = publicationErrors.stream().map(PublicationError::toString).toList();
+        var firstCause = publicationErrors.getFirst().getCause();
         publicationErrors.clear();
         throw new AssertionError(
             "A @Handler threw during MessageCenter.post — MBassador swallowed the error and "
-                + "aborted delivery to all lower-priority subscribers of that post:\n\n" + details);
+                + "aborted delivery to all lower-priority subscribers of that post:\n\n"
+                + String.join("\n\n", details), firstCause);
     }
-
-    private MessageCenterTestHelper() {}
 }

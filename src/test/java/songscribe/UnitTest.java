@@ -28,11 +28,11 @@ import javax.swing.UIManager;
 
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
@@ -68,6 +68,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  */
 @SuppressWarnings("OverlyBroadThrowsClause")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@ExtendWith(MessageCenterTestHelper.class)
 public abstract class UnitTest {
 
     private static final String FIXED_CLOCK_INSTANT = "2026-01-01T00:00:00Z";
@@ -89,7 +90,6 @@ public abstract class UnitTest {
     static {
         OptionDialogs.setSuppressDialogs(true);
         RuntimeErrorTestHelper.install();
-        MessageCenterTestHelper.installQuietBus();
 
         // The graphics environment caches the face it resolves a name to, so once any song has
         // resolved its document fonts the answer is fixed for the process. Registering the
@@ -110,15 +110,6 @@ public abstract class UnitTest {
             bannerShown = true;
             SongScribe.logBanner("SongScribe (Unit Tests)");
         }
-
-        // Last, so nothing above can post to a bus the class does not own. A bus per class
-        // is what keeps a listener one test leaks from hearing a later class's posts.
-        MessageCenterTestHelper.installClassBus();
-    }
-
-    @AfterAll
-    static void retireClassBus() {
-        MessageCenterTestHelper.retireClassBus();
     }
 
     @AfterEach

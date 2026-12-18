@@ -9,6 +9,7 @@ Run by `/design-pass 14a` — register row `14a`, *Message bus*.
 `src/main/java/songscribe/message/MessageSubscription.java`,
 `src/main/java/songscribe/message/HandlerPriority.java` (step 2 deleted
 `DebugMBassador.java`). Tests:
+`src/test/java/songscribe/message/MessageCenterTest.java` (added in step 5),
 `src/test/java/songscribe/message/MessageCenterTestHelper.java`,
 `src/test/java/songscribe/message/MessageSubscriptionTest.java`,
 `src/test/java/songscribe/message/NoOpMessageBus.java`,
@@ -20,7 +21,7 @@ Run by `/design-pass 14a` — register row `14a`, *Message bus*.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | No e2e test is new or changed. |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -60,31 +61,20 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `MessageCenter.describe` is public, and its only caller is
-  `MessageCenterTestHelper:64`. `NoOpMessageBus` and `MessageCenterTestHelper` are
-  test support over `MessageCenter`. `MessageSubscriptionTest` has one method.
-- **→ Step 5.** `describe` (`:64-65`) and `exitOnPublicationError` (`:86-87`)
-  repeat the detail and cause sequence. The visibility of `describe` and `setBus`
-  follows findings-2 D1.
 - **→ Rows 24–26.** 17 `addProcessListener` call sites, and 5 classes annotated
   `References.Strong`. Nobody checked whether the other 12 listeners have owners.
 - **→ Row 30.** `SongScribe.java:212` reads `System.getenv("DEBUG")` directly and
   bypasses `LogUtils` (`guides/conventions/logging.md:30`).
-- **→ Step 5.** `describe` has no production caller under findings-2 D1. It must
-  not stay as package-private production code that only the test helper calls.
-- **→ Step 5.** `PreviewElementManager.songDidChange` runs at `BELOW_LOW`, below a
-  bare handler, though its Javadoc needs only "after `ScoreViewController`'s handler"
-  (`ABOVE_HIGH`). Nothing shows what needs it below `LOW`; step 5 or the owner of
-  `PreviewElementManager` checks. `ZoomDidChangeNotification`'s Javadoc is true as is.
-- **→ Step 5.** Step 4 wrote no clause for `describe`, `setBus`, or the test-only
-  `exitHandler` replacement; their visibility is step 5's.
-- **→ Step 5.** `MessageCenterTestHelper.classBus` and its two
-  `IllegalStateException` guards: a JUnit class-scoped `CloseableResource` may carry
-  them. JUnit runs `@AfterAll` after a failed `@BeforeAll`, so `retireClassBus` can
-  throw and hide the first failure. `UnitTest` is `PER_CLASS`, so the test instance
-  is built before the static `@BeforeAll`; nobody checked whether a subclass field
-  initializer subscribes before `installClassBus`. A process-lifetime listener
-  registered on a class bus is lost when that bus retires.
+- **→ Rows 24–26.** `PreviewElementManager.songDidChange` runs at `BELOW_LOW`, and its
+  Javadoc needs only "after `ScoreViewController`'s handler" (`ABOVE_HIGH`). Step 5
+  checked `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the
+  reanchor reads is written by a `LOW` handler there, but the other bare
+  `SongDidChangeNotification` handlers (`TupletPopupButton:79`, `TrillAction:93`) were not
+  traced. The owner decides whether it can move to `LOW`.
+- **→ Step 6 or later.** A process listener registered while a class bus is in force
+  (`subscribeForProcess`) is discarded with that bus, so a singleton built in one unit
+  test class and reused in the next is not subscribed in the next. Nothing known fails
+  on it.
 - Findings-2 C7 counted 17 production `addProcessListener` call sites; the
   references query shows 15.
 - `MessageCenter.post` is the only poster: a text query for `.publish(`,
