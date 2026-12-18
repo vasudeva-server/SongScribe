@@ -127,8 +127,8 @@ class InheritanceChainTest extends UnitTest {
             try {
                 edit.accept(song);
 
-                assertThat(recorder.batches()).as("the batches the edit delivers").hasSize(1);
-                var records = recorder.batches().getFirst().stream().filter(askedAbout).toList();
+                assertThat(recorder.mutationLists()).as("the batches the edit delivers").hasSize(1);
+                var records = recorder.mutationLists().getFirst().stream().filter(askedAbout).toList();
                 assertThat(records).as("the records asked about").hasSize(1);
 
                 return song.keyInheritance().keyMoveReach(records.getFirst());

@@ -23,7 +23,6 @@ package songscribe.ui.component;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Function;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -81,8 +80,6 @@ import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
-import songscribe.message.mutation.Mutation;
-import songscribe.message.mutation.MutationBatch;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -477,10 +474,11 @@ public final class ScoreViewController {
 
         var mainPanel = score.getMainPanel();
 
-        // Ahead of every layout invalidation below, so no line is laid out in the old fonts.
         var batch = message.getBatch();
+        var changesFonts = batch.hasMutationOf(FontChange.class);
 
-        if (batch.hasMutationOf(FontChange.class)) {
+        // Ahead of every layout invalidation below, so no line is laid out in the old fonts.
+        if (changesFonts) {
             mainPanel.applySongFonts();
         }
 
@@ -501,7 +499,7 @@ public final class ScoreViewController {
             // forward edits and undo/redo replay, which funnel through this same handler.
             mainPanel.getStaffPanel().rebuildLayout();
             score.retargetOverlays();
-        } else if (batch.hasMutationOf(FontChange.class) || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
+        } else if (changesFonts || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
             invalidateEveryLine(mainPanel.getStaffPanel());
         } else {
             var touched = batch.linesTouched();
@@ -509,8 +507,14 @@ public final class ScoreViewController {
             if (!touched.isEmpty()) {
                 var reach = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
                 reach.addAll(touched);
-                reach.addAll(linesReached(batch, TieReach::reach));
-                reach.addAll(keyMoveReach(message));
+                var keyInheritance = message.getSong().keyInheritance();
+
+                // Without the lines a key move reaches, those lines keep stale spacing or the old key.
+                for (var mutation : batch.mutations()) {
+                    reach.addAll(TieReach.reach(mutation));
+                    reach.addAll(keyInheritance.keyMoveReach(mutation));
+                }
+
                 var invalidated = 0;
 
                 for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
@@ -542,37 +546,10 @@ public final class ScoreViewController {
         repaintDebounce.trigger();
     }
 
-    private static Set<Line> linesReached(MutationBatch batch, Function<Mutation, List<Line>> reachedBy) {
-        Set<Line> reach = null;
-
-        for (var mutation : batch.list()) {
-            var lines = reachedBy.apply(mutation);
-
-            if (!lines.isEmpty()) {
-                if (reach == null) {
-                    reach = Collections.newSetFromMap(new IdentityHashMap<>());
-                }
-
-                reach.addAll(lines);
-            }
-        }
-
-        return reach == null ? Set.of() : reach;
-    }
-
     private static void invalidateEveryLine(StaffPanel staffPanel) {
         for (var linePanel : staffPanel.getLinePanels()) {
             linePanel.getLineComponent().invalidateLayout();
         }
-    }
-
-    /**
-     * A key move's layout effect reaches forward through every line inheriting the moved key and
-     * back one line, whose trailing space is solved from the cautionary it leads into; without
-     * those, such lines keep stale spacing or the old key.
-     */
-    private static Set<Line> keyMoveReach(SongDidChangeNotification message) {
-        return linesReached(message.getBatch(), message.getSong().keyInheritance()::keyMoveReach);
     }
 
     /**
@@ -583,7 +560,7 @@ public final class ScoreViewController {
     private static void invalidateMetadataViews(SongDidChangeNotification message, MainPanel mainPanel) {
         var firstLineAffected = false;
 
-        for (var mutation : message.getBatch().list()) {
+        for (var mutation : message.getBatch().mutations()) {
             switch (mutation) {
                 case SongMetadataChange _ -> {
                     firstLineAffected = true;
@@ -608,7 +585,7 @@ public final class ScoreViewController {
     }
 
     private static void invalidateLyricTextViews(SongDidChangeNotification message, TextPanel textPanel) {
-        for (var mutation : message.getBatch().list()) {
+        for (var mutation : message.getBatch().mutations()) {
             if (mutation instanceof LyricsChange lyricsChange) {
                 invalidate(switch (lyricsChange.field()) {
                     case UNDER -> textPanel.getUnderLyricsComponent();

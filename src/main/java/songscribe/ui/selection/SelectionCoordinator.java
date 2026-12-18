@@ -373,7 +373,7 @@ public final class SelectionCoordinator implements Disposable {
             return;
         }
 
-        for (var mutation : notification.getBatch().list()) {
+        for (var mutation : notification.getBatch().mutations()) {
             range = range.splicedFor(mutation);
 
             if (range == null) {

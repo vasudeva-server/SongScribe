@@ -122,11 +122,11 @@ final class EditSession extends ModificationSession {
     }
 
     void undo(DeliveredEdit edit) {
-        replay(() -> replayer.undo(edit.batch().list()));
+        replay(() -> replayer.undo(edit.batch().mutations()));
     }
 
     void redo(DeliveredEdit edit) {
-        replay(() -> replayer.redo(edit.batch().list()));
+        replay(() -> replayer.redo(edit.batch().mutations()));
     }
 
     private OpenEdit beginModification(@Nullable String label) {
@@ -211,7 +211,7 @@ final class EditSession extends ModificationSession {
         }
 
         var delivered = new DeliveredEdit(this, batch);
-        MessageCenter.post(new SongWasEditedNotification(delivered,edit.report.build(), edit.label));
+        MessageCenter.post(new SongWasEditedNotification(delivered, edit.report.build(), edit.label));
     }
 
     private boolean owesRules() {

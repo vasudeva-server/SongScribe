@@ -33,7 +33,6 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElementFactory;
-import songscribe.message.notification.EditWasReplayedNotification;
 import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.ui.action.MockEnvHelper;
 import songscribe.undo.SongUndo;
@@ -57,7 +56,7 @@ class ReportPanelStatusTest extends UnitTest {
         panel.songWasEdited(edit);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);
 
-        panel.editWasReplayed(new EditWasReplayedNotification(edit.getSong(), edit.getBatch()));
+        edit.getEdit().undo();
 
         assertThat(panel.status().get()).isEqualTo(ReportStatus.EMPTY);
     }

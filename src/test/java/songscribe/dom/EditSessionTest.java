@@ -171,7 +171,7 @@ class EditSessionTest extends UnitTest {
             assertThatThrownBy(() -> moveTheEndAndThrow(song)).isInstanceOf(IllegalStateException.class);
 
             assertThat(anchor.isTiedToNext()).isTrue();
-            assertThat(recorder.batches()).singleElement()
+            assertThat(recorder.mutationLists()).singleElement()
                 .satisfies(batch -> assertThat(batch).noneMatch(TieRemoval.class::isInstance));
         } finally {
             recorder.dispose();

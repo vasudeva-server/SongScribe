@@ -87,11 +87,11 @@ class SpanTest extends UnitTest {
         try {
             song.withModification(() -> removed.removeFrom());
 
-            var firstRemovalBatches = recorder.batches().size();
+            var firstRemovalBatches = recorder.mutationLists().size();
 
             assertThatCode(() -> song.withModification(() -> removed.removeFrom())).doesNotThrowAnyException();
 
-            assertThat(recorder.batches().stream().skip(firstRemovalBatches).flatMap(List::stream))
+            assertThat(recorder.mutationLists().stream().skip(firstRemovalBatches).flatMap(List::stream))
                 .as("the second removal records nothing")
                 .isEmpty();
             assertThat(line.spanRegistry().getSpans())
@@ -128,7 +128,7 @@ class SpanTest extends UnitTest {
 
             edit.undo();
 
-            var replayBatch = recorder.batches().getLast();
+            var replayBatch = recorder.mutationLists().getLast();
 
             assertThat(crescendoRanges(line))
                 .as("undo puts the removed crescendo back without absorbing the one it touches")

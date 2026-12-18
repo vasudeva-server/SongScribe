@@ -110,7 +110,7 @@ class ElementSubstitutionTest extends UnitTest {
             song.withModification(() -> resultIndex.set(substitution.make()));
 
             afterEdit.accept(resultIndex.get());
-            assertThat(recorder.batches()).as("the edit is one batch").hasSize(1);
+            assertThat(recorder.mutationLists()).as("the edit is one batch").hasSize(1);
 
             recorder.edits().getFirst().undo();
 

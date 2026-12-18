@@ -130,7 +130,7 @@ class MetronomeMarksTest extends UnitTest {
                     .isEqualTo(testCase.removals().stream().map(Removal::report).toList());
             });
 
-            assertThat(recorder.batches()).hasSize(1);
+            assertThat(recorder.mutationLists()).hasSize(1);
 
             recorder.edits().getFirst().undo();
 

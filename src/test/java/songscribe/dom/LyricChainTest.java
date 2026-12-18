@@ -437,11 +437,11 @@ class LyricChainTest extends UnitTest {
         try {
             song.withModification(() -> chain.commit(index, testCase.edit()));
 
-            assertThat(recorder.batches()).allMatch(List::isEmpty);
+            assertThat(recorder.mutationLists()).allMatch(List::isEmpty);
 
             song.withModification(() -> chain.commit(index, wordFinal(CHANGED_SYLLABLE)));
 
-            assertThat(recorder.batches())
+            assertThat(recorder.mutationLists())
                 .as("a write that changes the lyric is recorded")
                 .anyMatch(batch -> !batch.isEmpty());
         } finally {

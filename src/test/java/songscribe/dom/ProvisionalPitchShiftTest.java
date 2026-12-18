@@ -76,7 +76,7 @@ class ProvisionalPitchShiftTest extends UnitTest {
 
             assertThat(flat.getStaffPosition()).isEqualTo(new StaffPosition(FLAT_NOTE + ONE_STEP_UP));
             assertThat(flat.accidentalState()).isEqualTo(stateBefore);
-            assertThat(recorder.batches()).isEmpty();
+            assertThat(recorder.mutationLists()).isEmpty();
         } finally {
             recorder.dispose();
         }

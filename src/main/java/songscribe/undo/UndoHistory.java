@@ -319,7 +319,7 @@ public final class UndoHistory implements Disposable {
     private static Mutation dominantMutation(MutationBatch batch) {
         var dominant = batch.first();
 
-        for (var mutation : batch.list()) {
+        for (var mutation : batch.mutations()) {
             if (precedenceOf(mutation).compareTo(precedenceOf(dominant)) > 0) {
                 dominant = mutation;
             }

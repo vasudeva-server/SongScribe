@@ -46,7 +46,7 @@ public final class BatchReplay {
      */
     public static final class BatchRecorder {
         private final List<DeliveredEdit> edits = new ArrayList<>();
-        private final List<List<Mutation>> batches = new ArrayList<>();
+        private final List<List<Mutation>> mutationLists = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
 
         @Handler
@@ -56,7 +56,7 @@ public final class BatchReplay {
 
         @Handler
         void songDidChange(SongDidChangeNotification notification) {
-            batches.add(notification.getBatch().list());
+            mutationLists.add(notification.getBatch().mutations());
         }
 
         /** The edits delivered since this recorder was made, in delivery order. */
@@ -65,8 +65,8 @@ public final class BatchReplay {
         }
 
         /** The batches delivered since this recorder was made, replays included, in delivery order. */
-        List<List<Mutation>> batches() {
-            return batches;
+        List<List<Mutation>> mutationLists() {
+            return mutationLists;
         }
 
         public void dispose() {

@@ -46,7 +46,7 @@ public final class MutationBatch {
         return mutations.isEmpty() ? null : new MutationBatch(List.copyOf(mutations));
     }
 
-    public List<Mutation> list() {
+    public List<Mutation> mutations() {
         return mutations;
     }
 
@@ -55,8 +55,9 @@ public final class MutationBatch {
     }
 
     /**
-     * @return the lines that the line-scoped mutations change, compared by identity. A line that a
-     *     mutation inserts or deletes is not among them; {@link #deletes} answers for a deletion.
+     * @return the lines that the line-scoped mutations change, compared by identity. A line that the
+     *     batch changed in place is among them even when the same batch also inserts or deletes
+     *     it.
      */
     public Set<Line> linesTouched() {
         var touched = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
@@ -68,10 +69,6 @@ public final class MutationBatch {
         }
 
         return touched;
-    }
-
-    public boolean touchesLine(Line line) {
-        return linesTouched().contains(line);
     }
 
     public boolean deletes(Line line) {

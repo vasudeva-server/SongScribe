@@ -113,7 +113,7 @@ class DeliveredEditTest extends UnitTest {
 
     /** The whole song at each step, and the batch the edit delivered. */
     private record Outcome(SongReading before, SongReading afterEdit, SongReading afterUndo,
-                           SongReading afterRedo, List<Mutation> batch) {}
+                           SongReading afterRedo, List<Mutation> mutations) {}
 
     private static DeliveryCase caseOf(String description, Class<? extends Mutation> kind,
                                        Function<Song, Runnable> arrange) {
@@ -213,7 +213,7 @@ class DeliveredEditTest extends UnitTest {
             delivered.redo();
             var afterRedo = SongReading.from(song);
 
-            return new Outcome(before, afterEdit, afterUndo, afterRedo, delivered.batch().list());
+            return new Outcome(before, afterEdit, afterUndo, afterRedo, delivered.batch().mutations());
         } finally {
             recorder.dispose();
         }
@@ -224,7 +224,7 @@ class DeliveredEditTest extends UnitTest {
     void testAnUndoRestoresTheSongAndARedoMakesItWhatTheEditMadeIt(DeliveryCase testCase) {
         var outcome = deliver(testCase);
 
-        assertThat(outcome.batch()).as("the batch holds the change the case is about")
+        assertThat(outcome.mutations()).as("the batch holds the change the case is about")
             .anySatisfy(mutation -> assertThat(testCase.isTheChange(mutation)).isTrue());
         assertThat(outcome.afterEdit()).as("the edit changes the song").isNotEqualTo(outcome.before());
         assertThat(outcome.afterUndo()).as("after the undo").isEqualTo(outcome.before());
@@ -290,13 +290,13 @@ class DeliveredEditTest extends UnitTest {
 
         try {
             song.withModification(() -> move(line, FIRST_ELEMENT, OTHER));
-            var batchCountBeforeReplay = recorder.batches().size();
+            var batchCountBeforeReplay = recorder.mutationLists().size();
             direction.run(recorder.edits().getFirst());
 
             assertThat(recorder.edits()).as("a replay delivers no new edit").hasSize(1);
-            assertThat(recorder.batches()).as("one batch for each undo and redo")
+            assertThat(recorder.mutationLists()).as("one batch for each undo and redo")
                 .hasSize(batchCountBeforeReplay + direction.replayedBatchCount);
-            assertThat(recorder.batches().getLast()).singleElement().isInstanceOfSatisfying(
+            assertThat(recorder.mutationLists().getLast()).singleElement().isInstanceOfSatisfying(
                 ElementModification.class,
                 change -> {
                     assertThat(staffPositionOf(change.beforeElement())).as("before the replay")

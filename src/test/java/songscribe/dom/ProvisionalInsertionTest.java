@@ -58,7 +58,7 @@ class ProvisionalInsertionTest extends UnitTest {
             void end(Song song, ProvisionalInsertion insertion, BatchRecorder recorder) {
                 insertion.abort();
 
-                assertThat(recorder.batches()).as("an abort leaves no undo step").isEmpty();
+                assertThat(recorder.mutationLists()).as("an abort leaves no undo step").isEmpty();
             }
         },
         COMMIT_THEN_UNDO {

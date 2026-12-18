@@ -104,7 +104,7 @@ class TieReachTest extends UnitTest {
         try {
             testCase.edit().accept(song);
 
-            var reached = recorder.batches().stream()
+            var reached = recorder.mutationLists().stream()
                 .flatMap(List::stream)
                 .flatMap(mutation -> TieReach.reach(mutation).stream())
                 .distinct()
