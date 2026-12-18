@@ -20,7 +20,13 @@
 
 package songscribe.dom;
 
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.engraving.StaffPosition;
@@ -71,14 +77,22 @@ class ElementWriteTest extends UnitTest {
         assertThat(result.accidentalState().intent()).isEqualTo(new AccidentalState.Adopting());
     }
 
-    @Test
-    void testWithDotsGivesANoteTheDotsAndLeavesTheOriginalAsItWas() {
-        var original = note(START);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("elementsThatTakeDots")
+    void testWithDotsGivesAnElementTheDotsAndLeavesTheOriginalAsItWas(String name, Supplier<StaffElement> factory) {
+        var original = factory.get();
 
-        var result = (NoteElement) ElementWrite.withDots(original, Dots.ONE);
+        var result = ElementWrite.withDots(original, Dots.ONE);
 
-        assertThat(result.dots()).isEqualTo(Dots.ONE);
-        assertThat(original.dots()).isEqualTo(Dots.NONE);
+        assertThat(((Dottable) result).dots()).isEqualTo(Dots.ONE);
+        assertThat(((Dottable) original).dots()).isEqualTo(Dots.NONE);
+    }
+
+    private static Stream<Arguments> elementsThatTakeDots() {
+        Supplier<StaffElement> note = () -> note(START);
+        Supplier<StaffElement> rest = StaffElementFactory::crotchetRest;
+
+        return Stream.of(Arguments.of("note", note), Arguments.of("rest", rest));
     }
 
     @Test

@@ -125,4 +125,17 @@ class ProvisionalPitchShiftTest extends UnitTest {
 
         assertThat(plain.chainedAccidental().sounding()).isEqualTo(Accidental.FLAT);
     }
+
+    @Test
+    void testACommitLeavesTheAccidentalOfANoteThatEndedWhereItStartedAsItWas() {
+        var song = compactSong(Key.NO_ACCIDENTALS, FLAT_NOTE + "f " + PLAIN_NOTE);
+        var flat = noteAt(song, FIRST_LINE, FIRST_ELEMENT);
+        var shift = ProvisionalPitchShift.of(List.of(flat));
+
+        shift.moveBy(ONE_STEP_UP);
+        shift.moveBy(0);
+        shift.commit();
+
+        assertThat(flat.accidentalState().intent()).isEqualTo(new AccidentalState.Chosen(Accidental.FLAT));
+    }
 }
