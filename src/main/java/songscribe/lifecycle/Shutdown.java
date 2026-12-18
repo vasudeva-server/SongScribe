@@ -25,10 +25,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Process-global shutdown registry. Every user-invoked quit path calls {@link #now()}: confirm
- * tasks run in registration order and any may veto, then EDT tasks and JVM tasks run LIFO. The
- * emergency paths skip straight to JVM exit, where the shutdown hook runs the JVM tasks; each
- * runs at most once across both paths.
+ * The quit sequence of the process, and the registry of the tasks it runs.
+ *
+ * <p>A task may be registered from any thread. An EDT task or a JVM task runs at most once,
+ * whether the quit sequence or the shutdown hook reaches it first.
  */
 public final class Shutdown {
 
@@ -42,9 +42,10 @@ public final class Shutdown {
 
     private boolean inProgress = false;
 
+    /** A question asked before the quit goes ahead, whose answer can veto it. */
     @FunctionalInterface
     public interface ConfirmTask {
-        /** @return true to continue shutdown, false to abort */
+        /** @return true to let the quit go ahead, false to veto it */
         boolean confirm();
     }
 
@@ -53,6 +54,14 @@ public final class Shutdown {
         Runtime.getRuntime().addShutdownHook(jvmHook);
     }
 
+    /**
+     * Must be called on the EDT, because the confirm tasks and the EDT tasks touch Swing and the
+     * state of a quit in progress is not synchronized.
+     *
+     * <p>Returns only when the quit does not go ahead: a confirm task vetoed it, or another quit
+     * is still asking its confirm tasks. This call has then run no EDT task and no JVM task.
+     * Otherwise the process exits.
+     */
     public static void now() {
         if (shutdown()) {
             LOG.info("Application shutting down");
@@ -60,18 +69,25 @@ public final class Shutdown {
         }
     }
 
-    /** Runs on the EDT; may show modal dialogs. */
+    /** The task runs on the EDT, before any EDT task or JVM task, and may show a modal dialog. */
     public static void registerConfirmTask(String tag, ConfirmTask task) {
         LOG.info("Registered confirm task: {}", tag);
         INSTANCE.confirmEntries.add(new ConfirmEntry(tag, task));
     }
 
-    /** Runs only on the user-invoked quit path. Not invoked from the JVM hook. */
+    /**
+     * The task runs on the EDT, and only when the quit sequence goes ahead. An exit that does not
+     * pass through {@link #now()} does not run it.
+     */
     public static void registerEDTTask(String tag, Runnable task) {
         INSTANCE.edtPhase.register(tag, task);
     }
 
-    /** Runs on emergency JVM exit too, so the task MUST be thread-safe and EDT-independent. */
+    /**
+     * The task runs on the EDT when the quit sequence goes ahead, and otherwise on the shutdown
+     * hook thread at any exit that runs the JVM's shutdown hooks, so it must be thread-safe and
+     * must not depend on the EDT.
+     */
     public static void registerJVMTask(String tag, Runnable task) {
         INSTANCE.jvmPhase.register(tag, task);
     }
@@ -110,7 +126,6 @@ public final class Shutdown {
 
     private record ConfirmEntry(String tag, ConfirmTask task) {}
 
-    /** A named list of cleanup tasks, run last-in, first-out. */
     private static final class CleanupPhase {
         private final String name;
         private final CopyOnWriteArrayList<CleanupTask> tasks = new CopyOnWriteArrayList<>();
@@ -156,6 +171,7 @@ public final class Shutdown {
             this.body = body;
         }
 
+        /** @return whether this call ran the body; false when an earlier call already ran it */
         synchronized boolean run() {
             if (ran) {
                 return false;

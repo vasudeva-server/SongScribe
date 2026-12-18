@@ -22,9 +22,7 @@ package songscribe.message;
 import songscribe.lifecycle.Disposable;
 
 /**
- * A listener's registration with the message bus, ended by disposing it. A registration cannot
- * outlive its owner: a listener retired while the process continues constructs one of these, and
- * a listener that lives for the process calls {@link #addProcessListener} instead.
+ * A listener's registration with the message bus, ended by disposing it.
  *
  * <p>The bus holds subscribers weakly and this subscription is a field of the listener, so it
  * does not keep the listener alive; the listener must stay reachable for as long as it should
@@ -32,9 +30,6 @@ import songscribe.lifecycle.Disposable;
  *
  * <p>Registering and disposing are safe from any thread. A delivery already running on another
  * thread when {@link #dispose} is called completes.
- *
- * <p>Owned by the listener it registers, and disposed from that listener's
- * {@link Disposable#dispose()}.
  */
 public final class MessageSubscription implements Disposable {
 
@@ -63,11 +58,7 @@ public final class MessageSubscription implements Disposable {
         MessageCenter.subscribeForProcess(listener);
     }
 
-    /**
-     * Ends the listener's registration. Idempotent.
-     *
-     * @effects the listener stops receiving messages
-     */
+    /** @effects the listener stops receiving messages */
     @Override
     public void dispose() {
         MessageCenter.unsubscribe(listener);

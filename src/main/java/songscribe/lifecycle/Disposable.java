@@ -23,18 +23,18 @@ package songscribe.lifecycle;
  * Implemented by a class whose constructor registers the instance with something that
  * outlives it, so the registration must be released before the instance is discarded.
  *
- * <p>Implement this if and only if there is real work to do, or the marker means nothing.
+ * <p>A class that lives for the process does not implement this: it has no owner to dispose
+ * it, and the process exit ends its registrations.
  *
- * <p>Never implement this on a {@link java.awt.Window} subclass: {@code Window.dispose()}
+ * <p>A {@link java.awt.Window} subclass does not implement this: {@code Window.dispose()}
  * already means releasing the native peer, and Swing calls it on paths the application does
  * not control.
  */
 public interface Disposable {
 
     /**
-     * Idempotent. The instance must not be used afterwards; the contract of every other
-     * method is void once this has been called. A process-lifetime class does not implement
-     * this interface.
+     * Idempotent. The instance must not be used afterwards: the contract of every other
+     * method is void once this has been called.
      */
     void dispose();
 }

@@ -312,10 +312,7 @@ public class UIAction extends AbstractAction implements Disposable {
         subscription = new MessageSubscription(this);
     }
 
-    /**
-     * Called by the owner that retires the action while the process continues. The action
-     * constants have no such owner and are never disposed.
-     */
+    /** Must not be called on an action constant, which lives for the process. */
     @Override
     public void dispose() {
         subscription.dispose();

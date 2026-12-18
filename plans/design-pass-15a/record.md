@@ -13,7 +13,7 @@ Tests: none (`src/test/java/songscribe/lifecycle/` does not exist).
 | 1 Map | ✅ | ✅ | — | Row 15 splits in two: `lifecycle` (this pass) and `undo` (row 15b). |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -58,6 +58,10 @@ other file holds.
   Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:263`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
   `Disposable`.
+- **→ Step 5.** No full contract was written in the target. The class invariant of `Shutdown` (an EDT
+  or JVM task runs at most once) and `now()`'s return promise are clauses, not full contracts: the
+  public API reaches them only through `System.exit` and the process-global hook, so no test can be
+  written from them through that API. Step 5 decides whether that is a missing seam or no test.
 - Not checked: the fatal-error exit (`RuntimeError.exit`), which is row 30's.
 
 ## Domain promises decided
