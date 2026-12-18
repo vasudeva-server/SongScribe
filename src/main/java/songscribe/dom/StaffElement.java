@@ -39,14 +39,6 @@ import songscribe.error.RuntimeError;
  * <p>An element holds at most one lyric per script and at most one attachment of each
  * {@link AttachmentKind}. A put of a second one of a script or a kind replaces the first.
  *
- * <p><b>Mutation contract.</b> A production caller of a lyric, attachment or articulation write
- * ({@code putLyric}, {@code removeLyricForScript}, {@code putAttachment},
- * {@code removeAttachment}, {@code putArticulation}, {@code removeArticulation}) makes it through
- * {@link Line#write} with an {@link ElementWrite}, which names the field the write changes.
- * A write made any other way posts no notification and records no undo step, so only a reader
- * running with mutation tracking suspended, and test setup that mirrors
- * {@code song.withoutMutationTracking}, call it directly.
- *
  * <p>{@link #getParentLine()} is the authoritative answer to "is this element live in the
  * document?", and a two-way tie holding at modification-bracket boundaries:
  * {@code getParentLine() == L} exactly when {@code L}'s elements contain this element. Inside a
@@ -64,7 +56,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
 
     private ElementType type;
 
-    private double userXOffsetSs = 0;
+    private Ss userXOffset = new Ss(0);
 
     protected StaffElement(ElementType type) {
         this.type = type;
@@ -109,7 +101,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
     }
 
     private void applyConversionFrom(StaffElement source) {
-        userXOffsetSs = source.userXOffsetSs;
+        userXOffset = source.userXOffset;
 
         if (getType().bearsSyllableText()) {
             lyrics.putAll(source.lyrics);
@@ -145,7 +137,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      * @effects replaces this element's state; leaves its identity and its parent line alone
      */
     final void copyStateFrom(StaffElement source) {
-        userXOffsetSs = source.userXOffsetSs;
+        userXOffset = source.userXOffset;
         type = source.type;
 
         // parentLine is deliberately not copied. Line.attach/detach own it, and
@@ -173,18 +165,18 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
         return type;
     }
 
-    public double getUserXOffsetSs() {
-        return userXOffsetSs;
+    public Ss getUserXOffset() {
+        return userXOffset;
     }
 
     /**
      * The user can move a staff element sideways only. MusicXML has no position for a
      * {@link BarElement}, so a save drops the distance of one.
      *
-     * @param userXOffsetSs in staff spaces, positive rightward, from where layout puts the element
+     * @param userXOffset positive rightward, from where layout puts the element
      */
-    void setUserXOffsetSs(double userXOffsetSs) {
-        this.userXOffsetSs = userXOffsetSs;
+    void setUserXOffset(Ss userXOffset) {
+        this.userXOffset = userXOffset;
     }
 
     /**

@@ -383,7 +383,7 @@ public final class Actions {
 
     /**
      * The one place that must stay in sync with the toggles
-     * {@link songscribe.ui.edit.EditModeManager#decorated} reads.
+     * {@link songscribe.ui.edit.EditModeManager#decorate} reads.
      */
     public static void clearNoteDecorations() {
         DOT_ACTION_GROUP.clearSelection();

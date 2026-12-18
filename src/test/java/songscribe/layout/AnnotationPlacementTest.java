@@ -32,8 +32,8 @@ import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
-import songscribe.dom.ElementFixtures;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllableEnd;
 
@@ -146,7 +146,7 @@ class AnnotationPlacementTest extends UnitTest {
     private static AnnotationAttachment putBelowStaff(
             StaffElement holder, String text, Annotation.Alignment alignment) {
         var attachment = new AnnotationAttachment(Annotation.of(text, alignment, Direction.DOWN));
-        ElementFixtures.putAttachment(holder, attachment);
+        ElementWrite.writeDetached(holder, new ElementWrite.PutAttachment(attachment));
 
         return attachment;
     }

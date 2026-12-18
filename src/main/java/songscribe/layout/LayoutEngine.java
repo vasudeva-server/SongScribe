@@ -303,7 +303,7 @@ public class LayoutEngine {
      */
     private static void applyHorizontalNudges(List<ElementColumn> columns) {
         for (var column : columns) {
-            var nudgeSs = column.getElement().getUserXOffsetSs();
+            var nudgeSs = column.getElement().getUserXOffset().value();
 
             if (nudgeSs != 0) {
                 column.setXSs(column.getXSs() + nudgeSs);

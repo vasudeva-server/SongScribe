@@ -19,11 +19,13 @@
  */
 package songscribe.dom;
 
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -96,6 +98,11 @@ final class LoadSession extends ModificationSession {
     @Override
     void applyChange(Mutation mutation, Runnable mutator) {
         mutator.run();
+    }
+
+    @Override
+    ElementWriteRecord beginWrite(Line line, int index, StaffElement element, Set<ElementField> fields) {
+        return ElementWriteRecord.UNRECORDED;
     }
 
     @Override

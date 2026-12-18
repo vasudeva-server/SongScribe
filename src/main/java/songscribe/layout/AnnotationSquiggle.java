@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.awt.BasicStroke;
 import java.awt.geom.Path2D;
 
+import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 
 /**
@@ -30,21 +31,21 @@ import songscribe.dom.DocumentScale;
  */
 public final class AnnotationSquiggle {
 
-    private static final double GAP_DOC_PX = 1.0;
+    private static final DocPx GAP = new DocPx(1.0);
 
-    private static final double STROKE_DOC_PX = 1.5;
+    private static final DocPx STROKE_WIDTH = new DocPx(1.5);
 
-    private static final double WAVE_HEIGHT_DOC_PX = 2.6;
+    private static final DocPx WAVE_HEIGHT = new DocPx(2.6);
 
     private static final int SEGMENTS_PER_PERIOD = 16;
 
     private static final double PERIOD_PER_WAVE_HEIGHT = 2.5;
 
-    private static final double STROKE_WIDTH_SS = DocumentScale.pxToSs(STROKE_DOC_PX);
+    private static final double STROKE_WIDTH_SS = DocumentScale.toSs(STROKE_WIDTH).value();
 
-    private static final double GAP_SS = DocumentScale.pxToSs(GAP_DOC_PX);
+    private static final double GAP_SS = DocumentScale.toSs(GAP).value();
 
-    private static final double WAVE_HEIGHT_SS = DocumentScale.pxToSs(WAVE_HEIGHT_DOC_PX);
+    private static final double WAVE_HEIGHT_SS = DocumentScale.toSs(WAVE_HEIGHT).value();
 
     private static final double PERIOD_SS = PERIOD_PER_WAVE_HEIGHT * WAVE_HEIGHT_SS;
 

@@ -521,10 +521,9 @@ public final class Song {
      * {@code body} runs with no bracket, and nothing is recorded or posted.
      *
      * <p>Every state change {@code body} makes must be recorded as a {@link Mutation} in this
-     * bracket's batch, through {@link #applyChange} or a {@code Line} helper wrapping it, such as
-     * {@link Line#write}. Undo replays the recorded batch mechanically, so a change made
-     * outside those routes — a raw {@code spans.removeIf}, a field written directly — is invisible
-     * to it and makes the round trip lossy. The failure is silent: the batch still replays cleanly,
+     * bracket's batch, through {@link #applyChange} or a {@code Line} helper wrapping it. Undo
+     * replays the recorded batch mechanically, so a change made outside those routes, such as a
+     * raw {@code spans.removeIf}, is invisible to it and makes the round trip lossy. The failure is silent: the batch still replays cleanly,
      * with the unrecorded change simply missing.
      *
      * <p>The song refuses an edit that leaves the speed outside the range of
@@ -600,9 +599,10 @@ public final class Song {
 
     /**
      * {@code mutation} is what undo replays, never {@code mutator}, so it must describe the song's
-     * change in full.
+     * change in full. This is the route for a change whose record is known before it; an element
+     * write goes through {@link #applyWrite}, because its record can only be taken around it.
      *
-     * <p>Every change that can move a key goes through this method, because only it brings the
+     * <p>Every change that can move a key goes through one of the two, because only they bring the
      * {@link KeyInheritance key invariant} up to date. A change made
      * elsewhere leaves wrong pitches on every line after it, with no error and nothing visible to
      * notice.
@@ -622,6 +622,27 @@ public final class Song {
         decideAccidentalsAfter(mutation);
     }
 
+    /**
+     * Requires that {@code element} is the element at {@code index} on its line. The key invariant
+     * and the accidental states follow the writes as they follow a change through
+     * {@link #applyChange}.
+     *
+     * @throws IllegalStateException if mutation tracking is on and no modification bracket is
+     *     open; nothing is written
+     */
+    <E extends StaffElement> void applyWrite(int index, E element, ElementWrite<? super E> first,
+                                             ElementWrite<? super E>[] rest) {
+        var line = element.requireParentLine();
+        var writes = ElementWrite.listOf(first, rest);
+        var fields = ElementWrite.fieldsOf(writes);
+        var record = modifications.beginWrite(line, index, element, fields);
+        writes.forEach(write -> write.applyTo(element));
+
+        // Before the walk: a SetKey write moves the keys the walk reads.
+        keyInheritance.maintainAfterWrite(line, fields);
+        record.finish(this::decideAccidentalsAfter);
+    }
+
     private void decideAccidentalsAfter(Mutation mutation) {
         if (!repairsItself()) {
             return;
@@ -635,10 +656,8 @@ public final class Song {
 
         for (var restamp : AccidentalChain.walk(this, edit)) {
             var line = restamp.line();
-            var note = restamp.note();
-            var before = note.accidentalState();
 
-            line.applyChange(new AccidentalRestamp(line, note, before, restamp.state()), restamp::stamp);
+            line.applyChange(AccidentalRestamp.stamping(line, restamp.note(), restamp.state()), restamp::stamp);
         }
     }
 

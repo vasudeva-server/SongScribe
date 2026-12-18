@@ -27,7 +27,7 @@ import java.util.List;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -150,8 +150,8 @@ final class LintSongs {
         if (separatorIndex >= 0) {
             var text = token.substring(separatorIndex + ANNOTATION_SEPARATOR.length()).replace(TOKEN_SPACE, " ");
             var placement = text.contains(TOKEN_LINE_BREAK) ? Direction.DOWN : Annotation.DEFAULT_PLACEMENT;
-            ElementFixtures.putAttachment(element, new AnnotationAttachment(
-                Annotation.of(text.replace(TOKEN_LINE_BREAK, "\n"), Annotation.DEFAULT_ALIGNMENT, placement)));
+            ElementWrite.writeDetached(element, new ElementWrite.PutAttachment(new AnnotationAttachment(
+                Annotation.of(text.replace(TOKEN_LINE_BREAK, "\n"), Annotation.DEFAULT_ALIGNMENT, placement))));
         }
 
         return element;

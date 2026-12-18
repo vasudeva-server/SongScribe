@@ -44,12 +44,8 @@ public final class DocumentValidation {
     /**
      * A document that gives an element two attachments of one kind is corrupt: the reader
      * refuses it, rather than let the second replace the first.
-     *
-     * @return the element that holds {@code attachment}: {@code element} itself when it is on a
-     *     line, and otherwise a clone of it, which the caller must keep in its place; a detached
-     *     {@code element} is left untouched
      */
-    public static StaffElement attachUnique(Logger log, StaffElement element, Attachment attachment)
+    public static void attachUnique(Logger log, StaffElement element, Attachment attachment)
             throws SAXException {
         if (element.findAttachment(attachment.kind()) != null) {
             throw corrupt(
@@ -63,22 +59,21 @@ public final class DocumentValidation {
         var line = element.getParentLine();
 
         if (line == null) {
-            return put.applied(element);
+            ElementWrite.writeDetached(element, put);
+        } else {
+            line.write(element, put);
         }
-
-        line.write(element, put);
-        return element;
     }
 
     /**
      * As {@link #attachUnique(Logger, StaffElement, Attachment)}, for a document that states how
      * far the user moved the attachment.
      */
-    public static StaffElement attachUnique(
+    public static void attachUnique(
         Logger log, StaffElement element, Attachment attachment, UserOffset offset
     ) throws SAXException {
         attachment.setUserOffset(offset);
-        return attachUnique(log, element, attachment);
+        attachUnique(log, element, attachment);
     }
 
     static void requireIndexInRange(Logger log, int start, int end, int elementCount, String kind) throws SAXException {

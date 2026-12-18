@@ -208,7 +208,8 @@ public final class ScoreViewController {
         var previewElement = EditModeManager.getPreviewElement();
 
         if (previewElement != null) {
-            EditModeManager.setPreviewElement(EditModeManager.decorated(previewElement));
+            EditModeManager.decorate(previewElement);
+            EditModeManager.setPreviewElement(previewElement);
 
             // Decorations (accidental, dots, articulations) change the ink the preview overlay
             // has cached, so it has to re-record rather than merely repaint.

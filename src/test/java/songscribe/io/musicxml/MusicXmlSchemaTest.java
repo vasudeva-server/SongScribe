@@ -50,8 +50,8 @@ import songscribe.dom.BeatUnit;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.ElementFixtures;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
@@ -336,7 +336,7 @@ class MusicXmlSchemaTest extends UnitTest {
     }
 
     private static <E extends StaffElement> E movedSideways(E element) {
-        ElementFixtures.setUserXOffsetSs(element, OFFSET_SS);
+        ElementWrite.writeDetached(element, new ElementWrite.SetUserXOffset(new Ss(OFFSET_SS)));
 
         return element;
     }
@@ -391,15 +391,15 @@ class MusicXmlSchemaTest extends UnitTest {
         }
 
         var decorated = crotchetWith(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
-        ElementFixtures.putAttachment(decorated, moved(new FermataAttachment()));
-        ElementFixtures.setSlide(decorated, Slide.FALL);
+        ElementWrite.writeDetached(
+            decorated, new ElementWrite.PutAttachment(moved(new FermataAttachment())), new ElementWrite.SetSlide(Slide.FALL));
 
         for (var articulationType : ArticulationType.values()) {
-            ElementFixtures.putArticulation(decorated, moved(new Articulation(articulationType)));
+            ElementWrite.writeDetached(decorated, new ElementWrite.PutArticulation(moved(new Articulation(articulationType))));
         }
 
         var glissando = crotchet();
-        ElementFixtures.setSlide(glissando, Slide.GLISSANDO);
+        ElementWrite.writeDetached(glissando, new ElementWrite.SetSlide(Slide.GLISSANDO));
 
         elements.addAll(List.of(
             decorated, movedSideways(breathMark()), crotchet(), movedSideways(breathMark()),
@@ -414,7 +414,7 @@ class MusicXmlSchemaTest extends UnitTest {
         for (var type : ElementType.values()) {
             if (type.isBar()) {
                 var bar = bar(type);
-                ElementFixtures.putAttachment(bar, moved(new AnnotationAttachment(Annotation.of("Fine"))));
+                ElementWrite.writeDetached(bar, new ElementWrite.PutAttachment(moved(new AnnotationAttachment(Annotation.of("Fine")))));
                 elements.addAll(List.of(crotchet(), bar));
             }
         }
@@ -476,14 +476,15 @@ class MusicXmlSchemaTest extends UnitTest {
 
     private static StaffElement crotchetInEveryScript(Lyric lyric) {
         var note = crotchet();
-        Arrays.stream(Script.values()).forEach(script -> ElementFixtures.putLyric(note, script, lyric));
+        ElementWrite.writeDetached(
+            note, Arrays.stream(Script.values()).map(script -> new ElementWrite.PutLyric(script, lyric)).toList());
 
         return note;
     }
 
     private static NoteElement crotchetWith(Attachment attachment) {
         var note = crotchet();
-        ElementFixtures.putAttachment(note, moved(attachment));
+        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(moved(attachment)));
 
         return note;
     }

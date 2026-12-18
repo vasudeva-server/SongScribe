@@ -43,7 +43,7 @@ class ChainEditTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, F + "f");
         var line = song.getLine(0);
         var note = (NoteElement) line.getElement(0);
-        var restamp = new AccidentalRestamp(line, note, note.accidentalState(), note.accidentalState());
+        var restamp = AccidentalRestamp.stamping(line, note, note.accidentalState());
 
         assertThat(ChainEdit.from(restamp)).isNull();
     }

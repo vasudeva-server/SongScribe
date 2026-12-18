@@ -38,7 +38,7 @@ import songscribe.dom.BatchReplay;
 import songscribe.dom.Beam;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
@@ -376,7 +376,8 @@ class PasteSpanReconciliationTest extends UnitTest {
     private static Line quaversWithTempoChangeAt(int length, int markedIndex) {
         var line = lineOfNotation(String.join(" ", Collections.nCopies(length, QUAVER_TOKEN)));
 
-        ElementFixtures.putAttachment(line.getElement(markedIndex), new TempoChangeAttachment(DOTTED_BEAT_TEMPO));
+        line.getSong().withModification(() -> line.write(
+            line.getElement(markedIndex), new ElementWrite.PutAttachment(new TempoChangeAttachment(DOTTED_BEAT_TEMPO))));
 
         return line;
     }

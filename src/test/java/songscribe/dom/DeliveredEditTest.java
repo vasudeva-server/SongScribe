@@ -100,9 +100,9 @@ class DeliveredEditTest extends UnitTest {
     private record DeliveryCase(String description, Class<? extends Mutation> kind,
                                 Optional<Enum<?>> field, Function<Song, Runnable> arrange) {
 
-        boolean isHeldBy(List<Mutation> batch) {
-            return batch.stream().anyMatch(mutation -> kind.isInstance(mutation)
-                && field.map(expected -> fieldOf(mutation).anyMatch(expected::equals)).orElse(true));
+        boolean isTheChange(Mutation mutation) {
+            return kind.isInstance(mutation)
+                && field.map(expected -> fieldOf(mutation).anyMatch(expected::equals)).orElse(true);
         }
 
         @Override
@@ -224,8 +224,8 @@ class DeliveredEditTest extends UnitTest {
     void testAnUndoRestoresTheSongAndARedoMakesItWhatTheEditMadeIt(DeliveryCase testCase) {
         var outcome = deliver(testCase);
 
-        assertThat(testCase.isHeldBy(outcome.batch())).as("the batch holds the change the case is about")
-            .isTrue();
+        assertThat(outcome.batch()).as("the batch holds the change the case is about")
+            .anySatisfy(mutation -> assertThat(testCase.isTheChange(mutation)).isTrue());
         assertThat(outcome.afterEdit()).as("the edit changes the song").isNotEqualTo(outcome.before());
         assertThat(outcome.afterUndo()).as("after the undo").isEqualTo(outcome.before());
         assertThat(outcome.afterRedo()).as("after the redo").isEqualTo(outcome.afterEdit());

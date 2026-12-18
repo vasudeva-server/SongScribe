@@ -40,7 +40,7 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
@@ -128,8 +128,8 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "annotation",
                 AnnotationController.class,
-                element -> ElementFixtures.putAttachment(
-                    element, new AnnotationAttachment(annotation(ANNOTATION_TEXT))),
+                element -> ElementWrite.writeDetached(
+                    element, new ElementWrite.PutAttachment(new AnnotationAttachment(annotation(ANNOTATION_TEXT)))),
                 target -> new AnnotationController(target)
                     .dataWasModified(annotation(ANNOTATION_TEXT)),
                 target -> new AnnotationController(target)
@@ -138,8 +138,8 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "beat change",
                 BeatChangeController.class,
-                element -> ElementFixtures.putAttachment(
-                    element, new BeatChangeAttachment(beatChangeFrom(BeatUnit.CROTCHET_DOTTED))),
+                element -> ElementWrite.writeDetached(
+                    element, new ElementWrite.PutAttachment(new BeatChangeAttachment(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)))),
                 target -> new BeatChangeController(target)
                     .dataWasModified(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)),
                 target -> new BeatChangeController(target)
@@ -148,8 +148,8 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "tempo change",
                 TempoChangeController.class,
-                element -> ElementFixtures.putAttachment(
-                    element, tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
+                element -> ElementWrite.writeDetached(
+                    element, new ElementWrite.PutAttachment(tempoChange(BeatUnit.CROTCHET, SLOWER_BPM))),
                 target -> new TempoChangeController(target)
                     .dataWasModified(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 target -> new TempoChangeController(target)
@@ -165,12 +165,11 @@ class AttachmentDialogControllerTest extends UnitTest {
      * @return a target naming that note, as an opened dialog would be bound to it
      */
     private static AttachmentTarget targetCarrying(Consumer<StaffElement> attachExisting) {
-        var line = lineOf(crotchet());
-        var element = line.getElement(0);
+        var note = crotchet();
+        attachExisting.accept(note);
+        var line = lineOf(note);
 
-        attachExisting.accept(element);
-
-        return new AttachmentTarget(line, element);
+        return new AttachmentTarget(line, line.getElement(0));
     }
 
     @ParameterizedTest(name = "{0}")

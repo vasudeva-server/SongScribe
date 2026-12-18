@@ -559,7 +559,8 @@ public final class PreviewElementManager {
 
         if (previewElement != null) {
             // The grace-note paths read the hovered pitch from the preview element itself.
-            EditModeManager.setHoveredPreviewElement(withStaffPosition(previewElement, staffPosition), line, xIndex);
+            moveToStaffPosition(previewElement, staffPosition);
+            EditModeManager.previewElementDidMove(line, xIndex);
         }
 
         if (configurationChanged) {
@@ -724,12 +725,13 @@ public final class PreviewElementManager {
     }
 
     /**
-     * @return a clone of {@code element} at {@code staffPosition} when it is a note, and
-     *     {@code element} itself otherwise; {@code element} is untouched
+     * Only a note has a staff position; any other element is left as it is.
+     *
+     * @param element on no line
      */
-    public static StaffElement withStaffPosition(StaffElement element, StaffPosition staffPosition) {
-        return element instanceof NoteElement note
-            ? new ElementWrite.SetStaffPosition(staffPosition).applied(note)
-            : element;
+    public static void moveToStaffPosition(StaffElement element, StaffPosition staffPosition) {
+        if (element instanceof NoteElement note) {
+            ElementWrite.writeDetached(note, new ElementWrite.SetStaffPosition(staffPosition));
+        }
     }
 }

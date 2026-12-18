@@ -96,11 +96,11 @@ final class TitleText {
         }
 
         int topInkPaddingViewPx() {
-            return TextMeasurement.extraInkAboveViewPx(lines.getFirst().ink(), metrics.getAscent());
+            return TextMeasurement.extraInkAbove(lines.getFirst().ink(), metrics.getAscent());
         }
 
         int bottomInkPaddingViewPx() {
-            return TextMeasurement.extraInkBelowViewPx(lines.getLast().ink(), metrics.getDescent());
+            return TextMeasurement.extraInkBelow(lines.getLast().ink(), metrics.getDescent());
         }
     }
 

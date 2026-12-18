@@ -29,8 +29,8 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
-import songscribe.dom.ElementFixtures;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
@@ -111,7 +111,7 @@ class MusicXmlAnnotationTest extends UnitTest {
     @MethodSource("songscribe.dom.StaffElementFactory#barTypes")
     void testAnAnnotationOnABarIsReadBackOnThatBarAloneWithItsOffset(ElementType barType) throws Exception {
         var bar = bar(barType);
-        ElementFixtures.putAttachment(bar, attachmentWith(Annotation.of(ANNOTATION_TEXT), USER_OFFSET));
+        ElementWrite.writeDetached(bar, new ElementWrite.PutAttachment(attachmentWith(Annotation.of(ANNOTATION_TEXT), USER_OFFSET)));
 
         var annotated = roundTrip(songOfLines(lineWithBar(bar))).getLine(0).getElements().stream()
             .filter(element -> element.findAttachment(AttachmentKind.ANNOTATION) != null)
@@ -136,8 +136,8 @@ class MusicXmlAnnotationTest extends UnitTest {
     private static Song songWith(Annotation annotation, UserOffset offset) {
         return buildSong(line -> {
             var note = crotchet();
+            ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachmentWith(annotation, offset)));
             line.append(note);
-            ElementFixtures.putAttachment(note, attachmentWith(annotation, offset));
         });
     }
 

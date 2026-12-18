@@ -37,15 +37,13 @@ import songscribe.message.mutation.ElementInsertion;
  */
 public final class ProvisionalInsertion {
 
-    private record SavedState(Line line, NoteElement note, AccidentalState before) {}
-
     private final Line line;
 
     private final int index;
 
     private final NoteElement note;
 
-    private final List<SavedState> savedStates = new ArrayList<>();
+    private final List<AccidentalChain.ProvisionalStamp> provisionalStamps = new ArrayList<>();
 
     ProvisionalInsertion(Line line, int index, NoteElement note) {
         this.line = line;
@@ -61,8 +59,7 @@ public final class ProvisionalInsertion {
         var edit = ChainEdit.inserted(new Cursor(line.index(), index), List.of(note));
 
         for (var restamp : AccidentalChain.walk(song, edit)) {
-            savedStates.add(new SavedState(restamp.line(), restamp.note(), restamp.note().accidentalState()));
-            restamp.stamp();
+            provisionalStamps.add(restamp.stampProvisionally());
         }
     }
 
@@ -111,13 +108,14 @@ public final class ProvisionalInsertion {
         // The states the untracked walk decided are already on the notes, so the song's own walk
         // after that record changes nothing. Each is put back to what it replaced and recorded as
         // a restamp from there, so undo restores the state the walk replaced, not the one it decided.
-        for (var savedState : savedStates) {
-            var restampedNote = savedState.note();
+        for (var provisionalStamp : provisionalStamps) {
+            var restampedNote = provisionalStamp.note();
             var decided = restampedNote.accidentalState();
-            restampedNote.restoreAccidentalState(savedState.before());
+            provisionalStamp.restore();
 
-            savedState.line().applyChange(
-                new AccidentalRestamp(savedState.line(), restampedNote, savedState.before(), decided),
+            var restampedLine = restampedNote.requireParentLine();
+            restampedLine.applyChange(
+                AccidentalRestamp.stamping(restampedLine, restampedNote, decided),
                 () -> restampedNote.restoreAccidentalState(decided)
             );
         }

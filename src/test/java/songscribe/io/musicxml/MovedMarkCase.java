@@ -22,7 +22,6 @@ package songscribe.io.musicxml;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -37,7 +36,7 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
@@ -147,7 +146,7 @@ record MovedMarkCase(
                 var attachment = builder.get();
                 attachment.setUserOffset(offset);
 
-                return songWithMarkedNote(note -> ElementFixtures.putAttachment(note, attachment));
+                return songWithMarkedNote(new ElementWrite.PutAttachment(attachment));
             },
             line -> line.getElement(MARKED_NOTE).getAttachments(),
             writtenOn);
@@ -161,7 +160,7 @@ record MovedMarkCase(
                 var articulation = new Articulation(type);
                 articulation.setUserOffset(offset);
 
-                return songWithMarkedNote(note -> ElementFixtures.putArticulation(note, articulation));
+                return songWithMarkedNote(new ElementWrite.PutArticulation(articulation));
             },
             line -> ((NoteElement) line.getElement(MARKED_NOTE)).getArticulations(),
             Map.of(elementOf(type), 1)));
@@ -174,9 +173,9 @@ record MovedMarkCase(
         };
     }
 
-    private static Song songWithMarkedNote(Consumer<NoteElement> addMark) {
+    private static Song songWithMarkedNote(ElementWrite<? super NoteElement> addMark) {
         var note = crotchet();
-        addMark.accept(note);
+        ElementWrite.writeDetached(note, addMark);
 
         return songOfLines(List.of(crotchet(), note));
     }

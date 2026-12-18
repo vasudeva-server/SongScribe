@@ -306,30 +306,36 @@ public final class LyricEditor extends MyJTextField {
 
     private void configureLAF() {
         setUI(new LyricTextFieldUI());
-        refreshFont();
+        refreshForZoom();
         setOpaque(true);
         setBackground(FlatLafProps.getColor(FlatLafKey.SCORE_PAGE_SCREEN_BACKGROUND));
         setForeground(Color.BLACK);
         setCaretColor(Color.BLACK);
         setHorizontalAlignment(LEFT);
 
-        var paddingDocInsets = EDITOR_PADDING_SS.toDocInsets();
-        var rightPaddingViewPx = Math.max(0, paddingDocInsets.right - TEXT_FIELD_RESERVED_TRAILING_VIEW_PX);
+    }
+
+    /** Re-derives the font and the padding from the score's current zoom. */
+    void refreshForZoom() {
+        var viewScale = score.getViewScale();
+        var zoomedFont = viewScale.zoomedFont(score.getSong().getFonts().getLyricsFont());
+        setFont(zoomedFont);
+        fontMetrics = getFontMetrics(zoomedFont);
+
+        var topViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.top())).positionPx();
+        var leftViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.left())).positionPx();
+        var bottomViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.bottom())).positionPx();
+        var rightViewPx = viewScale.toViewPx(new Ss(EDITOR_PADDING_SS.right())).positionPx();
+        var rightPaddingViewPx = Math.max(0, rightViewPx - TEXT_FIELD_RESERVED_TRAILING_VIEW_PX);
         setBorder(BorderFactory.createCompoundBorder(
             new LineBorder(Color.BLACK, LINE_BORDER_WIDTH_VIEW_PX),
             new EmptyBorder(
-                paddingDocInsets.top + EXTRA_VERTICAL_PADDING_VIEW_PX,
-                paddingDocInsets.left,
-                paddingDocInsets.bottom + EXTRA_VERTICAL_PADDING_VIEW_PX,
+                topViewPx + EXTRA_VERTICAL_PADDING_VIEW_PX,
+                leftViewPx,
+                bottomViewPx + EXTRA_VERTICAL_PADDING_VIEW_PX,
                 rightPaddingViewPx
             )
         ));
-    }
-
-    void refreshFont() {
-        var zoomedFont = score.getViewScale().zoomedFont(score.getSong().getFonts().getLyricsFont());
-        setFont(zoomedFont);
-        fontMetrics = getFontMetrics(zoomedFont);
     }
 
     /**
@@ -744,9 +750,9 @@ public final class LyricEditor extends MyJTextField {
         // and any rounding drift would visibly shift the painted text within the box.
         var contentLeftViewPx = viewScale.toViewPx(new Ss(advanceLeftSs)).positionPx();
 
-        var baselineYPxInt = viewScale.toViewPx(anchor.baselineYSs()).positionPx();
+        var baselineYViewPx = viewScale.toViewPx(anchor.baselineYSs()).positionPx();
         var fieldViewSlopViewPx = contentHeightViewPx - fontMetrics.getHeight();
-        var contentTopViewPx = baselineYPxInt - fontMetrics.getAscent() - fieldViewSlopViewPx / 2;
+        var contentTopViewPx = baselineYViewPx -fontMetrics.getAscent() - fieldViewSlopViewPx / 2;
 
         var xLineViewPx = contentLeftViewPx - insets.left;
         var yLineViewPx = contentTopViewPx - insets.top;

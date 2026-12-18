@@ -186,8 +186,6 @@ public final class ScoreView
 
     private final JPanel scorePanel;
 
-    private int leadingKeysPosViewPx = 32;
-
     private final SelectionCoordinator selectionCoordinator;
 
     private final ClipboardManager clipboardManager;
@@ -498,11 +496,11 @@ public final class ScoreView
 
     @Override
     public void replacePreviewElement(@Nullable StaffElement element) {
-        var positioned = element != null && EditModeManager.getPreviewElement() instanceof NoteElement currentNote
-            ? PreviewElementManager.withStaffPosition(element, currentNote.getStaffPosition())
-            : element;
+        if (element != null && EditModeManager.getPreviewElement() instanceof NoteElement currentNote) {
+            PreviewElementManager.moveToStaffPosition(element, currentNote.getStaffPosition());
+        }
 
-        EditModeManager.setPreviewElement(positioned);
+        EditModeManager.setPreviewElement(element);
     }
 
     public void clearSelection() {
@@ -815,10 +813,6 @@ public final class ScoreView
         return sheetSize;
     }
 
-    public int getSheetWidthViewPx() {
-        return DocumentScale.ssToDocPx(getSong().getLineWidthSs().value()).sizePx();
-    }
-
     @Override
     public SelectionCoordinator getSelectionCoordinator() {
         return selectionCoordinator;
@@ -841,16 +835,6 @@ public final class ScoreView
     public void setMode(Mode mode) {
         viewState.setMode(mode);
     }
-
-    @Override
-    public int getLeadingKeysPosViewPx() {
-        return leadingKeysPosViewPx;
-    }
-
-    public void setLeadingKeysPosViewPx(int leadingKeysPosViewPx) {
-        this.leadingKeysPosViewPx = leadingKeysPosViewPx;
-    }
-
 
     public void setDragDisabled(boolean dragDisabled) {
         this.dragDisabled = dragDisabled;
@@ -980,7 +964,7 @@ public final class ScoreView
         forEachLineOverlay(LineOverlayComponent::updateBounds);
 
         if (activeLyricEditor != null) {
-            activeLyricEditor.refreshFont();
+            activeLyricEditor.refreshForZoom();
             activeLyricEditor.recomputeBounds();
         }
     }

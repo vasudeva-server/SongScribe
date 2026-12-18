@@ -23,6 +23,7 @@ package songscribe.ui.component;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.beans.PropertyChangeListener;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -55,6 +56,7 @@ import songscribe.util.UIUtils;
 public final class StatusBar extends JPanel {
 
     private static final String EMPTY_CONTENT = " ";
+    private static final String PITCH_TEXT_PROPERTY = "text";
 
     private final JLabel baseLabel = new JLabel(EMPTY_CONTENT);
     private final JLabel octaveDurationLabel = new JLabel();
@@ -88,6 +90,15 @@ public final class StatusBar extends JPanel {
         add(new ZoomStatusBarPanel(scoreView), zoomConstraints);
 
         MessageSubscription.addProcessListener(this);
+    }
+
+    /** Observes each text that the bar takes to name the previewed pitch, in order. */
+    public void addPitchTextListener(PropertyChangeListener listener) {
+        baseLabel.addPropertyChangeListener(PITCH_TEXT_PROPERTY, listener);
+    }
+
+    public void removePitchTextListener(PropertyChangeListener listener) {
+        baseLabel.removePropertyChangeListener(PITCH_TEXT_PROPERTY, listener);
     }
 
     @Override

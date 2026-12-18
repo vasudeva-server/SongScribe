@@ -38,7 +38,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.EditAnswer;
 import songscribe.dom.EditOutcome;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
@@ -170,8 +170,8 @@ public abstract class UnitTest {
     /**
      * Creates a minimal Song mock that records no change, with both
      * {@code withModification} overloads (plain and labeled), {@code edit}, {@code editForResult},
-     * {@code withoutMutationTracking} and {@code applyChange} delegating directly to the caller's
-     * code. {@code edit} and {@code editForResult} accept every edit. Shared by
+     * {@code withoutMutationTracking}, {@code applyChange} and {@code applyWrite} delegating directly
+     * to the caller's code. {@code edit} and {@code editForResult} accept every edit. Shared by
      * {@link #detachedLine()} and
      * {@link songscribe.ui.selection.ReflectionTestHelper}.
      *
@@ -304,8 +304,8 @@ public abstract class UnitTest {
     protected static Line lineWithAnnotation(String text) {
         var draft = detachedDraft(minimalSongMock());
         var note = crotchet();
+        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(new AnnotationAttachment(Annotation.of(text))));
         draft.append(note);
-        ElementFixtures.putAttachment(note, new AnnotationAttachment(Annotation.of(text)));
         return draft.line();
     }
 }

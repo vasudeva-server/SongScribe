@@ -44,20 +44,19 @@ import static org.assertj.core.api.Assertions.within;
  */
 class TextBlockAttributionTest extends UnitTest {
 
-    /** Point size of the stand-in attribution font, in document pixels. */
-    private static final int ATTRIBUTION_FONT_SIZE = 16;
+    private static final int ATTRIBUTION_FONT_SIZE_DOC_PX = 16;
 
     /**
-     * Point size of the stand-in sub-attribution font, in document pixels. Deliberately unlike the
-     * attribution size, so the two line boxes cannot stand in for each other.
+     * Deliberately unlike the attribution size, so the two line boxes cannot stand in for each
+     * other.
      */
-    private static final int SUB_ATTRIBUTION_FONT_SIZE = 11;
+    private static final int SUB_ATTRIBUTION_FONT_SIZE_DOC_PX = 11;
 
     private static final Font ATTRIBUTION_FONT =
-        new Font(Font.SERIF, Font.PLAIN, ATTRIBUTION_FONT_SIZE);
+        new Font(Font.SERIF, Font.PLAIN, ATTRIBUTION_FONT_SIZE_DOC_PX);
 
     private static final Font SUB_ATTRIBUTION_FONT =
-        new Font(Font.SANS_SERIF, Font.ITALIC, SUB_ATTRIBUTION_FONT_SIZE);
+        new Font(Font.SANS_SERIF, Font.ITALIC, SUB_ATTRIBUTION_FONT_SIZE_DOC_PX);
 
     private static final List<String> CREDITS = List.of("Words: Sri Chinmoy", "Music: Sri Chinmoy");
 

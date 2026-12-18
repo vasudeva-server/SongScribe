@@ -23,7 +23,6 @@ package songscribe.message.mutation;
 import java.util.List;
 import java.util.Set;
 
-import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 
@@ -35,8 +34,8 @@ import songscribe.dom.StaffElement;
  * maintenance and the chain walk judge the change by it.
  *
  * <p>A final class and not a record, because a record's canonical constructor cannot be less
- * accessible than the record (JLS §8.10.4), and only {@link #from} may take the clones, which
- * makes them clones of one element by construction.
+ * accessible than the record (JLS §8.10.4), and only {@link #begin} and {@link Pending#finish()}
+ * may take the clones, which makes them clones of one element by construction.
  */
 public final class ElementModification implements LineScopedMutation {
 
@@ -57,13 +56,38 @@ public final class ElementModification implements LineScopedMutation {
 
     /**
      * Requires that {@code element} is the element at {@code index} on {@code line}, and that
-     * {@code writes} is not empty. {@code element} is untouched, and {@link #beforeElement()} holds
-     * its state at the time of the call.
+     * {@code fields} names every field the writes made before {@link Pending#finish()} rewrite.
+     * {@link #beforeElement()} holds the state of {@code element} at the time of this call.
      */
-    public static <E extends StaffElement> ElementModification from(Line line, int index, E element,
-                                                                     List<? extends ElementWrite<? super E>> writes) {
-        return new ElementModification(line, index, ElementWrite.fieldsOf(writes), element.clone(),
-            ElementWrite.appliedAll(element, writes));
+    public static Pending begin(Line line, int index, StaffElement element, Set<ElementField> fields) {
+        return new Pending(line, index, fields, element, element.clone());
+    }
+
+    /**
+     * A modification whose writes are being made: {@link #finish()} takes the "after" snapshot of
+     * the same element whose "before" snapshot {@link #begin} took.
+     */
+    public static final class Pending {
+
+        private final Line line;
+        private final int index;
+        private final Set<ElementField> fields;
+        private final StaffElement element;
+        private final StaffElement beforeElement;
+
+        private Pending(Line line, int index, Set<ElementField> fields, StaffElement element,
+                        StaffElement beforeElement) {
+            this.line = line;
+            this.index = index;
+            this.fields = fields;
+            this.element = element;
+            this.beforeElement = beforeElement;
+        }
+
+        /** Requires that every write the record describes has been made to the element. */
+        public ElementModification finish() {
+            return new ElementModification(line, index, fields, beforeElement, element.clone());
+        }
     }
 
     @Override

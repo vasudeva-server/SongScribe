@@ -27,20 +27,54 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 
 /**
- * The chain walk's own restamp of one note's accidental state, and the only record of one. A
- * notator's accidental edit is an {@link ElementModification}, so a restamp never starts a second
- * walk.
+ * The chain walk's restamp of one note's accidental state. The chain walk is its only creator,
+ * through {@link #stamping}; a notator's accidental edit is an {@link ElementModification}.
  *
- * <p>A restamp changes what is written on {@code note}, never what it sounds, so recording one
- * runs no span sweep and no key maintenance. {@code note} is the note itself and not a clone:
- * replay writes the saved state on it, so every other record that holds it stays valid.
+ * <p>{@link #note()} is the live note on {@link #line()}, never a clone, because every other record
+ * that holds the note must stay valid after replay.
  *
- * @param line {@code note}'s line
- * @param before {@code note}'s state before the walk stamped it
- * @param after {@code note}'s state as the walk stamped it
+ * <p>A final class and not a record, because a record's canonical constructor cannot be less
+ * accessible than the record (JLS §8.10.4), and only {@link #stamping} may read {@link #before()}
+ * from the note, which makes it the note's state before the stamp by construction.
  */
-public record AccidentalRestamp(Line line, NoteElement note, AccidentalState before, AccidentalState after)
-    implements LineScopedMutation {
+public final class AccidentalRestamp implements LineScopedMutation {
+
+    private final Line line;
+    private final NoteElement note;
+    private final AccidentalState before;
+    private final AccidentalState after;
+
+    private AccidentalRestamp(Line line, NoteElement note, AccidentalState before, AccidentalState after) {
+        this.line = line;
+        this.note = note;
+        this.before = before;
+        this.after = after;
+    }
+
+    /**
+     * Requires that {@code note} is on {@code line} and that {@code stamped} is not yet written on
+     * it, because the note's state at this call is what undo restores.
+     */
+    public static AccidentalRestamp stamping(Line line, NoteElement note, AccidentalState stamped) {
+        return new AccidentalRestamp(line, note, note.accidentalState(), stamped);
+    }
+
+    @Override
+    public Line line() {
+        return line;
+    }
+
+    public NoteElement note() {
+        return note;
+    }
+
+    public AccidentalState before() {
+        return before;
+    }
+
+    public AccidentalState after() {
+        return after;
+    }
 
     @Override
     public List<Mutation> inverse() {

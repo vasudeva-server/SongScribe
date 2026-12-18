@@ -29,6 +29,7 @@ import javax.swing.SwingUtilities;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
@@ -68,7 +69,11 @@ public final class GraceModeManager {
         AWAITING_HOST
     }
 
-    private static final int GRACE_SLOP_DOC_PX = 4;
+    /** How far the mouse may move on screen before a release stops counting as a click. */
+    private static final ViewPx CLICK_SLOP = new ViewPx(4);
+
+    /** How far past the grace note's column the cancel and connect thresholds sit. */
+    private static final DocPx THRESHOLD_SLOP = new DocPx(4);
     public static final long MIN_DRAG_MILLIS = 500;
 
     @Nullable
@@ -309,7 +314,9 @@ public final class GraceModeManager {
         var isDrag = isHeldForDrag(e);
 
         // Swing fires mouseClicked in the same click cycle, so the transition suppresses it.
-        if (!isDrag || (Math.abs(dx) < GRACE_SLOP_DOC_PX && Math.abs(dy) < GRACE_SLOP_DOC_PX)) {
+        var clickSlop = CLICK_SLOP.value();
+
+        if (!isDrag || (Math.abs(dx) < clickSlop && Math.abs(dy) < clickSlop)) {
             enterGraceNoteInsert(grace, true);
             return true;
         }
@@ -643,7 +650,7 @@ public final class GraceModeManager {
             return null;
         }
 
-        return DocumentScale.ssToDocPx(graceColumn.getXSs()).positionPx() - GRACE_SLOP_DOC_PX;
+        return DocumentScale.ssToDocPx(graceColumn.getXSs()).positionPx() - THRESHOLD_SLOP.positionPx();
     }
 
     /** Null when {@link ActiveGrace#column()} is null. */
@@ -655,7 +662,7 @@ public final class GraceModeManager {
         }
 
         var rightEdgeSs = graceColumn.getXSs() + graceColumn.getRightExtentSs();
-        return DocumentScale.ssToDocPx(rightEdgeSs).positionPx() + GRACE_SLOP_DOC_PX;
+        return DocumentScale.ssToDocPx(rightEdgeSs).positionPx() + THRESHOLD_SLOP.positionPx();
     }
 
     private static boolean hasEligibleHostNote(ActiveGrace grace) {

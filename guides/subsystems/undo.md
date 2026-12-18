@@ -13,6 +13,8 @@ Read `ModificationSession` first.
 - `DeliveredEdit`
 - `MutationReplayer`
 - `ProvisionalInsertion`
+- `ProvisionalPitchShift`
+- `ElementWrite`
 - `SongDidChangeNotification`
 - `EditWasRefusedNotification`
 - `UndoStateDidChangeNotification`

@@ -54,6 +54,7 @@ import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
+import songscribe.dom.ViewPx;
 import songscribe.font.AttributionFonts;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontDescription;
@@ -423,18 +424,18 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         // without those hints and rounds down — leaving the widest label ~1px
         // short of its locked width and triggering an ellipsis ("Place:" ->
         // "Pla...").
-        var width = 0;
+        var widthViewPx = 0;
 
         for (var label : labels) {
             var insets = label.getInsets();
-            var textWidth = (int) Math.ceil(
-                TextMeasurement.textAdvanceDocPx(label.getFont(), label.getText())
-            );
-            width = Math.max(width, textWidth + insets.left + insets.right);
+            var textWidthViewPx = new ViewPx(
+                TextMeasurement.textAdvance(label.getFont(), label.getText())
+            ).sizePx();
+            widthViewPx = Math.max(widthViewPx, textWidthViewPx + insets.left + insets.right);
         }
 
         for (var label : labels) {
-            var fixed = new Dimension(width, label.getPreferredSize().height);
+            var fixed = new Dimension(widthViewPx, label.getPreferredSize().height);
             label.setPreferredSize(fixed);
             label.setMinimumSize(fixed);
         }

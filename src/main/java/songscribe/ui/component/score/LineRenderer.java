@@ -26,6 +26,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.RoundRectangle2D;
 
 import songscribe.dom.Beam;
+import songscribe.dom.DocPx;
 import songscribe.dom.ElementType;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -70,9 +71,9 @@ import songscribe.util.GraphicsState;
  */
 class LineRenderer {
 
-    private static final float SELECTION_RECT_STROKE_WIDTH_VIEW_PX = 2.0f;
+    private static final DocPx SELECTION_RECT_STROKE_WIDTH = new DocPx(2.0);
 
-    private static final double SELECTION_RECT_ARC_VIEW_PX = 2.0;
+    private static final DocPx SELECTION_RECT_ARC = new DocPx(2.0);
 
     /** So a zero-width band still renders. */
     private static final double MIN_BAND_WIDTH_VIEW_PX = 1.0;
@@ -392,9 +393,8 @@ class LineRenderer {
         // LineComponent.render), so the border must be scaled by the zoom factor explicitly
         // rather than relying on the transform to do it, unlike Ss-space engraved lines.
         var viewScale = lc.getViewScale();
-        var factor = viewScale.factor();
-        var arcViewPx = SELECTION_RECT_ARC_VIEW_PX * factor;
-        var strokeWidthViewPx = SELECTION_RECT_STROKE_WIDTH_VIEW_PX * factor;
+        var arcViewPx = viewScale.toViewPx(SELECTION_RECT_ARC).value();
+        var strokeWidthViewPx = viewScale.toViewPx(SELECTION_RECT_STROKE_WIDTH).value();
         var halfStrokeWidthViewPx = strokeWidthViewPx / 2;
 
         // The stroke is centered on the rectangle's path, so it extends halfStrokeWidthViewPx

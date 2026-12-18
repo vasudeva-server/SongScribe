@@ -22,7 +22,6 @@ package songscribe.ui.component.score;
 
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -220,11 +219,10 @@ class NoteDragHandler {
 
         var ownLine = lc.getLine();
         var scoreView = lc.getScoreView();
-        var seen = new LinkedHashSet<Line>();
 
         for (var shiftedLine : shift.lines()) {
             //noinspection ObjectEquality
-            if (shiftedLine == ownLine || !seen.add(shiftedLine)) {
+            if (shiftedLine == ownLine) {
                 continue;
             }
 

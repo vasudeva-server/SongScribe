@@ -24,6 +24,7 @@ import java.math.RoundingMode;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -33,9 +34,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.engraving.StaffPosition;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static songscribe.dom.LyricNotes.text;
 import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.quavers;
 import static songscribe.dom.SpanFactory.DUPLET_NORMAL_NOTES;
@@ -47,6 +51,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.dottedQuaver;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
+import static songscribe.dom.StaffElementFactory.keyChange;
 import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.quaverRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
@@ -83,6 +88,18 @@ class TupletTest extends UnitTest {
     private static final int BARLINE_INDEX = 2;
 
     private static final ElementRange BARLINE_TRIPLET = new ElementRange(1, 4);
+
+    /**
+     * The key-change fixture: a quaver, then the triplet's anchor, a key change, and two more
+     * quavers, the last of which ends the triplet, with one quaver after it.
+     */
+    private static final int KEY_CHANGE_INDEX = 2;
+
+    private static final ElementRange KEY_CHANGE_TRIPLET = new ElementRange(1, 4);
+
+    private static final StaffPosition MOVED_STAFF_POSITION = new StaffPosition(5);
+
+    private static final double USER_X_OFFSET_SS = 1.5;
 
     /**
      * The grace fixture: a quaver, then the triplet's anchor, a grace note, and two more quavers,
@@ -164,7 +181,7 @@ class TupletTest extends UnitTest {
     }
 
     static Stream<RemovalCase> removalCases() {
-        return Stream.of(
+        return Stream.concat(Stream.of(
             interiorRemoval("an insertion strictly inside it",
                 TupletTest::notesFixture, line -> line.addElement(INTERIOR_INDEX, quaver())),
             interiorRemoval("an insertion at the end element's index",
@@ -191,16 +208,81 @@ class TupletTest extends UnitTest {
                 replacingPairs(INTERIOR_INDEX, quaver(), END_INDEX, crotchet())),
             fermataRemoval("a fermata added on the anchor", ANCHOR_INDEX),
             fermataRemoval("a fermata added on an interior member", INTERIOR_INDEX),
-            fermataRemoval("a fermata added on the end", END_INDEX),
-            interiorRemoval("a change to the dot count on a member",
-                TupletTest::notesFixture,
-                line -> line.write((NoteElement) line.getElement(INTERIOR_INDEX),
-                    new ElementWrite.SetDots<NoteElement>(Dots.ONE)))
+            fermataRemoval("a fermata added on the end", END_INDEX)
+        ), removingWrites().map(removing -> new RemovalCase(
+            removing.row().description(), removing.row().fixture(), removing.row().edit(), removing.reason())));
+    }
+
+    /** One write on a member of a fixture's tuplet. */
+    private record WriteRow(ElementWrite<?> write, Supplier<Fixture> fixture, int index) {
+        static WriteRow onInterior(ElementWrite<?> write) {
+            return new WriteRow(write, TupletTest::notesFixture, INTERIOR_INDEX);
+        }
+
+        String description() {
+            return "a " + write.getClass().getSimpleName() + " write on a member";
+        }
+
+        Consumer<Line> edit() {
+            return writing(index, write);
+        }
+    }
+
+    /** A write that removes the tuplet, and the reason the contract promises. */
+    private record RemovingWrite(WriteRow row, ChangeReason reason) {}
+
+    /** The writes that remove the tuplet: a fermata, and a change to a written duration. */
+    private static Stream<RemovingWrite> removingWrites() {
+        return Stream.of(
+            new RemovingWrite(WriteRow.onInterior(new ElementWrite.SetDots<NoteElement>(Dots.ONE)),
+                ChangeReason.General.TUPLET_INTERIOR_CHANGED),
+            new RemovingWrite(WriteRow.onInterior(new ElementWrite.PutAttachment(new FermataAttachment())),
+                TupletValidator.Reason.FERMATA),
+            new RemovingWrite(WriteRow.onInterior(new ElementWrite.RemoveAttachment(AttachmentKind.FERMATA)),
+                TupletValidator.Reason.FERMATA)
         );
     }
 
-    static Stream<KeptCase> keptCases() {
+    /** The writes that leave the tuplet alone: every other kind of write. */
+    private static Stream<WriteRow> keptWrites() {
         return Stream.of(
+            WriteRow.onInterior(new ElementWrite.SetSlide(Slide.FALL)),
+            WriteRow.onInterior(new ElementWrite.RemoveSlide()),
+            WriteRow.onInterior(new ElementWrite.SetStem(new Stem.Forced(Direction.UP))),
+            WriteRow.onInterior(new ElementWrite.SetStaffPosition(MOVED_STAFF_POSITION)),
+            WriteRow.onInterior(new ElementWrite.Choose(Accidental.SHARP)),
+            WriteRow.onInterior(new ElementWrite.Adopt()),
+            WriteRow.onInterior(new ElementWrite.PutArticulation(new Articulation(ArticulationType.ACCENT))),
+            WriteRow.onInterior(new ElementWrite.RemoveArticulation(ArticulationType.ACCENT)),
+            WriteRow.onInterior(new ElementWrite.ClearArticulations()),
+            WriteRow.onInterior(new ElementWrite.CopyArticulations(quaver())),
+            new WriteRow(new ElementWrite.SetKey(Key.TWO_FLATS), TupletTest::keyChangeFixture, KEY_CHANGE_INDEX),
+            WriteRow.onInterior(new ElementWrite.SetUserXOffset(new Ss(USER_X_OFFSET_SS))),
+            WriteRow.onInterior(new ElementWrite.RemoveAttachment(AttachmentKind.DYNAMIC)),
+            WriteRow.onInterior(new ElementWrite.PutLyric(Script.LATIN,
+                new Lyric.Syllable(text("la"), SyllableEnd.WORD_END))),
+            WriteRow.onInterior(new ElementWrite.RemoveLyric(Script.LATIN))
+        );
+    }
+
+    /** A write to the element at {@code index}, which the caller guarantees {@code write} fits. */
+    @SuppressWarnings("unchecked")
+    private static <E extends StaffElement> Consumer<Line> writing(int index, ElementWrite<E> write) {
+        return line -> line.write((E) line.getElement(index), write);
+    }
+
+    @Test
+    void testTheWriteRowsCoverEveryKindOfWrite() {
+        var kinds = Stream.concat(
+            removingWrites().<Class<?>>map(removing -> removing.row().write().getClass()),
+            keptWrites().<Class<?>>map(row -> row.write().getClass())
+        ).collect(Collectors.toSet());
+
+        assertThat(kinds).containsExactlyInAnyOrderElementsOf(SealedTypes.leavesOf(ElementWrite.class));
+    }
+
+    static Stream<KeptCase> keptCases() {
+        return Stream.concat(Stream.of(
             new KeptCase("an insertion at the anchor's index",
                 TupletTest::notesFixture, line -> line.addElement(ANCHOR_INDEX, quaver())),
             new KeptCase("an insertion just past the end element",
@@ -222,12 +304,8 @@ class TupletTest extends UnitTest {
                 replacingPairs(BEFORE_INDEX, crotchet(), OUTSIDE_INDEX, crotchet())),
             new KeptCase("replacing a member with a note of its own kind, and an element outside the bracket",
                 TupletTest::notesFixture,
-                replacingPairs(INTERIOR_INDEX, quaver(), OUTSIDE_INDEX, crotchet())),
-            new KeptCase("a change to the stem on a member",
-                TupletTest::notesFixture,
-                line -> line.write((NoteElement) line.getElement(INTERIOR_INDEX),
-                    new ElementWrite.SetStem(new Stem.Forced(Direction.UP))))
-        );
+                replacingPairs(INTERIOR_INDEX, quaver(), OUTSIDE_INDEX, crotchet()))
+        ), keptWrites().map(row -> new KeptCase(row.description(), row.fixture(), row.edit())));
     }
 
     /** The removal of a tuplet that an edit to the notes fixture unbalances. */
@@ -261,6 +339,10 @@ class TupletTest extends UnitTest {
 
     private static Fixture barlineFixture() {
         return fixtureOf(BARLINE_TRIPLET, quaver(), quaver(), singleBarline(), quaver(), quaver(), quaver());
+    }
+
+    private static Fixture keyChangeFixture() {
+        return fixtureOf(KEY_CHANGE_TRIPLET, quaver(), quaver(), keyChange(Key.ONE_SHARP), quaver(), quaver(), quaver());
     }
 
     private static Fixture graceFixture() {

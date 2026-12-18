@@ -40,7 +40,6 @@ import songscribe.Strings;
 import songscribe.binding.Property;
 import songscribe.binding.ValueProperty;
 import songscribe.binding.WritableValue;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
@@ -50,6 +49,7 @@ import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
+import songscribe.ui.ViewScale;
 import songscribe.ui.binding.Controls;
 import songscribe.ui.binding.Timing;
 import songscribe.ui.binding.Widgets;
@@ -182,10 +182,10 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // Both rows are as wide as the line the previews wrap at, so the wrap the user
         // sees is the wrap the page performs. Bound rather than set once, because the
         // width is the song's and arrives with populate.
-        WritableValue<Integer> titleRowWidthDocPx = titlePreviewRow::setLineWidthDocPx;
-        WritableValue<Integer> subtitleRowWidthDocPx = subtitlePreviewRow::setLineWidthDocPx;
-        dialogBindings.bind(titleRowWidthDocPx, wrapWidthSs, SongSettingsTitleTab::lineWidthDocPx);
-        dialogBindings.bind(subtitleRowWidthDocPx, wrapWidthSs, SongSettingsTitleTab::lineWidthDocPx);
+        WritableValue<Integer> titleRowWidthViewPx = titlePreviewRow::setLineWidthViewPx;
+        WritableValue<Integer> subtitleRowWidthViewPx = subtitlePreviewRow::setLineWidthViewPx;
+        dialogBindings.bind(titleRowWidthViewPx, wrapWidthSs, SongSettingsTitleTab::lineWidthViewPx);
+        dialogBindings.bind(subtitleRowWidthViewPx, wrapWidthSs, SongSettingsTitleTab::lineWidthViewPx);
 
         dialogBindings.bind(Widgets.font(titlePreview), titleFont);
         dialogBindings.bind(Widgets.labelText(titleFontLabel), titleFont, FontDescription::full);
@@ -215,10 +215,11 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     }
 
     /**
-     * Rounded up because it is a size.
+     * Rounded up because it is a size. At {@link ViewScale#IDENTITY}, the scale the previews
+     * draw at, so the row is as wide as the line they wrap at.
      */
-    private static int lineWidthDocPx(Ss lineWidthSs) {
-        return DocumentScale.ssToDocPx(lineWidthSs.value()).sizePx();
+    private static int lineWidthViewPx(Ss lineWidthSs) {
+        return ViewScale.IDENTITY.toViewPx(lineWidthSs).sizePx();
     }
 
     /**
@@ -229,46 +230,46 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
      */
     static final class FixedWidthPreviewRow extends SongSettingsLayout.PreviewRow {
 
-        private final int horizontalPaddingDocPx =
+        private final int horizontalPaddingViewPx =
             FlatLafProps.getInt(FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP);
 
-        private int lineWidthDocPx = 0;
+        private int lineWidthViewPx = 0;
 
         private FixedWidthPreviewRow(JComponent preview) {
             super(preview);
             setBorder(BorderFactory.createEmptyBorder(
                 0,
-                horizontalPaddingDocPx,
+                horizontalPaddingViewPx,
                 0,
-                horizontalPaddingDocPx
+                horizontalPaddingViewPx
             ));
         }
 
-        private int paddedWidthDocPx() {
-            return lineWidthDocPx + 2 * horizontalPaddingDocPx;
+        private int paddedWidthViewPx() {
+            return lineWidthViewPx + 2 * horizontalPaddingViewPx;
         }
 
         /**
          * Revalidates, so a width arriving after layout still reaches it.
          */
-        private void setLineWidthDocPx(int lineWidthDocPx) {
-            this.lineWidthDocPx = lineWidthDocPx;
+        private void setLineWidthViewPx(int lineWidthViewPx) {
+            this.lineWidthViewPx = lineWidthViewPx;
             revalidate();
         }
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(paddedWidthDocPx(), super.getPreferredSize().height);
+            return new Dimension(paddedWidthViewPx(), super.getPreferredSize().height);
         }
 
         @Override
         public Dimension getMinimumSize() {
-            return new Dimension(paddedWidthDocPx(), super.getMinimumSize().height);
+            return new Dimension(paddedWidthViewPx(), super.getMinimumSize().height);
         }
 
         @Override
         public Dimension getMaximumSize() {
-            return new Dimension(paddedWidthDocPx(), super.getMaximumSize().height);
+            return new Dimension(paddedWidthViewPx(), super.getMaximumSize().height);
         }
     }
 

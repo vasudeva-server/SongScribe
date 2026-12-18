@@ -32,8 +32,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementFixtures;
-import songscribe.dom.Line;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.SongFactory;
@@ -230,11 +229,11 @@ class VoltaAlignmentFixtureTest extends UnitTest {
                 line.append(repeatLeft());
             }
 
+            labelFirstNote(voltaCase.elements(), voltaCase.label());
+
             for (var element : voltaCase.elements()) {
                 line.append(element);
             }
-
-            labelFirstNote(line.line(), voltaCase.label());
         };
     }
 
@@ -359,17 +358,18 @@ class VoltaAlignmentFixtureTest extends UnitTest {
     }
 
     /**
-     * Writes {@code label} as a syllable under the first note of {@code line}, so a reader who
+     * Writes {@code label} as a syllable under the first note of {@code elements}, so a reader who
      * opens the fixture reads which case a line is rather than counting barlines to work it out.
+     *
+     * @param elements on no line
      */
-    private static void labelFirstNote(Line line, String label) {
-        for (var i = 0; i < line.elementCount(); i++) {
-            var element = line.getElement(i);
-
+    private static void labelFirstNote(List<StaffElement> elements, String label) {
+        for (var element : elements) {
             var type = element.getType();
 
             if (type.isDuration() && !type.isRest()) {
-                ElementFixtures.putLyric(element, Script.LATIN, new Lyric.Syllable(text(label), SyllableEnd.WORD_END));
+                ElementWrite.writeDetached(
+                    element, new ElementWrite.PutLyric(Script.LATIN, new Lyric.Syllable(text(label), SyllableEnd.WORD_END)));
 
                 return;
             }

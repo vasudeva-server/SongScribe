@@ -34,7 +34,9 @@ import songscribe.UnitTest;
 import songscribe.dom.AccidentalChain.Restamp;
 import songscribe.dom.ChainedAccidental.ChainType;
 import songscribe.engraving.StaffPosition;
+import songscribe.message.mutation.ElementModification;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static songscribe.dom.SongFactory.compactSong;
@@ -331,11 +333,9 @@ class AccidentalChainTest extends UnitTest {
         var line = song.getLine(0);
         var moved = (NoteElement) line.getElement(1);
         var trailing = (NoteElement) line.getElement(2);
-        var before = moved.clone();
 
-        moved.setStaffPosition(new StaffPosition(F));
-        moved.adopt();
-        var edit = ChainEdit.modified(new Cursor(0, 1), before, moved);
+        var edit = write(song, new Cursor(0, 1),
+            new ElementWrite.SetStaffPosition(new StaffPosition(F)), new ElementWrite.Adopt());
         var restamps = AccidentalChain.walk(song, edit);
 
         assertRestamps(restamps, tuple(moved, Accidental.FLAT, ChainType.IMPLICIT), tuple(trailing, Accidental.FLAT, ChainType.IMPLICIT));
@@ -364,11 +364,23 @@ class AccidentalChainTest extends UnitTest {
 
     /** Chooses {@code accidental} for the note at {@code at}, untracked, and answers the edit that describes it. */
     private static ChainEdit choose(Song song, Cursor at, Accidental accidental) {
-        var note = (NoteElement) song.getLine(at.lineIndex()).getElement(at.index());
-        var before = note.clone();
+        return write(song, at, new ElementWrite.Choose(accidental));
+    }
 
-        note.choose(accidental);
-        return ChainEdit.modified(at, before, note);
+    /**
+     * Makes {@code writes} to the note at {@code at} untracked, so the walk is left to the test,
+     * and answers the edit {@link ChainEdit#from} reads from the modification record of them.
+     */
+    @SafeVarargs
+    private static ChainEdit write(Song song, Cursor at, ElementWrite<? super NoteElement> first,
+                                  ElementWrite<? super NoteElement>... rest) {
+        var line = song.getLine(at.lineIndex());
+        var note = (NoteElement) line.getElement(at.index());
+        var pending = ElementModification.begin(line, at.index(), note,
+            ElementWrite.fieldsOf(ElementWrite.listOf(first, rest)));
+
+        song.withoutMutationTracking(() -> line.write(note, first, rest));
+        return requireNonNull(ChainEdit.from(pending.finish()));
     }
 
     /** Inserts {@code elements} at {@code at}, untracked, and answers the edit that describes it. */

@@ -45,6 +45,10 @@ public final class DocumentScale {
         return new DocPx(PIXELS_PER_STAFF_SPACE * ss);
     }
 
+    public static Ss toSs(DocPx docPx) {
+        return new Ss(pxToSs(docPx.value()));
+    }
+
     public static double pxToSs(double px) {
         return px / PIXELS_PER_STAFF_SPACE;
     }

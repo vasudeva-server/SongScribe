@@ -26,6 +26,7 @@ import java.awt.geom.Rectangle2D;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
 import songscribe.ui.component.ScoreView;
@@ -166,7 +167,11 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             return DisplayList.EMPTY;
         }
 
-        var positioned = PreviewElementManager.withStaffPosition(previewElement, hover.staffPosition());
+        // A renderer draws the preview and never moves it, so the preview is drawn at the hover
+        // from a copy.
+        var positioned = previewElement instanceof NoteElement previewNote
+            ? new ElementWrite.SetStaffPosition(hover.staffPosition()).applied(previewNote)
+            : previewElement;
         var lineFrame = line.gracePreviewLineFrame();
         var frame = lineFrame.withElement(null, 0);
 

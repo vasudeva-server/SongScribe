@@ -25,8 +25,9 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.Line;
+import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
+import songscribe.dom.Line;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 /**
@@ -50,7 +51,7 @@ public final class SweepRange {
      * Document pixels rather than view pixels, so the reachable range is the same music at every
      * zoom.
      */
-    private static final double HEADER_GAP_VIEW_PX = 1.0;
+    private static final DocPx HEADER_GAP = new DocPx(1.0);
 
     private final List<ElementColumn> columns;
     private final double leftLimitSs;
@@ -94,7 +95,7 @@ public final class SweepRange {
         }
 
         var headerRightEdgeSs = HorizontalSpacingCalculator.calculateHeaderRightEdgeSs(line);
-        var leftLimitSs = headerRightEdgeSs + DocumentScale.pxToSs(HEADER_GAP_VIEW_PX);
+        var leftLimitSs = headerRightEdgeSs + DocumentScale.toSs(HEADER_GAP).value();
 
         return new SweepRange(columns, leftLimitSs, rightLimitSs);
     }

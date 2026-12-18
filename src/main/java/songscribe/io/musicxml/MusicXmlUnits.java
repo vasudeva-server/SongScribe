@@ -28,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.Ss;
 import songscribe.dom.UserOffset;
 import songscribe.io.DocumentValidation;
 
@@ -69,8 +70,8 @@ final class MusicXmlUnits {
     /**
      * {@code null} when the shift is zero, which keeps the attribute out of the document.
      */
-    static @Nullable BigDecimal horizontalShiftTenths(double shiftSs) {
-        return shiftSs != 0 ? ssAsTenths(shiftSs) : null;
+    static @Nullable BigDecimal horizontalShiftTenths(Ss shift) {
+        return shift.value() != 0 ? ssAsTenths(shift.value()) : null;
     }
 
     /**
@@ -100,8 +101,8 @@ final class MusicXmlUnits {
     /**
      * @return 0 when the document does not state the position
      */
-    static double horizontalOffsetSs(@Nullable BigDecimal tenths) throws SAXException {
-        return offsetSs(MusicXmlTags.ATTR_RELATIVE_X, tenths);
+    static Ss horizontalOffset(@Nullable BigDecimal tenths) throws SAXException {
+        return new Ss(offsetSs(MusicXmlTags.ATTR_RELATIVE_X, tenths));
     }
 
     /**
@@ -122,13 +123,13 @@ final class MusicXmlUnits {
         Consumer<@Nullable BigDecimal> setRelativeX,
         Consumer<@Nullable BigDecimal> setRelativeY
     ) {
-        setRelativeX.accept(horizontalShiftTenths(offset.xSs()));
+        setRelativeX.accept(horizontalShiftTenths(new Ss(offset.xSs())));
         setRelativeY.accept(verticalShiftTenths(offset.ySs()));
     }
 
     static UserOffset readOffset(@Nullable BigDecimal relativeX, @Nullable BigDecimal relativeY)
         throws SAXException {
-        return new UserOffset(horizontalOffsetSs(relativeX), verticalOffsetSs(relativeY));
+        return new UserOffset(horizontalOffset(relativeX).value(),verticalOffsetSs(relativeY));
     }
 
     private static double offsetSs(String attribute, @Nullable BigDecimal tenths) throws SAXException {

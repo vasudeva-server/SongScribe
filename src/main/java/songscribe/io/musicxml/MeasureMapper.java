@@ -435,8 +435,9 @@ final class MeasureMapper {
         }
 
         requireKeyChangePosition(line);
-        var offset = new ElementWrite.SetUserXOffset(MusicXmlUnits.horizontalOffsetSs(relativeX));
-        draft.append(offset.applied(new KeyChangeElement(key)));
+        var keyChange = new KeyChangeElement(key);
+        ElementWrite.writeDetached(keyChange, new ElementWrite.SetUserXOffset(MusicXmlUnits.horizontalOffset(relativeX)));
+        draft.append(keyChange);
     }
 
     /**
@@ -587,8 +588,9 @@ final class MeasureMapper {
         var breathMarkXOffsetSs = mapped.breathMarkXOffsetSs();
 
         if (breathMarkXOffsetSs != null) {
-            var offset = new ElementWrite.SetUserXOffset(breathMarkXOffsetSs);
-            site.lastElement = draft.append(offset.applied(ElementType.BREATH_MARK.newInstance()));
+            var breathMark = ElementType.BREATH_MARK.newInstance();
+            ElementWrite.writeDetached(breathMark, new ElementWrite.SetUserXOffset(breathMarkXOffsetSs));
+            site.lastElement = draft.append(breathMark);
         }
     }
 

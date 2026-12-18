@@ -23,7 +23,6 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.TreeMap;
 import java.util.function.ObjIntConsumer;
 import javax.swing.AbstractAction;
@@ -189,9 +188,9 @@ public class UIAction extends AbstractAction implements Disposable {
 
     public interface ElementModifiable<E extends StaffElement> extends SelectionApplicable<E> {
         /**
-         * {@code line} and {@code index} locate the element the call acts on or stands in for.
+         * Mutates nothing: the write is applied when the plan's mutation runs.
          *
-         * @param element an element {@link #admit} returned
+         * @param element the element at {@code index} in {@code line}, one {@link #admit} returned
          */
         ElementWrite<? super E> writeFor(Line line, int index, E element, Toggle toggle);
 
@@ -199,16 +198,12 @@ public class UIAction extends AbstractAction implements Disposable {
         default SelectionActionApplier.@Nullable Plan plan(ElementSelection selection, Toggle toggle) {
             var line = selection.line();
             var changes = new ArrayList<SelectionActionApplier.PendingChange>();
+            var plannedWrites = new ArrayList<Runnable>();
 
             forEachAdmitted(this, selection, (admitted, index) -> {
                 var write = writeFor(line, index, admitted, toggle);
-                var standIn = write.applied(admitted);
-
-                // admit() narrows it back to E: a clone shares its source's class, so it is
-                // admitted by the same rule the source was.
-                if (admit(standIn) != null) {
-                    changes.add(new SelectionActionApplier.PendingChange(index, standIn));
-                }
+                changes.add(new SelectionActionApplier.PendingChange(index, write.applied(admitted)));
+                plannedWrites.add(() -> line.write(admitted, write));
             });
 
             if (changes.isEmpty()) {
@@ -220,21 +215,7 @@ public class UIAction extends AbstractAction implements Disposable {
                 : SelectionActionApplier.Refusal.REMOVAL;
 
             return new SelectionActionApplier.Plan(
-                changes, () -> modifyAll(line, changes, toggle), widensColumn(), refusal);
-        }
-
-        private void modifyAll(
-            Line line, List<SelectionActionApplier.PendingChange> changes, Toggle toggle) {
-
-            for (var change : changes) {
-                var index = change.index();
-
-                var admitted = admit(line.getElement(index));
-
-                if (admitted != null) {
-                    line.write(admitted, writeFor(line, index, admitted, toggle));
-                }
-            }
+                changes, () -> plannedWrites.forEach(Runnable::run), widensColumn(), refusal);
         }
     }
 

@@ -19,10 +19,14 @@
  */
 package songscribe.dom;
 
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -62,5 +66,28 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
 
     abstract void applyChange(Mutation mutation, Runnable mutator);
 
+    /**
+     * Opens the record of writes to {@code element}, which must be made between this call and
+     * {@link ElementWriteRecord#finish}: an element write's record holds a snapshot from before
+     * the writes and one from after them, so it can only be taken around them. When the session
+     * records and no edit is open, this throws {@link IllegalStateException}, and the caller must
+     * then write nothing.
+     */
+    abstract ElementWriteRecord beginWrite(Line line, int index, StaffElement element, Set<ElementField> fields);
+
     abstract void report(RecordedChange change);
+
+    /** The record of an element write, opened by {@link #beginWrite}. */
+    @FunctionalInterface
+    interface ElementWriteRecord {
+
+        /** Does nothing when the session records nothing. */
+        ElementWriteRecord UNRECORDED = _ -> {};
+
+        /**
+         * Requires that the writes have been made. When the session records, the finished record
+         * enters the open edit and is then passed to {@code recorded}; otherwise nothing happens.
+         */
+        void finish(Consumer<ElementModification> recorded);
+    }
 }

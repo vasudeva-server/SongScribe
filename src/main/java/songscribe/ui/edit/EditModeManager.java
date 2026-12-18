@@ -34,6 +34,7 @@ import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 import songscribe.message.MessageCenter;
@@ -155,11 +156,11 @@ public final class EditModeManager {
      *
      * @param index the insertion index the mouse hovers on {@code line}
      */
-    public static void setHoveredPreviewElement(StaffElement previewElement, Line line, int index) {
+    public static void previewElementDidMove(Line line, int index) {
         var manager = instance();
-        manager.previewElement = previewElement;
+        var previewElement = manager.previewElement;
 
-        if (manager.previewElementIsVisible) {
+        if (previewElement != null && manager.previewElementIsVisible) {
             MessageCenter.post(new PreviewElementDidChangeNotification(previewElement, line, index));
         }
     }
@@ -224,27 +225,32 @@ public final class EditModeManager {
             type = elementType.toRest();
         }
 
-        return decorated(type.newInstance());
+        var previewElement = type.newInstance();
+        decorate(previewElement);
+        return previewElement;
     }
 
     /**
      * Only a note and a rest can be decorated; a barline, a repeat, a breath mark and a key
-     * change carry no dots, accidentals or articulations.
+     * change carry no dots, accidentals or articulations, and are left as they are.
      *
-     * @return a clone of {@code element} with the decorations the actions select, or
-     *     {@code element} itself when it takes none; {@code element} is untouched
+     * @param element on no line
      */
-    public static StaffElement decorated(StaffElement element) {
+    public static void decorate(StaffElement element) {
         var dotAction = Actions.DOT_ACTION_GROUP.getSelected();
-        var dotted = ElementWrite.withDots(element, dotAction != null ? dotAction.dots() : Dots.NONE);
+        var dots = dotAction != null ? dotAction.dots() : Dots.NONE;
 
-        return dotted instanceof NoteElement note
-            ? ElementWrite.appliedAll(note, selectedNoteDecorations())
-            : dotted;
+        switch (element) {
+            case NoteElement note -> ElementWrite.writeDetached(note, selectedNoteDecorations(dots));
+            case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots<>(dots));
+            default -> {
+            }
+        }
     }
 
-    private static List<ElementWrite<NoteElement>> selectedNoteDecorations() {
+    private static List<ElementWrite<NoteElement>> selectedNoteDecorations(Dots dots) {
         var writes = new ArrayList<ElementWrite<NoteElement>>();
+        writes.add(new ElementWrite.SetDots<>(dots));
         var accidentalAction = Actions.ACCIDENTAL_ACTION_GROUP.getSelected();
 
         if (accidentalAction != null) {
@@ -305,7 +311,9 @@ public final class EditModeManager {
 
         var playedNote = inst.playInsertedNote && placedElement instanceof NoteElement note ? note : null;
 
-        previewSetter.accept(decorated(inst.previewElement.getType().newInstance()));
+        var renewed = inst.previewElement.getType().newInstance();
+        decorate(renewed);
+        previewSetter.accept(renewed);
         inst.scoreActions.repaint();
 
         if (playedNote != null) {

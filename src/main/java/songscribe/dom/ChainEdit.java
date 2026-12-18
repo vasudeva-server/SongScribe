@@ -140,18 +140,16 @@ public final class ChainEdit {
     }
 
     /**
-     * The edit that changed the element at {@code at} in place from {@code before} to
-     * {@code after}.
+     * The cast of the "after" snapshot is safe because both snapshots are clones of one element,
+     * which {@link ElementModification}'s factories guarantee.
      *
-     * @param at     the element's place
-     * @param before the element as it stood before the change
-     * @param after  {@code before} after the change: an element of the same class and the same
-     *               {@link ElementType}
-     * @return the edit, covering the one element, vacating {@code before}'s position when it is
-     *     a note that {@code after} moved to another position, reaching the next key change when
-     *     the element {@link ElementType#endsAccidentalsInForce() ends what is in force}
+     * @return the edit, covering the one element, vacating the note's former position when the
+     *     modification moved it to another position, reaching the next key change when the
+     *     element {@link ElementType#endsAccidentalsInForce() ends what is in force}
      */
-    public static ChainEdit modified(Cursor at, StaffElement before, StaffElement after) {
+    private static ChainEdit modified(ElementModification modification) {
+        var before = modification.beforeElement();
+        var after = modification.afterElement();
         var vacated = new HashSet<StaffPosition>();
 
         if ((before instanceof NoteElement noteBefore)
@@ -159,7 +157,9 @@ public final class ChainEdit {
             vacated.add(noteBefore.getStaffPosition());
         }
 
-        return new ChainEdit(at, 1, vacated, Reach.of(endsInForce(before)));
+        return new ChainEdit(
+            placeOn(modification.line(), modification.index()), 1, vacated, Reach.of(endsInForce(before))
+        );
     }
 
     public static ChainEdit lineRekeyed(int lineIndex) {
@@ -247,10 +247,7 @@ public final class ChainEdit {
             return null;
         }
 
-        return modified(
-            placeOn(modification.line(), modification.index()),
-            modification.beforeElement(), modification.afterElement()
-        );
+        return modified(modification);
     }
 
     private static Cursor placeOn(Line line, int index) {

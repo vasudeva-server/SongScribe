@@ -30,9 +30,7 @@ import songscribe.engraving.StaffPosition;
 /**
  * A pitch change that a drag shows before it is recorded.
  *
- * <p>The staff positions move on the notes at once, so the score shows them; the accidental
- * states stay as they are until {@link #commit}, where the song decides them. It ends in
- * {@link #commit}; until then the song holds staff positions that undo does not know about.
+ * <p>Until {@link #commit} the song holds staff positions that undo does not know about.
  * {@link #commit} is one undo step across every line of the group.
  */
 public final class ProvisionalPitchShift {
@@ -42,6 +40,8 @@ public final class ProvisionalPitchShift {
     private final Song song;
 
     private final List<Start> starts;
+
+    private int appliedDelta;
 
     private ProvisionalPitchShift(Song song, List<Start> starts) {
         this.song = song;
@@ -86,13 +86,15 @@ public final class ProvisionalPitchShift {
      *     {@link StaffPosition#value()} counts; already limited by {@link #clamp}
      */
     public void moveBy(int delta) {
+        appliedDelta = delta;
+
         for (var start : starts) {
             start.note().setStaffPosition(new StaffPosition(start.position().value() + delta));
         }
     }
 
     /**
-     * The distinct lines of the notes, in note order.
+     * The distinct lines of the notes, in no particular order.
      */
     public List<Line> lines() {
         var lines = new LinkedHashSet<Line>();
@@ -105,10 +107,14 @@ public final class ProvisionalPitchShift {
     }
 
     /**
-     * A note on another staff position than its starting one adopts the accidental the song
-     * decides there.
+     * Every note adopts the accidental the song decides at its new staff position. A shift whose
+     * last {@link #moveBy} distance is zero records nothing and leaves no undo step.
      */
     public void commit() {
+        if (appliedDelta == 0) {
+            return;
+        }
+
         song.withModification(Strings.get(Strings.ACTION_EDIT_OP_MOVE_NOTE), () -> {
             // Every note goes back before any move is recorded: a record's before-element is the
             // note as it stands when the record is made, and the chain walk run by an earlier
@@ -126,15 +132,11 @@ public final class ProvisionalPitchShift {
                 var note = start.note();
                 var line = start.line();
                 var landedPosition = landedPositions.get(i);
-                var moved = !landedPosition.equals(start.position());
 
-                var setPosition = new ElementWrite.SetStaffPosition(landedPosition);
-
-                if (moved) {
-                    line.write(note, setPosition, new ElementWrite.Adopt());
-                } else {
-                    line.write(note, setPosition);
-                }
+                line.write(
+                        note,
+                        new ElementWrite.SetStaffPosition(landedPosition),
+                        new ElementWrite.Adopt());
             }
         });
     }

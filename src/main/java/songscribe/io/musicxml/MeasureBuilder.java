@@ -245,7 +245,7 @@ final class MeasureBuilder {
                 // would drop the key change without a word.
                 var newKey = ((KeyChangeElement) element).getKey();
                 var pmKey = buildKey(context, line.keyBefore(i), newKey);
-                pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffsetSs()));
+                pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffset()));
                 measure.getNoteOrBackupOrForward().add(buildKeyOnlyAttributes(context, pmKey));
                 state.runningKey = newKey;
                 output.measure = measure;

@@ -28,9 +28,9 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
-import songscribe.dom.ElementFixtures;
 import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
@@ -247,7 +247,7 @@ class InsertionSpacingCalculatorTest extends UnitTest {
     private static Song songWithGlissando() {
         return buildSong(line -> {
             var first = crotchet();
-            ElementFixtures.setSlide(first, Slide.GLISSANDO);
+            ElementWrite.writeDetached(first, new ElementWrite.SetSlide(Slide.GLISSANDO));
             line.append(first);
             line.append(note(STAFF_POSITION));
             line.append(crotchet());

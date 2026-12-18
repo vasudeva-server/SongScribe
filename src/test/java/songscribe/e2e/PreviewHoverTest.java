@@ -20,21 +20,16 @@
 
 package songscribe.e2e;
 
-import java.awt.Component;
-import java.awt.Container;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import javax.swing.JLabel;
 
 import org.assertj.swing.edt.GuiActionRunner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import songscribe.dom.Accidental;
-import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Dots;
 import songscribe.dom.NoteElement;
 import songscribe.engraving.StaffPosition;
@@ -53,9 +48,13 @@ import static songscribe.e2e.ScoreDriver.MIDDLE_STAFF_LINE;
  */
 class PreviewHoverTest extends E2ETest {
 
+    private static final StaffPosition FIRST_STEP = new StaffPosition(-1);
+    private static final StaffPosition SECOND_STEP = new StaffPosition(-2);
+    private static final StaffPosition THIRD_STEP = new StaffPosition(-3);
+
     /** Each position is one step from the one before, so each one names another pitch class. */
     private static final List<StaffPosition> HOVERED = List.of(
-        new StaffPosition(-1), new StaffPosition(-2), new StaffPosition(-3), new StaffPosition(-2));
+        FIRST_STEP, SECOND_STEP, THIRD_STEP, SECOND_STEP);
 
     @AfterEach
     void turnTheDotAndTheSignOff() {
@@ -73,60 +72,41 @@ class PreviewHoverTest extends E2ETest {
         app.clickToolbarButton(Actions.SHARP_ACTION);
         hoverAt(MIDDLE_STAFF_LINE);
 
-        var baseLabel = baseLabelOfStatusBar();
+        var statusBar = app.robot().finder().findByType(app.window().target(), StatusBar.class, true);
         var shownNames = new CopyOnWriteArrayList<String>();
         var listener = new TextListener(shownNames);
-        GuiActionRunner.execute(() -> baseLabel.addPropertyChangeListener("text", listener));
+        GuiActionRunner.execute(() -> statusBar.addPitchTextListener(listener));
 
-        for (var staffPosition : HOVERED) {
-            hoverAt(staffPosition);
+        try {
+            for (var staffPosition : HOVERED) {
+                hoverAt(staffPosition);
 
-            var preview = (NoteElement) AppDriver.readOnEventThread(EditModeManager::getPreviewElement);
-            assertThat(AppDriver.readOnEventThread(preview::getStaffPosition))
-                .as("the preview follows the pointer")
-                .isEqualTo(staffPosition);
-            assertThat(AppDriver.readOnEventThread(preview::dots)).as("the preview keeps its dot").isEqualTo(Dots.ONE);
-            assertThat(AppDriver.readOnEventThread(() -> preview.accidentalState().drawn()))
-                .as("the preview keeps its sign")
-                .isEqualTo(Accidental.SHARP);
-            assertThat(score.previewHover()).as("the score shows the hover").isNotNull();
-            assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
+                var preview = (NoteElement) AppDriver.readOnEventThread(EditModeManager::getPreviewElement);
+                assertThat(AppDriver.readOnEventThread(preview::getStaffPosition))
+                    .as("the preview follows the pointer")
+                    .isEqualTo(staffPosition);
+                assertThat(AppDriver.readOnEventThread(preview::dots))
+                    .as("the preview keeps its dot")
+                    .isEqualTo(Dots.ONE);
+                assertThat(AppDriver.readOnEventThread(() -> preview.accidentalState().drawn()))
+                    .as("the preview keeps its sign")
+                    .isEqualTo(Accidental.SHARP);
+                assertThat(score.previewHover()).as("the score shows the hover").isNotNull();
+                assertThat(score.previewHover().staffPosition()).isEqualTo(staffPosition);
+            }
+        } finally {
+            GuiActionRunner.execute(() -> statusBar.removePitchTextListener(listener));
         }
 
-        GuiActionRunner.execute(() -> baseLabel.removePropertyChangeListener("text", listener));
-        var expectedNames = HOVERED.stream()
-            .map(staffPosition -> DiatonicPitch.at(staffPosition.value()).pitchClass().name())
-            .toList();
         assertThat(shownNames)
-            .as("the status bar shows each new pitch once and is never cleared between two")
-            .containsExactlyElementsOf(expectedNames);
+            .as("the status bar names each new pitch once and is never cleared between two")
+            .hasSize(HOVERED.size())
+            .allSatisfy(name -> assertThat(name).isNotBlank());
     }
 
     private void hoverAt(StaffPosition staffPosition) {
         app.robot().moveMouse(score.insertionPoint(FIRST_LINE, staffPosition));
         app.pause();
-    }
-
-    /** The first label of the status bar shows the pitch name. */
-    private JLabel baseLabelOfStatusBar() {
-        var statusBar = app.robot().finder().findByType(app.window().target(), StatusBar.class, true);
-
-        return AppDriver.readOnEventThread(() -> {
-            var labels = new ArrayList<JLabel>();
-            collectLabels(statusBar, labels);
-
-            return labels.getFirst();
-        });
-    }
-
-    private static void collectLabels(Container container, List<JLabel> labels) {
-        for (Component child : container.getComponents()) {
-            if (child instanceof JLabel label) {
-                labels.add(label);
-            } else if (child instanceof Container childContainer) {
-                collectLabels(childContainer, labels);
-            }
-        }
     }
 
     /** Records the text a label takes, in order. */

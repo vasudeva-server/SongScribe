@@ -65,6 +65,7 @@ import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.dom.Script;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.dom.UserOffset;
@@ -115,7 +116,7 @@ final class NoteMapper {
     record MappedNote(
         ElementInLine placed,
         Set<NoteFact> facts,
-        @Nullable Double breathMarkXOffsetSs
+        @Nullable Ss breathMarkXOffsetSs
     ) {}
 
     /**
@@ -158,7 +159,7 @@ final class NoteMapper {
         // A document that does not declare relative-x wrote its layout position there,
         // so taking it as an offset would displace every note by its own X.
         if (features.contains(SupportedFeature.NOTE_RELATIVE_X)) {
-            writes.add(new ElementWrite.SetUserXOffset(MusicXmlUnits.horizontalOffsetSs(pmNote.getRelativeX())));
+            writes.add(new ElementWrite.SetUserXOffset(MusicXmlUnits.horizontalOffset(pmNote.getRelativeX())));
         }
 
         addAttachmentWrites(notations, writes);
@@ -167,19 +168,21 @@ final class NoteMapper {
             facts.add(NoteFact.DROPPED_LYRIC);
         }
 
-        var element = switch (elementType.newInstance()) {
+        var element = elementType.newInstance();
+
+        switch (element) {
             case NoteElement note -> {
                 var noteWrites = noteWrites(pmNote, note, notations, facts);
                 noteWrites.addAll(writes);
-                yield ElementWrite.appliedAll(note, noteWrites);
+                ElementWrite.writeDetached(note, noteWrites);
             }
             case RestElement rest -> {
                 var restWrites = new ArrayList<ElementWrite<? super RestElement>>(writes);
                 restWrites.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
-                yield ElementWrite.appliedAll(rest, restWrites);
+                ElementWrite.writeDetached(rest, restWrites);
             }
-            case StaffElement other -> ElementWrite.appliedAll(other, writes);
-        };
+            case StaffElement other -> ElementWrite.writeDetached(other, writes);
+        }
 
         return new MappedNote(line.append(element), facts, notations.breathMarkXOffsetSs());
     }
@@ -281,14 +284,14 @@ final class NoteMapper {
         Map<MovableMark, UserOffset> markOffsets,
         @Nullable ReadDynamic dynamic,
         boolean hasFall,
-        @Nullable Double breathMarkXOffsetSs
+        @Nullable Ss breathMarkXOffsetSs
     ) {}
 
     private static NoteNotations readNotations(Note pmNote) throws SAXException {
         var markOffsets = new EnumMap<MovableMark, UserOffset>(MovableMark.class);
         ReadDynamic dynamic = null;
         var hasFall = false;
-        Double breathMarkXOffsetSs = null;
+        Ss breathMarkXOffsetSs = null;
 
         for (var child : notationChildren(pmNote)) {
             switch (child) {
@@ -309,7 +312,7 @@ final class NoteMapper {
                     }
 
                     if (breathMark != null) {
-                        breathMarkXOffsetSs = MusicXmlUnits.horizontalOffsetSs(breathMark.getRelativeX());
+                        breathMarkXOffsetSs = MusicXmlUnits.horizontalOffset(breathMark.getRelativeX());
                     }
 
                     if (elementNames(members).contains(MusicXmlTags.FALLOFF)) {

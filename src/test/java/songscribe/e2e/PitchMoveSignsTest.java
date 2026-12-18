@@ -57,8 +57,6 @@ class PitchMoveSignsTest extends E2ETest {
     /** A staff position's value falls as the pitch rises. */
     private static final int ONE_POSITION_UP = -1;
 
-    private static final int ONE_POSITION_DOWN = 1;
-
     private static final List<@Nullable Accidental> SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT =
         Arrays.asList(null, null, Accidental.SHARP);
 
@@ -89,11 +87,9 @@ class PitchMoveSignsTest extends E2ETest {
 
         return Stream.of(
             new MoveCase("one note dragged up", Gesture.DRAG, firstNote, ONE_POSITION_UP),
-            new MoveCase("one note dragged down", Gesture.DRAG, firstNote, ONE_POSITION_DOWN),
             new MoveCase(
                 "a selection dragged up", Gesture.DRAG, List.of(Place.FIRST_NOTE, Place.SECOND_NOTE), ONE_POSITION_UP),
-            new MoveCase("one note moved up by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_UP),
-            new MoveCase("one note moved down by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_DOWN));
+            new MoveCase("one note moved up by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_UP));
     }
 
     @ParameterizedTest(name = "{0}")

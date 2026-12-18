@@ -22,12 +22,15 @@ package songscribe.dom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.message.MessageCenter;
+import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.EditWasReplayedNotification;
@@ -293,6 +296,22 @@ final class EditSession extends ModificationSession {
         var edit = requireOpenEdit("applyChange");
         mutator.run();
         edit.batch.add(mutation);
+    }
+
+    @Override
+    ElementWriteRecord beginWrite(Line line, int index, StaffElement element, Set<ElementField> fields) {
+        if (!recordsChanges()) {
+            return ElementWriteRecord.UNRECORDED;
+        }
+
+        var edit = requireOpenEdit("beginWrite");
+        var pending = ElementModification.begin(line, index, element, fields);
+
+        return recorded -> {
+            var modification = pending.finish();
+            edit.batch.add(modification);
+            recorded.accept(modification);
+        };
     }
 
     @Override

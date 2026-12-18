@@ -32,7 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
@@ -121,7 +121,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
         Supplier<Song> build = () -> buildSong(
             line -> {
                 var note = crotchet();
-                ElementFixtures.putLyric(note, LATIN.script(), new Lyric.Syllable(text(LONG_SYLLABLE), testCase.end()));
+                ElementWrite.writeDetached(note,
+                    new ElementWrite.PutLyric(LATIN.script(), new Lyric.Syllable(text(LONG_SYLLABLE), testCase.end())));
                 line.append(note);
             },
             line -> line.append(crotchet()));
@@ -259,7 +260,8 @@ class HorizontalSpacingCalculatorTest extends UnitTest {
             var first = note(STAFF_POSITION, accidental);
 
             if (syllable != null) {
-                ElementFixtures.putLyric(first, Script.LATIN, new Lyric.Syllable(text(syllable), SyllableEnd.WORD_END));
+                ElementWrite.writeDetached(first,
+                    new ElementWrite.PutLyric(Script.LATIN, new Lyric.Syllable(text(syllable), SyllableEnd.WORD_END)));
             }
 
             line.append(first);

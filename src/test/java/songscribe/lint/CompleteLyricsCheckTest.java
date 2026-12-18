@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
@@ -134,7 +134,8 @@ class CompleteLyricsCheckTest extends UnitTest {
 
     private static Scenario bengaliActiveLatinBare() {
         var complete = syllable("la", SyllableEnd.WORD_END);
-        ElementFixtures.putLyric(complete, Script.BENGALI, new Lyric.Syllable(text("da"), SyllableEnd.WORD_END));
+        ElementWrite.writeDetached(complete,
+            new ElementWrite.PutLyric(Script.BENGALI, new Lyric.Syllable(text("da"), SyllableEnd.WORD_END)));
 
         var onlyBengali = syllable(Script.BENGALI, "de", SyllableEnd.WORD_END);
         var song = songOfLine(complete, onlyBengali);
@@ -233,7 +234,8 @@ class CompleteLyricsCheckTest extends UnitTest {
 
     private static Scenario secondScriptMissingOnOneNote() {
         var complete = syllable("la", SyllableEnd.WORD_END);
-        ElementFixtures.putLyric(complete, Script.BENGALI, new Lyric.Syllable(text("da"), SyllableEnd.WORD_END));
+        ElementWrite.writeDetached(complete,
+            new ElementWrite.PutLyric(Script.BENGALI, new Lyric.Syllable(text("da"), SyllableEnd.WORD_END)));
 
         var onlyFirstScript = syllable("le", SyllableEnd.WORD_END);
 

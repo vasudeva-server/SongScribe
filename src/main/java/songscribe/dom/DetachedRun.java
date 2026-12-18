@@ -87,10 +87,9 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
 
     @SafeVarargs
     @Override
-    public final <E extends StaffElement> void write(E element, ElementWrite<? super E>... writes) {
-        for (var write : writes) {
-            write.applyTo(element);
-        }
+    public final <E extends StaffElement> void write(E element, ElementWrite<? super E> first,
+                                                     ElementWrite<? super E>... rest) {
+        ElementWrite.writeDetached(element, first, rest);
     }
 
     @Override

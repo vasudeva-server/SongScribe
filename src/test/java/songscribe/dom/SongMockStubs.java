@@ -24,6 +24,7 @@ import songscribe.message.mutation.Mutation;
 
 import static org.mockito.AdditionalAnswers.answerVoid;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
@@ -36,14 +37,19 @@ public final class SongMockStubs {
     }
 
     /**
-     * Makes {@code songMock} run the mutator of every change a line posts to it. An unstubbed mock
-     * would swallow the mutator, so the change under test would never happen.
+     * Makes {@code songMock} run the mutator of every change a line posts to it, and make the
+     * writes of every element write. An unstubbed mock would swallow them, so the change under
+     * test would never happen.
      *
      * @param songMock a Mockito mock of {@link Song}
      */
     public static void runEveryChange(Song songMock) {
         doAnswer(answerVoid((Mutation mutation, Runnable mutator) -> mutator.run()))
             .when(songMock).applyChange(any(Mutation.class), any(Runnable.class));
+        doAnswer(answerVoid((Integer index, StaffElement element, ElementWrite<StaffElement> first,
+                             ElementWrite<StaffElement>[] rest) ->
+            ElementWrite.listOf(first, rest).forEach(write -> write.applyTo(element))))
+            .when(songMock).applyWrite(anyInt(), any(), any(), any());
     }
 
     /**

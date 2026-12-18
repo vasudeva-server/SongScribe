@@ -33,7 +33,6 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentCase;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BatchReplay.BatchRecorder;
-import songscribe.dom.ElementFixtures;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
@@ -45,13 +44,15 @@ import songscribe.engraving.StaffPosition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
-import static songscribe.dom.SongFactory.songOfLines;
+import static songscribe.dom.SongFactory.DOTTED_BEAT_TEMPO;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.note;
+import static songscribe.dom.TempoSongs.songOfElements;
 
 /**
  * A target that names a decoration by its place on one note (an attachment kind, an articulation
- * type, the slide, or the lyric of a script) stays live when a put replaces the decoration or the
- * note's state is restored from a snapshot, and is not live once the decoration is removed. Every
+ * type, the slide, or the lyric of a script) stays live when a put replaces the decoration or an
+ * edit to the note is undone, and is not live once the decoration is removed. Every
  * attachment kind, articulation type, slide and script is a row.
  */
 class HitTargetLivenessTest extends UnitTest {
@@ -61,18 +62,35 @@ class HitTargetLivenessTest extends UnitTest {
      */
     private abstract static class Subject {
 
-        final Line line = songOfLines(List.of(crotchet())).getLine(0);
-        final NoteElement note = (NoteElement) line.getElement(0);
+        // Each decoration must survive the edit's rules. The song's first element holds no
+        // metronome mark, so the note is the second; a glissando leads to a note of another
+        // pitch, below the note so that moving the note up never meets it; and the song's dotted
+        // beat makes each metronome row a change of tempo rather than a redundant mark.
+        final Line line = songOfElements(DOTTED_BEAT_TEMPO,
+            List.of(List.of(crotchet(), crotchet(), note(crotchet().getStaffPosition().value() - 1)))).getLine(0);
+        final NoteElement note = (NoteElement) line.getElement(1);
 
         abstract HitTarget.Selectable target();
 
         /** Puts a new decoration in the place the target names. */
-        abstract void put();
+        abstract ElementWrite<? super NoteElement> putting();
 
-        abstract void remove();
+        abstract ElementWrite<? super NoteElement> removing();
+
+        final void put() {
+            write(putting());
+        }
+
+        final void remove() {
+            write(removing());
+        }
+
+        private void write(ElementWrite<? super NoteElement> write) {
+            line.getSong().withModification(() -> line.write(note, write));
+        }
 
         /** Edits the note and undoes the edit, which restores its state onto the same note. */
-        void restoreStateFromACopyOfTheNote() {
+        void undoAnEditToTheNote() {
             var recorder = new BatchRecorder();
 
             try {
@@ -102,13 +120,13 @@ class HitTargetLivenessTest extends UnitTest {
         }
 
         @Override
-        void put() {
-            ElementFixtures.putAttachment(note, attachmentCase.builder().get());
+        ElementWrite<? super NoteElement> putting() {
+            return new ElementWrite.PutAttachment(attachmentCase.builder().get());
         }
 
         @Override
-        void remove() {
-            ElementFixtures.removeAttachment(note, kind);
+        ElementWrite<? super NoteElement> removing() {
+            return new ElementWrite.RemoveAttachment(kind);
         }
     }
 
@@ -127,13 +145,13 @@ class HitTargetLivenessTest extends UnitTest {
         }
 
         @Override
-        void put() {
-            ElementFixtures.putArticulation(note, new Articulation(type));
+        ElementWrite<? super NoteElement> putting() {
+            return new ElementWrite.PutArticulation(new Articulation(type));
         }
 
         @Override
-        void remove() {
-            ElementFixtures.removeArticulation(note, type);
+        ElementWrite<? super NoteElement> removing() {
+            return new ElementWrite.RemoveArticulation(type);
         }
     }
 
@@ -152,13 +170,13 @@ class HitTargetLivenessTest extends UnitTest {
         }
 
         @Override
-        void put() {
-            ElementFixtures.setSlide(note, slide);
+        ElementWrite<? super NoteElement> putting() {
+            return new ElementWrite.SetSlide(slide);
         }
 
         @Override
-        void remove() {
-            line.removeSlide(0);
+        ElementWrite<? super NoteElement> removing() {
+            return new ElementWrite.RemoveSlide();
         }
     }
 
@@ -177,13 +195,13 @@ class HitTargetLivenessTest extends UnitTest {
         }
 
         @Override
-        void put() {
-            ElementFixtures.putLyric(note, script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END));
+        ElementWrite<? super NoteElement> putting() {
+            return new ElementWrite.PutLyric(script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END));
         }
 
         @Override
-        void remove() {
-            ElementFixtures.removeLyric(note, script);
+        ElementWrite<? super NoteElement> removing() {
+            return new ElementWrite.RemoveLyric(script);
         }
     }
 
@@ -221,11 +239,11 @@ class HitTargetLivenessTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("livenessCases")
-    void testATargetStaysLiveWhenItsNoteRestoresStateFromACopyOfItself(LivenessCase testCase) {
+    void testATargetStaysLiveWhenAnEditToItsNoteIsUndone(LivenessCase testCase) {
         var subject = testCase.subject().get();
         var target = subject.target();
 
-        subject.restoreStateFromACopyOfTheNote();
+        subject.undoAnEditToTheNote();
 
         assertThat(target.isLiveOn(subject.line)).isTrue();
     }
@@ -236,7 +254,7 @@ class HitTargetLivenessTest extends UnitTest {
         var subject = testCase.subject().get();
         var target = subject.target();
 
-        subject.line.getSong().withModification(subject::remove);
+        subject.remove();
 
         assertThat(target.isLiveOn(subject.line)).isFalse();
     }

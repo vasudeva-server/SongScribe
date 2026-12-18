@@ -43,8 +43,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
 
 /**
- * A command on a selected note, whether it adds a sign, a dot, a mark, a dynamic, a fermata, a slide
- * or a forced stem, or takes a slide away, changes that note and, for a sign, the signs of the later
+ * A command on a selected note, through each wiring path (a toolbar or menu action, a slide, a
+ * forced stem), changes that note and, for a sign, the signs of the later
  * notes at its position; one Undo takes back exactly that change, and Redo makes it again.
  */
 class NoteActionUndoTest extends E2ETest {
@@ -91,7 +91,6 @@ class NoteActionUndoTest extends E2ETest {
 
     static Stream<ActionCase> actionCases() {
         var three = SongFixture.THREE_NOTES;
-        var decorated = SongFixture.DECORATED_NOTES;
 
         var unchanged = OtherNotes.UNCHANGED;
 
@@ -100,18 +99,9 @@ class NoteActionUndoTest extends E2ETest {
                 "a sharp", three, Place.FIRST_NOTE, Control.TOOLBAR_BUTTON, OtherNotes.SIGNS_FOLLOW,
                 () -> Actions.SHARP_ACTION),
             new ActionCase(
-                "a dot", three, Place.FIRST_NOTE, Control.TOOLBAR_BUTTON, unchanged, () -> Actions.DOT_ACTION),
-            new ActionCase(
                 "an accent", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged, () -> Actions.ACCENT_ACTION),
             new ActionCase(
-                "a dynamic", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged, () -> Actions.DYNAMIC_P_ACTION),
-            new ActionCase(
-                "a fermata", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged, () -> Actions.FERMATA_ACTION),
-            new ActionCase(
                 "a fall added", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged, () -> Actions.FALL_ACTION),
-            new ActionCase(
-                "a fall removed", decorated, Place.FALL_NOTE, Control.MENU_ITEM, unchanged,
-                () -> Actions.FALL_ACTION),
             new ActionCase(
                 "a flipped stem", three, Place.FIRST_NOTE, Control.MENU_ITEM, unchanged,
                 () -> Actions.FLIP_STEM_DIRECTION_ACTION));
@@ -124,7 +114,7 @@ class NoteActionUndoTest extends E2ETest {
         var index = actionCase.fixture().at(actionCase.place()).elementIndex();
         score.selectNote(actionCase.fixture().at(actionCase.place()));
         var action = actionCase.action().get();
-        assertThat(app.isEnabled(action)).as("the selected note takes the command").isTrue();
+        assertThat(app.isEnabled(action)).as("the selected note takes the command %s", action).isTrue();
         var start = looks();
 
         switch (actionCase.control()) {

@@ -43,7 +43,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
      * {@code element} is on this run.
      */
     @SuppressWarnings("unchecked")
-    <E extends StaffElement> void write(E element, ElementWrite<? super E>... writes);
+    <E extends StaffElement> void write(E element, ElementWrite<? super E> first, ElementWrite<? super E>... rest);
 
     /**
      * {@code null} for the song's first line, and for a run that belongs to no line.

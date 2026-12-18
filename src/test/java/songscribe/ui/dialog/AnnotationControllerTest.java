@@ -27,7 +27,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,14 +70,14 @@ class AnnotationControllerTest extends UnitTest {
     }
 
     private static AttachmentTarget targetWithPlacedAnnotation(Direction placement) {
-        var line = lineOf(crotchet());
-        var element = line.getElement(0);
+        var note = crotchet();
         var attachment = new AnnotationAttachment(
             Annotation.of(TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
-        ElementFixtures.putAttachment(element, attachment);
         attachment.setUserOffset(OFFSET);
+        ElementWrite.writeDetached(note, new ElementWrite.PutAttachment(attachment));
+        var line = lineOf(note);
 
-        return new AttachmentTarget(line, element);
+        return new AttachmentTarget(line, line.getElement(0));
     }
 
     private static void commit(AttachmentTarget target, Direction placement) {

@@ -53,8 +53,6 @@ Read `LyricChain` first.
   below the first.
 - Rebuild the columns in a test that exercises a second script, because columns built for the
   first one still carry its lyrics.
-- Write a repair of a syllabic or melisma chain on `LyricChain`, never at a call site, because a
-  lyric written straight onto an element escapes the modification bracket and undo misses it.
 - Make every edit of a single lyric through `LyricChain.commit`, so the lyric editor and the
   Delete key keep the words and melismas whole by one set of rules.
 - Ask through `SplitWordPrompt` before a command inserts or deletes a line, because the edit deletes

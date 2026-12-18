@@ -22,6 +22,7 @@ package songscribe.layout;
 
 import java.awt.geom.Rectangle2D;
 
+import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.StaffElement;
 
@@ -35,7 +36,7 @@ final class ElementHitGeometry {
      * A pixel constant is safe in layout geometry only because {@link DocumentScale} does not
      * vary with on-screen zoom.
      */
-    private static final int MIN_HIT_SIZE_VIEW_PX = 8;
+    private static final DocPx MIN_HIT_SIZE = new DocPx(8);
 
     private ElementHitGeometry() {
     }
@@ -53,7 +54,7 @@ final class ElementHitGeometry {
         // alone.
         var elementYSs = NoteGeometry.noteStaffPositionToCoordinateSs(ElementSeat.seatSp(element).value(), 0);
         var topOffsetSs = elementType.getNoteheadTopOffsetSs();
-        var minHitSizeSs = DocumentScale.pxToSs(MIN_HIT_SIZE_VIEW_PX);
+        var minHitSizeSs = DocumentScale.toSs(MIN_HIT_SIZE).value();
 
         var xExpansionSs = Math.max(0, (minHitSizeSs - naturalWidthSs) / 2);
         var yExpansionSs = Math.max(0, (minHitSizeSs - naturalHeightSs) / 2);

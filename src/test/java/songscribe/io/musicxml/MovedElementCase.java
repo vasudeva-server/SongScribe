@@ -25,9 +25,10 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
 import songscribe.dom.Song;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 
 import static songscribe.dom.SongFactory.songOfLines;
@@ -76,7 +77,7 @@ record MovedElementCase(
 
     Song songWith(double xOffsetSs) {
         var line = elements.get();
-        ElementFixtures.setUserXOffsetSs(line.get(movedIndex), xOffsetSs);
+        ElementWrite.writeDetached(line.get(movedIndex), new ElementWrite.SetUserXOffset(new Ss(xOffsetSs)));
 
         return songOfLines(line);
     }

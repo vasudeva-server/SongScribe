@@ -34,7 +34,7 @@ import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Direction;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
@@ -232,7 +232,7 @@ class MovedMarkHeightTest extends UnitTest {
         var line = lineAfterTheFirst(FOUR_NOTES);
         var attachment = new AnnotationAttachment(
             Annotation.of("dolce", Annotation.Alignment.LEFT, Direction.UP));
-        ElementFixtures.putAttachment(line.getElement(0), attachment);
+        line.getSong().withModification(() -> line.write(line.getElement(0), new ElementWrite.PutAttachment(attachment)));
 
         return MovableMark.of(line, attachment);
     }

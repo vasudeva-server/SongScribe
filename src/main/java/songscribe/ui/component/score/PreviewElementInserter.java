@@ -24,12 +24,14 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
+import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StartingMark;
 import songscribe.engraving.StaffPosition;
@@ -244,12 +246,22 @@ final class PreviewElementInserter {
 
         // The replacement and the preview are of the same type, so they are the same leaf: the
         // note-entry attributes the preview carries are exactly the ones the replacement takes.
-        var replacement = ElementWrite.withDots(
-            StaffElement.convertedFrom(previewElement.getType(), existing), Dottable.dotsOf(previewElement));
+        var replacement = StaffElement.convertedFrom(previewElement.getType(), existing);
+        var dots = Dottable.dotsOf(previewElement);
 
-        if (!(replacement instanceof NoteElement note && previewElement instanceof NoteElement previewNote)) {
-            return replacement;
+        switch (replacement) {
+            case NoteElement note when previewElement instanceof NoteElement previewNote ->
+                ElementWrite.writeDetached(note, noteEntryWrites(previewNote, dots, hoverStaffPosition));
+            case RestElement rest -> ElementWrite.writeDetached(rest, new ElementWrite.SetDots<>(dots));
+            default -> {
+            }
         }
+
+        return replacement;
+    }
+
+    private static List<ElementWrite<NoteElement>> noteEntryWrites(
+        NoteElement previewNote, Dots dots, StaffPosition hoverStaffPosition) {
 
         // The preview note is Chosen or Adopting; the walk in the fit gate decides what the
         // replacement sounds and stamps it before the replacement lands.
@@ -259,11 +271,9 @@ final class PreviewElementInserter {
         // preview, overriding any inherited from the existing element. Other attachments
         // (dynamics, annotations, trills, fermata) are not preview-settable, so they remain
         // copied from the existing element by the conversion.
-        //
-        // A note takes the mouse Y position; anything else has no staff position to take.
-        return ElementWrite.appliedAll(
-            note,
-            ElementWrite.pitchedAs(previewNote),
+        return List.of(
+            new ElementWrite.SetDots<>(dots),
+            ElementWrite.accidentalIntentOf(previewNote),
             new ElementWrite.CopyArticulations(previewNote),
             new ElementWrite.SetStaffPosition(hoverStaffPosition),
             new ElementWrite.SetStem(previewNote.stem())

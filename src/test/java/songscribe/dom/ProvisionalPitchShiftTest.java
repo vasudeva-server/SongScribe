@@ -96,7 +96,6 @@ class ProvisionalPitchShiftTest extends UnitTest {
             shift.commit();
 
             assertThat(recorder.edits()).as("one edit for all three lines").hasSize(1);
-            assertThat(shift.lines()).containsExactly(song.getLine(FIRST_LINE), song.getLine(SECOND_LINE));
 
             recorder.edits().getFirst().undo();
 
@@ -115,6 +114,15 @@ class ProvisionalPitchShiftTest extends UnitTest {
     }
 
     @Test
+    void testLinesAreTheDistinctLinesOfTheNotes() {
+        var song = compactSong(Key.NO_ACCIDENTALS, FLAT_NOTE + " " + PLAIN_NOTE, String.valueOf(OTHER_LINE_NOTE));
+        var shift = ProvisionalPitchShift.of(List.of(noteAt(song, FIRST_LINE, FIRST_ELEMENT),
+            noteAt(song, FIRST_LINE, SECOND_ELEMENT), noteAt(song, SECOND_LINE, FIRST_ELEMENT)));
+
+        assertThat(shift.lines()).containsExactlyInAnyOrder(song.getLine(FIRST_LINE), song.getLine(SECOND_LINE));
+    }
+
+    @Test
     void testACommitGivesANoteMovedOntoAFlattedPositionTheFlatInForceThere() {
         var song = compactSong(Key.NO_ACCIDENTALS, FLAT_NOTE + "f " + PLAIN_NOTE);
         var plain = noteAt(song, FIRST_LINE, SECOND_ELEMENT);
@@ -127,15 +135,17 @@ class ProvisionalPitchShiftTest extends UnitTest {
     }
 
     @Test
-    void testACommitLeavesTheAccidentalOfANoteThatEndedWhereItStartedAsItWas() {
+    void testACommitAtDistanceZeroRecordsNothing() {
         var song = compactSong(Key.NO_ACCIDENTALS, FLAT_NOTE + "f " + PLAIN_NOTE);
         var flat = noteAt(song, FIRST_LINE, FIRST_ELEMENT);
         var shift = ProvisionalPitchShift.of(List.of(flat));
+        var revisionBefore = song.getRevision();
 
         shift.moveBy(ONE_STEP_UP);
         shift.moveBy(0);
         shift.commit();
 
+        assertThat(song.getRevision()).isEqualTo(revisionBefore);
         assertThat(flat.accidentalState().intent()).isEqualTo(new AccidentalState.Chosen(Accidental.FLAT));
     }
 }

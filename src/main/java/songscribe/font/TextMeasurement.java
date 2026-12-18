@@ -69,7 +69,7 @@ public final class TextMeasurement {
 
     /**
      * Package-private on purpose: every use crossing the package boundary goes through a named
-     * query ({@link #glyphVector}, {@link #textLayout}, {@link #textAdvanceDocPx} and the rest).
+     * query ({@link #glyphVector}, {@link #textLayout}, {@link #textAdvance} and the rest).
      */
     static final FontRenderContext SCREEN_FRC;
 
@@ -111,7 +111,7 @@ public final class TextMeasurement {
      *
      * @param text a single line of text, which must not be empty
      */
-    public static double textAdvanceDocPx(Font font, String text) {
+    public static double textAdvance(Font font, String text) {
         return new TextLayout(text, font, SCREEN_FRC).getAdvance();
     }
 
@@ -120,7 +120,7 @@ public final class TextMeasurement {
      * @param text a single line of text, which must not be empty
      */
     public static Ss textWidthSs(Font font, String text) {
-        return new Ss(DocumentScale.pxToSs(textAdvanceDocPx(font, text)));
+        return new Ss(DocumentScale.pxToSs(textAdvance(font, text)));
     }
 
     /**
@@ -186,7 +186,7 @@ public final class TextMeasurement {
      *
      * @param lineBounds {@code null} for a blank line
      */
-    public static int extraInkAboveViewPx(@Nullable Rectangle2D lineBounds, int ascent) {
+    public static int extraInkAbove(@Nullable Rectangle2D lineBounds, int ascent) {
         if (lineBounds == null) {
             return 0;
         }
@@ -195,11 +195,11 @@ public final class TextMeasurement {
     }
 
     /**
-     * Rounded up for the same reason as {@link #extraInkAboveViewPx}.
+     * Rounded up for the same reason as {@link #extraInkAbove}.
      *
      * @param lineBounds {@code null} for a blank line
      */
-    public static int extraInkBelowViewPx(@Nullable Rectangle2D lineBounds, int descent) {
+    public static int extraInkBelow(@Nullable Rectangle2D lineBounds, int descent) {
         if (lineBounds == null) {
             return 0;
         }

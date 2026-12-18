@@ -32,10 +32,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.DynamicAttachment;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
-import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.HairpinMetrics;
 import songscribe.layout.HairpinEndpoints.Endpoints;
@@ -116,10 +115,12 @@ class HairpinEndpointsTest extends UnitTest {
         var song = songOfQuavers(FixtureLine.LENGTH);
         var line = song.getLine(FIRST_LINE);
 
-        attachDynamic(present, Neighbor.DYNAMIC_ON_ANCHOR, line.getElement(FixtureLine.ANCHOR_INDEX));
-        attachDynamic(present, Neighbor.DYNAMIC_BEFORE_ANCHOR, line.getElement(FixtureLine.BEFORE_ANCHOR_INDEX));
-        attachDynamic(present, Neighbor.DYNAMIC_ON_END, line.getElement(FixtureLine.END_INDEX));
-        attachDynamic(present, Neighbor.DYNAMIC_AFTER_END, line.getElement(FixtureLine.AFTER_END_INDEX));
+        song.withModification(() -> {
+            attachDynamic(present, Neighbor.DYNAMIC_ON_ANCHOR, line, FixtureLine.ANCHOR_INDEX);
+            attachDynamic(present, Neighbor.DYNAMIC_BEFORE_ANCHOR, line, FixtureLine.BEFORE_ANCHOR_INDEX);
+            attachDynamic(present, Neighbor.DYNAMIC_ON_END, line, FixtureLine.END_INDEX);
+            attachDynamic(present, Neighbor.DYNAMIC_AFTER_END, line, FixtureLine.AFTER_END_INDEX);
+        });
 
         if (present.contains(Neighbor.HAIRPIN_ENDING_ON_ANCHOR)) {
             var endingOnAnchor = new ElementRange(FixtureLine.MEETING_BEFORE_INDEX, FixtureLine.ANCHOR_INDEX);
@@ -148,9 +149,11 @@ class HairpinEndpointsTest extends UnitTest {
         return new Fixture(wedge, line, ColumnsByElement.from(columns));
     }
 
-    private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, StaffElement element) {
+    private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, Line line, int index) {
         if (present.contains(neighbor)) {
-            ElementFixtures.putAttachment(element, new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
+            line.write(
+                line.getElement(index),
+                new ElementWrite.PutAttachment(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE)));
         }
     }
 

@@ -29,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.error.RuntimeError;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
-import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.Mutation;
@@ -451,34 +450,28 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * The one way to write an element that is on this line. A write made any other way is
-     * invisible to undo and to the chain walk: undo then misses it, and the accidentals after it
-     * are not decided.
+     * Requires that an edit is open unless the song is loading or recording is suspended; then
+     * the writes land and nothing is recorded.
      *
-     * <p>Requires that {@code writes} is not empty, and that an edit is open unless the song is
-     * loading or recording is suspended; then the writes land and nothing is recorded.
-     *
-     * @effects afterwards {@code element} holds {@code writes}, applied in order, and the song's
-     *     edit holds exactly one {@link ElementModification} of it, so undo restores the element in
-     *     place and keeps its identity
-     * @effects the spans, the key invariant and the accidental states are judged by the fields that
-     *     {@code writes} name, as for every recorded change
+     * @effects afterwards {@code element} holds {@code first}, then {@code rest} in order, and one
+     *     undo restores it in place with its identity
+     * @effects afterwards the spans, the keys and the accidental states are consistent with the
+     *     writes
      * @throws IllegalArgumentException if {@code element} is not on this line
      * @throws IllegalStateException if an edit must be open and none is; nothing is written
      */
     @SafeVarargs
     @Override
-    public final <E extends StaffElement> void write(E element, ElementWrite<? super E>... writes) {
-        var writeList = List.of(writes);
+    public final <E extends StaffElement> void write(E element, ElementWrite<? super E> first,
+                                                     ElementWrite<? super E>... rest) {
         var index = getElementIndex(element);
 
         // Before the clones: a sweep that removes a tie rewrites the anchor note, and both
         // clones must hold the state the sweep left, or replaying the modification would put
         // back what the sweep removed.
-        spans.sweep(new ElementChange.Modification(this, index, ElementWrite.fieldsOf(writeList)));
+        spans.sweep(new ElementChange.Modification(this, index, ElementWrite.fieldsOf(ElementWrite.listOf(first, rest))));
 
-        var modification = ElementModification.from(this, index, element, writeList);
-        applyChange(modification, () -> writeList.forEach(write -> write.applyTo(element)));
+        song.applyWrite(index, element, first, rest);
     }
 
     @Override

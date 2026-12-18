@@ -93,6 +93,15 @@ public final class KeyInheritance {
     }
 
     /**
+     * For an element write, which has no record to pass to {@link #maintainInvariant} when the song
+     * records nothing, and must keep the invariant all the same. Requires that the writes have been
+     * made.
+     */
+    void maintainAfterWrite(Line line, Set<ElementField> fields) {
+        propagateInheritedKeys(modificationKeyMove(line, fields));
+    }
+
+    /**
      * @param originIndex   the line {@link #inheritanceFrom} is asked about
      * @param reachFromIndex the first line {@link #keyMoveReach} names, at or before
      *                       {@code originIndex}: a line whose start changes also changes the

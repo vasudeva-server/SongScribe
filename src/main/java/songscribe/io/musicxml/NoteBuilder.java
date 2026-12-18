@@ -118,7 +118,7 @@ final class NoteBuilder {
         // relative-x is the user's own horizontal offset, emitted only when non-zero, and
         // declared by SupportedFeature.NOTE_RELATIVE_X. No default-x: an element
         // carries no layout position, and layout is solved from scratch on load.
-        pmNote.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffsetSs()));
+        pmNote.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffset()));
 
         // <grace slash="no"/> — no steal-time-following: SongScribe gives grace notes zero
         // playback duration and never shortens the host, so emitting a steal would
@@ -302,7 +302,7 @@ final class NoteBuilder {
         var factory = ctx.factory();
         var pmBreathMark = factory.createBreathMark();
         pmBreathMark.setRelativeX(
-            MusicXmlUnits.horizontalShiftTenths(line.getElement(elementIndex).getUserXOffsetSs()));
+            MusicXmlUnits.horizontalShiftTenths(line.getElement(elementIndex).getUserXOffset()));
         articulationsOf(ctx, precedingNote).getAccentOrStrongAccentOrStaccato()
             .add(factory.createArticulationsBreathMark(pmBreathMark));
     }

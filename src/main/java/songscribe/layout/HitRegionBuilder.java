@@ -25,6 +25,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 
 import songscribe.dom.Beam;
+import songscribe.dom.DocPx;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
@@ -51,10 +52,10 @@ public final class HitRegionBuilder {
     private static final double STAFF_HIT_RADIUS_SS = 2.0;
 
     /** Deliberately wider than the drawn line so a thin diagonal stays easy to click. */
-    private static final double SLIDE_HIT_THICKNESS_VIEW_PX = 8.0;
+    private static final DocPx SLIDE_HIT_THICKNESS = new DocPx(8.0);
 
     /** How far a rectangular hit region's right and bottom edges reach past the extent they name. */
-    static final double INCLUSIVE_EDGE_MARGIN_VIEW_PX = 1.0;
+    static final DocPx INCLUSIVE_EDGE_MARGIN = new DocPx(1.0);
 
     private HitRegionBuilder() {
     }
@@ -329,7 +330,7 @@ public final class HitRegionBuilder {
     }
 
     private static Path2D.Double glissandoStripSs(SlideGeometry.Endpoints endpoints) {
-        var halfHitSs = DocumentScale.pxToSs(SLIDE_HIT_THICKNESS_VIEW_PX) / 2;
+        var halfHitSs = DocumentScale.toSs(SLIDE_HIT_THICKNESS).value() / 2;
         var cos = Math.cos(endpoints.angle());
         var sin = Math.sin(endpoints.angle());
 
@@ -365,7 +366,7 @@ public final class HitRegionBuilder {
 
     /**
      * {@code Rectangle2D.contains} is half-open, so a rect covers one column and one row short of
-     * the glyph it was measured from; the far edges are extended by {@link #INCLUSIVE_EDGE_MARGIN_VIEW_PX}.
+     * the glyph it was measured from; the far edges are extended by {@link #INCLUSIVE_EDGE_MARGIN}.
      * Every registration goes through here. Non-rectangular shapes pass through untouched.
      */
     private static void addRegion(HitRegistry.Builder builder, Shape shapeSs, HitTarget target) {
@@ -377,7 +378,7 @@ public final class HitRegionBuilder {
             return shapeSs;
         }
 
-        var marginSs = DocumentScale.pxToSs(INCLUSIVE_EDGE_MARGIN_VIEW_PX);
+        var marginSs = DocumentScale.toSs(INCLUSIVE_EDGE_MARGIN).value();
 
         return new Rectangle2D.Double(
             rectSs.getX(),

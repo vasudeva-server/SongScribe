@@ -75,10 +75,11 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     protected abstract AttachmentKind<?> kind();
 
     @SafeVarargs
-    protected final AfterCommit modifyTarget(AttachmentOp op, ElementWrite<StaffElement>... writes) {
+    protected final AfterCommit modifyTarget(AttachmentOp op, ElementWrite<StaffElement> first,
+                                             ElementWrite<StaffElement>... rest) {
         var line = target.line();
 
-        return AfterCommit.from(line.getSong().edit(opLabel(op), () -> line.write(target.element(), writes)));
+        return AfterCommit.from(line.getSong().edit(opLabel(op), () -> line.write(target.element(), first, rest)));
     }
 
     /**

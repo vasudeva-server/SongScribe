@@ -20,24 +20,26 @@
 
 package songscribe.dom;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import songscribe.engraving.StaffPosition;
 import songscribe.message.mutation.ElementField;
 
 /**
  * A write to one field of one element, as a value. {@link Line#write} makes it on an element that
- * is on a line and records the change; {@link #applied} and {@link #appliedAll} make it on a clone
- * of a detached element, and leave the original untouched.
+ * is on a line and records the change; {@link #writeDetached} makes it in place on an element that
+ * is on no line; {@link #applied} and {@link #appliedAll} make it on a clone, and leave the
+ * original untouched.
  *
- * <p>An abstract class and not an interface of records, so that the in-place write stays
- * package-private. An interface method is public, and a public in-place write would let any caller
- * write a live element without {@link Line#write}: undo and the chain walk would then miss the
- * write.
+ * <p>The in-place write of a single write is package-private, and {@link #writeDetached} refuses an
+ * element that is on a line, because a public in-place write would let any caller write a live
+ * element past {@link Line#write}: undo and the chain walk would then miss the write.
  *
  * @param <E> the class of element the write fits
  */
@@ -63,6 +65,34 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
         return appliedAll(element, List.of(writes));
     }
 
+    /**
+     * @effects the writes land on {@code element} itself, in list order, so a later write of a
+     *     field wins; nothing is recorded for undo
+     * @throws IllegalStateException if {@code element} is on a line; nothing is then written
+     */
+    public static <E extends StaffElement> void writeDetached(E element, List<? extends ElementWrite<? super E>> writes) {
+        if (element.getParentLine() != null) {
+            throw new IllegalStateException("A write to an element on a line goes through Line.write: " + element);
+        }
+
+        writes.forEach(write -> write.applyTo(element));
+    }
+
+    @SafeVarargs
+    public static <E extends StaffElement> void writeDetached(E element, ElementWrite<? super E> first,
+                                                              ElementWrite<? super E>... rest) {
+        writeDetached(element, listOf(first, rest));
+    }
+
+    /**
+     * @return {@code first} followed by {@code rest}, unmodifiable
+     */
+    @SafeVarargs
+    static <E extends StaffElement> List<ElementWrite<? super E>> listOf(ElementWrite<? super E> first,
+                                                                        ElementWrite<? super E>... rest) {
+        return Stream.concat(Stream.of(first), Arrays.stream(rest)).toList();
+    }
+
     public static Set<ElementField> fieldsOf(List<? extends ElementWrite<?>> writes) {
         var fields = writes.stream()
             .map(ElementWrite::field)
@@ -74,22 +104,10 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
      * A {@code source} that did not choose its accidental yields an {@link Adopt}: the note then
      * takes the accidental in force where it stands, not {@code source}'s.
      */
-    public static ElementWrite<NoteElement> pitchedAs(NoteElement source) {
+    public static ElementWrite<NoteElement> accidentalIntentOf(NoteElement source) {
         return source.accidentalState().intent() instanceof AccidentalState.Chosen chosen
             ? new Choose(chosen.sounding())
             : new Adopt();
-    }
-
-    /**
-     * @return a clone of {@code element} that holds {@code dots}, or {@code element} itself when it
-     *     takes no dots
-     */
-    public static StaffElement withDots(StaffElement element, Dots dots) {
-        return switch (element) {
-            case NoteElement note -> new SetDots<NoteElement>(dots).applied(note);
-            case RestElement rest -> new SetDots<RestElement>(dots).applied(rest);
-            default -> element;
-        };
     }
 
     /**
@@ -159,8 +177,8 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
     }
 
     /**
-     * Moves a note to a staff position. The note's accidental state is left as it is; a write that
-     * moves a note writes its accidental too when the state no longer holds at the new position.
+     * Moves a note to a staff position. This write leaves the note's accidental state as it is, even
+     * when the state no longer holds at the new position.
      */
     public static final class SetStaffPosition extends ElementWrite<NoteElement> {
         private final StaffPosition staffPosition;
@@ -335,10 +353,10 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
 
     /** Gives an element the sideways offset the user dragged it to. */
     public static final class SetUserXOffset extends ElementWrite<StaffElement> {
-        private final double userXOffsetSs;
+        private final Ss userXOffset;
 
-        public SetUserXOffset(double userXOffsetSs) {
-            this.userXOffsetSs = userXOffsetSs;
+        public SetUserXOffset(Ss userXOffset) {
+            this.userXOffset = userXOffset;
         }
 
         @Override
@@ -348,7 +366,7 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
 
         @Override
         void applyTo(StaffElement element) {
-            element.setUserXOffsetSs(userXOffsetSs);
+            element.setUserXOffset(userXOffset);
         }
     }
 

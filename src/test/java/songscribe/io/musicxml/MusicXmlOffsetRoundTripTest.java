@@ -28,8 +28,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.OffsetMark;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
 import songscribe.util.SealedTypes;
@@ -95,7 +96,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
         var restored = testCase.elementIn(roundTrip(song));
 
         assertThat(restored).isInstanceOf(testCase.kind());
-        assertThat(restored.getUserXOffsetSs()).isEqualTo(expected);
+        assertThat(restored.getUserXOffset().value()).isEqualTo(expected);
     }
 
     @Test
@@ -112,7 +113,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
     @Test
     void testRelativeXIsIgnoredWhenTheDocumentDoesNotVouchForIt() throws Exception {
         var note = crotchet();
-        ElementFixtures.setUserXOffsetSs(note, X_OFFSET_SS);
+        ElementWrite.writeDetached(note, new ElementWrite.SetUserXOffset(new Ss(X_OFFSET_SS)));
         var xml = writeToString(songOfLines(List.of(note)));
 
         var withoutDeclaration = NOTE_RELATIVE_X_SUPPORTS.matcher(xml).replaceAll("");
@@ -120,7 +121,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
 
         var restored = parse(withoutDeclaration).getLine(0).getElement(0);
 
-        assertThat(restored.getUserXOffsetSs()).isZero();
+        assertThat(restored.getUserXOffset().value()).isZero();
     }
 
     @Test

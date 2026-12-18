@@ -32,11 +32,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.message.mutation.ElementModification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static songscribe.dom.SongFactory.addLines;
 import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.testLayout;
 import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
@@ -63,6 +67,9 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  *
  * <p>{@link Line#ownedTies} lists a tie once in each line that draws it, with the elements it is
  * drawn over there and the edge it runs off.
+ *
+ * <p>{@link Line#write} records a write whose snapshots share no mark with the song, and records
+ * nothing in a load, where no edit need be open.
  */
 class LineTest extends UnitTest {
 
@@ -491,6 +498,48 @@ class LineTest extends UnitTest {
             .containsExactly(
                 tuple(acrossTheBreak, ElementRange.single(0), Line.Edge.START),
                 tuple(inSecondLine, new ElementRange(0, 1), null));
+    }
+
+    @Test
+    void testARecordedWriteKeepsNoMarkTheSongHolds() {
+        var song = compactSong(Key.NO_ACCIDENTALS, String.valueOf(TIED));
+        var line = song.getLine(0);
+        var note = line.getElement(0);
+        var fermata = new FermataAttachment();
+        var recorder = new BatchRecorder();
+
+        try {
+            song.withModification(() -> line.write(note, new ElementWrite.PutAttachment(fermata)));
+
+            assertThat(note.findAttachment(fermata.kind())).as("the live note").isSameAs(fermata);
+            var modifications = recorder.edits().getFirst().mutations().stream()
+                .filter(ElementModification.class::isInstance)
+                .map(ElementModification.class::cast)
+                .toList();
+            assertThat(modifications).singleElement().satisfies(
+                modification -> assertThat(modification.afterElement().findAttachment(fermata.kind()))
+                    .as("the record's after snapshot").isNotNull().isNotSameAs(fermata));
+        } finally {
+            recorder.dispose();
+        }
+    }
+
+    @Test
+    void testAWriteInALoadLandsWithNoEditOpenAndRecordsNothing() {
+        var song = Song.newInLoad(testLayout()).song();
+        var note = crotchet();
+        addLines(song, draft -> draft.append(note));
+        var fermata = new FermataAttachment();
+        var recorder = new BatchRecorder();
+
+        try {
+            song.getLine(0).write(note, new ElementWrite.PutAttachment(fermata));
+
+            assertThat(note.findAttachment(fermata.kind())).isSameAs(fermata);
+            assertThat(recorder.batches()).as("batches delivered").isEmpty();
+        } finally {
+            recorder.dispose();
+        }
     }
 
     private static Line lastLine(Song song) {
