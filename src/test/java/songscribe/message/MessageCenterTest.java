@@ -23,16 +23,19 @@ package songscribe.message;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.engio.mbassy.bus.error.PublicationError;
 import net.engio.mbassy.listener.Handler;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The delivery promises of {@link MessageCenter#post}: handlers run in {@link HandlerPriority}
- * order, and a post from inside a handler completes before the outer post resumes.
+ * order, a post from inside a handler completes before the outer post resumes, and a handler
+ * that throws ends the process.
  */
 class MessageCenterTest extends UnitTest {
 
@@ -106,5 +109,26 @@ class MessageCenterTest extends UnitTest {
 
         assertThat(listener.order).containsExactly("outer begins", "inner", "outer ends");
         listener.subscription.dispose();
+    }
+
+    @Test
+    void testAHandlerThatThrowsEndsTheProcess() throws NoSuchMethodException {
+        var handler = ThrowingListener.class.getDeclaredMethod("onOuter", OuterMessage.class);
+        var error = new PublicationError()
+            .setCause(new IllegalStateException("boom"))
+            .setListener(new ThrowingListener())
+            .setHandler(handler)
+            .setPublishedMessage(new OuterMessage());
+
+        assertThatThrownBy(() -> MessageCenter.exitOnPublicationError(error))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("System.exit");
+    }
+
+    private static final class ThrowingListener {
+        @Handler
+        void onOuter(OuterMessage message) {
+            throw new IllegalStateException("boom");
+        }
     }
 }

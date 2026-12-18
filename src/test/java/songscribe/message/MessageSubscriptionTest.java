@@ -20,6 +20,7 @@
 
 package songscribe.message;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,6 +36,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * listener, disposing it unregisters the listener, and a second dispose does nothing.
  */
 class MessageSubscriptionTest extends UnitTest {
+
+    private static final int MAX_GC_ATTEMPTS = 50;
+
+    private static final long GC_PAUSE_MILLIS = 20;
 
     /** Posted only by this test, so nothing else that posts on the class's bus reaches the listener. */
     private static final class ProbeMessage extends Message {}
@@ -65,5 +70,42 @@ class MessageSubscriptionTest extends UnitTest {
 
         listener.subscription.dispose();
         assertThat(listener.received).containsExactly(firstMessage);
+    }
+
+    @Test
+    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt() throws InterruptedException {
+        var received = new ArrayList<ProbeMessage>();
+        MessageSubscription.addProcessListener(new ProcessListener(received));
+        var control = subscribeUnheldListener();
+
+        for (var attempt = 0; attempt < MAX_GC_ATTEMPTS && control.get() != null; attempt++) {
+            System.gc();
+            Thread.sleep(GC_PAUSE_MILLIS);
+        }
+
+        assertThat(control.get())
+            .as("a listener nothing holds is collected, so the bus holds weakly")
+            .isNull();
+
+        var message = new ProbeMessage();
+        MessageCenter.post(message);
+        assertThat(received).containsExactly(message);
+    }
+
+    private static WeakReference<RecordingListener> subscribeUnheldListener() {
+        return new WeakReference<>(new RecordingListener());
+    }
+
+    private static final class ProcessListener {
+        private final List<ProbeMessage> received;
+
+        ProcessListener(List<ProbeMessage> received) {
+            this.received = received;
+        }
+
+        @Handler
+        void onProbe(ProbeMessage message) {
+            received.add(message);
+        }
     }
 }

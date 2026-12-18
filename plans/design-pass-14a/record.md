@@ -22,7 +22,7 @@ Run by `/design-pass 14a` — register row `14a`, *Message bus*.
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | No e2e test is new or changed. |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | No e2e test is new or changed. |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -71,10 +71,10 @@ register at step 9, before this file is deleted.
   reanchor reads is written by a `LOW` handler there, but the other bare
   `SongDidChangeNotification` handlers (`TupletPopupButton:79`, `TrillAction:93`) were not
   traced. The owner decides whether it can move to `LOW`.
-- **→ Step 6 or later.** A process listener registered while a class bus is in force
+- **→ Step 7a.** A process listener registered while a class bus is in force
   (`subscribeForProcess`) is discarded with that bus, so a singleton built in one unit
-  test class and reused in the next is not subscribed in the next. Nothing known fails
-  on it.
+  test class and reused in the next is not subscribed in the next. Step 6 found nothing
+  that fails on it; the suite gate shows whether any test does.
 - Findings-2 C7 counted 17 production `addProcessListener` call sites; the
   references query shows 15.
 - `MessageCenter.post` is the only poster: a text query for `.publish(`,
