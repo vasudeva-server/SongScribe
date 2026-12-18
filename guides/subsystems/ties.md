@@ -11,6 +11,4 @@ Read `Tie` first.
 - `TieRule`
 - `TieAddition`
 - `TieRemoval`
-- `ToggleTieCommand`
-- `ToggleTieWithPreviousCommand`
 - `TieRenderer`

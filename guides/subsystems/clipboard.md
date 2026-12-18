@@ -8,7 +8,6 @@ Read `FragmentPaste` first.
 - `ClipboardDidChangeNotification`
 - `PasteModeManager`
 - `PasteboardAction`
-- `PasteboardOpCommand`
 
 ## Rules
 

@@ -24,8 +24,6 @@ import java.awt.event.ActionEvent;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.MessageCenter;
-import songscribe.message.command.UpdatePreviewElementCommand;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -92,6 +90,6 @@ public class PreviewElementAction extends SelectableUIAction {
             return;
         }
 
-        MessageCenter.post(new UpdatePreviewElementCommand(UpdatePreviewElementCommand.Scope.DECORATIONS));
+        getScoreViewController().updatePreviewDecorations();
     }
 }

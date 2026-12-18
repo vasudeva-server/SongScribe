@@ -25,8 +25,6 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
 import songscribe.message.HandlerPriority;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.RevertToSavedCommand;
 import songscribe.message.notification.DocumentWasSavedNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 import songscribe.ui.component.MainFrame;
@@ -76,6 +74,6 @@ public final class RevertToSavedAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new RevertToSavedCommand());
+        getMainFrame().revertToSaved();
     }
 }

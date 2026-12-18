@@ -18,8 +18,11 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package songscribe.message.command;
+package songscribe.ui.component;
 
-import songscribe.message.Message;
-
-public class SaveCommand extends Message {}
+/** Where a new empty line goes. The two relative variants need a selected line; the first does not. */
+public enum LinePlacement {
+    ADD_AT_END,
+    INSERT_BEFORE,
+    INSERT_AFTER,
+}

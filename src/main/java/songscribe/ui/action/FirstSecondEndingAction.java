@@ -23,13 +23,11 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.FirstSecondEndingCommand;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
 /**
- * Makes a first/second ending from the selection. The command judges the selection again when
+ * Makes a first/second ending from the selection. It judges the selection again when
  * it runs, so it acts on the selection as it is then.
  */
 public final class FirstSecondEndingAction extends UIAction {
@@ -57,6 +55,6 @@ public final class FirstSecondEndingAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new FirstSecondEndingCommand());
+        getScoreViewController().makeFirstSecondEnding();
     }
 }

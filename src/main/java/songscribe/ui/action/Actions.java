@@ -30,9 +30,7 @@ import javax.swing.KeyStroke;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.message.HandlerPriority;
-import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
-import songscribe.message.command.UpdatePreviewElementCommand;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.action.UIAction.AppMenuAction;
@@ -360,7 +358,7 @@ public final class Actions {
     private static void resetToDefaults() {
         // Non-silent resets — these need perform() to update downstream state
         // (ScoreView.mode via ModeDidChangeNotification, preview element via
-        // UpdatePreviewElementCommand)
+        // ScoreViewController.rebuildPreviewElement)
         MODE_ACTION_GROUP.select(EDIT_MODE_ACTION, EDIT_MODE_ACTION);
         DURATION_ACTION_GROUP.select(QUARTER_NOTE_ACTION, QUARTER_NOTE_ACTION);
 
@@ -372,11 +370,11 @@ public final class Actions {
         FERMATA_ACTION.reset();
         TRILL_ACTION.reset();
 
-        // The select() above posts nothing when the quarter note is already selected, and the
+        // The select() above does nothing when the quarter note is already selected, and the
         // resets after it are silent, so without this the preview keeps the previous
-        // document's decorations. The scope is ELEMENT because a rest or barline preview
-        // cannot be decorated back into a note.
-        MessageCenter.post(new UpdatePreviewElementCommand(UpdatePreviewElementCommand.Scope.ELEMENT));
+        // document's decorations. The element is rebuilt, not just redecorated, because a
+        // rest or barline preview cannot be decorated back into a note.
+        MainFrame.getInstance().getScoreViewController().rebuildPreviewElement();
     }
 
     /**

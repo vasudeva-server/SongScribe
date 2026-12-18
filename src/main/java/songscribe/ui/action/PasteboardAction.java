@@ -24,19 +24,16 @@ import java.awt.event.ActionEvent;
 
 import net.engio.mbassy.listener.Handler;
 
-import songscribe.message.MessageCenter;
-import songscribe.message.command.PasteboardOpCommand;
 import songscribe.message.notification.ClipboardDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreView;
+import songscribe.ui.component.ScoreViewController;
 
-public class PasteboardAction extends UIAction {
+public abstract class PasteboardAction extends UIAction {
 
-    private final PasteboardOpCommand.Operation op;
-
-    public PasteboardAction(
+    protected PasteboardAction(
         MainFrame mainFrame,
-        PasteboardOpCommand.Operation op,
         String name,
         String actionCommand,
         int virtualKey,
@@ -44,7 +41,6 @@ public class PasteboardAction extends UIAction {
         Flag... flags
     ) {
         super(mainFrame, name, actionCommand, virtualKey, modifiers, flags);
-        this.op = op;
     }
 
     @Override
@@ -90,16 +86,21 @@ public class PasteboardAction extends UIAction {
 
         var scoreView = getScoreView();
 
-        return switch (op) {
-            case PASTE -> scoreView.getPasteboardSize() > 0;
-            case COPY, CUT -> scoreView.getSelectionSize() > 0;
-            // DELETE is handled by DeleteAction.updateScoreEnabledState() above.
-            case DELETE -> true;
-        };
+        return hasOperand(scoreView);
     }
+
+    /**
+     * Whether the score holds what this operation acts on. The default accepts any score:
+     * {@link DeleteAction} adds its own checks in {@link #updateScoreEnabledState()}.
+     */
+    protected boolean hasOperand(ScoreView scoreView) {
+        return true;
+    }
+
+    protected abstract void perform(ScoreViewController controller);
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new PasteboardOpCommand(op));
+        perform(getScoreViewController());
     }
 }

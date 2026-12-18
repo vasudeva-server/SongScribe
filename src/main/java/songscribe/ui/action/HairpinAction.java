@@ -25,8 +25,6 @@ import javax.swing.Action;
 
 import songscribe.Strings;
 import songscribe.dom.Hairpin;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.AddHairpinCommand;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
 
@@ -98,6 +96,6 @@ public final class HairpinAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new AddHairpinCommand(kind));
+        getScoreViewController().addHairpin(kind);
     }
 }

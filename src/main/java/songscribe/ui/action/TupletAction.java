@@ -28,8 +28,6 @@ import net.engio.mbassy.listener.Handler;
 import songscribe.Strings;
 import songscribe.dom.TupletGrade;
 import songscribe.message.HandlerPriority;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.ToggleTupletCommand;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.component.MainFrame;
@@ -142,6 +140,6 @@ public final class TupletAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new ToggleTupletCommand(grade));
+        getScoreViewController().toggleTuplet(grade);
     }
 }

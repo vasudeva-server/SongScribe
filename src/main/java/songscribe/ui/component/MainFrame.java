@@ -73,16 +73,7 @@ import songscribe.Strings;
 import songscribe.error.RuntimeError;
 import songscribe.io.SongFileWriter;
 import songscribe.lifecycle.Shutdown;
-import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
-import songscribe.message.command.NewFileCommand;
-import songscribe.message.command.OpenFileCommand;
-import songscribe.message.command.RevertToSavedCommand;
-import songscribe.message.command.SaveAsCommand;
-import songscribe.message.command.SaveCommand;
-import songscribe.message.command.ShowOpenDialogCommand;
-import songscribe.message.command.ToggleLoopPlaybackCommand;
-import songscribe.message.command.TogglePlayWithRepeatsCommand;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.DocumentWasSavedNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
@@ -429,14 +420,14 @@ public class MainFrame extends JFrame {
 
         switch (startupAction) {
             case DO_NOTHING -> {}
-            case SHOW_FILE_CHOOSER -> MessageCenter.post(new ShowOpenDialogCommand());
+            case SHOW_FILE_CHOOSER -> getInstance().showOpenDialog();
             case OPEN_MOST_RECENT -> {
                 if (mostRecentPath == null) {
                     return;
                 }
 
                 if (mostRecentPath.toFile().exists()) {
-                    MessageCenter.post(new OpenFileCommand(mostRecentPath.toFile()));
+                    getInstance().openFile(mostRecentPath.toFile());
                 } else {
                     OptionDialogs.showErrorMessage(
                         getInstance(),
@@ -911,8 +902,7 @@ public class MainFrame extends JFrame {
         return FileUtils.getPathWithoutExtension(file.getName());
     }
 
-    @Handler
-    public void handleNewFile(NewFileCommand message) {
+    public void newFile() {
         if (!showSaveDialog()) {
             return;
         }
@@ -951,13 +941,7 @@ public class MainFrame extends JFrame {
         }
     }
 
-    @Handler
-    public void handleOpenFile(OpenFileCommand message) {
-        handleOpenFile(message.getFile());
-    }
-
-    @Handler
-    public void handleShowOpenDialog(ShowOpenDialogCommand message) {
+    public void showOpenDialog() {
         var dialog = new PlatformFileDialog(
             this,
             Strings.get(Strings.DIALOG_OPEN_TITLE),
@@ -983,16 +967,15 @@ public class MainFrame extends JFrame {
         );
 
         if (dialog.showDialog()) {
-            handleOpenFile(dialog.getFile());
+            openFile(dialog.getFile());
         }
     }
 
-    public void handleOpenFile(File file) {
+    public void openFile(File file) {
         openFirstOf(List.of(file));
     }
 
-    @Handler
-    public void handleRevertToSaved(RevertToSavedCommand message) {
+    public void revertToSaved() {
         var file = scoreView.getDocument().getFile();
 
         if (file == null) {
@@ -1024,13 +1007,7 @@ public class MainFrame extends JFrame {
         }
     }
 
-    @Handler
-    public void handleSave(SaveCommand message) {
-        save();
-    }
-
-    @Handler
-    public void handleSaveAs(SaveAsCommand message) {
+    public void saveAs() {
         if (scoreView.confirmOutput(Output.SAVE)) {
             chooseFileAndWrite();
         }
@@ -1094,16 +1071,6 @@ public class MainFrame extends JFrame {
 
         RecentDocumentsManager.add(saveFile.toPath().toAbsolutePath());
         return true;
-    }
-
-    @Handler
-    public void handleToggleLoopPlayback(ToggleLoopPlaybackCommand message) {
-        Prefs.put(PrefsKey.LOOP_PLAYBACK, message.isSelected());
-    }
-
-    @Handler
-    public void handleTogglePlayWithRepeats(TogglePlayWithRepeatsCommand message) {
-        Prefs.put(PrefsKey.PLAY_WITH_REPEATS, message.isSelected());
     }
 
     /**

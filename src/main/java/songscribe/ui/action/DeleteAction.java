@@ -25,8 +25,8 @@ import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.hit.HitTarget;
-import songscribe.message.command.PasteboardOpCommand;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
 public final class DeleteAction extends PasteboardAction {
@@ -38,7 +38,6 @@ public final class DeleteAction extends PasteboardAction {
     private DeleteAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            PasteboardOpCommand.Operation.DELETE,
             Strings.get(Strings.ACTION_EDIT_DELETE),
             "edit-delete",
             0,
@@ -66,9 +65,14 @@ public final class DeleteAction extends PasteboardAction {
     }
 
     @Override
+    protected void perform(ScoreViewController controller) {
+        controller.delete();
+    }
+
+    @Override
     protected boolean updateScoreEnabledState() {
-        // Inherits the terminal veto every pasteboard operation shares; the base method
-        // returns true for DELETE once that passes, leaving the rest to the checks below.
+        // Inherits the terminal veto every pasteboard operation shares, leaving the rest
+        // to the checks below.
         if (!super.updateScoreEnabledState()) {
             return false;
         }

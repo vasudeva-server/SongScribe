@@ -21,16 +21,13 @@
 package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
-import java.util.function.Supplier;
+import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.message.Message;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.AutoStemDirectionCommand;
-import songscribe.message.command.FlipStemDirectionCommand;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreViewController;
 
 public final class StemDirectionAction extends UIAction {
 
@@ -38,7 +35,7 @@ public final class StemDirectionAction extends UIAction {
 
     private static final int NO_ICON_SIZE = 0;
 
-    private final Supplier<? extends Message> commandFactory;
+    private final Consumer<? super ScoreViewController> operation;
 
     public static StemDirectionAction createFlipAction(MainFrame mainFrame) {
         return new StemDirectionAction(
@@ -48,7 +45,7 @@ public final class StemDirectionAction extends UIAction {
             FLIP_ICON_SIZE,
             "flip-stem-direction",
             Strings.get(Strings.ACTION_STEM_FLIP_TOOLTIP),
-            FlipStemDirectionCommand::new,
+            ScoreViewController::flipStemDirection,
             Strings.ACTION_EDIT_OP_FLIP_STEM
         );
     }
@@ -61,7 +58,7 @@ public final class StemDirectionAction extends UIAction {
             NO_ICON_SIZE,
             "auto-stem-direction",
             Strings.get(Strings.ACTION_STEM_AUTO_TOOLTIP),
-            AutoStemDirectionCommand::new,
+            ScoreViewController::autoStemDirection,
             Strings.ACTION_EDIT_OP_AUTO_STEM
         );
     }
@@ -73,7 +70,7 @@ public final class StemDirectionAction extends UIAction {
         int size,
         String actionCommand,
         String tooltip,
-        Supplier<? extends Message> commandFactory,
+        Consumer<? super ScoreViewController> operation,
         String undoOpNameKey
     ) {
         super(
@@ -88,7 +85,7 @@ public final class StemDirectionAction extends UIAction {
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
-        this.commandFactory = commandFactory;
+        this.operation = operation;
         setUndoOpNameKey(undoOpNameKey);
     }
 
@@ -100,6 +97,6 @@ public final class StemDirectionAction extends UIAction {
     @Override
     protected void performAction(ActionEvent e) {
         super.performAction(e);
-        MessageCenter.post(commandFactory.get());
+        operation.accept(getScoreViewController());
     }
 }

@@ -42,6 +42,7 @@ public interface InputHandlerCallback {
 
     Mode getMode();
 
+    ScoreViewController getController();
 
 
     @Nullable Window getWindow();
@@ -61,8 +62,8 @@ public interface InputHandlerCallback {
      * Cancels a pending insertion-point placement and clears the selection. Does nothing when no
      * placement is in progress and the view is not in select mode. Leaves focus alone.
      * <p>
-     * The selection is cleared directly, not by a deselect command, whose handler acts only
-     * while the score holds focus.
+     * The selection is cleared directly, not by {@code ScoreViewController.deselect}, which acts
+     * only while the score holds focus.
      */
     void cancelPlacementAndDeselect();
 

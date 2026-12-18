@@ -44,6 +44,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun;
 import songscribe.dom.StartingMark;
 import songscribe.dom.TieReach;
+import songscribe.dom.TupletGrade;
 import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.layout.AccidentalFitGate;
@@ -51,24 +52,6 @@ import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
-import songscribe.message.command.AddHairpinCommand;
-import songscribe.message.command.AutoStemDirectionCommand;
-import songscribe.message.command.DeselectCommand;
-import songscribe.message.command.FirstSecondEndingCommand;
-import songscribe.message.command.FlipStemDirectionCommand;
-import songscribe.message.command.InsertLineCommand;
-import songscribe.message.command.PasteboardOpCommand;
-import songscribe.message.command.SelectAllElementsCommand;
-import songscribe.message.command.ToggleBeamCommand;
-import songscribe.message.command.ToggleBeamWithPreviousCommand;
-import songscribe.message.command.ToggleFallCommand;
-import songscribe.message.command.ToggleFallOnLastInsertionCommand;
-import songscribe.message.command.ToggleGlissandoCommand;
-import songscribe.message.command.ToggleGlissandoWithPreviousCommand;
-import songscribe.message.command.ToggleTieCommand;
-import songscribe.message.command.ToggleTieWithPreviousCommand;
-import songscribe.message.command.ToggleTupletCommand;
-import songscribe.message.command.UpdatePreviewElementCommand;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
@@ -187,24 +170,19 @@ public final class ScoreViewController {
         score.setPreviewElement(EditModeManager.makePreviewElement());
     }
 
-    @Handler
-    public void handleUpdatePreviewElement(UpdatePreviewElementCommand message) {
-        switch (message.getScope()) {
-            case DECORATIONS -> updatePreviewElement();
-            case ELEMENT -> syncPreviewElementWithSelectedDuration();
-        }
-    }
-
     /**
-     * {@link EditModeManager#makePreviewElement()} must fall back to a default type when neither
-     * action group has a selection: a delete can leave both deselected, and edit mode would
-     * have no preview element and no way to recreate one.
+     * Required whenever the element's type may have changed; decorating in place cannot turn a
+     * rest back into a note.
+     *
+     * <p>{@link EditModeManager#makePreviewElement()} must fall back to a default type when
+     * neither action group has a selection: a delete can leave both deselected, and edit mode
+     * would have no preview element and no way to recreate one.
      */
-    private void syncPreviewElementWithSelectedDuration() {
+    public void rebuildPreviewElement() {
         score.setPreviewElement(EditModeManager.makePreviewElement());
     }
 
-    private void updatePreviewElement() {
+    public void updatePreviewDecorations() {
         var previewElement = EditModeManager.getPreviewElement();
 
         if (previewElement != null) {
@@ -233,13 +211,12 @@ public final class ScoreViewController {
         return selectedLine;
     }
 
-    @Handler
-    public void handleInsertLine(InsertLineCommand message) {
+    public void insertLine(LinePlacement placement) {
         var song = score.getSong();
 
         // The two relative variants are disabled without a line selection,
         // so requireSelectedLine() is only called where it is known to be valid.
-        var index = switch (message.getType()) {
+        var index = switch (placement) {
             case ADD_AT_END -> song.lineCount();
             case INSERT_BEFORE -> requireSelectedLine();
             case INSERT_AFTER -> requireSelectedLine() + 1;
@@ -253,8 +230,7 @@ public final class ScoreViewController {
         score.deselect();
     }
 
-    @Handler
-    public void handleToggleBeam(ToggleBeamCommand message) {
+    public void toggleBeam() {
         if (selectionCoordinator.getRange() == null) {
             return;
         }
@@ -271,12 +247,12 @@ public final class ScoreViewController {
      * {@code UIAction} and would otherwise label the edit differently from the menu action that
      * also performs it.
      */
-    private void handleLastInsertionCommand(
+    private void editLastInsertion(
         UIAction targetAction,
         Function<EditModeManager.Insertion, EditResult> operation
     ) {
         // Stands in for the DISABLE_WHEN_PLAYING flag the toggle-beam action carries;
-        // this command arrives from a key binding that no action's enabled state gates.
+        // this edit arrives from a key binding that no action's enabled state gates.
         if (PlaybackController.isPlaying()) {
             UIUtils.beep();
             return;
@@ -299,24 +275,21 @@ public final class ScoreViewController {
         }
     }
 
-    @Handler
-    public void handleToggleBeamWithPrevious(ToggleBeamWithPreviousCommand message) {
-        handleLastInsertionCommand(
+    public void toggleBeamWithPrevious() {
+        editLastInsertion(
             Actions.TOGGLE_BEAM_ACTION,
             insertion -> EditResult.of(
                 MusicEditOperations.toggleBeamWithPredecessor(insertion.line(), insertion.elementIndex())));
     }
 
-    @Handler
-    public void handleToggleTieWithPrevious(ToggleTieWithPreviousCommand message) {
-        handleLastInsertionCommand(
+    public void toggleTieWithPrevious() {
+        editLastInsertion(
             Actions.TOGGLE_TIE_ACTION,
             insertion -> EditResult.of(
                 MusicEditOperations.toggleTieWithPredecessor(insertion.line(), insertion.elementIndex())));
     }
 
-    @Handler
-    public void handleToggleGlissando(ToggleGlissandoCommand message) {
+    public void toggleGlissando() {
         if (selectionCoordinator.getRange() == null) {
             return;
         }
@@ -324,8 +297,7 @@ public final class ScoreViewController {
         operations.toggleGlissando(score.getLyricMeasurement());
     }
 
-    @Handler
-    public void handleToggleFall(ToggleFallCommand message) {
+    public void toggleFall() {
         if (selectionCoordinator.getRange() == null) {
             return;
         }
@@ -333,54 +305,46 @@ public final class ScoreViewController {
         operations.toggleFall(score.getLyricMeasurement());
     }
 
-    @Handler
-    public void handleToggleGlissandoWithPrevious(ToggleGlissandoWithPreviousCommand message) {
-        handleLastInsertionCommand(
+    public void toggleGlissandoWithPrevious() {
+        editLastInsertion(
             Actions.GLISSANDO_ACTION,
             insertion -> SlideOperations.toggleGlissandoWithPredecessor(
                 insertion.line(), insertion.elementIndex(),
                 score.getLyricMeasurement()));
     }
 
-    @Handler
-    public void handleToggleFallOnLastInsertion(ToggleFallOnLastInsertionCommand message) {
-        handleLastInsertionCommand(
+    public void toggleFallOnLastInsertion() {
+        editLastInsertion(
             Actions.FALL_ACTION,
             insertion -> SlideOperations.toggleFallOnLastInsertion(
                 insertion.line(), insertion.elementIndex(),
                 score.getLyricMeasurement()));
     }
 
-    @Handler
-    public void handleToggleTie(ToggleTieCommand message) {
+    public void toggleTie() {
         operations.toggleTie();
     }
 
-    @Handler
-    public void handleToggleTuplet(ToggleTupletCommand message) {
-        operations.toggleTuplet(message.getGrade());
+    public void toggleTuplet(TupletGrade grade) {
+        operations.toggleTuplet(grade);
         score.selectionChanged();
     }
 
-    @Handler
-    public void handleAddHairpin(AddHairpinCommand message) {
-        operations.addHairpinToSelection(message.kind());
+    public void addHairpin(Hairpin.Kind kind) {
+        operations.addHairpinToSelection(kind);
     }
 
-    @Handler
-    public void handleFirstSecondEnding(FirstSecondEndingCommand message) {
+    public void makeFirstSecondEnding() {
         if (operations.makeFirstSecondEnding()) {
-            MessageCenter.post(new DeselectCommand());
+            deselect();
         }
     }
 
-    @Handler
-    public void handleFlipStemDirection(FlipStemDirectionCommand message) {
+    public void flipStemDirection() {
         operations.flipStemDirection();
     }
 
-    @Handler
-    public void handleAutoStemDirection(AutoStemDirectionCommand message) {
+    public void autoStemDirection() {
         operations.autoStemDirection();
     }
 
@@ -628,7 +592,7 @@ public final class ScoreViewController {
         // button while in select mode without posting a DurationSelectedMessage.
         if (mode == Mode.EDIT) {
             score.clearSelection();
-            syncPreviewElementWithSelectedDuration();
+            rebuildPreviewElement();
         }
 
         score.repaint();
@@ -666,28 +630,18 @@ public final class ScoreViewController {
         }
     }
 
-    @Handler
-    public void handlePasteboardOp(PasteboardOpCommand message) {
+    private boolean pasteboardIsUnavailable() {
         // Belt-and-braces: while a placement is pending all pasteboard operations are
         // ignored. The action layer is already disabled via enableFromInsertionPointMode;
         // this covers any non-action dispatch path.
-        if (InsertionPointMode.isActive()) {
-            return;
-        }
-
-        if (!score.isFocusOwner()) {
-            return;
-        }
-
-        switch (message.getOperation()) {
-            case CUT -> handleCut();
-            case COPY -> handleCopy();
-            case DELETE -> handleDelete();
-            case PASTE -> handlePaste();
-        }
+        return InsertionPointMode.isActive() || !score.isFocusOwner();
     }
 
-    private void handleCut() {
+    public void cut() {
+        if (pasteboardIsUnavailable()) {
+            return;
+        }
+
         var range = selectionCoordinator.getRange();
 
         if (range == null) {
@@ -760,7 +714,11 @@ public final class ScoreViewController {
         score.deselect();
     }
 
-    void handleCopy() {
+    public void copy() {
+        if (pasteboardIsUnavailable()) {
+            return;
+        }
+
         var range = selectionCoordinator.getRange();
 
         if (range != null) {
@@ -771,7 +729,11 @@ public final class ScoreViewController {
         }
     }
 
-    void handleDelete() {
+    public void delete() {
+        if (pasteboardIsUnavailable()) {
+            return;
+        }
+
         var song = score.getSong();
 
         if (selectionCoordinator.getSelectedTarget() instanceof HitTarget.Lyric(var element, var script)) {
@@ -1095,7 +1057,11 @@ public final class ScoreViewController {
         return fits ? null : FragmentInsertOutcome.LINE_FULL;
     }
 
-    private void handlePaste() {
+    public void paste() {
+        if (pasteboardIsUnavailable()) {
+            return;
+        }
+
         var fragment = clipboardManager.getFragment();
 
         if (fragment == null || fragment.elements().isEmpty()) {
@@ -1127,15 +1093,13 @@ public final class ScoreViewController {
         }
     }
 
-    @Handler
-    public void handleDeselect(DeselectCommand message) {
+    public void deselect() {
         if (score.isFocusOwner()) {
             score.deselect();
         }
     }
 
-    @Handler
-    public void handleSelectAllElements(SelectAllElementsCommand message) {
+    public void selectAllElements() {
         if (selectionCoordinator.getActiveLine() != null) {
             selectionCoordinator.selectAll();
             score.selectionChanged();

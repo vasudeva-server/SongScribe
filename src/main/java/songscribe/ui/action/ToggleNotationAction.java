@@ -23,26 +23,20 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import javax.swing.KeyStroke;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.message.Message;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.ToggleBeamCommand;
-import songscribe.message.command.ToggleFallCommand;
-import songscribe.message.command.ToggleGlissandoCommand;
-import songscribe.message.command.ToggleTieCommand;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreViewController;
 
 public final class ToggleNotationAction extends UIAction {
 
     // Constants, not read off the actions: the score binds the same keystrokes for its
-    // last-insertion commands, and the score is built before the actions exist.
+    // last-insertion operations, and the score is built before the actions exist.
     public static final KeyStroke BEAM_KEYSTROKE = KeyStroke.getKeyStroke(KeyEvent.VK_B, 0);
     public static final KeyStroke TIE_KEYSTROKE = KeyStroke.getKeyStroke(KeyEvent.VK_T, 0);
     public static final KeyStroke GLISSANDO_KEYSTROKE =
@@ -50,7 +44,7 @@ public final class ToggleNotationAction extends UIAction {
     public static final KeyStroke FALL_KEYSTROKE = KeyStroke.getKeyStroke(KeyEvent.VK_F, 0);
 
     private final Predicate<? super ScoreViewController> canToggle;
-    private final Supplier<? extends Message> commandFactory;
+    private final Consumer<? super ScoreViewController> operation;
 
     public static ToggleNotationAction createBeamAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
@@ -63,7 +57,7 @@ public final class ToggleNotationAction extends UIAction {
             BEAM_KEYSTROKE,
             Flag.REQUIRES_MULTIPLE_SELECTION,
             ScoreViewController::canToggleBeaming,
-            ToggleBeamCommand::new,
+            ScoreViewController::toggleBeam,
             Strings.ACTION_EDIT_OP_TOGGLE_BEAM
         );
     }
@@ -84,7 +78,7 @@ public final class ToggleNotationAction extends UIAction {
             TIE_KEYSTROKE,
             Flag.REQUIRES_SELECTION,
             ScoreViewController::canToggleTie,
-            ToggleTieCommand::new,
+            ScoreViewController::toggleTie,
             Strings.ACTION_EDIT_OP_TOGGLE_TIE
         );
     }
@@ -108,7 +102,7 @@ public final class ToggleNotationAction extends UIAction {
             GLISSANDO_KEYSTROKE,
             Flag.REQUIRES_SELECTION,
             ScoreViewController::canToggleGlissando,
-            ToggleGlissandoCommand::new,
+            ScoreViewController::toggleGlissando,
             null
         );
     }
@@ -131,7 +125,7 @@ public final class ToggleNotationAction extends UIAction {
             FALL_KEYSTROKE,
             Flag.REQUIRES_SELECTION,
             ScoreViewController::canToggleFall,
-            ToggleFallCommand::new,
+            ScoreViewController::toggleFall,
             null
         );
     }
@@ -146,7 +140,7 @@ public final class ToggleNotationAction extends UIAction {
         KeyStroke keyStroke,
         Flag selectionSizeFlag,
         Predicate<? super ScoreViewController> canToggle,
-        Supplier<? extends Message> commandFactory,
+        Consumer<? super ScoreViewController> operation,
         @Nullable String undoOpNameKey
     ) {
         super(
@@ -164,7 +158,7 @@ public final class ToggleNotationAction extends UIAction {
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
         this.canToggle = canToggle;
-        this.commandFactory = commandFactory;
+        this.operation = operation;
         setUndoOpNameKey(undoOpNameKey);
     }
 
@@ -175,6 +169,6 @@ public final class ToggleNotationAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(commandFactory.get());
+        operation.accept(getScoreViewController());
     }
 }

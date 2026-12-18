@@ -30,7 +30,7 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.function.Consumer;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.ActionMap;
@@ -39,13 +39,6 @@ import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 
 import songscribe.dom.Line;
-import songscribe.message.Message;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.DeselectCommand;
-import songscribe.message.command.ToggleBeamWithPreviousCommand;
-import songscribe.message.command.ToggleFallOnLastInsertionCommand;
-import songscribe.message.command.ToggleGlissandoWithPreviousCommand;
-import songscribe.message.command.ToggleTieWithPreviousCommand;
 import songscribe.ui.Mode;
 import songscribe.ui.action.ToggleNotationAction;
 import songscribe.ui.component.score.LineComponent;
@@ -130,13 +123,13 @@ public final class ScoreInputHandler extends KeyAdapter
                 EditModeManager.getGraceModeManager().keyPressed(e);
             } else if (EditModeManager.getInsertionPointMode().isInProgress()) {
                 // First Escape cancels the pending placement and leaves any selection intact;
-                // a second Escape then falls through to DeselectCommand below.
+                // a second Escape then falls through to the deselect below.
                 EditModeManager.getInsertionPointMode().cancel();
             } else if (callback.getMode() == Mode.SELECT) {
                 var window = callback.getWindow();
 
                 if (window == null || !UIUtils.isEditingTextIn(window)) {
-                    MessageCenter.post(new DeselectCommand());
+                    callback.getController().deselect();
                 }
             }
         }
@@ -173,16 +166,16 @@ public final class ScoreInputHandler extends KeyAdapter
         registerBinding(bindings, inputMap, actionMap, KeyEvent.VK_RIGHT, InputEvent.SHIFT_DOWN_MASK);
 
         // The keystroke is the constant the action the binding falls through to also uses, not a
-        // literal repeated here: the fall-through only reaches the right command while the two
+        // literal repeated here: the fall-through only reaches the right action while the two
         // agree, and nothing else would notice if they stopped agreeing.
         registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.BEAM_KEYSTROKE, ToggleBeamWithPreviousCommand::new);
+            ToggleNotationAction.BEAM_KEYSTROKE, ScoreViewController::toggleBeamWithPrevious);
         registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.GLISSANDO_KEYSTROKE, ToggleGlissandoWithPreviousCommand::new);
+            ToggleNotationAction.GLISSANDO_KEYSTROKE, ScoreViewController::toggleGlissandoWithPrevious);
         registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.FALL_KEYSTROKE, ToggleFallOnLastInsertionCommand::new);
+            ToggleNotationAction.FALL_KEYSTROKE, ScoreViewController::toggleFallOnLastInsertion);
         registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.TIE_KEYSTROKE, ToggleTieWithPreviousCommand::new);
+            ToggleNotationAction.TIE_KEYSTROKE, ScoreViewController::toggleTieWithPrevious);
 
         return bindings;
     }
@@ -202,7 +195,7 @@ public final class ScoreInputHandler extends KeyAdapter
         InputMap inputMap,
         ActionMap actionMap,
         KeyStroke keyStroke,
-        Supplier<? extends Message> commandFactory
+        Consumer<? super ScoreViewController> operation
     ) {
         registerKeyStroke(bindings, inputMap, actionMap, keyStroke,
             new AbstractAction() {
@@ -218,7 +211,7 @@ public final class ScoreInputHandler extends KeyAdapter
 
                 @Override
                 public void actionPerformed(ActionEvent e) {
-                    MessageCenter.post(commandFactory.get());
+                    operation.accept(callback.getController());
                 }
             });
     }

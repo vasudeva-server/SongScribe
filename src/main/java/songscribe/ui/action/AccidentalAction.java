@@ -30,8 +30,6 @@ import songscribe.dom.ChainedAccidental;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.UpdatePreviewElementCommand;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
@@ -227,7 +225,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         toggleOnKeyboardShortcut(e);
 
         if (!applyToSelectionIfActive()) {
-            MessageCenter.post(new UpdatePreviewElementCommand(UpdatePreviewElementCommand.Scope.DECORATIONS));
+            getScoreViewController().updatePreviewDecorations();
             return;
         }
 

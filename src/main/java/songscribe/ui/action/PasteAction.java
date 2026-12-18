@@ -23,8 +23,9 @@ package songscribe.ui.action;
 import java.awt.event.KeyEvent;
 
 import songscribe.Strings;
-import songscribe.message.command.PasteboardOpCommand;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreView;
+import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
 public final class PasteAction extends PasteboardAction {
@@ -36,7 +37,6 @@ public final class PasteAction extends PasteboardAction {
     private PasteAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            PasteboardOpCommand.Operation.PASTE,
             Strings.get(Strings.ACTION_EDIT_PASTE),
             "edit-paste",
             KeyEvent.VK_V,
@@ -45,5 +45,15 @@ public final class PasteAction extends PasteboardAction {
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
         setUndoOpNameKey(Strings.ACTION_EDIT_OP_PASTE);
+    }
+
+    @Override
+    protected boolean hasOperand(ScoreView scoreView) {
+        return scoreView.getPasteboardSize() > 0;
+    }
+
+    @Override
+    protected void perform(ScoreViewController controller) {
+        controller.paste();
     }
 }

@@ -13,6 +13,4 @@ Read `SelectionCoordinator` first.
 - `LineSelectionHandler`
 - `MusicSelectionDidChangeNotification`
 - `DeselectAction`
-- `DeselectCommand`
 - `SelectAllElementsAction`
-- `SelectAllElementsCommand`

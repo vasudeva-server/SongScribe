@@ -23,8 +23,9 @@ package songscribe.ui.action;
 import java.awt.event.KeyEvent;
 
 import songscribe.Strings;
-import songscribe.message.command.PasteboardOpCommand;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreView;
+import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
 public final class CutAction extends PasteboardAction {
@@ -36,7 +37,6 @@ public final class CutAction extends PasteboardAction {
     private CutAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            PasteboardOpCommand.Operation.CUT,
             Strings.get(Strings.ACTION_EDIT_CUT),
             "edit-cut",
             KeyEvent.VK_X,
@@ -47,5 +47,15 @@ public final class CutAction extends PasteboardAction {
             Flag.ENABLED_IN_GRACE_MODE
         );
         setUndoOpNameKey(Strings.ACTION_EDIT_OP_CUT);
+    }
+
+    @Override
+    protected boolean hasOperand(ScoreView scoreView) {
+        return scoreView.getSelectionSize() > 0;
+    }
+
+    @Override
+    protected void perform(ScoreViewController controller) {
+        controller.cut();
     }
 }

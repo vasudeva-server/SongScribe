@@ -2,15 +2,12 @@
 
 ## Naming
 
-- Name an action request `*Command` and put it in `songscribe.message.command`.
 - Name a state change `*DidChangeNotification`, name any other event for what did, was or will
   happen (`DocumentDidLoadNotification`, `DocumentWasSavedNotification`,
   `MenuWillOpenNotification`), and put both in `songscribe.message.notification`.
 - Give a message final fields and getters only, and pass its data through the constructor.
 - Name a handler for a `*Notification` after the class minus `Notification`
   (`SongDidChangeNotification` becomes `songDidChange`).
-- Name a handler for a `*Command` `handle` plus the class minus `Command` (`SaveCommand` becomes
-  `handleSave`).
 - Prefix a catch-all handler with `on`.
 - Append a purpose suffix to each handler when one class handles the same message at two
   priorities, so that the two are told apart by name.

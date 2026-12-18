@@ -24,8 +24,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.OpenFileCommand;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -53,6 +51,6 @@ public class OpenRecentAction extends UIAction {
             return;
         }
 
-        MessageCenter.post(new OpenFileCommand(path.toFile()));
+        getMainFrame().openFile(path.toFile());
     }
 }

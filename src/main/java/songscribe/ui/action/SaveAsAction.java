@@ -24,8 +24,6 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.SaveAsCommand;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
@@ -49,6 +47,6 @@ public final class SaveAsAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new SaveAsCommand());
+        getMainFrame().saveAs();
     }
 }

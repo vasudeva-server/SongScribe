@@ -24,8 +24,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.DeselectCommand;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
@@ -51,6 +49,6 @@ public final class DeselectAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new DeselectCommand());
+        getScoreViewController().deselect();
     }
 }

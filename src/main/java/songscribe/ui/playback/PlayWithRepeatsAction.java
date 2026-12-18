@@ -19,11 +19,7 @@
  */
 package songscribe.ui.playback;
 
-import java.awt.event.ActionEvent;
-
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.TogglePlayWithRepeatsCommand;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.action.SelectableUIAction;
 import songscribe.ui.component.MainFrame;
@@ -47,10 +43,5 @@ public final class PlayWithRepeatsAction extends SelectableUIAction {
             Flag.DISABLE_WHEN_EDITING_TEXT,
             Flag.DISABLE_WHEN_MIDI_UNAVAILABLE
         );
-    }
-
-    @Override
-    protected void performAction(ActionEvent e) {
-        MessageCenter.post(new TogglePlayWithRepeatsCommand(isSelected()));
     }
 }

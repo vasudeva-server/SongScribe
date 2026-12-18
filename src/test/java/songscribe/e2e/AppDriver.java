@@ -686,7 +686,7 @@ final class AppDriver {
     }
 
     void openFile(File file) {
-        GuiActionRunner.execute(() -> MainFrame.getInstance().handleOpenFile(file));
+        GuiActionRunner.execute(() -> MainFrame.getInstance().openFile(file));
         pause();
     }
 

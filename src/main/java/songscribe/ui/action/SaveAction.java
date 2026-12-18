@@ -25,8 +25,6 @@ import java.awt.event.KeyEvent;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.SaveCommand;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
@@ -42,7 +40,6 @@ public final class SaveAction extends UIAction {
         super(mainFrame, Strings.get(Strings.ACTION_FILE_SAVE), "save", KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK);
     }
 
-    // Bypasses the message bus so the result is available synchronously.
     @Override
     public boolean perform(@Nullable Object source) {
         return getMainFrame().save();
@@ -50,6 +47,6 @@ public final class SaveAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new SaveCommand());
+        getMainFrame().save();
     }
 }

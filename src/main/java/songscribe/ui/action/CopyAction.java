@@ -23,8 +23,9 @@ package songscribe.ui.action;
 import java.awt.event.KeyEvent;
 
 import songscribe.Strings;
-import songscribe.message.command.PasteboardOpCommand;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreView;
+import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
 public final class CopyAction extends PasteboardAction {
@@ -36,7 +37,6 @@ public final class CopyAction extends PasteboardAction {
     private CopyAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            PasteboardOpCommand.Operation.COPY,
             Strings.get(Strings.ACTION_EDIT_COPY),
             "edit-copy",
             KeyEvent.VK_C,
@@ -46,5 +46,15 @@ public final class CopyAction extends PasteboardAction {
             // inside EDIT mode, where a lyric is the only selectable thing.
             Flag.ENABLED_IN_GRACE_MODE
         );
+    }
+
+    @Override
+    protected boolean hasOperand(ScoreView scoreView) {
+        return scoreView.getSelectionSize() > 0;
+    }
+
+    @Override
+    protected void perform(ScoreViewController controller) {
+        controller.copy();
     }
 }

@@ -7,7 +7,6 @@ Read `Hairpin` first.
 - `Hairpin`
 - `PendingHairpin`
 - `HairpinAction`
-- `AddHairpinCommand`
 - `HairpinEndpoints`
 - `HairpinMetrics`
 - `HairpinShape`

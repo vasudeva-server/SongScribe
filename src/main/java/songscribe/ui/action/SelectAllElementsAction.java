@@ -24,8 +24,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 
 import songscribe.Strings;
-import songscribe.message.MessageCenter;
-import songscribe.message.command.SelectAllElementsCommand;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.util.UIUtils;
@@ -68,6 +66,6 @@ public final class SelectAllElementsAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        MessageCenter.post(new SelectAllElementsCommand());
+        getScoreViewController().selectAllElements();
     }
 }
