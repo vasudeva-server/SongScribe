@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 15a | Lifecycle | `lifecycle` (`Disposable`, `Shutdown`); `message/MessageSubscription` (the `Disposable` contract) | 🔄 | What the application does about a fatal error is row 30's question, not this pass's. |
 | 15b | Undo | `undo` (`UndoHistory`, `OpNames`); `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | Split from row 15 at step 1 of pass 15a. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
@@ -161,7 +160,7 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `engraving`, `lint`, `message/mutation`, `report`, `smufl`
+- Whole packages: `engraving`, `lifecycle`, `lint`, `message/mutation`, `report`, `smufl`
 - `font`: `AttributionFonts`, `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
   `MusescoreIconFont`, `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
@@ -284,6 +283,13 @@ the reason for it is still in hand.
 
   The message bus takes the same answer: `MessageCenter.exitOnPublicationError`,
   the application's policy for a handler that throws, calls `RuntimeError.exit`.
+- **→ Pass 30.** A fatal exit (`RuntimeError.exit`, which calls `System.exit` outside
+  `Shutdown.requestQuit`) runs only the JVM-phase tasks, through the shutdown hook
+  (`lifecycle/Shutdown.java:116-121`, contract at `:79-91`). The hook exists only once `Shutdown`
+  is class-initialized (`lifecycle/Shutdown.java:38`). It runs no confirm task and no EDT task, so
+  a dirty document is not offered for saving, and the only JVM task today,
+  `MidiController::closeMidi` (`ui/playback/MidiController.java:212`), runs on the hook thread.
+  Row 30 states whether that is the intended behavior of a fatal error.
 - **→ Pass 16.** `MusicXmlCrossLineSpanTest` was added by pass 6 and is
   untriaged: its subject is the MusicXML reader, which is row 16's.
 - **→ Pass 16.** `Line.addTie` (`dom/Line.java`) returns without a change when its anchor is
