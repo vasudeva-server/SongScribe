@@ -23,8 +23,9 @@
 ## Priority
 
 - Specify a priority only where several handlers take the same message class and the order
-  between them matters, because a bare handler runs after every handler that names a priority,
-  and naming one on a single handler silently reorders it against every bare one.
+  between them matters, because a bare handler runs at `HandlerPriority.LOW`, after every handler
+  that names a higher level and before one that names `BELOW_LOW`, and naming a level on a single
+  handler silently reorders it against every bare one.
 
 ## Handlers
 

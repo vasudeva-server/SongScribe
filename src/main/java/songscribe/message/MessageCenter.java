@@ -43,8 +43,7 @@ public final class MessageCenter {
     }
 
     /**
-     * Delivers {@code message} to every {@code @Handler} subscribed to the bus, in priority
-     * order, and returns once the last of them has run.
+     * Handlers run in {@link HandlerPriority} order.
      * <p>
      * Delivery is synchronous and on the calling thread, so a handler observes — and may
      * change — the state the caller was in when it posted, and a post from inside a handler
@@ -93,6 +92,10 @@ public final class MessageCenter {
             "  message:  " + (message  != null ? message.getClass().getSimpleName()  : "<null>");
     }
 
+    /**
+     * MBassador swallows what a publication-error handler throws, so the process exits inside
+     * {@link RuntimeError#exit}, before the {@code throw} is reached.
+     */
     static void exitOnPublicationError(PublicationError error) {
         throw RuntimeError.exit(whichHandlerThrew(error), error.getCause());
     }

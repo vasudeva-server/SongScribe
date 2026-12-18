@@ -43,7 +43,6 @@ public final class MessageSubscription implements Disposable {
     /**
      * Registers {@code listener}'s {@code @Handler} methods with the bus.
      *
-     * @param listener the object whose handlers receive messages
      * @effects the listener begins receiving messages
      */
     public MessageSubscription(Object listener) {

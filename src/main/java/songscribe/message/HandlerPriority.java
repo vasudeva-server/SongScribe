@@ -1,6 +1,10 @@
 package songscribe.message;
 
-/** The order in which the bus calls the {@code @Handler} methods for one message: higher runs first. */
+/**
+ * The order in which the bus calls the {@code @Handler} methods for one message: higher runs
+ * first. The order among handlers of equal priority is not defined, so two handlers that must
+ * run in a fixed order name different levels.
+ */
 public final class HandlerPriority {
 
     /** The priority of a {@code @Handler} that names none. */

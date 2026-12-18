@@ -19,7 +19,7 @@ Run by `/design-pass 14a` — register row `14a`, *Message bus*.
 | 1 Map | ✅ | ✅ | — | One system, the message bus: `Message`, `MessageCenter`, `MessageSubscription`, `DebugMBassador`, in that order; tests `MessageSubscriptionTest`, `SubscriptionOwnershipTest` (corpus), support `MessageCenterTestHelper`, `NoOpMessageBus`; no unowned state. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -60,38 +60,9 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 2.** `MessageCenter` holds two concerns beside the bus holder: the
-  publication-error policy (`exitOnPublicationError`) and error rendering
-  (`describe`, `whichHandlerThrew`). Check whether they are a separate type. What
-  the application does on a handler error is row 30's; where the policy lives is
-  this pass's.
-- **→ Step 3.** `MessageCenter.bus` is a static mutable `volatile` field set by
-  `setBus`; a second `setBus` silently drops every subscription. The Javadoc says
-  so, and no type prevents it.
-- **→ Step 3.** `DebugMBassador<T>` is generic, and `MessageCenter` uses it only
-  with `Message`.
-- **→ Step 4.** `MessageSubscription.addProcessListener` states a rule about
-  `@Listener(references = Strong)` that nothing enforces; `SubscriptionOwnershipTest`
-  checks it only through `registersForProcess`.
 - **→ Step 5.** `MessageCenter.describe` is public, and its only caller is
   `MessageCenterTestHelper:64`. `NoOpMessageBus` and `MessageCenterTestHelper` are
   test support over `MessageCenter`. `MessageSubscriptionTest` has one method.
-- **→ Step 3.** `MessageCenter.exitOnPublicationError:93` has a branch for a
-  `PublicationError` with no cause. Nobody checked whether MBassador can make one.
-- **→ Step 3.** `Message.LOW_PRIORITY` is 0, MBassador's default for a bare
-  `@Handler`. Its only use is `LOW_PRIORITY - 1` (`PreviewElementManager:91`).
-  `HIGH_PRIORITY + 100` (`ScoreViewController:144`) also makes a level by
-  arithmetic. The values 27 and 13 are arbitrary.
-- **→ Step 3.** Placement of `addProcessListener`, a static on a type whose
-  instances are owned registrations; the form of findings-2 C3 and C7.
-- **→ Step 4.** `guides/conventions/messages.md` *Priority* says a bare handler
-  runs after every handler that names a priority; `PreviewElementManager:91` names
-  one below it. The Javadoc of `MessageCenter.describe` (`:62`) claims a caller in
-  another package, and none exists.
-- **→ Step 4.** MBassador swallows a throw from an error handler
-  (`MessageCenterTestHelper:39-42`). `exitOnPublicationError` relies on
-  `RuntimeError.exit` to call `System.exit` before its `throw`; tests replace that
-  with `setExitHandlerForTesting`.
 - **→ Step 5.** `describe` (`:64-65`) and `exitOnPublicationError` (`:86-87`)
   repeat the detail and cause sequence. The visibility of `describe` and `setBus`
   follows findings-2 D1.
@@ -99,20 +70,14 @@ register at step 9, before this file is deleted.
   `References.Strong`. Nobody checked whether the other 12 listeners have owners.
 - **→ Row 30.** `SongScribe.java:212` reads `System.getenv("DEBUG")` directly and
   bypasses `LogUtils` (`guides/conventions/logging.md:30`).
-- **→ Step 3.** Under findings-2 D1 the bus exists from class initialization.
-  `requireBus` (`MessageCenter.java:29-31`) today fails a post made before a bus is
-  installed; under D1 a test outside `UnitTest` (the only installer,
-  `UnitTest.java:115`) shares the production bus without notice. Give the state
-  before a test installs its bus an owner.
 - **→ Step 5.** `describe` has no production caller under findings-2 D1. It must
   not stay as package-private production code that only the test helper calls.
-- **→ Step 4.** `guides/conventions/messages.md` *Priority*: `LOW` is 0, the value
-  of a bare `@Handler`, so only a level below `LOW` runs after a bare handler. The
-  Javadoc at `PreviewElementManager:87-90` says "after ScoreViewController's
-  layout-invalidating handler", which sits at `TUPLET_INFO_CACHE_PRIORITY`; the
-  level it uses is lower than that sentence needs. Check the
-  `ZoomDidChangeNotification` Javadoc ("strictly less than" `APPLY_PRIORITY`) after
-  findings-3 C3.
+- **→ Step 5.** `PreviewElementManager.songDidChange` runs at `BELOW_LOW`, below a
+  bare handler, though its Javadoc needs only "after `ScoreViewController`'s handler"
+  (`ABOVE_HIGH`). Nothing shows what needs it below `LOW`; step 5 or the owner of
+  `PreviewElementManager` checks. `ZoomDidChangeNotification`'s Javadoc is true as is.
+- **→ Step 5.** Step 4 wrote no clause for `describe`, `setBus`, or the test-only
+  `exitHandler` replacement; their visibility is step 5's.
 - **→ Step 5.** `MessageCenterTestHelper.classBus` and its two
   `IllegalStateException` guards: a JUnit class-scoped `CloseableResource` may carry
   them. JUnit runs `@AfterAll` after a failed `@BeforeAll`, so `retireClassBus` can
@@ -130,3 +95,6 @@ register at step 9, before this file is deleted.
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 adversarial review.
+
+None. Every clause written is mechanical: handler order, synchronous delivery, weak
+holding, and exit on a handler error come from MBassador and the code, not from notation.
