@@ -1,0 +1,89 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.e2e;
+
+import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
+
+import org.assertj.swing.edt.GuiActionRunner;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+
+import songscribe.e2e.SongFixture.Place;
+import songscribe.ui.Mode;
+import songscribe.ui.action.Actions;
+import songscribe.ui.action.ModeAction;
+import songscribe.ui.selection.ElementSelection;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The keys of the score's two modes: the shortcut that switches between edit mode and select
+ * mode, and Escape in select mode.
+ */
+class ScoreModeKeysTest extends E2ETest {
+
+    private static final KeyStroke ESCAPE = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+
+    @Test
+    void testTheModeShortcutSwitchesToTheOtherModeAndChecksItsAction() {
+        score.newSong();
+        assertThat(mode()).as("a new song starts in edit mode").isEqualTo(Mode.EDIT);
+
+        app.pressShortcut(Actions.CYCLE_MODE_ACTION);
+
+        assertThat(mode()).as("the shortcut switches to select mode").isEqualTo(Mode.SELECT);
+        assertThat(isChecked(Actions.SELECT_MODE_ACTION)).as("select mode is checked").isTrue();
+        assertThat(isChecked(Actions.EDIT_MODE_ACTION)).as("edit mode is not checked").isFalse();
+
+        app.pressShortcut(Actions.CYCLE_MODE_ACTION);
+
+        assertThat(mode()).as("the shortcut switches back to edit mode").isEqualTo(Mode.EDIT);
+        assertThat(isChecked(Actions.EDIT_MODE_ACTION)).as("edit mode is checked").isTrue();
+        assertThat(isChecked(Actions.SELECT_MODE_ACTION)).as("select mode is not checked").isFalse();
+    }
+
+    @Test
+    void testEscapeInSelectModeClearsTheSelection() {
+        var fixture = SongFixture.THREE_NOTES;
+        score.loadFixture(fixture);
+        score.selectNote(fixture.at(Place.FIRST_NOTE));
+        app.shiftClickAt(score.elementScreenPoint(fixture.at(Place.THIRD_NOTE)));
+        assertThat(selection()).as("the notes are selected").isNotNull();
+
+        app.pressKey(ESCAPE);
+
+        assertThat(selection()).as("Escape clears the selection").isNull();
+        assertThat(mode()).as("Escape leaves select mode on").isEqualTo(Mode.SELECT);
+    }
+
+    private @Nullable ElementSelection selection() {
+        return GuiActionRunner.execute(() -> score.scoreView().getSelection());
+    }
+
+    private Mode mode() {
+        return AppDriver.readOnEventThread(() -> score.scoreView().getMode());
+    }
+
+    private static boolean isChecked(ModeAction action) {
+        return AppDriver.readOnEventThread(action::isSelected);
+    }
+}

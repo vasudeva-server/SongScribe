@@ -22,6 +22,7 @@ package songscribe.e2e;
 
 import org.junit.jupiter.api.Test;
 
+import songscribe.dom.ElementLocation;
 import songscribe.dom.Hairpin;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
@@ -30,8 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
 
 /**
- * The Notation menu commands that add a span over the selected range, a first/second ending and a
- * hairpin: each is enabled by the selection and adds its span, and one Undo takes the span away.
+ * The commands that add a span over the selected range, a first/second ending, a hairpin and a
+ * beam: each is enabled by the selection and adds its span, and one Undo takes the span away.
  */
 class SpanEditTest extends E2ETest {
 
@@ -75,6 +76,38 @@ class SpanEditTest extends E2ETest {
 
         assertThat(hasHairpinOf(Hairpin.Kind.CRESCENDO)).as("one Undo removes the hairpin").isFalse();
         assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
+    }
+
+    @Test
+    void testToggleBeamOverTwoEighthNotesBeamsThemAndOneUndoRemovesTheBeam() {
+        var fixture = SongFixture.TWO_EIGHTH_NOTES;
+        score.loadFixture(fixture);
+        var first = fixture.at(Place.FIRST_NOTE);
+        var second = fixture.at(Place.SECOND_NOTE);
+        score.selectNote(first);
+        app.shiftClickAt(score.elementScreenPoint(second));
+        var action = Actions.TOGGLE_BEAM_ACTION;
+        assertThat(app.isEnabled(action)).as("two eighth notes take a beam").isTrue();
+        assertThat(isOneBeamOver(first, second)).as("before the command").isFalse();
+
+        app.clickToolbarButton(action);
+
+        assertThat(isOneBeamOver(first, second)).as("the command beams the two notes").isTrue();
+
+        undo.undo();
+
+        assertThat(isOneBeamOver(first, second)).as("one Undo removes the beam").isFalse();
+        assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
+    }
+
+    private boolean isOneBeamOver(ElementLocation first, ElementLocation last) {
+        return AppDriver.readOnEventThread(() -> {
+            var spans = score.song().getLine(first.lineIndex()).spanRegistry();
+            var beam = spans.findBeamAt(first.elementIndex());
+
+            //noinspection ObjectEquality
+            return beam != null && beam == spans.findBeamAt(last.elementIndex());
+        });
     }
 
     private int endingCount() {

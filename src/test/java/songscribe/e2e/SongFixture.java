@@ -234,9 +234,10 @@ enum SongFixture {
     /** Three lines with no element, so nothing but the minimum distance keeps the staves apart. */
     THREE_EMPTY_LINES("three-empty-lines", Map.of()),
 
-    /** Three notes and no more, for a test that needs only notes. */
+    /** Three notes on one pitch and no more, for a test that needs only notes. */
     THREE_NOTES("three-notes", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),
+        Place.SECOND_NOTE, onFirstLine(1),
         Place.BARE_NOTE, onFirstLine(2),
         Place.THIRD_NOTE, onFirstLine(2))),
 
@@ -250,6 +251,11 @@ enum SongFixture {
 
     /** Three notes; the title {@code Rock and roll} and the subtitle {@code A song of hope}. */
     TITLE_AND_SUBTITLE("title-and-subtitle", Map.of()),
+
+    /** Two eighth notes on one pitch, with no beam. */
+    TWO_EIGHTH_NOTES("two-eighth-notes", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.SECOND_NOTE, onFirstLine(1))),
 
     /** Two lines of two notes. */
     TWO_LINES_OF_TWO_NOTES("two-lines-of-two-notes", Map.of(
