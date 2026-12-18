@@ -24,7 +24,6 @@ import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreViewController;
 
 /**
  * Makes a first/second ending from the selection. It judges the selection again when
@@ -43,14 +42,9 @@ public final class FirstSecondEndingAction extends UIAction {
         setUndoOpNameKey(Strings.ACTION_EDIT_OP_MAKE_ENDING);
     }
 
-    public void validate(ScoreViewController ctrl) {
-        if (!ctrl.canMakeFirstSecondEnding()) {
-            setEnabled(false);
-            return;
-        }
-
-        // Validity alone doesn't imply enablement, so defer to the standard chain.
-        updateEnabledState();
+    @Override
+    protected boolean enableFromScoreRule() {
+        return getScoreViewController().canMakeFirstSecondEnding();
     }
 
     @Override

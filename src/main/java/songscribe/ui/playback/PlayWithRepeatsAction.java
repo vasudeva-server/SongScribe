@@ -21,10 +21,10 @@ package songscribe.ui.playback;
 
 import songscribe.Strings;
 import songscribe.prefs.PrefsKey;
-import songscribe.ui.action.SelectableUIAction;
+import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.component.MainFrame;
 
-public final class PlayWithRepeatsAction extends SelectableUIAction {
+public final class PlayWithRepeatsAction extends PreferenceToggleAction {
 
     public static PlayWithRepeatsAction createAction(MainFrame mainFrame) {
         return new PlayWithRepeatsAction(mainFrame);

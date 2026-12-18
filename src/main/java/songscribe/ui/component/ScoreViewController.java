@@ -50,7 +50,6 @@ import songscribe.hit.HitTarget;
 import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.message.HandlerPriority;
-import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
@@ -98,7 +97,6 @@ import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.ui.component.score.StaffPanel;
 import songscribe.ui.component.score.TextPanel;
 import songscribe.ui.edit.EditModeManager;
-import songscribe.ui.edit.InsertionPointMode;
 import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackState;
@@ -198,28 +196,12 @@ public final class ScoreViewController {
         }
     }
 
-    /**
-     * For a caller already inside a precondition that guarantees a line is selected.
-     */
-    private int requireSelectedLine() {
-        var selectedLine = selectionCoordinator.getSelectedLine();
-
-        if (selectedLine == null) {
-            throw RuntimeError.exit("no line selected");
-        }
-
-        return selectedLine;
-    }
-
     public void insertLine(LinePlacement placement) {
         var song = score.getSong();
-
-        // The two relative variants are disabled without a line selection,
-        // so requireSelectedLine() is only called where it is known to be valid.
         var index = switch (placement) {
             case ADD_AT_END -> song.lineCount();
-            case INSERT_BEFORE -> requireSelectedLine();
-            case INSERT_AFTER -> requireSelectedLine() + 1;
+            case INSERT_BEFORE -> selectionCoordinator.requireSelectedLine();
+            case INSERT_AFTER -> selectionCoordinator.requireSelectedLine() + 1;
         };
 
         if (!SplitWordPrompt.confirmInsertion(song, index)) {
@@ -231,10 +213,6 @@ public final class ScoreViewController {
     }
 
     public void toggleBeam() {
-        if (selectionCoordinator.getRange() == null) {
-            return;
-        }
-
         operations.toggleBeaming();
     }
 
@@ -290,18 +268,10 @@ public final class ScoreViewController {
     }
 
     public void toggleGlissando() {
-        if (selectionCoordinator.getRange() == null) {
-            return;
-        }
-
         operations.toggleGlissando(score.getLyricMeasurement());
     }
 
     public void toggleFall() {
-        if (selectionCoordinator.getRange() == null) {
-            return;
-        }
-
         operations.toggleFall(score.getLyricMeasurement());
     }
 
@@ -630,24 +600,8 @@ public final class ScoreViewController {
         }
     }
 
-    private boolean pasteboardIsUnavailable() {
-        // Belt-and-braces: while a placement is pending all pasteboard operations are
-        // ignored. The action layer is already disabled via enableFromInsertionPointMode;
-        // this covers any non-action dispatch path.
-        return InsertionPointMode.isActive() || !score.isFocusOwner();
-    }
-
     public void cut() {
-        if (pasteboardIsUnavailable()) {
-            return;
-        }
-
-        var range = selectionCoordinator.getRange();
-
-        if (range == null) {
-            return;
-        }
-
+        var range = selectionCoordinator.requireRange();
         var fragment = Fragment.capture(range.line(), range.range());
 
         // No label: the Cut action's op-name (Tier A) names this outermost step.
@@ -715,25 +669,12 @@ public final class ScoreViewController {
     }
 
     public void copy() {
-        if (pasteboardIsUnavailable()) {
-            return;
-        }
-
-        var range = selectionCoordinator.getRange();
-
-        if (range != null) {
-            clipboardManager.setFragment(
-                Fragment.capture(range.line(), range.range())
-            );
-            score.deselect();
-        }
+        var range = selectionCoordinator.requireRange();
+        clipboardManager.setFragment(Fragment.capture(range.line(), range.range()));
+        score.deselect();
     }
 
     public void delete() {
-        if (pasteboardIsUnavailable()) {
-            return;
-        }
-
         var song = score.getSong();
 
         if (selectionCoordinator.getSelectedTarget() instanceof HitTarget.Lyric(var element, var script)) {
@@ -779,7 +720,7 @@ public final class ScoreViewController {
         if (selectedTarget != null && targetLine != null) {
             outcome = deleteSelectedTarget(targetLine, selectedTarget);
         } else if (score.canDeleteLine()) {
-            var lineIndex = requireSelectedLine();
+            var lineIndex = selectionCoordinator.requireSelectedLine();
             var line = song.getLine(lineIndex);
 
             if (!SplitWordPrompt.confirmDeletion(line)) {
@@ -1058,10 +999,6 @@ public final class ScoreViewController {
     }
 
     public void paste() {
-        if (pasteboardIsUnavailable()) {
-            return;
-        }
-
         var fragment = clipboardManager.getFragment();
 
         if (fragment == null || fragment.elements().isEmpty()) {
@@ -1071,9 +1008,8 @@ public final class ScoreViewController {
         var range = selectionCoordinator.getRange();
 
         if (range == null) {
-            // No selection: enter paste mode to place the fragment by clicking an
-            // insertion point. The score already has focus (handlePasteboardOp
-            // requires it) and the fragment is already known non-empty above.
+            // Paste mode needs the score to hold focus, which PasteboardAction requires
+            // before it calls this.
             EditModeManager.getPasteModeManager().enter();
             return;
         }
@@ -1100,10 +1036,8 @@ public final class ScoreViewController {
     }
 
     public void selectAllElements() {
-        if (selectionCoordinator.getActiveLine() != null) {
-            selectionCoordinator.selectAll();
-            score.selectionChanged();
-            score.repaint();
-        }
+        selectionCoordinator.selectAll();
+        score.selectionChanged();
+        score.repaint();
     }
 }

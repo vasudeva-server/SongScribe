@@ -30,7 +30,7 @@ import songscribe.util.UIUtils;
 
 public final class InsertLineAction extends UIAction {
 
-    private final LinePlacement type;
+    private final LinePlacement placement;
 
     public static InsertLineAction createAddLineAction(MainFrame mainFrame) {
         return new InsertLineAction(
@@ -47,30 +47,30 @@ public final class InsertLineAction extends UIAction {
             mainFrame, Strings.get(Strings.MENU_SONG_LINE_AFTER), LinePlacement.INSERT_AFTER);
     }
 
-    private InsertLineAction(MainFrame mainFrame, String name, LinePlacement type) {
+    private InsertLineAction(MainFrame mainFrame, String name, LinePlacement placement) {
         super(
             mainFrame,
             name,
-            getActionCommand(type),
+            getActionCommand(placement),
             KeyEvent.VK_ENTER,
-            getAcceleratorModifiers(type),
+            getAcceleratorModifiers(placement),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
-        this.type = type;
+        this.placement = placement;
         setUndoOpNameKey(Strings.ACTION_EDIT_OP_INSERT_LINE);
     }
 
-    private static String getActionCommand(LinePlacement type) {
-        return switch (type) {
+    private static String getActionCommand(LinePlacement placement) {
+        return switch (placement) {
             case ADD_AT_END -> "add-line";
             case INSERT_BEFORE -> "insert-line-before";
             case INSERT_AFTER -> "insert-line-after";
         };
     }
 
-    private static int getAcceleratorModifiers(LinePlacement type) {
-        return switch (type) {
+    private static int getAcceleratorModifiers(LinePlacement placement) {
+        return switch (placement) {
             case ADD_AT_END -> UIUtils.MENU_SHORTCUT_MASK;
             case INSERT_BEFORE -> UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK;
             case INSERT_AFTER -> UIUtils.MENU_SHORTCUT_MASK | InputEvent.ALT_DOWN_MASK;
@@ -79,7 +79,7 @@ public final class InsertLineAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        getScoreViewController().insertLine(type);
+        getScoreViewController().insertLine(placement);
     }
 
     @Override
@@ -88,7 +88,7 @@ public final class InsertLineAction extends UIAction {
             return false;
         }
 
-        if (type == LinePlacement.ADD_AT_END) {
+        if (!placement.requiresLineSelection()) {
             return true;
         }
 

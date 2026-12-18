@@ -20,9 +20,13 @@
 
 package songscribe.ui.component;
 
-/** Where a new empty line goes. The two relative variants need a selected line; the first does not. */
+/** Where a new empty line goes. */
 public enum LinePlacement {
     ADD_AT_END,
     INSERT_BEFORE,
-    INSERT_AFTER,
+    INSERT_AFTER;
+
+    public boolean requiresLineSelection() {
+        return this != ADD_AT_END;
+    }
 }

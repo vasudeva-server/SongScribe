@@ -29,7 +29,6 @@ import javax.swing.event.MenuListener;
 
 import songscribe.Strings;
 import songscribe.ui.action.UIAction;
-import songscribe.ui.component.MainFrame;
 
 import static songscribe.ui.action.Actions.AUTO_STEM_DIRECTION_ACTION;
 import static songscribe.ui.action.Actions.BREATH_MARK_ACTION;
@@ -53,7 +52,7 @@ public class NotationMenu extends JMenu {
 
     public static final String NAME = Strings.get(Strings.MENU_NOTATION);
 
-    public NotationMenu(MainFrame mainFrame) {
+    public NotationMenu() {
         super(NAME);
 
         add(new DurationMenu());
@@ -95,21 +94,6 @@ public class NotationMenu extends JMenu {
         add(new JMenuItem(MAKE_ENDING_ACTION));
 
         disableWhenLineSelected(this);
-
-        addMenuListener(new MenuListener() {
-            @Override
-            public void menuSelected(MenuEvent e) {
-                MAKE_ENDING_ACTION.validate(mainFrame.getScoreViewController());
-            }
-
-            @Override
-            public void menuDeselected(MenuEvent e) {
-            }
-
-            @Override
-            public void menuCanceled(MenuEvent e) {
-            }
-        });
     }
 
     /** Every action reachable from this menu operates on individual elements. */

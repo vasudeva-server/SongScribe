@@ -97,10 +97,16 @@ public abstract class PasteboardAction extends UIAction {
         return true;
     }
 
-    protected abstract void perform(ScoreViewController controller);
+    protected abstract void performOn(ScoreViewController controller);
 
     @Override
-    protected void performAction(ActionEvent e) {
-        perform(getScoreViewController());
+    protected final void performAction(ActionEvent e) {
+        // The menu and the accelerators reach this while another component holds focus, and
+        // the operation then belongs to that component, not to the score's selection.
+        if (!getScoreView().isFocusOwner()) {
+            return;
+        }
+
+        performOn(getScoreViewController());
     }
 }

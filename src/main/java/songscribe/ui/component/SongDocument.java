@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
+import songscribe.error.RuntimeError;
 import songscribe.layout.PageModel;
 import songscribe.lifecycle.Disposable;
 import songscribe.lint.LintReport;
@@ -92,6 +93,17 @@ public final class SongDocument implements Disposable {
 
     /** {@code null} when no file holds the song in the format that a save writes. */
     public @Nullable File getFile() {
+        return file;
+    }
+
+    /**
+     * For a caller already inside a precondition that guarantees a file holds the song.
+     */
+    public File requireFile() {
+        if (file == null) {
+            throw RuntimeError.exit("the document has no file");
+        }
+
         return file;
     }
 

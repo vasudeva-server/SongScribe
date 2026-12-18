@@ -13,7 +13,7 @@ Run by `/design-pass 14c` — register row `14c`, *Commands*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the command requests: the 26 commands and `SelectableMessage`, no tests; no order to set; no state without an owner. |
 | 2 Class design | ✅ | ✅ | — | Findings agent: a5efe8839c33be650. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -107,6 +107,12 @@ register at step 9, before this file is deleted.
   conventions. `guides/subsystems/messages.md` lists the members of the bus subsystem.
 - **→ Step 5.** `NoOpMessageBus` and the swap in `MessageCenterTestHelper` stay while the bus
   is a process-global.
+- **→ Step 4.** The `UIAction.performAction` Javadoc tells a selectable action to call
+  `toggleOnKeyboardShortcut(e)`, which exists only on the nested `Selectable` interface.
+- **→ Step 4.** `ScoreViewController`'s comments on `pasteboardIsUnavailable` and in `paste()`
+  name `handlePasteboardOp`, which no longer exists (`ScoreViewController.java:~1073`).
+- **→ Step 4.** `SelectableUIAction.java:101-103` carries the "must call super" Javadoc that
+  `findings-3.md` C1 deletes with its method.
 
 ## Domain promises decided
 

@@ -20,12 +20,8 @@
 
 package songscribe.ui.action;
 
-import java.awt.event.ActionEvent;
-
 import org.jspecify.annotations.Nullable;
 
-import songscribe.prefs.Prefs;
-import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
 
 /**
@@ -34,8 +30,6 @@ import songscribe.ui.component.MainFrame;
 @SuppressWarnings("NonStaticInitializer")
 public abstract class SelectableUIAction extends UIAction
     implements UIAction.Selectable {
-
-    private @Nullable PrefsKey prefsKey = null;
 
     { putValue(SELECTED_KEY, false); }
 
@@ -63,25 +57,7 @@ public abstract class SelectableUIAction extends UIAction
         @Nullable String tooltip,
         Flag... flags
     ) {
-        this(mainFrame, name, icon, size, actionCommand, tooltip, null, flags);
-    }
-
-    protected SelectableUIAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        @Nullable String tooltip,
-        @Nullable PrefsKey prefsKey,
-        Flag... flags
-    ) {
         super(mainFrame, name, icon, size, actionCommand, tooltip, flags);
-        this.prefsKey = prefsKey;
-
-        if (prefsKey != null) {
-            setSelected(Prefs.getBoolean(prefsKey));
-        }
     }
 
     protected SelectableUIAction(
@@ -96,17 +72,6 @@ public abstract class SelectableUIAction extends UIAction
         Flag... flags
     ) {
         super(mainFrame, name, icon, size, actionCommand, tooltip, virtualKey, modifiers, flags);
-    }
-
-    /**
-     * A subclass that overrides this must call {@code super.performAction(e)}, or its
-     * preference is never written.
-     */
-    @Override
-    protected void performAction(ActionEvent e) {
-        if (prefsKey != null) {
-            Prefs.put(prefsKey, isSelected());
-        }
     }
 
     @Override

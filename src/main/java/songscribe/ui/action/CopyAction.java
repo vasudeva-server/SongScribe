@@ -54,7 +54,7 @@ public final class CopyAction extends PasteboardAction {
     }
 
     @Override
-    protected void perform(ScoreViewController controller) {
+    protected void performOn(ScoreViewController controller) {
         controller.copy();
     }
 }

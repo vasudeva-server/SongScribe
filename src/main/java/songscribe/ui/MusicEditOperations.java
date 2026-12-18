@@ -67,6 +67,10 @@ public final class MusicEditOperations {
         return (range != null) ? range.toElementSelection() : null;
     }
 
+    private ElementSelection requireSelectedRange() {
+        return coordinator.requireRange().toElementSelection();
+    }
+
     public boolean canToggleBeaming() {
         var range = selectedRange();
         return (range != null) && RangeQueries.canToggleBeaming(range);
@@ -77,12 +81,7 @@ public final class MusicEditOperations {
      * {@link #toggleBeamWithPredecessor}, which breaks it.
      */
     public void toggleBeaming() {
-        var selection = selectedRange();
-
-        if (selection == null) {
-            return;
-        }
-
+        var selection = requireSelectedRange();
         var song = selection.line().getSong();
 
         switch (RangeQueries.beamToggle(selection)) {
@@ -150,13 +149,7 @@ public final class MusicEditOperations {
     }
 
     public void toggleTie() {
-        var range = selectedRange();
-
-        if (range == null) {
-            return;
-        }
-
-        toggleTieInRange(range);
+        toggleTieInRange(requireSelectedRange());
     }
 
     /** Applies no eligibility rule: the caller has consulted {@link RangeQueries#canToggleTie}. */
@@ -218,13 +211,7 @@ public final class MusicEditOperations {
     }
 
     public void toggleGlissando(LyricMeasurement lyricMeasurement) {
-        var range = selectedRange();
-
-        if (range == null) {
-            return;
-        }
-
-        SlideOperations.toggleGlissando(range, lyricMeasurement);
+        SlideOperations.toggleGlissando(requireSelectedRange(), lyricMeasurement);
     }
 
     /** Consults no horizontal room: a line too full for the falls is refused at commit, in {@link SlideOperations#toggleFall}. */
@@ -234,13 +221,7 @@ public final class MusicEditOperations {
     }
 
     public void toggleFall(LyricMeasurement lyricMeasurement) {
-        var range = selectedRange();
-
-        if (range == null) {
-            return;
-        }
-
-        SlideOperations.toggleFall(range, lyricMeasurement);
+        SlideOperations.toggleFall(requireSelectedRange(), lyricMeasurement);
     }
 
     public TupletToggleInfo canToggleTuplet() {
@@ -254,8 +235,7 @@ public final class MusicEditOperations {
      * reported.
      */
     public void toggleTuplet(TupletGrade grade) {
-        var selection = selectedRange();
-        var site = (selection != null) ? RangeQueries.tupletSite(selection) : null;
+        var site = RangeQueries.tupletSite(requireSelectedRange());
 
         if (site == null) {
             return;
@@ -289,10 +269,9 @@ public final class MusicEditOperations {
 
     /** Adds the hairpin the resolution carries, so the menu item's wording and the edit cannot disagree. */
     public void addHairpinToSelection(Hairpin.Kind kind) {
-        var selection = selectedRange();
+        var selection = requireSelectedRange();
 
-        if (selection == null
-            || !(RangeQueries.resolveHairpin(selection, kind) instanceof RangeQueries.HairpinResolution.Applicable applicable)) {
+        if (!(RangeQueries.resolveHairpin(selection, kind) instanceof RangeQueries.HairpinResolution.Applicable applicable)) {
             return;
         }
 
@@ -346,10 +325,9 @@ public final class MusicEditOperations {
     }
 
     public boolean makeFirstSecondEnding() {
-        var selection = selectedRange();
+        var selection = requireSelectedRange();
 
-        if (selection == null
-            || !(RangeQueries.firstSecondEnding(selection) instanceof Spanning.Spanned<Ending>(var ending, var _))) {
+        if (!(RangeQueries.firstSecondEnding(selection) instanceof Spanning.Spanned<Ending>(var ending, var _))) {
             return false;
         }
 
@@ -400,12 +378,7 @@ public final class MusicEditOperations {
     }
 
     private void modifyStemDirection(StemDirectionChange change) {
-        var selection = selectedRange();
-
-        if (selection == null) {
-            return;
-        }
-
+        var selection = requireSelectedRange();
         var line = selection.line();
         var spans = line.spanRegistry();
         var bounds = selection.range();

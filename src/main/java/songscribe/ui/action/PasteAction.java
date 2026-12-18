@@ -53,7 +53,7 @@ public final class PasteAction extends PasteboardAction {
     }
 
     @Override
-    protected void perform(ScoreViewController controller) {
+    protected void performOn(ScoreViewController controller) {
         controller.paste();
     }
 }

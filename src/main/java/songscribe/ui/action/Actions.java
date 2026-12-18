@@ -35,6 +35,7 @@ import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.action.UIAction.AppMenuAction;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
 import static songscribe.util.UIUtils.MENU_SHORTCUT_MASK;
@@ -175,7 +176,7 @@ public final class Actions {
     public static void initialize(MainFrame mainFrame) {
         // Constructed here rather than in a static initializer so that merely loading this
         // class cannot register the handler before the constants it dereferences exist.
-        new ResetHandler();
+        new ResetHandler(mainFrame.getScoreViewController());
 
         SELECT_MODE_ACTION = register(ModeAction.createSelectModeAction(mainFrame));
         EDIT_MODE_ACTION = register(ModeAction.createEditModeAction(mainFrame));
@@ -355,7 +356,7 @@ public final class Actions {
         };
     }
 
-    private static void resetToDefaults() {
+    private static void resetToDefaults(ScoreViewController controller) {
         // Non-silent resets — these need perform() to update downstream state
         // (ScoreView.mode via ModeDidChangeNotification, preview element via
         // ScoreViewController.rebuildPreviewElement)
@@ -374,7 +375,7 @@ public final class Actions {
         // resets after it are silent, so without this the preview keeps the previous
         // document's decorations. The element is rebuilt, not just redecorated, because a
         // rest or barline preview cannot be decorated back into a note.
-        MainFrame.getInstance().getScoreViewController().rebuildPreviewElement();
+        controller.rebuildPreviewElement();
     }
 
     /**
@@ -398,13 +399,16 @@ public final class Actions {
     /** Lives for the process. */
     private static final class ResetHandler {
 
-        private ResetHandler() {
+        private final ScoreViewController controller;
+
+        private ResetHandler(ScoreViewController controller) {
+            this.controller = controller;
             MessageSubscription.addProcessListener(this);
         }
 
         @Handler(priority = HandlerPriority.HIGH)
         public void documentDidLoad(DocumentDidLoadNotification message) {
-            resetToDefaults();
+            resetToDefaults(controller);
         }
     }
 }

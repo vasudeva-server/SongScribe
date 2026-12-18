@@ -976,12 +976,7 @@ public class MainFrame extends JFrame {
     }
 
     public void revertToSaved() {
-        var file = scoreView.getDocument().getFile();
-
-        if (file == null) {
-            return;
-        }
-
+        var file = scoreView.getDocument().requireFile();
         var confirm = new OptionDialogs.Confirm(
             Strings.CONFIRM_TITLE_REVERT_TO_SAVED,
             new LocalizedMessage(Strings.CONFIRM_REVERT_TO_SAVED),

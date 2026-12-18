@@ -87,7 +87,7 @@ public class MenuController {
 
         menuBar.add(initFileMenu());
         menuBar.add(initEditMenu());
-        menuBar.add(new NotationMenu(mainFrame));
+        menuBar.add(new NotationMenu());
         menuBar.add(initWindowMenu());
 
         if (SystemInfo.isMacOS) {

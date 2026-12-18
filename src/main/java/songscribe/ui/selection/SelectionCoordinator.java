@@ -35,6 +35,7 @@ import songscribe.dom.Line;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.HandlerPriority;
@@ -132,6 +133,19 @@ public final class SelectionCoordinator implements Disposable {
         return (selected instanceof Selection.Range range) ? range : null;
     }
 
+    /**
+     * For a caller already inside a precondition that guarantees a range is selected.
+     */
+    public Selection.Range requireRange() {
+        var range = getRange();
+
+        if (range == null) {
+            throw RuntimeError.exit("no range selected");
+        }
+
+        return range;
+    }
+
     /** Each caller handles its own notification and repaint. */
     public boolean selectSingleElement(int lineIndex, int elementIndex) {
         clearSelection();
@@ -208,14 +222,13 @@ public final class SelectionCoordinator implements Disposable {
         var line = getActiveLine();
 
         if (line == null) {
-            return;
+            throw RuntimeError.exit("no active line");
         }
 
         var lastSelectableIndex = line.effectiveElementCount() - 1;
 
-        // Nothing selectable: an empty line, or a last line holding only the terminal.
         if (lastSelectableIndex < 0) {
-            return;
+            throw RuntimeError.exit("no selectable element on the active line");
         }
 
         setRange(line, new ElementRange(0, lastSelectableIndex), 0);
@@ -463,6 +476,19 @@ public final class SelectionCoordinator implements Disposable {
     /** Null if no line is selected. */
     public @Nullable Integer getSelectedLine() {
         return isLineSelected() ? activeLineIndex : null;
+    }
+
+    /**
+     * For a caller already inside a precondition that guarantees a line is selected.
+     */
+    public int requireSelectedLine() {
+        var selectedLine = getSelectedLine();
+
+        if (selectedLine == null) {
+            throw RuntimeError.exit("no line selected");
+        }
+
+        return selectedLine;
     }
 
     public boolean hasLineSelection() {
