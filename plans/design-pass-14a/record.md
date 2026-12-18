@@ -24,7 +24,7 @@ Run by `/design-pass 14a` — register row `14a`, *Message bus*.
 | 5 Tests and test-only surface | ✅ | n/a | — | No e2e test is new or changed. |
 | 6 Coverage and mutation | ✅ | n/a | — | No e2e test is new or changed. |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
