@@ -132,7 +132,8 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 15 | Undo and lifecycle | `undo`, `lifecycle`; `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
+| 15a | Lifecycle | `lifecycle` (`Disposable`, `Shutdown`); `message/MessageSubscription` (the `Disposable` contract) | 🔄 | What the application does about a fatal error is row 30's question, not this pass's. |
+| 15b | Undo | `undo` (`UndoHistory`, `OpNames`); `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | Split from row 15 at step 1 of pass 15a. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
@@ -425,7 +426,7 @@ the reason for it is still in hand.
   ending, so the skipped span starts at the start note and not at the bracket. `MidiRepeatTest` has
   one ending, whose second bracket ends on a note, and it always plays from the start of the song.
   `MidiPlaybackSpeedTest` plays from a given note, but in a song with no ending.
-- **→ Pass 15.** Undo replays one switch, and a `Mutation` states its own inverse.
+- **→ Pass 15b.** Undo replays one switch, and a `Mutation` states its own inverse.
   `Mutation.inverse()` (`message/mutation/Mutation.java`) answers the records that take the song
   back; `dom/MutationReplayer` replays the inverses of a batch in reverse order through the redo
   arms, and there is no `applyUndo`. A new `Mutation` record implements `inverse()`, and compiles
@@ -434,8 +435,25 @@ the reason for it is still in hand.
   its own label, so a new document record needs a label string there. `AccidentalRestamp` has the
   lowest `LabelPrecedence` (`ACCIDENTAL_RESTAMP`, `:299`) because a restamp never leads an undo
   step: it follows the recorded change that caused the chain walk. A pass that changes how
-  `UndoHistory` labels a step keeps that order, or states why the restamp may lead one.
-- **→ Pass 15.** `undo/UndoHistoryTest` was changed by pass 13 and is untriaged.
+  `UndoHistory` labels a step keeps that order, or states why the restamp may lead one. Both label
+  tables (`precedenceOf` and `opName`) are parallel switches over `Mutation`; placement of those
+  switches on the mutation type is a step 3 question for 15b.
+- **→ Pass 15b.** `undo/UndoHistoryTest` was changed by pass 13 and is untriaged.
+- **→ Pass 15b.** `undo/UndoHistory` reads the edit notifications as pass 14b left them.
+  `SongWasEditedNotification(DeliveredEdit, ChangeReport, @Nullable String opName)`
+  (`message/notification/SongWasEditedNotification.java:40`) takes its song and its batch from the
+  edit (`dom/DeliveredEdit.java`), so a handler never pairs an edit with a song of another edit.
+  `UndoHistory.songWasEdited` (`undo/UndoHistory.java:146`) is its handler, and
+  `UndoHistory.resolveOpName` (`:168-176`) owns what a missing `opName` becomes, because
+  `pendingOpName` is `UndoHistory` state; `opName` stays `@Nullable`, the one honest partial there.
+  `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for redo and has no
+  handler in `undo`: its only handler is `ui/component/ReportPanel`. A direction on it is state with
+  no reader, so pass 15b adds one only with a reader. `UndoHistory.dominantMutation`
+  (`undo/UndoHistory.java:319`) reads `MutationBatch.first()` and `mutations()`
+  (`message/mutation/MutationBatch.java:53`, `:49`); a batch is never empty, so `first()` is total,
+  and the one place that builds a batch is `dom/EditSession` through `MutationBatch.of`, which
+  answers `null` for an empty list. The label ranking in `precedenceOf` (`:306`) stays in `undo`: a
+  `dominant()` on the batch would have no domain meaning without the labels.
 - **→ Pass 25.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 20.** `Selection.Range.splicedFor` (`ui/selection/Selection.java:120`) is an exhaustive
@@ -539,23 +557,6 @@ the reason for it is still in hand.
   and `ui/selection/ActionReflector.java:229` (`LOW`, and `message/HandlerPriority.java:13-14`
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
-- **→ Pass 15.** `MessageSubscription` implements `lifecycle.Disposable`
-  (`message/MessageSubscription.java:66-74`); pass 15 owns that contract and keeps it.
-- **→ Pass 15.** `undo/UndoHistory` reads the edit notifications as pass 14b left them.
-  `SongWasEditedNotification(DeliveredEdit, ChangeReport, @Nullable String opName)`
-  (`message/notification/SongWasEditedNotification.java:40`) takes its song and its batch from the
-  edit (`dom/DeliveredEdit.java`), so a handler never pairs an edit with a song of another edit.
-  `UndoHistory.songWasEdited` (`undo/UndoHistory.java:146`) is its handler, and
-  `UndoHistory.resolveOpName` (`:168-176`) owns what a missing `opName` becomes, because
-  `pendingOpName` is `UndoHistory` state; `opName` stays `@Nullable`, the one honest partial there.
-  `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for redo and has no
-  handler in `undo`: its only handler is `ui/component/ReportPanel`. A direction on it is state with
-  no reader, so pass 15 adds one only with a reader. `UndoHistory.dominantMutation`
-  (`undo/UndoHistory.java:319`) reads `MutationBatch.first()` and `mutations()`
-  (`message/mutation/MutationBatch.java:53`, `:49`); a batch is never empty, so `first()` is total,
-  and the one place that builds a batch is `dom/EditSession` through `MutationBatch.of`, which
-  answers `null` for an empty list. The label ranking in `precedenceOf` (`:306`) stays in `undo`: a
-  `dominant()` on the batch would have no domain meaning without the labels.
 - **→ Pass 20.** `SelectionCoordinator.spliceElementRange` (`ui/selection/SelectionCoordinator.java:381`)
   folds the selected range over `notification.getBatch().mutations()` with
   `Selection.Range.splicedFor(Mutation)` by hand. A `Range.splicedFor(MutationBatch)` would own the
