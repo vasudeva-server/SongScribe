@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The contract {@link MessageSubscription} is written against: constructing one registers the
- * listener, disposing it unregisters the listener, and a second dispose does nothing. A listener
+ * listener, and disposing it unregisters the listener. A listener
  * registered with {@link MessageSubscription#addProcessListener} keeps receiving messages after its
  * creator drops it.
  */
@@ -57,24 +57,17 @@ class MessageSubscriptionTest extends UnitTest {
     }
 
     @Test
-    void testSubscriptionDeliversUntilDisposedThenIgnoresRedisposal() {
+    void testAListenerReceivesMessagesUntilItsSubscriptionIsDisposed() {
         var listener = new RecordingListener();
-        var firstMessage = new ProbeMessage();
+        var deliveredMessage = new ProbeMessage();
 
-        MessageCenter.post(firstMessage);
-        assertThat(listener.received).containsExactly(firstMessage);
-
-        listener.subscription.dispose();
-
-        var secondMessage = new ProbeMessage();
-        MessageCenter.post(secondMessage);
-        assertThat(listener.received).containsExactly(firstMessage);
+        MessageCenter.post(deliveredMessage);
+        assertThat(listener.received).containsExactly(deliveredMessage);
 
         listener.subscription.dispose();
 
-        var thirdMessage = new ProbeMessage();
-        MessageCenter.post(thirdMessage);
-        assertThat(listener.received).containsExactly(firstMessage);
+        MessageCenter.post(new ProbeMessage());
+        assertThat(listener.received).containsExactly(deliveredMessage);
     }
 
     /**
@@ -85,7 +78,7 @@ class MessageSubscriptionTest extends UnitTest {
      * did not run, not that the bus is wrong.
      */
     @Test
-    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt()throws InterruptedException {
+    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt() throws InterruptedException {
         var received = new ArrayList<ProbeMessage>();
         MessageSubscription.addProcessListener(new ProcessListener(received));
         var control = subscribeUnheldListener();

@@ -14,7 +14,7 @@ Tests: none (`src/test/java/songscribe/lifecycle/` does not exist).
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | `Shutdown` has no test and no seam: its at-most-once invariant and `now()`'s promise are reachable only through `System.exit` and the process hook, and no production caller needs a second sequence or another exit, so a seam would be a test-only injection point. Coverage of `Shutdown` is expected to be empty. |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -44,10 +44,6 @@ other file holds.
 - **→ Step 4.** `Shutdown`'s class Javadoc narrates the sequence. `MessageSubscription`'s class Javadoc
   states who holds it. `UIAction.dispose`'s Javadoc names its callers. `MessageSubscription.dispose`'s
   "Idempotent" is verified true: the bus's `unsubscribe` returns false for an already-removed listener.
-- **→ Step 5.** `message/MessageSubscriptionTest.testSubscriptionDeliversUntilDisposedThenIgnoresRedisposal`
-  (`:67`, `:73`) pins redisposal. It belongs to `message`, so triage it there.
-- **→ Step 5.** `src/test/java/songscribe/e2e/AppDriver.java:196` calls `openMidiAsync` itself. With the
-  tag check gone, a second call in one JVM registers `closeMidi` twice without error.
 - **→ Pass 28.** `MessageSubscription` stores the listener but not the bus. After the test-only
   `MessageCenter.setBus` (callers in `MessageCenterTestHelper.java:82`, `:131`), `dispose` unsubscribes
   from a bus the listener never joined.
@@ -58,10 +54,6 @@ other file holds.
   Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:263`), so
   `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
   `Disposable`.
-- **→ Step 5.** No full contract was written in the target. The class invariant of `Shutdown` (an EDT
-  or JVM task runs at most once) and `now()`'s return promise are clauses, not full contracts: the
-  public API reaches them only through `System.exit` and the process-global hook, so no test can be
-  written from them through that API. Step 5 decides whether that is a missing seam or no test.
 - Not checked: the fatal-error exit (`RuntimeError.exit`), which is row 30's.
 
 ## Domain promises decided
