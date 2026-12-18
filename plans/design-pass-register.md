@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 14a | Message bus | `message`: `Message`, `MessageCenter`, `MessageSubscription`, `DebugMBassador` | ⏳ | Taken first: every message extends `Message`. `MessageSubscription` implements `lifecycle.Disposable`, which row 15 owns, so row 15 keeps that contract. What the application does when a handler throws is row 30's question, not this pass's. |
+| 14a | Message bus | `message`: `Message`, `MessageCenter`, `MessageSubscription`, `HandlerPriority` | 🔄 | Taken first: every message extends `Message`. `MessageSubscription` implements `lifecycle.Disposable`, which row 15 owns, so row 15 keeps that contract. What the application does when a handler throws is row 30's question, not this pass's. |
 | 14b | Document and song-change notifications | `message/notification`: `LintInputsDidChangeNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `EditWasReplayedNotification`, `EditWasRefusedNotification`, `DocumentDidLoadNotification`, `ActiveScriptDidChangeNotification` | ⏳ | Payloads are `Song`, `Mutation` and `ChangeReport`, all reviewed. Row 15 consumes them. |
 | 14c | Commands | `message/command`, and `message`: `SelectableMessage` | ⏳ | Each of the 26 commands has exactly one handler, in `ScoreViewController` or `MainFrame` (row 25). Posters are in rows 24, 25 and 26. Taken before them all, because the pass decides for every command at once whether a request with one handler goes through the bus. |
 | 15 | Undo and lifecycle | `undo`, `lifecycle`; `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |

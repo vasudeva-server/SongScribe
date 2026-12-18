@@ -25,7 +25,7 @@ import java.awt.event.KeyEvent;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
@@ -72,7 +72,7 @@ public final class PlayStopAction extends SequencerAction {
     // The label mirrors playback state rather than tracking its own — a play
     // that bails out early posts no notification and must leave the button on Play.
     @Override
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
         super.playbackStateDidChange(message);
 

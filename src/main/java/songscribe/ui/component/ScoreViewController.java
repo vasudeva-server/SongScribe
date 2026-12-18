@@ -49,7 +49,7 @@ import songscribe.error.RuntimeError;
 import songscribe.hit.HitTarget;
 import songscribe.layout.AccidentalFitGate;
 import songscribe.layout.InsertionSpacingCalculator;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.command.AddHairpinCommand;
@@ -139,9 +139,9 @@ public final class ScoreViewController {
 
     private static final int REPAINT_DEBOUNCE_DELAY_MS = 300;
 
-    // Runs before all HIGH_PRIORITY subscribers so the tuplet info cache is warm
-    // by the time TupletAction handlers (HIGH_PRIORITY) read it.
-    static final int TUPLET_INFO_CACHE_PRIORITY = Message.HIGH_PRIORITY + 100;
+    // Runs before all HandlerPriority.HIGH subscribers so the tuplet info cache is warm
+    // by the time TupletAction handlers (HandlerPriority.HIGH) read it.
+    static final int TUPLET_INFO_CACHE_PRIORITY = HandlerPriority.HIGH + 100;
 
     private final ScoreView score;
     private final ScoreActions scoreActions;
@@ -670,7 +670,7 @@ public final class ScoreViewController {
             new LocalizedMessage(Strings.ERROR_EDIT_SPEED_OUT_OF_RANGE)));
     }
 
-    @Handler(priority = Message.HIGH_PRIORITY)
+    @Handler(priority = HandlerPriority.HIGH)
     public void modeDidChange(ModeDidChangeNotification message) {
         var mode = message.getMode();
         score.setMode(mode);

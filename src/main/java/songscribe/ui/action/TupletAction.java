@@ -27,7 +27,7 @@ import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
 import songscribe.dom.TupletGrade;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.command.ToggleTupletCommand;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
@@ -96,7 +96,7 @@ public final class TupletAction extends UIAction {
     // Set priority to HIGH so that the action is updated before
     // the enabled state of the container is checked.
     @Override
-    @Handler(priority = Message.HIGH_PRIORITY)
+    @Handler(priority = HandlerPriority.HIGH)
     public void musicSelectionDidChange(
         MusicSelectionDidChangeNotification message
     ) {

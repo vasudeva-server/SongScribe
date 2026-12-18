@@ -37,7 +37,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.hit.HitTarget;
 import songscribe.lifecycle.Disposable;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.notification.SongDidChangeNotification;
@@ -588,7 +588,7 @@ public final class SelectionCoordinator implements Disposable {
      * once a mutation shifts or removes what was there. Runs ahead of
      * {@link UIAction#songDidChange}, which re-derives each action's enabled state from them.
      */
-    @Handler(priority = Message.HIGH_PRIORITY)
+    @Handler(priority = HandlerPriority.HIGH)
     public void songDidChangeInvalidateCaches(SongDidChangeNotification message) {
         invalidateSelectionCaches();
     }

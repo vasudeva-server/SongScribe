@@ -39,7 +39,7 @@ import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.lifecycle.Disposable;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.BarWasSelectedNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
@@ -520,7 +520,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return enable;
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void modeDidChange(ModeDidChangeNotification message) {
         updateEnabledState();
     }
@@ -532,7 +532,7 @@ public class UIAction extends AbstractAction implements Disposable {
         );
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void musicSelectionDidChange(
         MusicSelectionDidChangeNotification message
     ) {
@@ -578,7 +578,7 @@ public class UIAction extends AbstractAction implements Disposable {
         );
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void restModeDidChange(RestModeDidChangeNotification message) {
         updateEnabledState();
     }
@@ -592,7 +592,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return !Actions.REST_ACTION.isSelected() && !getScoreView().getSelectionCoordinator().selectionHasRests();
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void playbackStateDidChange(PlaybackStateDidChangeNotification message) {
         updateEnabledState();
     }
@@ -601,7 +601,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return !hasFlag(Flag.DISABLE_WHEN_PLAYING) || !PlaybackController.isPlaying();
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void prefsDidChange(PrefsDidChangeNotification message) {
         var key = message.getKey();
 
@@ -626,7 +626,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return !hasFlag(Flag.DISABLE_WHEN_MIDI_UNAVAILABLE) || MidiController.isAvailable();
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void dialogVisibilityDidChange(DialogVisibilityDidChangeNotification message) {
         if (hasFlag(Flag.OPENS_DIALOG)) {
             updateEnabledState();
@@ -637,7 +637,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return !hasFlag(Flag.OPENS_DIALOG) || !BaseDialog.isAnyDialogVisible();
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void graceModeStateDidChange(GraceModeStateDidChangeNotification message) {
         updateEnabledState();
     }
@@ -646,7 +646,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return hasFlag(Flag.ENABLED_IN_GRACE_MODE) || !GraceModeManager.isActive();
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void insertionPointModeDidChange(InsertionPointModeDidChangeNotification message) {
         updateEnabledState();
     }
@@ -659,7 +659,7 @@ public class UIAction extends AbstractAction implements Disposable {
         return !InsertionPointMode.isActive();
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void textEditingDidChange(TextEditingDidChangeNotification message) {
         updateEnabledState();
     }
@@ -670,7 +670,7 @@ public class UIAction extends AbstractAction implements Disposable {
         );
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     protected void barWasSelected(BarWasSelectedNotification message) {
         updateEnabledState();
     }
@@ -721,7 +721,7 @@ public class UIAction extends AbstractAction implements Disposable {
         );
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void durationWasSelected(DurationWasSelectedNotification message) {
         updateEnabledState();
     }
@@ -745,7 +745,7 @@ public class UIAction extends AbstractAction implements Disposable {
             && (duration == Actions.GRACE_EIGHTH_NOTE_ACTION));
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     public void lintInputsDidChange(LintInputsDidChangeNotification message) {
         updateEnabledState();
     }

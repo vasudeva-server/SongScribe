@@ -2,35 +2,28 @@ package songscribe.message;
 
 import net.engio.mbassy.bus.MBassador;
 import net.engio.mbassy.bus.error.PublicationError;
-import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import songscribe.error.RuntimeError;
+import songscribe.util.LogUtils;
 
 /**
- * The application's message bus. The entry point sets the bus through {@link #setBus} at
- * startup, before anything can post or subscribe; a listener joins and leaves it only through
- * {@link MessageSubscription}. Whoever constructs the bus chooses the publication-error policy;
- * the application's is {@link #exitOnPublicationError}.
+ * The application's message bus. A listener joins and leaves it only through
+ * {@link MessageSubscription}. A {@code @Handler} that throws is fatal: it has left the
+ * application in an undefined state.
  */
 public final class MessageCenter {
 
-    private static volatile @Nullable MBassador<Message> bus = null;
+    private static final Logger LOG = LoggerFactory.getLogger(MessageCenter.class);
+
+    private static volatile MBassador<Message> bus = new MBassador<>(MessageCenter::exitOnPublicationError);
 
     private MessageCenter() {}
 
     /** Subscriptions on the bus this replaces are not carried over. */
-    public static void setBus(MBassador<Message> bus) {
+    static void setBus(MBassador<Message> bus) {
         MessageCenter.bus = bus;
-    }
-
-    private static MBassador<Message> requireBus() {
-        var result = bus;
-
-        if (result == null) {
-            throw RuntimeError.exit("MessageCenter used before a bus was set");
-        }
-
-        return result;
     }
 
     /**
@@ -44,7 +37,11 @@ public final class MessageCenter {
      * @effects runs every matching subscriber's handler before returning
      */
     public static void post(Message message) {
-        requireBus().post(message).now();
+        if (LogUtils.isTracingMessages(LOG)) {
+            LOG.debug("{}", message);
+        }
+
+        bus.post(message).now();
     }
 
     /**
@@ -52,15 +49,14 @@ public final class MessageCenter {
      * registration to the lifetime that ends it. The bus holds subscribers weakly.
      */
     static void subscribe(Object listener) {
-        requireBus().subscribe(listener);
+        bus.subscribe(listener);
     }
 
     static void unsubscribe(Object listener) {
-        requireBus().unsubscribe(listener);
+        bus.unsubscribe(listener);
     }
 
-    /** Public because whoever constructs the bus, generally in another package, wants the same rendering. */
-    public static String describe(PublicationError error) {
+    static String describe(PublicationError error) {
         var detail = whichHandlerThrew(error);
         var cause = error.getCause();
 
@@ -78,11 +74,7 @@ public final class MessageCenter {
             "  message:  " + (message  != null ? message.getClass().getSimpleName()  : "<null>");
     }
 
-    /**
-     * The application's publication-error policy: a {@code @Handler} that throws has left the
-     * application in an undefined state, so this reports it as fatal.
-     */
-    public static void exitOnPublicationError(PublicationError error) {
+    static void exitOnPublicationError(PublicationError error) {
         var detail = whichHandlerThrew(error);
         var cause = error.getCause();
 

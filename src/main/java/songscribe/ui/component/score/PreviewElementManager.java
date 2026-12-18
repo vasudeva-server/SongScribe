@@ -38,7 +38,7 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.ElementSeat;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
@@ -88,7 +88,7 @@ public final class PreviewElementManager {
      * Runs after {@code ScoreViewController}'s layout-invalidating handler, so the preview is
      * placed on the new layout.
      */
-    private static final int AFTER_LAYOUT_INVALIDATION_PRIORITY = Message.LOW_PRIORITY - 1;
+    private static final int AFTER_LAYOUT_INVALIDATION_PRIORITY = HandlerPriority.LOW - 1;
 
     /** Used by LineRenderer to avoid Swing getMousePosition() returning null. */
     private static double currentMouseXSs = 0.0;

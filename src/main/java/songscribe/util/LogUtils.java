@@ -33,6 +33,8 @@ public final class LogUtils {
 
     private static final String DEBUG_SPACING_ENV_VAR = "DEBUG_SPACING";
 
+    private static final String DEBUG_ENV_VAR = "DEBUG";
+
     private static final boolean DEBUG_BEAMS_ENABLED = isEnvVarSet(DEBUG_BEAMS_ENV_VAR);
 
     private static final boolean DEBUG_TIES_ENABLED = isEnvVarSet(DEBUG_TIES_ENV_VAR);
@@ -40,6 +42,8 @@ public final class LogUtils {
     private static final boolean DEBUG_LYRICS_ENABLED = isEnvVarSet(DEBUG_LYRICS_ENV_VAR);
 
     private static final boolean DEBUG_SPACING_ENABLED = isEnvVarSet(DEBUG_SPACING_ENV_VAR);
+
+    private static final boolean DEBUG_ENABLED = isEnvVarSet(DEBUG_ENV_VAR);
 
     private LogUtils() {
     }
@@ -58,6 +62,10 @@ public final class LogUtils {
 
     public static boolean isTracingSpacing(Logger logger) {
         return isTracing(logger, DEBUG_SPACING_ENABLED);
+    }
+
+    public static boolean isTracingMessages(Logger logger) {
+        return isTracing(logger, DEBUG_ENABLED);
     }
 
     /**

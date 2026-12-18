@@ -22,7 +22,7 @@ package songscribe.ui.action;
 
 import net.engio.mbassy.listener.Handler;
 
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.BarWasSelectedNotification;
 
@@ -38,7 +38,7 @@ public class DurationActionGroup extends ActionGroup<ElementTypeAction> {
 
     // It's important for this to happen first, so that the duration actions
     // are deselected before any other handlers are called.
-    @Handler(priority = Message.HIGH_PRIORITY)
+    @Handler(priority = HandlerPriority.HIGH)
     public void barWasSelected(BarWasSelectedNotification message) {
         clearSelection();
     }

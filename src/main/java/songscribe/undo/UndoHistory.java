@@ -41,7 +41,7 @@ import songscribe.dom.Span;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 import songscribe.lifecycle.Disposable;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.mutation.AccidentalRestamp;
@@ -139,10 +139,10 @@ public final class UndoHistory implements Disposable {
     }
 
     /**
-     * Runs at {@link Message#HIGH_PRIORITY} so that lower-priority subscribers reading
+     * Runs at {@link HandlerPriority#HIGH} so that lower-priority subscribers reading
      * {@link #canUndo()} or {@link #undoLabel()} see the step already pushed.
      */
-    @Handler(priority = Message.HIGH_PRIORITY)
+    @Handler(priority = HandlerPriority.HIGH)
     public void songWasEdited(SongWasEditedNotification message) {
         undoStack.push(new UndoStep(message.getEdit(), resolveOpName(message)));
         redoStack.clear();

@@ -31,7 +31,7 @@ import net.engio.mbassy.listener.Handler;
 import net.engio.mbassy.listener.Listener;
 import net.engio.mbassy.listener.References;
 
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.command.UpdatePreviewElementCommand;
@@ -409,7 +409,7 @@ public final class Actions {
             MessageSubscription.addProcessListener(this);
         }
 
-        @Handler(priority = Message.HIGH_PRIORITY)
+        @Handler(priority = HandlerPriority.HIGH)
         public void documentDidLoad(DocumentDidLoadNotification message) {
             resetToDefaults();
         }

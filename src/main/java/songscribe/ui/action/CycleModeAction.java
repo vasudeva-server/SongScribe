@@ -25,7 +25,7 @@ import java.awt.event.KeyEvent;
 
 import net.engio.mbassy.listener.Handler;
 
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
@@ -54,7 +54,7 @@ public final class CycleModeAction extends UIAction {
         currentAction.perform(e.getSource());
     }
 
-    @Handler(priority = Message.MEDIUM_PRIORITY)
+    @Handler(priority = HandlerPriority.MEDIUM)
     @Override
     public void modeDidChange(ModeDidChangeNotification message) {
         super.modeDidChange(message);

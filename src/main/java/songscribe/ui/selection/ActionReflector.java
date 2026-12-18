@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.StaffElement;
 import songscribe.lifecycle.Disposable;
-import songscribe.message.Message;
+import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
@@ -189,7 +189,7 @@ public final class ActionReflector implements Disposable {
         savedActionStates.clear();
     }
 
-    @Handler(priority = Message.HIGH_PRIORITY)
+    @Handler(priority = HandlerPriority.HIGH)
     public void musicSelectionDidChangeSaveRestoreActionStates(MusicSelectionDidChangeNotification message) {
         var selection = coordinator.getSelection();
 
@@ -207,7 +207,7 @@ public final class ActionReflector implements Disposable {
         }
     }
 
-    /** Fires at LOW_PRIORITY so it runs after all UIAction handlers. */
+    /** Fires at {@link HandlerPriority#LOW} so it runs after all UIAction handlers. */
     @Handler
     public void musicSelectionDidChangeReflectSelection(MusicSelectionDidChangeNotification message) {
         triggerReflection();

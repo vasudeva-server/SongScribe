@@ -24,6 +24,7 @@ import java.awt.Point;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.message.HandlerPriority;
 import songscribe.message.Message;
 
 /**
@@ -39,7 +40,7 @@ import songscribe.message.Message;
  */
 public class ZoomDidChangeNotification extends Message {
 
-    public static final int APPLY_PRIORITY = Message.HIGH_PRIORITY;
+    public static final int APPLY_PRIORITY = HandlerPriority.HIGH;
 
     public static final int BEFORE_APPLY_PRIORITY = APPLY_PRIORITY + 1;
 

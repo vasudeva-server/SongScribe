@@ -26,14 +26,11 @@ import java.nio.file.Path;
 import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.SystemInfo;
-import net.engio.mbassy.bus.MBassador;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
 import songscribe.error.RuntimeError;
 import songscribe.io.musicxml.MusicXmlSerializer;
-import songscribe.message.DebugMBassador;
-import songscribe.message.MessageCenter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.util.UIUtils;
@@ -192,27 +189,13 @@ public final class SongScribe {
         SwingUtilities.invokeLater(() -> MainFrame.main(args));
     }
 
-    /**
-     * Requires {@link UIUtils#initMinimalTheme} to have run. Call it once per process: a
-     * second call would replace the bus under the listeners the first one subscribed. Whatever
-     * runs before this must not post or subscribe.
-     */
+    /** Requires {@link UIUtils#initMinimalTheme} to have run. Call it once per process. */
     public static MainFrame buildMainWindow() {
-        setBus();
         UIUtils.installEagerFonts();
 
         // The bus holds the listener strongly, so nothing here needs to keep it.
         new PreviewElementManager();
 
         return MainFrame.getInstance();
-    }
-
-    /** Call once, before anything can post or subscribe. */
-    private static void setBus() {
-        if (System.getenv("DEBUG") != null) {
-            MessageCenter.setBus(new DebugMBassador<>(MessageCenter::exitOnPublicationError));
-        } else {
-            MessageCenter.setBus(new MBassador<>(MessageCenter::exitOnPublicationError));
-        }
     }
 }
