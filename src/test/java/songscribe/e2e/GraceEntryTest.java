@@ -41,6 +41,7 @@ import songscribe.engraving.StaffPosition;
 import songscribe.ui.action.Actions;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.score.PreviewElementManager.PreviewHover;
+import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.GraceModeManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,6 +97,31 @@ class GraceEntryTest extends E2ETest {
         assertThat(score.elementsOf(FIRST_LINE))
             .as("a grace note pressed and then dragged away is removed on release")
             .containsExactlyElementsOf(before);
+    }
+
+    @Test
+    void testAGraceNoteTakesThePitchThatTheHoverShowed() {
+        score.newSong();
+        score.selectDuration(Actions.GRACE_EIGHTH_NOTE_ACTION);
+
+        app.robot().moveMouse(score.insertionPoint(FIRST_LINE, ScoreDriver.MIDDLE_STAFF_LINE));
+        app.pause();
+        var press = score.insertionPoint(FIRST_LINE, HOST_STAFF_POSITION);
+        app.robot().moveMouse(press);
+        app.pause();
+
+        var shown = (NoteElement) AppDriver.readOnEventThread(EditModeManager::getPreviewElement);
+        assertThat(AppDriver.readOnEventThread(shown::getStaffPosition))
+            .as("the preview shows the pitch under the pointer")
+            .isEqualTo(HOST_STAFF_POSITION);
+
+        app.clickAt(press);
+
+        var grace = (NoteElement) lineNotes().getFirst();
+        assertThat(grace.getType()).as("the click places a grace note").isEqualTo(ElementType.GRACE_QUAVER);
+        assertThat(AppDriver.readOnEventThread(grace::getStaffPosition))
+            .as("the grace note has the pitch that the preview showed")
+            .isEqualTo(HOST_STAFF_POSITION);
     }
 
     @Test
