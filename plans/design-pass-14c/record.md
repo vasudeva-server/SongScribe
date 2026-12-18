@@ -15,7 +15,7 @@ Run by `/design-pass 14c` — register row `14c`, *Commands*.
 | 2 Class design | ✅ | ✅ | — | Findings agent: a5efe8839c33be650. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -91,7 +91,6 @@ register at step 9, before this file is deleted.
   `PasteboardAction`'s `CutAction`, `CopyAction`, `PasteAction` and `DeleteAction`.
   `ScoreViewController` also has private `handleCopy`, `handleCut`, `handlePaste` and
   `handleDelete`. Check whether they duplicate the dispatch.
-- **→ Step 5.** The target has no tests.
 - **→ Step 3.** `ScoreViewController.java:671-676`: the `InsertionPointMode.isActive()` guard in
   `handlePasteboardOp` is commented as protection for "any non-action dispatch path". If a
   request is a method call, name the caller that can reach it, or delete the guard.
@@ -102,12 +101,6 @@ register at step 9, before this file is deleted.
   returns in handlers whose actions carry `REQUIRES_SELECTION` flags.
 - **→ Step 3.** `Actions.java:379`: the static `resetToDefaults` reaches the controller only
   through `MainFrame.getInstance()` when a request is a method call.
-- **→ Step 5.** `NoOpMessageBus` and the swap in `MessageCenterTestHelper` stay while the bus
-  is a process-global.
-- **→ Step 5.** Preconditions written in step 4 throw `RuntimeError.exit`: `SelectionCoordinator`'s
-  `requireRange`, `requireSelectedLine` and `selectAll`, and `SongDocument.requireFile`. A test
-  that drives a request with the precondition broken, to see the throw, serves no caller.
-  `ScoreViewController.deselect`'s focus check has a caller that relies on it (`DeselectAction`).
 
 ## Domain promises decided
 
