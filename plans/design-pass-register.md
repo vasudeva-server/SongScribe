@@ -132,22 +132,24 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
-| 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
+| 14a | Message bus | `message`: `Message`, `MessageCenter`, `MessageSubscription`, `DebugMBassador` | ⏳ | Taken first: every message extends `Message`. `MessageSubscription` implements `lifecycle.Disposable`, which row 15 owns, so row 15 keeps that contract. What the application does when a handler throws is row 30's question, not this pass's. |
+| 14b | Document and song-change notifications | `message/notification`: `LintInputsDidChangeNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `EditWasReplayedNotification`, `EditWasRefusedNotification`, `DocumentDidLoadNotification`, `ActiveScriptDidChangeNotification` | ⏳ | Payloads are `Song`, `Mutation` and `ChangeReport`, all reviewed. Row 15 consumes them. |
+| 14c | Commands | `message/command`, and `message`: `SelectableMessage` | ⏳ | Each of the 26 commands has exactly one handler, in `ScoreViewController` or `MainFrame` (row 25). Posters are in rows 24, 25 and 26. Taken before them all, because the pass decides for every command at once whether a request with one handler goes through the bus. |
+| 15 | Undo and lifecycle | `undo`, `lifecycle`; `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
 | 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
 | 20 | Selection | `ui/selection` | ⏳ | |
-| 21 | Clipboard | `ui/clipboard` | ⏳ | |
-| 22 | Edit modes | `ui/edit` | ⏳ | |
+| 21 | Clipboard | `ui/clipboard`; `message/notification`: `ClipboardDidChangeNotification` | ⏳ | |
+| 22 | Edit modes | `ui/edit`; `message/notification`: `GraceModeStateDidChangeNotification`, `InsertionPointModeDidChangeNotification`, `PreviewElementDidChangeNotification` | ⏳ | |
 | 29 | Bindings | `binding`, `ui/binding` | ⏳ | Consumers today: `ui/dialog` (13 files), `ui/component` (2: `ScoreView`, which already owns a `Bindings`, and `ZoomStatusBarPanel`), `prefs` (1). `plans/bindings-outside-dialogs.md` adds `Actions` as an owner; `dom` is no consumer. |
-| 23 | Dialogs | `ui/dialog`, `ui/dialog/fontchooser` | ⏳ | *(undecomposed)* — `ui/dialog/fontchooser` has three subpackages: `listeners`, `model`, `panes`. |
-| 24 | Actions | `ui/action` | ⏳ | *(undecomposed)* — 60 files. |
-| 25 | Score components | `ui/component`, `ui/component/score`, `ui/component/toolbar` | ⏳ | *(undecomposed)* |
-| 26 | UI shell | `ui`, `ui/menu`, `ui/platform/mac`, `ui/playback` | ⏳ | *(undecomposed)* — `ui/platform` itself holds no files; everything is in `ui/platform/mac`, which holds six. |
+| 23 | Dialogs | `ui/dialog`, `ui/dialog/fontchooser`; `message/notification`: `DialogVisibilityDidChangeNotification` | ⏳ | *(undecomposed)* — `ui/dialog/fontchooser` has three subpackages: `listeners`, `model`, `panes`. |
+| 24 | Actions | `ui/action`; `message/notification`: `ElementTypeWasSelectedNotification`, `BarWasSelectedNotification`, `DurationWasSelectedNotification`, `ModeDidChangeNotification`, `RestModeDidChangeNotification` | ⏳ | *(undecomposed)* — 60 files. |
+| 25 | Score components | `ui/component`, `ui/component/score`, `ui/component/toolbar`; `message/notification`: `ApplicationDidBecomeActiveNotification`, `ApplicationDidEnterBackgroundNotification`, `LintCalloutWasDismissedNotification`, `LintMarkSelectionDidChangeNotification`, `LintMarkWasHoveredNotification`, `MenuWillOpenNotification`, `MusicSelectionDidChangeNotification`, `TextEditingDidChangeNotification` | ⏳ | *(undecomposed)* |
+| 26 | UI shell | `ui`, `ui/menu`, `ui/platform/mac`, `ui/playback`; `message/notification`: `PlaybackStateDidChangeNotification`, `ZoomDidChangeNotification` | ⏳ | *(undecomposed)* — `ui/platform` itself holds no files; everything is in `ui/platform/mac`, which holds six. |
 | 27 | MIDI | `midi` | ⏳ | |
-| 28  | Leaf utilities | `songscribe`: `FileExtensions`, and the generated `Strings` and `Version`; `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font`; plus `util`, `error`, `shape`, `prefs` | ⏳ | Swept as encountered; a pass of their own only if one earns it. `strings.properties` is this row's too. |
+| 28  | Leaf utilities | `songscribe`: `FileExtensions`, and the generated `Strings` and `Version`; `font`: `DocumentFonts`, `FontKey`, `ReferenceInk`, `SourceSans3Font`; plus `util`, `error`, `shape`, `prefs`; `message/notification`: `PrefsDidChangeNotification`, `RecentDocumentsDidChangeNotification` | ⏳ | Swept as encountered; a pass of their own only if one earns it. `strings.properties` is this row's too. |
 | 30 | Application entry point | `songscribe`: `SongScribe` | ⏳ | It starts every system above it and nothing consumes it, so it is reviewed after all of them. |
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked
@@ -431,7 +433,11 @@ the reason for it is still in hand.
   step: it follows the recorded change that caused the chain walk. A pass that changes how
   `UndoHistory` labels a step keeps that order, or states why the restamp may lead one.
 - **→ Pass 15.** `undo/UndoHistoryTest` was changed by pass 13 and is untriaged.
-- **→ Pass 14.** `Mutation` is a sealed partition, and a consumer reads it by type. `Mutation`
+- **→ Pass 25.** `MenuWillOpenNotification` is posted by `BasePopupButton.popupMenuWillBecomeVisible`,
+  and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
+- **→ Pass 14c.** `ScoreViewController.handleFirstSecondEnding` posts a `DeselectCommand`, which
+  `ScoreViewController.handleDeselect` handles: a class sends a command to itself through the bus.
+- **→ Pass 14b.** `Mutation` is a sealed partition, and a consumer reads it by type. `Mutation`
   permits `LineScopedMutation` (sealed; its method is `Line line()`), `LineInsertion`,
   `LineDeletion` and `DocumentMutation` (six records: `SongMetadataChange`, `TempoChange`,
   `FootnotesChange`, `RowHeightAdjustmentChange`, `LyricsChange`, `FontChange`).
