@@ -182,7 +182,6 @@ final class AppDriver {
 
         robot = BasicRobot.robotWithCurrentAwtHierarchy();
         window = new FrameFixture(robot, MainFrame.getInstance());
-        window.show();
     }
 
     private static synchronized void initMainFrame() {
