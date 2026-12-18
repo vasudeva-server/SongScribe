@@ -294,30 +294,6 @@ collect_refusals() {
   done
 }
 
-readonly MAX_ALERT_SECONDS=120
-
-# Time Out is an app that covers the screen for a break, and the clicks of the e2e tests then
-# land on its cover. The alert holds the run until the user closes it, or until it closes itself.
-# Succeed only when it closed itself, which shows that nobody is at the Mac.
-time_out_alert_was_ignored() {
-  [[ "$(osascript - "$MAX_ALERT_SECONDS" <<'APPLESCRIPT'
-on run arguments
-	set isRunning to false
-
-	tell application "System Events"
-		set isRunning to (count of (processes whose name is "Time Out")) > 0
-	end tell
-
-	if not isRunning then return false
-
-	beep
-	set reply to display alert "Be sure that nothing (like Time Out) will interfere with the tests!" giving up after ((item 1 of arguments) as integer)
-	return gave up of reply
-end run
-APPLESCRIPT
-  )" == true ]]
-}
-
 readonly MAX_UNLOCK_WAIT_SECONDS=5
 
 # macOS can unlock by itself when the display wakes, but not after the user locked the screen.
@@ -446,10 +422,9 @@ if ! "$PROJECT_DIR/gradlew" -q testClasses --project-dir "$PROJECT_DIR"; then
   exit 1
 fi
 
-# The alert shows only when the user seems present. This comes before caffeinate, which wakes the
-# display and so makes the user seem present.
+# The check comes before caffeinate, which wakes the display and so makes the user seem present.
 if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v osascript >/dev/null; then
-  if user_is_away || no_input_since_unattended_run || time_out_alert_was_ignored; then
+  if user_is_away || no_input_since_unattended_run; then
     trap record_unattended_run_end EXIT
   fi
 fi
