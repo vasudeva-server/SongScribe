@@ -254,7 +254,9 @@ enum SongFixture {
     /** Two lines of two notes. */
     TWO_LINES_OF_TWO_NOTES("two-lines-of-two-notes", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),
-        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1))),
+        Place.LAST_NOTE_OF_FIRST_LINE, onFirstLine(1),
+        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0),
+        Place.SECOND_NOTE_OF_SECOND_LINE, onSecondLine(1))),
 
     /** Two notes, tied. */
     TWO_TIED_NOTES("two-tied-notes", Map.of(

@@ -23,7 +23,6 @@ package songscribe.ui.component;
 import javax.swing.event.PopupMenuEvent;
 
 import net.engio.mbassy.listener.Handler;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.message.MessageSubscription;
@@ -89,7 +88,7 @@ public class TupletPopupButton extends PopupMenuButton {
      * When no grade applies the previous default is kept: the whole button is disabled.
      */
     private void updateDefaultAction() {
-        var info = controller.canToggleTuplet();
+        var info = controller.tupletToggleInfo();
 
         for (var action : Actions.TOGGLE_TUPLET_ACTIONS) {
             if (info.validGrades().contains(action.getGrade())) {

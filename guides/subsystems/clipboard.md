@@ -7,7 +7,7 @@ Read `FragmentPaste` first.
 - `songscribe.ui.clipboard`
 - `ClipboardDidChangeNotification`
 - `PasteModeManager`
-- `PasteboardAction`
+- `ScoreFocusedEditAction`
 
 ## Rules
 

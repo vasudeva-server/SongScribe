@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 
@@ -30,13 +31,13 @@ import songscribe.ui.component.MainFrame;
 
 abstract class UndoRedoAction extends UIAction {
 
-    UndoRedoAction(MainFrame mainFrame, String initialLabel, String iconName, int acceleratorModifiers) {
+    /**
+     * @param presentation without an accelerator: both actions use Z, with these modifiers
+     */
+    UndoRedoAction(MainFrame mainFrame, ActionPresentation presentation, int acceleratorModifiers) {
         super(
             mainFrame,
-            initialLabel,
-            iconName,
-            KeyEvent.VK_Z,
-            acceleratorModifiers,
+            presentation.withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Z, acceleratorModifiers)),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
@@ -49,10 +50,8 @@ abstract class UndoRedoAction extends UIAction {
     abstract boolean stackHasStep();
 
     @Override
-    public final boolean updateEnabledState() {
-        var enabledState = super.updateEnabledState() && stackHasStep();
-        setEnabled(enabledState);
-        return enabledState;
+    protected final boolean enableFromOwnRule() {
+        return stackHasStep();
     }
 
     @Handler

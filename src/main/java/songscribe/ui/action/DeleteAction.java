@@ -26,10 +26,11 @@ import javax.swing.KeyStroke;
 import songscribe.Strings;
 import songscribe.hit.HitTarget;
 import songscribe.ui.component.MainFrame;
+import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
-public final class DeleteAction extends PasteboardAction {
+public final class DeleteAction extends ScoreFocusedEditAction {
 
     public static DeleteAction createAction(MainFrame mainFrame) {
         return new DeleteAction(mainFrame);
@@ -38,10 +39,7 @@ public final class DeleteAction extends PasteboardAction {
     private DeleteAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_EDIT_DELETE),
-            "edit-delete",
-            0,
-            0,
+            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DELETE)).withCommand("edit-delete"),
             Flag.DISABLE_WHEN_PLAYING,
             // In grace mode a lyric is the only selectable thing, so this deletes a syllable
             // and leaves every element index in place; canDeleteLine is false without a
@@ -70,14 +68,7 @@ public final class DeleteAction extends PasteboardAction {
     }
 
     @Override
-    protected boolean updateScoreEnabledState() {
-        // Inherits the terminal veto every pasteboard operation shares, leaving the rest
-        // to the checks below.
-        if (!super.updateScoreEnabledState()) {
-            return false;
-        }
-
-        var scoreView = getScoreView();
+    protected boolean hasOperand(ScoreView scoreView) {
         var selection = scoreView.getSelectionCoordinator();
 
         return selection.getSelectedTarget() instanceof HitTarget.Lyric ||

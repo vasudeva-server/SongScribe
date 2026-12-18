@@ -21,6 +21,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -35,10 +36,9 @@ public final class NewAction extends UIAction {
     private NewAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_FILE_NEW),
-            "new-document",
-            KeyEvent.VK_N,
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_NEW))
+                .withCommand("new-document")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_PLAYING
         );
     }

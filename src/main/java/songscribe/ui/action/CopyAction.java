@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -28,7 +29,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
-public final class CopyAction extends PasteboardAction {
+public final class CopyAction extends ScoreFocusedEditAction {
 
     public static CopyAction createAction(MainFrame mainFrame) {
         return new CopyAction(mainFrame);
@@ -37,10 +38,9 @@ public final class CopyAction extends PasteboardAction {
     private CopyAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_EDIT_COPY),
-            "edit-copy",
-            KeyEvent.VK_C,
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_COPY))
+                .withCommand("edit-copy")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_PLAYING,
             // Acts only on a range selection, and none can exist in grace mode: it runs
             // inside EDIT mode, where a lyric is the only selectable thing.

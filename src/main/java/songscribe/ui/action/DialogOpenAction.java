@@ -28,8 +28,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.BaseDialog;
 
-import static songscribe.util.StringUtils.toKebabCase;
-
 /**
  * An action that opens a dialog, built per opening so that it can be disposed on close. See
  * {@link BaseDialog}, which states that rule and the one {@link #open()} keeps.
@@ -40,19 +38,13 @@ public class DialogOpenAction<T extends BaseDialog> extends UIAction {
 
     private final Function<? super MainFrame, ? extends T> dialogFactory;
 
-    public DialogOpenAction(MainFrame mainFrame, String name, Function<? super MainFrame, ? extends T> dialogFactory, Flag... flags) {
-        this(mainFrame, name, 0, 0, dialogFactory, flags);
-    }
-
     public DialogOpenAction(
         MainFrame mainFrame,
-        String name,
-        int virtualKey,
-        int modifiers,
+        ActionPresentation presentation,
         Function<? super MainFrame, ? extends T> dialogFactory,
         Flag... flags
     ) {
-        super(mainFrame, name, toKebabCase(name), virtualKey, modifiers, flags);
+        super(mainFrame, presentation, flags);
         this.dialogFactory = dialogFactory;
         setFlags(Flag.OPENS_DIALOG);
     }

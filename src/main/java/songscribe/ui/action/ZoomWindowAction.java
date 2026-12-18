@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -40,9 +41,11 @@ public final class ZoomWindowAction extends UIAction {
     private ZoomWindowAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_WINDOW_ZOOM),
-            "window-zoom",
-            KeyEvent.VK_Z, UIUtils.MENU_SHORTCUT_MASK | InputEvent.ALT_DOWN_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_ZOOM))
+                .withCommand("window-zoom")
+                .withAccelerator(
+                    KeyStroke.getKeyStroke(KeyEvent.VK_Z, UIUtils.MENU_SHORTCUT_MASK | InputEvent.ALT_DOWN_MASK)
+                ),
             // Changes the window only; the document is untouched.
             Flag.ENABLED_IN_GRACE_MODE
         );

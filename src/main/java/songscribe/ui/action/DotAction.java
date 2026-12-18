@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import org.jspecify.annotations.Nullable;
 
@@ -36,15 +37,19 @@ import songscribe.ui.component.MainFrame;
 public final class DotAction<E extends StaffElement & Dottable> extends PreviewElementAction
     implements UIAction.ElementModifiable<E>, UIAction.WidensColumn<E> {
 
+    private static final int ICON_SIZE = 18;
+
     private final Dots dots;
 
     public static DotAction<?> createDotAction(MainFrame mainFrame) {
         return new DotAction<>(
             mainFrame,
             Dots.ONE,
-            Strings.get(Strings.ACTION_DOT_SINGLE), "@\uF372", 18,
-            "add-dot", Strings.get(Strings.ACTION_DOT_SINGLE_TOOLTIP),
-            KeyEvent.VK_PERIOD, 0,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DOT_SINGLE))
+                .withIcon("@\uF372", ICON_SIZE)
+                .withCommand("add-dot")
+                .withTooltip(Strings.get(Strings.ACTION_DOT_SINGLE_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, 0)),
             Strings.ACTION_EDIT_OP_TOGGLE_DOT
         );
     }
@@ -53,9 +58,10 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
         return new DotAction<>(
             mainFrame,
             Dots.TWO,
-            Strings.get(Strings.ACTION_DOT_DOUBLE), "@\uF395", 18,
-            "add-double-dot", Strings.get(Strings.ACTION_DOT_DOUBLE_TOOLTIP),
-            0, 0,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DOT_DOUBLE))
+                .withIcon("@\uF395", ICON_SIZE)
+                .withCommand("add-double-dot")
+                .withTooltip(Strings.get(Strings.ACTION_DOT_DOUBLE_TOOLTIP)),
             Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_DOT
         );
     }
@@ -66,24 +72,12 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
     private DotAction(
         MainFrame mainFrame,
         Dots dots,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        String tooltip,
-        int virtualKey,
-        int modifiers,
+        ActionPresentation presentation,
         String undoOpNameKey
     ) {
         super(
             mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
-            virtualKey,
-            modifiers,
+            presentation,
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_BAR_SELECTED,
             Flag.ENABLE_WHEN_DURATION_SELECTED,

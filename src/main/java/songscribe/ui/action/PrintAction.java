@@ -21,6 +21,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.LocalizedMessage;
@@ -38,10 +39,9 @@ public final class PrintAction extends UIAction {
     private PrintAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_FILE_PRINT),
-            "print-document",
-            KeyEvent.VK_P,
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_PRINT))
+                .withCommand("print-document")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_P, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.OPENS_DIALOG
         );

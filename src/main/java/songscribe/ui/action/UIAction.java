@@ -26,7 +26,6 @@ import java.util.Arrays;
 import java.util.TreeMap;
 import java.util.function.ObjIntConsumer;
 import javax.swing.AbstractAction;
-import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
@@ -55,6 +54,7 @@ import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -124,15 +124,6 @@ public class UIAction extends AbstractAction implements Disposable {
         boolean isSelected();
 
         void setSelected(boolean selected);
-
-        /**
-         * Swing buttons toggle themselves; keyboard shortcuts do not.
-         */
-        default void toggleOnKeyboardShortcut(ActionEvent e) {
-            if (e.getSource() instanceof JRootPane) {
-                setSelected(!isSelected());
-            }
-        }
     }
 
     public interface Reflectable<E extends StaffElement> extends Selectable {
@@ -299,56 +290,21 @@ public class UIAction extends AbstractAction implements Disposable {
 
     private final MessageSubscription subscription;
 
-    public UIAction(MainFrame mainFrame, @Nullable String name, @Nullable String actionCommand, Flag... flags) {
-        this(mainFrame, name, null, 0, actionCommand, null, 0, 0, flags);
-    }
-
-    public UIAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String actionCommand,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        this(mainFrame, name, null, 0, actionCommand, null, virtualKey, modifiers, flags);
-    }
-
-    public UIAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        @Nullable String actionCommand,
-        @Nullable String tooltip,
-        Flag... flags
-    ) {
-        this(mainFrame, name, icon, size, actionCommand, tooltip, 0, 0, flags);
-    }
-
-    public UIAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        @Nullable String actionCommand,
-        @Nullable String tooltip,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(name);
+    public UIAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
+        super(presentation.name());
         this.mainFrame = mainFrame;
-        putValue(ACTION_COMMAND_KEY, actionCommand);
-        putValue(SHORT_DESCRIPTION, tooltip);
-        setIcon(icon, size);
+        putValue(ACTION_COMMAND_KEY, presentation.actionCommand());
+        putValue(SHORT_DESCRIPTION, presentation.tooltip());
+        var icon = presentation.icon();
 
-        if (virtualKey != 0) {
-            putValue(
-                ACCELERATOR_KEY,
-                KeyStroke.getKeyStroke(virtualKey, modifiers)
-            );
+        if (icon != null) {
+            setIcon(icon);
+        }
 
+        var accelerator = presentation.accelerator();
+
+        if (accelerator != null) {
+            putValue(ACCELERATOR_KEY, accelerator);
             UIUtils.addAction(mainFrame.getRootPane(), this);
         }
 
@@ -383,6 +339,10 @@ public class UIAction extends AbstractAction implements Disposable {
         return mainFrame.getScoreViewController();
     }
 
+    protected MusicEditOperations getMusicEditOperations() {
+        return mainFrame.getMusicEditOperations();
+    }
+
     protected Song getSong() {
         return mainFrame.getScoreView().getSong();
     }
@@ -409,17 +369,10 @@ public class UIAction extends AbstractAction implements Disposable {
         return (flags & flag.getValue()) != 0;
     }
 
-    public void setIcon(@Nullable String icon, int size) {
-        if (icon == null) {
-            return;
-        }
+    public void setIcon(ActionPresentation.Icon actionIcon) {
+        var icon = actionIcon.source();
+        var size = actionIcon.size();
 
-        /*
-          icon can be:
-          - A tagged Unicode character representing an icon
-            in the FontUtils.ICON_FONT or FontUtils.NOTE_FONT
-          - An SVG icon filename
-         */
         if (icon.endsWith(".svg")) {
             var svgIcon = GraphicUtils.getScaledThemedSVGIcon(icon, size);
             putValue(LARGE_ICON_KEY, svgIcon);
@@ -450,10 +403,6 @@ public class UIAction extends AbstractAction implements Disposable {
 
     public String getActionCommand() {
         return (String) getValue(ACTION_COMMAND_KEY);
-    }
-
-    public void setActionCommand(String actionCommand) {
-        putValue(ACTION_COMMAND_KEY, actionCommand);
     }
 
     public KeyStroke getAccelerator() {
@@ -487,10 +436,6 @@ public class UIAction extends AbstractAction implements Disposable {
         getScoreView().getUndoHistory().withPendingOpName(getUndoOpName(), () -> performAction(e));
     }
 
-    /**
-     * A {@link Selectable} action calls {@link Selectable#toggleOnKeyboardShortcut} first, or a
-     * keyboard shortcut does not change its selected state.
-     */
     protected void performAction(ActionEvent e) {
     }
 
@@ -515,7 +460,7 @@ public class UIAction extends AbstractAction implements Disposable {
                 enableFromDurationSelection(activeSelection) &&
                 enableFromLineSelection(scoreView) &&
                 enableFromSongState() &&
-                enableFromScoreRule();
+                enableFromOwnRule();
         setEnabled(enable);
         return enable;
     }
@@ -773,15 +718,13 @@ public class UIAction extends AbstractAction implements Disposable {
     }
 
     /**
-     * The last check, so it runs only when every flag allows the action: whether the score
-     * allows this action on what is selected now. Answers {@code true} unless a subclass
-     * overrides it.
+     * The last check, so it runs only when every flag allows the action: the action's own rule
+     * for whether it is enabled. Answers {@code true} unless a subclass overrides it.
      *
-     * @implSpec An override reads the score and the selection and changes nothing. It answers
-     *     {@code false} when nothing is selected, and may assume the selection checks above it
-     *     have passed.
+     * @implSpec An override states the action's own rule over the score, the selection or the
+     *     document, and changes nothing. It may assume the checks above it have passed.
      */
-    protected boolean enableFromScoreRule() {
+    protected boolean enableFromOwnRule() {
         return true;
     }
 

@@ -30,8 +30,8 @@ import javax.swing.KeyStroke;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreViewController;
 
 public final class ToggleNotationAction extends UIAction {
 
@@ -43,22 +43,23 @@ public final class ToggleNotationAction extends UIAction {
         KeyStroke.getKeyStroke(KeyEvent.VK_G, InputEvent.SHIFT_DOWN_MASK);
     public static final KeyStroke FALL_KEYSTROKE = KeyStroke.getKeyStroke(KeyEvent.VK_F, 0);
 
-    private final Predicate<? super ScoreViewController> canToggle;
-    private final Consumer<? super ScoreViewController> operation;
+    private final Predicate<? super MusicEditOperations> canToggle;
+    private final Consumer<? super ToggleNotationAction> operation;
 
     public static ToggleNotationAction createBeamAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
             mainFrame,
-            Strings.get(Strings.ACTION_BEAM_TOGGLE),
-            "beam.svg",
-            28,
-            "toggle-beam",
-            Strings.get(Strings.ACTION_BEAM_TOGGLE_TOOLTIP),
-            BEAM_KEYSTROKE,
-            Flag.REQUIRES_MULTIPLE_SELECTION,
-            ScoreViewController::canToggleBeaming,
-            ScoreViewController::toggleBeam,
-            Strings.ACTION_EDIT_OP_TOGGLE_BEAM
+            ActionPresentation.named(Strings.get(Strings.ACTION_BEAM_TOGGLE))
+                .withIcon("beam.svg", 28)
+                .withCommand("toggle-beam")
+                .withTooltip(Strings.get(Strings.ACTION_BEAM_TOGGLE_TOOLTIP))
+                .withAccelerator(BEAM_KEYSTROKE),
+            new Behavior(
+                Flag.REQUIRES_MULTIPLE_SELECTION,
+                MusicEditOperations::canToggleBeaming,
+                action -> action.getMusicEditOperations().toggleBeaming(),
+                Strings.ACTION_EDIT_OP_TOGGLE_BEAM
+            )
         );
     }
 
@@ -70,23 +71,24 @@ public final class ToggleNotationAction extends UIAction {
     public static ToggleNotationAction createTieAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
             mainFrame,
-            Strings.get(Strings.ACTION_TIE_TOGGLE),
-            "@\uF373",
-            20,
-            "toggle-tie",
-            Strings.get(Strings.ACTION_TIE_TOGGLE_TOOLTIP),
-            TIE_KEYSTROKE,
-            Flag.REQUIRES_SELECTION,
-            ScoreViewController::canToggleTie,
-            ScoreViewController::toggleTie,
-            Strings.ACTION_EDIT_OP_TOGGLE_TIE
+            ActionPresentation.named(Strings.get(Strings.ACTION_TIE_TOGGLE))
+                .withIcon("@\uF373", 20)
+                .withCommand("toggle-tie")
+                .withTooltip(Strings.get(Strings.ACTION_TIE_TOGGLE_TOOLTIP))
+                .withAccelerator(TIE_KEYSTROKE),
+            new Behavior(
+                Flag.REQUIRES_SELECTION,
+                MusicEditOperations::canToggleTie,
+                action -> action.getMusicEditOperations().toggleTie(),
+                Strings.ACTION_EDIT_OP_TOGGLE_TIE
+            )
         );
     }
 
     /**
      * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a
      * single selected note pairs with the note before it. The real gate is
-     * {@code ScoreViewController.canToggleGlissando}.
+     * {@code MusicEditOperations.canToggleGlissando}.
      * <p>
      * The undo-op-name key is {@code null}: {@code SlideOperations} labels its own bracket, so
      * the action must not impose a static label.
@@ -94,22 +96,23 @@ public final class ToggleNotationAction extends UIAction {
     public static ToggleNotationAction createGlissandoAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
             mainFrame,
-            Strings.get(Strings.ACTION_GLISSANDO_TOGGLE),
-            "connecting-glissando.svg",
-            26,
-            "toggle-glissando",
-            Strings.get(Strings.ACTION_GLISSANDO_TOGGLE_TOOLTIP),
-            GLISSANDO_KEYSTROKE,
-            Flag.REQUIRES_SELECTION,
-            ScoreViewController::canToggleGlissando,
-            ScoreViewController::toggleGlissando,
-            null
+            ActionPresentation.named(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE))
+                .withIcon("connecting-glissando.svg", 26)
+                .withCommand("toggle-glissando")
+                .withTooltip(Strings.get(Strings.ACTION_GLISSANDO_TOGGLE_TOOLTIP))
+                .withAccelerator(GLISSANDO_KEYSTROKE),
+            new Behavior(
+                Flag.REQUIRES_SELECTION,
+                MusicEditOperations::canToggleGlissando,
+                action -> action.getScoreViewController().toggleGlissando(),
+                null
+            )
         );
     }
 
     /**
      * Takes {@link Flag#REQUIRES_SELECTION}, not {@link Flag#REQUIRES_MULTIPLE_SELECTION}: a
-     * fall applies to a single note. The real gate is {@code ScoreViewController.canToggleFall}.
+     * fall applies to a single note. The real gate is {@code MusicEditOperations.canToggleFall}.
      * <p>
      * The undo-op-name key is {@code null}: {@code SlideOperations} labels its own bracket, so
      * the action must not impose a static label.
@@ -117,58 +120,52 @@ public final class ToggleNotationAction extends UIAction {
     public static ToggleNotationAction createFallAction(MainFrame mainFrame) {
         return new ToggleNotationAction(
             mainFrame,
-            Strings.get(Strings.ACTION_FALL_TOGGLE),
-            "fall.svg",
-            26,
-            "toggle-fall",
-            Strings.get(Strings.ACTION_FALL_TOGGLE_TOOLTIP),
-            FALL_KEYSTROKE,
-            Flag.REQUIRES_SELECTION,
-            ScoreViewController::canToggleFall,
-            ScoreViewController::toggleFall,
-            null
+            ActionPresentation.named(Strings.get(Strings.ACTION_FALL_TOGGLE))
+                .withIcon("fall.svg", 26)
+                .withCommand("toggle-fall")
+                .withTooltip(Strings.get(Strings.ACTION_FALL_TOGGLE_TOOLTIP))
+                .withAccelerator(FALL_KEYSTROKE),
+            new Behavior(
+                Flag.REQUIRES_SELECTION,
+                MusicEditOperations::canToggleFall,
+                action -> action.getScoreViewController().toggleFall(),
+                null
+            )
         );
     }
 
-    private ToggleNotationAction(
-        MainFrame mainFrame,
-        String name,
-        String icon,
-        int size,
-        String actionCommand,
-        String tooltip,
-        KeyStroke keyStroke,
+    /**
+     * @param selectionSizeFlag the {@link Flag} that says how many elements the selection needs
+     * @param undoOpNameKey {@code null} when the operation labels its own bracket
+     */
+    private record Behavior(
         Flag selectionSizeFlag,
-        Predicate<? super ScoreViewController> canToggle,
-        Consumer<? super ScoreViewController> operation,
+        Predicate<? super MusicEditOperations> canToggle,
+        Consumer<? super ToggleNotationAction> operation,
         @Nullable String undoOpNameKey
-    ) {
+    ) {}
+
+    private ToggleNotationAction(MainFrame mainFrame, ActionPresentation presentation, Behavior behavior) {
         super(
             mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
-            keyStroke.getKeyCode(),
-            keyStroke.getModifiers(),
-            selectionSizeFlag,
+            presentation,
+            behavior.selectionSizeFlag(),
             Flag.DISABLE_WHEN_BAR_SELECTED,
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
-        this.canToggle = canToggle;
-        this.operation = operation;
-        setUndoOpNameKey(undoOpNameKey);
+        canToggle = behavior.canToggle();
+        operation = behavior.operation();
+        setUndoOpNameKey(behavior.undoOpNameKey());
     }
 
     @Override
-    protected boolean enableFromScoreRule() {
-        return canToggle.test(getScoreViewController());
+    protected boolean enableFromOwnRule() {
+        return canToggle.test(getMusicEditOperations());
     }
 
     @Override
     protected void performAction(ActionEvent e) {
-        operation.accept(getScoreViewController());
+        operation.accept(this);
     }
 }

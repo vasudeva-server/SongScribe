@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import org.jspecify.annotations.Nullable;
 
@@ -31,7 +32,7 @@ import songscribe.message.MessageCenter;
 import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.ui.component.MainFrame;
 
-public final class RestModeAction extends SelectableUIAction implements UIAction.Reflectable<StaffElement> {
+public final class RestModeAction extends ToggleUIAction implements UIAction.Reflectable<StaffElement> {
 
     public static RestModeAction createAction(MainFrame mainFrame) {
         return new RestModeAction(mainFrame);
@@ -40,13 +41,11 @@ public final class RestModeAction extends SelectableUIAction implements UIAction
     private RestModeAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_REST_MODE),
-            "@\uF371",
-            22,
-            "rest-mode",
-            Strings.get(Strings.ACTION_REST_MODE_TOOLTIP),
-            KeyEvent.VK_R,
-            0,
+            ActionPresentation.named(Strings.get(Strings.ACTION_REST_MODE))
+                .withIcon("@\uF371", 22)
+                .withCommand("rest-mode")
+                .withTooltip(Strings.get(Strings.ACTION_REST_MODE_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, 0)),
             Flag.REQUIRES_EMPTY_SELECTION,
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_BAR_SELECTED,
@@ -67,8 +66,7 @@ public final class RestModeAction extends SelectableUIAction implements UIAction
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        toggleOnKeyboardShortcut(e);
+    protected void applySelectedState(ActionEvent e) {
         MessageCenter.post(new RestModeDidChangeNotification());
     }
 }

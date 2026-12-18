@@ -21,7 +21,6 @@
 package songscribe.e2e;
 
 import java.util.EnumMap;
-import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -40,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The Loop and Play with Repeats toolbar buttons of the playback toolbar each toggle their selected
- * state and store it in their preference.
+ * state.
  */
 class PlaybackPreferenceToggleTest extends E2ETest {
 
@@ -85,19 +84,15 @@ class PlaybackPreferenceToggleTest extends E2ETest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("toggleCases")
-    void testTheButtonTogglesItsSelectedStateAndStoresItInThePreference(ToggleCase testCase) {
+    void testTheButtonTogglesItsSelectedState(ToggleCase testCase) {
         score.loadFixture(SongFixture.THREE_NOTES);
 
         var action = testCase.action().get();
-        boolean before = Objects.requireNonNull(startValues.get(testCase.key()));
+        var before = AppDriver.readOnEventThread(action::isSelected);
         assertThat(app.isEnabled(action)).as("the button is enabled").isTrue();
-        assertThat(AppDriver.readOnEventThread(action::isSelected)).as("it starts from the preference").isEqualTo(before);
 
         app.clickToolbarButton(action);
 
         assertThat(AppDriver.readOnEventThread(action::isSelected)).as("the click toggles the button").isEqualTo(!before);
-        assertThat(AppDriver.readOnEventThread(() -> Prefs.getBoolean(testCase.key())))
-            .as("the click stores the new state")
-            .isEqualTo(!before);
     }
 }

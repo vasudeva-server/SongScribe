@@ -33,7 +33,12 @@ public class PreferencesOpenAction
     public PreferencesOpenAction(MainFrame mainFrame) {
         // Modeless, and a preference change re-lays the score out without moving an element
         // to another index, so the mouse interaction grace mode is in keeps going underneath it.
-        super(mainFrame, Strings.get(Strings.ACTION_SETTINGS), PreferencesDialog::new, Flag.ENABLED_IN_GRACE_MODE);
+        super(
+            mainFrame,
+            ActionPresentation.namedWithKebabCommand(Strings.get(Strings.ACTION_SETTINGS)),
+            PreferencesDialog::new,
+            Flag.ENABLED_IN_GRACE_MODE
+        );
     }
 
     @Override

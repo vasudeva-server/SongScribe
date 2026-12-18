@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.TupletGrade;
 
 /**
- * What the tuplet menu shows for a selection: {@link RangeQueries#canToggleTuplet}'s answer.
+ * What the tuplet menu shows for a selection: {@link RangeQueries#tupletToggleInfo}'s answer.
  * It enables and checks the menu items only; the edit asks its own question when it runs.
  *
  * @param validGrades   empty when the selection holds part of a tuplet

@@ -26,8 +26,6 @@ import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.dialog.AboutDialog;
 
-import static songscribe.util.StringUtils.toKebabCase;
-
 /**
  * Opens the About window. Not a {@link DialogOpenAction}: {@link AboutDialog} disposes itself on
  * dismissal and is built fresh each time.
@@ -37,15 +35,18 @@ public final class AboutOpenAction extends UIAction implements UIAction.AppMenuA
     private static final String NATIVE_MENU_TITLE = "About";
 
     public static AboutOpenAction createAction(MainFrame mainFrame) {
-        return new AboutOpenAction(mainFrame, Strings.get(Strings.ACTION_ABOUT));
+        return new AboutOpenAction(mainFrame);
     }
 
-    // The action command is derived from the name, so the name is computed by the
-    // factory rather than inline in the super() call.
-    private AboutOpenAction(MainFrame mainFrame, String name) {
+    private AboutOpenAction(MainFrame mainFrame) {
         // Modeless and touching no document: the mouse interaction grace mode is in keeps
         // going underneath it.
-        super(mainFrame, name, toKebabCase(name), Flag.OPENS_DIALOG, Flag.ENABLED_IN_GRACE_MODE);
+        super(
+            mainFrame,
+            ActionPresentation.namedWithKebabCommand(Strings.get(Strings.ACTION_ABOUT)),
+            Flag.OPENS_DIALOG,
+            Flag.ENABLED_IN_GRACE_MODE
+        );
     }
 
     @Override

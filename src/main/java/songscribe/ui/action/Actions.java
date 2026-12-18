@@ -367,9 +367,9 @@ public final class Actions {
         DYNAMIC_MARKING_ACTION_GROUP.reset();
         NON_DURATION_ACTION_GROUP.reset();
 
-        REST_ACTION.reset();
-        FERMATA_ACTION.reset();
-        TRILL_ACTION.reset();
+        REST_ACTION.setSelected(false);
+        FERMATA_ACTION.setSelected(false);
+        TRILL_ACTION.setSelected(false);
 
         // The select() above does nothing when the quarter note is already selected, and the
         // resets after it are silent, so without this the preview keeps the previous

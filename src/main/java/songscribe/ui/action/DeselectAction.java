@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -36,10 +37,9 @@ public final class DeselectAction extends UIAction {
     private DeselectAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_EDIT_DESELECT),
-            "deselect",
-            KeyEvent.VK_D,
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_DESELECT))
+                .withCommand("deselect")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.REQUIRES_SELECTION,
             Flag.DISABLE_WHEN_PLAYING,
             // A selected line is still a selection this action must be able to dismiss.
@@ -49,6 +49,12 @@ public final class DeselectAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        getScoreViewController().deselect();
+        // The menu and the accelerator reach this while another component holds focus, and the
+        // key then belongs to that component, not to the score's selection.
+        if (!getScoreView().isFocusOwner()) {
+            return;
+        }
+
+        getScoreView().deselect();
     }
 }

@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import com.formdev.flatlaf.util.SystemInfo;
 
@@ -41,14 +42,18 @@ public class QuitAction extends UIAction {
     // Not ENABLED_IN_GRACE_MODE: shutdown ends grace entry, which removes the grace note that
     // waits for its host, even when the user then cancels the shutdown.
     protected QuitAction(MainFrame mainFrame) {
+        super(mainFrame, presentation());
+    }
+
+    private static ActionPresentation presentation() {
+        var presentation = ActionPresentation.named(NAME).withCommand("quit");
+
         // On macOS, the system sets the accelerator for the Quit menu item
-        super(
-            mainFrame,
-            NAME,
-            "quit",
-            SystemInfo.isMacOS ? 0 : KeyEvent.VK_F4,
-            SystemInfo.isMacOS ? 0 : InputEvent.ALT_DOWN_MASK
-        );
+        if (SystemInfo.isMacOS) {
+            return presentation;
+        }
+
+        return presentation.withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F4, InputEvent.ALT_DOWN_MASK));
     }
 
     @Override

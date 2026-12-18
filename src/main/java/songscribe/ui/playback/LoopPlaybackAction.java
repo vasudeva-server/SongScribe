@@ -21,10 +21,13 @@ package songscribe.ui.playback;
 
 import songscribe.Strings;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.component.MainFrame;
 
 public final class LoopPlaybackAction extends PreferenceToggleAction {
+
+    private static final int ICON_SIZE = 20;
 
     public static LoopPlaybackAction createAction(MainFrame mainFrame) {
         return new LoopPlaybackAction(mainFrame);
@@ -33,12 +36,13 @@ public final class LoopPlaybackAction extends PreferenceToggleAction {
     private LoopPlaybackAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_PLAY_LOOP),
-            "@\uF358",
-            20,
-            "loop-playback",
-            Strings.get(Strings.ACTION_PLAY_LOOP_TOOLTIP),
-            PrefsKey.LOOP_PLAYBACK,
+            new Definition(
+                Strings.get(Strings.ACTION_PLAY_LOOP),
+                new ActionPresentation.Icon("@\uF358", ICON_SIZE),
+                "loop-playback",
+                PrefsKey.LOOP_PLAYBACK,
+                Strings.get(Strings.ACTION_PLAY_LOOP_TOOLTIP)
+            ),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT,
             Flag.DISABLE_WHEN_MIDI_UNAVAILABLE

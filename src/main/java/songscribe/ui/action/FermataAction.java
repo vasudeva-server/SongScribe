@@ -40,19 +40,16 @@ public final class FermataAction extends NoteOnlyAction {
     private FermataAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_FERMATA),
-            null,
-            0,
-            "fermata",
-            Strings.get(Strings.ACTION_FERMATA_TOOLTIP),
+            ActionPresentation.named(Strings.get(Strings.ACTION_FERMATA))
+                .withCommand("fermata")
+                .withTooltip(Strings.get(Strings.ACTION_FERMATA_TOOLTIP)),
             withFlags(NoteOnlyAction.FLAGS, Flag.REQUIRES_SINGLE_SELECTION)
         );
         setUndoOpNameKey(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA);
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        toggleOnKeyboardShortcut(e);
+    protected void applySelectedState(ActionEvent e) {
         applyToSelectionIfActive();
     }
 

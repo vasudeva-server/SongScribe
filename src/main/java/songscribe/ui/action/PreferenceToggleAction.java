@@ -22,37 +22,48 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
 
 /**
- * A toggle whose selected state is a boolean preference: it starts from the stored value, and
- * each toggle stores the new one.
+ * A toggle whose checked state is a boolean preference: it starts from the stored value, and each
+ * change of the state stores the new one, by whatever route the state changes.
  */
-public abstract class PreferenceToggleAction extends SelectableUIAction {
+public abstract class PreferenceToggleAction extends ToggleUIAction {
 
-    private final PrefsKey prefsKey;
-
-    protected PreferenceToggleAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
+    /**
+     * A preference toggle is a toolbar button, so it always has a name, an icon and a tooltip.
+     */
+    public record Definition(
+        String name,
+        ActionPresentation.Icon icon,
         String actionCommand,
-        @Nullable String tooltip,
         PrefsKey prefsKey,
-        Flag... flags
+        String tooltip
     ) {
-        super(mainFrame, name, icon, size, actionCommand, tooltip, flags);
-        this.prefsKey = prefsKey;
+
+        ActionPresentation presentation() {
+            return new ActionPresentation(name, icon, actionCommand, null, tooltip);
+        }
+    }
+
+    protected PreferenceToggleAction(MainFrame mainFrame, Definition definition, Flag... flags) {
+        super(mainFrame, definition.presentation(), flags);
+        var prefsKey = definition.prefsKey();
         setSelected(Prefs.getBoolean(prefsKey));
+
+        // Do not move this into an override of setSelected: a click on the button changes the
+        // state through putValue(SELECTED_KEY) (Swing's AbstractButton.Handler.itemStateChanged),
+        // never through setSelected.
+        addPropertyChangeListener(event -> {
+            if (SELECTED_KEY.equals(event.getPropertyName())) {
+                Prefs.put(prefsKey, isSelected());
+            }
+        });
     }
 
     @Override
-    protected final void performAction(ActionEvent e) {
-        Prefs.put(prefsKey, isSelected());
+    protected final void applySelectedState(ActionEvent e) {
     }
 }

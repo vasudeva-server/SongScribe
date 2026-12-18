@@ -12,8 +12,3 @@ Read `Hairpin` first.
 - `HairpinShape`
 - `HairpinRenderer`
 - `WedgeTypeMapping`
-
-## Rules
-
-- Recompute `RangeQueries.resolveHairpin` on every ask, because a hairpin added or undone
-  without moving the selection makes a cached answer wrong.

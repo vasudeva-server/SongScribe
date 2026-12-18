@@ -41,6 +41,7 @@ import songscribe.dom.Stem;
 import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
+import songscribe.error.RuntimeError;
 import songscribe.layout.LyricMeasurement;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.RangeQueries;
@@ -52,8 +53,8 @@ import songscribe.ui.selection.TupletToggleInfo;
  * Each edit judges the selection again when it runs rather than trusting an answer a menu
  * cached.
  *
- * <p>An edit that takes no line and element index acts on the selected range, and the caller
- * must have one selected.
+ * <p>An edit that takes no line and element index acts on the selected range. The caller must
+ * have one selected, and the edit's matching {@code can…} question must hold for it.
  */
 public final class MusicEditOperations {
 
@@ -90,8 +91,7 @@ public final class MusicEditOperations {
         switch (RangeQueries.beamToggle(selection)) {
             case RangeQueries.BeamToggle.Add(var beam) -> song.withModification(beam::addTo);
             case RangeQueries.BeamToggle.Remove(var beam) -> song.withModification(beam::removeFrom);
-            case RangeQueries.BeamToggle.Ineligible() -> {
-            }
+            case RangeQueries.BeamToggle.Ineligible() -> throw RuntimeError.exit("the selection cannot be beamed");
         }
     }
 
@@ -227,29 +227,30 @@ public final class MusicEditOperations {
         SlideOperations.toggleFall(requireSelectedRange(), lyricMeasurement);
     }
 
-    public TupletToggleInfo canToggleTuplet() {
+    public TupletToggleInfo tupletToggleInfo() {
         var selection = selectedRange();
-        return (selection != null) ? RangeQueries.canToggleTuplet(selection) : TupletToggleInfo.NONE;
+        return (selection != null) ? RangeQueries.tupletToggleInfo(selection) : TupletToggleInfo.NONE;
     }
 
     /**
-     * Does nothing when the selection is exactly a tuplet of {@code grade} or partly inside a
-     * tuplet. Deleting a tuplet is not a toggle. The removal of a replaced tuplet is not
-     * reported.
+     * Does nothing when the selection is exactly a tuplet of {@code grade}. Deleting a tuplet is
+     * not a toggle. The removal of a replaced tuplet is not reported.
      */
     public void toggleTuplet(TupletGrade grade) {
         var site = RangeQueries.tupletSite(requireSelectedRange());
 
         if (site == null) {
-            return;
+            throw RuntimeError.exit("the selection cannot hold a tuplet");
         }
 
         switch (RangeQueries.tupletOverlap(site.line(), site.range())) {
             case RangeQueries.TupletOverlap.NoTuplet() -> placeTuplet(site, grade, null);
             case RangeQueries.TupletOverlap.Covers(var existing) when existing.getGrade() != grade ->
                 placeTuplet(site, grade, existing);
-            case RangeQueries.TupletOverlap.Covers _, RangeQueries.TupletOverlap.PartlyInside _ -> {
+            case RangeQueries.TupletOverlap.Covers _ -> {
             }
+            case RangeQueries.TupletOverlap.PartlyInside _ ->
+                throw RuntimeError.exit("the selection holds part of a tuplet");
         }
     }
 
@@ -257,7 +258,7 @@ public final class MusicEditOperations {
     private static void placeTuplet(Tuplet.Site site, TupletGrade grade, @Nullable Tuplet replaced) {
         if (!(Tuplet.spanning(site, grade, TupletValidator.Strictness.STRICT)
                 instanceof Spanning.Spanned<Tuplet>(var tuplet, var _))) {
-            return;
+            throw RuntimeError.exit("the selection cannot hold a tuplet of this grade");
         }
 
         site.line().getSong().withModification(() -> {
@@ -275,7 +276,7 @@ public final class MusicEditOperations {
         var selection = requireSelectedRange();
 
         if (!(RangeQueries.resolveHairpin(selection, kind) instanceof RangeQueries.HairpinResolution.Applicable applicable)) {
-            return;
+            throw RuntimeError.exit("the selection cannot take a hairpin");
         }
 
         var line = selection.line();
@@ -327,17 +328,14 @@ public final class MusicEditOperations {
             && RangeQueries.firstSecondEnding(selection) instanceof Spanning.Spanned<Ending>;
     }
 
-    /** @return {@code false} when the selection cannot form an ending and nothing changed */
-    public boolean makeFirstSecondEnding() {
+    public void makeFirstSecondEnding() {
         var selection = requireSelectedRange();
 
         if (!(RangeQueries.firstSecondEnding(selection) instanceof Spanning.Spanned<Ending>(var ending, var _))) {
-            return false;
+            throw RuntimeError.exit("the selection cannot form an ending");
         }
 
         selection.line().getSong().withModification(ending::addTo);
-
-        return true;
     }
 
 

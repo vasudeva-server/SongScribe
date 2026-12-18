@@ -159,7 +159,7 @@ an enforced test.
 ## Automated guard: no action path may reach `MainFrame.getInstance()`
 
 **What:** Add a test (ArchUnit-style, or a focused reflection/source scan test)
-that fails the build if any `doActionPerformed` path — directly or transitively
+that fails the build if any `performAction` path — directly or transitively
 through `Actions`, `PlaybackController`, `BaseDialog`, or `EndingConfirms` —
 reaches `MainFrame.getInstance()`. The only permitted callers are the
 `MainFrame` definition itself and the deliberately out-of-scope non-action

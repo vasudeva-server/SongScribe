@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -34,7 +35,7 @@ import songscribe.util.UIUtils;
  * called each time the panel is shown or hidden, and {@link #setStatus} each time the panel's
  * status changes; this keeps the selected state, the tooltip and the icon current.
  */
-public final class ToggleMessagesAction extends SelectableUIAction {
+public final class ToggleMessagesAction extends MirroredUIAction {
 
     private static final int ICON_SIZE = 20;
 
@@ -47,12 +48,12 @@ public final class ToggleMessagesAction extends SelectableUIAction {
     private ToggleMessagesAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_WINDOW_MESSAGES),
-            null,
-            0,
-            "window-messages",
-            Strings.get(Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP),
-            KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_MESSAGES))
+                .withCommand("window-messages")
+                .withTooltip(Strings.get(Strings.ACTION_WINDOW_MESSAGES_SHOW_TOOLTIP))
+                .withAccelerator(
+                    KeyStroke.getKeyStroke(KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK)
+                ),
             // Shows and hides the panel only; the document is untouched.
             Flag.ENABLED_IN_GRACE_MODE
         );

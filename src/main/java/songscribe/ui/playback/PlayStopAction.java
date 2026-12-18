@@ -21,12 +21,14 @@ package songscribe.ui.playback;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.Strings;
 import songscribe.message.HandlerPriority;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
+import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.component.MainFrame;
 
 public final class PlayStopAction extends SequencerAction {
@@ -39,10 +41,10 @@ public final class PlayStopAction extends SequencerAction {
 
     private static final String BLOCKED_TOOLTIP = Strings.get(Strings.ACTION_PLAY_BLOCKED_TOOLTIP);
 
-    private static final String PLAY_ICON = "@\uF446";
-    private static final String STOP_ICON = "@\uF447";
-
     private static final int ICON_SIZE = 20;
+
+    private static final ActionPresentation.Icon PLAY_ICON = new ActionPresentation.Icon("@\uF446", ICON_SIZE);
+    private static final ActionPresentation.Icon STOP_ICON = new ActionPresentation.Icon("@\uF447", ICON_SIZE);
 
     public static PlayStopAction createAction(MainFrame mainFrame) {
         return new PlayStopAction(mainFrame);
@@ -51,13 +53,11 @@ public final class PlayStopAction extends SequencerAction {
     private PlayStopAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            PLAY_NAME,
-            PLAY_ICON,
-            ICON_SIZE,
-            "play",
-            PLAY_TOOLTIP,
-            KeyEvent.VK_SPACE,
-            0,
+            ActionPresentation.named(PLAY_NAME)
+                .withIcon(PLAY_ICON)
+                .withCommand("play")
+                .withTooltip(PLAY_TOOLTIP)
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0)),
             Flag.DISABLE_WHEN_EDITING_TEXT,
             Flag.DISABLE_WHEN_SONG_EMPTY,
             Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,
@@ -98,13 +98,13 @@ public final class PlayStopAction extends SequencerAction {
 
     private void toggleToPlay() {
         setName(PLAY_NAME);
-        setIcon(PLAY_ICON, ICON_SIZE);
+        setIcon(PLAY_ICON);
         applyTooltip();
     }
 
     private void toggleToStop() {
         setName(STOP_NAME);
-        setIcon(STOP_ICON, ICON_SIZE);
+        setIcon(STOP_ICON);
         applyTooltip();
     }
 

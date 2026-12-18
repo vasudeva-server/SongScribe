@@ -20,58 +20,25 @@
 
 package songscribe.ui.action;
 
-import org.jspecify.annotations.Nullable;
+import java.awt.event.ActionEvent;
+import javax.swing.JRootPane;
 
 import songscribe.ui.component.MainFrame;
 
 /**
- * Base for actions with a toggle selected state.
+ * Base for actions with a checked state. A toolbar button or a checkbox menu item flips the state
+ * itself before the action is performed, and a keyboard shortcut does not, so each permitted base
+ * states what a keyboard shortcut does to the state.
  */
 @SuppressWarnings("NonStaticInitializer")
-public abstract class SelectableUIAction extends UIAction
-    implements UIAction.Selectable {
+public abstract sealed class SelectableUIAction extends UIAction
+    implements UIAction.Selectable
+    permits ToggleUIAction, StickyUIAction, MirroredUIAction {
 
     { putValue(SELECTED_KEY, false); }
 
-    protected SelectableUIAction(MainFrame mainFrame, String name, String actionCommand, Flag... flags) {
-        super(mainFrame, name, actionCommand, flags);
-    }
-
-    protected SelectableUIAction(
-        MainFrame mainFrame,
-        String name,
-        String actionCommand,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(mainFrame, name, actionCommand, virtualKey, modifiers, flags);
-    }
-
-    protected SelectableUIAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        @Nullable String tooltip,
-        Flag... flags
-    ) {
-        super(mainFrame, name, icon, size, actionCommand, tooltip, flags);
-    }
-
-    protected SelectableUIAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        @Nullable String tooltip,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(mainFrame, name, icon, size, actionCommand, tooltip, virtualKey, modifiers, flags);
+    protected SelectableUIAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
+        super(mainFrame, presentation, flags);
     }
 
     @Override
@@ -85,7 +52,10 @@ public abstract class SelectableUIAction extends UIAction
         putValue(SELECTED_KEY, selected);
     }
 
-    public void reset() {
-        setSelected(false);
+    /**
+     * Keyboard shortcuts are bound in the window's root pane, which Swing passes as the source.
+     */
+    static boolean isFromKeyboardShortcut(ActionEvent e) {
+        return e.getSource() instanceof JRootPane;
     }
 }

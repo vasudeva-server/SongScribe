@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -28,7 +29,7 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 import songscribe.util.UIUtils;
 
-public final class PasteAction extends PasteboardAction {
+public final class PasteAction extends ScoreFocusedEditAction {
 
     public static PasteAction createAction(MainFrame mainFrame) {
         return new PasteAction(mainFrame);
@@ -37,10 +38,9 @@ public final class PasteAction extends PasteboardAction {
     private PasteAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_EDIT_PASTE),
-            "edit-paste",
-            KeyEvent.VK_V,
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_PASTE))
+                .withCommand("edit-paste")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
@@ -49,7 +49,7 @@ public final class PasteAction extends PasteboardAction {
 
     @Override
     protected boolean hasOperand(ScoreView scoreView) {
-        return scoreView.getPasteboardSize() > 0;
+        return scoreView.getClipboardSize() > 0;
     }
 
     @Override

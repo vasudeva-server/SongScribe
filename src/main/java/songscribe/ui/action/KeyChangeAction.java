@@ -21,10 +21,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.Strings;
-import songscribe.dom.ElementType;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.ui.component.InsertionPointOverlay;
@@ -51,11 +48,9 @@ public final class KeyChangeAction extends UIAction implements InsertionPointMod
     private KeyChangeAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_KEY_CHANGE),
-            null,
-            0,
-            "key-change",
-            Strings.get(Strings.ACTION_KEY_CHANGE_TOOLTIP),
+            ActionPresentation.named(Strings.get(Strings.ACTION_KEY_CHANGE))
+                .withCommand("key-change")
+                .withTooltip(Strings.get(Strings.ACTION_KEY_CHANGE_TOOLTIP)),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT,
             Flag.OPENS_DIALOG

@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.LyricEditor;
@@ -47,11 +48,11 @@ public final class EditLyricAction extends UIAction {
     private EditLyricAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_EDIT_LYRIC),
-            "@\uEF6E", 22,
-            "edit-lyric",
-            Strings.get(Strings.ACTION_EDIT_LYRIC_TOOLTIP),
-            VK_L, META_DOWN_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_LYRIC))
+                .withIcon("@\uEF6E", 22)
+                .withCommand("edit-lyric")
+                .withTooltip(Strings.get(Strings.ACTION_EDIT_LYRIC_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(VK_L, META_DOWN_MASK)),
             FLAGS
         );
     }

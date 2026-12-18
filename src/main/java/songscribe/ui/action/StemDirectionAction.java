@@ -23,29 +23,24 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.function.Consumer;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.Strings;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreViewController;
 
 public final class StemDirectionAction extends UIAction {
 
     private static final int FLIP_ICON_SIZE = 18;
 
-    private static final int NO_ICON_SIZE = 0;
-
-    private final Consumer<? super ScoreViewController> operation;
+    private final Consumer<? super MusicEditOperations> operation;
 
     public static StemDirectionAction createFlipAction(MainFrame mainFrame) {
         return new StemDirectionAction(
             mainFrame,
-            Strings.get(Strings.ACTION_STEM_FLIP),
-            "@\uF374",
-            FLIP_ICON_SIZE,
-            "flip-stem-direction",
-            Strings.get(Strings.ACTION_STEM_FLIP_TOOLTIP),
-            ScoreViewController::flipStemDirection,
+            ActionPresentation.named(Strings.get(Strings.ACTION_STEM_FLIP))
+                .withIcon("@\uF374", FLIP_ICON_SIZE)
+                .withCommand("flip-stem-direction")
+                .withTooltip(Strings.get(Strings.ACTION_STEM_FLIP_TOOLTIP)),
+            MusicEditOperations::flipStemDirection,
             Strings.ACTION_EDIT_OP_FLIP_STEM
         );
     }
@@ -53,33 +48,23 @@ public final class StemDirectionAction extends UIAction {
     public static StemDirectionAction createAutoAction(MainFrame mainFrame) {
         return new StemDirectionAction(
             mainFrame,
-            Strings.get(Strings.ACTION_STEM_AUTO),
-            null,
-            NO_ICON_SIZE,
-            "auto-stem-direction",
-            Strings.get(Strings.ACTION_STEM_AUTO_TOOLTIP),
-            ScoreViewController::autoStemDirection,
+            ActionPresentation.named(Strings.get(Strings.ACTION_STEM_AUTO))
+                .withCommand("auto-stem-direction")
+                .withTooltip(Strings.get(Strings.ACTION_STEM_AUTO_TOOLTIP)),
+            MusicEditOperations::autoStemDirection,
             Strings.ACTION_EDIT_OP_AUTO_STEM
         );
     }
 
     private StemDirectionAction(
         MainFrame mainFrame,
-        String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        String tooltip,
-        Consumer<? super ScoreViewController> operation,
+        ActionPresentation presentation,
+        Consumer<? super MusicEditOperations> operation,
         String undoOpNameKey
     ) {
         super(
             mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
+            presentation,
             Flag.REQUIRES_SELECTION,
             Flag.DISABLE_WHEN_BAR_SELECTED,
             Flag.DISABLE_WHEN_PLAYING,
@@ -90,13 +75,13 @@ public final class StemDirectionAction extends UIAction {
     }
 
     @Override
-    protected boolean enableFromScoreRule() {
-        return getScoreViewController().canModifyStemDirection();
+    protected boolean enableFromOwnRule() {
+        return getMusicEditOperations().canModifyStemDirection();
     }
 
     @Override
     protected void performAction(ActionEvent e) {
         super.performAction(e);
-        operation.accept(getScoreViewController());
+        operation.accept(getMusicEditOperations());
     }
 }

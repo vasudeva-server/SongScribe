@@ -82,6 +82,7 @@ import songscribe.prefs.PrefsKey;
 import songscribe.prefs.RecentDocumentsManager;
 import songscribe.prefs.StartupAction;
 import songscribe.ui.LocalizedMessage;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.OptionDialogs;
 import songscribe.ui.Output;
 import songscribe.ui.action.Actions;
@@ -892,6 +893,10 @@ public class MainFrame extends JFrame {
         return scoreView.getController();
     }
 
+    public MusicEditOperations getMusicEditOperations() {
+        return scoreView.getMusicEditOperations();
+    }
+
     String getDisplayName() {
         var file = scoreView.getDocument().getFile();
 
@@ -975,7 +980,7 @@ public class MainFrame extends JFrame {
         openFirstOf(List.of(file));
     }
 
-    /** The document must have a file, as {@link SongDocument#requireFile} states. */
+    /** The document must have a file: {@link SongDocument#getFile()} is not null. */
     public void revertToSaved() {
         var file = scoreView.getDocument().requireFile();
         var confirm = new OptionDialogs.Confirm(

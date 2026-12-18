@@ -35,7 +35,6 @@ import org.slf4j.LoggerFactory;
 import songscribe.Strings;
 import songscribe.dom.EditOutcome;
 import songscribe.dom.ElementWrite;
-import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.LyricEdit;
 import songscribe.dom.LyricWrite;
@@ -100,7 +99,6 @@ import songscribe.ui.edit.EditModeManager;
 import songscribe.ui.edit.ScoreActions;
 import songscribe.ui.playback.PlaybackController;
 import songscribe.ui.playback.PlaybackState;
-import songscribe.ui.selection.RangeQueries.HairpinResolution;
 import songscribe.ui.selection.Selection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.ui.selection.TupletToggleInfo;
@@ -111,10 +109,6 @@ import songscribe.util.UIUtils;
 /**
  * Coordinates message handling for the ScoreView component, and carries out the edits that the
  * score's actions request.
- *
- * <p>The beam, tie, glissando, fall, tuplet, hairpin, stem direction and ending requests, and
- * {@link #cut} and {@link #copy}, act on the selected range, and the caller must have one
- * selected.
  */
 public final class ScoreViewController {
 
@@ -160,7 +154,7 @@ public final class ScoreViewController {
     }
 
     private void warmTupletCache() {
-        cachedTupletToggleInfo = operations.canToggleTuplet();
+        cachedTupletToggleInfo = operations.tupletToggleInfo();
     }
 
     @Handler
@@ -170,16 +164,12 @@ public final class ScoreViewController {
 
     @Handler
     public void restModeDidChange(RestModeDidChangeNotification message) {
-        score.setPreviewElement(EditModeManager.makePreviewElement());
+        rebuildPreviewElement();
     }
 
     /**
      * Required whenever the element's type may have changed; decorating in place cannot turn a
      * rest back into a note.
-     *
-     * <p>{@link EditModeManager#makePreviewElement()} must fall back to a default type when
-     * neither action group has a selection: a delete can leave both deselected, and edit mode
-     * would have no preview element and no way to recreate one.
      */
     public void rebuildPreviewElement() {
         score.setPreviewElement(EditModeManager.makePreviewElement());
@@ -197,7 +187,7 @@ public final class ScoreViewController {
             PreviewElementManager.previewElementDidChange();
             score.repaint();
         } else {
-            score.setPreviewElement(EditModeManager.makePreviewElement());
+            rebuildPreviewElement();
         }
     }
 
@@ -216,10 +206,6 @@ public final class ScoreViewController {
 
         song.insertEmptyLine(index);
         score.deselect();
-    }
-
-    public void toggleBeam() {
-        operations.toggleBeaming();
     }
 
     /**
@@ -297,77 +283,24 @@ public final class ScoreViewController {
                 score.getLyricMeasurement()));
     }
 
-    public void toggleTie() {
-        operations.toggleTie();
-    }
-
     public void toggleTuplet(TupletGrade grade) {
         operations.toggleTuplet(grade);
         score.selectionChanged();
     }
 
-    public void addHairpin(Hairpin.Kind kind) {
-        operations.addHairpinToSelection(kind);
-    }
-
     public void makeFirstSecondEnding() {
-        if (operations.makeFirstSecondEnding()) {
-            deselect();
-        }
+        operations.makeFirstSecondEnding();
+        score.deselect();
     }
 
-    public void flipStemDirection() {
-        operations.flipStemDirection();
-    }
-
-    public void autoStemDirection() {
-        operations.autoStemDirection();
-    }
-
-    public boolean canToggleBeaming() {
-        return operations.canToggleBeaming();
-    }
-
-    public boolean canToggleTie() {
-        return operations.canToggleTie();
-    }
-
-    public boolean canToggleGlissando() {
-        return operations.canToggleGlissando();
-    }
-
-    public boolean canToggleFall() {
-        return operations.canToggleFall();
-    }
-
-    public TupletToggleInfo canToggleTuplet() {
+    public TupletToggleInfo tupletToggleInfo() {
         var cached = cachedTupletToggleInfo;
 
         if (cached != null) {
             return cached;
         }
 
-        return operations.canToggleTuplet();
-    }
-
-    public HairpinResolution resolveHairpinAction(Hairpin.Kind kind) {
-        return operations.resolveHairpinAction(kind);
-    }
-
-    public boolean canMakeFirstSecondEnding() {
-        return operations.canMakeFirstSecondEnding();
-    }
-
-    public boolean canChangeTempo() {
-        return operations.canChangeTempo();
-    }
-
-    public boolean canChangeBeat() {
-        return operations.canChangeBeat();
-    }
-
-    public boolean canModifyStemDirection() {
-        return operations.canModifyStemDirection();
+        return operations.tupletToggleInfo();
     }
 
     @Handler(priority = TUPLET_INFO_CACHE_PRIORITY)
@@ -606,6 +539,7 @@ public final class ScoreViewController {
         }
     }
 
+    /** The caller must have a range selected. The score must hold keyboard focus. */
     public void cut() {
         var range = selectionCoordinator.requireRange();
         var fragment = Fragment.capture(range.line(), range.range());
@@ -674,12 +608,14 @@ public final class ScoreViewController {
         score.deselect();
     }
 
+    /** The caller must have a range selected. The score must hold keyboard focus. */
     public void copy() {
         var range = selectionCoordinator.requireRange();
         clipboardManager.setFragment(Fragment.capture(range.line(), range.range()));
         score.deselect();
     }
 
+    /** The score must hold keyboard focus. */
     public void delete() {
         var song = score.getSong();
 
@@ -1004,6 +940,7 @@ public final class ScoreViewController {
         return fits ? null : FragmentInsertOutcome.LINE_FULL;
     }
 
+    /** The score must hold keyboard focus. */
     public void paste() {
         var fragment = clipboardManager.getFragment();
 
@@ -1014,8 +951,6 @@ public final class ScoreViewController {
         var range = selectionCoordinator.getRange();
 
         if (range == null) {
-            // Paste mode needs the score to hold focus, which PasteboardAction requires
-            // before it calls this.
             EditModeManager.getPasteModeManager().enter();
             return;
         }
@@ -1035,12 +970,6 @@ public final class ScoreViewController {
         }
     }
 
-    /** Does nothing unless the score holds keyboard focus, so a key aimed at another component keeps the selection. */
-    public void deselect() {
-        if (score.isFocusOwner()) {
-            score.deselect();
-        }
-    }
 
     /** The active line must have at least one selectable element. */
     public void selectAllElements() {

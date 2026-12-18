@@ -39,7 +39,7 @@ import songscribe.ui.selection.RangeQueries;
  * Checkable action that toggles a {@link Trill} over the current selection; unchecking removes
  * every trill overlapping the selection.
  */
-public final class TrillAction extends SelectableUIAction {
+public final class TrillAction extends ToggleUIAction {
 
     public static TrillAction createAction(MainFrame mainFrame) {
         return new TrillAction(mainFrame);
@@ -48,11 +48,9 @@ public final class TrillAction extends SelectableUIAction {
     private TrillAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_TRILL),
-            null,
-            0,
-            "trill",
-            Strings.get(Strings.ACTION_TRILL_TOOLTIP),
+            ActionPresentation.named(Strings.get(Strings.ACTION_TRILL))
+                .withCommand("trill")
+                .withTooltip(Strings.get(Strings.ACTION_TRILL_TOOLTIP)),
             Flag.REQUIRES_SELECTION,
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
@@ -106,9 +104,7 @@ public final class TrillAction extends SelectableUIAction {
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        toggleOnKeyboardShortcut(e);
-
+    protected void applySelectedState(ActionEvent e) {
         var range = selectedRangeOf(getScoreView());
 
         if (range == null) {

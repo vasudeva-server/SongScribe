@@ -22,10 +22,10 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
-import songscribe.ui.component.ScoreView;
 import songscribe.util.UIUtils;
 
 public final class SelectAllElementsAction extends UIAction {
@@ -37,10 +37,9 @@ public final class SelectAllElementsAction extends UIAction {
     private SelectAllElementsAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_EDIT_SELECT_ALL_ELEMENTS),
-            "select-all-elements",
-            KeyEvent.VK_A,
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_SELECT_ALL_ELEMENTS))
+                .withCommand("select-all-elements")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_A, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.REQUIRES_SELECTION,
             Flag.DISABLE_WHEN_PLAYING,
             // Cmd/Ctrl-A is the platform shortcut for select-all inside a text field.
@@ -52,16 +51,9 @@ public final class SelectAllElementsAction extends UIAction {
         );
     }
 
-    /**
-     * Vetoes the line selection {@link Flag#ENABLE_WHEN_LINE_SELECTED} would otherwise enable
-     * when the line has no elements to select.
-     */
     @Override
-    protected boolean enableFromSelectionSize(ScoreView score) {
-        var coordinator = score.getSelectionCoordinator();
-
-        return !(coordinator.hasLineSelection() && (coordinator.getSelection() == null))
-            && super.enableFromSelectionSize(score);
+    protected boolean enableFromOwnRule() {
+        return getScoreView().getSelectionCoordinator().canSelectAll();
     }
 
     @Override

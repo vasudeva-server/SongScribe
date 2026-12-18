@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiPredicate;
 
 import net.engio.mbassy.listener.Handler;
@@ -218,21 +219,15 @@ public final class SelectionCoordinator implements Disposable {
             anchor);
     }
 
-    /** The caller must have an active line with at least one selectable element. */
+    /** {@link #canSelectAll()} must be true. */
     public void selectAll() {
-        var line = getActiveLine();
+        var allElements = allSelectableElementsOfActiveLine();
 
-        if (line == null) {
-            throw RuntimeError.exit("no active line");
-        }
-
-        var lastSelectableIndex = line.effectiveElementCount() - 1;
-
-        if (lastSelectableIndex < 0) {
+        if (allElements == null) {
             throw RuntimeError.exit("no selectable element on the active line");
         }
 
-        setRange(line, new ElementRange(0, lastSelectableIndex), 0);
+        setRange(allElements.line(), allElements.range(), 0);
     }
 
     /** Activates the lyric's line itself; the caller need not. */
@@ -345,10 +340,19 @@ public final class SelectionCoordinator implements Disposable {
      * @effects otherwise the element range reflects the notification's mutations
      * @effects afterwards a selected target is live on the active line, and the line stays active
      *     when only its target went stale
-     * @effects when a target was selected and is no longer, the toolbar is told, as for any change
-     *     of the selection
+     * @effects afterwards, if the selection changed, the change has been announced, as for any
+     *     change of the selection
      */
     public void revalidate(SongDidChangeNotification notification) {
+        var found = selected;
+        repairSelection(notification);
+
+        if (!Objects.equals(selected, found)) {
+            scoreView.selectionChanged();
+        }
+    }
+
+    private void repairSelection(SongDidChangeNotification notification) {
         var line = getActiveLine();
         var target = getSelectedTarget();
 
@@ -357,11 +361,6 @@ public final class SelectionCoordinator implements Disposable {
         // liveness test against it answers true, so the deletion is tested first.
         if (line != null && notification.getBatch().deletes(line)) {
             clearSelection();
-
-            if (target != null) {
-                scoreView.selectionChanged();
-            }
-
             return;
         }
 
@@ -372,7 +371,6 @@ public final class SelectionCoordinator implements Disposable {
         }
 
         clearActiveSelection();
-        scoreView.selectionChanged();
     }
 
     /**
@@ -448,23 +446,32 @@ public final class SelectionCoordinator implements Disposable {
     @Nullable
     public ElementSelection getSelection() {
         if (isLineSelected()) {
-            var line = getActiveLine();
-
-            if (line == null) {
-                return null;
-            }
-
-            var elementCount = line.effectiveElementCount();
-
-            if (elementCount == 0) {
-                return null;
-            }
-
-            return new ElementSelection(line, new ElementRange(0, elementCount - 1));
+            return allSelectableElementsOfActiveLine();
         }
 
         var range = getRange();
         return (range != null) ? range.toElementSelection() : null;
+    }
+
+    @Nullable
+    private ElementSelection allSelectableElementsOfActiveLine() {
+        var line = getActiveLine();
+
+        if (line == null) {
+            return null;
+        }
+
+        var elementCount = line.effectiveElementCount();
+
+        if (elementCount == 0) {
+            return null;
+        }
+
+        return new ElementSelection(line, new ElementRange(0, elementCount - 1));
+    }
+
+    public boolean canSelectAll() {
+        return allSelectableElementsOfActiveLine() != null;
     }
 
     /** Null unless exactly one element is selected. */

@@ -129,7 +129,7 @@ public final class ScoreInputHandler extends KeyAdapter
                 var window = callback.getWindow();
 
                 if (window == null || !UIUtils.isEditingTextIn(window)) {
-                    callback.getController().deselect();
+                    callback.deselect();
                 }
             }
         }
@@ -154,30 +154,47 @@ public final class ScoreInputHandler extends KeyAdapter
 
     Map<KeyStroke, Object> installKeyBindings(JComponent component) {
         var bindings = new LinkedHashMap<KeyStroke, Object>();
-        var inputMap = component.getInputMap(JComponent.WHEN_FOCUSED);
-        var actionMap = component.getActionMap();
+        var keyBindings = new KeyBindings(
+            bindings,
+            component.getInputMap(JComponent.WHEN_FOCUSED),
+            component.getActionMap()
+        );
 
         for (var keyCode : KEY_CODES) {
-            registerBinding(bindings, inputMap, actionMap, keyCode, 0);
+            registerBinding(keyBindings, KeyStroke.getKeyStroke(keyCode, 0));
         }
 
         // Shift+Left/Right extend or shrink an existing selection.
-        registerBinding(bindings, inputMap, actionMap, KeyEvent.VK_LEFT, InputEvent.SHIFT_DOWN_MASK);
-        registerBinding(bindings, inputMap, actionMap, KeyEvent.VK_RIGHT, InputEvent.SHIFT_DOWN_MASK);
+        registerBinding(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.SHIFT_DOWN_MASK));
+        registerBinding(keyBindings, KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, InputEvent.SHIFT_DOWN_MASK));
 
         // The keystroke is the constant the action the binding falls through to also uses, not a
         // literal repeated here: the fall-through only reaches the right action while the two
         // agree, and nothing else would notice if they stopped agreeing.
-        registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.BEAM_KEYSTROKE, ScoreViewController::toggleBeamWithPrevious);
-        registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.GLISSANDO_KEYSTROKE, ScoreViewController::toggleGlissandoWithPrevious);
-        registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.FALL_KEYSTROKE, ScoreViewController::toggleFallOnLastInsertion);
-        registerLastInsertionBinding(bindings, inputMap, actionMap,
-            ToggleNotationAction.TIE_KEYSTROKE, ScoreViewController::toggleTieWithPrevious);
+        registerLastInsertionBinding(
+            keyBindings, ToggleNotationAction.BEAM_KEYSTROKE, ScoreViewController::toggleBeamWithPrevious);
+        registerLastInsertionBinding(
+            keyBindings, ToggleNotationAction.GLISSANDO_KEYSTROKE, ScoreViewController::toggleGlissandoWithPrevious);
+        registerLastInsertionBinding(
+            keyBindings, ToggleNotationAction.FALL_KEYSTROKE, ScoreViewController::toggleFallOnLastInsertion);
+        registerLastInsertionBinding(
+            keyBindings, ToggleNotationAction.TIE_KEYSTROKE, ScoreViewController::toggleTieWithPrevious);
 
         return bindings;
+    }
+
+    /**
+     * @param bindings every keystroke bound, with the key that the input map and the action map
+     *     share for it
+     */
+    private record KeyBindings(Map<? super KeyStroke, Object> bindings, InputMap inputMap, ActionMap actionMap) {
+
+        void register(KeyStroke keyStroke, Action action) {
+            var actionKey = new Object();
+            bindings.put(keyStroke, actionKey);
+            inputMap.put(keyStroke, actionKey);
+            actionMap.put(actionKey, action);
+        }
     }
 
     /**
@@ -191,13 +208,11 @@ public final class ScoreInputHandler extends KeyAdapter
      * disabled lets the search reach the target action's own accelerator in the root pane.
      */
     private void registerLastInsertionBinding(
-        Map<? super KeyStroke, Object> bindings,
-        InputMap inputMap,
-        ActionMap actionMap,
+        KeyBindings keyBindings,
         KeyStroke keyStroke,
         Consumer<? super ScoreViewController> operation
     ) {
-        registerKeyStroke(bindings, inputMap, actionMap, keyStroke,
+        keyBindings.register(keyStroke,
             new AbstractAction() {
                 @Override
                 public boolean isEnabled() {
@@ -216,24 +231,9 @@ public final class ScoreInputHandler extends KeyAdapter
             });
     }
 
-    private void registerBinding(
-        Map<? super KeyStroke, Object> bindings, InputMap inputMap, ActionMap actionMap, int keyCode, int modifiers) {
-        var keyStroke = KeyStroke.getKeyStroke(keyCode, modifiers);
-        var shift = (modifiers & InputEvent.SHIFT_DOWN_MASK) != 0;
-        registerKeyStroke(bindings, inputMap, actionMap, keyStroke, new KeyAction(callback, keyCode, shift));
-    }
-
-    private static void registerKeyStroke(
-        Map<? super KeyStroke, Object> bindings,
-        InputMap inputMap,
-        ActionMap actionMap,
-        KeyStroke keyStroke,
-        Action action
-    ) {
-        var actionKey = new Object();
-        bindings.put(keyStroke, actionKey);
-        inputMap.put(keyStroke, actionKey);
-        actionMap.put(actionKey, action);
+    private void registerBinding(KeyBindings keyBindings, KeyStroke keyStroke) {
+        var shift = (keyStroke.getModifiers() & InputEvent.SHIFT_DOWN_MASK) != 0;
+        keyBindings.register(keyStroke, new KeyAction(callback, keyStroke.getKeyCode(), shift));
     }
 
     private static class KeyAction extends AbstractAction {

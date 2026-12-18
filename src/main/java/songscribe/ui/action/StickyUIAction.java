@@ -21,54 +21,34 @@
 package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
-import javax.swing.JRootPane;
-
-import org.jspecify.annotations.Nullable;
 
 import songscribe.ui.component.MainFrame;
 
 /**
- * An action that does not toggle its selected state off when triggered by a keystroke.
- * Subclasses call super.doActionPerformed() and process the action only if it returns true.
+ * An action that a keyboard shortcut only checks: the shortcut does nothing when the action is
+ * already checked, and otherwise checks it and performs it.
  */
-public class StickyUIAction extends SelectableUIAction {
+public abstract non-sealed class StickyUIAction extends SelectableUIAction {
 
-    protected StickyUIAction(
-        MainFrame mainFrame,
-        String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        String tooltip,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(
-            mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
-            virtualKey,
-            modifiers,
-            flags
-        );
+    protected StickyUIAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
+        super(mainFrame, presentation, flags);
+    }
+
+    @Override
+    protected final void performAction(ActionEvent e) {
+        if (isFromKeyboardShortcut(e)) {
+            if (isSelected()) {
+                return;
+            }
+
+            setSelected(true);
+        }
+
+        applySelectedState(e);
     }
 
     /**
-     * Subclasses call this from {@code actionPerformed} and process the action only if it
-     * returns true.
+     * Called after a click has set the state, or after a keyboard shortcut has checked the action.
      */
-    protected boolean doActionPerformed(ActionEvent e) {
-        if ((e.getSource() instanceof JRootPane) && isSelected()) {
-            // If the action was triggered by a keystroke, we don't want to
-            // toggle the selected state off.
-            return false;
-        }
-
-        toggleOnKeyboardShortcut(e);
-        return true;
-    }
+    protected abstract void applySelectedState(ActionEvent e);
 }

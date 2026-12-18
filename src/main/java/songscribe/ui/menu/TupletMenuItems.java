@@ -72,6 +72,6 @@ public final class TupletMenuItems {
     /** @return {@code null} when the selection carries no tuplet */
     @Nullable
     private static TupletGrade existingGrade() {
-        return MainFrame.getInstance().getScoreViewController().canToggleTuplet().existingGrade();
+        return MainFrame.getInstance().getScoreViewController().tupletToggleInfo().existingGrade();
     }
 }

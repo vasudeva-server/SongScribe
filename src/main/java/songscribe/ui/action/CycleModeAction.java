@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 
@@ -38,7 +39,13 @@ public final class CycleModeAction extends UIAction {
     }
 
     private CycleModeAction(MainFrame mainFrame) {
-        super(mainFrame, null, "cycle-mode", KeyEvent.VK_M, 0, Flag.DISABLE_WHEN_EDITING_TEXT);
+        super(
+            mainFrame,
+            ActionPresentation.unnamed()
+                .withCommand("cycle-mode")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, 0)),
+            Flag.DISABLE_WHEN_EDITING_TEXT
+        );
         currentAction = Actions.EDIT_MODE_ACTION;
     }
 

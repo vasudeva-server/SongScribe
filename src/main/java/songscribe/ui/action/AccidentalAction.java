@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.dom.Accidental;
@@ -73,7 +74,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         return new AccidentalAction(
             mainFrame,
             Accidental.FLAT,
-            "flat", Strings.get(Strings.ACTION_ACCIDENTAL_FLAT_TOOLTIP), 0, 0,
+            presentation(Accidental.FLAT).withCommand("flat").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_FLAT_TOOLTIP)),
             Strings.ACTION_EDIT_OP_TOGGLE_FLAT
         );
     }
@@ -82,8 +83,10 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         return new AccidentalAction(
             mainFrame,
             Accidental.DOUBLE_FLAT,
-            "double-flat", Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_FLAT_TOOLTIP),
-            KeyEvent.VK_F, InputEvent.SHIFT_DOWN_MASK,
+            presentation(Accidental.DOUBLE_FLAT)
+                .withCommand("double-flat")
+                .withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_FLAT_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.SHIFT_DOWN_MASK)),
             Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_FLAT
         );
     }
@@ -92,8 +95,10 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         return new AccidentalAction(
             mainFrame,
             Accidental.NATURAL,
-            "natural", Strings.get(Strings.ACTION_ACCIDENTAL_NATURAL_TOOLTIP),
-            KeyEvent.VK_N, 0,
+            presentation(Accidental.NATURAL)
+                .withCommand("natural")
+                .withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_NATURAL_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, 0)),
             Strings.ACTION_EDIT_OP_TOGGLE_NATURAL
         );
     }
@@ -102,7 +107,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         return new AccidentalAction(
             mainFrame,
             Accidental.SHARP,
-            "sharp", Strings.get(Strings.ACTION_ACCIDENTAL_SHARP_TOOLTIP), 0, 0,
+            presentation(Accidental.SHARP).withCommand("sharp").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_SHARP_TOOLTIP)),
             Strings.ACTION_EDIT_OP_TOGGLE_SHARP
         );
     }
@@ -111,7 +116,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         return new AccidentalAction(
             mainFrame,
             Accidental.DOUBLE_SHARP,
-            "double-sharp", Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_SHARP_TOOLTIP), 0, 0,
+            presentation(Accidental.DOUBLE_SHARP).withCommand("double-sharp").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_SHARP_TOOLTIP)),
             Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_SHARP
         );
     }
@@ -139,26 +144,17 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         };
     }
 
+    private static ActionPresentation presentation(Accidental accidental) {
+        return ActionPresentation.named(Strings.get(nameKey(accidental))).withIcon(iconText(accidental), ICON_SIZE_PT);
+    }
+
     private AccidentalAction(
         MainFrame mainFrame,
         Accidental accidental,
-        String actionCommand,
-        String tooltip,
-        int virtualKey,
-        int modifiers,
+        ActionPresentation presentation,
         String undoOpNameKey
     ) {
-        super(
-            mainFrame,
-            Strings.get(nameKey(accidental)),
-            iconText(accidental),
-            ICON_SIZE_PT,
-            actionCommand,
-            tooltip,
-            virtualKey,
-            modifiers,
-            ACCIDENTAL_FLAGS
-        );
+        super(mainFrame, presentation, ACCIDENTAL_FLAGS);
         this.accidental = accidental;
         setUndoOpNameKey(undoOpNameKey);
     }
@@ -221,9 +217,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        toggleOnKeyboardShortcut(e);
-
+    protected void applySelectedState(ActionEvent e) {
         if (!applyToSelectionIfActive()) {
             getScoreViewController().updatePreviewDecorations();
             return;

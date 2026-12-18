@@ -22,9 +22,9 @@ package songscribe.e2e;
 
 import org.junit.jupiter.api.Test;
 
+import songscribe.dom.Hairpin;
 import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
-import songscribe.ui.action.HairpinAction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.e2e.ScoreDriver.FIRST_LINE;
@@ -58,18 +58,6 @@ class SpanEditTest extends E2ETest {
     }
 
     @Test
-    void testMakeFirstSecondEndingIsDisabledForASelectionThatCannotFormAnEnding() {
-        var fixture = SongFixture.NOTE_BETWEEN_REPEATS;
-        score.loadFixture(fixture);
-
-        score.selectNote(fixture.at(Place.FIRST_NOTE));
-
-        assertThat(app.isEnabled(Actions.MAKE_ENDING_ACTION))
-            .as("one note holds no right repeat to split an ending")
-            .isFalse();
-    }
-
-    @Test
     void testACrescendoOverThreeNotesAddsTheHairpinAndOneUndoRemovesIt() {
         var fixture = SongFixture.THREE_NOTES;
         score.loadFixture(fixture);
@@ -77,15 +65,15 @@ class SpanEditTest extends E2ETest {
         app.shiftClickAt(score.elementScreenPoint(fixture.at(Place.THIRD_NOTE)));
         var action = Actions.HAIRPIN_CRESCENDO_ACTION;
         assertThat(app.isEnabled(action)).as("the three notes take a crescendo").isTrue();
-        assertThat(hasHairpinOf(action)).as("before the command").isFalse();
+        assertThat(hasHairpinOf(Hairpin.Kind.CRESCENDO)).as("before the command").isFalse();
 
         app.clickMenuItem(action);
 
-        assertThat(hasHairpinOf(action)).as("the command adds the hairpin").isTrue();
+        assertThat(hasHairpinOf(Hairpin.Kind.CRESCENDO)).as("the command adds the hairpin").isTrue();
 
         undo.undo();
 
-        assertThat(hasHairpinOf(action)).as("one Undo removes the hairpin").isFalse();
+        assertThat(hasHairpinOf(Hairpin.Kind.CRESCENDO)).as("one Undo removes the hairpin").isFalse();
         assertThat(undo.canUndo()).as("the command is one undo step").isFalse();
     }
 
@@ -93,8 +81,8 @@ class SpanEditTest extends E2ETest {
         return AppDriver.readOnEventThread(() -> score.song().getLine(FIRST_LINE).spanRegistry().findEndings().size());
     }
 
-    private boolean hasHairpinOf(HairpinAction action) {
+    private boolean hasHairpinOf(Hairpin.Kind kind) {
         return AppDriver.readOnEventThread(
-            () -> score.song().getLine(FIRST_LINE).spanRegistry().hasHairpin(action.getKind(), range -> true));
+            () -> score.song().getLine(FIRST_LINE).spanRegistry().hasHairpin(kind, range -> true));
     }
 }

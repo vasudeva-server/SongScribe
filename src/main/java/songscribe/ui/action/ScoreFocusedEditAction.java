@@ -31,20 +31,12 @@ import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
 
 /**
- * An operation on the score's selection that the clipboard or a deletion defines. It runs only
- * while the score holds keyboard focus.
+ * An edit on the score's selection that runs only while the score holds keyboard focus.
  */
-public abstract class PasteboardAction extends UIAction {
+public abstract class ScoreFocusedEditAction extends UIAction {
 
-    protected PasteboardAction(
-        MainFrame mainFrame,
-        String name,
-        String actionCommand,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(mainFrame, name, actionCommand, virtualKey, modifiers, flags);
+    protected ScoreFocusedEditAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
+        super(mainFrame, presentation, flags);
     }
 
     @Override
@@ -60,46 +52,21 @@ public abstract class PasteboardAction extends UIAction {
         updateEnabledState();
     }
 
-    /**
-     * Overridden because the base handlers call the base version directly, which would
-     * force-enable COPY/CUT/PASTE regardless of selection or clipboard content.
-     */
     @Override
-    public final boolean updateEnabledState() {
-        if (!super.updateEnabledState()) {
-            return false;
-        }
-
-        var isEnabled = updateScoreEnabledState();
-        setEnabled(isEnabled);
-        return isEnabled;
+    protected final boolean enableFromOwnRule() {
+        return !isTerminalSelected() && hasOperand(getScoreView());
     }
 
     /**
-     * The terminal may not be copied, cut, pasted over or deleted, so every pasteboard operation
+     * The terminal may not be copied, cut, pasted over or deleted, so every one of these edits
      * is disabled while it is selected.
      */
     protected boolean isTerminalSelected() {
         return getScoreView().getSelectionCoordinator().isTerminalSelected();
     }
 
-    protected boolean updateScoreEnabledState() {
-        if (isTerminalSelected()) {
-            return false;
-        }
-
-        var scoreView = getScoreView();
-
-        return hasOperand(scoreView);
-    }
-
-    /**
-     * Whether the score holds what this operation acts on. The default accepts any score:
-     * {@link DeleteAction} adds its own checks in {@link #updateScoreEnabledState()}.
-     */
-    protected boolean hasOperand(ScoreView scoreView) {
-        return true;
-    }
+    /** Whether the score holds what this operation acts on. */
+    protected abstract boolean hasOperand(ScoreView scoreView);
 
     /** Called only while the score holds keyboard focus. */
     protected abstract void performOn(ScoreViewController controller);

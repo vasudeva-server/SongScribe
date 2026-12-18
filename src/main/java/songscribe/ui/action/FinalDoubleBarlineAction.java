@@ -40,11 +40,11 @@ public final class FinalDoubleBarlineAction extends ElementTypeAction {
     private FinalDoubleBarlineAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Role.NON_DURATION, ElementType.FINAL_DOUBLE_BARLINE,
-            Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE), "final-barline.svg", 30,
-            "final-double-barline", Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE_TOOLTIP),
-            0, 0,
-            null,
+            new Entry(Role.NON_DURATION, ElementType.FINAL_DOUBLE_BARLINE, null),
+            ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE))
+                .withIcon("final-barline.svg", 30)
+                .withCommand("final-double-barline")
+                .withTooltip(Strings.get(Strings.ACTION_BARLINE_FINAL_DOUBLE_TOOLTIP)),
             // REQUIRES_SINGLE_SELECTION is what disables the entry when nothing is selected;
             // admit() below rules out every selection that is not the terminal.
             withFlags(NON_DURATION_FLAGS, Flag.REQUIRES_SINGLE_SELECTION)

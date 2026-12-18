@@ -34,8 +34,7 @@ public final class FirstSecondEndingAction extends UIAction {
     FirstSecondEndingAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_ENDING_MAKE),
-            "first-second-ending",
+            ActionPresentation.named(Strings.get(Strings.ACTION_ENDING_MAKE)).withCommand("first-second-ending"),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
@@ -43,8 +42,8 @@ public final class FirstSecondEndingAction extends UIAction {
     }
 
     @Override
-    protected boolean enableFromScoreRule() {
-        return getScoreViewController().canMakeFirstSecondEnding();
+    protected boolean enableFromOwnRule() {
+        return getMusicEditOperations().canMakeFirstSecondEnding();
     }
 
     @Override

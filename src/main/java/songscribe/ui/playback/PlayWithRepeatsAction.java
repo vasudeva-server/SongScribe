@@ -21,10 +21,13 @@ package songscribe.ui.playback;
 
 import songscribe.Strings;
 import songscribe.prefs.PrefsKey;
+import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.PreferenceToggleAction;
 import songscribe.ui.component.MainFrame;
 
 public final class PlayWithRepeatsAction extends PreferenceToggleAction {
+
+    private static final int ICON_SIZE = 20;
 
     public static PlayWithRepeatsAction createAction(MainFrame mainFrame) {
         return new PlayWithRepeatsAction(mainFrame);
@@ -33,12 +36,13 @@ public final class PlayWithRepeatsAction extends PreferenceToggleAction {
     private PlayWithRepeatsAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_PLAY_REPEATS),
-            "@\uF345",
-            20,
-            "play-with-repeats",
-            Strings.get(Strings.ACTION_PLAY_REPEATS_TOOLTIP),
-            PrefsKey.PLAY_WITH_REPEATS,
+            new Definition(
+                Strings.get(Strings.ACTION_PLAY_REPEATS),
+                new ActionPresentation.Icon("@\uF345", ICON_SIZE),
+                "play-with-repeats",
+                PrefsKey.PLAY_WITH_REPEATS,
+                Strings.get(Strings.ACTION_PLAY_REPEATS_TOOLTIP)
+            ),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT,
             Flag.DISABLE_WHEN_MIDI_UNAVAILABLE

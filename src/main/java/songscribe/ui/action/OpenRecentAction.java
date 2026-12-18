@@ -35,7 +35,7 @@ public class OpenRecentAction extends UIAction {
 
     @SuppressWarnings("ParameterNameDiffersFromOverriddenParameter")
     public OpenRecentAction(MainFrame mainFrame, String label, Path path) {
-        super(mainFrame, label, label, Flag.DISABLE_WHEN_PLAYING);
+        super(mainFrame, ActionPresentation.named(label).withCommand(label), Flag.DISABLE_WHEN_PLAYING);
         this.path = path;
     }
 

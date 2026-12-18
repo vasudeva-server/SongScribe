@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -37,9 +38,9 @@ public final class MinimizeWindowAction extends UIAction {
     private MinimizeWindowAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_WINDOW_MINIMIZE),
-            "window-minimize",
-            KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_MINIMIZE))
+                .withCommand("window-minimize")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, UIUtils.MENU_SHORTCUT_MASK)),
             // Changes the window only; the document is untouched.
             Flag.ENABLED_IN_GRACE_MODE
         );

@@ -192,6 +192,8 @@ public final class ScoreView
 
     private final MainPanel mainPanel;
 
+    private final MusicEditOperations musicEditOperations;
+
     private final ScoreViewController controller;
 
     private final ScoreInputHandler inputHandler;
@@ -250,9 +252,10 @@ public final class ScoreView
         PreviewElementManager.installOverlay(this);
         EditModeManager.getInsertionPointMode().installOverlay();
 
+        musicEditOperations = new MusicEditOperations(selectionCoordinator);
         controller = new ScoreViewController(
             this,
-            new MusicEditOperations(selectionCoordinator),
+            musicEditOperations,
             selectionCoordinator,
             clipboardManager
         );
@@ -550,6 +553,7 @@ public final class ScoreView
         }
     }
 
+    @Override
     public void deselect() {
         clearSelection();
         repaint();
@@ -663,6 +667,10 @@ public final class ScoreView
 
     public ScoreViewController getController() {
         return controller;
+    }
+
+    public MusicEditOperations getMusicEditOperations() {
+        return musicEditOperations;
     }
 
     /** Never store the result: {@link #setDocument} replaces the instance. */
@@ -1107,7 +1115,7 @@ public final class ScoreView
         SLUR,
     }
 
-    public int getPasteboardSize() {
+    public int getClipboardSize() {
         return clipboardManager.getSize();
     }
 

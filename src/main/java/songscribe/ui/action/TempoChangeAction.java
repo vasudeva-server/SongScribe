@@ -34,11 +34,9 @@ public final class TempoChangeAction extends UIAction {
     private TempoChangeAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_TEMPO_CHANGE),
-            null,
-            0,
-            "tempo-change",
-            Strings.get(Strings.ACTION_TEMPO_CHANGE_TOOLTIP),
+            ActionPresentation.named(Strings.get(Strings.ACTION_TEMPO_CHANGE))
+                .withCommand("tempo-change")
+                .withTooltip(Strings.get(Strings.ACTION_TEMPO_CHANGE_TOOLTIP)),
             Flag.REQUIRES_SINGLE_SELECTION,
             Flag.DISABLE_WHEN_BAR_SELECTED,
             Flag.DISABLE_WHEN_PLAYING,
@@ -48,8 +46,8 @@ public final class TempoChangeAction extends UIAction {
     }
 
     @Override
-    protected boolean enableFromScoreRule() {
-        return getScoreViewController().canChangeTempo();
+    protected boolean enableFromOwnRule() {
+        return getMusicEditOperations().canChangeTempo();
     }
 
     @Override

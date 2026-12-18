@@ -295,6 +295,17 @@ collect_refusals() {
 }
 
 readonly MAX_UNLOCK_WAIT_SECONDS=5
+readonly SCREENSAVER_PROCESS=ScreenSaverEngine
+
+# A screensaver that runs when the e2e run starts stays in front of the app, so the tests' clicks
+# and dialogs never reach it. caffeinate keeps a new one from starting, but does not stop one that
+# already runs. A screensaver that asks for the password leaves the screen locked when it stops,
+# which require_unlocked_screen then reports.
+stop_screensaver() {
+  if pgrep -x "$SCREENSAVER_PROCESS" >/dev/null; then
+    killall "$SCREENSAVER_PROCESS" 2>/dev/null || true
+  fi
+}
 
 # macOS can unlock by itself when the display wakes, but not after the user locked the screen.
 # The clicks of the e2e tests then land on the lock screen, and every test fails.
@@ -434,6 +445,7 @@ fi
 # when this script exits, however it exits. caffeinate is absent outside macOS.
 if [[ "$EXPLICIT_TASK" == "e2e" ]] && command -v caffeinate >/dev/null; then
   caffeinate -d -u -w "$$" >/dev/null 2>&1 &
+  stop_screensaver
   require_unlocked_screen
 fi
 

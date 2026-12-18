@@ -22,6 +22,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -36,10 +37,11 @@ public final class SaveAsAction extends UIAction {
     private SaveAsAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_FILE_SAVE_AS),
-            "save-as",
-            KeyEvent.VK_S,
-            InputEvent.SHIFT_DOWN_MASK + UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_SAVE_AS))
+                .withCommand("save-as")
+                .withAccelerator(
+                    KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK + UIUtils.MENU_SHORTCUT_MASK)
+                ),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.OPENS_DIALOG
         );

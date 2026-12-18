@@ -63,11 +63,10 @@ public final class TupletAction extends UIAction {
     private TupletAction(MainFrame mainFrame, TupletGrade grade) {
         super(
             mainFrame,
-            getName(grade),
-            "@\uF376",
-            18,
-            grade.name().toLowerCase(Locale.ROOT),
-            Strings.get(Strings.ACTION_TUPLET_TOOLTIP),
+            ActionPresentation.named(getName(grade))
+                .withIcon("@\uF376", 18)
+                .withCommand(grade.name().toLowerCase(Locale.ROOT))
+                .withTooltip(Strings.get(Strings.ACTION_TUPLET_TOOLTIP)),
             Flag.REQUIRES_MULTIPLE_SELECTION,
             Flag.DISABLE_WHEN_BAR_SELECTED,
             Flag.DISABLE_WHEN_PLAYING,
@@ -110,17 +109,17 @@ public final class TupletAction extends UIAction {
     private void refreshSelectedState() {
         // The existing grade stays checked even when the span could not be turned into that
         // grade again — otherwise a selection that visibly is a tuplet would show nothing checked.
-        putValue(SELECTED_KEY, getScoreViewController().canToggleTuplet().existingGrade() == grade);
+        putValue(SELECTED_KEY, getScoreViewController().tupletToggleInfo().existingGrade() == grade);
     }
 
     @Override
-    protected boolean enableFromScoreRule() {
-        return getScoreViewController().canToggleTuplet().validGrades().contains(grade);
+    protected boolean enableFromOwnRule() {
+        return getScoreViewController().tupletToggleInfo().validGrades().contains(grade);
     }
 
     @Override
     public String getUndoOpName() {
-        if (getScoreViewController().canToggleTuplet().existingGrade() != null) {
+        if (getScoreViewController().tupletToggleInfo().existingGrade() != null) {
             return Strings.get(Strings.ACTION_EDIT_OP_CHANGE_TUPLET_GRADE);
         }
 

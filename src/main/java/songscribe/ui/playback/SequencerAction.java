@@ -19,34 +19,13 @@
  */
 package songscribe.ui.playback;
 
-import org.jspecify.annotations.Nullable;
-
+import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.action.UIAction;
 import songscribe.ui.component.MainFrame;
 
 class SequencerAction extends UIAction {
 
-    protected SequencerAction(
-        MainFrame mainFrame,
-        String name,
-        String icon,
-        int size,
-        @Nullable String actionCommand,
-        @Nullable String tooltip,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(
-            mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
-            virtualKey,
-            modifiers,
-            flags
-        );
+    protected SequencerAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
+        super(mainFrame, presentation, flags);
     }
 }

@@ -35,49 +35,68 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
     private final DynamicType dynamicType;
 
     public static DynamicMarkingAction createPianissimoAction(MainFrame mainFrame) {
-        return new DynamicMarkingAction(mainFrame, DynamicType.PIANISSIMO,
-            Strings.ACTION_DYNAMIC_PP, "dynamic-pp", Strings.ACTION_EDIT_OP_TOGGLE_PP);
+        return new DynamicMarkingAction(
+            mainFrame,
+            DynamicType.PIANISSIMO,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_PP)).withCommand("dynamic-pp"),
+            Strings.ACTION_EDIT_OP_TOGGLE_PP
+        );
     }
 
     public static DynamicMarkingAction createPianoAction(MainFrame mainFrame) {
-        return new DynamicMarkingAction(mainFrame, DynamicType.PIANO,
-            Strings.ACTION_DYNAMIC_P, "dynamic-p", Strings.ACTION_EDIT_OP_TOGGLE_P);
+        return new DynamicMarkingAction(
+            mainFrame,
+            DynamicType.PIANO,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_P)).withCommand("dynamic-p"),
+            Strings.ACTION_EDIT_OP_TOGGLE_P
+        );
     }
 
     public static DynamicMarkingAction createMezzoPianoAction(MainFrame mainFrame) {
-        return new DynamicMarkingAction(mainFrame, DynamicType.MEZZO_PIANO,
-            Strings.ACTION_DYNAMIC_MP, "dynamic-mp", Strings.ACTION_EDIT_OP_TOGGLE_MP);
+        return new DynamicMarkingAction(
+            mainFrame,
+            DynamicType.MEZZO_PIANO,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_MP)).withCommand("dynamic-mp"),
+            Strings.ACTION_EDIT_OP_TOGGLE_MP
+        );
     }
 
     public static DynamicMarkingAction createMezzoForteAction(MainFrame mainFrame) {
-        return new DynamicMarkingAction(mainFrame, DynamicType.MEZZO_FORTE,
-            Strings.ACTION_DYNAMIC_MF, "dynamic-mf", Strings.ACTION_EDIT_OP_TOGGLE_MF);
+        return new DynamicMarkingAction(
+            mainFrame,
+            DynamicType.MEZZO_FORTE,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_MF)).withCommand("dynamic-mf"),
+            Strings.ACTION_EDIT_OP_TOGGLE_MF
+        );
     }
 
     public static DynamicMarkingAction createForteAction(MainFrame mainFrame) {
-        return new DynamicMarkingAction(mainFrame, DynamicType.FORTE,
-            Strings.ACTION_DYNAMIC_F, "dynamic-f", Strings.ACTION_EDIT_OP_TOGGLE_F);
+        return new DynamicMarkingAction(
+            mainFrame,
+            DynamicType.FORTE,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_F)).withCommand("dynamic-f"),
+            Strings.ACTION_EDIT_OP_TOGGLE_F
+        );
     }
 
     public static DynamicMarkingAction createFortissimoAction(MainFrame mainFrame) {
-        return new DynamicMarkingAction(mainFrame, DynamicType.FORTISSIMO,
-            Strings.ACTION_DYNAMIC_FF, "dynamic-ff", Strings.ACTION_EDIT_OP_TOGGLE_FF);
+        return new DynamicMarkingAction(
+            mainFrame,
+            DynamicType.FORTISSIMO,
+            ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_FF)).withCommand("dynamic-ff"),
+            Strings.ACTION_EDIT_OP_TOGGLE_FF
+        );
     }
 
     private DynamicMarkingAction(
         MainFrame mainFrame,
         DynamicType dynamicType,
-        String stringsKey,
-        String actionCommand,
+        ActionPresentation presentation,
         String undoOpNameKey
     ) {
         super(
             mainFrame,
-            Strings.get(stringsKey),
-            null,
-            0,
-            actionCommand,
-            null,
+            presentation,
             withFlags(NoteOnlyAction.FLAGS, Flag.REQUIRES_SINGLE_SELECTION)
         );
         this.dynamicType = dynamicType;
@@ -102,25 +121,8 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
     }
 
     @Override
-    public boolean updateEnabledState() {
-        if (!super.updateEnabledState()) {
-            return false;
-        }
-
-        var selection = getScoreView().getSelectionCoordinator().getSelection();
-
-        if (selection == null) {
-            return false;
-        }
-
-        var line = selection.line();
-        var noteIndex = selection.range().begin();
-
-        if (line.spanRegistry().isInsideHairpin(noteIndex)) {
-            setEnabled(false);
-            return false;
-        }
-
-        return true;
+    protected boolean enableFromOwnRule() {
+        var selection = getScoreView().getSelectionCoordinator().requireRange();
+        return !selection.line().spanRegistry().isInsideHairpin(selection.range().begin());
     }
 }

@@ -40,30 +40,8 @@ public abstract class NoteOnlyAction extends PreviewElementAction
         Flag.ENABLE_WHEN_DURATION_SELECTED,
     };
 
-    protected NoteOnlyAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        @Nullable String tooltip,
-        Flag... flags
-    ) {
-        super(mainFrame, name, icon, size, actionCommand, tooltip, flags);
-    }
-
-    protected NoteOnlyAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        @Nullable String tooltip,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(mainFrame, name, icon, size, actionCommand, tooltip, virtualKey, modifiers, flags);
+    protected NoteOnlyAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
+        super(mainFrame, presentation, flags);
     }
 
     @Override

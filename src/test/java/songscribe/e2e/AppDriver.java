@@ -257,7 +257,9 @@ final class AppDriver {
 
     /** The driver cannot be used afterwards. */
     void cleanUp() {
-        window.cleanUp();
+        // The main window lives for the whole run. FrameFixture.cleanUp disposes every window the
+        // robot sees (AssertJ Swing BasicRobot.cleanUp), and nothing shows the main window again.
+        robot.cleanUpWithoutDisposingWindows();
     }
 
     Robot robot() {

@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import org.jspecify.annotations.Nullable;
 
@@ -62,11 +63,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createGraceEighthNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.DURATION, ElementType.GRACE_QUAVER,
-            Strings.get(Strings.ACTION_DURATION_GRACE), "grace.svg", 26,
-            "duration-grace-eighth", Strings.get(Strings.ACTION_DURATION_GRACE_TOOLTIP),
-            KeyEvent.VK_G, 0,
-            null,
+            new Entry(Role.DURATION, ElementType.GRACE_QUAVER, null),
+            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_GRACE))
+                .withIcon("grace.svg", 26)
+                .withCommand("duration-grace-eighth")
+                .withTooltip(Strings.get(Strings.ACTION_DURATION_GRACE_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, 0)),
             withFlags(DURATION_FLAGS, Flag.DISABLE_IN_REST_MODE, Flag.DISABLE_IN_SELECT_MODE)
         );
     }
@@ -74,11 +76,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createThirtySecondNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.DURATION, ElementType.DEMI_SEMIQUAVER,
-            Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND), "@\uF36B", 18,
-            "duration-thirty-second", Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND_TOOLTIP),
-            KeyEvent.VK_1, 0,
-            Strings.ACTION_EDIT_OP_CHANGE_DURATION,
+            new Entry(Role.DURATION, ElementType.DEMI_SEMIQUAVER, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND))
+                .withIcon("@\uF36B", 18)
+                .withCommand("duration-thirty-second")
+                .withTooltip(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_1, 0)),
             PLAIN_DURATION_FLAGS
         );
     }
@@ -86,11 +89,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createSixteenthNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.DURATION, ElementType.SEMIQUAVER,
-            Strings.get(Strings.ACTION_DURATION_SIXTEENTH), "@\uF36A", 18,
-            "duration-sixteenth", Strings.get(Strings.ACTION_DURATION_SIXTEENTH_TOOLTIP),
-            KeyEvent.VK_2, 0,
-            Strings.ACTION_EDIT_OP_CHANGE_DURATION,
+            new Entry(Role.DURATION, ElementType.SEMIQUAVER, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_SIXTEENTH))
+                .withIcon("@\uF36A", 18)
+                .withCommand("duration-sixteenth")
+                .withTooltip(Strings.get(Strings.ACTION_DURATION_SIXTEENTH_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_2, 0)),
             PLAIN_DURATION_FLAGS
         );
     }
@@ -98,11 +102,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createEighthNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.DURATION, ElementType.QUAVER,
-            Strings.get(Strings.ACTION_DURATION_EIGHTH), "@\uF369", 18,
-            "duration-eighth", Strings.get(Strings.ACTION_DURATION_EIGHTH_TOOLTIP),
-            KeyEvent.VK_3, 0,
-            Strings.ACTION_EDIT_OP_CHANGE_DURATION,
+            new Entry(Role.DURATION, ElementType.QUAVER, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_EIGHTH))
+                .withIcon("@\uF369", 18)
+                .withCommand("duration-eighth")
+                .withTooltip(Strings.get(Strings.ACTION_DURATION_EIGHTH_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_3, 0)),
             PLAIN_DURATION_FLAGS
         );
     }
@@ -110,11 +115,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createQuarterNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.DURATION, ElementType.CROTCHET,
-            Strings.get(Strings.ACTION_DURATION_QUARTER), "@\uF368", 18,
-            "duration-quarter", Strings.get(Strings.ACTION_DURATION_QUARTER_TOOLTIP),
-            KeyEvent.VK_4, 0,
-            Strings.ACTION_EDIT_OP_CHANGE_DURATION,
+            new Entry(Role.DURATION, ElementType.CROTCHET, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_QUARTER))
+                .withIcon("@\uF368", 18)
+                .withCommand("duration-quarter")
+                .withTooltip(Strings.get(Strings.ACTION_DURATION_QUARTER_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_4, 0)),
             PLAIN_DURATION_FLAGS
         );
     }
@@ -122,11 +128,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createHalfNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.DURATION, ElementType.MINIM,
-            Strings.get(Strings.ACTION_DURATION_HALF), "@\uF367", 18,
-            "duration-half", Strings.get(Strings.ACTION_DURATION_HALF_TOOLTIP),
-            KeyEvent.VK_5, 0,
-            Strings.ACTION_EDIT_OP_CHANGE_DURATION,
+            new Entry(Role.DURATION, ElementType.MINIM, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_HALF))
+                .withIcon("@\uF367", 18)
+                .withCommand("duration-half")
+                .withTooltip(Strings.get(Strings.ACTION_DURATION_HALF_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_5, 0)),
             PLAIN_DURATION_FLAGS
         );
     }
@@ -134,11 +141,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createWholeNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.DURATION, ElementType.SEMIBREVE,
-            Strings.get(Strings.ACTION_DURATION_WHOLE), "@\uF366", 18,
-            "duration-whole", Strings.get(Strings.ACTION_DURATION_WHOLE_TOOLTIP),
-            KeyEvent.VK_6, 0,
-            Strings.ACTION_EDIT_OP_CHANGE_DURATION,
+            new Entry(Role.DURATION, ElementType.SEMIBREVE, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_WHOLE))
+                .withIcon("@\uF366", 18)
+                .withCommand("duration-whole")
+                .withTooltip(Strings.get(Strings.ACTION_DURATION_WHOLE_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_6, 0)),
             PLAIN_DURATION_FLAGS
         );
     }
@@ -146,11 +154,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createLeftRepeatAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.NON_DURATION, ElementType.REPEAT_LEFT,
-            Strings.get(Strings.ACTION_REPEAT_LEFT), "@\uEF68", 24,
-            "left-repeat", Strings.get(Strings.ACTION_REPEAT_LEFT_TOOLTIP),
-            KeyEvent.VK_L, 0,
-            null,
+            new Entry(Role.NON_DURATION, ElementType.REPEAT_LEFT, null),
+            ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_LEFT))
+                .withIcon("@\uEF68", 24)
+                .withCommand("left-repeat")
+                .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_L, 0)),
             NON_DURATION_FLAGS
         );
     }
@@ -158,11 +167,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createRightRepeatAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.NON_DURATION, ElementType.REPEAT_RIGHT,
-            Strings.get(Strings.ACTION_REPEAT_RIGHT), "@\uF345", 24,
-            "right-repeat", Strings.get(Strings.ACTION_REPEAT_RIGHT_TOOLTIP),
-            KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK,
-            null,
+            new Entry(Role.NON_DURATION, ElementType.REPEAT_RIGHT, null),
+            ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_RIGHT))
+                .withIcon("@\uF345", 24)
+                .withCommand("right-repeat")
+                .withTooltip(Strings.get(Strings.ACTION_REPEAT_RIGHT_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK)),
             NON_DURATION_FLAGS
         );
     }
@@ -170,11 +180,11 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createLeftRightRepeatAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.NON_DURATION, ElementType.REPEAT_LEFT_RIGHT,
-            Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT), "@\uF34B", 24,
-            "left-right-repeat", Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT_TOOLTIP),
-            0, 0,
-            null,
+            new Entry(Role.NON_DURATION, ElementType.REPEAT_LEFT_RIGHT, null),
+            ActionPresentation.named(Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT))
+                .withIcon("@\uF34B", 24)
+                .withCommand("left-right-repeat")
+                .withTooltip(Strings.get(Strings.ACTION_REPEAT_LEFT_RIGHT_TOOLTIP)),
             NON_DURATION_FLAGS
         );
     }
@@ -182,11 +192,12 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createDoubleBarlineAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.NON_DURATION, ElementType.DOUBLE_BARLINE,
-            Strings.get(Strings.ACTION_BARLINE_DOUBLE), "@\uF347", 24,
-            "double-barline", Strings.get(Strings.ACTION_BARLINE_DOUBLE_TOOLTIP),
-            KeyEvent.VK_D, 0,
-            null,
+            new Entry(Role.NON_DURATION, ElementType.DOUBLE_BARLINE, null),
+            ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_DOUBLE))
+                .withIcon("@\uF347", 24)
+                .withCommand("double-barline")
+                .withTooltip(Strings.get(Strings.ACTION_BARLINE_DOUBLE_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, 0)),
             NON_DURATION_FLAGS
         );
     }
@@ -194,11 +205,11 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createSingleBarlineAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.NON_DURATION, ElementType.SINGLE_BARLINE,
-            Strings.get(Strings.ACTION_BARLINE_SINGLE), "@\uF346", 24,
-            "single-barline", Strings.get(Strings.ACTION_BARLINE_SINGLE_TOOLTIP),
-            0, 0,
-            null,
+            new Entry(Role.NON_DURATION, ElementType.SINGLE_BARLINE, null),
+            ActionPresentation.named(Strings.get(Strings.ACTION_BARLINE_SINGLE))
+                .withIcon("@\uF346", 24)
+                .withCommand("single-barline")
+                .withTooltip(Strings.get(Strings.ACTION_BARLINE_SINGLE_TOOLTIP)),
             NON_DURATION_FLAGS
         );
     }
@@ -206,33 +217,25 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createBreathMarkAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            Role.NON_DURATION, ElementType.BREATH_MARK,
-            Strings.get(Strings.ACTION_BREATH_MARK), null, 0,
-            "breath-mark", Strings.get(Strings.ACTION_BREATH_MARK_TOOLTIP),
-            KeyEvent.VK_COMMA, 0,
-            Strings.ACTION_EDIT_OP_ADD_BREATH_MARK,
+            new Entry(Role.NON_DURATION, ElementType.BREATH_MARK, Strings.ACTION_EDIT_OP_ADD_BREATH_MARK),
+            ActionPresentation.named(Strings.get(Strings.ACTION_BREATH_MARK))
+                .withCommand("breath-mark")
+                .withTooltip(Strings.get(Strings.ACTION_BREATH_MARK_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_COMMA, 0)),
             NON_DURATION_FLAGS
         );
     }
 
-    protected ElementTypeAction(
-        MainFrame mainFrame,
-        Role role,
-        ElementType type,
-        String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        String tooltip,
-        int virtualKey,
-        int modifiers,
-        @Nullable String undoOpNameKey,
-        Flag... flags
-    ) {
-        super(mainFrame, name, icon, size, actionCommand, tooltip, virtualKey, modifiers, flags);
-        this.role = role;
-        this.type = type;
-        setUndoOpNameKey(undoOpNameKey);
+    /**
+     * @param undoOpNameKey {@code null} if the action declares no static undo name
+     */
+    protected record Entry(Role role, ElementType type, @Nullable String undoOpNameKey) {}
+
+    protected ElementTypeAction(MainFrame mainFrame, Entry entry, ActionPresentation presentation, Flag... flags) {
+        super(mainFrame, presentation, flags);
+        role = entry.role();
+        type = entry.type();
+        setUndoOpNameKey(entry.undoOpNameKey());
     }
 
     public ElementType getType() {
@@ -322,11 +325,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        if (!doActionPerformed(e)) {
-            return;
-        }
-
+    protected void applySelectedState(ActionEvent e) {
         if (replaceTerminalIfSelected()) {
             return;
         }

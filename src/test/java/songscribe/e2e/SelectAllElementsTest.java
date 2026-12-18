@@ -26,26 +26,54 @@ import songscribe.e2e.SongFixture.Place;
 import songscribe.ui.action.Actions;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.e2e.ScoreDriver.FIRST_LINE;
 
 /** Select All selects every selectable element of the line that holds the selection. */
 class SelectAllElementsTest extends E2ETest {
+
+    private static final int SECOND_LINE = 1;
 
     @Test
     void testSelectAllSelectsEveryElementOfTheActiveLine() {
         var fixture = SongFixture.TWO_LINES_OF_TWO_NOTES;
         score.loadFixture(fixture);
-        score.selectNote(fixture.at(Place.FIRST_NOTE));
+        var secondLineNote = fixture.at(Place.FIRST_NOTE_OF_SECOND_LINE);
+        score.selectNote(secondLineNote);
         assertThat(app.isEnabled(Actions.SELECT_ALL_ELEMENTS_ACTION)).as("a selected note enables it").isTrue();
 
         app.clickMenuItem(Actions.SELECT_ALL_ELEMENTS_ACTION);
 
         var selection = AppDriver.readOnEventThread(() -> score.scoreView().getSelection());
-        var line = AppDriver.readOnEventThread(() -> score.song().getLine(FIRST_LINE));
-        var selectableCount = AppDriver.readOnEventThread(line::effectiveElementCount);
+        var line = AppDriver.readOnEventThread(() -> score.song().getLine(secondLineNote.lineIndex()));
+        var lastNote = fixture.at(Place.SECOND_NOTE_OF_SECOND_LINE);
         assertThat(selection).as("the command leaves a selection").isNotNull();
         assertThat(selection.line()).as("on the active line").isSameAs(line);
         assertThat(selection.range().begin()).as("from the first element").isZero();
-        assertThat(selection.range().end()).as("to the last selectable element").isEqualTo(selectableCount - 1);
+        assertThat(selection.range().end()).as("to the last selectable element").isEqualTo(lastNote.elementIndex());
+    }
+
+    @Test
+    void testSelectAllFromASelectedLineSelectsEveryElementOfThatLine() {
+        var fixture = SongFixture.TWO_LINES_OF_TWO_NOTES;
+        score.loadFixture(fixture);
+        app.clickAt(score.staffHeaderPoint(SECOND_LINE));
+        assertThat(app.isEnabled(Actions.SELECT_ALL_ELEMENTS_ACTION)).as("a selected line enables it").isTrue();
+
+        app.clickMenuItem(Actions.SELECT_ALL_ELEMENTS_ACTION);
+
+        var selection = AppDriver.readOnEventThread(() -> score.scoreView().getSelection());
+        var line = AppDriver.readOnEventThread(() -> score.song().getLine(SECOND_LINE));
+        var lastNote = fixture.at(Place.SECOND_NOTE_OF_SECOND_LINE);
+        assertThat(selection).as("the command leaves a selection").isNotNull();
+        assertThat(selection.line()).as("on the selected line").isSameAs(line);
+        assertThat(selection.range().begin()).as("from the first element").isZero();
+        assertThat(selection.range().end()).as("to the last selectable element").isEqualTo(lastNote.elementIndex());
+    }
+
+    @Test
+    void testSelectAllIsDisabledForASelectedEmptyLine() {
+        score.loadFixture(SongFixture.THREE_EMPTY_LINES);
+        app.clickAt(score.staffHeaderPoint(ScoreDriver.FIRST_LINE));
+
+        assertThat(app.isEnabled(Actions.SELECT_ALL_ELEMENTS_ACTION)).isFalse();
     }
 }

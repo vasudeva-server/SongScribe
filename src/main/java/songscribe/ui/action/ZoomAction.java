@@ -24,6 +24,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.function.Consumer;
 import java.util.function.IntPredicate;
+import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 
@@ -44,10 +45,10 @@ public final class ZoomAction extends UIAction {
     public static ZoomAction createZoomInAction(MainFrame mainFrame) {
         return new ZoomAction(
             mainFrame,
-            Strings.get(Strings.ACTION_ZOOM_IN),
-            "zoom-in",
-            "@\uEF18",
-            KeyEvent.VK_EQUALS,
+            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_IN))
+                .withIcon("@\uEF18", ZOOM_ICON_SIZE)
+                .withCommand("zoom-in")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomIn,
             percent -> percent < ZoomController.MAX_ZOOM_PERCENT
         );
@@ -56,10 +57,10 @@ public final class ZoomAction extends UIAction {
     public static ZoomAction createZoomOutAction(MainFrame mainFrame) {
         return new ZoomAction(
             mainFrame,
-            Strings.get(Strings.ACTION_ZOOM_OUT),
-            "zoom-out",
-            "@\uEF16",
-            KeyEvent.VK_MINUS,
+            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_OUT))
+                .withIcon("@\uEF16", ZOOM_ICON_SIZE)
+                .withCommand("zoom-out")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, UIUtils.MENU_SHORTCUT_MASK)),
             ZoomController::zoomOut,
             percent -> percent > ZoomController.MIN_ZOOM_PERCENT
         );
@@ -67,20 +68,13 @@ public final class ZoomAction extends UIAction {
 
     private ZoomAction(
         MainFrame mainFrame,
-        String name,
-        String actionCommand,
-        String icon,
-        int virtualKey,
+        ActionPresentation presentation,
         Consumer<ScoreView> zoomOperation,
         IntPredicate enabledAtPercent
     ) {
         super(
             mainFrame,
-            name,
-            icon, ZOOM_ICON_SIZE,
-            actionCommand,
-            null,
-            virtualKey, UIUtils.MENU_SHORTCUT_MASK,
+            presentation,
             Flag.DISABLE_WHEN_EDITING_TEXT,
             // Changes the view only; the preview it retargets keeps grace mode's locked x.
             Flag.ENABLED_IN_GRACE_MODE
@@ -97,11 +91,8 @@ public final class ZoomAction extends UIAction {
     }
 
     @Override
-    public boolean updateEnabledState() {
-        var enabledState = super.updateEnabledState()
-            && enabledAtPercent.test(ZoomController.getZoomPercent(getScoreView()));
-        setEnabled(enabledState);
-        return enabledState;
+    protected boolean enableFromOwnRule() {
+        return enabledAtPercent.test(ZoomController.getZoomPercent(getScoreView()));
     }
 
     @Handler

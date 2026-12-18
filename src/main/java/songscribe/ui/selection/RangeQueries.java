@@ -332,7 +332,7 @@ public final class RangeQueries {
      * {@link TupletValidator.Strictness#STRICT}, the judgment the edit applies. A selection
      * holding part of a tuplet offers none, since a new tuplet would destroy it.
      */
-    public static TupletToggleInfo canToggleTuplet(ElementSelection selection) {
+    public static TupletToggleInfo tupletToggleInfo(ElementSelection selection) {
         var site = tupletSite(selection);
 
         if (site == null) {
@@ -420,21 +420,28 @@ public final class RangeQueries {
     }
 
     /**
-     * Resolves what the {@code kind} hairpin menu item does for {@code selection}.
+     * Resolves what the {@code kind} hairpin menu item does for {@code selection}. Each kind
+     * gets its own answer.
      * <p>
-     * The resolution is type-aware, and each menu item asks for its own: with a crescendo
-     * already on the notes just before the selection, the crescendo item extends while the
-     * diminuendo item adds a back-to-back wedge. One shared verdict could not say both.
+     * The <em>joined range</em> is the selection together with every hairpin of {@code kind}
+     * that overlaps it or touches it, within {@link songscribe.dom.LineSpans#SPAN_ADJACENCY_REACH}
+     * elements, and with every one that touches the range so widened, until no further one is
+     * reached. The item is:
+     * <ul>
+     *   <li>{@link HairpinResolution.Ineligible} when the joined range cannot carry a hairpin,
+     *       for example when it ends on a rest. This holds even when a hairpin of the other kind
+     *       is also in the way.</li>
+     *   <li>{@link HairpinResolution.Blocked} when a hairpin of the other kind shares more than
+     *       one end note with the joined range, or a hairpin of {@code kind} already covers the
+     *       whole selection.</li>
+     *   <li>{@link HairpinResolution.Extend} when a hairpin of {@code kind} touches or overlaps
+     *       the selection without covering it. Its hairpin covers the joined range.</li>
+     *   <li>{@link HairpinResolution.Add} otherwise. Its hairpin covers the selection.</li>
+     * </ul>
+     * So a selection that could not carry a hairpin alone, such as a single note, is extended
+     * when a hairpin of {@code kind} touching it makes the joined range one that can.
      * <p>
-     * {@link Hairpin#spanning} is the one judge of whether the selection holds a hairpin; this
-     * method adds only what the menu needs on top of its answer. A same-kind hairpin that
-     * already covers the whole selection leaves nothing to extend, so the item is blocked. That
-     * is tested against the selection, never against the range the hairpin was widened to: a
-     * hairpin absorbed on a later widening pass covers the widened range by construction, and
-     * would block every extension that reached it.
-     * <p>
-     * It is recomputed on every call. A cache keyed on the selection would go stale the moment
-     * a hairpin is added or undone without the selection moving.
+     * Do not cache the result: a hairpin added or undone without the selection moving changes it.
      * <p>
      * <b>Worked examples.</b>
      * <ul>
@@ -450,13 +457,6 @@ public final class RangeQueries {
      *
      * @param selection the elements the hairpin would cover
      * @param kind      the hairpin kind the menu item adds
-     * @return when {@link Hairpin#spanning} answers {@link Spanning.Spanned}:
-     *     {@link HairpinResolution.Add} with its hairpin when it absorbs nothing,
-     *     {@link HairpinResolution.Blocked} when a hairpin it absorbs already holds the whole
-     *     selection, and {@link HairpinResolution.Extend} with its hairpin otherwise; when it
-     *     answers {@link Spanning.Refused}: {@link HairpinResolution.Ineligible} for
-     *     {@link Spanning.Cause#RANGE} and {@link HairpinResolution.Blocked} for
-     *     {@link Spanning.Cause#OTHER_SPAN}
      */
     public static HairpinResolution resolveHairpin(ElementSelection selection, Hairpin.Kind kind) {
         var range = selection.range();

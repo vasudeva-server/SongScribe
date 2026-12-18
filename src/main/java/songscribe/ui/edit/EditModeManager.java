@@ -201,6 +201,11 @@ public final class EditModeManager {
         instance().playInsertedNote = playInsertedNote;
     }
 
+    /**
+     * Falls back to a default type when neither action group has a selection, because a delete
+     * can leave both deselected, and edit mode would then have no preview element and no way to
+     * recreate one.
+     */
     public static StaffElement makePreviewElement() {
         var elementType = ElementType.CROTCHET;
         var durationAction = Actions.DURATION_ACTION_GROUP.getSelected();

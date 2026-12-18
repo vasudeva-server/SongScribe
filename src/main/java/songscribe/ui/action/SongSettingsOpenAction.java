@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -43,9 +44,8 @@ public final class SongSettingsOpenAction extends DialogOpenAction<SongSettingsD
     private SongSettingsOpenAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_SONG_SETTINGS),
-            KeyEvent.VK_G,
-            MENU_SHORTCUT_MASK,
+            ActionPresentation.namedWithKebabCommand(Strings.get(Strings.ACTION_SONG_SETTINGS))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, MENU_SHORTCUT_MASK)),
             frame -> new SongSettingsDialog(frame, new SongSettingsController(frame).ops()),
             Flag.DISABLE_WHEN_PLAYING
         );

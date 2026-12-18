@@ -22,70 +22,19 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.ui.component.MainFrame;
 
 /**
  * Superclass for all actions that change the preview element.
  */
-public class PreviewElementAction extends SelectableUIAction {
+public class PreviewElementAction extends ToggleUIAction {
 
-    public PreviewElementAction(MainFrame mainFrame, String name, String actionCommand, Flag... flags) {
-        super(mainFrame, name, actionCommand, flags);
-    }
-
-    public PreviewElementAction(
-        MainFrame mainFrame,
-        String name,
-        String actionCommand,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(mainFrame, name, actionCommand, virtualKey, modifiers, flags);
-    }
-
-    public PreviewElementAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        @Nullable String tooltip,
-        Flag... flags
-    ) {
-        super(mainFrame, name, icon, size, actionCommand, tooltip, flags);
-    }
-
-    public PreviewElementAction(
-        MainFrame mainFrame,
-        @Nullable String name,
-        @Nullable String icon,
-        int size,
-        String actionCommand,
-        @Nullable String tooltip,
-        int virtualKey,
-        int modifiers,
-        Flag... flags
-    ) {
-        super(
-            mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
-            virtualKey,
-            modifiers,
-            flags
-        );
+    public PreviewElementAction(MainFrame mainFrame, ActionPresentation presentation, Flag... flags) {
+        super(mainFrame, presentation, flags);
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        toggleOnKeyboardShortcut(e);
-
+    protected void applySelectedState(ActionEvent e) {
         if (applyToSelectionIfActive()) {
             return;
         }

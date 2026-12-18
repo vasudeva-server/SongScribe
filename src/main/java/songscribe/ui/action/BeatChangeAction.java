@@ -34,8 +34,7 @@ public final class BeatChangeAction extends UIAction {
     private BeatChangeAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_BEAT_CHANGE),
-            "beat-change",
+            ActionPresentation.named(Strings.get(Strings.ACTION_BEAT_CHANGE)).withCommand("beat-change"),
             Flag.REQUIRES_SINGLE_SELECTION,
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT,
@@ -45,8 +44,8 @@ public final class BeatChangeAction extends UIAction {
     }
 
     @Override
-    protected boolean enableFromScoreRule() {
-        return getScoreViewController().canChangeBeat();
+    protected boolean enableFromOwnRule() {
+        return getMusicEditOperations().canChangeBeat();
     }
 
     @Override

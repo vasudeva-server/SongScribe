@@ -21,8 +21,10 @@ package songscribe.ui.playback;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.ui.action.ActionPresentation;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
@@ -37,13 +39,11 @@ public final class RewindAction extends SequencerAction {
     private RewindAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_PLAY_REWIND),
-            "@\uF448",
-            ICON_SIZE,
-            "rewind",
-            Strings.get(Strings.ACTION_PLAY_REWIND_TOOLTIP),
-            KeyEvent.VK_PERIOD,
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_PLAY_REWIND))
+                .withIcon("@\uF448", ICON_SIZE)
+                .withCommand("rewind")
+                .withTooltip(Strings.get(Strings.ACTION_PLAY_REWIND_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_EDITING_TEXT,
             Flag.DISABLE_WHEN_SONG_EMPTY,
             Flag.DISABLE_WHEN_MIDI_UNAVAILABLE,

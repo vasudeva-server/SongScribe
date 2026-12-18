@@ -21,6 +21,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import org.jspecify.annotations.Nullable;
 
@@ -37,7 +38,12 @@ public final class SaveAction extends UIAction {
     // Not ENABLED_IN_GRACE_MODE: a save ends grace entry, which removes the grace note that
     // waits for its host.
     private SaveAction(MainFrame mainFrame) {
-        super(mainFrame, Strings.get(Strings.ACTION_FILE_SAVE), "save", KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK);
+        super(
+            mainFrame,
+            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_SAVE))
+                .withCommand("save")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_S, UIUtils.MENU_SHORTCUT_MASK))
+        );
     }
 
     @Override

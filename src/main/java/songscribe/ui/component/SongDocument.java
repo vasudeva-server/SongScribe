@@ -97,7 +97,7 @@ public final class SongDocument implements Disposable {
     }
 
     /**
-     * The caller must have a file that holds the song, as {@link #getFile()} states.
+     * The document must have a file: {@link #getFile()} is not null.
      */
     public File requireFile() {
         if (file == null) {

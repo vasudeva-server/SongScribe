@@ -20,7 +20,6 @@
 
 package songscribe.ui.action;
 
-import javax.swing.Action;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
@@ -30,9 +29,10 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.ui.component.MainFrame;
-import songscribe.util.UIUtils;
 
 public final class ArticulationAction extends NoteOnlyAction {
+
+    private static final int ICON_SIZE = 22;
 
     private final ArticulationType articulationType;
 
@@ -40,9 +40,11 @@ public final class ArticulationAction extends NoteOnlyAction {
         return new ArticulationAction(
             mainFrame,
             ArticulationType.ACCENT,
-            Strings.get(Strings.ACTION_ACCENT), "@\uF38C", 22,
-            "accent", Strings.get(Strings.ACTION_ACCENT_TOOLTIP),
-            '>',
+            ActionPresentation.named(Strings.get(Strings.ACTION_ACCENT))
+                .withIcon("@\uF38C", ICON_SIZE)
+                .withCommand("accent")
+                .withTooltip(Strings.get(Strings.ACTION_ACCENT_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke('>')),
             Strings.ACTION_EDIT_OP_TOGGLE_ACCENT
         );
     }
@@ -51,48 +53,34 @@ public final class ArticulationAction extends NoteOnlyAction {
         return new ArticulationAction(
             mainFrame,
             ArticulationType.STACCATO,
-            Strings.get(Strings.ACTION_STACCATO), "@\uF38E", 22,
-            "staccato", Strings.get(Strings.ACTION_STACCATO_TOOLTIP),
-            '<',
+            ActionPresentation.named(Strings.get(Strings.ACTION_STACCATO))
+                .withIcon("@\uF38E", ICON_SIZE)
+                .withCommand("staccato")
+                .withTooltip(Strings.get(Strings.ACTION_STACCATO_TOOLTIP))
+                .withAccelerator(KeyStroke.getKeyStroke('<')),
             Strings.ACTION_EDIT_OP_TOGGLE_STACCATO
         );
     }
 
     /**
-     * The accelerator is built from the character, not a virtual key code, because {@code <}
-     * and {@code >} have no virtual key code that is reliably reported. Do not "fix" it to one.
-     *
-     * <p>Registered here because the base constructor registers only virtual-key accelerators;
-     * otherwise the shortcut would work only while the action sits in a menu.
+     * @param presentation its accelerator is built from the character, not a virtual key code,
+     *     because {@code <} and {@code >} have no virtual key code that is reliably reported. Do
+     *     not "fix" it to one.
      */
     private ArticulationAction(
         MainFrame mainFrame,
         ArticulationType articulationType,
-        String name,
-        String icon,
-        int size,
-        String actionCommand,
-        String tooltip,
-        char key,
+        ActionPresentation presentation,
         String undoOpNameKey
     ) {
         super(
             mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
+            presentation,
             // With no staff selection possible in grace mode this only decorates the preview,
             // which becomes the host note the user is placing.
             withFlags(NoteOnlyAction.FLAGS, Flag.ENABLED_IN_GRACE_MODE)
         );
         this.articulationType = articulationType;
-
-        var keyStroke = KeyStroke.getKeyStroke(key);
-        putValue(Action.ACCELERATOR_KEY, keyStroke);
-        UIUtils.registerActionKeystroke(mainFrame.getRootPane(), keyStroke, this);
-
         setUndoOpNameKey(undoOpNameKey);
     }
 

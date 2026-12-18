@@ -34,8 +34,7 @@ public final class ClearRecentsAction extends UIAction {
     private ClearRecentsAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_EDIT_CLEAR_RECENTS),
-            "clear-recents",
+            ActionPresentation.named(Strings.get(Strings.ACTION_EDIT_CLEAR_RECENTS)).withCommand("clear-recents"),
             Flag.DISABLE_WHEN_PLAYING
         );
     }

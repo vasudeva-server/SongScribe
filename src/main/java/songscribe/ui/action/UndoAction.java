@@ -32,7 +32,11 @@ public final class UndoAction extends UndoRedoAction {
     }
 
     private UndoAction(MainFrame mainFrame) {
-        super(mainFrame, mainFrame.getScoreView().getUndoHistory().undoLabel(), "edit-undo", UIUtils.MENU_SHORTCUT_MASK);
+        super(
+            mainFrame,
+            ActionPresentation.named(mainFrame.getScoreView().getUndoHistory().undoLabel()).withCommand("edit-undo"),
+            UIUtils.MENU_SHORTCUT_MASK
+        );
     }
 
     @Override

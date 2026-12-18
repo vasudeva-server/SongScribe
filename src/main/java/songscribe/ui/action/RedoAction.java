@@ -35,8 +35,7 @@ public final class RedoAction extends UndoRedoAction {
     private RedoAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            mainFrame.getScoreView().getUndoHistory().redoLabel(),
-            "edit-redo",
+            ActionPresentation.named(mainFrame.getScoreView().getUndoHistory().redoLabel()).withCommand("edit-redo"),
             UIUtils.MENU_SHORTCUT_MASK | InputEvent.SHIFT_DOWN_MASK
         );
     }

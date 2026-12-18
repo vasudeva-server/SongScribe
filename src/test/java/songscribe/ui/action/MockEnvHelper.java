@@ -28,6 +28,7 @@ import songscribe.dom.SongFactory;
 import songscribe.layout.LineLayouts;
 import songscribe.lint.Linter;
 import songscribe.ui.Mode;
+import songscribe.ui.MusicEditOperations;
 import songscribe.ui.ViewScale;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
@@ -69,6 +70,7 @@ public final class MockEnvHelper {
         when(mockFrame.getRootPane()).thenReturn(mock(JRootPane.class, RETURNS_DEEP_STUBS));
         when(mockFrame.getScoreView()).thenReturn(mockScore);
         when(mockFrame.getScoreViewController()).thenReturn(mockCtrl);
+        when(mockFrame.getMusicEditOperations()).thenReturn(mock(MusicEditOperations.class));
         when(mockScore.getSelectionCoordinator()).thenReturn(mockCoordinator);
         // ZoomController (reached via Actions.initialize → ZoomAction) reads the active
         // view's zoom, so give the mock a real ViewScale rather than a null.

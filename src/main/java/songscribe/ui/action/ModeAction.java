@@ -28,7 +28,9 @@ import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.component.MainFrame;
 
-public final class ModeAction extends SelectableUIAction {
+public final class ModeAction extends ToggleUIAction {
+
+    private static final int ICON_SIZE = 22;
 
     private final Mode mode;
 
@@ -36,8 +38,10 @@ public final class ModeAction extends SelectableUIAction {
         return new ModeAction(
             mainFrame,
             Mode.SELECT,
-            Strings.get(Strings.ACTION_MODE_SELECT), "@\uF3D2", 22,
-            "select-mode", Strings.get(Strings.ACTION_MODE_SELECT_TOOLTIP)
+            ActionPresentation.named(Strings.get(Strings.ACTION_MODE_SELECT))
+                .withIcon("@\uF3D2", ICON_SIZE)
+                .withCommand("select-mode")
+                .withTooltip(Strings.get(Strings.ACTION_MODE_SELECT_TOOLTIP))
         );
     }
 
@@ -45,45 +49,15 @@ public final class ModeAction extends SelectableUIAction {
         return new ModeAction(
             mainFrame,
             Mode.EDIT,
-            Strings.get(Strings.ACTION_MODE_EDIT), "@\uEF63", 22,
-            "edit-mode", Strings.get(Strings.ACTION_MODE_EDIT_TOOLTIP)
+            ActionPresentation.named(Strings.get(Strings.ACTION_MODE_EDIT))
+                .withIcon("@\uEF63", ICON_SIZE)
+                .withCommand("edit-mode")
+                .withTooltip(Strings.get(Strings.ACTION_MODE_EDIT_TOOLTIP))
         );
     }
 
-    private ModeAction(
-        MainFrame mainFrame,
-        Mode mode,
-        String name,
-        String icon,
-        int size,
-        String actionCommand,
-        String tooltip
-    ) {
-        this(mainFrame, mode, name, icon, size, actionCommand, tooltip, 0, 0);
-    }
-
-    private ModeAction(
-        MainFrame mainFrame,
-        Mode mode,
-        String name,
-        String icon,
-        int size,
-        String actionCommand,
-        String tooltip,
-        int virtualKey,
-        int modifiers
-    ) {
-        super(
-            mainFrame,
-            name,
-            icon,
-            size,
-            actionCommand,
-            tooltip,
-            virtualKey,
-            modifiers,
-            Flag.DISABLE_WHEN_PLAYING
-        );
+    private ModeAction(MainFrame mainFrame, Mode mode, ActionPresentation presentation) {
+        super(mainFrame, presentation, Flag.DISABLE_WHEN_PLAYING);
         this.mode = mode;
     }
 
@@ -92,8 +66,7 @@ public final class ModeAction extends SelectableUIAction {
     }
 
     @Override
-    protected void performAction(ActionEvent e) {
-        toggleOnKeyboardShortcut(e);
+    protected void applySelectedState(ActionEvent e) {
         MessageCenter.post(new ModeDidChangeNotification(mode));
     }
 }

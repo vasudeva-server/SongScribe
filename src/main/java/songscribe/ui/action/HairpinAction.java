@@ -53,21 +53,15 @@ public final class HairpinAction extends UIAction {
         // fine, and a rest at either end makes the selection INELIGIBLE.
         super(
             mainFrame,
-            Strings.get(new HairpinResolution.Ineligible(kind).nameKey()),
-            null,
-            0,
-            kind == Hairpin.Kind.CRESCENDO ? "add-crescendo" : "add-diminuendo",
-            Strings.get(new HairpinResolution.Ineligible(kind).tooltipKey()),
+            ActionPresentation.named(Strings.get(new HairpinResolution.Ineligible(kind).nameKey()))
+                .withCommand(kind == Hairpin.Kind.CRESCENDO ? "add-crescendo" : "add-diminuendo")
+                .withTooltip(Strings.get(new HairpinResolution.Ineligible(kind).tooltipKey())),
             Flag.REQUIRES_SELECTION,
             Flag.DISABLE_WHEN_BAR_SELECTED,
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
         this.kind = kind;
-    }
-
-    public Hairpin.Kind getKind() {
-        return kind;
     }
 
     /**
@@ -83,10 +77,11 @@ public final class HairpinAction extends UIAction {
             return false;
         }
 
-        var resolution = getScoreViewController().resolveHairpinAction(kind);
+        var resolution = getMusicEditOperations().resolveHairpinAction(kind);
         applyLabel(resolution);
-        setEnabled(resolution instanceof HairpinResolution.Applicable);
-        return true;
+        var isEnabled = resolution instanceof HairpinResolution.Applicable;
+        setEnabled(isEnabled);
+        return isEnabled;
     }
 
     private void applyLabel(HairpinResolution resolution) {
@@ -96,6 +91,6 @@ public final class HairpinAction extends UIAction {
 
     @Override
     protected void performAction(ActionEvent e) {
-        getScoreViewController().addHairpin(kind);
+        getMusicEditOperations().addHairpinToSelection(kind);
     }
 }

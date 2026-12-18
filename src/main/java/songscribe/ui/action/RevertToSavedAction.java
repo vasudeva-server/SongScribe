@@ -38,8 +38,7 @@ public final class RevertToSavedAction extends UIAction {
     private RevertToSavedAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_FILE_REVERT_TO_SAVED),
-            "revert-to-saved",
+            ActionPresentation.named(Strings.get(Strings.ACTION_FILE_REVERT_TO_SAVED)).withCommand("revert-to-saved"),
             Flag.DISABLE_WHEN_PLAYING
         );
 
@@ -51,13 +50,9 @@ public final class RevertToSavedAction extends UIAction {
     }
 
     @Override
-    public boolean updateEnabledState() {
+    protected boolean enableFromOwnRule() {
         var document = getScoreView().getDocument();
-        var enabledState = super.updateEnabledState() &&
-            document.getFile() != null &&
-            document.getUndoHistory().isModified();
-        setEnabled(enabledState);
-        return enabledState;
+        return document.getFile() != null && document.getUndoHistory().isModified();
     }
 
     // A save leaves the document unmodified but posts no SongDidChangeNotification, so the

@@ -22,6 +22,7 @@ package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.MainFrame;
@@ -30,7 +31,7 @@ import songscribe.util.UIUtils;
 /**
  * Moves keyboard focus to the score. {@link MainFrame#syncScoreAction()} keeps its selected state.
  */
-public final class FocusScoreAction extends SelectableUIAction {
+public final class FocusScoreAction extends MirroredUIAction {
 
     public static FocusScoreAction createAction(MainFrame mainFrame) {
         return new FocusScoreAction(mainFrame);
@@ -41,9 +42,9 @@ public final class FocusScoreAction extends SelectableUIAction {
     private FocusScoreAction(MainFrame mainFrame) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_WINDOW_SCORE),
-            "window-score",
-            KeyEvent.VK_0, UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_WINDOW_SCORE))
+                .withCommand("window-score")
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_0, UIUtils.MENU_SHORTCUT_MASK)),
             // Moves focus only; the document is untouched.
             Flag.ENABLED_IN_GRACE_MODE
         );

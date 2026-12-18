@@ -22,6 +22,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.component.LinePlacement;
@@ -50,10 +51,9 @@ public final class InsertLineAction extends UIAction {
     private InsertLineAction(MainFrame mainFrame, String name, LinePlacement placement) {
         super(
             mainFrame,
-            name,
-            getActionCommand(placement),
-            KeyEvent.VK_ENTER,
-            getAcceleratorModifiers(placement),
+            ActionPresentation.named(name)
+                .withCommand(getActionCommand(placement))
+                .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, getAcceleratorModifiers(placement))),
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
@@ -83,17 +83,8 @@ public final class InsertLineAction extends UIAction {
     }
 
     @Override
-    public boolean updateEnabledState() {
-        if (!super.updateEnabledState()) {
-            return false;
-        }
-
-        if (!placement.requiresLineSelection()) {
-            return true;
-        }
-
-        var isEnabled = getScoreView().getSelectionCoordinator().hasLineSelection();
-        setEnabled(isEnabled);
-        return isEnabled;
+    protected boolean enableFromOwnRule() {
+        return !placement.requiresLineSelection() ||
+            getScoreView().getSelectionCoordinator().hasLineSelection();
     }
 }

@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ChangeReason;
+import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
@@ -58,8 +59,8 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * trimmed to its first and last pitched notes. And the selections
  * {@link RangeQueries#canToggleTie} accepts: those that name one tie that holds. And what the
  * hairpin menu resolves to for a selection: a crescendo flush with the selection is extended by
- * the crescendo item, while the diminuendo item adds its own hairpin beside it, and a selection
- * resolves so wherever it stands on the line. A selection the hairpin rule refuses for its own
+ * the crescendo item over both, while the diminuendo item adds its own hairpin over the
+ * selection. A selection the hairpin rule refuses for its own
  * range is ineligible; one it refuses because another hairpin is in the way, or that a same-kind
  * hairpin already covers, is blocked.
  */
@@ -201,6 +202,56 @@ class RangeQueriesTest extends UnitTest {
         );
     }
 
+    /**
+     * A selection, and the ending the first/second ending toggle makes over it.
+     *
+     * @param description the selection, as the test's display name
+     * @param notation    the one line the selection is on
+     * @param selected    the selected elements
+     * @param ending      the range the ending covers, or {@code null} when it is refused
+     */
+    private record EndingSelectionCase(
+        String description,
+        String notation,
+        ElementRange selected,
+        @Nullable ElementRange ending
+    ) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("endingSelectionCases")
+    void testAnEndingCoversTheSelectionExtendedOverTheTerminalAndAnchoredOnItsOpeningElement(
+        EndingSelectionCase testCase
+    ) {
+        var line = compactSong(Key.NO_ACCIDENTALS, testCase.notation()).getLine(FIRST_LINE);
+        var answer = RangeQueries.firstSecondEnding(new ElementSelection(line, testCase.selected()));
+        var covered = testCase.ending();
+
+        if (covered == null) {
+            assertThat(answer).isInstanceOf(Spanning.Refused.class);
+            return;
+        }
+
+        assertThat(answer).isInstanceOf(Spanning.Spanned.class);
+
+        var ending = ((Spanning.Spanned<Ending>) answer).span();
+
+        assertThat(ending.getAnchorElement()).isSameAs(line.getElement(covered.begin()));
+        assertThat(ending.getEndElement()).isSameAs(line.getElement(covered.end()));
+    }
+
+    static Stream<EndingSelectionCase> endingSelectionCases() {
+        return Stream.of(
+            new EndingSelectionCase("a selection ending just before the terminal reaches it",
+                PITCH + " :| " + PITCH + " F", FIRST_THREE, new ElementRange(0, 3)),
+            new EndingSelectionCase("a selection ending elsewhere stops there",
+                PITCH + " :| " + PITCH + " " + PITCH + " F", FIRST_THREE, FIRST_THREE),
+            new EndingSelectionCase("a selection that begins on the note after a single barline anchors on the barline",
+                PITCH + " | " + PITCH + " :| " + PITCH, new ElementRange(2, 4), new ElementRange(1, 4)),
+            new EndingSelectionCase("a single note holds no right repeat to split an ending",
+                "" + PITCH, FIRST_ONLY, null)
+        );
+    }
+
     /** The width of every hairpin and selection in the hairpin cases: two notes. */
     private static final int NOTES_PER_HAIRPIN = 2;
 
@@ -240,11 +291,23 @@ class RangeQueriesTest extends UnitTest {
     @MethodSource("neighborCases")
     void testACrescendoFlushWithTheSelectionExtendsWhileADiminuendoAddsOnTheSameLine(NeighborCase testCase) {
         var line = lineWithCrescendo(testCase.crescendo(), new ElementRange(0, LINE_LENGTH - 1));
+        var selection = testCase.selection();
+        var crescendo = testCase.crescendo();
+        var joined = new ElementRange(
+            Math.min(selection.begin(), crescendo.begin()), Math.max(selection.end(), crescendo.end()));
 
-        assertThat(resolveHairpin(line, testCase.selection(), Hairpin.Kind.CRESCENDO))
-            .isInstanceOf(HairpinResolution.Extend.class);
-        assertThat(resolveHairpin(line, testCase.selection(), Hairpin.Kind.DIMINUENDO))
-            .isInstanceOf(HairpinResolution.Add.class);
+        assertCarries(resolveHairpin(line, selection, Hairpin.Kind.CRESCENDO), HairpinResolution.Extend.class, joined);
+        assertCarries(resolveHairpin(line, selection, Hairpin.Kind.DIMINUENDO), HairpinResolution.Add.class, selection);
+    }
+
+    /** Asserts that {@code resolution} is of {@code expected} and carries a hairpin over {@code range}. */
+    private static void assertCarries(
+        HairpinResolution resolution,
+        Class<? extends HairpinResolution.Applicable> expected,
+        ElementRange range
+    ) {
+        assertThat(resolution).isInstanceOf(expected);
+        assertThat(((HairpinResolution.Applicable) resolution).hairpin().range()).isEqualTo(range);
     }
 
     static Stream<NeighborCase> neighborCases() {
@@ -263,7 +326,7 @@ class RangeQueriesTest extends UnitTest {
     void testWithNoHairpinNearbyEveryItemAddsOverTheSelection(Hairpin.Kind kind) {
         var line = lineOfQuavers(LINE_LENGTH);
 
-        assertThat(resolveHairpin(line, AT_LINE_START, kind)).isInstanceOf(HairpinResolution.Add.class);
+        assertCarries(resolveHairpin(line, AT_LINE_START, kind), HairpinResolution.Add.class, AT_LINE_START);
     }
 
     /** A crescendo that a diminuendo over {@link #OVERLAPPING} shares two elements with. */

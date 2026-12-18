@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
+import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.ui.ZoomController;
@@ -69,10 +70,9 @@ public final class ZoomLevelAction extends UIAction {
     private ZoomLevelAction(MainFrame mainFrame, ZoomLevelShortcut shortcut) {
         super(
             mainFrame,
-            Strings.get(Strings.ACTION_ZOOM_LEVEL, shortcut.zoomPercent()),
-            "zoom-level-" + shortcut.zoomPercent(),
-            shortcut.virtualKey(),
-            UIUtils.MENU_SHORTCUT_MASK,
+            ActionPresentation.named(Strings.get(Strings.ACTION_ZOOM_LEVEL, shortcut.zoomPercent()))
+                .withCommand("zoom-level-" + shortcut.zoomPercent())
+                .withAccelerator(KeyStroke.getKeyStroke(shortcut.virtualKey(), UIUtils.MENU_SHORTCUT_MASK)),
             Flag.DISABLE_WHEN_EDITING_TEXT,
             // Changes the view only; the preview it retargets keeps grace mode's locked x.
             Flag.ENABLED_IN_GRACE_MODE
