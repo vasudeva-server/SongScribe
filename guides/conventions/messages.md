@@ -16,6 +16,9 @@
 
 - Never construct a change notification for the document directly, because it is posted
   automatically when the outermost modification bracket closes.
+- Post a message only for an event, which any number of handlers may receive, and call a method
+  for a request to one known receiver, because the bus delivers a post with no handler without
+  complaint, so a request whose handler was renamed still compiles and does nothing.
 
 ## Priority
 

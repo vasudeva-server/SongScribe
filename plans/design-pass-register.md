@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 14c | Commands | `message/command`, and `message`: `SelectableMessage` | 🔄 | Each of the 26 commands has exactly one handler, in `ScoreViewController` or `MainFrame` (row 25). Posters are in rows 24, 25 and 26. Taken before them all, because the pass decides for every command at once whether a request with one handler goes through the bus. |
 | 15 | Undo and lifecycle | `undo`, `lifecycle`; `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
@@ -164,7 +163,9 @@ reviewed.
 - Whole packages: `engraving`, `lint`, `message/mutation`, `report`, `smufl`
 - `font`: `AttributionFonts`, `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
   `MusescoreIconFont`, `TextMeasurement`
-- `ui/component`: `ReportStatus`, `SplitWordPrompt`
+- `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
+  `ScoreFocusedEditAction`, `ToggleUIAction`
+- `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -365,7 +366,7 @@ the reason for it is still in hand.
   changed `FragmentTest`, for the leading barline that a reduced fragment drops.
 - **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d, and
   `ui/dialog/SongSettingsControllerTest` by pass 12e. Both are untriaged.
-- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:698`) has no caller, so
+- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:706`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
@@ -441,7 +442,7 @@ the reason for it is still in hand.
   switch over `Mutation` with no `default` arm. A new mutation that moves element indices compiles
   there only after the selection pass decides how it splices.
 - **→ Pass 24.** An action never writes the live element. `UIAction.ElementModifiable.writeFor`
-  (`ui/action/UIAction.java:195`) answers an `ElementWrite<? super E>` for an element; `plan`
+  (`ui/action/UIAction.java:186`) answers an `ElementWrite<? super E>` for an element; `plan`
   applies it to a stand-in clone through `ElementWrite.applied`, and the plan's mutation lands it
   through `Line.write`. The six implementers (`DotAction`, `NoteOnlyAction`, `ArticulationAction`,
   `DynamicMarkingAction`, `AccidentalAction`, `FermataAction`) hold no `ElementField` set. An
@@ -469,8 +470,8 @@ the reason for it is still in hand.
     cancelable drag adds the abort to the type, never a second live-write path in the UI.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:254`,
-    `ui/component/score/PreviewElementManager.java:734`, `ui/edit/EditModeManager.java:244`), and
-    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:560`) is
+    `ui/component/score/PreviewElementManager.java:731`, `ui/edit/EditModeManager.java:249`), and
+    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:433`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editors for the lyric
     texts, the footnotes and the row height adjustment (`TODOS.md`) classify their record there.
     `LyricsChange`, `FootnotesChange` and `RowHeightAdjustmentChange` have no edit that makes them
@@ -478,7 +479,7 @@ the reason for it is still in hand.
 - **→ Pass 25.** `e2e/PitchMoveSignsTest` and `e2e/PreviewHoverTest` were added by pass 13 and are
   untriaged: their subjects are the signs after a pitch drag or an arrow-key move, and the hover
   preview.
-- **→ Pass 22.** `ui/edit/EditModeManager.java:244-245` writes the renewed preview element through
+- **→ Pass 22.** `ui/edit/EditModeManager.java:249-250` writes the renewed preview element through
   `ElementWrite.writeDetached`. `ui/edit/GraceModeManager` holds the live grace note as a
   `dom/ProvisionalInsertion` (`ui/edit/GraceModeManager.java:84`), which commits or aborts it, and
   writes the glissando of a paired grace note through `Line.write` inside one modification bracket
@@ -513,14 +514,28 @@ the reason for it is still in hand.
   `PlaybackController` (26), `Prefs` and `RecentDocumentsManager` (28). Decide whether the class is
   an object; if so, hand it its collaborators through its constructor, the `MessageCenter` among
   them.
+- **→ Pass 25.** `MainFrame.performStartupAction` (`ui/component/MainFrame.java:415`) is `static`,
+  and its one caller is the static `MainFrame.main` (`:288`). It reaches the frame through
+  `getInstance()` at `:424`, `:431` and `:434`, two of them to call `showOpenDialog()` and
+  `openFile(File)`. Whether the startup action belongs to the frame object, and with it this
+  `getInstance()` route, is the question of `MainFrame`'s `InstanceHolder` (`:448`) in the entry
+  above.
+- **→ Pass 24.** `ui/action/PreferenceToggleActionTest` and `e2e/PlaybackPreferenceToggleTest` were
+  added by pass 14c and are untriaged: their subject is an action bound to a preference.
+- **→ Pass 20.** `ui/selection/SelectionCoordinatorTest` and `e2e/SelectAllElementsTest` were added
+  by pass 14c, and `ui/selection/RangeQueriesTest` was changed by it. They are untriaged: their
+  subject is the selection.
+- **→ Pass 25.** `e2e/ScoreModeKeysTest`, `e2e/SpanEditTest` and `e2e/TieToggleTest` were added by
+  pass 14c and are untriaged: their subjects are the mode keys of the score, and the span and tie
+  edits that the score's actions request.
 - **→ Pass 25.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:162-163`)
   runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:88`), and
   its Javadoc (`:84-87`) needs only "after `ScoreViewController`'s handler", which runs at
-  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:144`, `:464-465`). Pass 14a checked
+  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:124`, `:306`, `:311`). Pass 14a checked
   `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the reanchor reads is
   written by a `LOW` handler there. These `SongDidChangeNotification` handlers were not traced:
-  `ui/component/TupletPopupButton.java:79` (`LOW`), `ui/action/TrillAction.java:93` (`LOW`),
-  `ui/action/TupletAction.java:108` (`LOW`), `ui/selection/SelectionCoordinator.java:591` (`HIGH`)
+  `ui/component/TupletPopupButton.java:78` (`LOW`), `ui/action/TrillAction.java:91` (`LOW`),
+  `ui/action/TupletAction.java:105` (`LOW`), `ui/selection/SelectionCoordinator.java:625` (`HIGH`)
   and `ui/selection/ActionReflector.java:229` (`LOW`, and `message/HandlerPriority.java:13-14`
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
@@ -541,7 +556,7 @@ the reason for it is still in hand.
   and the one place that builds a batch is `dom/EditSession` through `MutationBatch.of`, which
   answers `null` for an empty list. The label ranking in `precedenceOf` (`:306`) stays in `undo`: a
   `dominant()` on the batch would have no domain meaning without the labels.
-- **→ Pass 20.** `SelectionCoordinator.spliceElementRange` (`ui/selection/SelectionCoordinator.java:369`)
+- **→ Pass 20.** `SelectionCoordinator.spliceElementRange` (`ui/selection/SelectionCoordinator.java:381`)
   folds the selected range over `notification.getBatch().mutations()` with
   `Selection.Range.splicedFor(Mutation)` by hand. A `Range.splicedFor(MutationBatch)` would own the
   fold, including the end-of-range backstop the method's Javadoc keeps. It belongs on `Range`,
@@ -553,24 +568,24 @@ the reason for it is still in hand.
 - **→ Pass 24.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
-  whether it stays reachable. This row's callers: `ui/action/Actions.java:404`,
+  whether it stays reachable. This row's callers: `ui/action/Actions.java:406`,
   `ui/action/NonDurationActionGroup.java:43`, `ui/action/DurationActionGroup.java:36`.
 - **→ Pass 25.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. This row's callers: `ui/component/score/PreviewElementManager.java:94`,
-  `ui/component/score/LintCalloutController.java:75`, `ui/component/ScoreViewController.java:173`,
+  `ui/component/score/LintCalloutController.java:75`, `ui/component/ScoreViewController.java:153`,
   `ui/component/StatusBar.java:92`, `ui/component/ModeCycleButton.java:61`,
-  `ui/component/MainFrame.java:244`, `ui/component/ReportPanel.java:179`,
-  `ui/component/TupletPopupButton.java:49`, `ui/component/ScoreView.java:260`.
+  `ui/component/MainFrame.java:236`, `ui/component/ReportPanel.java:179`,
+  `ui/component/TupletPopupButton.java:48`, `ui/component/ScoreView.java:263`.
 - **→ Pass 26.** The bus holds a process listener strongly, and a subscription made with
   `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
   A pass that judges one of its callers decides only whether the listener has an owner, not
   whether it stays reachable. This row's callers: `ui/menu/MenuController.java:82`,
   `ui/platform/mac/MacNativeMenuController.java:56`.
 - **→ Pass 25.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
-  own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:513-516`), and
-  `invalidateLyricTextViews` filters the batch in its own loop (`:588`). Pass 14b refused a
+  own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:386`), and
+  `invalidateLyricTextViews` filters the batch in its own loop (`:460`). Pass 14b refused a
   method on `MutationBatch` that folds a caller's function over the mutations: its whole
   contract would come from the function, so the batch would own no invariant in it. The
   per-mutation reaches have their owners, `dom/TieReach.reach` and `KeyInheritance.keyMoveReach`.

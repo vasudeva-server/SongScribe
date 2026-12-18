@@ -940,14 +940,8 @@ public final class ScoreViewController {
         return fits ? null : FragmentInsertOutcome.LINE_FULL;
     }
 
-    /** The score must hold keyboard focus. */
+    /** The score must hold keyboard focus, and the clipboard must hold at least one element. */
     public void paste() {
-        var fragment = clipboardManager.getFragment();
-
-        if (fragment == null || fragment.elements().isEmpty()) {
-            return;
-        }
-
         var range = selectionCoordinator.getRange();
 
         if (range == null) {
