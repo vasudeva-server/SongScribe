@@ -66,7 +66,7 @@ public class KeyChangeDialog extends StandardDialog<Key, Key> {
 
         // A key cell is a staff-height glyph, so eight of them — Swing's fixed default — overflow
         // a short display and under-fill a tall one.
-        UIUtils.fitPopupToScreen(keysCombo, KeyCellRenderer.cellHeightPx());
+        UIUtils.fitPopupToScreen(keysCombo, KeyCellRenderer.cellHeightViewPx());
     }
 
     /**

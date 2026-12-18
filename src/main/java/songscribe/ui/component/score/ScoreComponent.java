@@ -104,7 +104,7 @@ public abstract class ScoreComponent extends JComponent {
     protected int marginLeft = 0;
 
     /** Null when this component centers on its own width. */
-    private @Nullable Float contentXPx = null;
+    private @Nullable Float contentXViewPx = null;
 
     protected ScoreComponent(ScoreView scoreView) {
         this.scoreView = scoreView;
@@ -178,20 +178,20 @@ public abstract class ScoreComponent extends JComponent {
      * @param contentX null to center based on own width
      */
     public void setContentX(@Nullable Float contentX) {
-        contentXPx = contentX;
+        contentXViewPx = contentX;
     }
 
     /** Null when this component centers on its own width. */
     public @Nullable Float getContentX() {
-        return contentXPx;
+        return contentXViewPx;
     }
 
     /**
      * @param g2 graphics context with font already set
      */
     protected float resolveContentX(String text, Graphics2D g2) {
-        if (contentXPx != null) {
-            return contentXPx;
+        if (contentXViewPx != null) {
+            return contentXViewPx;
         }
 
         var textWidth = textBlockWidth(text, g2);
@@ -199,8 +199,8 @@ public abstract class ScoreComponent extends JComponent {
         // view-scaled (zoomed) line width, not the document-pixel width.
         // A centering bound, not a size: rounding it to a whole pixel would throw away
         // half a pixel of centering, and drawString takes a float anyway.
-        var lineWidthPx = toViewPx(getSong().getLineWidthSs()).value();
-        return (float) ((lineWidthPx - textWidth) / 2);
+        var lineWidthViewPx = toViewPx(getSong().getLineWidthSs()).value();
+        return (float) ((lineWidthViewPx - textWidth) / 2);
     }
 
     /**

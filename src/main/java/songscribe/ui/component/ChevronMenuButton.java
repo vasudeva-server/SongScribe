@@ -55,7 +55,7 @@ public class ChevronMenuButton extends JButton {
 
     // JButton's constructor calls updateUI, which sets this, before this class's field
     // initializers run, so an initializer here would overwrite the measured side with 0.
-    private int sidePx;
+    private int sideViewPx;
 
     /**
      * @param labels   the popup's items, in order
@@ -82,12 +82,12 @@ public class ChevronMenuButton extends JButton {
     @Override
     public void updateUI() {
         super.updateUI();
-        sidePx = new JTextField().getPreferredSize().height;
+        sideViewPx = new JTextField().getPreferredSize().height;
     }
 
     @Override
     public Dimension getPreferredSize() {
-        return new Dimension(sidePx, sidePx);
+        return new Dimension(sideViewPx, sideViewPx);
     }
 
     @Override

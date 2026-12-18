@@ -354,12 +354,12 @@ final class ScoreDriver {
      */
     Rectangle layoutRectInLine(LineComponent lineComponent, Rectangle2D rectSs) {
         // The layout's Y origin is the staff midline; the component's is its top edge.
-        var leftPx = positionViewPx(rectSs.getMinX());
-        var topPx = positionViewPx(rectSs.getMinY() + lineComponent.getMiddleLineYSs());
-        var rightPx = positionViewPx(rectSs.getMaxX());
-        var bottomPx = positionViewPx(rectSs.getMaxY() + lineComponent.getMiddleLineYSs());
+        var leftViewPx = positionViewPx(rectSs.getMinX());
+        var topViewPx = positionViewPx(rectSs.getMinY() + lineComponent.getMiddleLineYSs());
+        var rightViewPx = positionViewPx(rectSs.getMaxX());
+        var bottomViewPx = positionViewPx(rectSs.getMaxY() + lineComponent.getMiddleLineYSs());
 
-        return new Rectangle(leftPx, topPx, rightPx - leftPx, bottomPx - topPx);
+        return new Rectangle(leftViewPx, topViewPx, rightViewPx - leftViewPx, bottomViewPx - topViewPx);
     }
 
     /**

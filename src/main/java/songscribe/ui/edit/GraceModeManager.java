@@ -68,7 +68,7 @@ public final class GraceModeManager {
         AWAITING_HOST
     }
 
-    private static final int GRACE_SLOP_PX = 4;
+    private static final int GRACE_SLOP_DOC_PX = 4;
     public static final long MIN_DRAG_MILLIS = 500;
 
     @Nullable
@@ -309,7 +309,7 @@ public final class GraceModeManager {
         var isDrag = isHeldForDrag(e);
 
         // Swing fires mouseClicked in the same click cycle, so the transition suppresses it.
-        if (!isDrag || (Math.abs(dx) < GRACE_SLOP_PX && Math.abs(dy) < GRACE_SLOP_PX)) {
+        if (!isDrag || (Math.abs(dx) < GRACE_SLOP_DOC_PX && Math.abs(dy) < GRACE_SLOP_DOC_PX)) {
             enterGraceNoteInsert(grace, true);
             return true;
         }
@@ -622,12 +622,12 @@ public final class GraceModeManager {
     }
 
     private static boolean isMouseLeftOfGraceNote(ActiveGrace grace, MouseEvent e) {
-        var threshold = cancelThresholdPx(grace);
+        var threshold = cancelThresholdDocPx(grace);
         return threshold != null && mouseXDocPx(grace, e) <= threshold;
     }
 
     private static boolean isMouseRightOfGraceNote(ActiveGrace grace, MouseEvent e) {
-        var threshold = connectThresholdPx(grace);
+        var threshold = connectThresholdDocPx(grace);
         return threshold != null && mouseXDocPx(grace, e) >= threshold;
     }
 
@@ -636,18 +636,18 @@ public final class GraceModeManager {
     }
 
     /** Null when {@link ActiveGrace#column()} is null. */
-    private static @Nullable Integer cancelThresholdPx(ActiveGrace grace) {
+    private static @Nullable Integer cancelThresholdDocPx(ActiveGrace grace) {
         var graceColumn = grace.column();
 
         if (graceColumn == null) {
             return null;
         }
 
-        return DocumentScale.ssToPx(graceColumn.getXSs()).positionPx() - GRACE_SLOP_PX;
+        return DocumentScale.ssToDocPx(graceColumn.getXSs()).positionPx() - GRACE_SLOP_DOC_PX;
     }
 
     /** Null when {@link ActiveGrace#column()} is null. */
-    private static @Nullable Integer connectThresholdPx(ActiveGrace grace) {
+    private static @Nullable Integer connectThresholdDocPx(ActiveGrace grace) {
         var graceColumn = grace.column();
 
         if (graceColumn == null) {
@@ -655,7 +655,7 @@ public final class GraceModeManager {
         }
 
         var rightEdgeSs = graceColumn.getXSs() + graceColumn.getRightExtentSs();
-        return DocumentScale.ssToPx(rightEdgeSs).positionPx() + GRACE_SLOP_PX;
+        return DocumentScale.ssToDocPx(rightEdgeSs).positionPx() + GRACE_SLOP_DOC_PX;
     }
 
     private static boolean hasEligibleHostNote(ActiveGrace grace) {

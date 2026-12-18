@@ -53,7 +53,7 @@ public abstract class LineOverlayComponent extends JComponent {
      * to half a device pixel. Stroke width is <b>geometry, not antialiasing</b>: it is folded
      * into the recorded ink bounds, and this pad must never be relied on to absorb it.
      */
-    private static final int INK_PAD_PX = 1;
+    private static final int INK_PAD_VIEW_PX = 1;
 
     private OverlayHost host;
 
@@ -64,14 +64,14 @@ public abstract class LineOverlayComponent extends JComponent {
     private LineComponent targetLine;
 
     @Nullable
-    private Point lastLineOriginPx;
+    private Point lastLineOriginViewPx;
 
     private double lastViewPxPerSs;
 
     @Nullable
     private Rectangle2D lastInkBoundsSs;
 
-    private final Point lineOriginInComponentPx = new Point();
+    private final Point lineOriginInComponentViewPx = new Point();
 
     private boolean hidesCursor;
 
@@ -200,10 +200,10 @@ public abstract class LineOverlayComponent extends JComponent {
             return;
         }
 
-        var lineOriginPx = SwingUtilities.convertPoint(line, 0, 0, hostComponent);
+        var lineOriginViewPx = SwingUtilities.convertPoint(line, 0, 0, hostComponent);
         var viewPxPerSs = line.getViewPixelsPerStaffSpace();
 
-        if (isVisible() && lineOriginPx.equals(lastLineOriginPx) && viewPxPerSs == lastViewPxPerSs) {
+        if (isVisible() && lineOriginViewPx.equals(lastLineOriginViewPx) && viewPxPerSs == lastViewPxPerSs) {
             return;
         }
 
@@ -216,20 +216,20 @@ public abstract class LineOverlayComponent extends JComponent {
 
         // Round outwards to whole device pixels before padding, so the pad is a true extra
         // pixel rather than part of the rounding.
-        var leftPx = (int) Math.floor(lineOriginPx.x + inkSs.getMinX() * viewPxPerSs) - INK_PAD_PX;
-        var topPx = (int) Math.floor(lineOriginPx.y + inkSs.getMinY() * viewPxPerSs) - INK_PAD_PX;
-        var rightPx = (int) Math.ceil(lineOriginPx.x + inkSs.getMaxX() * viewPxPerSs) + INK_PAD_PX;
-        var bottomPx = (int) Math.ceil(lineOriginPx.y + inkSs.getMaxY() * viewPxPerSs) + INK_PAD_PX;
+        var leftViewPx = (int) Math.floor(lineOriginViewPx.x + inkSs.getMinX() * viewPxPerSs) - INK_PAD_VIEW_PX;
+        var topViewPx = (int) Math.floor(lineOriginViewPx.y + inkSs.getMinY() * viewPxPerSs) - INK_PAD_VIEW_PX;
+        var rightViewPx = (int) Math.ceil(lineOriginViewPx.x + inkSs.getMaxX() * viewPxPerSs) + INK_PAD_VIEW_PX;
+        var bottomViewPx = (int) Math.ceil(lineOriginViewPx.y + inkSs.getMaxY() * viewPxPerSs) + INK_PAD_VIEW_PX;
 
-        lastLineOriginPx = lineOriginPx;
+        lastLineOriginViewPx = lineOriginViewPx;
         lastViewPxPerSs = viewPxPerSs;
         lastInkBoundsSs = inkSs;
 
         // Derived from the final bounds rather than from the ink origin, so the paint translate
         // carries no rounding error relative to the bounds actually set.
-        lineOriginInComponentPx.setLocation(lineOriginPx.x - leftPx, lineOriginPx.y - topPx);
+        lineOriginInComponentViewPx.setLocation(lineOriginViewPx.x - leftViewPx, lineOriginViewPx.y - topViewPx);
 
-        setBounds(leftPx, topPx, rightPx - leftPx, bottomPx - topPx);
+        setBounds(leftViewPx, topViewPx, rightViewPx - leftViewPx, bottomViewPx - topViewPx);
         setVisible(true);
         updateHostCursor();
     }
@@ -259,7 +259,7 @@ public abstract class LineOverlayComponent extends JComponent {
 
             // The display list is in the line's coordinate space; this component's graphics
             // origin is its own top-left, so shift back to where the line's origin falls.
-            g2.translate(lineOriginInComponentPx.x, lineOriginInComponentPx.y);
+            g2.translate(lineOriginInComponentViewPx.x, lineOriginInComponentViewPx.y);
 
             var scale = line.getViewPixelsPerStaffSpace();
             g2.scale(scale, scale);
@@ -314,7 +314,7 @@ public abstract class LineOverlayComponent extends JComponent {
     }
 
     private void forgetCachedGeometry() {
-        lastLineOriginPx = null;
+        lastLineOriginViewPx = null;
         lastViewPxPerSs = 0;
         lastInkBoundsSs = null;
     }

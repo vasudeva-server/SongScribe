@@ -52,17 +52,17 @@ class BelowStaffAnnotationTest extends E2ETest {
     @Test
     void testABelowStaffAnnotationMovesTheNextLineDown() {
         score.loadFixture(SongFixture.BELOW_STAFF_ANNOTATION);
-        var secondLineTopBefore = lineTopPx(SECOND_LINE);
+        var secondLineTopBefore = lineTopViewPx(SECOND_LINE);
 
         var note = SongFixture.BELOW_STAFF_ANNOTATION.at(Place.FIRST_NOTE);
         putBelowStaffAnnotation(note);
 
         var annotationSs = hitRegions.regionBoundsSs(
             ScoreDriver.FIRST_LINE, hitRegions.attachmentTarget(note, AttachmentKind.ANNOTATION));
-        var annotationHeightPx = AppDriver.readOnEventThread(() -> score.layoutRectInLine(score.lineComponentOf(ScoreDriver.FIRST_LINE), annotationSs).height);
-        assertThat(lineTopPx(SECOND_LINE) - secondLineTopBefore)
+        var annotationHeightViewPx = AppDriver.readOnEventThread(() -> score.layoutRectInLine(score.lineComponentOf(ScoreDriver.FIRST_LINE), annotationSs).height);
+        assertThat(lineTopViewPx(SECOND_LINE) - secondLineTopBefore)
             .as("the second line moves down by at least the annotation's height")
-            .isGreaterThanOrEqualTo(annotationHeightPx);
+            .isGreaterThanOrEqualTo(annotationHeightViewPx);
     }
 
     @Test
@@ -90,7 +90,7 @@ class BelowStaffAnnotationTest extends E2ETest {
     }
 
     /** The top of a line, in the coordinates of the viewport's view. */
-    private int lineTopPx(int lineIndex) {
+    private int lineTopViewPx(int lineIndex) {
         return score.lineBoundsInView(lineIndex).y;
     }
 }

@@ -41,7 +41,7 @@ public final class DocumentScale {
     /**
      * @return an unrounded {@link DocPx}
      */
-    public static DocPx ssToPx(double ss) {
+    public static DocPx ssToDocPx(double ss) {
         return new DocPx(PIXELS_PER_STAFF_SPACE * ss);
     }
 
@@ -59,7 +59,7 @@ public final class DocumentScale {
     }
 
     public static double ssToInches(double ss) {
-        return ssToPx(ss).value() / GraphicUtils.getDpi();
+        return ssToDocPx(ss).value() / GraphicUtils.getDpi();
     }
 
     /**

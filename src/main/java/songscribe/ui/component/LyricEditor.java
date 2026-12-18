@@ -130,29 +130,29 @@ public final class LyricEditor extends MyJTextField {
      */
     public static final InsetsSs EDITOR_PADDING_SS = new InsetsSs(0.25, 0.5, 0.25, 0.5);
 
-    private static final int LINE_BORDER_WIDTH_PX = 1;
-    private static final int EXTRA_VERTICAL_PADDING_PX = 1;
+    private static final int LINE_BORDER_WIDTH_VIEW_PX = 1;
+    private static final int EXTRA_VERTICAL_PADDING_VIEW_PX = 1;
 
     /**
      * {@link BasicTextUI#getVisibleEditorRect()} leaves one trailing pixel outside the view
      * allocation.
      */
-    private static final int TEXT_FIELD_RESERVED_TRAILING_PX = 1;
+    private static final int TEXT_FIELD_RESERVED_TRAILING_VIEW_PX = 1;
 
     /**
      * Widening the allocation for non-empty text uncenters the selected span in the frame.
      */
-    private static final int MIN_TRAILING_CARET_ROOM_PX = 1;
+    private static final int MIN_TRAILING_CARET_ROOM_VIEW_PX = 1;
 
     /**
      * {@link FieldView} clips to the field allocation; some glyph edges land just outside it.
      */
-    static final int LEADING_PAINT_SLACK_PX = 1;
+    static final int LEADING_PAINT_SLACK_VIEW_PX = 1;
 
     /**
-     * Right-edge counterpart of {@link #LEADING_PAINT_SLACK_PX}.
+     * Right-edge counterpart of {@link #LEADING_PAINT_SLACK_VIEW_PX}.
      */
-    private static final int TRAILING_PAINT_SLACK_PX = 1;
+    private static final int TRAILING_PAINT_SLACK_VIEW_PX = 1;
 
     /**
      * Keeps the caret visible and the empty box a clickable target.
@@ -313,15 +313,15 @@ public final class LyricEditor extends MyJTextField {
         setCaretColor(Color.BLACK);
         setHorizontalAlignment(LEFT);
 
-        var paddingPx = EDITOR_PADDING_SS.toInsetsPx();
-        var rightPaddingPx = Math.max(0, paddingPx.right - TEXT_FIELD_RESERVED_TRAILING_PX);
+        var paddingDocInsets = EDITOR_PADDING_SS.toDocInsets();
+        var rightPaddingViewPx = Math.max(0, paddingDocInsets.right - TEXT_FIELD_RESERVED_TRAILING_VIEW_PX);
         setBorder(BorderFactory.createCompoundBorder(
-            new LineBorder(Color.BLACK, LINE_BORDER_WIDTH_PX),
+            new LineBorder(Color.BLACK, LINE_BORDER_WIDTH_VIEW_PX),
             new EmptyBorder(
-                paddingPx.top + EXTRA_VERTICAL_PADDING_PX,
-                paddingPx.left,
-                paddingPx.bottom + EXTRA_VERTICAL_PADDING_PX,
-                rightPaddingPx
+                paddingDocInsets.top + EXTRA_VERTICAL_PADDING_VIEW_PX,
+                paddingDocInsets.left,
+                paddingDocInsets.bottom + EXTRA_VERTICAL_PADDING_VIEW_PX,
+                rightPaddingViewPx
             )
         ));
     }
@@ -383,8 +383,8 @@ public final class LyricEditor extends MyJTextField {
         @Override
         public void paint(Graphics g, Shape a) {
             var expanded = a.getBounds();
-            expanded.x -= LEADING_PAINT_SLACK_PX;
-            expanded.width += LEADING_PAINT_SLACK_PX + TRAILING_PAINT_SLACK_PX;
+            expanded.x -= LEADING_PAINT_SLACK_VIEW_PX;
+            expanded.width += LEADING_PAINT_SLACK_VIEW_PX + TRAILING_PAINT_SLACK_VIEW_PX;
             paintingWithLeadingSlack = true;
 
             try {
@@ -400,8 +400,8 @@ public final class LyricEditor extends MyJTextField {
 
             if (paintingWithLeadingSlack && a != null) {
                 var textAllocation = a.getBounds();
-                textAllocation.x += LEADING_PAINT_SLACK_PX;
-                textAllocation.width -= LEADING_PAINT_SLACK_PX;
+                textAllocation.x += LEADING_PAINT_SLACK_VIEW_PX;
+                textAllocation.width -= LEADING_PAINT_SLACK_VIEW_PX;
                 adjusted = super.adjustAllocation(textAllocation);
                 return keepAllocationAtContentOrigin(textAllocation, adjusted);
             }
@@ -726,35 +726,35 @@ public final class LyricEditor extends MyJTextField {
         // ss→px conversions here honor the current zoom via the view scale (not the
         // fixed document scale). Sizes round up (sizePx); positions round to nearest.
         var viewScale = score.getViewScale();
-        var roundedAdvancePx = viewScale.toViewPx(new Ss(advanceSs)).sizePx();
-        var trailingCaretRoomPx = text.isEmpty()
-            ? MIN_TRAILING_CARET_ROOM_PX
+        var roundedAdvanceViewPx = viewScale.toViewPx(new Ss(advanceSs)).sizePx();
+        var trailingCaretRoomViewPx = text.isEmpty()
+            ? MIN_TRAILING_CARET_ROOM_VIEW_PX
             : 0;
-        var contentWidthPx = roundedAdvancePx + trailingCaretRoomPx;
+        var contentWidthViewPx = roundedAdvanceViewPx + trailingCaretRoomViewPx;
         // editorBoxHeightSs covers ascent+descent only; FieldView's selection height uses
-        // getHeight() = ascent+descent+leading. Adding leading here makes fieldViewSlopPx
-        // equal to SELECTION_MARGIN_PX*2, so the selection gets exactly SELECTION_MARGIN_PX
+        // getHeight() = ascent+descent+leading. Adding leading here makes fieldViewSlopViewPx
+        // equal to SELECTION_MARGIN_VIEW_PX*2, so the selection gets exactly SELECTION_MARGIN_VIEW_PX
         // pixels of breathing room above and below.
-        var contentHeightPx = viewScale.toViewPx(heightSs).sizePx()
+        var contentHeightViewPx = viewScale.toViewPx(heightSs).sizePx()
             + fontMetrics.getLeading();
 
         var insets = getInsets();
 
         // Snap content_left exactly to the advance-origin pixel: JTextField paints there,
         // and any rounding drift would visibly shift the painted text within the box.
-        var contentLeftPx = viewScale.toViewPx(new Ss(advanceLeftSs)).positionPx();
+        var contentLeftViewPx = viewScale.toViewPx(new Ss(advanceLeftSs)).positionPx();
 
         var baselineYPxInt = viewScale.toViewPx(anchor.baselineYSs()).positionPx();
-        var fieldViewSlopPx = contentHeightPx - fontMetrics.getHeight();
-        var contentTopPx = baselineYPxInt - fontMetrics.getAscent() - fieldViewSlopPx / 2;
+        var fieldViewSlopViewPx = contentHeightViewPx - fontMetrics.getHeight();
+        var contentTopViewPx = baselineYPxInt - fontMetrics.getAscent() - fieldViewSlopViewPx / 2;
 
-        var xLinePx = contentLeftPx - insets.left;
-        var yLinePx = contentTopPx - insets.top;
-        var widthPx = insets.left + contentWidthPx + insets.right + TEXT_FIELD_RESERVED_TRAILING_PX;
-        var heightPx = insets.top + contentHeightPx + insets.bottom;
+        var xLineViewPx = contentLeftViewPx - insets.left;
+        var yLineViewPx = contentTopViewPx - insets.top;
+        var widthViewPx = insets.left + contentWidthViewPx + insets.right + TEXT_FIELD_RESERVED_TRAILING_VIEW_PX;
+        var heightViewPx = insets.top + contentHeightViewPx + insets.bottom;
 
-        var scoreLocal = SwingUtilities.convertPoint(lineComponent, xLinePx, yLinePx, score);
-        setBounds(scoreLocal.x, scoreLocal.y, widthPx, heightPx);
+        var scoreLocal = SwingUtilities.convertPoint(lineComponent, xLineViewPx, yLineViewPx, score);
+        setBounds(scoreLocal.x, scoreLocal.y, widthViewPx, heightViewPx);
 
     }
 

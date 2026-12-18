@@ -53,7 +53,7 @@ public final class InsertionPointOverlay extends JComponent {
      */
     public record Text(String title, String hint) {}
 
-    private static final int TOP_MARGIN_PX = 10;
+    private static final int TOP_MARGIN_VIEW_PX = 10;
 
     private final ScoreView scoreView;
     private final Pill pill;
@@ -70,27 +70,27 @@ public final class InsertionPointOverlay extends JComponent {
     @Override
     public void doLayout() {
         var scrollPane = scoreView.getScrollPane();
-        var viewportBoundsPx = SwingUtilities.convertRectangle(
+        var viewportBoundsViewPx = SwingUtilities.convertRectangle(
             scrollPane, scrollPane.getViewport().getBounds(), this);
 
-        var pillSizePx = pill.getPreferredSize();
-        var pillXPx = viewportBoundsPx.x + (viewportBoundsPx.width - pillSizePx.width) / 2;
-        var pillYPx = viewportBoundsPx.y + TOP_MARGIN_PX;
+        var pillSizeViewPx = pill.getPreferredSize();
+        var pillXViewPx = viewportBoundsViewPx.x + (viewportBoundsViewPx.width - pillSizeViewPx.width) / 2;
+        var pillYViewPx = viewportBoundsViewPx.y + TOP_MARGIN_VIEW_PX;
 
-        pill.setBounds(pillXPx, pillYPx, pillSizePx.width, pillSizePx.height);
+        pill.setBounds(pillXViewPx, pillYViewPx, pillSizeViewPx.width, pillSizeViewPx.height);
     }
 
     private static final class Pill extends JPanel {
 
-        private static final int HORIZONTAL_PADDING_PX = 16;
-        private static final int VERTICAL_PADDING_PX = 8;
-        private static final int LINE_GAP_PX = 4;
+        private static final int HORIZONTAL_PADDING_VIEW_PX = 16;
+        private static final int VERTICAL_PADDING_VIEW_PX = 8;
+        private static final int LINE_GAP_VIEW_PX = 4;
 
         Pill(Text text) {
             setOpaque(false);
             setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
             setBorder(BorderFactory.createEmptyBorder(
-                VERTICAL_PADDING_PX, HORIZONTAL_PADDING_PX, VERTICAL_PADDING_PX, HORIZONTAL_PADDING_PX));
+                VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX, VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX));
 
             var foreground = FlatLafProps.getColor(FlatLafKey.INSERTION_POINT_OVERLAY_FOREGROUND);
 
@@ -106,7 +106,7 @@ public final class InsertionPointOverlay extends JComponent {
             hintLabel.setAlignmentX(CENTER_ALIGNMENT);
 
             add(titleLabel);
-            add(Box.createVerticalStrut(LINE_GAP_PX));
+            add(Box.createVerticalStrut(LINE_GAP_VIEW_PX));
             add(hintLabel);
         }
 
@@ -117,9 +117,9 @@ public final class InsertionPointOverlay extends JComponent {
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                var arcPx = FlatLafProps.getInt(FlatLafKey.INSERTION_POINT_OVERLAY_ARC);
+                var arcViewPx = FlatLafProps.getInt(FlatLafKey.INSERTION_POINT_OVERLAY_ARC);
                 g2.setColor(FlatLafProps.getColor(FlatLafKey.INSERTION_POINT_OVERLAY_BACKGROUND));
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arcPx, arcPx);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), arcViewPx, arcViewPx);
             } finally {
                 g2.dispose();
             }

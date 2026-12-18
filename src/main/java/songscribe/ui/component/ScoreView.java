@@ -186,7 +186,7 @@ public final class ScoreView
 
     private final JPanel scorePanel;
 
-    private int leadingKeysPosPx = 32;
+    private int leadingKeysPosViewPx = 32;
 
     private final SelectionCoordinator selectionCoordinator;
 
@@ -816,8 +816,8 @@ public final class ScoreView
         return sheetSize;
     }
 
-    public int getSheetWidthPx() {
-        return DocumentScale.ssToPx(getSong().getLineWidthSs().value()).sizePx();
+    public int getSheetWidthViewPx() {
+        return DocumentScale.ssToDocPx(getSong().getLineWidthSs().value()).sizePx();
     }
 
     @Override
@@ -844,12 +844,12 @@ public final class ScoreView
     }
 
     @Override
-    public int getLeadingKeysPosPx() {
-        return leadingKeysPosPx;
+    public int getLeadingKeysPosViewPx() {
+        return leadingKeysPosViewPx;
     }
 
-    public void setLeadingKeysPosPx(int leadingKeysPosPx) {
-        this.leadingKeysPosPx = leadingKeysPosPx;
+    public void setLeadingKeysPosViewPx(int leadingKeysPosViewPx) {
+        this.leadingKeysPosViewPx = leadingKeysPosViewPx;
     }
 
 
@@ -872,15 +872,15 @@ public final class ScoreView
     public Dimension getPreferredSize() {
         // Sizes round up via sizePx() so content is never clipped at high zoom; margins round
         // to nearest via positionPx(), matching the border layoutPage sets from the same values.
-        var contentHeightPx = mainPanel.getPreferredSize().height;
+        var contentHeightViewPx = mainPanel.getPreferredSize().height;
 
         return new Dimension(
-            viewScale.toViewPx(PageModel.getPageWidthPx()).sizePx(),
+            viewScale.toViewPx(PageModel.getPageWidth()).sizePx(),
             (int) pageHeightForContent(
-                viewScale.toViewPx(PageModel.getPageHeightPx()).sizePx(),
-                contentHeightPx,
-                topMarginPx(),
-                bottomMarginPx()
+                viewScale.toViewPx(PageModel.getPageHeight()).sizePx(),
+                contentHeightViewPx,
+                topMarginViewPx(),
+                bottomMarginViewPx()
             )
         );
     }
@@ -894,30 +894,30 @@ public final class ScoreView
         return Math.max(pageHeight, contentHeight + topMargin + bottomMargin);
     }
 
-    private int topMarginPx() {
-        return viewScale.toViewPx(PageModel.getTopMarginPx()).positionPx();
+    private int topMarginViewPx() {
+        return viewScale.toViewPx(PageModel.getTopMargin()).positionPx();
     }
 
-    private int bottomMarginPx() {
-        return viewScale.toViewPx(PageModel.getBottomMarginPx()).positionPx();
+    private int bottomMarginViewPx() {
+        return viewScale.toViewPx(PageModel.getBottomMargin()).positionPx();
     }
 
     /**
      * Does not mutate the song's stored line width, so a pure view change such as zoom never
      * records a document mutation or undo entry.
      */
-    private void layoutPage(int lineWidthPx) {
-        var topMarginPx = topMarginPx();
-        var bottomMarginPx = bottomMarginPx();
+    private void layoutPage(int lineWidthViewPx) {
+        var topMarginViewPx = topMarginViewPx();
+        var bottomMarginViewPx = bottomMarginViewPx();
 
-        var horizontalMarginPx = viewScale
-            .toViewPx(PageModel.getHorizontalMarginPx(viewScale.toDocPx(new ViewPx(lineWidthPx))))
+        var horizontalMarginViewPx = viewScale
+            .toViewPx(PageModel.getHorizontalMargin(viewScale.toDocPx(new ViewPx(lineWidthViewPx))))
             .positionPx();
         setBorder(BorderFactory.createEmptyBorder(
-            topMarginPx,
-            horizontalMarginPx,
-            bottomMarginPx,
-            horizontalMarginPx
+            topMarginViewPx,
+            horizontalMarginViewPx,
+            bottomMarginViewPx,
+            horizontalMarginViewPx
         ));
         invalidate();
         scorePanel.invalidate();
@@ -1179,9 +1179,9 @@ public final class ScoreView
 
     @Override
     public void removeOverlay(JComponent overlay) {
-        var boundsPx = overlay.getBounds();
+        var bounds = overlay.getBounds();
         remove(overlay);
-        repaint(boundsPx);
+        repaint(bounds);
     }
 
     @Override

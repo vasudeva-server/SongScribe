@@ -70,12 +70,12 @@ import songscribe.util.GraphicsState;
  */
 class LineRenderer {
 
-    private static final float SELECTION_RECT_STROKE_WIDTH_PX = 2.0f;
+    private static final float SELECTION_RECT_STROKE_WIDTH_VIEW_PX = 2.0f;
 
-    private static final double SELECTION_RECT_ARC_PX = 2.0;
+    private static final double SELECTION_RECT_ARC_VIEW_PX = 2.0;
 
     /** So a zero-width band still renders. */
-    private static final double MIN_BAND_WIDTH_PX = 1.0;
+    private static final double MIN_BAND_WIDTH_VIEW_PX = 1.0;
 
     private final LineComponent lc;
 
@@ -393,23 +393,23 @@ class LineRenderer {
         // rather than relying on the transform to do it, unlike Ss-space engraved lines.
         var viewScale = lc.getViewScale();
         var factor = viewScale.factor();
-        var arcPx = SELECTION_RECT_ARC_PX * factor;
-        var strokeWidthPx = SELECTION_RECT_STROKE_WIDTH_PX * factor;
-        var halfStrokeWidthPx = strokeWidthPx / 2;
+        var arcViewPx = SELECTION_RECT_ARC_VIEW_PX * factor;
+        var strokeWidthViewPx = SELECTION_RECT_STROKE_WIDTH_VIEW_PX * factor;
+        var halfStrokeWidthViewPx = strokeWidthViewPx / 2;
 
-        // The stroke is centered on the rectangle's path, so it extends halfStrokeWidthPx
+        // The stroke is centered on the rectangle's path, so it extends halfStrokeWidthViewPx
         // beyond each edge. Swing clips painting at the line's own bounds, so a drag that
         // reaches the left or right of the line would otherwise have its
         // border cut off there. Keep the drawn path inset horizontally by that half-width so
         // the full stroke always lands inside the line.
-        var minX = halfStrokeWidthPx;
-        var maxX = lc.getWidth() - 1 - halfStrokeWidthPx;
+        var minX = halfStrokeWidthViewPx;
+        var maxX = lc.getWidth() - 1 - halfStrokeWidthViewPx;
 
         // Sub-pixel on purpose: the shape drawn is a RoundRectangle2D.Double, and rounding the
         // edges would make the band's two axes disagree about where they sit.
         var left = Math.max(viewScale.toViewPx(band.leftSs()).value(), minX);
         var right = Math.min(viewScale.toViewPx(band.rightSs()).value(), maxX);
-        var width = Math.max(MIN_BAND_WIDTH_PX, right - left);
+        var width = Math.max(MIN_BAND_WIDTH_VIEW_PX, right - left);
 
         // The band's vertical extent is the staff's own, not the drag's: it straddles the top
         // and bottom staff lines however the mouse moves. Unlike the horizontal edges, those
@@ -418,10 +418,10 @@ class LineRenderer {
         var bottom = viewScale.toViewPx(lc.getStaffBottomYSs()).value();
 
         var roundRect = new RoundRectangle2D.Double(
-                left, top, width, bottom - top, arcPx, arcPx);
+                left, top, width, bottom - top, arcViewPx, arcViewPx);
 
         try (var _ = GraphicsState.save(g2, GraphicsState.Property.STROKE, GraphicsState.Property.COLOR)) {
-            g2.setStroke(new BasicStroke((float) strokeWidthPx));
+            g2.setStroke(new BasicStroke((float) strokeWidthViewPx));
             g2.setColor(ScoreView.getSelectionColor());
             g2.draw(roundRect);
         }

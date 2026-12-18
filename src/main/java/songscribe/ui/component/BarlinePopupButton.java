@@ -31,11 +31,11 @@ import songscribe.util.UIUtils;
 public class BarlinePopupButton extends PopupToolbarButton {
 
     private static final String ICON = "barlines.svg";
-    private static final int ICON_SIZE_PX = 30;
+    private static final int ICON_SIZE_VIEW_PX = 30;
 
     public BarlinePopupButton() {
         super(Actions.BARLINE_ACTIONS);
-        setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_PX));
+        setIcon(GraphicUtils.getScaledThemedSVGIcon(ICON, ICON_SIZE_VIEW_PX));
         UIUtils.setToolTipText(
             this,
             new UIUtils.ToolTipSection(

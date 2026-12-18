@@ -37,15 +37,15 @@ import songscribe.ui.component.toolbar.Toolbar;
  */
 public class PopupToolbarButton extends BasePopupButton {
 
-    static final int POPUP_GAP_PX = 2;
+    static final int POPUP_GAP_VIEW_PX = 2;
     private static final String POPUP_BORDER_CORNER_RADIUS_KEY = "Popup.borderCornerRadius";
-    private static final int POPUP_BORDER_CORNER_RADIUS_PX = 8;
+    private static final int POPUP_BORDER_CORNER_RADIUS_VIEW_PX = 8;
 
     /**
      * The toolbar carries all the padding: the popup's own border is zeroed.
      */
-    static final int TOOLBAR_PADDING_X_PX = 6;
-    static final int TOOLBAR_PADDING_Y_PX = 8;
+    static final int TOOLBAR_PADDING_X_VIEW_PX = 6;
+    static final int TOOLBAR_PADDING_Y_VIEW_PX = 8;
 
     private final List<SelectableUIAction> actions;
 
@@ -76,7 +76,7 @@ public class PopupToolbarButton extends BasePopupButton {
         }
 
         var popup = requirePopup();
-        popup.putClientProperty(POPUP_BORDER_CORNER_RADIUS_KEY, POPUP_BORDER_CORNER_RADIUS_PX);
+        popup.putClientProperty(POPUP_BORDER_CORNER_RADIUS_KEY, POPUP_BORDER_CORNER_RADIUS_VIEW_PX);
         popup.add(toolbar);
         updatePopupUI(popup);
         refreshFromActions();
@@ -95,10 +95,10 @@ public class PopupToolbarButton extends BasePopupButton {
         popup.setBorder(BorderFactory.createEmptyBorder());
         toolbar.setBorder(
             BorderFactory.createEmptyBorder(
-                TOOLBAR_PADDING_Y_PX,
-                TOOLBAR_PADDING_X_PX,
-                TOOLBAR_PADDING_Y_PX,
-                TOOLBAR_PADDING_X_PX
+                TOOLBAR_PADDING_Y_VIEW_PX,
+                TOOLBAR_PADDING_X_VIEW_PX,
+                TOOLBAR_PADDING_Y_VIEW_PX,
+                TOOLBAR_PADDING_X_VIEW_PX
             )
         );
     }
@@ -146,9 +146,9 @@ public class PopupToolbarButton extends BasePopupButton {
         var panel = popupAnchor();
 
         if (panel == null) {
-            return getHeight() + POPUP_GAP_PX;
+            return getHeight() + POPUP_GAP_VIEW_PX;
         }
 
-        return SwingUtilities.convertPoint(panel, 0, panel.getHeight(), this).y + POPUP_GAP_PX;
+        return SwingUtilities.convertPoint(panel, 0, panel.getHeight(), this).y + POPUP_GAP_VIEW_PX;
     }
 }

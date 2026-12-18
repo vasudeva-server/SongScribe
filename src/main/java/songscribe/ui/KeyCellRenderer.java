@@ -85,7 +85,7 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
     }
 
     /** One height for every key: all cells are sized to the tallest glyph. */
-    public static int cellHeightPx() {
+    public static int cellHeightViewPx() {
         return KeyLabel.CELL_SIZE.height;
     }
 
@@ -102,11 +102,11 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
 
     private static final class KeyLabel extends BaseLabel {
 
-        private static final int CELL_PADDING_Y_PX = 10;
-        private static final int GLYPH_BOX_WIDTH_PX;
-        private static final int GLYPH_BOX_HEIGHT_PX;
-        private static final int LABEL_GAP_PX;
-        private static final int LABEL_WIDTH_PX;
+        private static final int CELL_PADDING_Y_VIEW_PX = 10;
+        private static final int GLYPH_BOX_WIDTH_VIEW_PX;
+        private static final int GLYPH_BOX_HEIGHT_VIEW_PX;
+        private static final int LABEL_GAP_VIEW_PX;
+        private static final int LABEL_WIDTH_VIEW_PX;
         private static final Dimension CELL_SIZE;
 
         // GlyphVector and TextLayout are immutable once constructed for a fixed
@@ -157,15 +157,15 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
             // Font metrics for icon fonts include large built-in whitespace that
             // doesn't reflect the actual ink bounds. Use visual bounds so the cell
             // tightly wraps the rendered image.
-            GLYPH_BOX_WIDTH_PX = (int) Math.ceil(maxGlyphWidth);
-            GLYPH_BOX_HEIGHT_PX = (int) Math.ceil(maxGlyphHeight);
-            LABEL_GAP_PX = FlatLafProps.getInt(
+            GLYPH_BOX_WIDTH_VIEW_PX = (int) Math.ceil(maxGlyphWidth);
+            GLYPH_BOX_HEIGHT_VIEW_PX = (int) Math.ceil(maxGlyphHeight);
+            LABEL_GAP_VIEW_PX = FlatLafProps.getInt(
                 FlatLafKey.DIALOG_COMPONENT_HORIZONTAL_EXTRA_GAP
             );
-            LABEL_WIDTH_PX = maxLabelWidth;
+            LABEL_WIDTH_VIEW_PX = maxLabelWidth;
 
-            var cellWidth = GLYPH_BOX_WIDTH_PX + LABEL_GAP_PX + LABEL_WIDTH_PX;
-            var cellHeight = GLYPH_BOX_HEIGHT_PX + 2 * CELL_PADDING_Y_PX;
+            var cellWidth = GLYPH_BOX_WIDTH_VIEW_PX + LABEL_GAP_VIEW_PX + LABEL_WIDTH_VIEW_PX;
+            var cellHeight = GLYPH_BOX_HEIGHT_VIEW_PX + 2 * CELL_PADDING_Y_VIEW_PX;
             CELL_SIZE = new Dimension(cellWidth, cellHeight);
         }
 
@@ -205,12 +205,12 @@ public class KeyCellRenderer implements ListCellRenderer<Key> {
             // the MusescoreIcon font has a large advance width unrelated to ink size.
             var contentXOffset = Math.max(0, (getWidth() - CELL_SIZE.width) / 2);
             var glyphX = (float) (contentXOffset
-                + (GLYPH_BOX_WIDTH_PX - glyphBounds.getWidth()) / 2
+                + (GLYPH_BOX_WIDTH_VIEW_PX - glyphBounds.getWidth()) / 2
                 - glyphBounds.getX());
-            var glyphY = (float) (CELL_PADDING_Y_PX - glyphBounds.getY());
+            var glyphY = (float) (CELL_PADDING_Y_VIEW_PX - glyphBounds.getY());
             g2.drawGlyphVector(glyphVector, glyphX, glyphY);
 
-            var labelX = (float) (contentXOffset + GLYPH_BOX_WIDTH_PX + LABEL_GAP_PX);
+            var labelX = (float) (contentXOffset + GLYPH_BOX_WIDTH_VIEW_PX + LABEL_GAP_VIEW_PX);
             var labelY = (getHeight() + labelLayout.getAscent()
                 - labelLayout.getDescent()) / 2f;
             labelLayout.draw(g2, labelX, labelY);

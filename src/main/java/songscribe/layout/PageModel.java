@@ -77,24 +77,24 @@ public final class PageModel {
         return Prefs.getChoice(PrefsKey.PAGE_SIZE, Size.class);
     }
 
-    public static DocPx getPageWidthPx() {
-        return inchesToPx(getSize().widthInches());
+    public static DocPx getPageWidth() {
+        return inchesToDocPx(getSize().widthInches());
     }
 
-    public static DocPx getPageHeightPx() {
-        return inchesToPx(getSize().heightInches());
+    public static DocPx getPageHeight() {
+        return inchesToDocPx(getSize().heightInches());
     }
 
-    public static DocPx getTopMarginPx() {
-        return inchesToPx(VERTICAL_MARGIN_INCHES);
+    public static DocPx getTopMargin() {
+        return inchesToDocPx(VERTICAL_MARGIN_INCHES);
     }
 
-    public static DocPx getBottomMarginPx() {
-        return inchesToPx(VERTICAL_MARGIN_INCHES);
+    public static DocPx getBottomMargin() {
+        return inchesToDocPx(VERTICAL_MARGIN_INCHES);
     }
 
-    public static DocPx getHorizontalMarginPx(DocPx lineWidth) {
-        return new DocPx(Math.max(0, (getPageWidthPx().value() - lineWidth.value()) / 2));
+    public static DocPx getHorizontalMargin(DocPx lineWidth) {
+        return new DocPx(Math.max(0, (getPageWidth().value() - lineWidth.value()) / 2));
     }
 
     public static Ss getDefaultLineWidthSs() {
@@ -102,7 +102,7 @@ public final class PageModel {
             getSize().widthInches() - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES));
     }
 
-    private static DocPx inchesToPx(double inches) {
-        return DocumentScale.ssToPx(DocumentScale.inchesToSs(inches));
+    private static DocPx inchesToDocPx(double inches) {
+        return DocumentScale.ssToDocPx(DocumentScale.inchesToSs(inches));
     }
 }

@@ -35,7 +35,7 @@ final class ElementHitGeometry {
      * A pixel constant is safe in layout geometry only because {@link DocumentScale} does not
      * vary with on-screen zoom.
      */
-    private static final int MIN_HIT_SIZE_PX = 8;
+    private static final int MIN_HIT_SIZE_VIEW_PX = 8;
 
     private ElementHitGeometry() {
     }
@@ -53,7 +53,7 @@ final class ElementHitGeometry {
         // alone.
         var elementYSs = NoteGeometry.noteStaffPositionToCoordinateSs(ElementSeat.seatSp(element).value(), 0);
         var topOffsetSs = elementType.getNoteheadTopOffsetSs();
-        var minHitSizeSs = DocumentScale.pxToSs(MIN_HIT_SIZE_PX);
+        var minHitSizeSs = DocumentScale.pxToSs(MIN_HIT_SIZE_VIEW_PX);
 
         var xExpansionSs = Math.max(0, (minHitSizeSs - naturalWidthSs) / 2);
         var yExpansionSs = Math.max(0, (minHitSizeSs - naturalHeightSs) / 2);

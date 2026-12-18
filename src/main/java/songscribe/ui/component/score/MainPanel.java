@@ -86,7 +86,7 @@ public class MainPanel extends JPanel {
         add(footnotesComponent);
     }
 
-    private int scoreMarginTopPx() {
+    private int scoreMarginTopViewPx() {
         return scoreView.getViewScale().toViewPx(SCORE_MARGIN_TOP_SS).positionPx();
     }
 
@@ -98,7 +98,7 @@ public class MainPanel extends JPanel {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(0, scoreMarginTopPx());
+            return new Dimension(0, scoreMarginTopViewPx());
         }
 
         @Override
@@ -199,7 +199,7 @@ public class MainPanel extends JPanel {
         var height = titleSize.height + subtitleSize.height;
 
         if (height > 0 && scoreSize.height > 0) {
-            height += scoreMarginTopPx();
+            height += scoreMarginTopViewPx();
         }
 
         height += scoreSize.height;

@@ -45,19 +45,19 @@ import static org.assertj.core.api.Assertions.within;
 class TextBlockAttributionTest extends UnitTest {
 
     /** Point size of the stand-in attribution font, in document pixels. */
-    private static final int ATTRIBUTION_FONT_SIZE_PX = 16;
+    private static final int ATTRIBUTION_FONT_SIZE = 16;
 
     /**
      * Point size of the stand-in sub-attribution font, in document pixels. Deliberately unlike the
      * attribution size, so the two line boxes cannot stand in for each other.
      */
-    private static final int SUB_ATTRIBUTION_FONT_SIZE_PX = 11;
+    private static final int SUB_ATTRIBUTION_FONT_SIZE = 11;
 
     private static final Font ATTRIBUTION_FONT =
-        new Font(Font.SERIF, Font.PLAIN, ATTRIBUTION_FONT_SIZE_PX);
+        new Font(Font.SERIF, Font.PLAIN, ATTRIBUTION_FONT_SIZE);
 
     private static final Font SUB_ATTRIBUTION_FONT =
-        new Font(Font.SANS_SERIF, Font.ITALIC, SUB_ATTRIBUTION_FONT_SIZE_PX);
+        new Font(Font.SANS_SERIF, Font.ITALIC, SUB_ATTRIBUTION_FONT_SIZE);
 
     private static final List<String> CREDITS = List.of("Words: Sri Chinmoy", "Music: Sri Chinmoy");
 
@@ -96,9 +96,9 @@ class TextBlockAttributionTest extends UnitTest {
         for (var i = 0; i < sourceLines.size(); i++) {
             var sourceLine = sourceLines.get(i);
             var typesetLine = typesetLines.get(i);
-            var inkPx = TextMeasurement.requireVisualBounds(sourceLine.text(), sourceLine.font());
-            var inkWidthSs = DocumentScale.pxToSs(inkPx.getWidth());
-            var inkLeftSs = typesetLine.xSs() + DocumentScale.pxToSs(inkPx.getX());
+            var ink = TextMeasurement.requireVisualBounds(sourceLine.text(), sourceLine.font());
+            var inkWidthSs = DocumentScale.pxToSs(ink.getWidth());
+            var inkLeftSs = typesetLine.xSs() + DocumentScale.pxToSs(ink.getX());
             var spaceRightSs = block.widthSs() - (inkLeftSs + inkWidthSs);
 
             maxInkWidthSs = Math.max(maxInkWidthSs, inkWidthSs);

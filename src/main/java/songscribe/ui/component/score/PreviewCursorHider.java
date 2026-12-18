@@ -59,9 +59,9 @@ final class PreviewCursorHider {
      * position, and AWT re-delivers every real move; either would bring the cursor back and
      * re-arm the dwell.
      */
-    private static int lastMouseScreenXPx = 0;
+    private static int lastMouseScreenXViewPx = 0;
 
-    private static int lastMouseScreenYPx = 0;
+    private static int lastMouseScreenYViewPx = 0;
 
     private static boolean hasLastMouseScreenPoint = false;
 
@@ -78,16 +78,16 @@ final class PreviewCursorHider {
         // Screen rather than component coordinates, so a move that scrolls the score under a
         // stationary pointer still reads as "not a move". Both are plain field reads on a real
         // AWT event — the peer fills them in at construction.
-        var screenXPx = e.getXOnScreen();
-        var screenYPx = e.getYOnScreen();
+        var screenXViewPx = e.getXOnScreen();
+        var screenYViewPx = e.getYOnScreen();
 
-        if (hasLastMouseScreenPoint && screenXPx == lastMouseScreenXPx && screenYPx == lastMouseScreenYPx) {
+        if (hasLastMouseScreenPoint && screenXViewPx == lastMouseScreenXViewPx && screenYViewPx == lastMouseScreenYViewPx) {
             return;
         }
 
         hasLastMouseScreenPoint = true;
-        lastMouseScreenXPx = screenXPx;
-        lastMouseScreenYPx = screenYPx;
+        lastMouseScreenXViewPx = screenXViewPx;
+        lastMouseScreenYViewPx = screenYViewPx;
         previewOverlay.setHidesCursor(false);
 
         var dwell = cursorHideDwell;

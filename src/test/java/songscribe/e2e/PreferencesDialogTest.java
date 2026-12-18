@@ -159,14 +159,14 @@ class PreferencesDialogTest extends E2ETest {
 
         dialog.radioButton(PreferencesDialog.LETTER_RADIO).click();
         app.robot().waitForIdle();
-        var letterMarginPx = scoreLeftMarginPx();
+        var letterMarginViewPx = scoreLeftMarginViewPx();
 
         dialog.radioButton(PreferencesDialog.A4_RADIO).click();
         app.robot().waitForIdle();
 
-        assertThat(scoreLeftMarginPx())
+        assertThat(scoreLeftMarginViewPx())
             .as("the narrower A4 page centers the line with a smaller margin, with the window still open")
-            .isLessThan(letterMarginPx);
+            .isLessThan(letterMarginViewPx);
     }
 
     @Test
@@ -405,7 +405,7 @@ class PreferencesDialogTest extends E2ETest {
         return radios;
     }
 
-    private int scoreLeftMarginPx() {
+    private int scoreLeftMarginViewPx() {
         return AppDriver.readOnEventThread(() -> score.scoreView().getInsets().left);
     }
 

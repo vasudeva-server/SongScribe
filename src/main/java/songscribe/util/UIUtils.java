@@ -115,15 +115,15 @@ public final class UIUtils {
 
     private static final String TOOLTIP_SECTION_SEPARATOR = "<br><br>";
 
-    static final int SCREEN_MARGIN_PX = 20;
+    static final int SCREEN_MARGIN_VIEW_PX = 20;
 
     private static final double DIALOG_CENTER_HEIGHT_FRACTION = 0.375;
 
-    private static final int PREWARM_DIALOG_WIDTH_PX = 200;
-    private static final int PREWARM_DIALOG_HEIGHT_PX = 100;
+    private static final int PREWARM_DIALOG_WIDTH_VIEW_PX = 200;
+    private static final int PREWARM_DIALOG_HEIGHT_VIEW_PX = 100;
 
     /** Far enough off every screen that the pre-warm dialog is never seen. */
-    private static final int OFFSCREEN_COORDINATE_PX = -10000;
+    private static final int OFFSCREEN_COORDINATE_VIEW_PX = -10000;
 
     private static final int DOUBLE_CLICK_COUNT = 2;
 
@@ -410,15 +410,15 @@ public final class UIUtils {
      * Sized against the usable bounds of the display, the rectangle Swing measures the popup
      * against.
      *
-     * @param cellHeightPx the height of every cell, as the renderer fixes it. A combo whose
+     * @param cellHeightViewPx the height of every cell, as the renderer fixes it. A combo whose
      *                     cells vary in height is not sized here.
      */
-    public static void fitPopupToScreen(JComboBox<?> combo, int cellHeightPx) {
+    public static void fitPopupToScreen(JComboBox<?> combo, int cellHeightViewPx) {
         combo.addPopupMenuListener(new PopupMenuListener() {
             @Override
             public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
                 var usableHeight = getScreenBounds(getParentWindow(combo)).height;
-                combo.setMaximumRowCount(Math.max(1, usableHeight / cellHeightPx));
+                combo.setMaximumRowCount(Math.max(1, usableHeight / cellHeightViewPx));
             }
 
             @Override
@@ -503,7 +503,7 @@ public final class UIUtils {
     }
 
     /**
-     * A dialog larger than the usable screen less {@link #SCREEN_MARGIN_PX} on each side is
+     * A dialog larger than the usable screen less {@link #SCREEN_MARGIN_VIEW_PX} on each side is
      * shrunk to fit.
      */
     public static void positionDialog(JDialog dialog, @Nullable Component parent) {
@@ -516,7 +516,7 @@ public final class UIUtils {
         var y = anchor.y + (int) Math.round(anchor.height * DIALOG_CENTER_HEIGHT_FRACTION) - size.height / 2;
 
         var marginedScreen = new Rectangle(screen);
-        marginedScreen.grow(-SCREEN_MARGIN_PX, -SCREEN_MARGIN_PX);
+        marginedScreen.grow(-SCREEN_MARGIN_VIEW_PX, -SCREEN_MARGIN_VIEW_PX);
 
         dialog.setBounds(clampInto(new Rectangle(x, y, size.width, size.height), marginedScreen));
     }
@@ -641,10 +641,10 @@ public final class UIUtils {
     private static JDialog getJDialog(Frame ancestor) {
         var dummy = new JDialog(ancestor, "Pre-warm", false);
         dummy.setResizable(false);
-        dummy.setSize(PREWARM_DIALOG_WIDTH_PX, PREWARM_DIALOG_HEIGHT_PX);
+        dummy.setSize(PREWARM_DIALOG_WIDTH_VIEW_PX, PREWARM_DIALOG_HEIGHT_VIEW_PX);
 
         // Critical order: set location *and* make sure it's offscreen before any realization
-        dummy.setLocation(OFFSCREEN_COORDINATE_PX, OFFSCREEN_COORDINATE_PX);
+        dummy.setLocation(OFFSCREEN_COORDINATE_VIEW_PX, OFFSCREEN_COORDINATE_VIEW_PX);
 
         // Optional but helps on some platforms: pack first (forces some peer init without showing)
         dummy.pack();
@@ -713,14 +713,14 @@ public final class UIUtils {
 
     private static Font shiftFontBaseline(
         Font font,
-        int shiftPx
+        int shiftViewPx
     ) {
-        if (shiftPx == 0) {
+        if (shiftViewPx == 0) {
             return font;
         }
 
         var transform = new AffineTransform();
-        transform.translate(0, shiftPx);
+        transform.translate(0, shiftViewPx);
         return font.deriveFont(transform);
     }
 
@@ -743,8 +743,8 @@ public final class UIUtils {
 
             if (parts.length > 1) {
                 text = parts[0];
-                var baselineShiftPx = Integer.parseInt(parts[1]);
-                font = shiftFontBaseline(font, baselineShiftPx);
+                var baselineShiftViewPx = Integer.parseInt(parts[1]);
+                font = shiftFontBaseline(font, baselineShiftViewPx);
             }
 
             text = text.substring(1);

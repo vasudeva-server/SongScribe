@@ -110,7 +110,7 @@ class SongSettingsDialogTest extends E2ETest {
     /** The first row of the font chooser's size list: its smallest size, unlike the title size of {@link SongFixture#LONG_LAST_SYLLABLE}. */
     private static final int SMALLEST_SIZE_INDEX = 0;
 
-    private static final int MOVE_OFFSET_PX = 40;
+    private static final int MOVE_OFFSET_VIEW_PX = 40;
 
     private static final int FOCUS_TIMEOUT_MS = 5_000;
 
@@ -420,7 +420,7 @@ class SongSettingsDialogTest extends E2ETest {
         var dialog = dialogs.openSongSettings();
 
         var location = dialog.target().getLocation();
-        dialog.moveTo(new Point(location.x + MOVE_OFFSET_PX, location.y + MOVE_OFFSET_PX));
+        dialog.moveTo(new Point(location.x + MOVE_OFFSET_VIEW_PX, location.y + MOVE_OFFSET_VIEW_PX));
         app.robot().waitForIdle();
         var leftAt = dialog.target().getLocation();
         cancel(dialog);

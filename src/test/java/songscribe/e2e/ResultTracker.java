@@ -73,9 +73,9 @@ final class ResultTracker
     /** The pause in slow mode before each test and between UI actions. */
     static final int SLOW_DELAY_MS = 1000;
 
-    private static final int MESSAGE_PADDING_PX = 12;
-    private static final int DIALOG_SIDE_PADDING_PX = 16;
-    private static final int BUTTON_GAP_PX = 13;
+    private static final int MESSAGE_PADDING_VIEW_PX = 12;
+    private static final int DIALOG_SIDE_PADDING_VIEW_PX = 16;
+    private static final int BUTTON_GAP_VIEW_PX = 13;
 
     private static boolean slowMode = false;
     private static int passCount = 0;
@@ -218,7 +218,7 @@ final class ResultTracker
 
             var messageLabel = new JLabel(testIdentity);
             messageLabel.setBorder(BorderFactory.createEmptyBorder(
-                MESSAGE_PADDING_PX, DIALOG_SIDE_PADDING_PX, MESSAGE_PADDING_PX, DIALOG_SIDE_PADDING_PX));
+                MESSAGE_PADDING_VIEW_PX, DIALOG_SIDE_PADDING_VIEW_PX, MESSAGE_PADDING_VIEW_PX, DIALOG_SIDE_PADDING_VIEW_PX));
 
             var okButton = new JButton("OK");
             var slowButton = new JButton(slowMode ? "Slow Off" : "Slow On");
@@ -248,9 +248,9 @@ final class ResultTracker
                 latch.countDown();
             });
 
-            var buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, BUTTON_GAP_PX, 0));
+            var buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, BUTTON_GAP_VIEW_PX, 0));
             buttonPanel.setBorder(BorderFactory.createEmptyBorder(
-                0, DIALOG_SIDE_PADDING_PX, BUTTON_GAP_PX, DIALOG_SIDE_PADDING_PX));
+                0, DIALOG_SIDE_PADDING_VIEW_PX, BUTTON_GAP_VIEW_PX, DIALOG_SIDE_PADDING_VIEW_PX));
             buttonPanel.add(stopButton);
             buttonPanel.add(continueButton);
             buttonPanel.add(slowButton);
@@ -289,16 +289,16 @@ final class ResultTracker
     /** Lives from its construction, which shows it, to {@link #dispose}. Use it on the event thread only. */
     private static final class StatusOverlay {
 
-        private static final int ARC_PX = 4;
+        private static final int ARC_VIEW_PX = 4;
 
         /** Margin between the bottoms of the overlay and the score view when the score view fits on screen. */
-        private static final int SCORE_MARGIN_PX = 8;
+        private static final int SCORE_MARGIN_VIEW_PX = 8;
 
         /** Margin between the bottoms of the overlay and the screen when the score view extends below the screen. */
-        private static final int SCREEN_MARGIN_PX = 13;
+        private static final int SCREEN_MARGIN_VIEW_PX = 13;
 
-        private static final int VERTICAL_PADDING_PX = 6;
-        private static final int HORIZONTAL_PADDING_PX = 12;
+        private static final int VERTICAL_PADDING_VIEW_PX = 6;
+        private static final int HORIZONTAL_PADDING_VIEW_PX = 12;
         private static final int FONT_SIZE_PT = 16;
         private static final int BACKGROUND_ALPHA = 180;
 
@@ -312,7 +312,7 @@ final class ResultTracker
             label.setFont(new Font("Source Sans 3", Font.BOLD, FONT_SIZE_PT));
             label.setForeground(Color.WHITE);
             label.setBorder(BorderFactory.createEmptyBorder(
-                VERTICAL_PADDING_PX, HORIZONTAL_PADDING_PX, VERTICAL_PADDING_PX, HORIZONTAL_PADDING_PX));
+                VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX, VERTICAL_PADDING_VIEW_PX, HORIZONTAL_PADDING_VIEW_PX));
 
             var panel = new JPanel(new BorderLayout()) {
                 @Override
@@ -320,7 +320,7 @@ final class ResultTracker
                     var graphics2d = (Graphics2D) g.create();
                     graphics2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     graphics2d.setColor(BACKGROUND);
-                    graphics2d.fillRoundRect(0, 0, getWidth(), getHeight(), ARC_PX * 2, ARC_PX * 2);
+                    graphics2d.fillRoundRect(0, 0, getWidth(), getHeight(), ARC_VIEW_PX * 2, ARC_VIEW_PX * 2);
                     graphics2d.dispose();
                 }
             };
@@ -355,9 +355,9 @@ final class ResultTracker
             var screenBottom = screenBounds.y + screenBounds.height;
 
             if (scoreLocation.y + scoreSize.height > screenBottom) {
-                overlayY = screenBottom - overlaySize.height - SCREEN_MARGIN_PX;
+                overlayY = screenBottom - overlaySize.height - SCREEN_MARGIN_VIEW_PX;
             } else {
-                overlayY = scoreLocation.y + scoreSize.height - overlaySize.height - SCORE_MARGIN_PX;
+                overlayY = scoreLocation.y + scoreSize.height - overlaySize.height - SCORE_MARGIN_VIEW_PX;
             }
 
             window.setLocation(scoreLocation.x + (scoreSize.width - overlaySize.width) / 2, overlayY);

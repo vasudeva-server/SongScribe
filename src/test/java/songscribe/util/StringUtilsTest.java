@@ -36,11 +36,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class StringUtilsTest extends UnitTest {
 
-    private static final int CHARACTER_WIDTH_PX = 10;
+    private static final int CHARACTER_WIDTH_VIEW_PX = 10;
     private static final int FONT_SIZE = 12;
 
     /**
-     * Metrics in which every character is exactly {@link #CHARACTER_WIDTH_PX} wide, so a
+     * Metrics in which every character is exactly {@link #CHARACTER_WIDTH_VIEW_PX} wide, so a
      * line's width is its character count and each case's expected split can be read off
      * the text. A real font would make the same cases depend on which faces the machine
      * running the suite happens to have.
@@ -50,7 +50,7 @@ class StringUtilsTest extends UnitTest {
     ) {
         @Override
         public int stringWidth(String text) {
-            return text.length() * CHARACTER_WIDTH_PX;
+            return text.length() * CHARACTER_WIDTH_VIEW_PX;
         }
     };
 
@@ -69,7 +69,7 @@ class StringUtilsTest extends UnitTest {
             return StringUtils.wrapText(
                 text,
                 FIXED_WIDTH_METRICS,
-                maxWidthColumns * CHARACTER_WIDTH_PX
+                maxWidthColumns * CHARACTER_WIDTH_VIEW_PX
             );
         }
     }

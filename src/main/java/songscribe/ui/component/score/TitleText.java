@@ -63,13 +63,13 @@ final class TitleText {
         /**
          * Rounded up: a fraction of a pixel left unreserved is a fraction clipped.
          */
-        int widthPx() {
+        int widthViewPx() {
             return ink == null ? 0 : (int) Math.ceil(ink.getWidth());
         }
 
         /**
          * Centers the ink, not the advance box, and pulls a negative left bearing back inside the
-         * component. Fractional, so a component sized to {@link #widthPx()} contains its widest
+         * component. Fractional, so a component sized to {@link #widthViewPx()} contains its widest
          * line exactly.
          */
         float centeredX(int containerWidth) {
@@ -82,32 +82,32 @@ final class TitleText {
     }
 
     /**
-     * {@code lines} is never empty: {@link #topInkPaddingPx} and {@link #bottomInkPaddingPx}
+     * {@code lines} is never empty: {@link #topInkPaddingViewPx} and {@link #bottomInkPaddingViewPx}
      * index it unguarded, which rests on {@link TitleKind#maxRenderedLines()} being at least 1.
      */
     private record MeasuredText(FontMetrics metrics, List<MeasuredLine> lines, boolean clamped) {
 
-        int maxWidthPx() {
-            return lines.stream().mapToInt(MeasuredLine::widthPx).max().orElse(0);
+        int maxWidthViewPx() {
+            return lines.stream().mapToInt(MeasuredLine::widthViewPx).max().orElse(0);
         }
 
-        int blockHeightPx() {
+        int blockHeightViewPx() {
             return TextMeasurement.textBlockHeight(metrics, lines.size());
         }
 
-        int topInkPaddingPx() {
-            return TextMeasurement.extraInkAbovePx(lines.getFirst().ink(), metrics.getAscent());
+        int topInkPaddingViewPx() {
+            return TextMeasurement.extraInkAboveViewPx(lines.getFirst().ink(), metrics.getAscent());
         }
 
-        int bottomInkPaddingPx() {
-            return TextMeasurement.extraInkBelowPx(lines.getLast().ink(), metrics.getDescent());
+        int bottomInkPaddingViewPx() {
+            return TextMeasurement.extraInkBelowViewPx(lines.getLast().ink(), metrics.getDescent());
         }
     }
 
     /**
      * Everything {@link #measure} reads: equal keys must produce equal measurements.
      */
-    private record MeasureKey(String text, Font font, int lineWidthPx) {}
+    private record MeasureKey(String text, Font font, int lineWidthViewPx) {}
 
     private record Memo(MeasureKey key, MeasuredText measured) {}
 
@@ -132,12 +132,12 @@ final class TitleText {
         }
 
         var measured = measure(block);
-        var height = kind.topGapPx(block.scale())
-            + measured.topInkPaddingPx()
-            + measured.blockHeightPx()
-            + measured.bottomInkPaddingPx();
+        var height = kind.topGapViewPx(block.scale())
+            + measured.topInkPaddingViewPx()
+            + measured.blockHeightViewPx()
+            + measured.bottomInkPaddingViewPx();
 
-        return new Dimension(measured.maxWidthPx(), height);
+        return new Dimension(measured.maxWidthViewPx(), height);
     }
 
     /**
@@ -168,7 +168,7 @@ final class TitleText {
             );
 
             var lineHeight = metrics.getHeight();
-            var y = (float) (kind.topGapPx(block.scale()) + measured.topInkPaddingPx() + metrics.getAscent());
+            var y = (float) (kind.topGapViewPx(block.scale()) + measured.topInkPaddingViewPx() + metrics.getAscent());
 
             for (var line : measured.lines()) {
                 g2.drawString(line.text(), line.centeredX(containerWidth), y);
@@ -188,8 +188,8 @@ final class TitleText {
     private MeasuredText measure(Block block) {
         var scale = block.scale();
         var font = scale.zoomedFont(block.font());
-        var lineWidthPx = scale.toViewPx(block.wrapWidthSs()).sizePx();
-        var key = new MeasureKey(block.text(), font, lineWidthPx);
+        var lineWidthViewPx = scale.toViewPx(block.wrapWidthSs()).sizePx();
+        var key = new MeasureKey(block.text(), font, lineWidthViewPx);
         var cached = memo;
 
         if (cached != null && key.equals(cached.key())) {
@@ -197,7 +197,7 @@ final class TitleText {
         }
 
         var metrics = TextMeasurement.fontMetrics(font);
-        var wrapped = StringUtils.wrapText(block.text(), metrics, lineWidthPx);
+        var wrapped = StringUtils.wrapText(block.text(), metrics, lineWidthViewPx);
         var renderedCount = Math.min(wrapped.size(), kind.maxRenderedLines());
         var lines = wrapped
             .subList(0, renderedCount)

@@ -84,7 +84,7 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
         // The zoomed scale: the outer transform (which we strip below) is pxPerSs × factor,
         // so we re-derive integer pixel coordinates from the same zoomed value.
         var viewPxPerSs = invariants.getViewPixelsPerStaffSpace();
-        var yPx = (int) Math.round(layoutResult.lyricBaselineYSsInLine() * viewPxPerSs);
+        var yViewPx = (int) Math.round(layoutResult.lyricBaselineYSsInLine() * viewPxPerSs);
 
         try (var _ = GraphicsState.save(g2, COLOR, FONT, TRANSFORM)) {
             // Strip the staff-space → pixel transform (which also carries the current
@@ -102,18 +102,18 @@ public final class LyricTextRenderer implements ElementRenderer<StaffElement> {
 
             for (var box : boxes) {
                 g2.setColor(invariants.getLyricColor(elementIndex, element, layoutResult.script()));
-                drawBox(g2, box, viewPxPerSs, yPx);
+                drawBox(g2, box, viewPxPerSs, yViewPx);
             }
 
             if (placeholder != null) {
                 g2.setFont(viewScale.zoomedFont(lyricRenderMetrics.placeholderFont()));
                 g2.setColor(ScoreView.getLintColor());
-                drawBox(g2, placeholder, viewPxPerSs, yPx);
+                drawBox(g2, placeholder, viewPxPerSs, yViewPx);
             }
         }
     }
 
-    private static void drawBox(Graphics2D g2, LyricBoxLayout box, double viewPxPerSs, int yPx) {
-        g2.drawString(box.text(), (int) Math.round(box.xSs() * viewPxPerSs), yPx);
+    private static void drawBox(Graphics2D g2, LyricBoxLayout box, double viewPxPerSs, int yViewPx) {
+        g2.drawString(box.text(), (int) Math.round(box.xSs() * viewPxPerSs), yViewPx);
     }
 }

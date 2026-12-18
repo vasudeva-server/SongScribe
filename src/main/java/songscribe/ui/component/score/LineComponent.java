@@ -314,7 +314,7 @@ public class LineComponent extends ScoreComponent
         // factor) below.
         //
         //   LineRenderer and all element renderers draw in Ss; they NEVER re-multiply by pxPerSs
-        //   or factor (a ssToPx inside a renderer is a bug). The one exception is
+        //   or factor (a ssToDocPx inside a renderer is a bug). The one exception is
         //   LyricTextRenderer, which strips this transform and re-derives its own integer-pixel
         //   coords from LineInvariants.getViewPixelsPerStaffSpace() (= pxPerSs × factor) — the
         //   only reader of the zoomed scale inside a render pass.

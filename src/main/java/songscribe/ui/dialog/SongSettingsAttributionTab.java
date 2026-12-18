@@ -428,7 +428,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         for (var label : labels) {
             var insets = label.getInsets();
             var textWidth = (int) Math.ceil(
-                TextMeasurement.textAdvancePx(label.getFont(), label.getText())
+                TextMeasurement.textAdvanceDocPx(label.getFont(), label.getText())
             );
             width = Math.max(width, textWidth + insets.left + insets.right);
         }
@@ -602,8 +602,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         @Override
         public Dimension getPreferredSize() {
             return new Dimension(
-                DocumentScale.ssToPx(content.widthSs()).sizePx(),
-                DocumentScale.ssToPx(content.heightSs()).sizePx());
+                DocumentScale.ssToDocPx(content.widthSs()).sizePx(),
+                DocumentScale.ssToDocPx(content.heightSs()).sizePx());
         }
 
         @Override

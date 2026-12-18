@@ -46,10 +46,10 @@ import songscribe.util.UIUtils;
  */
 public final class ZoomStatusBarPanel extends JPanel {
 
-    private static final int BUTTON_SIZE_PX = 24;
-    private static final Dimension BUTTON_DIMENSION = new Dimension(BUTTON_SIZE_PX, BUTTON_SIZE_PX);
+    private static final int BUTTON_SIZE_VIEW_PX = 24;
+    private static final Dimension BUTTON_DIMENSION = new Dimension(BUTTON_SIZE_VIEW_PX, BUTTON_SIZE_VIEW_PX);
 
-    private static final int CONTROL_GAP_PX = 2;
+    private static final int CONTROL_GAP_VIEW_PX = 2;
 
     private static final String DROP_DOWN_ARROW = " ▾";
 
@@ -66,7 +66,7 @@ public final class ZoomStatusBarPanel extends JPanel {
     private final Bindings bindings = new Bindings();
 
     public ZoomStatusBarPanel(ScoreView scoreView) {
-        super(new FlowLayout(FlowLayout.LEADING, CONTROL_GAP_PX, 0));
+        super(new FlowLayout(FlowLayout.LEADING, CONTROL_GAP_VIEW_PX, 0));
         setOpaque(false);
 
         add(new ZoomButton(Actions.ZOOM_OUT_ACTION));

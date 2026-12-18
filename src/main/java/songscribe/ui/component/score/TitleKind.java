@@ -85,7 +85,7 @@ public enum TitleKind {
     }
 
     /** The gap above the text, drawn only when there is text. */
-    int topGapPx(ViewScale scale) {
+    int topGapViewPx(ViewScale scale) {
         return switch (this) {
             case TITLE -> 0;
             case SUBTITLE -> scale.toViewPx(new Ss(FlatLafProps.getFloat(FlatLafKey.SCORE_SUBTITLE_GAP))).positionPx();

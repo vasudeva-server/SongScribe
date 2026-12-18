@@ -60,7 +60,7 @@ class NoteDragHandler {
      * Screen-absolute, so an in-drag layout reflow cannot perturb the mouse to staff-position
      * mapping.
      */
-    private int dragPressScreenYPx;
+    private int dragPressScreenYViewPx;
 
     private int lastPlayedStaffPositionSp;
     @Nullable
@@ -149,7 +149,7 @@ class NoteDragHandler {
         originalDragStaffPositionSp = note.getStaffPosition().value();
         lastPlayedStaffPositionSp = originalDragStaffPositionSp;
         dragLine = line;
-        dragPressScreenYPx = e.getYOnScreen();
+        dragPressScreenYViewPx = e.getYOnScreen();
 
         PreviewElementManager.clearPreviewElement();
         EditModeManager.setPreviewElementVisible(false);
@@ -163,10 +163,10 @@ class NoteDragHandler {
         // a component-local coordinate decouples the drag from any layout reflow — neither
         // a change to aboveStaffSs (which shifts the staff within the line component) nor
         // a reposition of the line component within its parent can perturb the mapping.
-        var deltaYPx = e.getYOnScreen() - dragPressScreenYPx;
+        var deltaYViewPx = e.getYOnScreen() - dragPressScreenYViewPx;
         // The screen-Y delta is in view pixels; the view scale folds the zoom factor and the
         // fixed document scale into a single conversion, so a drag tracks on-screen motion 1:1.
-        var deltaYSs = lc.getViewScale().toSs(new ViewPx(deltaYPx)).value();
+        var deltaYSs = lc.getViewScale().toSs(new ViewPx(deltaYViewPx)).value();
         // A count of half spaces travelled, not a position: the mouse has moved this far from
         // where it was pressed, which says nothing about where on the grid that lands. What
         // bounds the travel is the group's own room to move, and clampDelta below is what

@@ -55,9 +55,9 @@ import static org.assertj.core.api.Assertions.within;
 class MetronomeContentTest extends UnitTest {
 
     /** Point size of the stand-in annotation font, in document pixels. */
-    private static final int ANNOTATION_FONT_SIZE_PX = 14;
+    private static final int ANNOTATION_FONT_SIZE = 14;
 
-    private static final Font FONT = new Font(Font.SERIF, Font.PLAIN, ANNOTATION_FONT_SIZE_PX);
+    private static final Font FONT = new Font(Font.SERIF, Font.PLAIN, ANNOTATION_FONT_SIZE);
 
     private static final double TOLERANCE_SS = 1.0e-6;
 

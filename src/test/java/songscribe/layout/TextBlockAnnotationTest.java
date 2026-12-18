@@ -43,11 +43,11 @@ import static org.assertj.core.api.Assertions.within;
 class TextBlockAnnotationTest extends UnitTest {
 
     /** Point size of the stand-in annotation fonts, in document pixels. */
-    private static final int ANNOTATION_FONT_SIZE_PX = 14;
+    private static final int ANNOTATION_FONT_SIZE = 14;
 
     private static final List<Font> FONTS = List.of(
-        new Font(Font.SERIF, Font.PLAIN, ANNOTATION_FONT_SIZE_PX),
-        new Font(Font.SERIF, Font.ITALIC, ANNOTATION_FONT_SIZE_PX));
+        new Font(Font.SERIF, Font.PLAIN, ANNOTATION_FONT_SIZE),
+        new Font(Font.SERIF, Font.ITALIC, ANNOTATION_FONT_SIZE));
 
     /** Capitals and round lowercase, no descender: the text every row is compared with. */
     private static final String COMPARED_TEXT = "Chorus";

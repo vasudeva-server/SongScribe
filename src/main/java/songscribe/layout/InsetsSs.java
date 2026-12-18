@@ -27,12 +27,12 @@ import songscribe.dom.DocumentScale;
 /** Insets in staff spaces: top, left, bottom, right. */
 public record InsetsSs(double top, double left, double bottom, double right) {
 
-    public Insets toInsetsPx() {
+    public Insets toDocInsets() {
         return new Insets(
-            DocumentScale.ssToPx(top).positionPx(),
-            DocumentScale.ssToPx(left).positionPx(),
-            DocumentScale.ssToPx(bottom).positionPx(),
-            DocumentScale.ssToPx(right).positionPx()
+            DocumentScale.ssToDocPx(top).positionPx(),
+            DocumentScale.ssToDocPx(left).positionPx(),
+            DocumentScale.ssToDocPx(bottom).positionPx(),
+            DocumentScale.ssToDocPx(right).positionPx()
         );
     }
 }

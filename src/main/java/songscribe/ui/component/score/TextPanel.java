@@ -99,8 +99,8 @@ public class TextPanel extends JPanel {
             // the view-scaled (zoomed) line width.
             // A centering bound, not a size: rounding it to a whole pixel would throw away
             // half a pixel of centering, and setContentX takes a float anyway.
-            var lineWidthPx = scoreView.getViewScale().toViewPx(scoreView.getSong().getLineWidthSs()).value();
-            var contentX = (float) ((lineWidthPx - unionWidth) / 2);
+            var lineWidthViewPx = scoreView.getViewScale().toViewPx(scoreView.getSong().getLineWidthSs()).value();
+            var contentX = (float) ((lineWidthViewPx - unionWidth) / 2);
             underLyricsComponent.setContentX(contentX);
             banglaLyricsComponent.setContentX(contentX);
             translationComponent.setContentX(contentX);

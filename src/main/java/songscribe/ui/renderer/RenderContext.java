@@ -27,7 +27,7 @@ public interface RenderContext {
 
     Song getSong();
 
-    int getLeadingKeysPosPx();
+    int getLeadingKeysPosViewPx();
 
     boolean isElementSelected(int elementIndex, int lineIndex);
 }

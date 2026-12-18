@@ -40,9 +40,9 @@ public class ScorePanel extends JPanel implements Scrollable {
 
     private final Component content;
 
-    private int minHorizontalPaddingPx;
+    private int minHorizontalPaddingViewPx;
 
-    private int minVerticalPaddingPx;
+    private int minVerticalPaddingViewPx;
 
     public ScorePanel(Component content) {
         this.content = content;
@@ -57,20 +57,20 @@ public class ScorePanel extends JPanel implements Scrollable {
         super.updateUI();
 
         setBackground(FlatLafProps.getColor(FlatLafKey.SCORE_PANEL_BACKGROUND));
-        minHorizontalPaddingPx = FlatLafProps.getInt(FlatLafKey.SCORE_PANEL_MIN_HORIZONTAL_PADDING);
-        minVerticalPaddingPx = FlatLafProps.getInt(FlatLafKey.SCORE_PANEL_MIN_VERTICAL_PADDING);
+        minHorizontalPaddingViewPx = FlatLafProps.getInt(FlatLafKey.SCORE_PANEL_MIN_HORIZONTAL_PADDING);
+        minVerticalPaddingViewPx = FlatLafProps.getInt(FlatLafKey.SCORE_PANEL_MIN_VERTICAL_PADDING);
     }
 
     @Override
     public Dimension getPreferredSize() {
         var contentSize = content.getPreferredSize();
         var parentSize = getParent().getSize();
-        var minWidth = contentSize.width + 2 * minHorizontalPaddingPx;
+        var minWidth = contentSize.width + 2 * minHorizontalPaddingViewPx;
         var width = Math.max(minWidth, parentSize.width);
 
         // Not stretched to the viewport height as the width is: the layout centers the content,
         // and a page shorter than the viewport stays at its top.
-        var height = contentSize.height + 2 * minVerticalPaddingPx;
+        var height = contentSize.height + 2 * minVerticalPaddingViewPx;
         return new Dimension(width, height);
     }
 

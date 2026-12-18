@@ -50,7 +50,7 @@ public final class KeyDisplay {
 
     static final int MIN_FLAT_COUNT_WITH_ACCIDENTAL = 2;
     static final int MIN_SHARP_COUNT_WITH_ACCIDENTAL = 6;
-    private static final float LETTER_GLYPH_GAP_PX = 1.5f;
+    private static final float LETTER_GLYPH_GAP_VIEW_PX = 1.5f;
 
     private KeyDisplay() {}
 
@@ -70,7 +70,7 @@ public final class KeyDisplay {
         if (tonicHasAccidental(key)) {
             var glyphIndex = tonic.length() - 1;
             var glyphFont = RenderingUtils.getMusicFont().deriveFont(labelFont.getSize2D());
-            var tracking = LETTER_GLYPH_GAP_PX / labelFont.getSize2D();
+            var tracking = LETTER_GLYPH_GAP_VIEW_PX / labelFont.getSize2D();
             var letterWithGapFont = labelFont.deriveFont(Map.of(TRACKING, tracking));
             attributed.addAttribute(FONT, glyphFont, glyphIndex, glyphIndex + 1);
             attributed.addAttribute(FONT, letterWithGapFont, glyphIndex - 1, glyphIndex);

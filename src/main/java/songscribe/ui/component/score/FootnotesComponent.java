@@ -84,10 +84,10 @@ public class FootnotesComponent extends ScoreComponent {
         // view-scaled (zoomed) line width.
         // A centering bound, not a size: rounding it to a whole pixel would throw away
         // half a pixel of centering, and drawString takes a float anyway.
-        var lineWidthPx = toViewPx(getSong().getLineWidthSs()).value();
-        var maxWidth = lineWidthPx * MAX_WIDTH_PERCENTAGE;
+        var lineWidthViewPx = toViewPx(getSong().getLineWidthSs()).value();
+        var maxWidth = lineWidthViewPx * MAX_WIDTH_PERCENTAGE;
         var actualWidth = Math.min(textWidth, maxWidth);
-        return (float) ((lineWidthPx - actualWidth) / 2);
+        return (float) ((lineWidthViewPx - actualWidth) / 2);
     }
 
     @Override

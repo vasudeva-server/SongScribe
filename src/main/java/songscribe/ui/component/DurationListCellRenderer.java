@@ -42,18 +42,18 @@ import songscribe.ui.renderer.RenderingUtils;
 public final class DurationListCellRenderer implements ListCellRenderer<Object> {
 
     private static final Font FONT = RenderingUtils.getMusicFont().deriveFont(24f);
-    private static final int VERTICAL_PADDING_PX = 8;
+    private static final int VERTICAL_PADDING_VIEW_PX = 8;
     private static final Dimension CELL_SIZE;
-    private static final int BASELINE_Y_PX;
+    private static final int BASELINE_Y_VIEW_PX;
 
     static {
         var frc = new FontRenderContext(null, false, false);
         var glyphVector = FONT.createGlyphVector(frc, SMuFLGlyph.NOTE_QUARTER_UP.asString());
         var bounds = glyphVector.getVisualBounds();
         var cellWidth = (int) Math.ceil(bounds.getWidth()) * 2;
-        var cellHeight = (int) Math.ceil(bounds.getHeight()) + VERTICAL_PADDING_PX * 2;
+        var cellHeight = (int) Math.ceil(bounds.getHeight()) + VERTICAL_PADDING_VIEW_PX * 2;
         CELL_SIZE = new Dimension(cellWidth, cellHeight);
-        BASELINE_Y_PX = VERTICAL_PADDING_PX + (int) Math.ceil(-bounds.getMinY());
+        BASELINE_Y_VIEW_PX = VERTICAL_PADDING_VIEW_PX + (int) Math.ceil(-bounds.getMinY());
     }
 
     @Nullable
@@ -129,7 +129,7 @@ public final class DurationListCellRenderer implements ListCellRenderer<Object> 
 
             var text = getText();
             var x = getWidth() / 2;
-            var y = (duration == BeatUnit.SEMI_BREVE) ? (getHeight() / 2) : BASELINE_Y_PX;
+            var y = (duration == BeatUnit.SEMI_BREVE) ? (getHeight() / 2) : BASELINE_Y_VIEW_PX;
 
             g.drawString(text, x, y);
 

@@ -147,13 +147,13 @@ public record TextBlock(List<TextItem> lines, double widthSs, double heightSs)
 
             // The ink rather than the advance: centering measures ink so a negative left bearing
             // (the "W" in "Words") does not overhang the box.
-            var inkPx = TextMeasurement.requireVisualBounds(line, font);
+            var ink = TextMeasurement.requireVisualBounds(line, font);
 
             measured.add(new MeasuredLine(
                 line,
                 scaledFont,
-                DocumentScale.pxToSs(inkPx.getWidth()),
-                DocumentScale.pxToSs(inkPx.getX()),
+                DocumentScale.pxToSs(ink.getWidth()),
+                DocumentScale.pxToSs(ink.getX()),
                 stack.addLine(lineBox)));
         }
 
