@@ -23,7 +23,7 @@ Tests: no test class has one of these types as its subject. These test files use
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -79,15 +79,6 @@ Paths are under `src/main/java/songscribe/` unless a path starts with `src/test/
 - **→ Pass 20.** `ui/selection/SelectionCoordinator.spliceElementRange` folds the selected range
   through a `MutationBatch` by hand over `getBatch().list()`; a
   `Selection.Range.splicedFor(MutationBatch)` would own the fold, on a type that pass 20 owns.
-- **→ Step 5.** `src/test/java/songscribe/ui/component/ReportPanelStatusTest.java:60`, `:81` are
-  the only callers of the two public notification constructors other than `dom/EditSession.java`
-  `deliver`.
-- **→ Step 5.** `MutationBatch.of`, `linesTouched`, `touchesLine`, `deletes` and `hasMutationOf`
-  have no test whose subject they are.
-- **→ Step 5.** `ui/component/ScoreViewController.songDidChange` lost a branch that invalidated
-  every line when a line-layout batch touched no line (findings-3 C5): no test pins the narrower
-  branch.
-- **→ Step 5.** `DocumentDidLoadNotification` and `ActiveScriptDidChangeNotification` have no test.
 
 ## Domain promises decided
 
