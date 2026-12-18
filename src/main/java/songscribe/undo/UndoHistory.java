@@ -22,7 +22,6 @@ package songscribe.undo;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -57,6 +56,7 @@ import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -172,7 +172,7 @@ public final class UndoHistory implements Disposable {
             return label;
         }
 
-        return pendingOpName != null ? pendingOpName : opName(dominantMutation(message.getMutations()));
+        return pendingOpName != null ? pendingOpName : opName(dominantMutation(message.getBatch()));
     }
 
     /**
@@ -208,7 +208,7 @@ public final class UndoHistory implements Disposable {
 
     /** A replay exception is an engine bug that leaves the model mid-step, desynced from both stacks. */
     private void handleReplayFailure(UndoStep step, RuntimeException e) {
-        LOG.error("Undo/redo replay failed; clearing history. Step mutations: {}", step.edit().mutations(), e);
+        LOG.error("Undo/redo replay failed; clearing history. Step mutations: {}", step.edit().batch(), e);
         undoStack.clear();
         redoStack.clear();
         cleanPosition = new CleanPosition.Unreachable();
@@ -316,11 +316,10 @@ public final class UndoHistory implements Disposable {
         };
     }
 
-    /** Callers pass a non-empty step. */
-    private static Mutation dominantMutation(List<? extends Mutation> step) {
-        Mutation dominant = step.getFirst();
+    private static Mutation dominantMutation(MutationBatch batch) {
+        var dominant = batch.first();
 
-        for (var mutation : step) {
+        for (var mutation : batch.list()) {
             if (precedenceOf(mutation).compareTo(precedenceOf(dominant)) > 0) {
                 dominant = mutation;
             }

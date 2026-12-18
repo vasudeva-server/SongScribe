@@ -19,20 +19,15 @@
  */
 package songscribe.message.notification;
 
-import java.util.List;
-
 import songscribe.dom.Song;
-import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
 
 /**
  * The notification that an edit of a song was undone or redone.
  */
 public final class EditWasReplayedNotification extends SongDidChangeNotification {
 
-    /**
-     * @param mutations not empty, and not changed afterwards
-     */
-    public EditWasReplayedNotification(Song song, List<Mutation> mutations) {
-        super(song, mutations);
+    public EditWasReplayedNotification(Song song, MutationBatch batch) {
+        super(song, batch);
     }
 }

@@ -233,12 +233,12 @@ public final class ActionReflector implements Disposable {
             return;
         }
 
-        // Only the mutations targeting the selected line can change the checked
-        // state of the reflectable actions. Asked per mutation rather than through
-        // getLine(), which reports no line at all for an edit spanning several — as a key
-        // change's stranding sweep or the chain walk's restamps on later lines do — and would
-        // leave the toolbar stuck in its pre-undo state when such an edit is undone.
-        if (!message.touchesLine(selection.line())) {
+        // Only the mutations targeting the selected line can change the checked state of the
+        // reflectable actions. An edit can reach several lines — a key change's stranding sweep or
+        // the chain walk's restamps on later lines do — so the test is whether any mutation
+        // targets the selected line, not whether the edit targets only that line; otherwise the
+        // toolbar stays in its pre-undo state when such an edit is undone.
+        if (!message.getBatch().touchesLine(selection.line())) {
             return;
         }
 

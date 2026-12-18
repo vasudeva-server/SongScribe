@@ -213,7 +213,7 @@ class DeliveredEditTest extends UnitTest {
             delivered.redo();
             var afterRedo = SongReading.from(song);
 
-            return new Outcome(before, afterEdit, afterUndo, afterRedo, delivered.mutations());
+            return new Outcome(before, afterEdit, afterUndo, afterRedo, delivered.batch().list());
         } finally {
             recorder.dispose();
         }

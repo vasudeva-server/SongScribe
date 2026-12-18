@@ -20,23 +20,10 @@
 
 package songscribe.message.notification;
 
-import songscribe.dom.Song;
 import songscribe.message.Message;
 
 /**
  * The notification that a song's lint inputs changed.
- *
- * <p>EDT only, as the song is.
  */
 public abstract class LintInputsDidChangeNotification extends Message {
-
-    private final Song song;
-
-    protected LintInputsDidChangeNotification(Song song) {
-        this.song = song;
-    }
-
-    public Song getSong() {
-        return song;
-    }
 }

@@ -56,7 +56,7 @@ public final class BatchReplay {
 
         @Handler
         void songDidChange(SongDidChangeNotification notification) {
-            batches.add(notification.getMutations());
+            batches.add(notification.getBatch().list());
         }
 
         /** The edits delivered since this recorder was made, in delivery order. */

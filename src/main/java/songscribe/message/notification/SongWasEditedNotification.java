@@ -39,7 +39,7 @@ public final class SongWasEditedNotification extends SongDidChangeNotification {
      * @param opName the label that the caller of the bracket gave, or {@code null} when it gave none
      */
     public SongWasEditedNotification(Song song, DeliveredEdit edit, ChangeReport report, @Nullable String opName) {
-        super(song, edit.mutations());
+        super(song, edit.batch());
         this.edit = edit;
         this.report = report;
         this.opName = opName;

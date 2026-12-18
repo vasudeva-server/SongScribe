@@ -708,7 +708,7 @@ public final class ScoreView
             linePanel.getLineComponent().invalidateLayout();
         }
 
-        MessageCenter.post(new ActiveScriptDidChangeNotification(getSong()));
+        MessageCenter.post(new ActiveScriptDidChangeNotification());
     }
 
     public String getSuggestedFileName() {
@@ -783,7 +783,7 @@ public final class ScoreView
     /** Tells every subscriber that the document is in place. */
     void announceDocument() {
         selectionChanged();
-        MessageCenter.post(new DocumentDidLoadNotification(getSong(), document.getLoadReport()));
+        MessageCenter.post(new DocumentDidLoadNotification(document.getLoadReport()));
     }
 
     private void showDocument() {

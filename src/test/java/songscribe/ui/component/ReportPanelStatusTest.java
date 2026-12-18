@@ -57,7 +57,7 @@ class ReportPanelStatusTest extends UnitTest {
         panel.songWasEdited(edit);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);
 
-        panel.editWasReplayed(new EditWasReplayedNotification(edit.getSong(), edit.getMutations()));
+        panel.editWasReplayed(new EditWasReplayedNotification(edit.getSong(), edit.getBatch()));
 
         assertThat(panel.status().get()).isEqualTo(ReportStatus.EMPTY);
     }

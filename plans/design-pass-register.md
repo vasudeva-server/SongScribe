@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 14b | Document and song-change notifications | `message/notification`: `LintInputsDidChangeNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `EditWasReplayedNotification`, `EditWasRefusedNotification`, `DocumentDidLoadNotification`, `ActiveScriptDidChangeNotification` | ⏳ | Payloads are `Song`, `Mutation` and `ChangeReport`, all reviewed. Row 15 consumes them. |
+| 14b | Document and song-change notifications | `message/notification`: `LintInputsDidChangeNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `EditWasReplayedNotification`, `EditWasRefusedNotification`, `DocumentDidLoadNotification`, `ActiveScriptDidChangeNotification` | 🔄 | Payloads are `Song`, `Mutation` and `ChangeReport`, all reviewed. Row 15 consumes them. |
 | 14c | Commands | `message/command`, and `message`: `SelectableMessage` | ⏳ | Each of the 26 commands has exactly one handler, in `ScoreViewController` or `MainFrame` (row 25). Posters are in rows 24, 25 and 26. Taken before them all, because the pass decides for every command at once whether a request with one handler goes through the bus. |
 | 15 | Undo and lifecycle | `undo`, `lifecycle`; `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
@@ -437,14 +437,6 @@ the reason for it is still in hand.
   and no handler takes it as its parameter type. Unless a catch-all handler reads it, it is dead.
 - **→ Pass 14c.** `ScoreViewController.handleFirstSecondEnding` posts a `DeselectCommand`, which
   `ScoreViewController.handleDeselect` handles: a class sends a command to itself through the bus.
-- **→ Pass 14b.** `Mutation` is a sealed partition, and a consumer reads it by type. `Mutation`
-  permits `LineScopedMutation` (sealed; its method is `Line line()`), `LineInsertion`,
-  `LineDeletion` and `DocumentMutation` (six records: `SongMetadataChange`, `TempoChange`,
-  `FootnotesChange`, `RowHeightAdjustmentChange`, `LyricsChange`, `FontChange`).
-  `SongDidChangeNotification` reads a mutation's line through `LineScopedMutation.line()`
-  (`message/notification/SongDidChangeNotification.java:75`, `:93`). A change to the notification
-  or to the bus keeps one reading of "which line does this mutation touch": the
-  `LineScopedMutation` type.
 - **→ Pass 20.** `Selection.Range.splicedFor` (`ui/selection/Selection.java:120`) is an exhaustive
   switch over `Mutation` with no `default` arm. A new mutation that moves element indices compiles
   there only after the selection pass decides how it splices.
@@ -529,10 +521,6 @@ the reason for it is still in hand.
   production use, so a move to `LOW` deletes the level.
 - **→ Pass 15.** `MessageSubscription` implements `lifecycle.Disposable`
   (`message/MessageSubscription.java:66-74`); pass 15 owns that contract and keeps it.
-- **→ Pass 14b.** The bus holds a process listener strongly, and a subscription made with
-  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:54-63`).
-  A pass that judges one of the 16 process listeners decides only whether it has an owner, not
-  whether it stays reachable.
 
 ## Settled promises
 

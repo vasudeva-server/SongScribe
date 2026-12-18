@@ -512,7 +512,7 @@ class LineTest extends UnitTest {
             song.withModification(() -> line.write(note, new ElementWrite.PutAttachment(fermata)));
 
             assertThat(note.findAttachment(fermata.kind())).as("the live note").isSameAs(fermata);
-            var modifications = recorder.edits().getFirst().mutations().stream()
+            var modifications = recorder.edits().getFirst().batch().list().stream()
                 .filter(ElementModification.class::isInstance)
                 .map(ElementModification.class::cast)
                 .toList();

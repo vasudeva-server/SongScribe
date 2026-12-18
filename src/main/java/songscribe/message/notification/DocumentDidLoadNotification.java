@@ -21,18 +21,16 @@
 package songscribe.message.notification;
 
 import songscribe.dom.ChangeReport;
-import songscribe.dom.Song;
 
 /**
  * Posted when a document is installed as the one being edited: File &gt; Open, File &gt; New and
  * Revert to Saved. The report ({@link #getReport()}) is empty for File &gt; New.
  */
-public class DocumentDidLoadNotification extends LintInputsDidChangeNotification {
+public final class DocumentDidLoadNotification extends LintInputsDidChangeNotification {
 
     private final ChangeReport report;
 
-    public DocumentDidLoadNotification(Song song, ChangeReport report) {
-        super(song);
+    public DocumentDidLoadNotification(ChangeReport report) {
         this.report = report;
     }
 

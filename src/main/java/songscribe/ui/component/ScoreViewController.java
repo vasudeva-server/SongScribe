@@ -478,7 +478,9 @@ public final class ScoreViewController {
         var mainPanel = score.getMainPanel();
 
         // Ahead of every layout invalidation below, so no line is laid out in the old fonts.
-        if (message.hasMutationOf(FontChange.class)) {
+        var batch = message.getBatch();
+
+        if (batch.hasMutationOf(FontChange.class)) {
             mainPanel.applySongFonts();
         }
 
@@ -492,7 +494,7 @@ public final class ScoreViewController {
         // The rebuild is tested ahead of the every-line case because it subsumes it — it
         // recreates every LinePanel, layout and all — while the reverse is not true, and a batch
         // that changes fonts and inserts a line carries both.
-        if (message.hasMutationOf(LineInsertion.class) || message.hasMutationOf(LineDeletion.class)) {
+        if (batch.hasMutationOf(LineInsertion.class) || batch.hasMutationOf(LineDeletion.class)) {
             // StaffPanel.rebuildLayout() is the only add/remove primitive for LinePanels;
             // per-panel invalidation cannot add a panel for an inserted line or remove one
             // for a deleted line. Coarse (recreates every LinePanel) but correct for both
@@ -547,7 +549,7 @@ public final class ScoreViewController {
         SongDidChangeNotification message, Function<Mutation, List<Line>> reachedBy) {
         Set<Line> reach = null;
 
-        for (var mutation : message.getMutations()) {
+        for (var mutation : message.getBatch().list()) {
             var lines = reachedBy.apply(mutation);
 
             if (!lines.isEmpty()) {
@@ -586,7 +588,7 @@ public final class ScoreViewController {
      * it does not affect the layout of a line.
      */
     private static boolean hasLineLayoutMutation(SongDidChangeNotification message) {
-        for (var mutation : message.getMutations()) {
+        for (var mutation : message.getBatch().list()) {
             if (mutation instanceof LineScopedMutation
                 || mutation instanceof LineInsertion
                 || mutation instanceof LineDeletion) {
@@ -598,7 +600,7 @@ public final class ScoreViewController {
     }
 
     private static boolean invalidatesEveryLine(SongDidChangeNotification message) {
-        for (var mutation : message.getMutations()) {
+        for (var mutation : message.getBatch().list()) {
             if (mutation instanceof FontChange || mutation instanceof RowHeightAdjustmentChange) {
                 return true;
             }
@@ -615,7 +617,7 @@ public final class ScoreViewController {
     private static void invalidateMetadataViews(SongDidChangeNotification message, MainPanel mainPanel) {
         var firstLineAffected = false;
 
-        for (var mutation : message.getMutations()) {
+        for (var mutation : message.getBatch().list()) {
             switch (mutation) {
                 case SongMetadataChange _ -> {
                     firstLineAffected = true;
@@ -640,7 +642,7 @@ public final class ScoreViewController {
     }
 
     private static void invalidateLyricTextViews(SongDidChangeNotification message, TextPanel textPanel) {
-        for (var mutation : message.getMutations()) {
+        for (var mutation : message.getBatch().list()) {
             if (mutation instanceof LyricsChange lyricsChange) {
                 invalidate(switch (lyricsChange.field()) {
                     case UNDER -> textPanel.getUnderLyricsComponent();

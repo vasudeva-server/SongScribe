@@ -20,96 +20,33 @@
 
 package songscribe.message.notification;
 
-import java.util.List;
-
-import org.jspecify.annotations.Nullable;
-
-import songscribe.dom.Line;
 import songscribe.dom.Song;
-import songscribe.message.mutation.LineScopedMutation;
-import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
 
 /**
- * Posted when one or more mutations have been applied to the song.
- *
- * <p>The mutation list is never empty, so a subscriber may read the first mutation without
- * guarding, and it holds every state change the bracket made.
- *
- * <p>EDT only: the cached {@link #getLine()} result is not synchronized.
+ * Posted when one or more mutations have been applied to the song. The batch holds every state
+ * change the bracket made.
  */
 public abstract class SongDidChangeNotification extends LintInputsDidChangeNotification {
 
-    private final List<Mutation> mutations;
+    private final Song song;
+    private final MutationBatch batch;
 
-    // null is a valid cached result, so the flag is separate.
-    private boolean lineIsCached;
-    @Nullable
-    private Line cachedLine;
-
-    /**
-     * @param mutations not empty, and not changed afterwards
-     */
-    protected SongDidChangeNotification(Song song, List<Mutation> mutations) {
-        super(song);
-        this.mutations = mutations;
+    protected SongDidChangeNotification(Song song, MutationBatch batch) {
+        this.song = song;
+        this.batch = batch;
     }
 
-    public List<Mutation> getMutations() {
-        return mutations;
+    public Song getSong() {
+        return song;
     }
 
-    /**
-     * @return the line shared by every line-scoped mutation in the list, or {@code null} when
-     *         there are none or they target different lines — see {@link #touchesLine}
-     */
-    @Nullable
-    public Line getLine() {
-        if (lineIsCached) {
-            return cachedLine;
-        }
-
-        Line result = null;
-
-        for (var mutation : getMutations()) {
-            if (mutation instanceof LineScopedMutation lineMutation) {
-                var line = lineMutation.line();
-
-                if (result == null) {
-                    result = line;
-                } else if (result != line) {
-                    result = null;
-                    break;
-                }
-            }
-        }
-
-        cachedLine = result;
-        lineIsCached = true;
-        return result;
-    }
-
-    public boolean touchesLine(Line line) {
-        for (var mutation : getMutations()) {
-            if (mutation instanceof LineScopedMutation lineMutation && lineMutation.line() == line) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public boolean hasMutationOf(Class<? extends Mutation> type) {
-        for (var mutation : getMutations()) {
-            if (type.isInstance(mutation)) {
-                return true;
-            }
-        }
-
-        return false;
+    public MutationBatch getBatch() {
+        return batch;
     }
 
     @Override
     public String toString() {
-        return super.toString() + "(mutations=" + getMutations() + ')';
+        return super.toString() + "(mutations=" + batch + ')';
     }
 }

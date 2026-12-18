@@ -20,9 +20,7 @@
 
 package songscribe.dom;
 
-import java.util.List;
-
-import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
 
 /**
  * One edit that a song kept: every change it made, and its undo and redo on that song.
@@ -33,18 +31,15 @@ import songscribe.message.mutation.Mutation;
 public final class DeliveredEdit {
 
     private final EditSession session;
-    private final List<Mutation> mutations;
+    private final MutationBatch batch;
 
-    /**
-     * @param mutations not changed afterwards
-     */
-    DeliveredEdit(EditSession session, List<Mutation> mutations) {
+    DeliveredEdit(EditSession session, MutationBatch batch) {
         this.session = session;
-        this.mutations = mutations;
+        this.batch = batch;
     }
 
-    public List<Mutation> mutations() {
-        return mutations;
+    public MutationBatch batch() {
+        return batch;
     }
 
     /**

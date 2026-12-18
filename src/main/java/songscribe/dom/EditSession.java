@@ -20,7 +20,6 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,6 +31,7 @@ import songscribe.message.MessageCenter;
 import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.EditWasReplayedNotification;
 import songscribe.message.notification.SongWasEditedNotification;
@@ -118,11 +118,11 @@ final class EditSession extends ModificationSession {
     }
 
     void undo(DeliveredEdit edit) {
-        replay(() -> replayer.undo(edit.mutations()));
+        replay(() -> replayer.undo(edit.batch().list()));
     }
 
     void redo(DeliveredEdit edit) {
-        replay(() -> replayer.redo(edit.mutations()));
+        replay(() -> replayer.redo(edit.batch().list()));
     }
 
     private OpenEdit beginModification(@Nullable String label) {
@@ -188,28 +188,25 @@ final class EditSession extends ModificationSession {
             return;
         }
 
-        var changedTheSong = !edit.batch.isEmpty();
+        var batch = MutationBatch.of(edit.batch);
 
         // Before the follow-ups, so that one that compares revisions sees that the song changed.
-        if (changedTheSong) {
+        if (batch != null) {
             song.advanceRevision();
         }
 
         edit.followUps.forEach(Runnable::run);
 
-        if (!changedTheSong) {
+        if (batch == null) {
             return;
         }
-
-        // No copy: the open edit, which holds the only other reference to the batch, is dropped.
-        var mutations = Collections.unmodifiableList(edit.batch);
 
         if (isReplaying()) {
-            MessageCenter.post(new EditWasReplayedNotification(song, mutations));
+            MessageCenter.post(new EditWasReplayedNotification(song, batch));
             return;
         }
 
-        var delivered = new DeliveredEdit(this, mutations);
+        var delivered = new DeliveredEdit(this, batch);
         MessageCenter.post(new SongWasEditedNotification(song, delivered, edit.report.build(), edit.label));
     }
 

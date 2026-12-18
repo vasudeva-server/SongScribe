@@ -374,7 +374,7 @@ public final class SelectionCoordinator implements Disposable {
             return;
         }
 
-        for (var mutation : notification.getMutations()) {
+        for (var mutation : notification.getBatch().list()) {
             range = range.splicedFor(mutation);
 
             if (range == null) {
@@ -601,7 +601,7 @@ public final class SelectionCoordinator implements Disposable {
     }
 
     private static boolean deletes(SongDidChangeNotification notification, Line line) {
-        return notification.getMutations().stream()
+        return notification.getBatch().list().stream()
             .anyMatch(mutation -> mutation instanceof LineDeletion deletion && deletion.deletedLine() == line);
     }
 }
