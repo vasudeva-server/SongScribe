@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 14b | Document and song-change notifications | `message/notification`: `LintInputsDidChangeNotification`, `SongDidChangeNotification`, `SongWasEditedNotification`, `EditWasReplayedNotification`, `EditWasRefusedNotification`, `DocumentDidLoadNotification`, `ActiveScriptDidChangeNotification` | 🔄 | Payloads are `Song`, `Mutation` and `ChangeReport`, all reviewed. Row 15 consumes them. |
 | 14c | Commands | `message/command`, and `message`: `SelectableMessage` | ⏳ | Each of the 26 commands has exactly one handler, in `ScoreViewController` or `MainFrame` (row 25). Posters are in rows 24, 25 and 26. Taken before them all, because the pass decides for every command at once whether a request with one handler goes through the bus. |
 | 15 | Undo and lifecycle | `undo`, `lifecycle`; `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
@@ -168,6 +167,9 @@ reviewed.
 - `ui/component`: `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
+- `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
+  `EditWasRefusedNotification`, `EditWasReplayedNotification`, `LintInputsDidChangeNotification`,
+  `SongDidChangeNotification`, `SongWasEditedNotification`
 - `io`: `FileInputSource`, `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`
 - `io/musicxml`: `FontFields`
@@ -363,7 +365,7 @@ the reason for it is still in hand.
   changed `FragmentTest`, for the leading barline that a reduced fragment drops.
 - **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d, and
   `ui/dialog/SongSettingsControllerTest` by pass 12e. Both are untriaged.
-- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:703`) has no caller, so
+- **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:698`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
 - **→ Pass 25.** `e2e/RepeatJoinClickTest` was added by pass 12c and is untriaged: its subject is the
@@ -427,7 +429,7 @@ the reason for it is still in hand.
   back; `dom/MutationReplayer` replays the inverses of a batch in reverse order through the redo
   arms, and there is no `applyUndo`. A new `Mutation` record implements `inverse()`, and compiles
   only after `UndoHistory.precedenceOf` (`undo/UndoHistory.java:306`) and `UndoHistory.opName`
-  (`:332`) classify it: neither has a `default` arm. `opName` gives each `DocumentMutation` record
+  (`:331`) classify it: neither has a `default` arm. `opName` gives each `DocumentMutation` record
   its own label, so a new document record needs a label string there. `AccidentalRestamp` has the
   lowest `LabelPrecedence` (`ACCIDENTAL_RESTAMP`, `:299`) because a restamp never leads an undo
   step: it follows the recorded change that caused the chain walk. A pass that changes how
@@ -470,7 +472,7 @@ the reason for it is still in hand.
   - The previews write their detached copies through `ElementWrite.writeDetached`
     (`ui/component/score/PreviewElementInserter.java:254`,
     `ui/component/score/PreviewElementManager.java:734`, `ui/edit/EditModeManager.java:244`), and
-    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:612`) is
+    `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:560`) is
     an exhaustive switch over the `DocumentMutation` records, so the planned editors for the lyric
     texts, the footnotes and the row height adjustment (`TODOS.md`) classify their record there.
     `LyricsChange`, `FootnotesChange` and `RowHeightAdjustmentChange` have no edit that makes them
@@ -511,16 +513,73 @@ the reason for it is still in hand.
 - **→ Pass 25.** `PreviewElementManager.songDidChange` (`ui/component/score/PreviewElementManager.java:162-163`)
   runs at `HandlerPriority.BELOW_LOW` through `AFTER_LAYOUT_INVALIDATION_PRIORITY` (`:88`), and
   its Javadoc (`:84-87`) needs only "after `ScoreViewController`'s handler", which runs at
-  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:147`, `:467-468`). Pass 14a checked
+  `ABOVE_HIGH` (`ui/component/ScoreViewController.java:144`, `:464-465`). Pass 14a checked
   `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the reanchor reads is
   written by a `LOW` handler there. These `SongDidChangeNotification` handlers were not traced:
   `ui/component/TupletPopupButton.java:79` (`LOW`), `ui/action/TrillAction.java:93` (`LOW`),
-  `ui/action/TupletAction.java:108` (`LOW`), `ui/selection/SelectionCoordinator.java:592` (`HIGH`)
+  `ui/action/TupletAction.java:108` (`LOW`), `ui/selection/SelectionCoordinator.java:591` (`HIGH`)
   and `ui/selection/ActionReflector.java:229` (`LOW`, and `message/HandlerPriority.java:13-14`
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
 - **→ Pass 15.** `MessageSubscription` implements `lifecycle.Disposable`
   (`message/MessageSubscription.java:66-74`); pass 15 owns that contract and keeps it.
+- **→ Pass 15.** `undo/UndoHistory` reads the edit notifications as pass 14b left them.
+  `SongWasEditedNotification(DeliveredEdit, ChangeReport, @Nullable String opName)`
+  (`message/notification/SongWasEditedNotification.java:40`) takes its song and its batch from the
+  edit (`dom/DeliveredEdit.java`), so a handler never pairs an edit with a song of another edit.
+  `UndoHistory.songWasEdited` (`undo/UndoHistory.java:146`) is its handler, and
+  `UndoHistory.resolveOpName` (`:168-176`) owns what a missing `opName` becomes, because
+  `pendingOpName` is `UndoHistory` state; `opName` stays `@Nullable`, the one honest partial there.
+  `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for redo and has no
+  handler in `undo`: its only handler is `ui/component/ReportPanel`. A direction on it is state with
+  no reader, so pass 15 adds one only with a reader. `UndoHistory.dominantMutation`
+  (`undo/UndoHistory.java:319`) reads `MutationBatch.first()` and `mutations()`
+  (`message/mutation/MutationBatch.java:53`, `:49`); a batch is never empty, so `first()` is total,
+  and the one place that builds a batch is `dom/EditSession` through `MutationBatch.of`, which
+  answers `null` for an empty list. The label ranking in `precedenceOf` (`:306`) stays in `undo`: a
+  `dominant()` on the batch would have no domain meaning without the labels.
+- **→ Pass 20.** `SelectionCoordinator.spliceElementRange` (`ui/selection/SelectionCoordinator.java:369`)
+  folds the selected range over `notification.getBatch().mutations()` with
+  `Selection.Range.splicedFor(Mutation)` by hand. A `Range.splicedFor(MutationBatch)` would own the
+  fold, including the end-of-range backstop the method's Javadoc keeps. It belongs on `Range`,
+  which pass 20 owns, and not on `MutationBatch`, which would then depend on `ui/selection`.
+- **→ Pass 22.** The bus holds a process listener strongly, and a subscription made with
+  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
+  A pass that judges one of its callers decides only whether the listener has an owner, not
+  whether it stays reachable. This row's caller: `ui/edit/EditModeManager.java:110`.
+- **→ Pass 24.** The bus holds a process listener strongly, and a subscription made with
+  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
+  A pass that judges one of its callers decides only whether the listener has an owner, not
+  whether it stays reachable. This row's callers: `ui/action/Actions.java:404`,
+  `ui/action/NonDurationActionGroup.java:43`, `ui/action/DurationActionGroup.java:36`.
+- **→ Pass 25.** The bus holds a process listener strongly, and a subscription made with
+  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
+  A pass that judges one of its callers decides only whether the listener has an owner, not
+  whether it stays reachable. This row's callers: `ui/component/score/PreviewElementManager.java:94`,
+  `ui/component/score/LintCalloutController.java:75`, `ui/component/ScoreViewController.java:173`,
+  `ui/component/StatusBar.java:92`, `ui/component/ModeCycleButton.java:61`,
+  `ui/component/MainFrame.java:244`, `ui/component/ReportPanel.java:179`,
+  `ui/component/TupletPopupButton.java:49`, `ui/component/ScoreView.java:260`.
+- **→ Pass 26.** The bus holds a process listener strongly, and a subscription made with
+  `MessageSubscription.addProcessListener` cannot be ended (`message/MessageSubscription.java:53-64`).
+  A pass that judges one of its callers decides only whether the listener has an owner, not
+  whether it stays reachable. This row's callers: `ui/menu/MenuController.java:82`,
+  `ui/platform/mac/MacNativeMenuController.java:56`.
+- **→ Pass 25.** `ScoreViewController.songDidChange` collects the lines a change reaches in its
+  own loop over `batch.mutations()` (`ui/component/ScoreViewController.java:513-516`), and
+  `invalidateLyricTextViews` filters the batch in its own loop (`:588`). Pass 14b refused a
+  method on `MutationBatch` that folds a caller's function over the mutations: its whole
+  contract would come from the function, so the batch would own no invariant in it. The
+  per-mutation reaches have their owners, `dom/TieReach.reach` and `KeyInheritance.keyMoveReach`.
+  `MutationBatch` takes a query only when it can be stated without a caller, as `linesTouched`,
+  `deletes` and `hasMutationOf` are.
+- **→ Pass 25.** `DocumentDidLoadNotification` and `ActiveScriptDidChangeNotification` hold no
+  song, and `LintInputsDidChangeNotification` holds no state
+  (`message/notification/LintInputsDidChangeNotification.java:26-28`). Pass 14b removed the
+  song because no handler of the three read it; the song is on `SongDidChangeNotification`,
+  which is posted with the mutations of that song. A handler of a load reaches the new song
+  through the view. A pass gives either notification a song only together with a handler that
+  reads it.
 
 ## Settled promises
 

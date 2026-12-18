@@ -23,5 +23,7 @@ Read `LintRule` first.
   given, because the `Linter` lints again only when one of the two changes.
 - Announce each such change with a `LintInputsDidChangeNotification`, because what shows or obeys a
   finding asks for the report again only then.
+- Keep `EditWasRefusedNotification` outside `LintInputsDidChangeNotification`, because the song
+  is as it was, and `LintCalloutController` hides an open callout for every message of that root.
 - Keep the play-with-repeats setting unchangeable while playback runs, because a
   finding never stops a running playback.

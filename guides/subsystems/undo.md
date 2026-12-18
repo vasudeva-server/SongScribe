@@ -40,3 +40,6 @@ Read `ModificationSession` first.
 - Record an `AccidentalRestamp` only for a state that the chain walk decided, and an accidental that
   the notator chose as an `ElementWrite`, because a restamp never leads an undo step and takes the
   label of the change that caused it.
+- Ask the `MutationBatch` of a `SongDidChangeNotification` which lines the change touched or
+  deleted and whether it holds a kind of record (`linesTouched`, `deletes`, `hasMutationOf`),
+  because a handler that repeats the loop gives the partition of `Mutation` a second reading.
