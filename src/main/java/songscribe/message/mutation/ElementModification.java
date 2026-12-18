@@ -30,7 +30,9 @@ import songscribe.dom.StaffElement;
 /**
  * Field changes on an existing element. {@link #beforeElement()} and {@link #afterElement()} are
  * clones of one element, taken around its writes, and are the source of truth for undo and redo;
- * replay restores them in place and preserves the identity of the element.
+ * replay restores them in place and preserves the identity of the element. {@link #fields()} names
+ * every field the writes rewrite, and the element changed nowhere else: the span sweep, the key
+ * maintenance and the chain walk judge the change by it.
  *
  * <p>A final class and not a record, because a record's canonical constructor cannot be less
  * accessible than the record (JLS §8.10.4), and only {@link #from} may take the clones, which
@@ -55,9 +57,8 @@ public final class ElementModification implements LineScopedMutation {
 
     /**
      * Requires that {@code element} is the element at {@code index} on {@code line}, and that
-     * {@code writes} is not empty. {@link #beforeElement()} is a clone of {@code element} as it is,
-     * and {@link #afterElement()} a clone with {@code writes} applied; {@code element} itself is
-     * untouched.
+     * {@code writes} is not empty. {@code element} is untouched, and {@link #beforeElement()} holds
+     * its state at the time of the call.
      */
     public static <E extends StaffElement> ElementModification from(Line line, int index, E element,
                                                                      List<? extends ElementWrite<? super E>> writes) {
@@ -74,10 +75,6 @@ public final class ElementModification implements LineScopedMutation {
         return index;
     }
 
-    /**
-     * @return every field the writes rewrite, as an unmodifiable set; the element changed nowhere
-     *     else
-     */
     public Set<ElementField> fields() {
         return fields;
     }

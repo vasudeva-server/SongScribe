@@ -63,9 +63,6 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
         return appliedAll(element, List.of(writes));
     }
 
-    /**
-     * @return the fields that {@code writes} name, as an unmodifiable set
-     */
     public static Set<ElementField> fieldsOf(List<? extends ElementWrite<?>> writes) {
         var fields = writes.stream()
             .map(ElementWrite::field)
@@ -74,7 +71,8 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
     }
 
     /**
-     * @return the write that gives a note the accidental intent that {@code source} holds
+     * A {@code source} that did not choose its accidental yields an {@link Adopt}: the note then
+     * takes the accidental in force where it stands, not {@code source}'s.
      */
     public static ElementWrite<NoteElement> pitchedAs(NoteElement source) {
         return source.accidentalState().intent() instanceof AccidentalState.Chosen chosen
@@ -84,7 +82,7 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
 
     /**
      * @return a clone of {@code element} that holds {@code dots}, or {@code element} itself when it
-     *     takes no dots; {@code element} is untouched
+     *     takes no dots
      */
     public static StaffElement withDots(StaffElement element, Dots dots) {
         return switch (element) {
@@ -94,6 +92,10 @@ public abstract sealed class ElementWrite<E extends StaffElement> {
         };
     }
 
+    /**
+     * @return the only field that this write changes; a recorded change is judged by it, so a
+     *     write that changed another field would leave spans, keys and accidentals stale
+     */
     public abstract ElementField field();
 
     abstract void applyTo(E element);

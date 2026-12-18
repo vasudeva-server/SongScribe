@@ -31,10 +31,9 @@ import songscribe.dom.NoteElement;
  * notator's accidental edit is an {@link ElementModification}, so a restamp never starts a second
  * walk.
  *
- * <p>A restamp changes what is written on {@code note}, never what it sounds. Recording one
- * therefore runs no span sweep and no key maintenance: no span outcome and no inherited key reads
- * the accidental state. Replay writes the saved state on {@code note} itself, with no clone and no
- * index, so the identity of the note, and every other record that holds it, stays valid.
+ * <p>A restamp changes what is written on {@code note}, never what it sounds, so recording one
+ * runs no span sweep and no key maintenance. {@code note} is the note itself and not a clone:
+ * replay writes the saved state on it, so every other record that holds it stays valid.
  *
  * @param line {@code note}'s line
  * @param before {@code note}'s state before the walk stamped it

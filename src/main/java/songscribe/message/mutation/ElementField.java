@@ -20,6 +20,9 @@
 
 package songscribe.message.mutation;
 
+/**
+ * A field of a staff element that a recorded write can change.
+ */
 public enum ElementField {
     SLIDE,
     PITCH,

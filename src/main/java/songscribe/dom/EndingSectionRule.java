@@ -77,19 +77,19 @@ final class EndingSectionRule implements ModificationRule {
      */
     private static boolean canChangeSections(Mutation mutation) {
         return switch (mutation) {
-            case ElementInsertion insertion -> true;
-            case ElementDeletion deletion -> true;
-            case ElementReplacement replacement -> true;
-            case ElementModification modification -> true;
-            case LineInsertion insertion -> true;
-            case LineDeletion deletion -> true;
-            case LineKeyChange change -> false;
-            case SpanAddition addition -> false;
-            case SpanRemoval removal -> false;
-            case TieAddition addition -> false;
-            case TieRemoval removal -> false;
-            case AccidentalRestamp restamp -> false;
-            case DocumentMutation change -> false;
+            case ElementInsertion _ -> true;
+            case ElementDeletion _ -> true;
+            case ElementReplacement _ -> true;
+            case ElementModification _ -> true;
+            case LineInsertion _ -> true;
+            case LineDeletion _ -> true;
+            case LineKeyChange _ -> false;
+            case SpanAddition _ -> false;
+            case SpanRemoval _ -> false;
+            case TieAddition _ -> false;
+            case TieRemoval _ -> false;
+            case AccidentalRestamp _ -> false;
+            case DocumentMutation _ -> false;
         };
     }
 }

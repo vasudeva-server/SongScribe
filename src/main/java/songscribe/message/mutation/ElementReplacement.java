@@ -27,6 +27,9 @@ import songscribe.dom.StaffElement;
 
 /**
  * Mutation recording an atomic swap of the element at an index on a line.
+ *
+ * @param oldElement the element that left, itself and not a copy
+ * @param newElement the element that arrived, itself and not a copy
  */
 public record ElementReplacement(Line line, int index, StaffElement oldElement, StaffElement newElement)
     implements LineScopedMutation {

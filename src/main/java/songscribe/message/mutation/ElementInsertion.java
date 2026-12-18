@@ -27,6 +27,9 @@ import songscribe.dom.StaffElement;
 
 /**
  * Mutation recording an element insertion at an index on a line.
+ *
+ * @param element the inserted element itself and not a copy: undo removes it and redo puts the
+ *     same instance back, so the spans and ties anchored on it stay valid
  */
 public record ElementInsertion(Line line, int index, StaffElement element)
     implements LineScopedMutation {

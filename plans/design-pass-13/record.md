@@ -12,7 +12,7 @@ Run by `/design-pass 13` — register row `13`, *Mutations*.
 | 1 Map | ✅ | ✅ | — | One system, the mutation vocabulary (23 types in `message/mutation`); no tests of its own, covered by `dom/DeliveredEditTest`, `ChainEditTest`, `BatchReplay`, `InheritanceChainTest`; no ownership question. |
 | 2 Class design | ✅ | ✅ | [plan-step-2.md](./plan-step-2.md) | The drag, the arrow key and the undo of a pitch move are covered by `e2e/PitchMoveSignsTest`, which passed. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | [plan-step-3.md](./plan-step-3.md) | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -103,16 +103,12 @@ to be. Deleted from the register when claimed.
 
 ## Findings raised
 
-- **→ Step 4.** `Mutation.java:23-33` states emission-order rules in prose. `ElementField.java:39-46` has Javadoc on `KEY` and `DURATION_AFFECTING`. Every other type in the package has no Javadoc.
 - **→ Step 3.** `MutationReplayer.applyUndo`/`applyRedo` are two mirrored switches; only `ElementModification` has `inverse()`. Placement: an inverse on each record, one replay switch. `ElementInsertion` (one element) vs `ElementDeletion` (range) blocks a total inverse.
 - **→ Step 3.** Forms for the invariant owners of C5: `ElementDeletion` range vs list count; `line` of `TieAddition`/`TieRemoval`/`SpanAddition`/`SpanRemoval` derivable at construction; `ElementModification.fields` and `ElementField.DURATION_AFFECTING` are mutable `EnumSet`s; `DURATION_AFFECTING` and the `FERMATA` case of `Tuplet.outcomeForModification` belong as a query on `ElementField`.
 - **→ Step 3.** Form of D2-B (the line owns every write to an attached element). The setters of `StaffElement` and its subclasses become package-private in `dom`, and the 80-odd call sites in `io`, `layout`, `ui` and the preview code that write detached elements and clones take the value in a constructor or a builder. One candidate form from the plan agent: a sealed interface `ElementWrite` of records, one per field write, applied through `Line.write(index, ElementWrite...)`, with the fields of the `ElementModification` taken from the writes, so `Line.modifyElement` loses `fields` and its `Runnable`; `appliedTo()` gives a pure clone for previews; `LyricRun.modifyElement`, `UIAction.ElementModifiable.applyToElement`/`modifiedFields()` and `AttachmentDialogController.modifyTarget` take a write. Step 3 weighs it.
 - **→ Step 3.** `RowHeightAdjustmentChange` holds a bare `double` in staff spaces (`Ss` exists); `int index`/`int lineIndex` are bare ints where `Cursor` exists.
 - **→ Step 3.** `ModificationSession.modifyElement` returns `@Nullable ElementModification` (null when not recording).
-- **→ Step 4.** `SongStartRule.java:108-118` and `EndingSectionRule.java:85-96` bind unused pattern variables. Component names differ across records (`oldElement`/`beforeElement`, `line`/`deletedLine`).
 - **→ Step 5.** `ChainEditTest.java:49` hand-builds an `ElementModification`; `TupletTest.java:252` names `TRILL`; `DeliveredEditTest.java:244-252` switches on the field enums that C2 deletes.
-- **→ Step 4.** `DocumentMutation.java:24-25` ("Neither value is null") is a clause that the `@NullMarked` component types carry (findings-3 C12); keep it only if a caller needs it.
-- **→ Step 4.** `Line.addTie` and `Line.removeTie` state "the anchor is on this line" in their Javadoc only; no code checks it.
 - **→ Step 5.** `AccidentalChainTest.java:338` and `:371` call `ChainEdit.modified` directly; check them if step 3 changes its signature.
 - **→ Step 5.** `DeliveredEditTest.deliveryCases` does not round-trip `LyricsChange`, `FootnotesChange` or `RowHeightAdjustmentChange`, because no edit makes them.
 - **→ Step 5.** The package has no test directory of its own. Coverage sits in `dom/DeliveredEditTest`. Check which tests belong with which type.

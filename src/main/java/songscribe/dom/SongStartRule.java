@@ -99,19 +99,19 @@ final class SongStartRule implements ModificationRule {
      */
     private static boolean canExposeLeadingBar(Mutation mutation) {
         return switch (mutation) {
-            case ElementDeletion deletion -> true;
-            case LineDeletion deletion -> true;
-            case ElementInsertion insertion -> false;
-            case ElementReplacement replacement -> false;
-            case ElementModification modification -> false;
-            case LineInsertion insertion -> false;
-            case LineKeyChange change -> false;
-            case SpanAddition addition -> false;
-            case SpanRemoval removal -> false;
-            case TieAddition addition -> false;
-            case TieRemoval removal -> false;
-            case AccidentalRestamp restamp -> false;
-            case DocumentMutation change -> false;
+            case ElementDeletion _ -> true;
+            case LineDeletion _ -> true;
+            case ElementInsertion _ -> false;
+            case ElementReplacement _ -> false;
+            case ElementModification _ -> false;
+            case LineInsertion _ -> false;
+            case LineKeyChange _ -> false;
+            case SpanAddition _ -> false;
+            case SpanRemoval _ -> false;
+            case TieAddition _ -> false;
+            case TieRemoval _ -> false;
+            case AccidentalRestamp _ -> false;
+            case DocumentMutation _ -> false;
         };
     }
 }

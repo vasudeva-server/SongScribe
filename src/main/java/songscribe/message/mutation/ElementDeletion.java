@@ -32,7 +32,9 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * element is a range of one.
  *
  * @param begin the index the first removed element had
- * @param deletedElements the removed elements, in order, starting at {@code begin}; not empty
+ * @param deletedElements the removed elements themselves and not copies, in order, starting at
+ *     {@code begin}; not empty. Undo puts the same instances back, so the spans and ties anchored
+ *     on them stay valid.
  */
 public record ElementDeletion(Line line, int begin, List<StaffElement> deletedElements)
     implements LineScopedMutation {
@@ -41,10 +43,6 @@ public record ElementDeletion(Line line, int begin, List<StaffElement> deletedEl
         deletedElements = List.copyOf(deletedElements);
     }
 
-    /**
-     * @return the indices the removed elements had, derived from {@link #begin()} and
-     *     {@link #deletedElements()}
-     */
     public ElementRange range() {
         return new ElementRange(begin, begin + deletedElements.size() - 1);
     }

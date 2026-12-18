@@ -21,8 +21,7 @@
 package songscribe.message.mutation;
 
 /**
- * A change to the document as a whole, which touches no line and no element. Neither value is
- * null.
+ * A change to the document as a whole, which touches no line and no element.
  */
 public sealed interface DocumentMutation extends Mutation
     permits SongMetadataChange, TempoChange, FootnotesChange, RowHeightAdjustmentChange, LyricsChange,
