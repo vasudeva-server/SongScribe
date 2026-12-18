@@ -83,5 +83,5 @@ tuplets, beaming, ties, melisma placement, key changes — propose the promise
 and get it confirmed before you write it. A confident, plausible, wrong promise
 is worse than none, because everything downstream derives from it.
 
-A design pass (`/design-pass`) is the exception to both rules: its adversarial review
+A design pass (`/design-pass`) is the exception to both rules: its review
 is the agreement. The pass lists each such promise about music in its record.

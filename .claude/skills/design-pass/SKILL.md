@@ -26,8 +26,7 @@ snapshots to the stash. *Things that stay true throughout* states both rules.
 **Four steps are checked before they are executed**: the map (step 1), class
 design (step 2), unrepresentable states and placement (step 3), and close out
 (step 9). A fresh agent writes the findings document of each, and the advisor
-checks it — see *The gate*. Steps 4 through 7 decide and execute with no check, and the adversarial
-review of step 8 reads everything the pass made.
+checks it — see *The gate*. Steps 4 through 7 decide and execute with no check, and the review of step 8 reads everything the pass made.
 
 **The user is asked only how the app must act or look, or a musical question**, as *Who
 Decides* in `~/.claude/rules/base.md` states. **No question goes to the user twice**: in every
@@ -387,7 +386,7 @@ music waits for step 8. When the check finds nothing left to fix, commit the ste
 - **`.claude/rules/java.md`** — Javadoc syntax and the signature rules.
 - **`reference/classification.md`** — which promises are mechanical and which
   are domain judgments, and the form in which a domain promise is listed for
-  the adversarial review.
+  the review.
 
 ### Reading the steps
 
@@ -428,9 +427,9 @@ See [reference/step-6-coverage-and-mutation.md](reference/step-6-coverage-and-mu
 
 See [reference/step-7-suite-and-visual-gates.md](reference/step-7-suite-and-visual-gates.md).
 
-## Step 8: Adversarial review
+## Step 8: Review
 
-See [reference/step-8-adversarial-review.md](reference/step-8-adversarial-review.md).
+See [reference/step-8-review.md](reference/step-8-review.md).
 
 ## Step 9: Close out
 

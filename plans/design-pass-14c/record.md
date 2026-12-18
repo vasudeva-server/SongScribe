@@ -19,7 +19,7 @@ Run by `/design-pass 14c` — register row `14c`, *Commands*.
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | No e2e test covers `MainFrame.showOpenDialog`: it opens a native file dialog that no driver can drive. |
-| 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -106,4 +106,4 @@ register at step 9, before this file is deleted.
 
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
-adversarial review.
+review.

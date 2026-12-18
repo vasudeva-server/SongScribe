@@ -2,8 +2,7 @@
 
 The contracts step writes every clause that `.claude/rules/contracts.md` allows
 and the target needs, and every full contract a caller relies on. Most can be
-written straight through; some are judgments the pass makes and the adversarial
-review must see. This file is how to tell them apart and what to do with the
+written straight through; some are judgments the pass makes and the review must see. This file is how to tell them apart and what to do with the
 second kind.
 
 The rule this implements is *Writing order* in `.claude/rules/contracts.md`:
@@ -14,7 +13,7 @@ The rule this implements is *Writing order* in `.claude/rules/contracts.md`:
 > is worse than none, because everything downstream derives from it.
 
 That section makes a design pass the exception: the Javadoc you write is the
-proposal, and the adversarial review is the confirmation. A domain promise that never reaches the list below
+proposal, and the review is the confirmation. A domain promise that never reaches the list below
 is therefore one that nobody confirms.
 
 ---
@@ -117,8 +116,7 @@ earlier decision and its source, and says what is different now.
 
 Write each domain promise into the Javadoc as your best reading, and in the same
 edit add each one that is not settled to the record's *Domain promises decided*, grouped by class. The
-contracts step has no review of its own, so that list is what the adversarial
-review reads to find every promise nobody confirmed. An
+contracts step has no review of its own, so that list is what the review reads to find every promise nobody confirmed. An
 unsettled domain promise that is in the Javadoc and not on the list is a guess the
 reviewer cannot tell from a fact.
 
@@ -159,7 +157,7 @@ The five parts and why each is there:
    came from reading the method body rather than from the domain. That is not
    disqualifying, and hiding it is.
 
-At the adversarial review the user accepts, corrects or rejects each entry.
+At the review the user accepts, corrects or rejects each entry.
 Where one is corrected, write what the reviewer said rather than a paraphrase of
 it, then amend every test that derived from the old form.
 

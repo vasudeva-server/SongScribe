@@ -80,7 +80,7 @@ and nothing moves before it. Only what survives it is built, **types first, then
 moves** — and then the guards the types retired are deleted, with the tests that
 were pinned to them.
 
-**This is the last check until the adversarial review of step 8.** Steps 4
+**This is the last check until the review of step 8.** Steps 4
 through 7 decide and execute on their own, so a type or placement question left
 open here is not asked again before the whole tree is reviewed.
 

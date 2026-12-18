@@ -7,7 +7,7 @@ tells the two apart, so the agent lists there every such promise that no earlier
 decision settles.
 
 **No gate and no findings document.** The step decides and writes, and
-the adversarial review of step 8 reads the result. That puts the whole weight on
+the review of step 8 reads the result. That puts the whole weight on
 the rules: **read `.claude/rules/contracts.md` in full, carefully, before
 the first Javadoc line, and hold every clause to it scrupulously.** No reviewer
 stands between a clause that breaks a rule there and the tests step 5 derives

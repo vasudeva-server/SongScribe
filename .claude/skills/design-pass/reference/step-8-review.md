@@ -1,4 +1,4 @@
-## Step 8: Adversarial review
+## Step 8: Review
 
 **The pass cannot review itself.** Every step above was decided, executed and
 re-read by the same reader, so a fault that survived the writing survives the
@@ -9,7 +9,7 @@ still exist to explain what the pass believed.
 **The user runs the review. Ask, and wait.** What review, and how, is theirs;
 the pass does not choose it and does not stand in for it — a review you perform
 yourself is the same reader again, which is the thing this step exists to get
-past. State that the pass is at its adversarial review, name what changed and
+past. State that the pass is at its review, name what changed and
 which packages the change reaches, say that `/design-pass <pass> check-passed`
 continues the pass when the review passes, and stop there.
 

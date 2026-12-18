@@ -41,7 +41,7 @@ test should exist at all.
 - When the contract does not answer the question, amend the contract first as a visible change,
   confirmed with the domain owner where the promise is a musical judgment, and derive the case from
   the amended contract.
-- In a design pass, list an amended promise in the record of the pass, where the adversarial review
+- In a design pass, list an amended promise in the record of the pass, where the review
   confirms it.
 - Arrange state only through the public API of the declaring class; when it cannot arrange the
   state, that is a constructor-or-factory finding, and reflection into private state is no escape.
