@@ -21,13 +21,11 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 
 import songscribe.Strings;
 import songscribe.engraving.StaffPosition;
-import songscribe.message.mutation.ElementField;
 
 /**
  * A pitch change that a drag shows before it is recorded.
@@ -38,9 +36,6 @@ import songscribe.message.mutation.ElementField;
  * {@link #commit} is one undo step across every line of the group.
  */
 public final class ProvisionalPitchShift {
-
-    private static final EnumSet<ElementField> PITCH_AND_ACCIDENTAL =
-        EnumSet.of(ElementField.PITCH, ElementField.ACCIDENTAL);
 
     private record Start(NoteElement note, Line line, StaffPosition position) {}
 
@@ -133,13 +128,13 @@ public final class ProvisionalPitchShift {
                 var landedPosition = landedPositions.get(i);
                 var moved = !landedPosition.equals(start.position());
 
-                line.modifyElement(line.getElementIndex(note), PITCH_AND_ACCIDENTAL, () -> {
-                    note.setStaffPosition(landedPosition);
+                var setPosition = new ElementWrite.SetStaffPosition(landedPosition);
 
-                    if (moved) {
-                        note.adopt();
-                    }
-                });
+                if (moved) {
+                    line.write(note, setPosition, new ElementWrite.Adopt());
+                } else {
+                    line.write(note, setPosition);
+                }
             }
         });
     }

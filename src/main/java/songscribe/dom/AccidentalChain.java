@@ -49,7 +49,10 @@ public final class AccidentalChain {
 
     public record Restamp(Line line, NoteElement note, ChainedAccidental state) {
 
-        /** Records nothing; a caller inside a modification bracket passes it to {@link Line#modifyElement}. */
+        /**
+         * Records nothing; a caller inside a modification bracket records it as a
+         * {@link songscribe.message.mutation.AccidentalRestamp}.
+         */
         public void stamp() {
             note.stamp(state);
         }

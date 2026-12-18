@@ -20,6 +20,8 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Key;
@@ -34,4 +36,9 @@ import songscribe.dom.Line;
  */
 public record LineKeyChange(Line line, @Nullable Key oldKey, @Nullable Key newKey)
     implements LineScopedMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new LineKeyChange(line, newKey, oldKey));
+    }
 }

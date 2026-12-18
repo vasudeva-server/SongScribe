@@ -20,6 +20,8 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.dom.AccidentalState;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
@@ -41,7 +43,8 @@ import songscribe.dom.NoteElement;
 public record AccidentalRestamp(Line line, NoteElement note, AccidentalState before, AccidentalState after)
     implements LineScopedMutation {
 
-    public AccidentalRestamp inverse() {
-        return new AccidentalRestamp(line, note, after, before);
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new AccidentalRestamp(line, note, after, before));
     }
 }

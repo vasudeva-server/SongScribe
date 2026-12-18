@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Dottable;
 import songscribe.dom.ElementSubstitution;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
@@ -235,38 +236,38 @@ final class PreviewElementInserter {
     }
 
     /**
-     * @param existing left untouched
-     * @return A detached element, in no line, whose accidental state is the preview's
+     * @return a detached element, in no line, whose accidental state is the preview's;
+     *     {@code previewElement} and {@code existing} are untouched
      */
     private static StaffElement replacementFor(
         StaffElement previewElement, StaffElement existing, StaffPosition hoverStaffPosition) {
 
-        var replacement = StaffElement.convertedFrom(previewElement.getType(), existing);
-
         // The replacement and the preview are of the same type, so they are the same leaf: the
         // note-entry attributes the preview carries are exactly the ones the replacement takes.
-        if (replacement instanceof Dottable dottable && previewElement instanceof Dottable previewDottable) {
-            dottable.setDots(previewDottable.dots());
+        var replacement = ElementWrite.withDots(
+            StaffElement.convertedFrom(previewElement.getType(), existing), Dottable.dotsOf(previewElement));
+
+        if (!(replacement instanceof NoteElement note && previewElement instanceof NoteElement previewNote)) {
+            return replacement;
         }
 
-        if (replacement instanceof NoteElement note && previewElement instanceof NoteElement previewNote) {
-            // The preview note is Chosen or Adopting; the walk in the fit gate decides what the
-            // replacement sounds and stamps it before the replacement lands.
-            note.pitchAs(previewNote);
-
-            // Articulations are a note-entry decoration the user sets on the preview element via
-            // the toolbar/menu, exactly like the accidental above. Carry them over from the
-            // preview, overriding any inherited from the existing element. Other attachments
-            // (dynamics, annotations, trills, fermata) are not preview-settable, so they remain
-            // copied from the existing element by the conversion.
-            note.copyArticulationsFrom(previewNote);
-
-            // A note takes the mouse Y position; anything else has no staff position to take.
-            note.setStaffPosition(hoverStaffPosition);
-            note.setStem(previewNote.stem());
-        }
-
-        return replacement;
+        // The preview note is Chosen or Adopting; the walk in the fit gate decides what the
+        // replacement sounds and stamps it before the replacement lands.
+        //
+        // Articulations are a note-entry decoration the user sets on the preview element via
+        // the toolbar/menu, exactly like the accidental. They are carried over from the
+        // preview, overriding any inherited from the existing element. Other attachments
+        // (dynamics, annotations, trills, fermata) are not preview-settable, so they remain
+        // copied from the existing element by the conversion.
+        //
+        // A note takes the mouse Y position; anything else has no staff position to take.
+        return ElementWrite.appliedAll(
+            note,
+            ElementWrite.pitchedAs(previewNote),
+            new ElementWrite.CopyArticulations(previewNote),
+            new ElementWrite.SetStaffPosition(hoverStaffPosition),
+            new ElementWrite.SetStem(previewNote.stem())
+        );
     }
 
     /**

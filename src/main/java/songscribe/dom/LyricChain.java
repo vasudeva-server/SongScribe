@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.message.mutation.ElementField;
 import songscribe.util.LogUtils;
 
 /**
@@ -1137,13 +1136,11 @@ public final class LyricChain<R extends LyricRun<R>> {
     }
 
     private void replaceLyric(LyricPosition<R> position, Lyric lyric) {
-        var element = position.element();
-        position.modifyElement(ElementField.LYRIC, () -> element.putLyric(script, lyric));
+        position.write(new ElementWrite.PutLyric(script, lyric));
     }
 
     private void eraseLyric(LyricPosition<R> position) {
-        var element = position.element();
-        position.modifyElement(ElementField.LYRIC, () -> element.removeLyricForScript(script));
+        position.write(new ElementWrite.RemoveLyric(script));
     }
 
     private static @Nullable Integer indexOf(@Nullable LyricAt<?, ?> found) {

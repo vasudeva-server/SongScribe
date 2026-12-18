@@ -23,29 +23,25 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.function.ObjIntConsumer;
 import javax.swing.AbstractAction;
-import javax.swing.Icon;
 import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 
 import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.dom.ElementChange;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.Message;
 import songscribe.message.MessageSubscription;
-import songscribe.message.mutation.ElementField;
 import songscribe.message.notification.BarWasSelectedNotification;
 import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.DurationWasSelectedNotification;
@@ -197,9 +193,7 @@ public class UIAction extends AbstractAction implements Disposable {
          *
          * @param element an element {@link #admit} returned
          */
-        void applyToElement(Line line, int index, E element, Toggle toggle);
-
-        EnumSet<ElementField> modifiedFields();
+        ElementWrite<? super E> writeFor(Line line, int index, E element, Toggle toggle);
 
         @Override
         default SelectionActionApplier.@Nullable Plan plan(ElementSelection selection, Toggle toggle) {
@@ -207,14 +201,12 @@ public class UIAction extends AbstractAction implements Disposable {
             var changes = new ArrayList<SelectionActionApplier.PendingChange>();
 
             forEachAdmitted(this, selection, (admitted, index) -> {
-                // Safe on a detached clone: applyToElement takes the element as a parameter and
-                // touches nothing else. admit() narrows it back to E: a clone shares its
-                // source's class, so it is admitted by the same rule the source was.
-                var standIn = admitted.clone();
-                var admittedStandIn = admit(standIn);
+                var write = writeFor(line, index, admitted, toggle);
+                var standIn = write.applied(admitted);
 
-                if (admittedStandIn != null) {
-                    applyToElement(line, index, admittedStandIn, toggle);
+                // admit() narrows it back to E: a clone shares its source's class, so it is
+                // admitted by the same rule the source was.
+                if (admit(standIn) != null) {
                     changes.add(new SelectionActionApplier.PendingChange(index, standIn));
                 }
             });
@@ -237,17 +229,11 @@ public class UIAction extends AbstractAction implements Disposable {
             for (var change : changes) {
                 var index = change.index();
 
-                line.modifyElement(
-                    index,
-                    modifiedFields(),
-                    () -> {
-                        var admitted = admit(line.getElement(index));
+                var admitted = admit(line.getElement(index));
 
-                        if (admitted != null) {
-                            applyToElement(line, index, admitted, toggle);
-                        }
-                    }
-                );
+                if (admitted != null) {
+                    line.write(admitted, writeFor(line, index, admitted, toggle));
+                }
             }
         }
     }
@@ -317,8 +303,6 @@ public class UIAction extends AbstractAction implements Disposable {
             }
         }
     }
-
-    private static final Logger LOG = LoggerFactory.getLogger(UIAction.class);
 
     public static final String FONT_ICON_KEY = "font-icon";
     public static final String FONT_KEY = "font";
@@ -489,11 +473,6 @@ public class UIAction extends AbstractAction implements Disposable {
 
     public void setActionCommand(String actionCommand) {
         putValue(ACTION_COMMAND_KEY, actionCommand);
-    }
-
-    @Nullable
-    public Icon getLargeIcon() {
-        return (Icon) getValue(LARGE_ICON_KEY);
     }
 
     public KeyStroke getAccelerator() {

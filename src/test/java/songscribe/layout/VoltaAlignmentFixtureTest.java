@@ -32,6 +32,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
@@ -368,7 +369,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
             var type = element.getType();
 
             if (type.isDuration() && !type.isRest()) {
-                element.putLyric(Script.LATIN, new Lyric.Syllable(text(label), SyllableEnd.WORD_END));
+                ElementFixtures.putLyric(element, Script.LATIN, new Lyric.Syllable(text(label), SyllableEnd.WORD_END));
 
                 return;
             }

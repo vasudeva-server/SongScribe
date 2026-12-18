@@ -25,6 +25,7 @@ import songscribe.Strings;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementWrite;
 
 /**
  * Reads and writes the annotation on one element, for {@link AnnotationDialog}.
@@ -66,16 +67,14 @@ public final class AnnotationController extends AttachmentDialogController<Annot
      */
     @Override
     protected AfterCommit commit(Annotation change) {
-        var element = element();
         var current = read();
         var placementChanged = current != null && current.placement() != change.placement();
+        var put = new ElementWrite.PutAttachment(new AnnotationAttachment(change));
 
-        return modifyTarget(commitOp(), () -> {
-            if (placementChanged) {
-                element.removeAttachment(kind());
-            }
+        if (placementChanged) {
+            return modifyTarget(commitOp(), new ElementWrite.RemoveAttachment(kind()), put);
+        }
 
-            element.putAttachment(new AnnotationAttachment(change));
-        });
+        return modifyTarget(commitOp(), put);
     }
 }

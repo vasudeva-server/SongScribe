@@ -29,9 +29,4 @@ public sealed interface Dottable permits NoteElement, RestElement {
     }
 
     Dots dots();
-
-    /**
-     * Written as given; a boundary converts a raw count through {@link Dots#of(int)} first.
-     */
-    void setDots(Dots dots);
 }

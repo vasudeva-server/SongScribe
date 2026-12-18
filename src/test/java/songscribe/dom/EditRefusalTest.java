@@ -33,7 +33,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.MessageSubscription;
-import songscribe.message.mutation.ElementField;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.undo.SongUndo;
@@ -163,8 +162,7 @@ class EditRefusalTest extends UnitTest {
             new RefusedCase("removing a tempo change", EditRefusalTest::slowSongWithAFastSection, song -> {
                 var line = song.getLine(FIRST_LINE);
                 var element = line.getElement(TEMPO_CHANGE_INDEX);
-                line.modifyElement(TEMPO_CHANGE_INDEX, ElementField.METRONOME,
-                    () -> element.removeAttachment(AttachmentKind.METRONOME));
+                line.write(element, new ElementWrite.RemoveAttachment(AttachmentKind.METRONOME));
             }),
 
             new RefusedCase("deleting the note that carries a tempo change",

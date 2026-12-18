@@ -20,6 +20,8 @@
 
 package songscribe.ui.edit;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 import net.engio.mbassy.listener.Handler;
@@ -28,8 +30,8 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Dots;
-import songscribe.dom.Dottable;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
@@ -146,6 +148,22 @@ public final class EditModeManager {
         MessageCenter.post(new PreviewElementDidChangeNotification(previewElement));
     }
 
+    /**
+     * For the preview element moved to the place the mouse hovers. Only a visible preview is
+     * reported, with its place; a hidden one leaves the status bar as
+     * {@link #setPreviewElementVisible} left it.
+     *
+     * @param index the insertion index the mouse hovers on {@code line}
+     */
+    public static void setHoveredPreviewElement(StaffElement previewElement, Line line, int index) {
+        var manager = instance();
+        manager.previewElement = previewElement;
+
+        if (manager.previewElementIsVisible) {
+            MessageCenter.post(new PreviewElementDidChangeNotification(previewElement, line, index));
+        }
+    }
+
     public static boolean hasPreviewElement() {
         return instance().previewElement != null;
     }
@@ -206,43 +224,46 @@ public final class EditModeManager {
             type = elementType.toRest();
         }
 
-        var element = type.newInstance();
-        decorateElement(element);
-        return element;
+        return decorated(type.newInstance());
     }
 
-    public static void decorateElement(StaffElement element) {
-        // Only a note and a rest can be decorated; a barline, a repeat, a breath mark and a key
-        // change carry no dots, accidentals or articulations.
-        if (element instanceof Dottable dottable) {
-            var dotAction = Actions.DOT_ACTION_GROUP.getSelected();
-            dottable.setDots((dotAction != null) ? dotAction.dots() : Dots.NONE);
-        }
+    /**
+     * Only a note and a rest can be decorated; a barline, a repeat, a breath mark and a key
+     * change carry no dots, accidentals or articulations.
+     *
+     * @return a clone of {@code element} with the decorations the actions select, or
+     *     {@code element} itself when it takes none; {@code element} is untouched
+     */
+    public static StaffElement decorated(StaffElement element) {
+        var dotAction = Actions.DOT_ACTION_GROUP.getSelected();
+        var dotted = ElementWrite.withDots(element, dotAction != null ? dotAction.dots() : Dots.NONE);
 
-        if (!(element instanceof NoteElement note)) {
-            return;
-        }
+        return dotted instanceof NoteElement note
+            ? ElementWrite.appliedAll(note, selectedNoteDecorations())
+            : dotted;
+    }
 
+    private static List<ElementWrite<NoteElement>> selectedNoteDecorations() {
+        var writes = new ArrayList<ElementWrite<NoteElement>>();
         var accidentalAction = Actions.ACCIDENTAL_ACTION_GROUP.getSelected();
+
         if (accidentalAction != null) {
-            note.choose(accidentalAction.getAccidental());
+            writes.add(new ElementWrite.Choose(accidentalAction.getAccidental()));
         } else {
-            note.adopt();
+            writes.add(new ElementWrite.Adopt());
         }
 
-        note.clearArticulations();
+        writes.add(new ElementWrite.ClearArticulations());
 
         if (Actions.ACCENT_ACTION.isSelected()) {
-            note.putArticulation(
-                new Articulation(ArticulationType.ACCENT)
-            );
+            writes.add(new ElementWrite.PutArticulation(new Articulation(ArticulationType.ACCENT)));
         }
 
         if (Actions.STACCATO_ACTION.isSelected()) {
-            note.putArticulation(
-                new Articulation(ArticulationType.STACCATO)
-            );
+            writes.add(new ElementWrite.PutArticulation(new Articulation(ArticulationType.STACCATO)));
         }
+
+        return writes;
     }
 
     /**
@@ -284,10 +305,7 @@ public final class EditModeManager {
 
         var playedNote = inst.playInsertedNote && placedElement instanceof NoteElement note ? note : null;
 
-        var nextElement = inst.previewElement.getType().newInstance();
-
-        decorateElement(nextElement);
-        previewSetter.accept(nextElement);
+        previewSetter.accept(decorated(inst.previewElement.getType().newInstance()));
         inst.scoreActions.repaint();
 
         if (playedNote != null) {

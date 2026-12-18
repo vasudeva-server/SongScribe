@@ -29,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
 import songscribe.dom.Key;
@@ -259,7 +260,7 @@ class FragmentTest extends UnitTest {
         var line = lineOfNotation(testCase.notation());
         var source = (NoteElement) line.getElement(0);
 
-        source.setSlide(testCase.slide());
+        ElementFixtures.setSlide(source, testCase.slide());
 
         var fragment = Fragment.capture(line, testCase.range());
 
@@ -301,7 +302,7 @@ class FragmentTest extends UnitTest {
     @Test
     void testALoneOrphanGraceNoteGivesAnEmptyFragment() {
         var line = lineOfNotation("g6 6");
-        ((NoteElement) line.getElement(0)).setSlide(Slide.GLISSANDO);
+        ElementFixtures.setSlide((NoteElement) line.getElement(0), Slide.GLISSANDO);
 
         var fragment = Fragment.capture(line, ElementRange.single(0));
 

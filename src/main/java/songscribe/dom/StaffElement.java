@@ -41,14 +41,11 @@ import songscribe.error.RuntimeError;
  *
  * <p><b>Mutation contract.</b> A production caller of a lyric, attachment or articulation write
  * ({@code putLyric}, {@code removeLyricForScript}, {@code putAttachment},
- * {@code removeAttachment}, {@code putArticulation}, {@code removeArticulation}) calls it inside a
- * {@code Line.modifyElement} bracket that names the field the write changes:
- * {@link songscribe.message.mutation.ElementField#LYRIC LYRIC} for a lyric,
- * {@link AttachmentKind#field()} for an attachment, and
- * {@link songscribe.message.mutation.ElementField#ARTICULATION ARTICULATION} for an
- * articulation. Outside a bracket the write posts no notification and records no undo step, so
- * only a reader running with mutation tracking suspended, and test setup that mirrors
- * {@code song.withoutMutationTracking}, call it there.
+ * {@code removeAttachment}, {@code putArticulation}, {@code removeArticulation}) makes it through
+ * {@link Line#write} with an {@link ElementWrite}, which names the field the write changes.
+ * A write made any other way posts no notification and records no undo step, so only a reader
+ * running with mutation tracking suspended, and test setup that mirrors
+ * {@code song.withoutMutationTracking}, call it directly.
  *
  * <p>{@link #getParentLine()} is the authoritative answer to "is this element live in the
  * document?", and a two-way tie holding at modification-bracket boundaries:
@@ -186,7 +183,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      *
      * @param userXOffsetSs in staff spaces, positive rightward, from where layout puts the element
      */
-    public void setUserXOffsetSs(double userXOffsetSs) {
+    void setUserXOffsetSs(double userXOffsetSs) {
         this.userXOffsetSs = userXOffsetSs;
     }
 
@@ -289,7 +286,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      * @effects when this element held an attachment of that kind, {@code attachment} takes its
      *     {@link OffsetMark#getUserOffset()}, and this element no longer holds the replaced one
      */
-    public void putAttachment(Attachment attachment) {
+    void putAttachment(Attachment attachment) {
         attachments.put(attachment);
     }
 
@@ -297,7 +294,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      * No effect when this element holds none of {@code kind}. Afterwards
      * {@link #findAttachment findAttachment(kind)} returns {@code null}.
      */
-    public void removeAttachment(AttachmentKind<?> kind) {
+    void removeAttachment(AttachmentKind<?> kind) {
         attachments.remove(kind);
     }
 
@@ -348,14 +345,12 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      * <p>Which combinations of text, extend and syllabic are legal is {@code Lyric}'s own
      * content model, enforced by its records — a syllable always bears text, so
      * an erased syllable is a {@link #removeLyricForScript} rather than a lyric stored here with
-     * blank text. This is the write every writer of a syllable shares — the interactive paths
-     * through {@link LyricChain#commit}, the file readers, and the chain repairs in
-     * {@link LyricChain} that rewrite one script's lyric.
+     * blank text.
      *
      * @param script the script whose lyric is stored
      * @param lyric the lyric to hold for {@code script}
      */
-    public void putLyric(Script script, Lyric lyric) {
+    void putLyric(Script script, Lyric lyric) {
         lyrics.put(script, lyric);
     }
 
@@ -365,7 +360,7 @@ public abstract sealed class StaffElement implements LineContent, Cloneable
      *
      * @param script the script whose lyric is removed
      */
-    public void removeLyricForScript(Script script) {
+    void removeLyricForScript(Script script) {
         lyrics.remove(script);
     }
 

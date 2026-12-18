@@ -498,12 +498,11 @@ public final class ScoreView
 
     @Override
     public void replacePreviewElement(@Nullable StaffElement element) {
-        if (element instanceof NoteElement note
-            && EditModeManager.getPreviewElement() instanceof NoteElement currentNote) {
-            note.setStaffPosition(currentNote.getStaffPosition());
-        }
+        var positioned = element != null && EditModeManager.getPreviewElement() instanceof NoteElement currentNote
+            ? PreviewElementManager.withStaffPosition(element, currentNote.getStaffPosition())
+            : element;
 
-        EditModeManager.setPreviewElement(element);
+        EditModeManager.setPreviewElement(positioned);
     }
 
     public void clearSelection() {

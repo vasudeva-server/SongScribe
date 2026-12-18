@@ -20,10 +20,17 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.dom.Tempo;
 
 /**
  * A change to the song's tempo.
  */
 public record TempoChange(Tempo oldValue, Tempo newValue) implements DocumentMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new TempoChange(newValue, oldValue));
+    }
 }

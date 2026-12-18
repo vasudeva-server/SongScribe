@@ -21,7 +21,6 @@ package songscribe.dom;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -29,8 +28,6 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.message.MessageCenter;
-import songscribe.message.mutation.ElementField;
-import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.EditWasReplayedNotification;
@@ -296,21 +293,6 @@ final class EditSession extends ModificationSession {
         var edit = requireOpenEdit("applyChange");
         mutator.run();
         edit.batch.add(mutation);
-    }
-
-    @Override
-    @Nullable ElementModification modifyElement(
-        Line line, int index, EnumSet<ElementField> fields, Runnable mutator) {
-
-        if (!recordsChanges()) {
-            mutator.run();
-            return null;
-        }
-
-        var edit = requireOpenEdit("modifyElement");
-        var modification = ElementModification.recording(line, index, fields, mutator);
-        edit.batch.add(modification);
-        return modification;
     }
 
     @Override

@@ -36,6 +36,7 @@ import songscribe.dom.ChangeReport;
 import songscribe.dom.Key;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
+import songscribe.dom.Ss;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
@@ -62,7 +63,7 @@ class UndoHistoryTest extends UnitTest {
             makeEdits(song, EDITS_PAST_THE_HISTORY);
             undoEverything(undo);
 
-            assertThat(song.getRowHeightAdjustmentSs()).as("the first edit is past undoing").isNotZero();
+            assertThat(song.getRowHeightAdjustmentSs().value()).as("the first edit is past undoing").isNotZero();
             assertThat(undo.history().isModified()).isTrue();
         }
     }
@@ -136,7 +137,7 @@ class UndoHistoryTest extends UnitTest {
 
             history.withPendingOpName(
                 testCase.pendingName(),
-                () -> song.edit(testCase.label(), () -> song.setRowHeightAdjustmentSs(1)));
+                () -> song.edit(testCase.label(), () -> song.setRowHeightAdjustmentSs(new Ss(1))));
 
             assertThat(history.undoLabel())
                 .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, testCase.expectedName()));
@@ -157,13 +158,13 @@ class UndoHistoryTest extends UnitTest {
             undoEverything(undo);
         }
 
-        return EDITS_PAST_THE_HISTORY - (int) song.getRowHeightAdjustmentSs();
+        return EDITS_PAST_THE_HISTORY - (int) song.getRowHeightAdjustmentSs().value();
     }
 
     /** Makes {@code count} edits, each of which adds one to the row height adjustment. */
     private static void makeEdits(Song song, int count) {
         for (var edit = 0; edit < count; edit++) {
-            song.withModification(() -> song.setRowHeightAdjustmentSs(song.getRowHeightAdjustmentSs() + 1));
+            song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(song.getRowHeightAdjustmentSs().value() + 1)));
         }
     }
 

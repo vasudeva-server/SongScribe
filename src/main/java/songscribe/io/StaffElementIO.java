@@ -41,6 +41,7 @@ import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
@@ -394,7 +395,8 @@ public final class StaffElementIO {
                             if (typeStr != null) {
                                 try {
                                     var dynamicType = DynamicAttachment.DynamicType.valueOf(typeStr);
-                                    DocumentValidation.attachUnique(LOG, element, new DynamicAttachment(dynamicType));
+                                    element = DocumentValidation.attachUnique(
+                                        LOG, element, new DynamicAttachment(dynamicType));
                                 } catch (IllegalArgumentException e) {
                                     LOG.warn("Unknown dynamic type: {}, skipping", typeStr);
                                     droppedDynamic = true;
@@ -409,7 +411,7 @@ public final class StaffElementIO {
                         if (duration != null && beat != null && element != null) {
                             // New two-attribute format (v2.5+)
                             try {
-                                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
+                                element = DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
                                     new BeatChange(BeatUnit.valueOf(duration), BeatUnit.valueOf(beat))
                                 ));
                             } catch (IllegalArgumentException e) {
@@ -447,7 +449,7 @@ public final class StaffElementIO {
                 var t = tempoReader.endElement11(qName);
 
                 if (t != null) {
-                    DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(t));
+                    element = DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(t));
                     shownHiddenTempo |= tempoReader.shownHiddenMetronome();
                     where = Where.ELEMENT;
                 }
@@ -459,7 +461,7 @@ public final class StaffElementIO {
                 var read = annotationReader.endElement11(qName);
 
                 if (read != null) {
-                    read.attachTo(element);
+                    element = read.attachTo(element);
                     where = Where.ELEMENT;
                 }
             } else if (where == Where.LYRIC) {
@@ -482,7 +484,7 @@ public final class StaffElementIO {
                         if (lyric == null) {
                             LOG.warn("Dropping blank lyric syllable for lyric number {}", lyricNumber);
                         } else {
-                            element.putLyric(script, lyric);
+                            element = new ElementWrite.PutLyric(script, lyric).applied(element);
                         }
                     }
 
@@ -505,33 +507,39 @@ public final class StaffElementIO {
 
                 if (qName.equals(XML_NOTE)) {
                     if (stemForced && openElement instanceof NoteElement note) {
-                        note.setStem(new Stem.Forced(stemUp ? Direction.UP : Direction.DOWN));
+                        var direction = stemUp ? Direction.UP : Direction.DOWN;
+                        element = new ElementWrite.SetStem(new Stem.Forced(direction)).applied(note);
                     }
 
-                    return openElement;
+                    return element;
                 }
 
-                leaf.close(qName, (tag, str) -> applyElementTag(openElement, tag, str));
+                leaf.close(qName, (tag, str) -> element = applyElementTag(openElement, tag, str));
             }
 
             leaf.reset();
             return null;
         }
 
+        /**
+         * @return the element that holds the tag: {@code element}, or a written clone of it
+         */
         @SuppressWarnings("StatementWithEmptyBody")
-        private void applyElementTag(StaffElement element, String tag, String str) throws SAXException {
+        private StaffElement applyElementTag(StaffElement element, String tag, String str) throws SAXException {
             if (tag.equals(XML_XPOS)) {
                 // The stored layout position of a v1.1/v1.2 file. An element carries no
                 // position; layout re-spaces every line after load.
             } else if (tag.equals(XML_DOTTED)) {
                 // A legacy file may write dots on an element that takes none; they
                 // have nowhere to go.
-                if (element instanceof Dottable dottable) {
-                    dottable.setDots(Dots.of(DocumentValidation.parseIntOrThrow(LOG, tag, str)));
+                if (element instanceof Dottable) {
+                    return ElementWrite.withDots(element, Dots.of(DocumentValidation.parseIntOrThrow(LOG, tag, str)));
                 }
-            } else if (element instanceof NoteElement note && applyNoteTag(note, tag, str)) {
+            } else if (element instanceof NoteElement note
+                && applyNoteTag(note, tag, str) instanceof NoteElement writtenNote) {
                 // A tag only a note carries, written onto the note. A legacy file may
                 // write one on an element that is not a note; it has nowhere to go.
+                return writtenNote;
             } else if (tag.equals(XML_GLISSANDO_X1_TRANSLATE)
                 || tag.equals(XML_GLISSANDO_X2_TRANSLATE)) {
                 // Legacy manual-adjustment offsets — not supported; ignored.
@@ -545,7 +553,7 @@ public final class StaffElementIO {
                 // Legacy per-element trill tag — record the flag; LineIO coalesces into Trill spans.
                 trillFlagged = true;
             } else if (tag.equals(XML_FERMATA)) {
-                DocumentValidation.attachUnique(LOG, element, new FermataAttachment());
+                return DocumentValidation.attachUnique(LOG, element, new FermataAttachment());
             } else if (tag.equals(XML_STEM_DIRECTION_AUTO)) {
                 stemForced = true;
             } else if (tag.equals(XML_INVERT_FRACTION_BEAM_ORIENTATION)) {
@@ -557,16 +565,24 @@ public final class StaffElementIO {
                     throw DocumentValidation.corrupt(LOG, "Corrupt document: unknown beat change: '{}'", str);
                 }
 
-                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(beatChange));
+                return DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(beatChange));
             }
+
+            return element;
         }
 
-        private boolean applyNoteTag(NoteElement note, String tag, String str) throws SAXException {
+        /**
+         * @return the note that holds the tag: {@code note}, or a written clone of it; {@code null}
+         *     when the tag is not one that only a note carries
+         */
+        private @Nullable NoteElement applyNoteTag(NoteElement note, String tag, String str) throws SAXException {
+            ElementWrite<NoteElement> write;
+
             if (tag.equals(XML_STAFF_POSITION) || tag.equals(XML_YPOS)) {
                 var staffPositionSp = DocumentValidation.parseIntOrThrow(LOG, tag, str);
 
                 try {
-                    note.setStaffPosition(new StaffPosition(staffPositionSp));
+                    write = new ElementWrite.SetStaffPosition(new StaffPosition(staffPositionSp));
                 } catch (PitchOutOfRangeException e) {
                     throw DocumentValidation.corrupt(LOG, "Corrupt document: {}", e.detail());
                 }
@@ -582,27 +598,28 @@ public final class StaffElementIO {
                     changes.accidentalConverted();
                 }
 
-                note.choose(accidental);
+                write = new ElementWrite.Choose(accidental);
             } else if (tag.equals(XML_PREFIX_IN_PARENTHESIS)) {
                 // Read and ignored: parentheses are not tracked.
+                return note;
             } else if (tag.equals(XML_VOLUME) && str.equals("LOUDER")) {
-                note.putArticulation(new Articulation(ArticulationType.ACCENT));
+                write = new ElementWrite.PutArticulation(new Articulation(ArticulationType.ACCENT));
             } else if (tag.equals(XML_FORCE_ARTICULATION)) {
-                note.putArticulation(new Articulation(ArticulationType.ACCENT));
+                write = new ElementWrite.PutArticulation(new Articulation(ArticulationType.ACCENT));
             } else if (tag.equals(XML_DURATION_ARTICULATION)) {
-                note.putArticulation(new Articulation(ArticulationType.STACCATO));
+                write = new ElementWrite.PutArticulation(new Articulation(ArticulationType.STACCATO));
             } else if (tag.equals(XML_GLISSANDO)) {
                 // Legacy fall glissandos (saved as "SLIDE_OUT") load as falls. Everything else —
                 // "CONNECTED", an empty new-style <glissando/> tag, or a legacy
                 // integer pitch — loads as a connecting glissando.
-                note.setSlide("SLIDE_OUT".equals(str) ? Slide.FALL : Slide.GLISSANDO);
+                write = new ElementWrite.SetSlide("SLIDE_OUT".equals(str) ? Slide.FALL : Slide.GLISSANDO);
             } else if (tag.equals(XML_FALL)) {
-                note.setSlide(Slide.FALL);
+                write = new ElementWrite.SetSlide(Slide.FALL);
             } else {
-                return false;
+                return null;
             }
 
-            return true;
+            return write.applied(note);
         }
 
         private Syllabic storedSyllabic() {

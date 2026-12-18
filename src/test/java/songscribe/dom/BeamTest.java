@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -32,7 +31,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -179,8 +177,8 @@ class BeamTest extends UnitTest {
             new KeptCase("inserting a grace note inside it, which the beam passes over",
                 line -> line.addElement(INTERIOR_INDEX, graceQuaver())),
             new KeptCase("modifying a member",
-                line -> line.modifyElement(INTERIOR_INDEX, EnumSet.of(ElementField.DOT_COUNT),
-                    () -> ((NoteElement) line.getElement(INTERIOR_INDEX)).setDots(Dots.ONE)))
+                line -> line.write((NoteElement) line.getElement(INTERIOR_INDEX),
+                    new ElementWrite.SetDots<NoteElement>(Dots.ONE)))
         );
     }
 

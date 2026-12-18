@@ -31,6 +31,7 @@ import songscribe.dom.ChangeReport;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElementFactory;
 import songscribe.message.notification.EditWasReplayedNotification;
 import songscribe.message.notification.SongWasEditedNotification;
@@ -75,7 +76,7 @@ class ReportPanelStatusTest extends UnitTest {
      */
     private static SongWasEditedNotification editWithOneChange(Song song) {
         try (var undo = new SongUndo()) {
-            song.withModification(() -> song.setRowHeightAdjustmentSs(1));
+            song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
 
             return new SongWasEditedNotification(song, undo.edits().getFirst().getEdit(), ONE_CHANGE, null);
         }

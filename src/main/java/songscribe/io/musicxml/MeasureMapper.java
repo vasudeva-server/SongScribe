@@ -53,6 +53,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
 import songscribe.dom.ElementInLine;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
@@ -434,9 +435,8 @@ final class MeasureMapper {
         }
 
         requireKeyChangePosition(line);
-        var keyChange = new KeyChangeElement(key);
-        keyChange.setUserXOffsetSs(MusicXmlUnits.horizontalOffsetSs(relativeX));
-        draft.append(keyChange);
+        var offset = new ElementWrite.SetUserXOffset(MusicXmlUnits.horizontalOffsetSs(relativeX));
+        draft.append(offset.applied(new KeyChangeElement(key)));
     }
 
     /**
@@ -587,9 +587,8 @@ final class MeasureMapper {
         var breathMarkXOffsetSs = mapped.breathMarkXOffsetSs();
 
         if (breathMarkXOffsetSs != null) {
-            var breathMark = appendToCurrentLine(ElementType.BREATH_MARK);
-            breathMark.element().setUserXOffsetSs(breathMarkXOffsetSs);
-            site.lastElement = breathMark;
+            var offset = new ElementWrite.SetUserXOffset(breathMarkXOffsetSs);
+            site.lastElement = draft.append(offset.applied(ElementType.BREATH_MARK.newInstance()));
         }
     }
 
@@ -1083,7 +1082,7 @@ final class MeasureMapper {
                         ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT,
                         through(open.opener().placed(), note.placed()));
                 } else {
-                    glissando.setSlide(Slide.GLISSANDO);
+                    open.opener().line().write(glissando, new ElementWrite.SetSlide(Slide.GLISSANDO));
                 }
 
                 open = null;

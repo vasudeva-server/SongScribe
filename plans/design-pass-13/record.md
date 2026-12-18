@@ -11,7 +11,7 @@ Run by `/design-pass 13` — register row `13`, *Mutations*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the mutation vocabulary (23 types in `message/mutation`); no tests of its own, covered by `dom/DeliveredEditTest`, `ChainEditTest`, `BatchReplay`, `InheritanceChainTest`; no ownership question. |
 | 2 Class design | ✅ | ✅ | [plan-step-2.md](./plan-step-2.md) | The drag, the arrow key and the undo of a pitch move are covered by `e2e/PitchMoveSignsTest`, which passed. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | [plan-step-3.md](./plan-step-3.md) | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -111,6 +111,10 @@ to be. Deleted from the register when claimed.
 - **→ Step 3.** `ModificationSession.modifyElement` returns `@Nullable ElementModification` (null when not recording).
 - **→ Step 4.** `SongStartRule.java:108-118` and `EndingSectionRule.java:85-96` bind unused pattern variables. Component names differ across records (`oldElement`/`beforeElement`, `line`/`deletedLine`).
 - **→ Step 5.** `ChainEditTest.java:49` hand-builds an `ElementModification`; `TupletTest.java:252` names `TRILL`; `DeliveredEditTest.java:244-252` switches on the field enums that C2 deletes.
+- **→ Step 4.** `DocumentMutation.java:24-25` ("Neither value is null") is a clause that the `@NullMarked` component types carry (findings-3 C12); keep it only if a caller needs it.
+- **→ Step 4.** `Line.addTie` and `Line.removeTie` state "the anchor is on this line" in their Javadoc only; no code checks it.
+- **→ Step 5.** `AccidentalChainTest.java:338` and `:371` call `ChainEdit.modified` directly; check them if step 3 changes its signature.
+- **→ Step 5.** `DeliveredEditTest.deliveryCases` does not round-trip `LyricsChange`, `FootnotesChange` or `RowHeightAdjustmentChange`, because no edit makes them.
 - **→ Step 5.** The package has no test directory of its own. Coverage sits in `dom/DeliveredEditTest`. Check which tests belong with which type.
 
 ## Domain promises decided

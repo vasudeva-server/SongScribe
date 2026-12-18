@@ -133,9 +133,10 @@ class LegacyLyricsImporterTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("slotCases")
     void testABlobsSyllablesLandWhereThePreTwoProgramPutThem(SlotCase testCase) {
-        var song = compactSong(Key.NO_ACCIDENTALS,testCase.notations().toArray(String[]::new));
+        var song = compactSong(Key.NO_ACCIDENTALS, testCase.notations().toArray(String[]::new));
 
-        LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), new ReaderChanges());
+        song.withModification(
+            () -> LegacyLyricsImporter.importLegacyLyrics(song.getLines(), testCase.blob(), new ReaderChanges()));
 
         assertThat(notation(song)).containsExactlyElementsOf(testCase.expected());
     }

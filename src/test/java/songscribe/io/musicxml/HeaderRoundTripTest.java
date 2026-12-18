@@ -96,14 +96,14 @@ class HeaderRoundTripTest extends UnitTest {
             new LineRest(LineRest.DEFAULT.valueSs() + LINE_REST_EXTRA_SS),
             ATTRIBUTION_OFFSET_SS);
         var song = atLayout(layout, () -> fullSong(EnumSet.noneOf(FontKey.class)));
-        song.setRowHeightAdjustmentSs(ROW_HEIGHT_ADJUSTMENT_SS);
+        song.setRowHeightAdjustmentSs(new Ss(ROW_HEIGHT_ADJUSTMENT_SS));
 
         var reopened = roundTrip(song);
 
         assertThat(reopened.getLineWidthSs()).isEqualTo(layout.lineWidth());
         assertThat(reopened.getLineRest()).isEqualTo(layout.lineRest());
         assertThat(reopened.getAttributionUserYOffsetSs()).isEqualTo(layout.attributionUserYOffsetSs());
-        assertThat(reopened.getRowHeightAdjustmentSs()).isEqualTo(ROW_HEIGHT_ADJUSTMENT_SS);
+        assertThat(reopened.getRowHeightAdjustmentSs().value()).isEqualTo(ROW_HEIGHT_ADJUSTMENT_SS);
     }
 
     @Test

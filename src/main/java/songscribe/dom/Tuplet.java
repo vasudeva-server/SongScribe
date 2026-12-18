@@ -22,7 +22,6 @@ package songscribe.dom;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Collections;
 import java.util.List;
 
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -161,7 +160,7 @@ public final class Tuplet extends Span<StaffElement> {
      *       pitched notes than {@link TupletValidator} demands.</li>
      *   <li>A modification of an element inside the bracket, endpoints included, removes it when
      *       it writes {@link ElementField#FERMATA}, because a fermata leaves the group's timing
-     *       indefinite, or a field of {@link ElementField#DURATION_AFFECTING}.</li>
+     *       indefinite, or a field for which {@link ElementField#affectsDuration} holds.</li>
      * </ul>
      *
      * @param change the pending change, not yet applied to {@code change.line()}
@@ -206,7 +205,7 @@ public final class Tuplet extends Span<StaffElement> {
             return new SpanOutcome.Remove(TupletValidator.Reason.FERMATA);
         }
 
-        return interiorChangedWhen(!Collections.disjoint(fields, ElementField.DURATION_AFFECTING));
+        return interiorChangedWhen(fields.stream().anyMatch(ElementField::affectsDuration));
     }
 
     private static SpanOutcome interiorChangedWhen(boolean invalidated) {

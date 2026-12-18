@@ -23,16 +23,15 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.util.EnumSet;
 
 import songscribe.Strings;
 import songscribe.dom.Accidental;
 import songscribe.dom.ChainedAccidental;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.message.MessageCenter;
 import songscribe.message.command.UpdatePreviewElementCommand;
-import songscribe.message.mutation.ElementField;
 import songscribe.prefs.Prefs;
 import songscribe.prefs.PrefsKey;
 import songscribe.ui.component.MainFrame;
@@ -57,8 +56,6 @@ import songscribe.ui.playback.PlayThread;
  */
 // Widens: the accidental glyph is drawn to the left of the notehead, inside the note's column.
 public final class AccidentalAction extends NoteOnlyAction implements UIAction.WidensColumn<NoteElement> {
-
-    private static final EnumSet<ElementField> MODIFIED_FIELDS = EnumSet.of(ElementField.ACCIDENTAL);
 
     /**
      * Live in grace mode, where no staff selection is possible, so the toggle only decorates
@@ -216,17 +213,13 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
      * on.
      */
     @Override
-    public void applyToElement(Line line, int index, NoteElement element, Toggle toggle) {
-        element.choose(toggle == Toggle.APPLY ? accidental : keyAlterationAt(line, index, element));
+    public ElementWrite<NoteElement> writeFor(Line line, int index, NoteElement element, Toggle toggle) {
+        return new ElementWrite.Choose(
+            toggle == Toggle.APPLY ? accidental : keyAlterationAt(line, index, element));
     }
 
     private static Accidental keyAlterationAt(Line line, int index, NoteElement note) {
         return line.keyBefore(index).alterationAt(note.getStaffPosition());
-    }
-
-    @Override
-    public EnumSet<ElementField> modifiedFields() {
-        return MODIFIED_FIELDS;
     }
 
     @Override

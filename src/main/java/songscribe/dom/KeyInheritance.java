@@ -20,10 +20,10 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -57,8 +57,7 @@ public final class KeyInheritance {
     private final Song song;
 
     /**
-     * State, not a cache: every change that can move a key drives {@link #maintainInvariant} or
-     * {@link #maintainAfterModification} rather than an invalidate-and-recompute path.
+     * State, not a cache: every change that can move a key drives {@link #maintainInvariant} rather than an invalidate-and-recompute path.
      */
     private final Map<Line, Key> inheritedKeys = new IdentityHashMap<>();
 
@@ -91,15 +90,6 @@ public final class KeyInheritance {
         }
 
         propagateInheritedKeys(keyMoveOf(mutation));
-    }
-
-    /**
-     * For a change to one element of {@code line} in place, which need not have been recorded.
-     *
-     * @param fields every field the change rewrote
-     */
-    void maintainAfterModification(Line line, EnumSet<ElementField> fields) {
-        propagateInheritedKeys(modificationKeyMove(line, fields));
     }
 
     /**
@@ -138,7 +128,7 @@ public final class KeyInheritance {
         };
     }
 
-    private @Nullable KeyMove modificationKeyMove(Line line, EnumSet<ElementField> fields) {
+    private @Nullable KeyMove modificationKeyMove(Line line, Set<ElementField> fields) {
         return midLineKeyMove(line, fields.contains(ElementField.KEY));
     }
 

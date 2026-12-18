@@ -19,13 +19,10 @@
  */
 package songscribe.dom;
 
-import java.util.EnumSet;
 import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.mutation.ElementField;
-import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.Mutation;
 
 /**
@@ -64,14 +61,6 @@ sealed abstract class ModificationSession permits EditSession, LoadSession {
     abstract void whenAccepted(Runnable followUp);
 
     abstract void applyChange(Mutation mutation, Runnable mutator);
-
-    /**
-     * @param mutator it changes the element at {@code index} and rewrites nothing outside
-     *                {@code fields}
-     * @return null when the change was made and nothing was recorded
-     */
-    abstract @Nullable ElementModification modifyElement(
-        Line line, int index, EnumSet<ElementField> fields, Runnable mutator);
 
     abstract void report(RecordedChange change);
 }

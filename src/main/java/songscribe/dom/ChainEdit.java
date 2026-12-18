@@ -19,8 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.Collections;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -244,11 +242,8 @@ public final class ChainEdit {
         };
     }
 
-    private static final EnumSet<ElementField> WALKED_FIELDS =
-        EnumSet.of(ElementField.PITCH, ElementField.ACCIDENTAL, ElementField.KEY);
-
     private static @Nullable ChainEdit ofModification(ElementModification modification) {
-        if (Collections.disjoint(modification.fields(), WALKED_FIELDS)) {
+        if (modification.fields().stream().noneMatch(ElementField::entersAccidentalChain)) {
             return null;
         }
 

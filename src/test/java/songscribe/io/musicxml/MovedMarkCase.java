@@ -37,6 +37,7 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.Ending;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
@@ -146,7 +147,7 @@ record MovedMarkCase(
                 var attachment = builder.get();
                 attachment.setUserOffset(offset);
 
-                return songWithMarkedNote(note -> note.putAttachment(attachment));
+                return songWithMarkedNote(note -> ElementFixtures.putAttachment(note, attachment));
             },
             line -> line.getElement(MARKED_NOTE).getAttachments(),
             writtenOn);
@@ -160,7 +161,7 @@ record MovedMarkCase(
                 var articulation = new Articulation(type);
                 articulation.setUserOffset(offset);
 
-                return songWithMarkedNote(note -> note.putArticulation(articulation));
+                return songWithMarkedNote(note -> ElementFixtures.putArticulation(note, articulation));
             },
             line -> ((NoteElement) line.getElement(MARKED_NOTE)).getArticulations(),
             Map.of(elementOf(type), 1)));

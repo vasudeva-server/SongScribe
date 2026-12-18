@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.Strings;
 import songscribe.dom.DocumentScale;
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.ProjectedEdit;
@@ -42,7 +43,6 @@ import songscribe.layout.ElementColumn;
 import songscribe.layout.ElementColumnBuilder;
 import songscribe.layout.HorizontalSpacingCalculator;
 import songscribe.layout.InsertionSpacingCalculator;
-import songscribe.message.mutation.ElementField;
 import songscribe.message.notification.GraceModeStateDidChangeNotification;
 import songscribe.ui.LocalizedMessage;
 import songscribe.ui.OptionDialogs;
@@ -566,7 +566,7 @@ public final class GraceModeManager {
             // was in progress. A drag-right connection's host is already there.
             var hostNote = hostInsertion != null ? hostInsertion.land() : line.getElement(hostNoteIndex);
 
-            line.modifyElement(graceNoteIndex, ElementField.SLIDE, () -> note.setSlide(Slide.GLISSANDO));
+            line.write(note, new ElementWrite.SetSlide(Slide.GLISSANDO));
 
             // Runs after the glissando: the pair must be established for the sync to converge.
             line.normalizeGracePair(graceNoteIndex);

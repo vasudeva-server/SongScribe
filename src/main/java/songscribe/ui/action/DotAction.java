@@ -21,23 +21,20 @@
 package songscribe.ui.action;
 
 import java.awt.event.KeyEvent;
-import java.util.EnumSet;
 
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
-import songscribe.message.mutation.ElementField;
 import songscribe.ui.component.MainFrame;
 
 // Widens: each dot is drawn to the right of the notehead, inside the note's column.
 public final class DotAction<E extends StaffElement & Dottable> extends PreviewElementAction
     implements UIAction.ElementModifiable<E>, UIAction.WidensColumn<E> {
-
-    private static final EnumSet<ElementField> MODIFIED_FIELDS = EnumSet.of(ElementField.DOT_COUNT);
 
     private final Dots dots;
 
@@ -119,12 +116,7 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
     }
 
     @Override
-    public void applyToElement(Line line, int index, E element, Toggle toggle) {
-        element.setDots(toggle == Toggle.APPLY ? dots : Dots.NONE);
-    }
-
-    @Override
-    public EnumSet<ElementField> modifiedFields() {
-        return MODIFIED_FIELDS;
+    public ElementWrite<E> writeFor(Line line, int index, E element, Toggle toggle) {
+        return new ElementWrite.SetDots<>(toggle == Toggle.APPLY ? dots : Dots.NONE);
     }
 }

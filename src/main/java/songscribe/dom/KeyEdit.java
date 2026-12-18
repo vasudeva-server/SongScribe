@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import songscribe.dom.StaffElementRun.EffectiveRange;
-import songscribe.message.mutation.ElementField;
 
 /**
  * A key written at a {@link KeyChangeSite}, before it happens: the elements it inserts, the key
@@ -227,7 +226,7 @@ public final class KeyEdit {
 
         @Override
         public void commit() {
-            line().modifyElement(index(), ElementField.KEY, () -> keyChange.setKey(key));
+            line().write(keyChange, new ElementWrite.SetKey(key));
         }
     }
 

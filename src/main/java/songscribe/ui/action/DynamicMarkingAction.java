@@ -20,21 +20,17 @@
 
 package songscribe.ui.action;
 
-import java.util.EnumSet;
-
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.message.mutation.ElementField;
+import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
 public final class DynamicMarkingAction extends NoteOnlyAction {
-
-    private static final EnumSet<ElementField> MODIFIED_FIELDS =
-        EnumSet.of(AttachmentKind.DYNAMIC.field());
 
     private final DynamicType dynamicType;
 
@@ -99,17 +95,10 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
     }
 
     @Override
-    public void applyToElement(Line line, int index, NoteElement element, Toggle toggle) {
-        if (toggle == Toggle.REMOVE) {
-            element.removeAttachment(AttachmentKind.DYNAMIC);
-        } else {
-            element.putAttachment(new DynamicAttachment(dynamicType));
-        }
-    }
-
-    @Override
-    public EnumSet<ElementField> modifiedFields() {
-        return MODIFIED_FIELDS;
+    public ElementWrite<StaffElement> writeFor(Line line, int index, NoteElement element, Toggle toggle) {
+        return toggle == Toggle.REMOVE
+            ? new ElementWrite.RemoveAttachment(AttachmentKind.DYNAMIC)
+            : new ElementWrite.PutAttachment(new DynamicAttachment(dynamicType));
     }
 
     @Override

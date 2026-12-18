@@ -22,8 +22,6 @@ package songscribe.dom;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.mutation.ElementField;
-
 /**
  * One element of a {@link LyricRun}, as a place a walk along the lyrics stands on and steps from,
  * so that a word or a melisma can be followed across a line break into the neighboring run.
@@ -180,7 +178,7 @@ public record LyricPosition<R extends LyricRun<R>>(R run, StaffElement element) 
         BACKWARD
     }
 
-    void modifyElement(ElementField field, Runnable mutator) {
-        run.modifyElement(index(), field, mutator);
+    void write(ElementWrite<StaffElement> write) {
+        run.write(element(), write);
     }
 }

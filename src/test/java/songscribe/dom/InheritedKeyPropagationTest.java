@@ -34,7 +34,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSong;
@@ -212,8 +211,7 @@ class InheritedKeyPropagationTest extends UnitTest {
                 song -> {
                     var line = song.getLine(SECOND_LINE);
                     var keyChange = (KeyChangeElement) line.getElement(KEY_CHANGE_INDEX);
-                    song.withModification(() -> line.modifyElement(
-                        KEY_CHANGE_INDEX, ElementField.KEY, () -> keyChange.setKey(OWN_KEY)));
+                    song.withModification(() -> line.write(keyChange, new ElementWrite.SetKey(OWN_KEY)));
                 },
                 List.of(DOCUMENT_KEY, DOCUMENT_KEY, OWN_KEY, OWN_KEY)),
             new PropagationCase(
@@ -270,8 +268,7 @@ class InheritedKeyPropagationTest extends UnitTest {
                 song -> {
                     var line = song.getLine(SECOND_LINE);
                     var keyChange = (KeyChangeElement) line.getElement(KEY_CHANGE_INDEX);
-                    song.withModification(() -> line.modifyElement(
-                        KEY_CHANGE_INDEX, ElementField.KEY, () -> keyChange.setKey(OWN_KEY)));
+                    song.withModification(() -> line.write(keyChange, new ElementWrite.SetKey(OWN_KEY)));
                 }));
     }
 

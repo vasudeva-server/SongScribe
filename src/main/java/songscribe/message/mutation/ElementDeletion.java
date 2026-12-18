@@ -20,6 +20,7 @@
 
 package songscribe.message.mutation;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import songscribe.dom.Line;
@@ -30,12 +31,32 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * Mutation recording the deletion of a contiguous range of elements from a line; a single
  * element is a range of one.
  *
- * @param deletedElements the removed elements, in order; {@code range.size()} of them
+ * @param begin the index the first removed element had
+ * @param deletedElements the removed elements, in order, starting at {@code begin}; not empty
  */
-public record ElementDeletion(Line line, ElementRange range, List<StaffElement> deletedElements)
+public record ElementDeletion(Line line, int begin, List<StaffElement> deletedElements)
     implements LineScopedMutation {
 
     public ElementDeletion {
         deletedElements = List.copyOf(deletedElements);
+    }
+
+    /**
+     * @return the indices the removed elements had, derived from {@link #begin()} and
+     *     {@link #deletedElements()}
+     */
+    public ElementRange range() {
+        return new ElementRange(begin, begin + deletedElements.size() - 1);
+    }
+
+    @Override
+    public List<Mutation> inverse() {
+        var insertions = new ArrayList<Mutation>(deletedElements.size());
+
+        for (var i = 0; i < deletedElements.size(); i++) {
+            insertions.add(new ElementInsertion(line, begin + i, deletedElements.get(i)));
+        }
+
+        return List.copyOf(insertions);
     }
 }

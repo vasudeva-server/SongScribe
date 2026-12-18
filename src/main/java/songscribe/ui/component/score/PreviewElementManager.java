@@ -31,6 +31,7 @@ import net.engio.mbassy.listener.References;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementLocation;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
@@ -38,7 +39,6 @@ import songscribe.dom.ViewPx;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.ElementSeat;
 import songscribe.message.Message;
-import songscribe.message.MessageCenter;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.ApplicationDidBecomeActiveNotification;
 import songscribe.message.notification.ApplicationDidEnterBackgroundNotification;
@@ -46,7 +46,6 @@ import songscribe.message.notification.DialogVisibilityDidChangeNotification;
 import songscribe.message.notification.InsertionPointModeDidChangeNotification;
 import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
-import songscribe.message.notification.PreviewElementDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.ZoomDidChangeNotification;
 import songscribe.ui.Mode;
@@ -559,13 +558,8 @@ public final class PreviewElementManager {
         EditModeManager.setPreviewElementVisible(previewElementVisible);
 
         if (previewElement != null) {
-            applyStaffPosition(previewElement, staffPosition);
-
-            // Only report content for a visible preview; when hidden, setPreviewElementVisible
-            // has already cleared the status bar and this must not overwrite that.
-            if (previewElementVisible) {
-                MessageCenter.post(new PreviewElementDidChangeNotification(previewElement, line, xIndex));
-            }
+            // The grace-note paths read the hovered pitch from the preview element itself.
+            EditModeManager.setHoveredPreviewElement(withStaffPosition(previewElement, staffPosition), line, xIndex);
         }
 
         if (configurationChanged) {
@@ -729,9 +723,13 @@ public final class PreviewElementManager {
         }
     }
 
-    static void applyStaffPosition(StaffElement element, StaffPosition staffPosition) {
-        if (element instanceof NoteElement note) {
-            note.setStaffPosition(staffPosition);
-        }
+    /**
+     * @return a clone of {@code element} at {@code staffPosition} when it is a note, and
+     *     {@code element} itself otherwise; {@code element} is untouched
+     */
+    public static StaffElement withStaffPosition(StaffElement element, StaffPosition staffPosition) {
+        return element instanceof NoteElement note
+            ? new ElementWrite.SetStaffPosition(staffPosition).applied(note)
+            : element;
     }
 }

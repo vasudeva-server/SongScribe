@@ -20,10 +20,17 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 /**
  * A change to one of the song's lyric texts. No edit makes one until the planned lyric editor of
  * {@code TODOS.md} does.
  */
 public record LyricsChange(LyricsField field, String oldValue, String newValue)
     implements DocumentMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new LyricsChange(field, newValue, oldValue));
+    }
 }

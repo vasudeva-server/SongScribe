@@ -20,6 +20,8 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.dom.Line;
 import songscribe.dom.Span;
 
@@ -34,4 +36,9 @@ import songscribe.dom.Span;
  */
 public record SpanRemoval(Line line, Span<?> span)
     implements LineScopedMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new SpanAddition(line, span));
+    }
 }

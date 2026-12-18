@@ -59,7 +59,11 @@ public record ReadAnnotation(Annotation annotation, UserOffset offset) {
         return new ReadAnnotation(Annotation.of(text, alignment, placement), offset);
     }
 
-    public void attachTo(StaffElement element) throws SAXException {
-        DocumentValidation.attachUnique(LOG, element, new AnnotationAttachment(annotation), offset);
+    /**
+     * @return as {@link DocumentValidation#attachUnique(Logger, StaffElement, songscribe.dom.Attachment)}
+     *     answers
+     */
+    public StaffElement attachTo(StaffElement element) throws SAXException {
+        return DocumentValidation.attachUnique(LOG, element, new AnnotationAttachment(annotation), offset);
     }
 }

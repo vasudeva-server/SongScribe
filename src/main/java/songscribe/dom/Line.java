@@ -20,9 +20,7 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -30,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.error.RuntimeError;
 import songscribe.message.mutation.ElementDeletion;
-import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.ElementInsertion;
 import songscribe.message.mutation.ElementModification;
 import songscribe.message.mutation.ElementReplacement;
@@ -147,7 +144,7 @@ public final class Line implements LyricRun<Line> {
     public void setKey(@Nullable Key key) {
         var normalized = normalizedOwnKey(key);
 
-        if (Objects.equals(this.key, normalized)) {
+        if (this.key == normalized) {
             return;
         }
 
@@ -454,14 +451,34 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * The posted {@link ElementModification} holds the element's state from before and after
-     * {@code mutator}, so undo and redo restore either one without the caller taking a copy.
+     * The one way to write an element that is on this line. A write made any other way is
+     * invisible to undo and to the chain walk: undo then misses it, and the accidentals after it
+     * are not decided.
      *
-     * @param mutator it rewrites nothing but {@code field}
+     * <p>Requires that {@code writes} is not empty, and that an edit is open unless the song is
+     * loading or recording is suspended; then the writes land and nothing is recorded.
+     *
+     * @effects afterwards {@code element} holds {@code writes}, applied in order, and the song's
+     *     edit holds exactly one {@link ElementModification} of it, so undo restores the element in
+     *     place and keeps its identity
+     * @effects the spans, the key invariant and the accidental states are judged by the fields that
+     *     {@code writes} name, as for every recorded change
+     * @throws IllegalArgumentException if {@code element} is not on this line
+     * @throws IllegalStateException if an edit must be open and none is; nothing is written
      */
+    @SafeVarargs
     @Override
-    public void modifyElement(int index, ElementField field, Runnable mutator) {
-        modifyElement(index, EnumSet.of(field), mutator);
+    public final <E extends StaffElement> void write(E element, ElementWrite<? super E>... writes) {
+        var writeList = List.of(writes);
+        var index = getElementIndex(element);
+
+        // Before the clones: a sweep that removes a tie rewrites the anchor note, and both
+        // clones must hold the state the sweep left, or replaying the modification would put
+        // back what the sweep removed.
+        spans.sweep(new ElementChange.Modification(this, index, ElementWrite.fieldsOf(writeList)));
+
+        var modification = ElementModification.from(this, index, element, writeList);
+        applyChange(modification, () -> writeList.forEach(write -> write.applyTo(element)));
     }
 
     @Override
@@ -482,17 +499,6 @@ public final class Line implements LyricRun<Line> {
     @Override
     public LyricChain<Line> lyricChain(Script script) {
         return new LyricChain<>(this, script);
-    }
-
-    /**
-     * @param mutator it rewrites nothing outside {@code fields}
-     */
-    public void modifyElement(int index, EnumSet<ElementField> fields, Runnable mutator) {
-        // Asked before the mutator runs, like every other sweep, so a span judges the
-        // element as it stands; only which fields change is what a span reads.
-        spans.sweep(new ElementChange.Modification(this, index, fields));
-
-        song.modifyElement(this, index, fields, mutator);
     }
 
     @Override
@@ -546,7 +552,7 @@ public final class Line implements LyricRun<Line> {
         spans.sweep(new ElementChange.Deletion(this, range));
 
         applyChange(
-            new ElementDeletion(this, range, deletedElements),
+            new ElementDeletion(this, range.begin(), deletedElements),
             () -> {
                 deletedElements.forEach(this::detach);
                 elementList.remove(range);
@@ -876,7 +882,7 @@ public final class Line implements LyricRun<Line> {
         var holdsEnd = contains(end);
         var begin = holdsAnchor ? getElementIndex(anchor) : 0;
         var last = holdsEnd ? getElementIndex(end) : elementCount() - 1;
-        @Nullable Edge openEdge = null;
+        Edge openEdge = null;
 
         if (!holdsAnchor) {
             openEdge = Edge.START;

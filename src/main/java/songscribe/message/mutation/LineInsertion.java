@@ -20,6 +20,8 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.dom.Line;
 
 /**
@@ -27,4 +29,9 @@ import songscribe.dom.Line;
  */
 public record LineInsertion(int lineIndex, Line line)
     implements Mutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new LineDeletion(lineIndex, line));
+    }
 }

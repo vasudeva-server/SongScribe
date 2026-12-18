@@ -54,8 +54,10 @@ public final class RestElement extends StructuralElement implements Dottable {
         return dots;
     }
 
-    @Override
-    public void setDots(Dots dots) {
+    /**
+     * Written as given; a boundary converts a raw count through {@link Dots#of(int)} first.
+     */
+    void setDots(Dots dots) {
         this.dots = dots;
     }
 

@@ -175,7 +175,7 @@ class DeliveredEditTest extends UnitTest {
             caseOf("the song's fonts changed", FontChange.class,
                 song -> () -> song.setFonts(largerTitleFont(song))),
             caseOf("the song's row height changed", RowHeightAdjustmentChange.class,
-                song -> () -> song.setRowHeightAdjustmentSs(song.getRowHeightAdjustmentSs() + SHIFT_SS)),
+                song -> () -> song.setRowHeightAdjustmentSs(new Ss(song.getRowHeightAdjustmentSs().value() + SHIFT_SS))),
             caseOf("the song's under lyrics changed", LyricsChange.class, LyricsField.UNDER,
                 song -> () -> song.setUnderLyrics(LYRICS)),
             caseOf("the song's Bangla lyrics changed", LyricsChange.class, LyricsField.BANGLA,

@@ -28,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
@@ -111,7 +112,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
     @Test
     void testRelativeXIsIgnoredWhenTheDocumentDoesNotVouchForIt() throws Exception {
         var note = crotchet();
-        note.setUserXOffsetSs(X_OFFSET_SS);
+        ElementFixtures.setUserXOffsetSs(note, X_OFFSET_SS);
         var xml = writeToString(songOfLines(List.of(note)));
 
         var withoutDeclaration = NOTE_RELATIVE_X_SUPPORTS.matcher(xml).replaceAll("");

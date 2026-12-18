@@ -22,7 +22,6 @@ package songscribe.dom;
 
 import java.util.List;
 
-import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
@@ -67,7 +66,7 @@ final class MutationReplayer {
      */
     void undo(List<? extends Mutation> mutations) {
         for (var i = mutations.size() - 1; i >= 0; i--) {
-            applyUndo(mutations.get(i));
+            mutations.get(i).inverse().forEach(this::replay);
         }
     }
 
@@ -76,43 +75,13 @@ final class MutationReplayer {
      *                  unreplayed change
      */
     void redo(List<? extends Mutation> mutations) {
-        mutations.forEach(this::applyRedo);
+        mutations.forEach(this::replay);
     }
 
-    private void applyUndo(Mutation mutation) {
-        switch (mutation) {
-            case ElementInsertion(var line, var index, var _) ->
-                line.removeRange(ElementRange.single(index));
-            case ElementDeletion(var line, var range, var deletedElements) -> {
-                for (var i = 0; i < deletedElements.size(); i++) {
-                    line.addElement(range.begin() + i, deletedElements.get(i));
-                }
-            }
-            case ElementReplacement(var line, var index, var oldElement, var _) ->
-                line.setElementStructurally(index, oldElement);
-            case ElementModification modification ->
-                restoreElementState(modification.inverse());
-            case LineInsertion(var lineIndex, var _) -> song.removeLineStructurally(lineIndex);
-            case LineDeletion(var lineIndex, var deletedLine) -> song.insertLineStructurally(lineIndex, deletedLine);
-            case LineKeyChange(var line, var oldKey, var _) -> line.writeKey(oldKey);
-            case SpanAddition(var _, var span) -> span.removeFrom();
-            case SpanRemoval(var _, var span) -> span.addTo();
-            case TieAddition(var line, var anchor) -> line.removeTie(anchor);
-            case TieRemoval(var line, var anchor) -> line.addTie(anchor);
-            case AccidentalRestamp restamp -> restoreAccidentalState(restamp.inverse());
-            case SongMetadataChange(var oldValue, var _) -> song.setMetadata(oldValue);
-            case TempoChange(var oldValue, var _) -> song.setTempo(oldValue);
-            case FootnotesChange(var oldValue, var _) -> song.setFootnotes(oldValue);
-            case RowHeightAdjustmentChange(var oldValue, var _) -> song.setRowHeightAdjustmentSs(oldValue);
-            case LyricsChange(var field, var oldValue, var _) -> applyLyricsField(field, oldValue);
-            case FontChange(var oldValue, var _) -> song.setFonts(oldValue);
-        }
-    }
-
-    private void applyRedo(Mutation mutation) {
+    private void replay(Mutation mutation) {
         switch (mutation) {
             case ElementInsertion(var line, var index, var element) -> line.addElement(index, element);
-            case ElementDeletion(var line, var range, var _) -> line.removeRange(range);
+            case ElementDeletion deletion -> deletion.line().removeRange(deletion.range());
             case ElementReplacement(var line, var index, var _, var newElement) ->
                 line.setElementStructurally(index, newElement);
             case ElementModification modification ->

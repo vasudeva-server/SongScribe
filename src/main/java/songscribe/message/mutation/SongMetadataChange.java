@@ -20,10 +20,17 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.dom.SongMetadata;
 
 /**
  * A change to the song's metadata, as full {@link SongMetadata} snapshots.
  */
 public record SongMetadataChange(SongMetadata oldValue, SongMetadata newValue) implements DocumentMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new SongMetadataChange(newValue, oldValue));
+    }
 }

@@ -20,8 +20,6 @@
 
 package songscribe.message.mutation;
 
-import java.util.EnumSet;
-
 public enum ElementField {
     SLIDE,
     PITCH,
@@ -40,8 +38,34 @@ public enum ElementField {
      * keys that the following lines inherit are brought up to date only for a modification that
      * does, in an undo and a redo too.
      */
-    KEY;
+    KEY,
 
-    /** A modification inside a tuplet's bracket that rewrites a field in this set removes the tuplet; see {@code Tuplet.outcomeFor}. */
-    public static final EnumSet<ElementField> DURATION_AFFECTING = EnumSet.of(DOT_COUNT);
+    /** The sideways offset the user gave an element. */
+    USER_X_OFFSET;
+
+    /**
+     * A modification of this field changes how long the element sounds. A new field must be
+     * classified here, because a tuplet whose member changes its duration no longer fills its
+     * bracket and is removed.
+     */
+    public boolean affectsDuration() {
+        return switch (this) {
+            case DOT_COUNT -> true;
+            case SLIDE, PITCH, STEM, FERMATA, ACCIDENTAL, ARTICULATION, DYNAMIC, METRONOME, ANNOTATION,
+                 LYRIC, KEY, USER_X_OFFSET -> false;
+        };
+    }
+
+    /**
+     * A change to this field can change which accidental is in force. A new field must be
+     * classified here, because the chain walk decides the accidentals after a modification only of
+     * a field that enters it.
+     */
+    public boolean entersAccidentalChain() {
+        return switch (this) {
+            case PITCH, ACCIDENTAL, KEY -> true;
+            case SLIDE, STEM, FERMATA, DOT_COUNT, ARTICULATION, DYNAMIC, METRONOME, ANNOTATION, LYRIC,
+                 USER_X_OFFSET -> false;
+        };
+    }
 }

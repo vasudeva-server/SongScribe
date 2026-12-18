@@ -36,6 +36,7 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.NoteElement;
 import songscribe.dom.QuarterNotesPerMinute;
@@ -329,7 +330,7 @@ class MidiPlaybackSpeedTest extends UnitTest {
     }
 
     private static NoteElement marked(NoteElement note, Attachment mark) {
-        note.putAttachment(mark);
+        ElementFixtures.putAttachment(note, mark);
 
         return note;
     }

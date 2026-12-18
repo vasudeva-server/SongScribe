@@ -40,6 +40,7 @@ import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
@@ -127,8 +128,8 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "annotation",
                 AnnotationController.class,
-                element -> element.putAttachment(
-                    new AnnotationAttachment(annotation(ANNOTATION_TEXT))),
+                element -> ElementFixtures.putAttachment(
+                    element, new AnnotationAttachment(annotation(ANNOTATION_TEXT))),
                 target -> new AnnotationController(target)
                     .dataWasModified(annotation(ANNOTATION_TEXT)),
                 target -> new AnnotationController(target)
@@ -137,8 +138,8 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "beat change",
                 BeatChangeController.class,
-                element -> element.putAttachment(
-                    new BeatChangeAttachment(beatChangeFrom(BeatUnit.CROTCHET_DOTTED))),
+                element -> ElementFixtures.putAttachment(
+                    element, new BeatChangeAttachment(beatChangeFrom(BeatUnit.CROTCHET_DOTTED))),
                 target -> new BeatChangeController(target)
                     .dataWasModified(beatChangeFrom(BeatUnit.CROTCHET_DOTTED)),
                 target -> new BeatChangeController(target)
@@ -147,8 +148,8 @@ class AttachmentDialogControllerTest extends UnitTest {
             new ModificationCase(
                 "tempo change",
                 TempoChangeController.class,
-                element -> element.putAttachment(
-                    tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
+                element -> ElementFixtures.putAttachment(
+                    element, tempoChange(BeatUnit.CROTCHET, SLOWER_BPM)),
                 target -> new TempoChangeController(target)
                     .dataWasModified(tempo(BeatUnit.CROTCHET, SLOWER_BPM)),
                 target -> new TempoChangeController(target)

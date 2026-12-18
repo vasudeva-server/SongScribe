@@ -22,7 +22,6 @@ package songscribe.dom;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.TempoMap.PlacedMark;
-import songscribe.message.mutation.ElementField;
 
 /**
  * The rules that the tempo changes and beat changes of a whole song keep, because the effect of a
@@ -98,10 +97,7 @@ final class MetronomeMarks {
     static void removeUnreported(Line line, int elementIndex) {
         var element = line.getElement(elementIndex);
 
-        line.modifyElement(
-            elementIndex,
-            ElementField.METRONOME,
-            () -> element.removeAttachment(AttachmentKind.METRONOME));
+        line.write(element, new ElementWrite.RemoveAttachment(AttachmentKind.METRONOME));
     }
 
     private static void remove(Song song, PlacedMark placed, ChangeReason reason) {

@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 import songscribe.dom.ElementType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.ProjectedLine;
@@ -128,9 +129,7 @@ public final class InsertionSpacingCalculator {
 
             // Slide already present — it claims no further space, so the live element measures it.
             if (sourceElement.getSlide() != slide) {
-                var sourceWithSlide = sourceElement.clone();
-                sourceWithSlide.setSlide(slide);
-                sourcesWithSlide.put(sourceIndex, sourceWithSlide);
+                sourcesWithSlide.put(sourceIndex, new ElementWrite.SetSlide(slide).applied(sourceElement));
             }
         }
 

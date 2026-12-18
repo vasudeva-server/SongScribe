@@ -27,6 +27,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -73,7 +74,7 @@ class AnnotationControllerTest extends UnitTest {
         var element = line.getElement(0);
         var attachment = new AnnotationAttachment(
             Annotation.of(TEXT, Annotation.DEFAULT_ALIGNMENT, placement));
-        element.putAttachment(attachment);
+        ElementFixtures.putAttachment(element, attachment);
         attachment.setUserOffset(OFFSET);
 
         return new AttachmentTarget(line, element);

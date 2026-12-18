@@ -23,6 +23,7 @@ import java.util.List;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 
@@ -37,12 +38,12 @@ public final class FormatMigrator {
     public static void migrateAnnotationDynamics(List<? extends Line> lines) {
         for (var line : lines) {
             for (var i = 0; i < line.elementCount(); i++) {
-                migrateAnnotationDynamic(line.getElement(i));
+                migrateAnnotationDynamic(line, line.getElement(i));
             }
         }
     }
 
-    private static void migrateAnnotationDynamic(StaffElement note) {
+    private static void migrateAnnotationDynamic(Line line, StaffElement note) {
         var annotationAttachment = note.findAttachment(AttachmentKind.ANNOTATION);
 
         if (annotationAttachment == null) {
@@ -56,10 +57,12 @@ public final class FormatMigrator {
             return;
         }
 
-        note.removeAttachment(AttachmentKind.ANNOTATION);
+        var removeAnnotation = new ElementWrite.RemoveAttachment(AttachmentKind.ANNOTATION);
 
         if (note.findAttachment(AttachmentKind.DYNAMIC) == null) {
-            note.putAttachment(new DynamicAttachment(dynamicType));
+            line.write(note, removeAnnotation, new ElementWrite.PutAttachment(new DynamicAttachment(dynamicType)));
+        } else {
+            line.write(note, removeAnnotation);
         }
     }
 }

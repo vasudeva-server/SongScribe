@@ -20,28 +20,31 @@
 
 package songscribe.message.mutation;
 
-import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 
 /**
  * Field changes on an existing element. {@link #beforeElement()} and {@link #afterElement()} are
- * clones of one element, taken around the mutator, and are the source of truth for undo and redo;
+ * clones of one element, taken around its writes, and are the source of truth for undo and redo;
  * replay restores them in place and preserves the identity of the element.
  *
  * <p>A final class and not a record, because a record's canonical constructor cannot be less
- * accessible than the record (JLS §8.10.4), and only {@link #recording} may take the clones.
+ * accessible than the record (JLS §8.10.4), and only {@link #from} may take the clones, which
+ * makes them clones of one element by construction.
  */
 public final class ElementModification implements LineScopedMutation {
 
     private final Line line;
     private final int index;
-    private final EnumSet<ElementField> fields;
+    private final Set<ElementField> fields;
     private final StaffElement beforeElement;
     private final StaffElement afterElement;
 
-    private ElementModification(Line line, int index, EnumSet<ElementField> fields,
+    private ElementModification(Line line, int index, Set<ElementField> fields,
                                 StaffElement beforeElement, StaffElement afterElement) {
         this.line = line;
         this.index = index;
@@ -51,19 +54,15 @@ public final class ElementModification implements LineScopedMutation {
     }
 
     /**
-     * Requires an open edit on {@code line}'s song, because {@code mutator} runs here and writes
-     * the element.
-     *
-     * @param fields every field of the element at {@code index} that {@code mutator} rewrites; it
-     *               rewrites nothing outside them
+     * Requires that {@code element} is the element at {@code index} on {@code line}, and that
+     * {@code writes} is not empty. {@link #beforeElement()} is a clone of {@code element} as it is,
+     * and {@link #afterElement()} a clone with {@code writes} applied; {@code element} itself is
+     * untouched.
      */
-    public static ElementModification recording(Line line, int index, EnumSet<ElementField> fields,
-                                                Runnable mutator) {
-        var element = line.getElement(index);
-        var beforeElement = element.clone();
-        mutator.run();
-        var afterElement = element.clone();
-        return new ElementModification(line, index, fields, beforeElement, afterElement);
+    public static <E extends StaffElement> ElementModification from(Line line, int index, E element,
+                                                                     List<? extends ElementWrite<? super E>> writes) {
+        return new ElementModification(line, index, ElementWrite.fieldsOf(writes), element.clone(),
+            ElementWrite.appliedAll(element, writes));
     }
 
     @Override
@@ -75,7 +74,11 @@ public final class ElementModification implements LineScopedMutation {
         return index;
     }
 
-    public EnumSet<ElementField> fields() {
+    /**
+     * @return every field the writes rewrite, as an unmodifiable set; the element changed nowhere
+     *     else
+     */
+    public Set<ElementField> fields() {
         return fields;
     }
 
@@ -87,7 +90,8 @@ public final class ElementModification implements LineScopedMutation {
         return afterElement;
     }
 
-    public ElementModification inverse() {
-        return new ElementModification(line, index, fields, afterElement, beforeElement);
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new ElementModification(line, index, fields, afterElement, beforeElement));
     }
 }

@@ -20,8 +20,15 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 /**
  * A change to the song's footnotes.
  */
 public record FootnotesChange(String oldValue, String newValue) implements DocumentMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new FootnotesChange(newValue, oldValue));
+    }
 }

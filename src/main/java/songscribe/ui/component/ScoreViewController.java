@@ -35,6 +35,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.Strings;
 import songscribe.dom.EditOutcome;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.LyricEdit;
@@ -69,17 +70,26 @@ import songscribe.message.command.ToggleTieCommand;
 import songscribe.message.command.ToggleTieWithPreviousCommand;
 import songscribe.message.command.ToggleTupletCommand;
 import songscribe.message.command.UpdatePreviewElementCommand;
-import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.ElementDeletion;
+import songscribe.message.mutation.ElementInsertion;
+import songscribe.message.mutation.ElementModification;
+import songscribe.message.mutation.ElementReplacement;
 import songscribe.message.mutation.FontChange;
 import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
+import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.LineScopedMutation;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
+import songscribe.message.mutation.SpanAddition;
+import songscribe.message.mutation.SpanRemoval;
 import songscribe.message.mutation.TempoChange;
+import songscribe.message.mutation.TieAddition;
+import songscribe.message.mutation.TieRemoval;
 import songscribe.message.notification.DocumentDidLoadNotification;
 import songscribe.message.notification.EditWasRefusedNotification;
 import songscribe.message.notification.ElementTypeWasSelectedNotification;
@@ -87,7 +97,6 @@ import songscribe.message.notification.ModeDidChangeNotification;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
 import songscribe.message.notification.PlaybackStateDidChangeNotification;
 import songscribe.message.notification.PrefsDidChangeNotification;
-import songscribe.message.notification.PreviewElementDidChangeNotification;
 import songscribe.message.notification.RestModeDidChangeNotification;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.TextEditingDidChangeNotification;
@@ -199,8 +208,7 @@ public final class ScoreViewController {
         var previewElement = EditModeManager.getPreviewElement();
 
         if (previewElement != null) {
-            EditModeManager.decorateElement(previewElement);
-            MessageCenter.post(new PreviewElementDidChangeNotification(previewElement));
+            EditModeManager.setPreviewElement(EditModeManager.decorated(previewElement));
 
             // Decorations (accidental, dots, articulations) change the ink the preview overlay
             // has cached, so it has to re-record rather than merely repaint.
@@ -597,8 +605,8 @@ public final class ScoreViewController {
 
     /**
      * Runs whatever the staff branch decided, since a batch can carry a metadata change beside a
-     * line-scoped one. The {@code default} arm stands for the mutations that no metadata view
-     * shows.
+     * line-scoped one. The last arm lists the mutations that no metadata view shows, so a new
+     * {@code DocumentMutation} record compiles only after it is classified.
      */
     private static void invalidateMetadataViews(SongDidChangeNotification message, MainPanel mainPanel) {
         var firstLineAffected = false;
@@ -615,7 +623,10 @@ public final class ScoreViewController {
 
                 case FootnotesChange _ -> invalidate(mainPanel.getFootnotesComponent());
 
-                default -> { }
+                case ElementInsertion _, ElementDeletion _, ElementReplacement _, ElementModification _,
+                     LineInsertion _, LineDeletion _, LineKeyChange _, SpanAddition _, SpanRemoval _,
+                     TieAddition _, TieRemoval _, AccidentalRestamp _, RowHeightAdjustmentChange _,
+                     LyricsChange _, FontChange _ -> { }
             }
         }
 
@@ -933,11 +944,9 @@ public final class ScoreViewController {
             case HitTarget.Articulation articulationTarget -> {
                 var note = articulationTarget.note();
                 var type = articulationTarget.type();
-                var elementIndex = line.getElementIndex(note);
 
                 yield line.getSong().edit(OpNames.removeArticulationLabel(type), () ->
-                    line.modifyElement(elementIndex, ElementField.ARTICULATION,
-                        () -> note.removeArticulation(type)));
+                    line.write(note, new ElementWrite.RemoveArticulation(type)));
             }
 
             case HitTarget.Attachment attachmentTarget -> deleteAttachment(line, attachmentTarget);
@@ -958,13 +967,12 @@ public final class ScoreViewController {
 
     private EditOutcome deleteAttachment(Line line, HitTarget.Attachment target) {
         var element = target.element();
-        var elementIndex = line.getElementIndex(element);
         var attachment = target.requireAttachment();
 
         var kind = target.kind();
 
         return line.getSong().edit(OpNames.removeAttachmentLabel(attachment), () ->
-            line.modifyElement(elementIndex, kind.field(), () -> element.removeAttachment(kind)));
+            line.write(element, new ElementWrite.RemoveAttachment(kind)));
     }
 
     /**

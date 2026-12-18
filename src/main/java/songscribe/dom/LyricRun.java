@@ -28,20 +28,22 @@ import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.mutation.ElementField;
-
 /**
  * A run of {@link StaffElement}s that carries lyric chains, and that reaches the runs on either
  * side of it, so that a chain is followed across a line break.
  *
- * <p>On a run that records edits, {@link #modifyElement} and every method that writes a lyric must
- * be called inside a modification bracket.
+ * <p>On a run that records edits, {@link #write} and every method that writes a lyric must be
+ * called inside a modification bracket.
  *
  * <p>A paired grace note on the run has its host directly after it.
  */
 public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
 
-    void modifyElement(int index, ElementField field, Runnable mutator);
+    /**
+     * {@code element} is on this run.
+     */
+    @SuppressWarnings("unchecked")
+    <E extends StaffElement> void write(E element, ElementWrite<? super E>... writes);
 
     /**
      * {@code null} for the song's first line, and for a run that belongs to no line.
@@ -172,7 +174,7 @@ public interface LyricRun<R extends LyricRun<R>> extends StaffElementRun {
         var wasPairedGraceNote = isPairedGraceNote(index);
         var note = (NoteElement) getElement(index);
 
-        modifyElement(index, ElementField.SLIDE, note::removeSlide);
+        write(note, new ElementWrite.RemoveSlide());
 
         if (wasPairedGraceNote) {
             syncGraceHostMelisma(index);

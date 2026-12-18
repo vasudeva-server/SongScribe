@@ -38,6 +38,7 @@ import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.EditAnswer;
 import songscribe.dom.EditOutcome;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.Key;
 import songscribe.dom.KeyInheritance;
 import songscribe.dom.Line;
@@ -304,7 +305,7 @@ public abstract class UnitTest {
         var draft = detachedDraft(minimalSongMock());
         var note = crotchet();
         draft.append(note);
-        note.putAttachment(new AnnotationAttachment(Annotation.of(text)));
+        ElementFixtures.putAttachment(note, new AnnotationAttachment(Annotation.of(text)));
         return draft.line();
     }
 }

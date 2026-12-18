@@ -28,6 +28,7 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
@@ -73,17 +74,11 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
 
     protected abstract AttachmentKind<?> kind();
 
-    /**
-     * The element's index is resolved when this is called, so the recorded mutation names the
-     * element's current position.
-     */
-    protected final AfterCommit modifyTarget(AttachmentOp op, Runnable mutator) {
+    @SafeVarargs
+    protected final AfterCommit modifyTarget(AttachmentOp op, ElementWrite<StaffElement>... writes) {
         var line = target.line();
-        var elementIndex = target.elementIndex();
-        var field = kind().field();
 
-        return AfterCommit.from(
-            line.getSong().edit(opLabel(op), () -> line.modifyElement(elementIndex, field, mutator)));
+        return AfterCommit.from(line.getSong().edit(opLabel(op), () -> line.write(target.element(), writes)));
     }
 
     /**
@@ -112,7 +107,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
     protected final @Nullable Supplier<AfterCommit> removal() {
         return read() == null
             ? null
-            : () -> modifyTarget(AttachmentOp.REMOVE, () -> element().removeAttachment(kind()));
+            : () -> modifyTarget(AttachmentOp.REMOVE, new ElementWrite.RemoveAttachment(kind()));
     }
 
     /**

@@ -24,6 +24,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
@@ -269,7 +270,7 @@ public final class LegacyLyricsImporter {
 
             if (token.isEmpty()) {
                 if (melismaStart != null) {
-                    slot.element().putLyric(SCRIPT, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA));
+                    putLyric(slot.element(), new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA));
                     lastCarrier = slot.element();
                 }
 
@@ -285,7 +286,7 @@ public final class LegacyLyricsImporter {
             }
 
             var syllable = new Lyric.Syllable(text, end);
-            slot.element().putLyric(SCRIPT, syllable);
+            putLyric(slot.element(), syllable);
             openWord = end.continuesWord() ? new OpenWord(slot.element(), syllable, cursor.line()) : null;
 
             if (end == SyllableEnd.MELISMA) {
@@ -305,7 +306,7 @@ public final class LegacyLyricsImporter {
                 return;
             }
 
-            word.element().putLyric(SCRIPT, word.syllable().withEnd(SyllableEnd.WORD_END));
+            putLyric(word.element(), word.syllable().withEnd(SyllableEnd.WORD_END));
             changes.wordEnded(word.line());
             openWord = null;
         }
@@ -322,13 +323,20 @@ public final class LegacyLyricsImporter {
             }
 
             if (lastCarrier != null) {
-                lastCarrier.putLyric(SCRIPT, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
+                putLyric(lastCarrier, new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END));
             } else if (start.getLyricForScript(SCRIPT) instanceof Lyric.Syllable syllable) {
-                start.putLyric(SCRIPT, syllable.withEnd(SyllableEnd.WORD_END));
+                putLyric(start, syllable.withEnd(SyllableEnd.WORD_END));
             }
 
             melismaStart = null;
             lastCarrier = null;
+        }
+
+        /**
+         * Requires that {@code element} is on a line.
+         */
+        private static void putLyric(StaffElement element, Lyric lyric) {
+            element.requireParentLine().write(element, new ElementWrite.PutLyric(SCRIPT, lyric));
         }
     }
 }

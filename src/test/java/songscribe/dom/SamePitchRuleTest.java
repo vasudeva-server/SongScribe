@@ -20,7 +20,6 @@
 
 package songscribe.dom;
 
-import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -31,7 +30,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.notation;
@@ -154,14 +152,11 @@ class SamePitchRuleTest extends UnitTest {
         var note = line.noteAt(index);
         var target = line.noteAt(targetIndex).getStaffPosition();
 
-        line.modifyElement(index, EnumSet.of(ElementField.PITCH, ElementField.ACCIDENTAL), () -> {
-            note.setStaffPosition(target);
-            note.adopt();
-        });
+        line.write(note, new ElementWrite.SetStaffPosition(target), new ElementWrite.Adopt());
     }
 
     private static void chooseNaturalOnTheHost(Line line) {
         var host = line.noteAt(LAST_INDEX);
-        line.modifyElement(LAST_INDEX, ElementField.ACCIDENTAL, () -> host.choose(Accidental.NATURAL));
+        line.write(host, new ElementWrite.Choose(Accidental.NATURAL));
     }
 }

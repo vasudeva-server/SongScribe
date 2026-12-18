@@ -26,7 +26,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -34,7 +33,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -166,7 +164,7 @@ class TupletTest extends UnitTest {
     }
 
     static Stream<RemovalCase> removalCases() {
-        return Stream.concat(Stream.of(
+        return Stream.of(
             interiorRemoval("an insertion strictly inside it",
                 TupletTest::notesFixture, line -> line.addElement(INTERIOR_INDEX, quaver())),
             interiorRemoval("an insertion at the end element's index",
@@ -193,12 +191,16 @@ class TupletTest extends UnitTest {
                 replacingPairs(INTERIOR_INDEX, quaver(), END_INDEX, crotchet())),
             fermataRemoval("a fermata added on the anchor", ANCHOR_INDEX),
             fermataRemoval("a fermata added on an interior member", INTERIOR_INDEX),
-            fermataRemoval("a fermata added on the end", END_INDEX)
-        ), fieldRemovals());
+            fermataRemoval("a fermata added on the end", END_INDEX),
+            interiorRemoval("a change to the dot count on a member",
+                TupletTest::notesFixture,
+                line -> line.write((NoteElement) line.getElement(INTERIOR_INDEX),
+                    new ElementWrite.SetDots<NoteElement>(Dots.ONE)))
+        );
     }
 
     static Stream<KeptCase> keptCases() {
-        return Stream.concat(Stream.of(
+        return Stream.of(
             new KeptCase("an insertion at the anchor's index",
                 TupletTest::notesFixture, line -> line.addElement(ANCHOR_INDEX, quaver())),
             new KeptCase("an insertion just past the end element",
@@ -220,8 +222,12 @@ class TupletTest extends UnitTest {
                 replacingPairs(BEFORE_INDEX, crotchet(), OUTSIDE_INDEX, crotchet())),
             new KeptCase("replacing a member with a note of its own kind, and an element outside the bracket",
                 TupletTest::notesFixture,
-                replacingPairs(INTERIOR_INDEX, quaver(), OUTSIDE_INDEX, crotchet()))
-        ), fieldKeeps());
+                replacingPairs(INTERIOR_INDEX, quaver(), OUTSIDE_INDEX, crotchet())),
+            new KeptCase("a change to the stem on a member",
+                TupletTest::notesFixture,
+                line -> line.write((NoteElement) line.getElement(INTERIOR_INDEX),
+                    new ElementWrite.SetStem(new Stem.Forced(Direction.UP))))
+        );
     }
 
     /** The removal of a tuplet that an edit to the notes fixture unbalances. */
@@ -232,60 +238,8 @@ class TupletTest extends UnitTest {
     /** The removal of the notes fixture's tuplet by a fermata written on the element at {@code index}. */
     private static RemovalCase fermataRemoval(String description, int index) {
         return new RemovalCase(description, TupletTest::notesFixture,
-            line -> line.modifyElement(index, ElementField.FERMATA,
-                () -> line.getElement(index).putAttachment(new FermataAttachment())),
+            line -> line.write(line.getElement(index), new ElementWrite.PutAttachment(new FermataAttachment())),
             TupletValidator.Reason.FERMATA);
-    }
-
-    /**
-     * What a modification of {@code field} on a member does to the tuplet: a fermata removes it
-     * for its own reason, a change to the dot count removes it as an interior change, and every
-     * other field keeps it. The switch names every field, so a field added to
-     * {@link ElementField} fails the build here until the contract says what it does.
-     *
-     * @return the reason the tuplet is removed, or {@code null} when it is kept
-     */
-    private static @Nullable ChangeReason modificationReason(ElementField field) {
-        return switch (field) {
-            case FERMATA -> TupletValidator.Reason.FERMATA;
-            case DOT_COUNT -> ChangeReason.General.TUPLET_INTERIOR_CHANGED;
-            case SLIDE, PITCH, STEM, ACCIDENTAL, ARTICULATION, DYNAMIC,
-                 METRONOME, ANNOTATION, LYRIC, KEY -> null;
-        };
-    }
-
-    /** One removal for every field whose modification removes the tuplet. */
-    private static Stream<RemovalCase> fieldRemovals() {
-        return Stream.of(ElementField.values()).flatMap(field -> {
-            var reason = modificationReason(field);
-
-            if (reason == null) {
-                return Stream.empty();
-            }
-
-            return Stream.of(new RemovalCase("a modification of " + field + " on a member",
-                TupletTest::notesFixture, modifying(field), reason));
-        });
-    }
-
-    /** One kept case for every field whose modification leaves the tuplet alone. */
-    private static Stream<KeptCase> fieldKeeps() {
-        return Stream.of(ElementField.values()).flatMap(field -> {
-            if (modificationReason(field) != null) {
-                return Stream.empty();
-            }
-
-            return Stream.of(new KeptCase("a modification of " + field + " on a member",
-                TupletTest::notesFixture, modifying(field)));
-        });
-    }
-
-    /**
-     * A modification of {@code field} on an interior member. The change itself is empty: the
-     * tuplet judges the fields a modification names, not what it writes.
-     */
-    private static Consumer<Line> modifying(ElementField field) {
-        return line -> line.modifyElement(INTERIOR_INDEX, field, () -> { });
     }
 
     /** A replacement of two elements, applied as one change. */

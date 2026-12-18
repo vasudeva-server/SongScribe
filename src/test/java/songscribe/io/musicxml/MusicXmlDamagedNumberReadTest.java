@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.xml.sax.SAXException;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -130,7 +131,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
                 VALID_LINE_REST_SS),
             new ValidFileCase("a row height adjustment",
                 () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, Double.toString(VALID_ROW_HEIGHT_ADJUSTMENT_SS)),
-                Song::getRowHeightAdjustmentSs,
+                song -> song.getRowHeightAdjustmentSs().value(),
                 VALID_ROW_HEIGHT_ADJUSTMENT_SS),
             new ValidFileCase("a position of a note",
                 () -> withNoteOffset(Double.toString(VALID_NOTE_OFFSET_TENTHS)),
@@ -161,7 +162,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     private static String withNoteOffset(String relativeX) throws Exception {
         var song = SongFactory.buildSong(line -> {
             var note = crotchet();
-            note.setUserXOffsetSs(1.0);
+            ElementFixtures.setUserXOffsetSs(note, 1.0);
             line.append(note);
         });
         var written = writeToString(song);

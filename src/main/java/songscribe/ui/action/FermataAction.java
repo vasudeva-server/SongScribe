@@ -21,19 +21,17 @@
 package songscribe.ui.action;
 
 import java.awt.event.ActionEvent;
-import java.util.EnumSet;
 
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.message.mutation.ElementField;
+import songscribe.dom.StaffElement;
 import songscribe.ui.component.MainFrame;
 
 public final class FermataAction extends NoteOnlyAction {
-
-    private static final EnumSet<ElementField> MODIFIED_FIELDS = EnumSet.of(AttachmentKind.FERMATA.field());
 
     public static FermataAction createAction(MainFrame mainFrame) {
         return new FermataAction(mainFrame);
@@ -64,16 +62,9 @@ public final class FermataAction extends NoteOnlyAction {
     }
 
     @Override
-    public void applyToElement(Line line, int index, NoteElement element, Toggle toggle) {
-        if (toggle == Toggle.APPLY) {
-            element.putAttachment(new FermataAttachment());
-        } else {
-            element.removeAttachment(AttachmentKind.FERMATA);
-        }
-    }
-
-    @Override
-    public EnumSet<ElementField> modifiedFields() {
-        return MODIFIED_FIELDS;
+    public ElementWrite<StaffElement> writeFor(Line line, int index, NoteElement element, Toggle toggle) {
+        return toggle == Toggle.APPLY
+            ? new ElementWrite.PutAttachment(new FermataAttachment())
+            : new ElementWrite.RemoveAttachment(AttachmentKind.FERMATA);
     }
 }

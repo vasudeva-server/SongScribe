@@ -80,7 +80,7 @@ public final class NoteElement extends StaffElement implements Dottable {
      * Leaves {@link #accidentalState()} untouched; whether it still holds at the new position is
      * the caller's business.
      */
-    public void setStaffPosition(StaffPosition staffPosition) {
+    void setStaffPosition(StaffPosition staffPosition) {
         this.staffPosition = staffPosition;
     }
 
@@ -91,7 +91,7 @@ public final class NoteElement extends StaffElement implements Dottable {
     /**
      * @param stem {@link Stem#AUTO} for a grace note, whose direction is fixed at up
      */
-    public void setStem(Stem stem) {
+    void setStem(Stem stem) {
         this.stem = stem;
     }
 
@@ -134,8 +134,10 @@ public final class NoteElement extends StaffElement implements Dottable {
         return dots;
     }
 
-    @Override
-    public void setDots(Dots dots) {
+    /**
+     * Written as given; a boundary converts a raw count through {@link Dots#of(int)} first.
+     */
+    void setDots(Dots dots) {
         this.dots = dots;
     }
 
@@ -151,7 +153,7 @@ public final class NoteElement extends StaffElement implements Dottable {
         return slide == Slide.GLISSANDO;
     }
 
-    public void setSlide(Slide slide) {
+    void setSlide(Slide slide) {
         this.slide = slide;
     }
 
@@ -265,7 +267,7 @@ public final class NoteElement extends StaffElement implements Dottable {
      * @effects when this note held an articulation of that type, {@code articulation} takes its
      *     {@link OffsetMark#getUserOffset()}, and this note no longer holds the replaced one
      */
-    public void putArticulation(Articulation articulation) {
+    void putArticulation(Articulation articulation) {
         articulations.put(articulation);
     }
 
@@ -273,7 +275,7 @@ public final class NoteElement extends StaffElement implements Dottable {
      * No effect when this note holds none of {@code type}. Afterwards
      * {@link #findArticulation findArticulation(type)} returns {@code null}.
      */
-    public void removeArticulation(ArticulationType type) {
+    void removeArticulation(ArticulationType type) {
         articulations.remove(type);
     }
 
@@ -304,7 +306,7 @@ public final class NoteElement extends StaffElement implements Dottable {
         return null;
     }
 
-    public void clearArticulations() {
+    void clearArticulations() {
         articulations.clear();
     }
 
@@ -313,7 +315,7 @@ public final class NoteElement extends StaffElement implements Dottable {
      * @effects replaces {@link #getArticulations()} with copies of {@code source}'s, each with the
      *     hand-placed offsets of the articulation it copies
      */
-    public void copyArticulationsFrom(NoteElement source) {
+    void copyArticulationsFrom(NoteElement source) {
         articulations.replaceWithCopiesOf(source.articulations);
     }
 
@@ -329,15 +331,11 @@ public final class NoteElement extends StaffElement implements Dottable {
         throw new IllegalStateException("Note is not stamped: " + accidentalState);
     }
 
-    public void choose(Accidental sounding) {
+    void choose(Accidental sounding) {
         accidentalState = new AccidentalState.Chosen(sounding);
     }
 
-    public void pitchAs(NoteElement source) {
-        accidentalState = source.accidentalState.intent();
-    }
-
-    public void adopt() {
+    void adopt() {
         accidentalState = new AccidentalState.Adopting();
     }
 

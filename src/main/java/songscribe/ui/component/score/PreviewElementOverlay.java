@@ -166,21 +166,18 @@ public final class PreviewElementOverlay extends RecordedInkOverlay {
             return DisplayList.EMPTY;
         }
 
-        if (previewElement instanceof NoteElement note) {
-            note.setStaffPosition(hover.staffPosition());
-        }
-
+        var positioned = PreviewElementManager.withStaffPosition(previewElement, hover.staffPosition());
         var lineFrame = line.gracePreviewLineFrame();
         var frame = lineFrame.withElement(null, 0);
 
         recorder.reset();
         GraphicUtils.setRenderingHints(recorder);
 
-        StaffElementRenderer.getInstance().render(invariants, frame, previewElement, recorder);
+        StaffElementRenderer.getInstance().render(invariants, frame, positioned, recorder);
 
         // The override X remains set, so the articulation renderer places itself against the
         // same origin as the note head.
-        if (previewElement instanceof NoteElement note && !note.getArticulations().isEmpty()) {
+        if (positioned instanceof NoteElement note && !note.getArticulations().isEmpty()) {
             ArticulationRenderer.getInstance().render(invariants, frame, note, recorder);
         }
 

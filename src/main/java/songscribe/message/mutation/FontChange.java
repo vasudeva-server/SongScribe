@@ -20,10 +20,17 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.font.DocumentFonts;
 
 /**
  * A change to the document's fonts, as full {@link DocumentFonts} snapshots.
  */
 public record FontChange(DocumentFonts oldValue, DocumentFonts newValue) implements DocumentMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new FontChange(newValue, oldValue));
+    }
 }

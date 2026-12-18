@@ -31,6 +31,7 @@ import songscribe.UnitTest;
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.Song;
 import songscribe.dom.SongMetadataFactory;
 import songscribe.dom.Tempo;
@@ -86,7 +87,7 @@ class UnstorableCharacterRoundTripTest extends UnitTest {
                 text -> buildSong(line -> {
                     var note = crotchet();
                     line.append(note);
-                    note.putAttachment(new AnnotationAttachment(Annotation.of(text)));
+                    ElementFixtures.putAttachment(note, new AnnotationAttachment(Annotation.of(text)));
                 }),
                 song -> Objects.requireNonNull(
                     song.getLine(0).getElement(0).findAttachment(AttachmentKind.ANNOTATION)).getAnnotation().text()),

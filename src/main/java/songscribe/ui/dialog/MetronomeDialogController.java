@@ -22,6 +22,7 @@ package songscribe.ui.dialog;
 import songscribe.Strings;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementLocation;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.MetronomeAttachment;
 import songscribe.dom.TempoMap;
 import songscribe.ui.LocalizedMessage;
@@ -86,8 +87,6 @@ public abstract sealed class MetronomeDialogController<T extends Copyable<T>> ex
 
     @Override
     protected final AfterCommit commit(T values) {
-        var element = element();
-
-        return modifyTarget(commitOp(), () -> element.putAttachment(markOf(values)));
+        return modifyTarget(commitOp(), new ElementWrite.PutAttachment(markOf(values)));
     }
 }

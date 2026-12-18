@@ -31,6 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.Key;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
@@ -434,7 +435,7 @@ class LyricLayoutBuilderTest extends UnitTest {
     /** A grace note paired with the note after it, which hosts it. */
     private static NoteElement pairedGraceNote() {
         var grace = StaffElementFactory.graceQuaver();
-        grace.setSlide(Slide.GLISSANDO);
+        ElementFixtures.setSlide(grace, Slide.GLISSANDO);
 
         return grace;
     }

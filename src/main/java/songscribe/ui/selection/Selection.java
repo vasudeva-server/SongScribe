@@ -26,9 +26,20 @@ import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.hit.HitTarget;
+import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.DocumentMutation;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
+import songscribe.message.mutation.ElementModification;
+import songscribe.message.mutation.ElementReplacement;
+import songscribe.message.mutation.LineDeletion;
+import songscribe.message.mutation.LineInsertion;
+import songscribe.message.mutation.LineKeyChange;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.SpanAddition;
+import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TieAddition;
+import songscribe.message.mutation.TieRemoval;
 
 /**
  * The one thing selected in the score, in whichever of its two shapes.
@@ -102,6 +113,9 @@ public sealed interface Selection {
          * <p>A deleted anchor is clamped forward onto the first survivor after the hole, as
          * {@code begin} is; the clamp is required because the constructor enforces the anchor
          * invariant.
+         *
+         * <p>The switch has no default arm, so a new mutation does not compile until it is decided
+         * here.
          */
         public @Nullable Range splicedFor(Mutation mutation) {
             return switch (mutation) {
@@ -115,7 +129,11 @@ public sealed interface Selection {
                 case ElementDeletion deletion when deletion.line() == line ->
                     splicedForDeletion(deletion.range().begin(), deletion.range().end());
 
-                default -> this;
+                case ElementInsertion _, ElementDeletion _ -> this;
+
+                case ElementReplacement _, ElementModification _, LineInsertion _, LineDeletion _, LineKeyChange _,
+                     SpanAddition _, SpanRemoval _, TieAddition _, TieRemoval _, AccidentalRestamp _,
+                     DocumentMutation _ -> this;
             };
         }
 

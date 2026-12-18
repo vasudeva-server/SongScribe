@@ -25,8 +25,6 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.message.mutation.ElementField;
-
 /**
  * A run over a bare list of elements that belongs to no {@link Line}: it has no neighbors and
  * records no edit.
@@ -87,9 +85,12 @@ public record DetachedRun(List<StaffElement> elements) implements LyricRun<Detac
         return false;
     }
 
+    @SafeVarargs
     @Override
-    public void modifyElement(int index, ElementField field, Runnable mutator) {
-        mutator.run();
+    public final <E extends StaffElement> void write(E element, ElementWrite<? super E>... writes) {
+        for (var write : writes) {
+            write.applyTo(element);
+        }
     }
 
     @Override

@@ -35,7 +35,7 @@ import static songscribe.dom.SongFactory.compactSong;
  * The gate {@link EditSession} puts on every modification rule: what a rule changes joins
  * the edit's batch, so one undo restores both and one redo repeats both; no rule runs while an edit
  * is undone or redone; and none judges an edit that throws, whose batch is still delivered. Outside
- * an edit, {@link Line#modifyElement} throws before it changes the element.
+ * an edit, {@link Line#write} throws before it changes the element.
  *
  * <p>The tie rule is the probe: moving one note of a tied pair to another pitch is an edit it
  * removes the tie for.

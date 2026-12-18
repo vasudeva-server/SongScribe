@@ -32,6 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementFixtures;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
@@ -149,7 +150,7 @@ class HairpinEndpointsTest extends UnitTest {
 
     private static void attachDynamic(Set<Neighbor> present, Neighbor neighbor, StaffElement element) {
         if (present.contains(neighbor)) {
-            element.putAttachment(new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
+            ElementFixtures.putAttachment(element, new DynamicAttachment(DynamicAttachment.DynamicType.FORTE));
         }
     }
 

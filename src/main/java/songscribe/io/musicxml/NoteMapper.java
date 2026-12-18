@@ -49,24 +49,26 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.Accidental;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
+import songscribe.dom.Attachment;
 import songscribe.dom.Direction;
 import songscribe.dom.Dots;
-import songscribe.dom.Dottable;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.ElementInLine;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.LineDraft;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
+import songscribe.dom.RestElement;
 import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.dom.UserOffset;
 import songscribe.engraving.PitchOutOfRangeException;
-import songscribe.io.DocumentValidation;
 import songscribe.io.LegacyAccidentals;
 import songscribe.io.LyricNumbers;
 import songscribe.io.StoredLyric;
@@ -149,90 +151,120 @@ final class NoteMapper {
             throw new MusicXmlReader.InvalidFormatException("Unrecognised <type> token: '" + typeToken + '\'');
         }
 
-        var element = elementType.newInstance();
-
-        // <step> + <octave> are authoritative for pitch (key-independent); <alter>
-        // is ignored on read. Rests carry no pitch.
-        var pitch = ProxyMusicAccess.pitch(pmNote);
         var facts = EnumSet.noneOf(NoteFact.class);
-
-        if (element instanceof NoteElement note) {
-            if (pitch != null) {
-                // A pitch beyond the outermost ledger line is valid MusicXML stating something
-                // this program cannot represent, not a bug in the mapper, so it is refused here
-                // rather than left to the reader's runtime-exception backstop. Its detail is the
-                // only thing that reaches the user, and it names only the staff position, which
-                // the document never states, so the pitch as the document spells it leads it.
-                try {
-                    note.setStaffPosition(PitchSpelling.staffPositionFor(pitch.step(), pitch.octave()));
-                } catch (PitchOutOfRangeException e) {
-                    throw new MusicXmlReader.InvalidFormatException(
-                        "<pitch> " + pitch.step() + pitch.octave() + ": " + e.detail());
-                }
-            }
-
-            if (applyAccidental(pmNote, note)) {
-                facts.add(NoteFact.USED_RETIRED_ACCIDENTAL);
-            }
-
-            // A present <stem> is a manual override; its absence means auto direction. A grace
-            // note's stem is always up, whatever the document says, so it never carries a
-            // forced stem: NoteElement.direction() answers UP for it before consulting the stem.
-            if (ProxyMusicAccess.hasStem(pmNote) && !note.getType().isGraceNote()) {
-                note.setStem(new Stem.Forced(
-                    ProxyMusicAccess.stemIsUp(pmNote) ? Direction.UP : Direction.DOWN));
-            } else {
-                note.setStem(Stem.AUTO);
-            }
-        }
-
-        if (element instanceof Dottable dottable) {
-            dottable.setDots(dotsOf(pmNote.getDot().size(), MusicXmlTags.DOT));
-        }
+        var notations = readNotations(pmNote);
+        var writes = new ArrayList<ElementWrite<StaffElement>>();
 
         // A document that does not declare relative-x wrote its layout position there,
         // so taking it as an offset would displace every note by its own X.
         if (features.contains(SupportedFeature.NOTE_RELATIVE_X)) {
-            element.setUserXOffsetSs(MusicXmlUnits.horizontalOffsetSs(pmNote.getRelativeX()));
+            writes.add(new ElementWrite.SetUserXOffset(MusicXmlUnits.horizontalOffsetSs(pmNote.getRelativeX())));
         }
 
-        // Append before adding attachments so each attachment's parent line is wired.
-        var placed = line.append(element);
+        addAttachmentWrites(notations, writes);
 
-        var notations = readNotations(pmNote);
-        applyNotationAttachments(notations, element);
-
-        if (putLyrics(pmNote, element)) {
+        if (addLyricWrites(pmNote, writes)) {
             facts.add(NoteFact.DROPPED_LYRIC);
         }
 
-        return new MappedNote(placed, facts, notations.breathMarkXOffsetSs());
+        var element = switch (elementType.newInstance()) {
+            case NoteElement note -> {
+                var noteWrites = noteWrites(pmNote, note, notations, facts);
+                noteWrites.addAll(writes);
+                yield ElementWrite.appliedAll(note, noteWrites);
+            }
+            case RestElement rest -> {
+                var restWrites = new ArrayList<ElementWrite<? super RestElement>>(writes);
+                restWrites.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
+                yield ElementWrite.appliedAll(rest, restWrites);
+            }
+            case StaffElement other -> ElementWrite.appliedAll(other, writes);
+        };
+
+        return new MappedNote(line.append(element), facts, notations.breathMarkXOffsetSs());
+    }
+
+    /**
+     * Pitch comes from {@code <step>} and {@code <octave>}, which do not depend on the key;
+     * {@code <alter>} is ignored on read.
+     *
+     * @param note the bare note the writes are for, read only for its type
+     * @return a list the caller may add to
+     */
+    private static List<ElementWrite<? super NoteElement>> noteWrites(
+        Note pmNote, NoteElement note, NoteNotations notations, Set<NoteFact> facts
+    ) throws SAXException {
+        var writes = new ArrayList<ElementWrite<? super NoteElement>>();
+        var pitch = ProxyMusicAccess.pitch(pmNote);
+
+        if (pitch != null) {
+            // A pitch beyond the outermost ledger line is valid MusicXML stating something
+            // this program cannot represent, not a bug in the mapper, so it is refused here
+            // rather than left to the reader's runtime-exception backstop. Its detail is the
+            // only thing that reaches the user, and it names only the staff position, which
+            // the document never states, so the pitch as the document spells it leads it.
+            try {
+                writes.add(new ElementWrite.SetStaffPosition(
+                    PitchSpelling.staffPositionFor(pitch.step(), pitch.octave())));
+            } catch (PitchOutOfRangeException e) {
+                throw new MusicXmlReader.InvalidFormatException(
+                    "<pitch> " + pitch.step() + pitch.octave() + ": " + e.detail());
+            }
+        }
+
+        var accidental = readAccidental(pmNote, facts);
+
+        if (accidental != null) {
+            writes.add(new ElementWrite.Choose(accidental));
+        }
+
+        // A present <stem> is a manual override; its absence means auto direction. A grace
+        // note's stem is always up, whatever the document says, so it never carries a
+        // forced stem: NoteElement.direction() answers UP for it before consulting the stem.
+        if (ProxyMusicAccess.hasStem(pmNote) && !note.getType().isGraceNote()) {
+            var direction = ProxyMusicAccess.stemIsUp(pmNote) ? Direction.UP : Direction.DOWN;
+            writes.add(new ElementWrite.SetStem(new Stem.Forced(direction)));
+        } else {
+            writes.add(new ElementWrite.SetStem(Stem.AUTO));
+        }
+
+        writes.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
+
+        var markOffsets = notations.markOffsets();
+        addArticulationWrite(writes, ArticulationType.ACCENT, markOffsets.get(MovableMark.ACCENT));
+        addArticulationWrite(writes, ArticulationType.STACCATO, markOffsets.get(MovableMark.STACCATO));
+
+        if (notations.hasFall()) {
+            writes.add(new ElementWrite.SetSlide(songscribe.dom.Slide.FALL));
+        }
+
+        return writes;
     }
 
     /**
      * The accidental state comes from {@code <accidental>} and never from {@code <alter>}.
+     *
+     * @return {@code null} when the note states no accidental this program knows
      */
-    private static boolean applyAccidental(Note pmNote, NoteElement element) {
+    private static @Nullable Accidental readAccidental(Note pmNote, Set<NoteFact> facts) {
         var accidentalToken = ProxyMusicAccess.accidentalToken(pmNote);
 
         if (accidentalToken == null) {
-            return false;
+            return null;
         }
 
         var accidental = AccidentalMapping.forToken(accidentalToken);
-        var usedLegacyAccidental = false;
 
         // A token the live map does not know may still be a retired one.
         if (accidental == null) {
             accidental = LegacyAccidentals.forLegacyToken(accidentalToken);
-            usedLegacyAccidental = accidental != null;
+
+            if (accidental != null) {
+                facts.add(NoteFact.USED_RETIRED_ACCIDENTAL);
+            }
         }
 
-        if (accidental != null) {
-            element.choose(accidental);
-        }
-
-        return usedLegacyAccidental;
+        return accidental;
     }
 
     private enum MovableMark {
@@ -363,47 +395,42 @@ final class NoteMapper {
         );
     }
 
-    private static void applyNotationAttachments(NoteNotations notations, StaffElement element)
-            throws SAXException {
-        var markOffsets = notations.markOffsets();
-
-        // Only a note takes articulations and a fall; a rest's <notations> can carry the
-        // fermata and the dynamic below.
-        if (element instanceof NoteElement note) {
-            putArticulation(note, ArticulationType.ACCENT, markOffsets.get(MovableMark.ACCENT));
-            putArticulation(note, ArticulationType.STACCATO, markOffsets.get(MovableMark.STACCATO));
-
-            if (notations.hasFall()) {
-                note.setSlide(songscribe.dom.Slide.FALL);
-            }
-        }
-
-        var fermataOffset = markOffsets.get(MovableMark.FERMATA);
+    /**
+     * The fermata and the dynamic, which a rest's {@code <notations>} can carry as well as a
+     * note's. Each is of its own kind and the element is new, so neither replaces an attachment.
+     */
+    private static void addAttachmentWrites(NoteNotations notations, List<ElementWrite<StaffElement>> writes) {
+        var fermataOffset = notations.markOffsets().get(MovableMark.FERMATA);
 
         if (fermataOffset != null) {
-            DocumentValidation.attachUnique(LOG, element, new FermataAttachment(), fermataOffset);
+            writes.add(putAt(new FermataAttachment(), fermataOffset));
         }
 
         var dynamic = notations.dynamic();
 
         if (dynamic != null) {
-            DocumentValidation.attachUnique(
-                LOG, element, new DynamicAttachment(dynamic.type()), dynamic.offset());
+            writes.add(putAt(new DynamicAttachment(dynamic.type()), dynamic.offset()));
         }
+    }
+
+    private static ElementWrite<StaffElement> putAt(Attachment attachment, UserOffset offset) {
+        attachment.setUserOffset(offset);
+        return new ElementWrite.PutAttachment(attachment);
     }
 
     /**
      * @param offset {@code null} when the document gives the note no articulation of that type
      */
-    private static void putArticulation(
-            NoteElement note, ArticulationType type, @Nullable UserOffset offset) {
+    private static void addArticulationWrite(
+        List<ElementWrite<? super NoteElement>> writes, ArticulationType type, @Nullable UserOffset offset
+    ) {
         if (offset == null) {
             return;
         }
 
         var articulation = new Articulation(type);
         articulation.setUserOffset(offset);
-        note.putArticulation(articulation);
+        writes.add(new ElementWrite.PutArticulation(articulation));
     }
 
     /** {@code null} when the note carries none. */
@@ -479,6 +506,10 @@ final class NoteMapper {
         );
     }
 
+    private static Dots dotsOf(Note pmNote) throws SAXException {
+        return dotsOf(pmNote.getDot().size(), MusicXmlTags.DOT);
+    }
+
     /**
      * Valid MusicXML may state any number of dots; the model holds at most two.
      */
@@ -521,8 +552,10 @@ final class NoteMapper {
     /**
      * A blank text-bearing syllable is dropped, not the document. A {@code <lyric>} whose number
      * names no script is dropped, whatever it holds, and reported.
+     *
+     * @return whether a {@code <lyric>} was dropped for naming no script
      */
-    private static boolean putLyrics(Note pmNote, StaffElement element) throws SAXException {
+    private static boolean addLyricWrites(Note pmNote, List<ElementWrite<StaffElement>> writes) throws SAXException {
         var droppedLyric = false;
 
         for (var pmLyric : pmNote.getLyric()) {
@@ -536,7 +569,7 @@ final class NoteMapper {
             var lyric = mapLyric(pmLyric, script);
 
             if (lyric != null) {
-                element.putLyric(script, lyric);
+                writes.add(new ElementWrite.PutLyric(script, lyric));
             }
         }
 

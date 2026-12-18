@@ -20,6 +20,8 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.dom.Line;
 import songscribe.dom.StaffElement;
 
@@ -28,4 +30,9 @@ import songscribe.dom.StaffElement;
  */
 public record ElementInsertion(Line line, int index, StaffElement element)
     implements LineScopedMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new ElementDeletion(line, index, List.of(element)));
+    }
 }

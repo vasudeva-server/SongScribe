@@ -33,6 +33,8 @@ import songscribe.dom.ArticulationType;
 import songscribe.dom.AttachmentCase;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.dom.ElementFixtures;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.NoteElement;
@@ -40,7 +42,6 @@ import songscribe.dom.Script;
 import songscribe.dom.Slide;
 import songscribe.dom.SyllableEnd;
 import songscribe.engraving.StaffPosition;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
@@ -75,8 +76,8 @@ class HitTargetLivenessTest extends UnitTest {
             var recorder = new BatchRecorder();
 
             try {
-                line.getSong().withModification(() -> line.modifyElement(0, ElementField.PITCH,
-                    () -> note.setStaffPosition(new StaffPosition(note.getStaffPosition().value() + 1))));
+                line.getSong().withModification(() -> line.write(note,
+                    new ElementWrite.SetStaffPosition(new StaffPosition(note.getStaffPosition().value() + 1))));
                 recorder.edits().getFirst().undo();
             } finally {
                 recorder.dispose();
@@ -102,12 +103,12 @@ class HitTargetLivenessTest extends UnitTest {
 
         @Override
         void put() {
-            note.putAttachment(attachmentCase.builder().get());
+            ElementFixtures.putAttachment(note, attachmentCase.builder().get());
         }
 
         @Override
         void remove() {
-            note.removeAttachment(kind);
+            ElementFixtures.removeAttachment(note, kind);
         }
     }
 
@@ -127,12 +128,12 @@ class HitTargetLivenessTest extends UnitTest {
 
         @Override
         void put() {
-            note.putArticulation(new Articulation(type));
+            ElementFixtures.putArticulation(note, new Articulation(type));
         }
 
         @Override
         void remove() {
-            note.removeArticulation(type);
+            ElementFixtures.removeArticulation(note, type);
         }
     }
 
@@ -152,7 +153,7 @@ class HitTargetLivenessTest extends UnitTest {
 
         @Override
         void put() {
-            note.setSlide(slide);
+            ElementFixtures.setSlide(note, slide);
         }
 
         @Override
@@ -177,12 +178,12 @@ class HitTargetLivenessTest extends UnitTest {
 
         @Override
         void put() {
-            note.putLyric(script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END));
+            ElementFixtures.putLyric(note, script, new Lyric.Syllable(text("la"), SyllableEnd.WORD_END));
         }
 
         @Override
         void remove() {
-            note.removeLyricForScript(script);
+            ElementFixtures.removeLyric(note, script);
         }
     }
 

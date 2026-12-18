@@ -23,11 +23,11 @@ package songscribe.ui;
 import java.util.Arrays;
 
 import songscribe.Strings;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.Slide;
 import songscribe.layout.InsertionSpacingCalculator;
 import songscribe.layout.LyricMeasurement;
-import songscribe.message.mutation.ElementField;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.RangeQueries;
 import songscribe.undo.OpNames;
@@ -134,7 +134,7 @@ public final class SlideOperations {
                 if (removing) {
                     line.removeSlide(index);
                 } else if (element.getSlide() != slide) {
-                    line.modifyElement(index, ElementField.SLIDE, () -> element.setSlide(slide));
+                    line.write(element, new ElementWrite.SetSlide(slide));
                 }
             }
         });

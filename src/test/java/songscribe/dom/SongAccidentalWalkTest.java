@@ -29,7 +29,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactSong;
@@ -136,7 +135,7 @@ class SongAccidentalWalkTest extends UnitTest {
         var line = song.getLine(0);
         var note = (NoteElement) line.getElement(1);
 
-        return new Fixture(song, () -> line.modifyElement(1, ElementField.ACCIDENTAL, note::adopt));
+        return new Fixture(song, () -> line.write(note, new ElementWrite.Adopt()));
     }
 
     /** The note's accidental is the chain's, so moving it off the chained pitch changes what it sounds. */
@@ -221,7 +220,7 @@ class SongAccidentalWalkTest extends UnitTest {
         var keyChange = (KeyChangeElement) line.getElement(2);
 
         return new Fixture(song,
-            () -> line.modifyElement(2, ElementField.KEY, () -> keyChange.setKey(Key.ONE_FLAT)));
+            () -> line.write(keyChange, new ElementWrite.SetKey(Key.ONE_FLAT)));
     }
 
     /**

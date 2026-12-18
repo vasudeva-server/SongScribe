@@ -20,6 +20,8 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 /**
  * One recorded change to a song. Undo replays a batch in reverse, so the order in which records
  * are emitted is part of their meaning.
@@ -33,4 +35,15 @@ package songscribe.message.mutation;
  */
 public sealed interface Mutation
     permits LineScopedMutation, LineInsertion, LineDeletion, DocumentMutation {
+
+    /**
+     * The records whose replay takes back this one. Undo has no replay of its own: it replays
+     * these, so a record that names no inverse cannot be undone, and a new record does not compile
+     * until it names one.
+     *
+     * @invariant replaying the result, in list order, after this record takes the song back to its
+     *     state before this record
+     * @invariant the inverse of each element of the result takes back that element
+     */
+    List<Mutation> inverse();
 }

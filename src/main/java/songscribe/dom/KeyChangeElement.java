@@ -140,7 +140,7 @@ public final class KeyChangeElement extends StructuralElement {
      * A plain field write. Everything that follows from a key change is the caller's to drive
      * through the mutation the edit belongs to, not a side effect of this setter.
      */
-    public void setKey(Key key) {
+    void setKey(Key key) {
         this.key = key;
     }
 }

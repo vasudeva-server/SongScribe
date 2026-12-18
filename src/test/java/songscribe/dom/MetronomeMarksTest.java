@@ -19,7 +19,6 @@
  */
 package songscribe.dom;
 
-import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -33,7 +32,6 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.dom.BatchReplay.ReportRecorder;
 import songscribe.dom.StaffElementRun.ElementRange;
-import songscribe.message.mutation.ElementField;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.compactElement;
@@ -236,10 +234,7 @@ class MetronomeMarksTest extends UnitTest {
                 var host = line.noteAt(HOST_INDEX);
                 var graceStaffPosition = line.noteAt(GRACE_NOTE_INDEX).getStaffPosition();
 
-                line.modifyElement(HOST_INDEX, EnumSet.of(ElementField.PITCH, ElementField.ACCIDENTAL), () -> {
-                    host.setStaffPosition(graceStaffPosition);
-                    host.adopt();
-                });
+                line.write(host, new ElementWrite.SetStaffPosition(graceStaffPosition), new ElementWrite.Adopt());
             });
 
             assertThat(line.getElement(GRACE_NOTE_INDEX).getType().isGraceNote()).as("the grace note is gone").isFalse();
@@ -298,7 +293,6 @@ class MetronomeMarksTest extends UnitTest {
         var line = song.getLine(location.lineIndex());
         var element = song.elementAt(location);
 
-        line.modifyElement(
-            location.elementIndex(), ElementField.METRONOME, () -> element.removeAttachment(AttachmentKind.METRONOME));
+        line.write(element, new ElementWrite.RemoveAttachment(AttachmentKind.METRONOME));
     }
 }

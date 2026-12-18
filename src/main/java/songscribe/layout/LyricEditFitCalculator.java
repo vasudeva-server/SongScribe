@@ -20,13 +20,12 @@
 
 package songscribe.layout;
 
-import org.jspecify.annotations.Nullable;
+import java.util.Map;
 
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
 import songscribe.dom.ProjectedLine;
-import songscribe.dom.Script;
-import songscribe.dom.StaffElement;
 
 /**
  * Answers "will this lyric still fit?" for the in-place lyric editor, so a widening edit can be
@@ -55,28 +54,14 @@ public final class LyricEditFitCalculator {
     public record Candidate(int index, Lyric lyric) {}
 
     /**
-     * The candidate is written onto the element only for the duration of the solve and restored
-     * before returning; EDT-only, and no mutation is recorded. The end of a syllable candidate
-     * need only carry the correct continues-status ({@link songscribe.dom.SyllableEnd#continuesWord}).
+     * The end of a syllable candidate need only carry the correct continues-status
+     * ({@link songscribe.dom.SyllableEnd#continuesWord}).
      */
     public static boolean lyricEditFits(Line line, Candidate candidate, LyricMeasurement lyricMeasurement) {
-        var element = line.getElement(candidate.index());
-        var script = lyricMeasurement.script();
-        var before = element.getLyricForScript(script);
+        var index = candidate.index();
+        var put = new ElementWrite.PutLyric(lyricMeasurement.script(), candidate.lyric());
 
-        try {
-            applyLyric(element, script, candidate.lyric());
-            return lineFits(line, lyricMeasurement);
-        } finally {
-            applyLyric(element, script, before);
-        }
-    }
-
-    private static void applyLyric(StaffElement element, Script script, @Nullable Lyric lyric) {
-        if (lyric == null) {
-            element.removeLyricForScript(script);
-        } else {
-            element.putLyric(script, lyric);
-        }
+        return InsertionSpacingCalculator.fitsInPlace(
+            line, Map.of(index, put.applied(line.getElement(index))), lyricMeasurement);
     }
 }

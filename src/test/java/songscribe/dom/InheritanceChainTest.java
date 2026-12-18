@@ -250,8 +250,7 @@ class InheritanceChainTest extends UnitTest {
                     song -> {
                         var line = song.getLine(SECOND_LINE);
                         var keyChange = (KeyChangeElement) line.getElement(KEY_CHANGE_INDEX);
-                        song.withModification(() -> line.modifyElement(
-                            KEY_CHANGE_INDEX, ElementField.KEY, () -> keyChange.setKey(SUPPOSED_KEY)));
+                        song.withModification(() -> line.write(keyChange, new ElementWrite.SetKey(SUPPOSED_KEY)));
                     },
                     mutation -> mutation instanceof ElementModification modification
                         && modification.fields().contains(ElementField.KEY)),

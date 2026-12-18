@@ -139,7 +139,7 @@ final class HeaderMapper {
      */
     void applyTo(Song song) {
         song.setMetadata(metadata(song::report));
-        song.setRowHeightAdjustmentSs(rowHeightAdjustmentSs);
+        song.setRowHeightAdjustmentSs(new Ss(rowHeightAdjustmentSs));
         song.setUnderLyrics(underLyrics);
         song.setBanglaLyrics(banglaLyrics);
         song.setTranslatedLyrics(translation);

@@ -20,8 +20,17 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
+import songscribe.dom.Ss;
+
 /**
- * A change to the song's row height adjustment, in staff-spaces.
+ * A change to the song's row height adjustment.
  */
-public record RowHeightAdjustmentChange(Double oldValue, Double newValue) implements DocumentMutation {
+public record RowHeightAdjustmentChange(Ss oldValue, Ss newValue) implements DocumentMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new RowHeightAdjustmentChange(newValue, oldValue));
+    }
 }

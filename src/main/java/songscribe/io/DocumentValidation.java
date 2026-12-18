@@ -24,6 +24,7 @@ import org.slf4j.helpers.MessageFormatter;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Attachment;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
 
@@ -43,8 +44,12 @@ public final class DocumentValidation {
     /**
      * A document that gives an element two attachments of one kind is corrupt: the reader
      * refuses it, rather than let the second replace the first.
+     *
+     * @return the element that holds {@code attachment}: {@code element} itself when it is on a
+     *     line, and otherwise a clone of it, which the caller must keep in its place; a detached
+     *     {@code element} is left untouched
      */
-    public static void attachUnique(Logger log, StaffElement element, Attachment attachment)
+    public static StaffElement attachUnique(Logger log, StaffElement element, Attachment attachment)
             throws SAXException {
         if (element.findAttachment(attachment.kind()) != null) {
             throw corrupt(
@@ -54,17 +59,26 @@ public final class DocumentValidation {
             );
         }
 
-        element.putAttachment(attachment);
+        var put = new ElementWrite.PutAttachment(attachment);
+        var line = element.getParentLine();
+
+        if (line == null) {
+            return put.applied(element);
+        }
+
+        line.write(element, put);
+        return element;
     }
 
     /**
      * As {@link #attachUnique(Logger, StaffElement, Attachment)}, for a document that states how
      * far the user moved the attachment.
      */
-    public static void attachUnique(Logger log, StaffElement element, Attachment attachment, UserOffset offset)
-            throws SAXException {
+    public static StaffElement attachUnique(
+        Logger log, StaffElement element, Attachment attachment, UserOffset offset
+    ) throws SAXException {
         attachment.setUserOffset(offset);
-        attachUnique(log, element, attachment);
+        return attachUnique(log, element, attachment);
     }
 
     static void requireIndexInRange(Logger log, int start, int end, int elementCount, String kind) throws SAXException {

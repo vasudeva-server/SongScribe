@@ -20,7 +20,6 @@
 
 package songscribe.ui;
 
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 
@@ -31,6 +30,7 @@ import songscribe.dom.AttachmentKind;
 import songscribe.dom.Beam;
 import songscribe.dom.Direction;
 import songscribe.dom.EditAnswer;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Line;
@@ -42,7 +42,6 @@ import songscribe.dom.Tuplet;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.TupletValidator;
 import songscribe.layout.LyricMeasurement;
-import songscribe.message.mutation.ElementField;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.RangeQueries;
 import songscribe.ui.selection.SelectionCoordinator;
@@ -314,7 +313,7 @@ public final class MusicEditOperations {
 
     /**
      * A text dynamic may sit on a hairpin's anchor or end element; only the interior is off
-     * limits. Removal goes through {@link Line#modifyElement}, not
+     * limits. Removal goes through {@link Line#write}, not
      * {@code StaffElement.removeAttachment}, which records no mutation: one undo then reverses
      * both the hairpin and the strip.
      */
@@ -326,10 +325,7 @@ public final class MusicEditOperations {
             var existing = element.findAttachment(AttachmentKind.DYNAMIC);
 
             if (existing != null) {
-                line.modifyElement(
-                    index,
-                    AttachmentKind.DYNAMIC.field(),
-                    () -> element.removeAttachment(AttachmentKind.DYNAMIC));
+                line.write(element, new ElementWrite.RemoveAttachment(AttachmentKind.DYNAMIC));
             }
         }
     }
@@ -382,12 +378,7 @@ public final class MusicEditOperations {
     }
 
     /** A null {@code newDirection} hands the direction back to the score. */
-    private static void applyStemChange(
-        Line line,
-        int index,
-        EnumSet<ElementField> stemFields,
-        @Nullable Direction newDirection
-    ) {
+    private static void applyStemChange(Line line, int index, @Nullable Direction newDirection) {
         // Rests, whole notes, and non-note elements carry no stem, and a grace note's stem is
         // always up whatever the notator asks, so a direction change on any of them would be an
         // invisible edit that still dirties the song and pushes an undo entry. Enforced here so
@@ -405,7 +396,7 @@ public final class MusicEditOperations {
         }
 
         var stem = newDirection == null ? Stem.AUTO : new Stem.Forced(newDirection);
-        line.modifyElement(index, stemFields, () -> note.setStem(stem));
+        line.write(note, new ElementWrite.SetStem(stem));
     }
 
     private void modifyStemDirection(StemDirectionChange change) {
@@ -418,7 +409,6 @@ public final class MusicEditOperations {
         var line = selection.line();
         var spans = line.spanRegistry();
         var bounds = selection.range();
-        var stemFields = EnumSet.of(ElementField.STEM);
 
         line.getSong().withModification(() -> {
             var processedBeams = new HashSet<Beam>();
@@ -441,11 +431,11 @@ public final class MusicEditOperations {
                         var newDirection = flippedDirection(beam.getAnchorElement(), change);
 
                         for (var member : beam.members()) {
-                            applyStemChange(line, line.getElementIndex(member.note()), stemFields, newDirection);
+                            applyStemChange(line, line.getElementIndex(member.note()), newDirection);
                         }
                     }
                 } else {
-                    applyStemChange(line, i, stemFields, flippedDirection(note, change));
+                    applyStemChange(line, i, flippedDirection(note, change));
                 }
             }
 
@@ -471,7 +461,6 @@ public final class MusicEditOperations {
                 applyStemChange(
                     partnerLine,
                     partnerLine.getElementIndex(partner),
-                    stemFields,
                     flippedDirection(partner, change));
             }
         });

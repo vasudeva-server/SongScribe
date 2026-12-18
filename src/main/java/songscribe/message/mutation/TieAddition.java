@@ -20,6 +20,8 @@
 
 package songscribe.message.mutation;
 
+import java.util.List;
+
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 
@@ -31,4 +33,9 @@ import songscribe.dom.NoteElement;
  */
 public record TieAddition(Line line, NoteElement anchor)
     implements LineScopedMutation {
+
+    @Override
+    public List<Mutation> inverse() {
+        return List.of(new TieRemoval(line, anchor));
+    }
 }

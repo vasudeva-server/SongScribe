@@ -30,7 +30,6 @@ import songscribe.Strings;
 import songscribe.font.DocumentFonts;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.DocumentMutation;
-import songscribe.message.mutation.ElementField;
 import songscribe.message.mutation.FontChange;
 import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
@@ -81,7 +80,7 @@ public final class Song {
 
     private DocumentFonts fonts = DocumentFonts.defaultFonts();
 
-    private double rowHeightAdjustmentSs = 0;
+    private Ss rowHeightAdjustmentSs = new Ss(0);
 
     private final StoredLayout storedLayout;
 
@@ -270,7 +269,7 @@ public final class Song {
         return lines.stream().allMatch(Line::isEmpty);
     }
 
-    public double getRowHeightAdjustmentSs() {
+    public Ss getRowHeightAdjustmentSs() {
         return rowHeightAdjustmentSs;
     }
 
@@ -329,7 +328,7 @@ public final class Song {
         change(new FontChange(fonts, newFonts), () -> fonts = newFonts);
     }
 
-    public void setRowHeightAdjustmentSs(double rowHeightAdjustment) {
+    public void setRowHeightAdjustmentSs(Ss rowHeightAdjustment) {
         change(
             new RowHeightAdjustmentChange(rowHeightAdjustmentSs, rowHeightAdjustment),
             () -> rowHeightAdjustmentSs = rowHeightAdjustment
@@ -522,8 +521,8 @@ public final class Song {
      * {@code body} runs with no bracket, and nothing is recorded or posted.
      *
      * <p>Every state change {@code body} makes must be recorded as a {@link Mutation} in this
-     * bracket's batch, through {@link #applyChange}, {@link #modifyElement} or a {@code Line}
-     * helper wrapping one of them. Undo replays the recorded batch mechanically, so a change made
+     * bracket's batch, through {@link #applyChange} or a {@code Line} helper wrapping it, such as
+     * {@link Line#write}. Undo replays the recorded batch mechanically, so a change made
      * outside those routes — a raw {@code spans.removeIf}, a field written directly — is invisible
      * to it and makes the round trip lossy. The failure is silent: the batch still replays cleanly,
      * with the unrecorded change simply missing.
@@ -603,8 +602,8 @@ public final class Song {
      * {@code mutation} is what undo replays, never {@code mutator}, so it must describe the song's
      * change in full.
      *
-     * <p>Every change that can move a key goes through this method or {@link #modifyElement},
-     * because only they bring the {@link KeyInheritance key invariant} up to date. A change made
+     * <p>Every change that can move a key goes through this method, because only it brings the
+     * {@link KeyInheritance key invariant} up to date. A change made
      * elsewhere leaves wrong pitches on every line after it, with no error and nothing visible to
      * notice.
      *
@@ -621,25 +620,6 @@ public final class Song {
 
         keyInheritance.maintainInvariant(mutation);
         decideAccidentalsAfter(mutation);
-    }
-
-    /**
-     * A recorded change decides accidental states as {@link #applyChange} does.
-     *
-     * @param fields  the spans, the keys and the accidentals are judged by these alone, so a change
-     *                to a field that is not named leaves them wrong
-     * @param mutator it rewrites nothing outside {@code fields}
-     * @throws IllegalStateException if an edit must be open and none is; {@code mutator} does not
-     *     run
-     */
-    void modifyElement(Line line, int index, EnumSet<ElementField> fields, Runnable mutator) {
-        var modification = modifications.modifyElement(line, index, fields, mutator);
-
-        keyInheritance.maintainAfterModification(line, fields);
-
-        if (modification != null) {
-            decideAccidentalsAfter(modification);
-        }
     }
 
     private void decideAccidentalsAfter(Mutation mutation) {

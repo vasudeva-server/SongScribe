@@ -186,7 +186,7 @@ final class HeaderBuilder {
             fields.put(fontFields.size(), String.valueOf(font.getSize()));
         }
 
-        var rowHeightAdjustmentSs = song.getRowHeightAdjustmentSs();
+        var rowHeightAdjustmentSs = song.getRowHeightAdjustmentSs().value();
 
         if (rowHeightAdjustmentSs != 0) {
             fields.put(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, String.valueOf(rowHeightAdjustmentSs));

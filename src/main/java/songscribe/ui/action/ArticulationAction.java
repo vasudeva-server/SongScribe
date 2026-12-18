@@ -20,22 +20,19 @@
 
 package songscribe.ui.action;
 
-import java.util.EnumSet;
 import javax.swing.Action;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.message.mutation.ElementField;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
 
 public final class ArticulationAction extends NoteOnlyAction {
-
-    private static final EnumSet<ElementField> MODIFIED_FIELDS = EnumSet.of(ElementField.ARTICULATION);
 
     private final ArticulationType articulationType;
 
@@ -105,16 +102,9 @@ public final class ArticulationAction extends NoteOnlyAction {
     }
 
     @Override
-    public void applyToElement(Line line, int index, NoteElement element, Toggle toggle) {
-        if (toggle == Toggle.REMOVE) {
-            element.removeArticulation(articulationType);
-        } else {
-            element.putArticulation(new Articulation(articulationType));
-        }
-    }
-
-    @Override
-    public EnumSet<ElementField> modifiedFields() {
-        return MODIFIED_FIELDS;
+    public ElementWrite<NoteElement> writeFor(Line line, int index, NoteElement element, Toggle toggle) {
+        return toggle == Toggle.REMOVE
+            ? new ElementWrite.RemoveArticulation(articulationType)
+            : new ElementWrite.PutArticulation(new Articulation(articulationType));
     }
 }
