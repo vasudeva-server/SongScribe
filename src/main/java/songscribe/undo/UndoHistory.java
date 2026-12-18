@@ -25,7 +25,6 @@ import java.util.Deque;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,12 +33,9 @@ import songscribe.Strings;
 import songscribe.dom.ChangeReport;
 import songscribe.dom.DeliveredEdit;
 import songscribe.dom.OpName;
-import songscribe.lifecycle.Disposable;
-import songscribe.message.HandlerPriority;
+import songscribe.dom.Song;
 import songscribe.message.MessageCenter;
-import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentWasSavedNotification;
-import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.message.notification.UndoStateDidChangeNotification;
 
 /**
@@ -55,11 +51,8 @@ import songscribe.message.notification.UndoStateDidChangeNotification;
  * </ul>
  *
  * <p>EDT only, by contract; no synchronization.
- *
- * <p>A history takes a step from every edit that any song delivers until it is disposed, so
- * whoever replaces a history disposes it before the next edit.
  */
-public final class UndoHistory implements Disposable {
+public final class UndoHistory {
 
     private static final Logger LOG = LoggerFactory.getLogger(UndoHistory.class);
 
@@ -86,8 +79,6 @@ public final class UndoHistory implements Disposable {
         }
     }
 
-    private final MessageSubscription subscription;
-
     private final Deque<UndoStep> undoStack = new ArrayDeque<>();
     private final Deque<UndoStep> redoStack = new ArrayDeque<>();
 
@@ -96,30 +87,23 @@ public final class UndoHistory implements Disposable {
     private @Nullable OpName pendingOpName = null;
 
     /**
+     * Takes a step from every edit that {@code song} keeps, for the life of the song.
+     *
      * @param loadReport what the load of the song changed, or {@link ChangeReport#EMPTY} for a song
      *                   that no file holds. A song that its load changed differs from its file,
      *                   so it is modified until it is saved
+     * @throws IllegalStateException if {@code song} has a history
      */
-    public UndoHistory(ChangeReport loadReport) {
+    public UndoHistory(Song song, ChangeReport loadReport) {
         cleanPosition = loadReport.isEmpty()
             ? new CleanPosition.BeforeEveryStep()
             : new CleanPosition.Unreachable();
-        subscription = new MessageSubscription(this);
+        song.recordEditsWith(this::record);
     }
 
-    @Override
-    public void dispose() {
-        subscription.dispose();
-    }
-
-    /**
-     * Runs at {@link HandlerPriority#HIGH} so that lower-priority subscribers reading
-     * {@link #canUndo()} or {@link #undoLabel()} see the step already pushed.
-     */
-    @Handler(priority = HandlerPriority.HIGH)
-    public void songWasEdited(SongWasEditedNotification message) {
-        undoStack.push(new UndoStep(message.getEdit(), resolveOpName(message)));
-        redoStack.clear();
+    private void record(DeliveredEdit edit, @Nullable OpName label) {
+        undoStack.push(new UndoStep(edit, resolveOpName(edit, label)));
+        clearRedoStack();
 
         if (undoStack.size() > UNDO_STACK_MAX_DEPTH) {
             var evicted = undoStack.removeLast();
@@ -135,38 +119,39 @@ public final class UndoHistory implements Disposable {
         MessageCenter.post(new UndoStateDidChangeNotification());
     }
 
-    /**
-     * The notification must arrive before the edit returns to its caller. Otherwise the pending name
-     * belongs to a different edit.
-     */
-    private OpName resolveOpName(SongWasEditedNotification message) {
-        var label = message.getOpName();
-
+    private OpName resolveOpName(DeliveredEdit edit, @Nullable OpName label) {
         if (label != null) {
             return label;
         }
 
-        return pendingOpName != null ? pendingOpName : OpNames.changesLabel(message.getBatch());
+        return pendingOpName != null ? pendingOpName : OpNames.changesLabel(edit.batch());
+    }
+
+    /** A clean position never names a step that no stack holds. */
+    private void clearRedoStack() {
+        if (cleanPosition instanceof CleanPosition.After(var cleanStep)
+            && redoStack.stream().anyMatch(step -> step == cleanStep)) {
+            cleanPosition = new CleanPosition.Unreachable();
+        }
+
+        redoStack.clear();
     }
 
     /**
-     * Never throws: a failed replay clears both stacks and forces the song modified.
+     * Requires {@link #canUndo()}. A failed replay does not throw: it clears both stacks and forces
+     * the song modified.
      */
     public void undo() {
         replayTop(undoStack, DeliveredEdit::undo, redoStack::push);
     }
 
-    /** Never throws, as {@link #undo()}. */
+    /** Requires {@link #canRedo()}, and a failed replay does not throw, as {@link #undo()}. */
     public void redo() {
         replayTop(redoStack, DeliveredEdit::redo, undoStack::push);
     }
 
     private void replayTop(Deque<UndoStep> source, Consumer<DeliveredEdit> replay, Consumer<UndoStep> destination) {
-        var step = source.peek();
-
-        if (step == null) {
-            return;
-        }
+        var step = source.element();
 
         try {
             replay.accept(step.edit());
@@ -190,7 +175,8 @@ public final class UndoHistory implements Disposable {
 
     /**
      * @param opName the name of the step of each edit in {@code body} that has no label of its own,
-     *               or {@code null} to name the step from its changes
+     *               or {@code null} to keep the name given around this call, if any, else to name the
+     *               step from its changes
      */
     public void withPendingOpName(@Nullable OpName opName, Runnable body) {
         withPendingOpNameResult(opName, () -> {
@@ -204,7 +190,7 @@ public final class UndoHistory implements Disposable {
      */
     public <T> T withPendingOpNameResult(@Nullable OpName opName, Supplier<T> body) {
         var priorOpName = pendingOpName;
-        pendingOpName = opName;
+        pendingOpName = opName != null ? opName : priorOpName;
 
         try {
             return body.get();

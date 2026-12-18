@@ -23,5 +23,5 @@ package songscribe.message.notification;
 /**
  * Posted whenever the steps that undo and redo can reach change.
  */
-public class UndoStateDidChangeNotification extends ModifiedStateDidChangeNotification {
+public final class UndoStateDidChangeNotification extends ModifiedStateDidChangeNotification {
 }

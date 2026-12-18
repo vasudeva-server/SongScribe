@@ -732,8 +732,8 @@ public final class ScoreView
     }
 
     /**
-     * The view owns {@code newDocument} from here on, and disposes the document that it replaces.
-     * The score shows {@link Script#LATIN} afterwards, whatever script it showed before.
+     * The view owns {@code newDocument} from here on. The score shows {@link Script#LATIN}
+     * afterwards, whatever script it showed before.
      */
     public void setDocument(SongDocument newDocument) {
         // Both while the previous document is still in place: each action that hears the stop reads
@@ -741,9 +741,7 @@ public final class ScoreView
         PlaybackController.stop();
         cancelPendingEntry();
 
-        var previousDocument = document;
         document = newDocument;
-        previousDocument.dispose();
 
         showDocument();
         announceDocument();

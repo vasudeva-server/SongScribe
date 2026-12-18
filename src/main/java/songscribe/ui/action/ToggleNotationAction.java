@@ -30,6 +30,7 @@ import javax.swing.KeyStroke;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 
@@ -58,7 +59,7 @@ public final class ToggleNotationAction extends UIAction {
                 Flag.REQUIRES_MULTIPLE_SELECTION,
                 MusicEditOperations::canToggleBeaming,
                 action -> action.getMusicEditOperations().toggleBeaming(),
-                Strings.ACTION_EDIT_OP_TOGGLE_BEAM
+                OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_BEAM)
             )
         );
     }
@@ -80,7 +81,7 @@ public final class ToggleNotationAction extends UIAction {
                 Flag.REQUIRES_SELECTION,
                 MusicEditOperations::canToggleTie,
                 action -> action.getMusicEditOperations().toggleTie(),
-                Strings.ACTION_EDIT_OP_TOGGLE_TIE
+                OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TIE)
             )
         );
     }
@@ -136,13 +137,13 @@ public final class ToggleNotationAction extends UIAction {
 
     /**
      * @param selectionSizeFlag the {@link Flag} that says how many elements the selection needs
-     * @param undoOpNameKey {@code null} when the operation labels its own bracket
+     * @param undoOpName {@code null} when the operation labels its own bracket
      */
     private record Behavior(
         Flag selectionSizeFlag,
         Predicate<? super MusicEditOperations> canToggle,
         Consumer<? super ToggleNotationAction> operation,
-        @Nullable String undoOpNameKey
+        @Nullable OpName undoOpName
     ) {}
 
     private ToggleNotationAction(MainFrame mainFrame, ActionPresentation presentation, Behavior behavior) {
@@ -156,7 +157,7 @@ public final class ToggleNotationAction extends UIAction {
         );
         canToggle = behavior.canToggle();
         operation = behavior.operation();
-        setUndoOpNameKey(behavior.undoOpNameKey());
+        setUndoOpName(behavior.undoOpName());
     }
 
     @Override

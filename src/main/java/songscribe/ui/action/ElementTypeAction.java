@@ -77,7 +77,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createThirtySecondNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            new Entry(Role.DURATION, ElementType.DEMI_SEMIQUAVER, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            new Entry(Role.DURATION, ElementType.DEMI_SEMIQUAVER, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_THIRTY_SECOND))
                 .withIcon("@\uF36B", 18)
                 .withCommand("duration-thirty-second")
@@ -90,7 +90,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createSixteenthNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            new Entry(Role.DURATION, ElementType.SEMIQUAVER, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            new Entry(Role.DURATION, ElementType.SEMIQUAVER, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_SIXTEENTH))
                 .withIcon("@\uF36A", 18)
                 .withCommand("duration-sixteenth")
@@ -103,7 +103,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createEighthNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            new Entry(Role.DURATION, ElementType.QUAVER, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            new Entry(Role.DURATION, ElementType.QUAVER, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_EIGHTH))
                 .withIcon("@\uF369", 18)
                 .withCommand("duration-eighth")
@@ -116,7 +116,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createQuarterNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            new Entry(Role.DURATION, ElementType.CROTCHET, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            new Entry(Role.DURATION, ElementType.CROTCHET, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_QUARTER))
                 .withIcon("@\uF368", 18)
                 .withCommand("duration-quarter")
@@ -129,7 +129,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createHalfNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            new Entry(Role.DURATION, ElementType.MINIM, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            new Entry(Role.DURATION, ElementType.MINIM, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_HALF))
                 .withIcon("@\uF367", 18)
                 .withCommand("duration-half")
@@ -142,7 +142,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createWholeNoteAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            new Entry(Role.DURATION, ElementType.SEMIBREVE, Strings.ACTION_EDIT_OP_CHANGE_DURATION),
+            new Entry(Role.DURATION, ElementType.SEMIBREVE, OpName.of(Strings.ACTION_EDIT_OP_CHANGE_DURATION)),
             ActionPresentation.named(Strings.get(Strings.ACTION_DURATION_WHOLE))
                 .withIcon("@\uF366", 18)
                 .withCommand("duration-whole")
@@ -218,7 +218,7 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     public static ElementTypeAction createBreathMarkAction(MainFrame mainFrame) {
         return new ElementTypeAction(
             mainFrame,
-            new Entry(Role.NON_DURATION, ElementType.BREATH_MARK, Strings.ACTION_EDIT_OP_ADD_BREATH_MARK),
+            new Entry(Role.NON_DURATION, ElementType.BREATH_MARK, OpName.of(Strings.ACTION_EDIT_OP_ADD_BREATH_MARK)),
             ActionPresentation.named(Strings.get(Strings.ACTION_BREATH_MARK))
                 .withCommand("breath-mark")
                 .withTooltip(Strings.get(Strings.ACTION_BREATH_MARK_TOOLTIP))
@@ -228,15 +228,15 @@ public class ElementTypeAction extends StickyUIAction implements UIAction.Elemen
     }
 
     /**
-     * @param undoOpNameKey {@code null} if the action declares no static undo name
+     * @param undoOpName {@code null} if the action declares no static undo name
      */
-    protected record Entry(Role role, ElementType type, @Nullable String undoOpNameKey) {}
+    protected record Entry(Role role, ElementType type, @Nullable OpName undoOpName) {}
 
     protected ElementTypeAction(MainFrame mainFrame, Entry entry, ActionPresentation presentation, Flag... flags) {
         super(mainFrame, presentation, flags);
         role = entry.role();
         type = entry.type();
-        setUndoOpNameKey(entry.undoOpNameKey());
+        setUndoOpName(entry.undoOpName());
     }
 
     public ElementType getType() {

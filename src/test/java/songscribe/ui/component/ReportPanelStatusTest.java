@@ -74,10 +74,10 @@ class ReportPanelStatusTest extends UnitTest {
      * in place of that edit's own report.
      */
     private static SongWasEditedNotification editWithOneChange(Song song) {
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
 
-            return new SongWasEditedNotification(undo.edits().getFirst().getEdit(), ONE_CHANGE, null);
+            return new SongWasEditedNotification(undo.edits().getFirst().getEdit(), ONE_CHANGE);
         }
     }
 }

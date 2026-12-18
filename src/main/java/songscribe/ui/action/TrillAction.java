@@ -26,6 +26,7 @@ import net.engio.mbassy.listener.Handler;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.Spanning;
 import songscribe.dom.Trill;
 import songscribe.message.notification.MusicSelectionDidChangeNotification;
@@ -55,7 +56,7 @@ public final class TrillAction extends ToggleUIAction {
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
-        setUndoOpNameKey(Strings.ACTION_EDIT_OP_TOGGLE_TRILL);
+        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_TRILL));
     }
 
     @Override

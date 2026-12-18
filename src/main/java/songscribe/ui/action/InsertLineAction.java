@@ -25,6 +25,7 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.ui.component.LinePlacement;
 import songscribe.ui.component.MainFrame;
 import songscribe.util.UIUtils;
@@ -58,7 +59,7 @@ public final class InsertLineAction extends UIAction {
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
         this.placement = placement;
-        setUndoOpNameKey(Strings.ACTION_EDIT_OP_INSERT_LINE);
+        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_INSERT_LINE));
     }
 
     private static String getActionCommand(LinePlacement placement) {

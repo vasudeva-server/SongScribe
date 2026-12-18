@@ -29,7 +29,6 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.error.RuntimeError;
 import songscribe.layout.PageModel;
-import songscribe.lifecycle.Disposable;
 import songscribe.lint.LintReport;
 import songscribe.lint.Linter;
 import songscribe.undo.UndoHistory;
@@ -39,11 +38,8 @@ import songscribe.undo.UndoHistory;
  * history, its lint report and the script it is shown in.
  *
  * <p>EDT only, by contract; no synchronization.
- *
- * <p>The undo history takes a step from every edit that any song delivers until the document is
- * disposed, so whoever replaces a document disposes it before the next edit.
  */
-public final class SongDocument implements Disposable {
+public final class SongDocument {
 
     private final Song song;
 
@@ -70,17 +66,12 @@ public final class SongDocument implements Disposable {
         this.song = song;
         this.loadReport = loadReport;
         this.file = file;
-        undoHistory = new UndoHistory(loadReport);
+        undoHistory = new UndoHistory(song, loadReport);
         linter = new Linter(song);
     }
 
     public static SongDocument blank() {
         return new SongDocument(new Song(PageModel.getDefaultLineWidthSs()), ChangeReport.EMPTY, null);
-    }
-
-    @Override
-    public void dispose() {
-        undoHistory.dispose();
     }
 
     public Song getSong() {

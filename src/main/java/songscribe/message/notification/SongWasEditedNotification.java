@@ -17,13 +17,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package songscribe.message.notification;
 
-import org.jspecify.annotations.Nullable;
+package songscribe.message.notification;
 
 import songscribe.dom.ChangeReport;
 import songscribe.dom.DeliveredEdit;
-import songscribe.dom.OpName;
 
 /**
  * The notification that a song kept a new edit. An undo or a redo of that edit posts an
@@ -33,16 +31,11 @@ public final class SongWasEditedNotification extends SongDidChangeNotification {
 
     private final DeliveredEdit edit;
     private final ChangeReport report;
-    private final @Nullable OpName opName;
 
-    /**
-     * @param opName the label that the caller of the bracket gave, or {@code null} when it gave none
-     */
-    public SongWasEditedNotification(DeliveredEdit edit, ChangeReport report, @Nullable OpName opName) {
+    public SongWasEditedNotification(DeliveredEdit edit, ChangeReport report) {
         super(edit.song(), edit.batch());
         this.edit = edit;
         this.report = report;
-        this.opName = opName;
     }
 
     public DeliveredEdit getEdit() {
@@ -51,10 +44,5 @@ public final class SongWasEditedNotification extends SongDidChangeNotification {
 
     public ChangeReport getReport() {
         return report;
-    }
-
-    /** @return the label that the caller of the bracket gave, or {@code null} when it gave none */
-    public @Nullable OpName getOpName() {
-        return opName;
     }
 }

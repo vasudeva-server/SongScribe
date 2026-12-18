@@ -26,6 +26,7 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.Accidental;
 import songscribe.dom.ChainedAccidental;
 import songscribe.dom.ElementWrite;
@@ -75,7 +76,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
             mainFrame,
             Accidental.FLAT,
             presentation(Accidental.FLAT).withCommand("flat").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_FLAT_TOOLTIP)),
-            Strings.ACTION_EDIT_OP_TOGGLE_FLAT
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FLAT)
         );
     }
 
@@ -87,7 +88,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
                 .withCommand("double-flat")
                 .withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_FLAT_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.SHIFT_DOWN_MASK)),
-            Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_FLAT
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_FLAT)
         );
     }
 
@@ -99,7 +100,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
                 .withCommand("natural")
                 .withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_NATURAL_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, 0)),
-            Strings.ACTION_EDIT_OP_TOGGLE_NATURAL
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_NATURAL)
         );
     }
 
@@ -108,7 +109,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
             mainFrame,
             Accidental.SHARP,
             presentation(Accidental.SHARP).withCommand("sharp").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_SHARP_TOOLTIP)),
-            Strings.ACTION_EDIT_OP_TOGGLE_SHARP
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_SHARP)
         );
     }
 
@@ -117,7 +118,7 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
             mainFrame,
             Accidental.DOUBLE_SHARP,
             presentation(Accidental.DOUBLE_SHARP).withCommand("double-sharp").withTooltip(Strings.get(Strings.ACTION_ACCIDENTAL_DOUBLE_SHARP_TOOLTIP)),
-            Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_SHARP
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_SHARP)
         );
     }
 
@@ -152,11 +153,11 @@ public final class AccidentalAction extends NoteOnlyAction implements UIAction.W
         MainFrame mainFrame,
         Accidental accidental,
         ActionPresentation presentation,
-        String undoOpNameKey
+        OpName undoOpName
     ) {
         super(mainFrame, presentation, ACCIDENTAL_FLAGS);
         this.accidental = accidental;
-        setUndoOpNameKey(undoOpNameKey);
+        setUndoOpName(undoOpName);
     }
 
     public Accidental getAccidental() {

@@ -22,6 +22,8 @@ package songscribe.undo;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.Strings;
 import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.ArticulationType;
@@ -33,9 +35,11 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Ending;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
+import songscribe.dom.Lyric;
 import songscribe.dom.OpName;
 import songscribe.dom.Slide;
 import songscribe.dom.Span;
+import songscribe.dom.SyllableText;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
@@ -129,13 +133,10 @@ public final class OpNames {
      * @return the localized name for the insertion
      */
     public static OpName addLabel(ElementType type) {
-        if (type.isGraceNote()) {
-            return OpName.of(Strings.ACTION_EDIT_OP_ADD_GRACE_NOTE);
-        }
-
         return OpName.of(
             switch (type.kind()) {
-                case NOTE, GRACE_NOTE -> Strings.ACTION_EDIT_OP_ADD_NOTE;
+                case NOTE -> Strings.ACTION_EDIT_OP_ADD_NOTE;
+                case GRACE_NOTE -> Strings.ACTION_EDIT_OP_ADD_GRACE_NOTE;
                 case REST -> Strings.ACTION_EDIT_OP_ADD_REST;
                 case BARLINE -> Strings.ACTION_EDIT_OP_ADD_BARLINE;
                 case REPEAT -> Strings.ACTION_EDIT_OP_ADD_REPEAT;
@@ -145,22 +146,25 @@ public final class OpNames {
     }
 
     public static OpName addSlideLabel(Slide slide) {
-        return OpName.of(slide == Slide.FALL
-            ? Strings.ACTION_EDIT_OP_ADD_FALL
-            : Strings.ACTION_EDIT_OP_ADD_GLISSANDO);
+        return OpName.of(switch (slide) {
+            case GLISSANDO -> Strings.ACTION_EDIT_OP_ADD_GLISSANDO;
+            case FALL -> Strings.ACTION_EDIT_OP_ADD_FALL;
+        });
     }
 
     /** Worded as a removal, not a {@code Delete}, because a slide is not an element of its own. */
     public static OpName deleteSlideLabel(Slide slide) {
-        return OpName.of(slide == Slide.FALL
-            ? Strings.ACTION_EDIT_OP_DELETE_FALL
-            : Strings.ACTION_EDIT_OP_DELETE_GLISSANDO);
+        return OpName.of(switch (slide) {
+            case GLISSANDO -> Strings.ACTION_EDIT_OP_DELETE_GLISSANDO;
+            case FALL -> Strings.ACTION_EDIT_OP_DELETE_FALL;
+        });
     }
 
     public static OpName deleteHairpinLabel(Hairpin hairpin) {
-        return OpName.of(hairpin.getKind() == Hairpin.Kind.CRESCENDO
-            ? Strings.ACTION_EDIT_OP_DELETE_CRESCENDO
-            : Strings.ACTION_EDIT_OP_DELETE_DIMINUENDO);
+        return OpName.of(switch (hairpin.getKind()) {
+            case CRESCENDO -> Strings.ACTION_EDIT_OP_DELETE_CRESCENDO;
+            case DIMINUENDO -> Strings.ACTION_EDIT_OP_DELETE_DIMINUENDO;
+        });
     }
 
     public static OpName deleteEndingLabel() {
@@ -205,12 +209,18 @@ public final class OpNames {
         });
     }
 
-    public static OpName lyricLabel(String beforeText, String afterText) {
-        if (beforeText.isEmpty() && !afterText.isEmpty()) {
+    /**
+     * @param existing the lyric before the edit, or {@code null} when there was none
+     * @param after    the syllable the edit leaves, or {@code null} when it leaves none
+     */
+    public static OpName lyricLabel(@Nullable Lyric existing, @Nullable SyllableText after) {
+        var hadSyllable = existing instanceof Lyric.Syllable;
+
+        if (!hadSyllable && after != null) {
             return OpName.of(Strings.ACTION_EDIT_OP_ADD_LYRIC);
         }
 
-        if (!beforeText.isEmpty() && afterText.isEmpty()) {
+        if (hadSyllable && after == null) {
             return OpName.of(Strings.ACTION_EDIT_OP_DELETE_LYRIC);
         }
 

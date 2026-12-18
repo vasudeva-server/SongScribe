@@ -26,11 +26,12 @@ import java.util.List;
 import net.engio.mbassy.listener.Handler;
 
 import songscribe.dom.ChangeReport;
+import songscribe.dom.Song;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.SongWasEditedNotification;
 
 /**
- * The undo history of a song that no window shows, with every edit that the song delivers, in
+ * The undo history of a song that no window shows, with every edit that any song delivers, in
  * arrival order.
  *
  * <p>It is subscribed to the message bus until {@link #close()}, so a test closes it in a
@@ -42,15 +43,15 @@ public final class SongUndo implements AutoCloseable {
     private final MessageSubscription subscription;
     private final List<SongWasEditedNotification> edits = new ArrayList<>();
 
-    public SongUndo() {
-        this(ChangeReport.EMPTY);
+    public SongUndo(Song song) {
+        this(song, ChangeReport.EMPTY);
     }
 
     /**
      * @param loadReport what the load of the song changed
      */
-    public SongUndo(ChangeReport loadReport) {
-        history = new UndoHistory(loadReport);
+    public SongUndo(Song song, ChangeReport loadReport) {
+        history = new UndoHistory(song, loadReport);
         subscription = new MessageSubscription(this);
     }
 
@@ -70,6 +71,5 @@ public final class SongUndo implements AutoCloseable {
     @Override
     public void close() {
         subscription.dispose();
-        history.dispose();
     }
 }

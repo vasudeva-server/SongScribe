@@ -14,7 +14,7 @@ The two notifications have no test class.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, *Undo history and its labels*: `UndoHistory`, `OpNames`, `UndoStateDidChangeNotification`, `DocumentWasSavedNotification`; tests `UndoHistoryTest`, `OpNamesTest`, `SongUndo`. No order to decide. No unowned state: `UndoHistory` owns the modified state and is the only poster of both notifications; the label rule's split is claimed above. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -83,29 +83,17 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 3.** The label rule has two halves. Callers pass `OpNames.*Label` into `song.edit`,
-  and `UndoHistory.opName` and `precedenceOf` are the fallback. `OpNames` has callers outside the
-  target: `SlideOperations`, `PreviewElementInserter`, `ScoreViewController` and `LyricEditor`.
-- **→ Step 3.** The form of the invariant "every step is an edit of its document's song"
-  (findings-2 C2): the history holds its `Song` and takes only that song's edits, or edits reach it
-  without the bus. `ReportPanel` is the only other handler of `SongWasEditedNotification`.
-- **→ Step 3.** After `redoStack.clear()` or an eviction drops the clean step, `cleanPosition`
-  stays `After(droppedStep)`, a second spelling of `Unreachable`.
-- **→ Step 3.** The form of the step-name type of findings-2 D1, if chosen: the only raw factory
-  takes a `Strings` key. `UIAction.undoOpNameKey`/`getUndoOpName` and the `TupletAction` and
-  `ElementTypeAction` overrides are its producers outside the target.
-- **→ Step 3.** In `withPendingOpName`, an inner `null` replaces the outer name instead of
-  inheriting it (`UndoHistory.java:232-233`), the opposite of the nesting default in `design.md`.
-  Change it, or step 4 states it.
-- **→ Step 3.** Whether `SongDocument.markSavedTo`, not `UndoHistory.markSaved`, posts the save
-  message: a save also changes the file, which `SongDocument.java:112-113` sets.
-- **→ Step 3.** The C2 hazard of findings-2: at `ScoreView.java:339` the new history subscribes
-  before `setDocument` runs `cancelPendingEntry` on the old song (`:742-746`); it is safe today
-  only because that cancel records nothing.
-- **→ Step 4.** The "dispose before the next edit" clause on `UndoHistory` and at
-  `SongDocument.java:43-44` falls away if findings-2 C2 is built. The Javadoc of
-  `UndoStateDidChangeNotification` lists the other messages a reader must handle, and changes with
-  findings-2 D2.
+- **→ Step 5.** `SongWasEditedNotification.getEdit()` has no production reader since the history
+  takes its edits through `EditRecorder`: its readers are `BatchReplay`, `ReportPanelStatusTest`
+  and `SongUndo` users. It is test-only surface.
+- **→ Step 4.** The Javadoc of `UndoStateDidChangeNotification` and of
+  `ModifiedStateDidChangeNotification`: which messages a reader of `isModified()` handles.
+- **→ Step 4.** From findings-3: the `canUndo`/`canRedo` preconditions on `undo()` and `redo()`
+  (C5; a first wording is in place); the non-empty precondition on `deleteLabel`; that a `null`
+  pending name keeps the outer one (C7; a first wording is in place).
+- **→ Step 5.** From findings-3: an `OpNamesTest` `addLabel` case checks a grace note (C3);
+  `UndoHistoryTest.nameCases` covers the nested pending name (C7) only if the promise is on the
+  floor; `SongUndo` now takes the `Song` its history records (D1).
 - **→ Step 4.** The Javadoc of `OpNames.deleteLabel` narrates `deleteKey` and the folding mechanism.
 - **→ Step 5.** `SongUndo` builds a second `UndoHistory` on the global bus.
   `UndoHistoryTest.nameCases` pins the name-from-changes rule through the history, and moves with

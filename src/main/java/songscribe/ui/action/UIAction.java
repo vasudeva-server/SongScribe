@@ -285,7 +285,7 @@ public class UIAction extends AbstractAction {
     /**
      * {@code null} if the action declares no static name.
      */
-    private @Nullable String undoOpNameKey;
+    private @Nullable OpName undoOpName = null;
 
     private final MessageSubscription subscription;
 
@@ -418,15 +418,15 @@ public class UIAction extends AbstractAction {
         return true;
     }
 
-    protected void setUndoOpNameKey(@Nullable String undoOpNameKey) {
-        this.undoOpNameKey = undoOpNameKey;
+    protected void setUndoOpName(@Nullable OpName undoOpName) {
+        this.undoOpName = undoOpName;
     }
 
     /**
      * Returns {@code null} if none is declared.
      */
     public @Nullable OpName getUndoOpName() {
-        return undoOpNameKey == null ? null : OpName.of(undoOpNameKey);
+        return undoOpName;
     }
 
     @Override

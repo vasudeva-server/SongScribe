@@ -24,6 +24,7 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -46,7 +47,7 @@ public final class CutAction extends ScoreFocusedEditAction {
             // inside EDIT mode, where a lyric is the only selectable thing.
             Flag.ENABLED_IN_GRACE_MODE
         );
-        setUndoOpNameKey(Strings.ACTION_EDIT_OP_CUT);
+        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_CUT));
     }
 
     @Override

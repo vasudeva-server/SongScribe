@@ -390,7 +390,7 @@ class SongLoadTest extends UnitTest {
             assertThat(loaded.report().changes()).as("the load repaired the song").isNotEmpty();
             assertThat(recorder.mutationLists()).as("the load itself posts nothing").isEmpty();
 
-            try (var undo = new SongUndo(loaded.report())) {
+            try (var undo = new SongUndo(song, loaded.report())) {
                 assertThat(undo.history().canUndo()).as("the load leaves no undo step").isFalse();
 
                 song.withModification(() -> song.getLine(FIRST_LINE).addElement(0, crotchet()));

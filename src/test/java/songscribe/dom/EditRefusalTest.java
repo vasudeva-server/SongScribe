@@ -190,7 +190,7 @@ class EditRefusalTest extends UnitTest {
         var before = SongReading.from(song);
         var revisionBefore = song.getRevision();
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             EventRecorder.whileRecording(events -> {
                 var outcome = song.edit(null, () -> {
                     song.whenAccepted(() -> events.add(FOLLOW_UP));

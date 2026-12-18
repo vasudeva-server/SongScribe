@@ -65,7 +65,7 @@ class LinterTest extends UnitTest {
         var song = song();
         var linter = new Linter(song);
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             var before = linter.getReport(Script.LATIN);
 
             appendNote(song);

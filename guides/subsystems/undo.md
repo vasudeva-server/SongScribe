@@ -18,6 +18,7 @@ Read `ModificationSession` first.
 - `SongDidChangeNotification`
 - `EditWasRefusedNotification`
 - `OpName`
+- `EditRecorder`
 - `ModifiedStateDidChangeNotification`
 - `UndoStateDidChangeNotification`
 - `DocumentWasSavedNotification`

@@ -21,6 +21,7 @@
 package songscribe.ui.action;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
@@ -39,7 +40,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             mainFrame,
             DynamicType.PIANISSIMO,
             ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_PP)).withCommand("dynamic-pp"),
-            Strings.ACTION_EDIT_OP_TOGGLE_PP
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_PP)
         );
     }
 
@@ -48,7 +49,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             mainFrame,
             DynamicType.PIANO,
             ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_P)).withCommand("dynamic-p"),
-            Strings.ACTION_EDIT_OP_TOGGLE_P
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_P)
         );
     }
 
@@ -57,7 +58,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             mainFrame,
             DynamicType.MEZZO_PIANO,
             ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_MP)).withCommand("dynamic-mp"),
-            Strings.ACTION_EDIT_OP_TOGGLE_MP
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_MP)
         );
     }
 
@@ -66,7 +67,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             mainFrame,
             DynamicType.MEZZO_FORTE,
             ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_MF)).withCommand("dynamic-mf"),
-            Strings.ACTION_EDIT_OP_TOGGLE_MF
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_MF)
         );
     }
 
@@ -75,7 +76,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             mainFrame,
             DynamicType.FORTE,
             ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_F)).withCommand("dynamic-f"),
-            Strings.ACTION_EDIT_OP_TOGGLE_F
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_F)
         );
     }
 
@@ -84,7 +85,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             mainFrame,
             DynamicType.FORTISSIMO,
             ActionPresentation.named(Strings.get(Strings.ACTION_DYNAMIC_FF)).withCommand("dynamic-ff"),
-            Strings.ACTION_EDIT_OP_TOGGLE_FF
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FF)
         );
     }
 
@@ -92,7 +93,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
         MainFrame mainFrame,
         DynamicType dynamicType,
         ActionPresentation presentation,
-        String undoOpNameKey
+        OpName undoOpName
     ) {
         super(
             mainFrame,
@@ -100,7 +101,7 @@ public final class DynamicMarkingAction extends NoteOnlyAction {
             withFlags(NoteOnlyAction.FLAGS, Flag.REQUIRES_SINGLE_SELECTION)
         );
         this.dynamicType = dynamicType;
-        setUndoOpNameKey(undoOpNameKey);
+        setUndoOpName(undoOpName);
     }
 
     public DynamicType getDynamicType() {

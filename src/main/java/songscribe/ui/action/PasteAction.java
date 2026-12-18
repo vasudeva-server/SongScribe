@@ -24,6 +24,7 @@ import java.awt.event.KeyEvent;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.ScoreView;
 import songscribe.ui.component.ScoreViewController;
@@ -44,7 +45,7 @@ public final class PasteAction extends ScoreFocusedEditAction {
             Flag.DISABLE_WHEN_PLAYING,
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
-        setUndoOpNameKey(Strings.ACTION_EDIT_OP_PASTE);
+        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_PASTE));
     }
 
     @Override

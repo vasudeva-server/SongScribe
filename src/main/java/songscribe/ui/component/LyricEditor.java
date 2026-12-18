@@ -815,12 +815,7 @@ public final class LyricEditor extends MyJTextField {
      * 0->1 transition only.
      */
     private OpName commitOpName() {
-        var existingLyric = element.getLyricForScript(activeScript);
-        var beforeText = existingLyric instanceof Lyric.Syllable existingSyllable
-            ? existingSyllable.text().value()
-            : "";
-        var afterText = SyllableText.from(commitText());
-        return OpNames.lyricLabel(beforeText, afterText == null ? "" : afterText.value());
+        return OpNames.lyricLabel(element.getLyricForScript(activeScript), SyllableText.from(commitText()));
     }
 
     /**

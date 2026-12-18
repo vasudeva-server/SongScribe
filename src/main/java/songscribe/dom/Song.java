@@ -99,6 +99,8 @@ public final class Song {
 
     private int revision = 0;
 
+    private @Nullable EditRecorder recorder = null;
+
     public Song(Ss lineWidth) {
         storedLayout = StoredLayout.ofNewSong(lineWidth);
         modifications = new EditSession(this);
@@ -595,6 +597,25 @@ public final class Song {
      */
     public void whenAccepted(Runnable followUp) {
         modifications.whenAccepted(followUp);
+    }
+
+    /**
+     * For the life of the song: a recorder is never removed or replaced.
+     *
+     * @throws IllegalStateException if the song has a recorder
+     */
+    public void recordEditsWith(EditRecorder editRecorder) {
+        if (recorder != null) {
+            throw new IllegalStateException("the song already has an edit recorder");
+        }
+
+        recorder = editRecorder;
+    }
+
+    void record(DeliveredEdit edit, @Nullable OpName label) {
+        if (recorder != null) {
+            recorder.record(edit, label);
+        }
     }
 
     /**

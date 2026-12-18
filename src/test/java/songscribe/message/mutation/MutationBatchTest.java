@@ -84,7 +84,7 @@ class MutationBatchTest extends UnitTest {
     void testALineChangedInPlaceIsTouchedEvenWhenTheBatchAlsoInsertsOrDeletesIt(StructuralEditCase testCase) {
         var song = testCase.song().get();
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             var line = testCase.edit().apply(song);
             var batch = undo.edits().getFirst().getBatch();
 

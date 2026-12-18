@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import java.awt.event.ActionEvent;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
@@ -45,7 +46,7 @@ public final class FermataAction extends NoteOnlyAction {
                 .withTooltip(Strings.get(Strings.ACTION_FERMATA_TOOLTIP)),
             withFlags(NoteOnlyAction.FLAGS, Flag.REQUIRES_SINGLE_SELECTION)
         );
-        setUndoOpNameKey(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA);
+        setUndoOpName(OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_FERMATA));
     }
 
     @Override

@@ -24,6 +24,7 @@ import java.awt.event.ActionEvent;
 import java.util.function.Consumer;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.ui.MusicEditOperations;
 import songscribe.ui.component.MainFrame;
 
@@ -41,7 +42,7 @@ public final class StemDirectionAction extends UIAction {
                 .withCommand("flip-stem-direction")
                 .withTooltip(Strings.get(Strings.ACTION_STEM_FLIP_TOOLTIP)),
             MusicEditOperations::flipStemDirection,
-            Strings.ACTION_EDIT_OP_FLIP_STEM
+            OpName.of(Strings.ACTION_EDIT_OP_FLIP_STEM)
         );
     }
 
@@ -52,7 +53,7 @@ public final class StemDirectionAction extends UIAction {
                 .withCommand("auto-stem-direction")
                 .withTooltip(Strings.get(Strings.ACTION_STEM_AUTO_TOOLTIP)),
             MusicEditOperations::autoStemDirection,
-            Strings.ACTION_EDIT_OP_AUTO_STEM
+            OpName.of(Strings.ACTION_EDIT_OP_AUTO_STEM)
         );
     }
 
@@ -60,7 +61,7 @@ public final class StemDirectionAction extends UIAction {
         MainFrame mainFrame,
         ActionPresentation presentation,
         Consumer<? super MusicEditOperations> operation,
-        String undoOpNameKey
+        OpName undoOpName
     ) {
         super(
             mainFrame,
@@ -71,7 +72,7 @@ public final class StemDirectionAction extends UIAction {
             Flag.DISABLE_WHEN_EDITING_TEXT
         );
         this.operation = operation;
-        setUndoOpNameKey(undoOpNameKey);
+        setUndoOpName(undoOpName);
     }
 
     @Override

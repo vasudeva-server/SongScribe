@@ -172,7 +172,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var before = LineContents.from(line);
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             commit(testCase.site().apply(line), testCase.key());
 
             assertThat(LineContents.from(line)).as("the line after the commit").isEqualTo(testCase.expected());
@@ -189,7 +189,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
     void testAKeyEditIsNamedAddWhenItAddsAKeyAndChangeWhenItChangesOne(UndoLabelCase testCase) {
         var song = testCase.song().get();
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             commit(testCase.site().apply(song), testCase.key());
 
             assertThat(undo.edits()).as("the edits").hasSize(1);
@@ -226,7 +226,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var before = LineContents.from(line);
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             commit(new KeyChangeSite.NewPosition(line, testCase.insertionIndex()), OTHER_KEY);
 
             assertThat(LineContents.from(line)).as("the line after the insertion").isEqualTo(new LineContents(

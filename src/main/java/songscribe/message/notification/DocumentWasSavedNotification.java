@@ -24,5 +24,5 @@ package songscribe.message.notification;
  * The notification that the document was written to its file. A subscriber reads the document as
  * unmodified.
  */
-public class DocumentWasSavedNotification extends ModifiedStateDidChangeNotification {
+public final class DocumentWasSavedNotification extends ModifiedStateDidChangeNotification {
 }

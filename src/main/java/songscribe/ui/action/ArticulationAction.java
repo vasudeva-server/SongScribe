@@ -23,6 +23,7 @@ package songscribe.ui.action;
 import javax.swing.KeyStroke;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.ElementWrite;
@@ -45,7 +46,7 @@ public final class ArticulationAction extends NoteOnlyAction {
                 .withCommand("accent")
                 .withTooltip(Strings.get(Strings.ACTION_ACCENT_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke('>')),
-            Strings.ACTION_EDIT_OP_TOGGLE_ACCENT
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_ACCENT)
         );
     }
 
@@ -58,7 +59,7 @@ public final class ArticulationAction extends NoteOnlyAction {
                 .withCommand("staccato")
                 .withTooltip(Strings.get(Strings.ACTION_STACCATO_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke('<')),
-            Strings.ACTION_EDIT_OP_TOGGLE_STACCATO
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_STACCATO)
         );
     }
 
@@ -71,7 +72,7 @@ public final class ArticulationAction extends NoteOnlyAction {
         MainFrame mainFrame,
         ArticulationType articulationType,
         ActionPresentation presentation,
-        String undoOpNameKey
+        OpName undoOpName
     ) {
         super(
             mainFrame,
@@ -81,7 +82,7 @@ public final class ArticulationAction extends NoteOnlyAction {
             withFlags(NoteOnlyAction.FLAGS, Flag.ENABLED_IN_GRACE_MODE)
         );
         this.articulationType = articulationType;
-        setUndoOpNameKey(undoOpNameKey);
+        setUndoOpName(undoOpName);
     }
 
     @Override

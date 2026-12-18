@@ -26,6 +26,7 @@ import javax.swing.KeyStroke;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.OpName;
 import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.ElementWrite;
@@ -50,7 +51,7 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
                 .withCommand("add-dot")
                 .withTooltip(Strings.get(Strings.ACTION_DOT_SINGLE_TOOLTIP))
                 .withAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, 0)),
-            Strings.ACTION_EDIT_OP_TOGGLE_DOT
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOT)
         );
     }
 
@@ -62,7 +63,7 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
                 .withIcon("@\uF395", ICON_SIZE)
                 .withCommand("add-double-dot")
                 .withTooltip(Strings.get(Strings.ACTION_DOT_DOUBLE_TOOLTIP)),
-            Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_DOT
+            OpName.of(Strings.ACTION_EDIT_OP_TOGGLE_DOUBLE_DOT)
         );
     }
 
@@ -73,7 +74,7 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
         MainFrame mainFrame,
         Dots dots,
         ActionPresentation presentation,
-        String undoOpNameKey
+        OpName undoOpName
     ) {
         super(
             mainFrame,
@@ -88,7 +89,7 @@ public final class DotAction<E extends StaffElement & Dottable> extends PreviewE
             Flag.ENABLED_IN_GRACE_MODE
         );
         this.dots = dots;
-        setUndoOpNameKey(undoOpNameKey);
+        setUndoOpName(undoOpName);
     }
 
     public Dots dots() {

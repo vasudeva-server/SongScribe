@@ -60,7 +60,7 @@ class UndoHistoryTest extends UnitTest {
     void testADocumentStaysModifiedWhenTheHistoryDroppedItsFirstEdit() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             makeEdits(song, EDITS_PAST_THE_HISTORY);
             undoEverything(undo);
 
@@ -74,7 +74,7 @@ class UndoHistoryTest extends UnitTest {
         var retainedEdits = retainedEdits();
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             makeEdits(song, 1);
             undo.history().markSaved();
             var savedAdjustment = song.getRowHeightAdjustmentSs();
@@ -96,7 +96,9 @@ class UndoHistoryTest extends UnitTest {
         var loadReport = new ChangeReport(
             List.of(new ReportedChange(ChangeHeading.BEAMS_REMOVED, ChangeReason.General.BEAM_TIED_NOTES, null)));
 
-        try (var undo = new SongUndo(loadReport)) {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+
+        try (var undo = new SongUndo(song, loadReport)) {
             assertThat(undo.history().isModified()).as("modified after the load").isTrue();
 
             undo.history().markSaved();
@@ -133,7 +135,7 @@ class UndoHistoryTest extends UnitTest {
     void testAStepIsNamedByItsLabelElseByThePendingNameElseByItsChange(NameCase testCase) {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             var history = undo.history();
 
             history.withPendingOpName(
@@ -154,7 +156,7 @@ class UndoHistoryTest extends UnitTest {
     private static int retainedEdits() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
-        try (var undo = new SongUndo()) {
+        try (var undo = new SongUndo(song)) {
             makeEdits(song, EDITS_PAST_THE_HISTORY);
             undoEverything(undo);
         }
@@ -170,8 +172,10 @@ class UndoHistoryTest extends UnitTest {
     }
 
     private static void undoEverything(SongUndo undo) {
-        for (var step = 0; step < EDITS_PAST_THE_HISTORY; step++) {
-            undo.history().undo();
+        var history = undo.history();
+
+        while (history.canUndo()) {
+            history.undo();
         }
     }
 }
