@@ -78,7 +78,7 @@ class ReportPanelStatusTest extends UnitTest {
         try (var undo = new SongUndo()) {
             song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
 
-            return new SongWasEditedNotification(song, undo.edits().getFirst().getEdit(), ONE_CHANGE, null);
+            return new SongWasEditedNotification(undo.edits().getFirst().getEdit(), ONE_CHANGE, null);
         }
     }
 }

@@ -80,9 +80,9 @@ import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.LineKeyChange;
-import songscribe.message.mutation.LineScopedMutation;
 import songscribe.message.mutation.LyricsChange;
 import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
 import songscribe.message.mutation.SongMetadataChange;
 import songscribe.message.mutation.SpanAddition;
@@ -501,22 +501,19 @@ public final class ScoreViewController {
             // forward edits and undo/redo replay, which funnel through this same handler.
             mainPanel.getStaffPanel().rebuildLayout();
             score.retargetOverlays();
-        } else if (invalidatesEveryLine(message)) {
+        } else if (batch.hasMutationOf(FontChange.class) || batch.hasMutationOf(RowHeightAdjustmentChange.class)) {
             invalidateEveryLine(mainPanel.getStaffPanel());
-        } else if (hasLineLayoutMutation(message)) {
-            var staffPanel = mainPanel.getStaffPanel();
-            var touched = linesReached(message, ScoreViewController::lineTouchedBy);
+        } else {
+            var touched = batch.linesTouched();
 
-            if (touched.isEmpty()) {
-                invalidateEveryLine(staffPanel);
-            } else {
+            if (!touched.isEmpty()) {
                 var reach = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
                 reach.addAll(touched);
-                reach.addAll(linesReached(message, TieReach::reach));
+                reach.addAll(linesReached(batch, TieReach::reach));
                 reach.addAll(keyMoveReach(message));
                 var invalidated = 0;
 
-                for (var linePanel : staffPanel.getLinePanels()) {
+                for (var linePanel : mainPanel.getStaffPanel().getLinePanels()) {
                     if (reach.contains(linePanel.getLine())) {
                         linePanel.getLineComponent().invalidateLayout();
                         invalidated++;
@@ -545,11 +542,10 @@ public final class ScoreViewController {
         repaintDebounce.trigger();
     }
 
-    private static Set<Line> linesReached(
-        SongDidChangeNotification message, Function<Mutation, List<Line>> reachedBy) {
+    private static Set<Line> linesReached(MutationBatch batch, Function<Mutation, List<Line>> reachedBy) {
         Set<Line> reach = null;
 
-        for (var mutation : message.getBatch().list()) {
+        for (var mutation : batch.list()) {
             var lines = reachedBy.apply(mutation);
 
             if (!lines.isEmpty()) {
@@ -570,43 +566,13 @@ public final class ScoreViewController {
         }
     }
 
-    private static List<Line> lineTouchedBy(Mutation mutation) {
-        return mutation instanceof LineScopedMutation lineScoped ? List.of(lineScoped.line()) : List.of();
-    }
-
     /**
      * A key move's layout effect reaches forward through every line inheriting the moved key and
      * back one line, whose trailing space is solved from the cautionary it leads into; without
      * those, such lines keep stale spacing or the old key.
      */
     private static Set<Line> keyMoveReach(SongDidChangeNotification message) {
-        return linesReached(message, message.getSong().keyInheritance()::keyMoveReach);
-    }
-
-    /**
-     * A {@link LyricsChange} is not one: the texts that it changes stand below the staff lines, so
-     * it does not affect the layout of a line.
-     */
-    private static boolean hasLineLayoutMutation(SongDidChangeNotification message) {
-        for (var mutation : message.getBatch().list()) {
-            if (mutation instanceof LineScopedMutation
-                || mutation instanceof LineInsertion
-                || mutation instanceof LineDeletion) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static boolean invalidatesEveryLine(SongDidChangeNotification message) {
-        for (var mutation : message.getBatch().list()) {
-            if (mutation instanceof FontChange || mutation instanceof RowHeightAdjustmentChange) {
-                return true;
-            }
-        }
-
-        return false;
+        return linesReached(message.getBatch(), message.getSong().keyInheritance()::keyMoveReach);
     }
 
     /**

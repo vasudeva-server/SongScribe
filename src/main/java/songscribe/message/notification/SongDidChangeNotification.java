@@ -27,7 +27,8 @@ import songscribe.message.mutation.MutationBatch;
  * Posted when one or more mutations have been applied to the song. The batch holds every state
  * change the bracket made.
  */
-public abstract class SongDidChangeNotification extends LintInputsDidChangeNotification {
+public abstract sealed class SongDidChangeNotification extends LintInputsDidChangeNotification
+    permits SongWasEditedNotification, EditWasReplayedNotification {
 
     private final Song song;
     private final MutationBatch batch;

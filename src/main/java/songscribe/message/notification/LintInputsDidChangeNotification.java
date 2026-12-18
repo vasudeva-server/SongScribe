@@ -25,5 +25,6 @@ import songscribe.message.Message;
 /**
  * The notification that a song's lint inputs changed.
  */
-public abstract class LintInputsDidChangeNotification extends Message {
+public abstract sealed class LintInputsDidChangeNotification extends Message
+    permits SongDidChangeNotification, DocumentDidLoadNotification, ActiveScriptDidChangeNotification {
 }

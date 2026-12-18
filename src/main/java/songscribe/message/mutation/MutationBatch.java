@@ -20,7 +20,10 @@
 
 package songscribe.message.mutation;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -51,9 +54,26 @@ public final class MutationBatch {
         return mutations.getFirst();
     }
 
-    public boolean touchesLine(Line line) {
+    /** @return the lines that the line-scoped mutations change, compared by identity */
+    public Set<Line> linesTouched() {
+        var touched = Collections.<Line>newSetFromMap(new IdentityHashMap<>());
+
         for (var mutation : mutations) {
-            if (mutation instanceof LineScopedMutation lineMutation && lineMutation.line() == line) {
+            if (mutation instanceof LineScopedMutation lineMutation) {
+                touched.add(lineMutation.line());
+            }
+        }
+
+        return touched;
+    }
+
+    public boolean touchesLine(Line line) {
+        return linesTouched().contains(line);
+    }
+
+    public boolean deletes(Line line) {
+        for (var mutation : mutations) {
+            if (mutation instanceof LineDeletion deletion && deletion.deletedLine() == line) {
                 return true;
             }
         }

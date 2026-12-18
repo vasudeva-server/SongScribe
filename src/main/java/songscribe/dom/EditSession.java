@@ -86,6 +86,10 @@ final class EditSession extends ModificationSession {
         this.replayer = new MutationReplayer(song);
     }
 
+    Song song() {
+        return song;
+    }
+
     private boolean isModifying() {
         return openEdit != null;
     }
@@ -207,7 +211,7 @@ final class EditSession extends ModificationSession {
         }
 
         var delivered = new DeliveredEdit(this, batch);
-        MessageCenter.post(new SongWasEditedNotification(song, delivered, edit.report.build(), edit.label));
+        MessageCenter.post(new SongWasEditedNotification(delivered,edit.report.build(), edit.label));
     }
 
     private boolean owesRules() {

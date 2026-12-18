@@ -38,6 +38,10 @@ public final class DeliveredEdit {
         this.batch = batch;
     }
 
+    public Song song() {
+        return session.song();
+    }
+
     public MutationBatch batch() {
         return batch;
     }

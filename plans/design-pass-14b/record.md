@@ -21,7 +21,7 @@ Tests: no test class has one of these types as its subject. These test files use
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the notifications of lint inputs and edit outcomes; order: root `LintInputsDidChangeNotification`, then `SongDidChangeNotification`, then its two subtypes, the rest in any order after the root; no ownership question. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -76,14 +76,9 @@ register at step 9, before this file is deleted.
 
 Paths are under `src/main/java/songscribe/` unless a path starts with `src/test/`.
 
-- **→ Step 3.** `message/notification/LintInputsDidChangeNotification.java` and
-  `message/notification/SongDidChangeNotification.java` are abstract with a closed set of subtypes
-  that nothing seals. `message/notification/SongWasEditedNotification.java:28-31` states the
-  either/or in Javadoc only.
-- **→ Step 3.** `ui/component/ScoreViewController.java` (`linesReached`, `hasLineLayoutMutation`,
-  `invalidatesEveryLine`, `invalidateMetadataViews`, `invalidateLyricTextViews`) and
-  `ui/selection/SelectionCoordinator.java` (`spliceElementRange`, `deletes`) each loop over
-  `getBatch().list()` by hand.
+- **→ Pass 20.** `ui/selection/SelectionCoordinator.spliceElementRange` folds the selected range
+  through a `MutationBatch` by hand over `getBatch().list()`; a
+  `Selection.Range.splicedFor(MutationBatch)` would own the fold, on a type that pass 20 owns.
 - **→ Step 4.** `message/notification/LintInputsDidChangeNotification.java` says "lint inputs
   changed"; its Javadoc states which events the root covers.
 - **→ Step 4.** `message/mutation/MutationBatch.java` is new; its class Javadoc and the `@return` of
@@ -91,8 +86,11 @@ Paths are under `src/main/java/songscribe/` unless a path starts with `src/test/
 - **→ Step 5.** `src/test/java/songscribe/ui/component/ReportPanelStatusTest.java:60`, `:81` are
   the only callers of the two public notification constructors other than `dom/EditSession.java`
   `deliver`.
-- **→ Step 5.** `MutationBatch.touchesLine`, `hasMutationOf` and `of` have no test whose subject
-  they are.
+- **→ Step 5.** `MutationBatch.of`, `linesTouched`, `touchesLine`, `deletes` and `hasMutationOf`
+  have no test whose subject they are.
+- **→ Step 5.** `ui/component/ScoreViewController.songDidChange` lost a branch that invalidated
+  every line when a line-layout batch touched no line (findings-3 C5): no test pins the narrower
+  branch.
 - **→ Step 5.** `DocumentDidLoadNotification` and `ActiveScriptDidChangeNotification` have no test.
 
 ## Domain promises decided

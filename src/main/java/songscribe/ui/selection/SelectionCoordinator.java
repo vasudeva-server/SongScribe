@@ -39,7 +39,6 @@ import songscribe.hit.HitTarget;
 import songscribe.lifecycle.Disposable;
 import songscribe.message.HandlerPriority;
 import songscribe.message.MessageSubscription;
-import songscribe.message.mutation.LineDeletion;
 import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.ui.Mode;
 import songscribe.ui.action.UIAction;
@@ -342,7 +341,7 @@ public final class SelectionCoordinator implements Disposable {
         // The deleted line is still registered here, because the staff rebuilds its line
         // components after the selection, and its elements still name it as their parent. A
         // liveness test against it answers true, so the deletion is tested first.
-        if (line != null && deletes(notification, line)) {
+        if (line != null && notification.getBatch().deletes(line)) {
             clearSelection();
 
             if (target != null) {
@@ -598,10 +597,5 @@ public final class SelectionCoordinator implements Disposable {
         contentCache.invalidate();
         applicabilityCache.invalidate();
         actionReflector.invalidateReflectionGuard();
-    }
-
-    private static boolean deletes(SongDidChangeNotification notification, Line line) {
-        return notification.getBatch().list().stream()
-            .anyMatch(mutation -> mutation instanceof LineDeletion deletion && deletion.deletedLine() == line);
     }
 }

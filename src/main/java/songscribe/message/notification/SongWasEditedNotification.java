@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ChangeReport;
 import songscribe.dom.DeliveredEdit;
-import songscribe.dom.Song;
 
 /**
  * The notification that a song kept a new edit. An undo or a redo of that edit posts an
@@ -38,8 +37,8 @@ public final class SongWasEditedNotification extends SongDidChangeNotification {
     /**
      * @param opName the label that the caller of the bracket gave, or {@code null} when it gave none
      */
-    public SongWasEditedNotification(Song song, DeliveredEdit edit, ChangeReport report, @Nullable String opName) {
-        super(song, edit.batch());
+    public SongWasEditedNotification(DeliveredEdit edit, ChangeReport report, @Nullable String opName) {
+        super(edit.song(), edit.batch());
         this.edit = edit;
         this.report = report;
         this.opName = opName;
