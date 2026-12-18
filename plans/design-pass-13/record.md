@@ -10,7 +10,7 @@ Run by `/design-pass 13` — register row `13`, *Mutations*.
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the mutation vocabulary (23 types in `message/mutation`); no tests of its own, covered by `dom/DeliveredEditTest`, `ChainEditTest`, `BatchReplay`, `InheritanceChainTest`; no ownership question. |
-| 2 Class design | ✅ | ✅ | [plan-step-2.md](./plan-step-2.md) | Phase 8 of the plan (the user drags notes and checks that accidental signs stay until release) is the user's, and runs before step 8 passes. |
+| 2 Class design | ✅ | ✅ | [plan-step-2.md](./plan-step-2.md) | The drag, the arrow key and the undo of a pitch move are covered by `e2e/PitchMoveSignsTest`, which passed. |
 | 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |

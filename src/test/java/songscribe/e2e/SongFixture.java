@@ -202,6 +202,14 @@ enum SongFixture {
         Place.THIRD_NOTE, onFirstLine(3))),
 
     /**
+     * F♯ written with its sharp, G, and a second F♯ that writes no sign, because the first one's
+     * sharp is in force, in the key of C.
+     */
+    SHARP_CHAIN_AROUND_G("sharp-chain-around-g", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.SECOND_NOTE, onFirstLine(1))),
+
+    /**
      * Four notes. The second has a tempo change, the third a beat change that doubles the speed,
      * and the fourth a tempo change so fast that a doubling goes past the range of a tempo. The song
      * stays in range throughout.

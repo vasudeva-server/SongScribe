@@ -46,6 +46,7 @@ import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.ViewPx;
+import songscribe.engraving.Staff;
 import songscribe.engraving.StaffPosition;
 import songscribe.layout.LayoutResult;
 import songscribe.ui.action.Actions;
@@ -309,6 +310,17 @@ final class ScoreDriver {
         var locationOnScreen = lineComponent.getLocationOnScreen();
 
         return new Point(locationOnScreen.x + x.positionPx(), locationOnScreen.y + yViewPx);
+    }
+
+    /**
+     * @param staffPositionDelta a count of staff positions, as {@link StaffPosition#value()} counts
+     * @return {@code from} moved up or down by that many staff positions
+     */
+    Point pointStaffPositionsAway(Point from, int staffPositionDelta) {
+        var deltaYViewPx = AppDriver.readOnEventThread(
+            () -> positionViewPx(staffPositionDelta * Staff.HALF_SPACE_SS));
+
+        return new Point(from.x, from.y + deltaYViewPx);
     }
 
     StaffPosition staffPositionAt(int lineIndex, Point screenPoint) {

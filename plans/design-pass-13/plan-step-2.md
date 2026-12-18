@@ -395,15 +395,12 @@ song. It records each note's line and starting staff position.
 ## ⏳ Phase 8: Manual check
 
 **Status:** Pending  <br>
-**Recommended model/effort:** Not applicable — the user runs this phase
+**Recommended model/effort:** Not applicable — an e2e test covers this phase
 
 ### Tasks
-1. The user: run the app with `./scripts/run.sh`. In a song with a line of notes, drag a single note up
-   and down and release; drag a selection of several notes up and down and release; select a note
-   and press the up and down arrow keys. Confirm that accidental signs behave as before: during a
-   drag the notes move and no sign appears or goes anywhere; at the release the signs appear or go
-   once; an arrow key shows the result at once; one undo takes back the whole move, and redo makes
-   it again.
+1. `./scripts/test.sh e2e PitchMoveSignsTest.testTheSignsStayUntilTheMoveEndsAndOneUndoTakesItBack`
+   passes: during a drag no sign changes; at the release the signs are decided once; an arrow key
+   shows the result at once; one undo takes back the whole move, and redo makes it again.
 
 ## Verification (whole sub-plan)
 

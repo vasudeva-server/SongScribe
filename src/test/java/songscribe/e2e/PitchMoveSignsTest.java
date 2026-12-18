@@ -1,0 +1,209 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.e2e;
+
+import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Stream;
+import javax.swing.KeyStroke;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import songscribe.Strings;
+import songscribe.dom.Accidental;
+import songscribe.dom.NoteElement;
+import songscribe.e2e.SongFixture.Place;
+import songscribe.engraving.StaffPosition;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.swing.core.MouseButton.LEFT_BUTTON;
+import static songscribe.e2e.ScoreDriver.FIRST_LINE;
+
+/**
+ * A move of notes to another pitch, by a drag or by an arrow key, leaves every accidental sign as
+ * it was until the move ends; then the song decides the signs once, and one Undo takes the whole
+ * move back. The score draws a sign from the note's stored accidental state alone (see the
+ * Accidentals guide), so the test reads the signs from that state.
+ *
+ * <p>In every row the first F♯ leaves its staff position, so the second F♯, which wrote no sign,
+ * must write the sharp at the end of the move, and the moved notes write none.
+ */
+class PitchMoveSignsTest extends E2ETest {
+
+    private static final SongFixture SONG = SongFixture.SHARP_CHAIN_AROUND_G;
+
+    /** A staff position's value falls as the pitch rises. */
+    private static final int ONE_POSITION_UP = -1;
+
+    private static final int ONE_POSITION_DOWN = 1;
+
+    private static final List<@Nullable Accidental> SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT =
+        Arrays.asList(null, null, Accidental.SHARP);
+
+    private final UndoDriver undo = new UndoDriver(score);
+
+    private enum Gesture {
+        DRAG,
+        ARROW_KEY
+    }
+
+    /**
+     * @param movedNotes the notes the move takes; a drag grabs the last of them
+     * @param delta      how far the move takes them, in staff positions
+     */
+    private record MoveCase(String description, Gesture gesture, List<Place> movedNotes, int delta) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** What the score shows of one note. */
+    private record NoteLook(StaffPosition position, @Nullable Accidental sign) {}
+
+    static Stream<MoveCase> moveCases() {
+        var firstNote = List.of(Place.FIRST_NOTE);
+
+        return Stream.of(
+            new MoveCase("one note dragged up", Gesture.DRAG, firstNote, ONE_POSITION_UP),
+            new MoveCase("one note dragged down", Gesture.DRAG, firstNote, ONE_POSITION_DOWN),
+            new MoveCase(
+                "a selection dragged up", Gesture.DRAG, List.of(Place.FIRST_NOTE, Place.SECOND_NOTE), ONE_POSITION_UP),
+            new MoveCase("one note moved up by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_UP),
+            new MoveCase("one note moved down by the arrow key", Gesture.ARROW_KEY, firstNote, ONE_POSITION_DOWN));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("moveCases")
+    void testTheSignsStayUntilTheMoveEndsAndOneUndoTakesItBack(MoveCase moveCase) {
+        score.loadFixture(SONG);
+        var start = looks();
+        var end = moved(start, moveCase, moveCase.delta(), SIGNS_ONCE_THE_FIRST_SHARP_HAS_LEFT);
+
+        switch (moveCase.gesture()) {
+            case DRAG -> drag(moveCase, start);
+            case ARROW_KEY -> pressArrowKey(moveCase);
+        }
+
+        assertThat(looks()).as("at the end of the move the notes land and the song decides the signs")
+            .isEqualTo(end);
+        assertThat(undo.undoLabel()).as("the move is an undo step")
+            .isEqualTo(UndoDriver.undoLabelOf(Strings.ACTION_EDIT_OP_MOVE_NOTE));
+
+        undo.undo();
+        assertThat(looks()).as("one Undo takes back the pitches and the signs").isEqualTo(start);
+        assertThat(undo.canUndo()).as("the whole move is one undo step").isFalse();
+
+        undo.redo();
+        assertThat(looks()).as("Redo makes the move again").isEqualTo(end);
+    }
+
+    /**
+     * The drag goes past the landing pitch, back across the starting pitch, and ends on the landing
+     * pitch, so the signs are read at pitches on both sides of the start.
+     */
+    private void drag(MoveCase moveCase, List<NoteLook> start) {
+        var movedNotes = moveCase.movedNotes();
+
+        if (movedNotes.size() > 1) {
+            select(movedNotes);
+        } else {
+            score.enterSelectMode();
+        }
+
+        var delta = moveCase.delta();
+        var startSigns = start.stream().<@Nullable Accidental>map(NoteLook::sign).toList();
+        var press = score.elementScreenPoint(SONG.at(movedNotes.getLast()));
+
+        app.robot().pressMouse(press, LEFT_BUTTON);
+        app.pause();
+
+        for (var stepDelta : List.of(delta, 2 * delta, -delta, delta)) {
+            app.robot().moveMouse(score.pointStaffPositionsAway(press, stepDelta));
+            app.pause();
+
+            assertThat(looks())
+                .as("dragged %d staff positions, the notes follow and no sign changes", stepDelta)
+                .isEqualTo(moved(start, moveCase, stepDelta, startSigns));
+        }
+
+        app.robot().releaseMouseButtons();
+        app.pause();
+    }
+
+    private void pressArrowKey(MoveCase moveCase) {
+        select(moveCase.movedNotes());
+
+        var keyCode = moveCase.delta() == ONE_POSITION_UP ? KeyEvent.VK_UP : KeyEvent.VK_DOWN;
+        app.pressKey(KeyStroke.getKeyStroke(keyCode, 0));
+    }
+
+    /**
+     * The first note is clicked and every other one shift-clicked, so a later press on the last of
+     * them is not a second click on the first.
+     */
+    private void select(List<Place> notes) {
+        score.selectNote(SONG.at(notes.getFirst()));
+
+        for (var place : notes.subList(1, notes.size())) {
+            app.shiftClickAt(score.elementScreenPoint(SONG.at(place)));
+        }
+    }
+
+    /**
+     * The notes of the line, in order. The song holds nothing but notes before its final barline,
+     * so a note's index here is its element index.
+     */
+    private List<NoteLook> looks() {
+        return AppDriver.readOnEventThread(() -> score.song().getLine(FIRST_LINE).getElements().stream()
+            .filter(NoteElement.class::isInstance)
+            .map(NoteElement.class::cast)
+            .map(note -> new NoteLook(note.getStaffPosition(), note.accidentalState().drawn()))
+            .toList());
+    }
+
+    /**
+     * @param signs the sign of each note, in order
+     * @return {@code start} with each moved note {@code delta} staff positions away, and with
+     *     {@code signs}
+     */
+    private static List<NoteLook> moved(
+        List<NoteLook> start, MoveCase moveCase, int delta, List<@Nullable Accidental> signs) {
+        var looks = new ArrayList<NoteLook>(start.size());
+
+        for (var i = 0; i < start.size(); i++) {
+            looks.add(new NoteLook(start.get(i).position(), signs.get(i)));
+        }
+
+        for (var place : moveCase.movedNotes()) {
+            var index = SONG.at(place).elementIndex();
+            var position = looks.get(index).position();
+            looks.set(index, new NoteLook(new StaffPosition(position.value() + delta), signs.get(index)));
+        }
+
+        return looks;
+    }
+}
