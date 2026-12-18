@@ -54,6 +54,10 @@ public final class LintFinding {
         return reason;
     }
 
+    /**
+     * @return the element as it was found; an edit can remove it from its song, so take its place from
+     *     {@link #location()}
+     */
     public StaffElement element() {
         return element;
     }

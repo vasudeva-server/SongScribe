@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 32 | Report | `report` | 🔄 | The rows of the Messages panel. It takes `LintMark` and `LintFinding` from `lint`. |
 | 13 | Mutations | `message/mutation` | ⏳ | Shapes follow the model. |
 | 14 | Message bus | `message`, `message/notification`, `message/command` | ⏳ | *(undecomposed)* |
 | 15 | Undo and lifecycle | `undo`, `lifecycle` | ⏳ | What the application does about a fatal error is row 30's question, not this pass's. |
@@ -163,10 +162,10 @@ What completed passes covered, and each type that a pass created, which counts a
 reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
-- Whole packages: `engraving`, `lint`, `smufl`
+- Whole packages: `engraving`, `lint`, `report`, `smufl`
 - `font`: `AttributionFonts`, `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
   `MusescoreIconFont`, `TextMeasurement`
-- `ui/component`: `SplitWordPrompt`
+- `ui/component`: `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
 - `io`: `FileInputSource`, `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`
@@ -405,8 +404,22 @@ the reason for it is still in hand.
 - **→ Pass 25.** `e2e/AttributionBlockTest` was changed by pass 12b and is untriaged: its subject is
   the double-click on the attribution block, which opens Song Settings.
 - **→ Pass 25.** `e2e/LeadingBarlineReportTest` was added by pass 31 (moved out of
-  `MessagesPanelMarksTest`), and `ui/component/ReportStatusTest` was changed by it. Both are
-  untriaged: their subjects are the change report in the Messages panel and `ReportStatus`.
+  `MessagesPanelMarksTest`) and is untriaged: its subject is the change report in the Messages panel.
+- **→ Pass 25.** `ui/component/ReportPanel` reads `report/ReportRow` and is not reviewed;
+  `ReportStatus` is reviewed (pass 32), so row 25 takes `ReportPanel` alone. Pass 32 settled the rows
+  it reads; do not reopen them. A row holds its source (`ChangeRow(ReportedChange)`,
+  `LintRow(LintFinding)`) and derives every text from it, so a test or a caller never builds a row
+  from texts. `ReportRow.location()` is `@Nullable` on purpose: a change may have no place
+  (`ReportedChange.where()`), and `CellRenderer` (`getListCellRendererComponent`) hides the place
+  line for `null`. `LintRow.location()` is total and stays answerable after an edit removes the
+  element, because `LintFinding.location()` holds the place from when the finding was made.
+  `ReportPanel.showRows` restores the selection of a change row by record equality of
+  `ReportedChange` (`heading`, `reason`, `where`): an equal row of the new report is the same row to
+  the user, and it has no other identity. Its `index >= 0` guard is reached by an edit that removes
+  the change. `showSelectedMark` passes `null` to `LintMarkSelectionDidChangeNotification` for a row
+  that is not a lint row. The badge `switch` over `ReportRow` in `CellRenderer` is exhaustive, so a
+  new variant must be handled there and in `ReportStatus.of`. The panel's Javadoc states that a load
+  whose `ReportStatus` is `EMPTY` hides the panel.
 - **→ Pass 21.** `Fragment.Reduction.withoutLeadingBreathMark` (`ui/clipboard/Fragment.java`) was
   added by pass 31 and has no test.
 - **→ Pass 22.** `EditModeManager.renewPreviewElement` (`ui/edit/EditModeManager.java`) renews the
@@ -417,10 +430,12 @@ the reason for it is still in hand.
   the check mark of `TrillAction` and `TupletAction` after Undo and Redo.
 - **→ Pass 25.** These e2e tests were promoted from manual checks and are untriaged against the
   design regime: `MessagesPanelDriver` (the driver), `MessagesPanelMarksTest`,
-  `MessagesPanelSelectionTest` and `MessagesPanelToggleTest` test the Messages panel;
-  `LyricEditorDriver` (the driver), `LyricEditorAtRepeatTest`, `LyricEditorCommitTest` and
-  `LyricEditorLineFitTest` test the lyric editor. Pass 9 triaged only
-  `LyricEditorAcrossLineBreakTest`.
+  `MessagesPanelSelectionTest`, `MessagesPanelToggleTest` and `AttachmentNotHeldReportTest` test the
+  Messages panel; `LyricEditorDriver` (the driver), `LyricEditorAtRepeatTest`, `LyricEditorCommitTest`
+  and `LyricEditorLineFitTest` test the lyric editor. Pass 9 triaged only
+  `LyricEditorAcrossLineBreakTest`. Pass 32 changed and added the parts of `MessagesPanelDriver`,
+  `MessagesPanelMarksTest` and `AttachmentNotHeldReportTest` that check a row's drawn text and place,
+  with the fixture `SongFixture.RETIRED_ACCIDENTAL`; the rest of each is untriaged.
 - **→ Pass 23.** These e2e tests were promoted from manual dialog checks and are untriaged:
   `AttachmentDialogDriver` (the driver), `AttachmentDialogCommitTest`,
   `AnnotationDialogKeepsOffsetTest`, `CancelKeepsTupletsTest`, `KeyChangeDriver`
