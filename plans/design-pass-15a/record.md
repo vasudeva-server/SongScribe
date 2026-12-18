@@ -11,7 +11,7 @@ Tests: none (`src/test/java/songscribe/lifecycle/` does not exist).
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Row 15 splits in two: `lifecycle` (this pass) and `undo` (row 15b). |
-| 2 Class design | ⏳ | ⏳ | — | |
+| 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
@@ -38,5 +38,21 @@ other file holds.
   (`message/MessageSubscription.java:66-74`); pass 15a owns that contract and keeps it.
 
 ## Findings raised
+
+- **→ Step 3.** `Shutdown.checkUniqueTag` (`lifecycle/Shutdown.java`, the confirm list) may be unreachable:
+  the three registrations each run once per process (`ui/component/MainFrame.java:929-930`, and
+  `ui/playback/MidiController.java:166` from `openMidi`, whose one caller is `:215`). Whether
+  `openMidiAsync` can run twice was not traced.
+- **→ Step 3.** `volatile` on `Shutdown.inProgress` has no cross-thread reader, because `shutdown()`
+  runs only from `now()`, which throws off the EDT.
+- **→ Step 4.** `Shutdown`'s class Javadoc narrates the sequence. `MessageSubscription`'s class Javadoc
+  states who holds it. `UIAction.dispose`'s Javadoc names its callers. `MessageSubscription.dispose`
+  claims "Idempotent" on the strength of the bus's `unsubscribe`, which was not verified.
+- **→ Step 5.** No test covers the lifecycle package; `CleanupTask` and `CleanupPhase` are private.
+- **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
+  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:263`), so
+  `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
+  `Disposable`.
+- Not checked: the fatal-error exit (`RuntimeError.exit`), which is row 30's.
 
 ## Domain promises decided

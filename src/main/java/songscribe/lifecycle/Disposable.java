@@ -19,8 +19,6 @@
  */
 package songscribe.lifecycle;
 
-import java.util.List;
-
 /**
  * Implemented by a class whose constructor registers the instance with something that
  * outlives it, so the registration must be released before the instance is discarded.
@@ -31,7 +29,6 @@ import java.util.List;
  * already means releasing the native peer, and Swing calls it on paths the application does
  * not control.
  */
-@FunctionalInterface
 public interface Disposable {
 
     /**
@@ -40,27 +37,4 @@ public interface Disposable {
      * this interface.
      */
     void dispose();
-
-    /**
-     * The returned instance disposes every part on its first {@link #dispose} and nothing on
-     * any later call, so it is idempotent whether or not the parts are.
-     */
-    static Disposable of(Disposable... parts) {
-        var owned = List.of(parts);
-
-        return new Disposable() {
-
-            private boolean disposed = false;
-
-            @Override
-            public void dispose() {
-                if (disposed) {
-                    return;
-                }
-
-                disposed = true;
-                owned.forEach(Disposable::dispose);
-            }
-        };
-    }
 }

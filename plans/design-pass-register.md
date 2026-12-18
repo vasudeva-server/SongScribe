@@ -557,6 +557,11 @@ the reason for it is still in hand.
   and `ui/selection/ActionReflector.java:229` (`LOW`, and `message/HandlerPriority.java:13-14`
   names it as relying on `LOW`). At one level their order is undefined. `BELOW_LOW` has no other
   production use, so a move to `LOW` deletes the level.
+- **→ Pass 20.** `SelectionCoordinator.dispose` has no production caller, only a test and a Javadoc link.
+  Its owner `ScoreView` is a process listener (`ui/component/ScoreView.java:263`), so
+  `SelectionCoordinator` and `ActionReflector` look like process-lifetime classes implementing
+  `Disposable` (`lifecycle/Disposable.java:39-40` bars that). The owner decides whether each has an
+  owner, and whether it stays reachable.
 - **→ Pass 20.** `SelectionCoordinator.spliceElementRange` (`ui/selection/SelectionCoordinator.java:381`)
   folds the selected range over `notification.getBatch().mutations()` with
   `Selection.Range.splicedFor(Mutation)` by hand. A `Range.splicedFor(MutationBatch)` would own the

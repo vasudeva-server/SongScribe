@@ -21,7 +21,6 @@ package songscribe.lifecycle;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-
 import javax.swing.SwingUtilities;
 
 import org.slf4j.Logger;
@@ -40,11 +39,10 @@ public final class Shutdown {
     private static final Shutdown INSTANCE = new Shutdown();
 
     private final CopyOnWriteArrayList<ConfirmEntry> confirmEntries = new CopyOnWriteArrayList<>();
-    private final CopyOnWriteArrayList<CleanupTask> edtTasks = new CopyOnWriteArrayList<>();
-    private final CopyOnWriteArrayList<CleanupTask> jvmTasks = new CopyOnWriteArrayList<>();
+    private final CleanupPhase edtPhase = new CleanupPhase("EDT");
+    private final CleanupPhase jvmPhase = new CleanupPhase("JVM");
 
     private volatile boolean inProgress = false;
-    private volatile boolean completed = false;
 
     @FunctionalInterface
     public interface ConfirmTask {
@@ -82,18 +80,12 @@ public final class Shutdown {
 
     /** Runs only on the user-invoked quit path. Not invoked from the JVM hook. */
     public static void registerEDTTask(String tag, Runnable task) {
-        registerCleanup(INSTANCE.edtTasks, tag, task, "EDT");
+        INSTANCE.edtPhase.register(tag, task);
     }
 
     /** Runs on emergency JVM exit too, so the task MUST be thread-safe and EDT-independent. */
     public static void registerJVMTask(String tag, Runnable task) {
-        registerCleanup(INSTANCE.jvmTasks, tag, task, "JVM");
-    }
-
-    private static void registerCleanup(List<CleanupTask> list, String tag, Runnable task, String phase) {
-        checkUniqueTag(list, tag, "Duplicate " + phase + "-task tag: " + tag);
-        LOG.info("Registered {} task: {}", phase, tag);
-        list.add(new CleanupTask(tag, task));
+        INSTANCE.jvmPhase.register(tag, task);
     }
 
     private static void checkUniqueTag(List<? extends Tagged> items, String tag, String errorMsg) {
@@ -103,7 +95,7 @@ public final class Shutdown {
     }
 
     private static boolean shutdown() {
-        if (INSTANCE.completed || INSTANCE.inProgress) {
+        if (INSTANCE.inProgress) {
             return false;
         }
         INSTANCE.inProgress = true;
@@ -114,34 +106,20 @@ public final class Shutdown {
                     return false;
                 }
             }
-            runCleanupTasksLIFO(INSTANCE.edtTasks, "EDT");
-            runCleanupTasksLIFO(INSTANCE.jvmTasks, "JVM");
-            INSTANCE.completed = true;
+            INSTANCE.edtPhase.runLIFO();
+            INSTANCE.jvmPhase.runLIFO();
             return true;
         } finally {
             INSTANCE.inProgress = false;
         }
     }
 
-    private static void runCleanupTasksLIFO(List<CleanupTask> tasks, String phase) {
-        var iter = tasks.listIterator(tasks.size());
-
-        while (iter.hasPrevious()) {
-            var t = iter.previous();
-
-            try {
-                if (t.run()) {
-                    LOG.info("Ran {} cleanup: {}", phase, t.tag());
-                }
-            } catch (Exception e) {
-                LOG.error("Exception in {} cleanup task '{}'", phase, t.tag(), e);
-            }
-        }
-    }
-
     private static void runJVMTasksFromHook() {
         try {
-            runCleanupTasksLIFO(INSTANCE.jvmTasks, "JVM (hook)");
+            var ranCount = INSTANCE.jvmPhase.runLIFO();
+            if (ranCount > 0) {
+                LOG.info("Ran {} JVM tasks from the shutdown hook", ranCount);
+            }
         } catch (Throwable t) {
             // Boundary catch so the JVM doesn't print a raw stack trace on its way out.
             LOG.error("Exception escaping JVM shutdown hook", t);
@@ -150,8 +128,44 @@ public final class Shutdown {
 
     private record ConfirmEntry(String tag, ConfirmTask task) implements Tagged {}
 
-    @SuppressWarnings("PackageVisibleInnerClass")
-    static final class CleanupTask implements Tagged {
+    /** A named list of cleanup tasks: its tags are unique, and it runs them last-in, first-out. */
+    private static final class CleanupPhase {
+        private final String name;
+        private final CopyOnWriteArrayList<CleanupTask> tasks = new CopyOnWriteArrayList<>();
+
+        CleanupPhase(String name) {
+            this.name = name;
+        }
+
+        void register(String tag, Runnable body) {
+            checkUniqueTag(tasks, tag, "Duplicate " + name + "-task tag: " + tag);
+            LOG.info("Registered {} task: {}", name, tag);
+            tasks.add(new CleanupTask(tag, body));
+        }
+
+        /** @return the number of tasks that ran; a task that already ran is skipped and not counted */
+        int runLIFO() {
+            var iter = tasks.listIterator(tasks.size());
+            var ranCount = 0;
+
+            while (iter.hasPrevious()) {
+                var task = iter.previous();
+
+                try {
+                    if (task.run()) {
+                        ranCount++;
+                        LOG.info("Ran {} cleanup: {}", name, task.tag());
+                    }
+                } catch (Exception e) {
+                    LOG.error("Exception in {} cleanup task '{}'", name, task.tag(), e);
+                }
+            }
+
+            return ranCount;
+        }
+    }
+
+    private static final class CleanupTask implements Tagged {
         private final String tag;
         private final Runnable body;
         private volatile boolean ran;
