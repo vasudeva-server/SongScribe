@@ -23,7 +23,7 @@ Run by `/design-pass 14a` — register row `14a`, *Message bus*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | No e2e test is new or changed. |
 | 6 Coverage and mutation | ✅ | n/a | — | No e2e test is new or changed. |
-| 7a Suite gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Adversarial review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
@@ -61,24 +61,12 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Rows 24–26.** 17 `addProcessListener` call sites, and 5 classes annotated
-  `References.Strong`. Nobody checked whether the other 12 listeners have owners.
-- **→ Row 30.** `SongScribe.java:212` reads `System.getenv("DEBUG")` directly and
-  bypasses `LogUtils` (`guides/conventions/logging.md:30`).
 - **→ Rows 24–26.** `PreviewElementManager.songDidChange` runs at `BELOW_LOW`, and its
   Javadoc needs only "after `ScoreViewController`'s handler" (`ABOVE_HIGH`). Step 5
   checked `reanchorPreviewElement` and `EditModeManager.songDidChange`: nothing the
   reanchor reads is written by a `LOW` handler there, but the other bare
   `SongDidChangeNotification` handlers (`TupletPopupButton:79`, `TrillAction:93`) were not
   traced. The owner decides whether it can move to `LOW`.
-- **→ Step 7a.** A process listener registered while a class bus is in force
-  (`subscribeForProcess`) is discarded with that bus, so a singleton built in one unit
-  test class and reused in the next is not subscribed in the next. Step 6 found nothing
-  that fails on it; the suite gate shows whether any test does.
-- Findings-2 C7 counted 17 production `addProcessListener` call sites; the
-  references query shows 15.
-- `MessageCenter.post` is the only poster: a text query for `.publish(`,
-  `.publishAsync(` and `.asynchronously(` finds no match in either tree.
 
 ## Domain promises decided
 
