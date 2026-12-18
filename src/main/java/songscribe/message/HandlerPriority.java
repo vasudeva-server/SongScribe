@@ -7,7 +7,12 @@ package songscribe.message;
  */
 public final class HandlerPriority {
 
-    /** The priority of a {@code @Handler} that names none. */
+    /**
+     * The priority of a {@code @Handler} that names none. This value must equal the default of
+     * {@link net.engio.mbassy.listener.Handler#priority()}: if the two differ, every handler that
+     * names no priority leaves this level, and a handler that relies on running at it, such as
+     * {@code ActionReflector.musicSelectionDidChangeReflectSelection}, runs out of order.
+     */
     public static final int LOW = 0;
 
     public static final int BELOW_LOW = LOW - 1;

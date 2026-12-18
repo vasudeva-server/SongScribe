@@ -21,8 +21,10 @@
 package songscribe.e2e;
 
 import java.awt.Component;
+import java.awt.Frame;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -166,7 +168,11 @@ final class AppDriver {
         end run
         """;
 
+    private static final int WINDOW_RESTORE_TIMEOUT_MS = 5_000;
+
     private static boolean frameInitialized = false;
+
+    private static Rectangle startWindowBounds = new Rectangle();
 
     private final Robot robot;
     private final FrameFixture window;
@@ -197,6 +203,7 @@ final class AppDriver {
 
         requireMidi(midiReady);
         GuiActionRunner.execute(() -> MainFrame.getInstance().showWindow());
+        startWindowBounds = readOnEventThread(() -> MainFrame.getInstance().getBounds());
         frameInitialized = true;
     }
 
@@ -211,6 +218,42 @@ final class AppDriver {
         }
 
         assertThat(MidiController.isAvailable()).as("the sequencer is open").isTrue();
+    }
+
+    /**
+     * Returns the main window to the size and the place it had when it was built, out of the window
+     * zoom. The window lives for the whole run, so a method that zoomed, moved or resized it leaves
+     * that to every later method, and the size of the score's view depends on it.
+     */
+    void restoreWindow() {
+        GuiActionRunner.execute(() -> {
+            var frame = MainFrame.getInstance();
+
+            if (frame.getExtendedState() != Frame.NORMAL) {
+                frame.setExtendedState(Frame.NORMAL);
+            }
+        });
+        robot.waitForIdle();
+        GuiActionRunner.execute(() -> MainFrame.getInstance().setBounds(startWindowBounds));
+
+        // macOS ends the window zoom after setExtendedState returns, and can then move the window
+        // to the bounds it had before the zoom.
+        Pause.pause(new Condition("the main window returns to its start bounds " + startWindowBounds) {
+            @Override
+            public boolean test() {
+                return readOnEventThread(() -> {
+                    var frame = MainFrame.getInstance();
+
+                    if (frame.getBounds().equals(startWindowBounds)) {
+                        return true;
+                    }
+
+                    frame.setBounds(startWindowBounds);
+                    return false;
+                });
+            }
+        }, Timeout.timeout(WINDOW_RESTORE_TIMEOUT_MS));
+        pause();
     }
 
     /** The driver cannot be used afterwards. */

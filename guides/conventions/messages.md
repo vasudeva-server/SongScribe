@@ -6,7 +6,7 @@
 - Name a state change `*DidChangeNotification`, name any other event for what did, was or will
   happen (`DocumentDidLoadNotification`, `DocumentWasSavedNotification`,
   `MenuWillOpenNotification`), and put both in `songscribe.message.notification`.
-- Make a message immutable: final fields, getters only, data through the constructor.
+- Give a message final fields and getters only, and pass its data through the constructor.
 - Name a handler for a `*Notification` after the class minus `Notification`
   (`SongDidChangeNotification` becomes `songDidChange`).
 - Name a handler for a `*Command` `handle` plus the class minus `Command` (`SaveCommand` becomes
@@ -22,23 +22,19 @@
 
 ## Priority
 
-- Specify a priority only where several handlers take the same message class and the order
-  between them matters, because a bare handler runs at `HandlerPriority.LOW`, after every handler
-  that names a higher level and before one that names `BELOW_LOW`, and naming a level on a single
-  handler silently reorders it against every bare one.
+- Name a priority only where the order between handlers of one message matters, because naming
+  one reorders that handler against every handler that names none.
 
 ## Handlers
 
-- Give messages that share a reaction an abstract supertype, and handle the supertype once,
-  because a handler also receives the subtypes of its parameter type.
+- Give messages that share a reaction an abstract supertype, and handle the supertype once.
 
 ## Subscribing
 
 - Subscribe in the constructor, and implement `Disposable` in every class that does.
-- Keep a strong reference to a subscriber for as long as it should receive messages, because the
-  bus holds subscribers weakly.
-- Register a process-lifetime subscriber with `MessageSubscription.addProcessListener`, which
-  keeps it reachable, and drop the reference; a static field kept only to prevent collection is
+- Keep a strong reference to a subscriber for as long as it should receive messages.
+- Register a process-lifetime subscriber with `MessageSubscription.addProcessListener`, and drop
+  the reference; a static field kept only to prevent collection is
   not needed.
 - Dispose a subscriber to retire it, because it keeps receiving messages after its last
   reference is dropped until the collector runs.

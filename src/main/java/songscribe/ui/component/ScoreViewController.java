@@ -139,8 +139,11 @@ public final class ScoreViewController {
 
     private static final int REPAINT_DEBOUNCE_DELAY_MS = 300;
 
-    // Runs before all HandlerPriority.HIGH subscribers so the tuplet info cache is warm
-    // by the time TupletAction handlers (HandlerPriority.HIGH) read it.
+    /**
+     * Handlers at this level fill the tuplet information cache, which {@code TupletAction}'s
+     * handlers at {@link HandlerPriority#HIGH} read. This level stays above {@code HIGH}, or those
+     * handlers read a stale cache.
+     */
     static final int TUPLET_INFO_CACHE_PRIORITY = HandlerPriority.ABOVE_HIGH;
 
     private final ScoreView score;

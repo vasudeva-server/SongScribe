@@ -13,12 +13,19 @@ here.
   connected path are unit-test concerns.
 - Make every e2e method pass when it runs alone and in any order, because a run names single
   methods and the suite orders them at random.
-- Start a method that reads the score with `ScoreDriver`'s new-song or fixture operation.
+- Start a method that reads the score with `ScoreDriver`'s new-song or fixture operation. It also
+  returns the main window to its start size and place, because the window lives for the whole run
+  and the geometry of the score's view depends on its size.
+- Return the main window with `AppDriver.restoreWindow` at the end of a method that zooms, moves or
+  resizes it, because a later method that starts no song still runs in that window.
 - Restore in `@AfterEach` every preference or current file that a method changes, because neither
   ends with the song.
 - Extend `E2ETest` and place the test in `src/test/java/songscribe/e2e/`.
 - Prefix every e2e target with `e2e` when running (`./scripts/test.sh e2e ...`), because a bare class
   name routes to the unit task, silently skips an e2e-only class, and still prints a passing count.
+- Before you start a run of the whole e2e suite, check again that each method has a reason under
+  *Choosing e2e targets* in [Development](../../.claude/rules/development.md), and tell the user in
+  chat what the reason is, because the approval prompt does not say why the methods must run.
 - Click a toolbar button with `clickToolbarButton` only when the action has a button of its own in a
   toolbar, choose a barline with `ScoreDriver.selectBarline` and a repeat with
   `ScoreDriver.selectRepeat`, and drive every other action through `clickMenuItem`. An item of a `PopupMenuButton`, such as Key Change, is not a button of its own.

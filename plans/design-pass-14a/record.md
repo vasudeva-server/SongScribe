@@ -67,6 +67,16 @@ register at step 9, before this file is deleted.
   reanchor reads is written by a `LOW` handler there, but the other bare
   `SongDidChangeNotification` handlers (`TupletPopupButton:79`, `TrillAction:93`) were not
   traced. The owner decides whether it can move to `LOW`.
+- **→ Row 14c, then rows 24–26.** `MessageCenter` builds the one production bus in a static
+  field, and `MessageCenter.setBus` swaps it for the whole process. The bus becomes an object:
+  the application's entry point builds it with the exit-on-error policy and hands it to what
+  posts and what listens, and a unit test builds its own bus with a policy that records a
+  handler error. Row 14c makes the bus an object; rows 24–26, which own every sender and
+  listener, hand it to them. `MessageCenter.setBus`, the record `MessageCenter.Installed`,
+  `NoOpMessageBus` and the per-class swap in `MessageCenterTestHelper` then go. "A handler that
+  throws is fatal" is one line of wiring and gets no test, before or after the conversion.
+  Step 9 copies this entry into `plans/design-pass-register.md` under row 14c, because this
+  file is deleted at step 9.
 
 ## Domain promises decided
 

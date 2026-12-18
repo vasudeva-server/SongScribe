@@ -140,8 +140,7 @@ test should exist at all.
   `@TestInstance(PER_CLASS)`, one per environment; a nested class shares the outer class's bus and
   frame.
 - Dispose a listener that a test or nested class registers, in `@AfterEach`, `@AfterAll` or
-  `finally`, never only on the happy path, because the bus holds subscribers weakly and the listener
-  stays registered until collected.
+  `finally`, never only on the happy path.
 - Clear a shared mock's invocations before a test that verifies a call count.
 - Put a process singleton into the state a class needs through the operation the application uses
   for it, never through a method that exists for tests; do not add `deinitialize` or `resetForTest`

@@ -33,7 +33,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The contract {@link MessageSubscription} is written against: constructing one registers the
- * listener, disposing it unregisters the listener, and a second dispose does nothing.
+ * listener, disposing it unregisters the listener, and a second dispose does nothing. A listener
+ * registered with {@link MessageSubscription#addProcessListener} keeps receiving messages after its
+ * creator drops it.
  */
 class MessageSubscriptionTest extends UnitTest {
 
@@ -69,11 +71,21 @@ class MessageSubscriptionTest extends UnitTest {
         assertThat(listener.received).containsExactly(firstMessage);
 
         listener.subscription.dispose();
+
+        var thirdMessage = new ProbeMessage();
+        MessageCenter.post(thirdMessage);
         assertThat(listener.received).containsExactly(firstMessage);
     }
 
+    /**
+     * A process listener keeps receiving messages after its creator drops it.
+     *
+     * <p>The test depends on the JVM honoring {@code System.gc()}: it collects until a control
+     * listener that nothing holds is gone. A failure of the control assertion means the collector
+     * did not run, not that the bus is wrong.
+     */
     @Test
-    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt() throws InterruptedException {
+    void testAProcessListenerReceivesMessagesAfterItsCreatorDropsIt()throws InterruptedException {
         var received = new ArrayList<ProbeMessage>();
         MessageSubscription.addProcessListener(new ProcessListener(received));
         var control = subscribeUnheldListener();

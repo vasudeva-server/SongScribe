@@ -63,8 +63,17 @@ import static org.mockito.Mockito.when;
 import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * Base class for unit tests. Suppresses modal error dialogs
- * so tests don't block on user interaction.
+ * Base class for unit tests. Every subclass runs in this environment:
+ * <ul>
+ * <li>a message bus of the class's own, through {@link MessageCenterTestHelper}, and a test fails
+ *     when a {@code @Handler} on it throws;</li>
+ * <li>a fixed clock, {@link #FIXED_CLOCK}, for every path that stamps a date;</li>
+ * <li>the shipped fonts and the FlatLaf defaults, installed before any test builds a song or a
+ *     control;</li>
+ * <li>modal error dialogs suppressed, so a test that reaches an alert fails or continues
+ *     instead of blocking on a dialog nobody can dismiss;</li>
+ * <li>a failure when a background thread throws and nothing joins it.</li>
+ * </ul>
  */
 @SuppressWarnings("OverlyBroadThrowsClause")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -114,12 +123,7 @@ public abstract class UnitTest {
 
     @AfterEach
     void teardown() {
-        // Fail loudly if any @Handler threw during a post in this test — MBassador swallows
-        // the error and silently aborts delivery to the post's remaining subscribers, so
-        // nothing else reports it.
-        MessageCenterTestHelper.assertNoPublicationErrors();
-
-        // Also last: fail loudly if a background thread (e.g. PlayThread, a poll thread)
+        // Fail loudly if a background thread (e.g. PlayThread, a poll thread)
         // threw and nothing joined it — the JVM's default handler would otherwise just
         // print the stack trace and let the test pass.
         UncaughtExceptionTestHelper.assertNoUncaughtExceptions();

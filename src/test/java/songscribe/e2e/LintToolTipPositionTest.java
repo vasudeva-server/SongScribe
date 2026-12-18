@@ -108,7 +108,6 @@ class LintToolTipPositionTest extends E2ETest {
         load();
         var row = panel.lintRowOf(Kind.REPEAT.matches);
         var frame = MainFrame.getInstance();
-        var originalBounds = AppDriver.readOnEventThread(() -> frame.getBounds());
 
         try {
             var usable = usableScreen();
@@ -126,7 +125,7 @@ class LintToolTipPositionTest extends E2ETest {
             assertThat(toolTip.getMaxY()).as("the tooltip is above the item").isEqualTo(moved.getMinY());
             assertThat(toolTip.getMaxX()).as("the tooltip is pushed onto the screen").isEqualTo(usable.getMaxX());
         } finally {
-            GuiActionRunner.execute(() -> frame.setBounds(originalBounds));
+            app.restoreWindow();
         }
     }
 

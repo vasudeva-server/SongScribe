@@ -189,7 +189,11 @@ public final class SongScribe {
         SwingUtilities.invokeLater(() -> MainFrame.main(args));
     }
 
-    /** Requires {@link UIUtils#initMinimalTheme} to have run. Call it once per process. */
+    /**
+     * Requires {@link UIUtils#initMinimalTheme} to have run. Call it once per process: each call
+     * constructs a {@code PreviewElementManager}, which registers for the life of the process and
+     * cannot be removed, so a second call makes every preview update run twice.
+     */
     public static MainFrame buildMainWindow() {
         UIUtils.installEagerFonts();
 

@@ -671,7 +671,7 @@ public final class UIUtils {
 
         AppearanceManager.init();
 
-        if (System.getenv("DEBUG") != null) {
+        if (LogUtils.isDebugRun()) {
             FlatUIDefaultsInspector.install("ctrl shift alt Y");
             FlatInspector.install("ctrl shift alt X");
         }

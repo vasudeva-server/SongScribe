@@ -65,7 +65,12 @@ public final class LogUtils {
     }
 
     public static boolean isTracingMessages(Logger logger) {
-        return isTracing(logger, DEBUG_ENABLED);
+        return isTracing(logger, isDebugRun());
+    }
+
+    /** Whether the app-wide {@code DEBUG} switch is on: set to {@code 1} or {@code true}. */
+    public static boolean isDebugRun() {
+        return DEBUG_ENABLED;
     }
 
     /**

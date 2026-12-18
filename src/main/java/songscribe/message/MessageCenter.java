@@ -1,7 +1,7 @@
 package songscribe.message;
 
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.engio.mbassy.bus.MBassador;
 import net.engio.mbassy.bus.error.PublicationError;
@@ -25,10 +25,10 @@ public final class MessageCenter {
      * {@link #processListeners}, which is replaced with the bus so that a retired bus releases
      * its listeners.
      */
-    private record Installed(MBassador<Message> bus, Set<Object> processListeners) {
+    private record Installed(MBassador<Message> bus, Queue<Object> processListeners) {
 
         Installed(MBassador<Message> bus) {
-            this(bus, ConcurrentHashMap.newKeySet());
+            this(bus, new ConcurrentLinkedQueue<>());
         }
     }
 
@@ -53,7 +53,8 @@ public final class MessageCenter {
      * change — the state the caller was in when it posted, and a post from inside a handler
      * completes before the outer post resumes.
      *
-     * @effects runs every matching subscriber's handler before returning
+     * @effects before returning, runs every subscriber's handler whose parameter type is the
+     *     message's type or a supertype of it
      */
     public static void post(Message message) {
         if (LogUtils.isTracingMessages(LOG)) {
@@ -63,10 +64,6 @@ public final class MessageCenter {
         installed.bus().post(message).now();
     }
 
-    /**
-     * Package-private because {@link MessageSubscription} is the only caller: it ties every
-     * registration to the lifetime that ends it. The bus holds subscribers weakly.
-     */
     static void subscribe(Object listener) {
         installed.bus().subscribe(listener);
     }
@@ -81,11 +78,7 @@ public final class MessageCenter {
         installed.bus().unsubscribe(listener);
     }
 
-    /**
-     * MBassador swallows what a publication-error handler throws, so the process exits inside
-     * {@link RuntimeError#exit}, before the {@code throw} is reached.
-     */
-    static void exitOnPublicationError(PublicationError error) {
+    private static void exitOnPublicationError(PublicationError error) {
         var listener = error.getListener();
         var handler  = error.getHandler();
         var message  = error.getPublishedMessage();
@@ -95,6 +88,9 @@ public final class MessageCenter {
             "  handler:  " + (handler  != null ? handler.getName()             : "<null>") + '\n' +
             "  message:  " + (message  != null ? message.getClass().getSimpleName()  : "<null>");
 
+        // MBassador swallows whatever a publication-error handler throws
+        // (AbstractPubSubSupport.handlePublicationError catches Throwable), so the process exits
+        // inside RuntimeError.exit and this throw is never reached.
         throw RuntimeError.exit(detail, error.getCause());
     }
 }

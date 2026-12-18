@@ -22,6 +22,7 @@ package songscribe.message;
 
 import net.engio.mbassy.bus.IMessagePublication;
 import net.engio.mbassy.bus.MBassador;
+import net.engio.mbassy.bus.error.PublicationError;
 
 /**
  * A bus that delivers nothing. {@link MessageCenterTestHelper} puts one in force between test
@@ -34,7 +35,18 @@ import net.engio.mbassy.bus.MBassador;
 final class NoOpMessageBus extends MBassador<Message> {
 
     NoOpMessageBus() {
-        super(MessageCenter::exitOnPublicationError);
+        super(NoOpMessageBus::rejectPublicationError);
+    }
+
+    /**
+     * MBassador catches what this throws and prints its stack trace
+     * ({@code AbstractPubSubSupport.handlePublicationError}), so the failure shows in the test
+     * output rather than failing the test.
+     */
+    private static void rejectPublicationError(PublicationError error) {
+        throw new AssertionError(
+            "NoOpMessageBus runs no handler, so it cannot report a publication error: " + error,
+            error.getCause());
     }
 
     /**

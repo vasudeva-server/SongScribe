@@ -117,6 +117,7 @@ final class ScoreDriver {
 
     /**
      * Starts a test on a new, empty song. No dialog or alert shows when this is called. Afterwards
+     * the main window has its start size and place, as {@link AppDriver#restoreWindow} leaves it,
      * the score is in edit mode with the quarter note selected, nothing is selected, and there is
      * no undo step.
      */
@@ -149,6 +150,7 @@ final class ScoreDriver {
     }
 
     private void start(Callable<SongDocument> source) {
+        app.restoreWindow();
         GuiActionRunner.execute(() -> scoreView().setDocument(source.call()));
         app.pause();
     }

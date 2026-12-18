@@ -50,7 +50,15 @@ public final class MessageSubscription implements Disposable {
         MessageCenter.subscribe(listener);
     }
 
-    /** The listener stays reachable for as long as the bus it joins, with no owner of its own. */
+    /**
+     * Registers {@code listener}'s {@code @Handler} methods with the bus for the life of the
+     * process. The registration cannot be ended, so pass only a listener that must receive
+     * messages until the process exits.
+     *
+     * @effects the listener begins receiving messages
+     * @effects the listener stays reachable and registered for the life of the process, though
+     *          nothing else holds it
+     */
     public static void addProcessListener(Object listener) {
         MessageCenter.subscribeForProcess(listener);
     }
