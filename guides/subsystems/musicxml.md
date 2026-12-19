@@ -31,3 +31,5 @@ Read `MusicXmlWriter` first.
 - Cover every construct the writer emits with a schema-validation test, because the generated
   classes admit documents the schema rejects and the reader accepts exactly what the writer
   emits, so a round-trip test cannot catch them.
+- Set no attribute in a namespace other than `xml` on a ProxyMusic object, because the write chain drops
+  every namespace declaration and stops the save for any other namespaced attribute.

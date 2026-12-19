@@ -345,7 +345,7 @@ final class MusicXmlRoundTripSupport {
     /**
      * Builds the complete {@link ScorePartwise} graph for {@code song}, dated
      * from {@link UnitTest#FIXED_CLOCK}. This is the construction
-     * {@code MusicXmlWriter.writeSong} drives internally, minus the marshal step — a case
+     * {@code MusicXmlWriter.toMusicXml} drives internally, minus the marshal step — a case
      * that only needs the shape the builder produced has no reason to also exercise the
      * serializer.
      */
