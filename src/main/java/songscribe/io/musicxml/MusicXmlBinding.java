@@ -43,11 +43,19 @@ final class MusicXmlBinding {
 
     private MusicXmlBinding() {}
 
-    static Marshaller newMarshaller() throws JAXBException {
-        return CONTEXT.createMarshaller();
+    static Marshaller newMarshaller() {
+        try {
+            return CONTEXT.createMarshaller();
+        } catch (JAXBException e) {
+            throw new IllegalStateException("Failed to create a MusicXML marshaller", e);
+        }
     }
 
-    static Unmarshaller newUnmarshaller() throws JAXBException {
-        return CONTEXT.createUnmarshaller();
+    static Unmarshaller newUnmarshaller() {
+        try {
+            return CONTEXT.createUnmarshaller();
+        } catch (JAXBException e) {
+            throw new IllegalStateException("Failed to create a MusicXML unmarshaller", e);
+        }
     }
 }

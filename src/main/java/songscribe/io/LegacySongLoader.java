@@ -43,7 +43,7 @@ public final class LegacySongLoader {
 
     // A .mssw file is user-supplied like any other, so it gets the same hardening
     // as the MusicXML path — see SafeXmlParser.
-    private static final SAXParserFactory PARSER_FACTORY = SafeXmlParser.newHardenedFactory();
+    private static final SAXParserFactory PARSER_FACTORY = SafeXmlParser.newHardenedSaxFactory();
 
     private LegacySongLoader() {}
 

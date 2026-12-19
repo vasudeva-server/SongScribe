@@ -31,6 +31,14 @@ public final class MusicXmlWriter {
     private MusicXmlWriter() {}
 
     /**
+     * Saving runs on the event dispatch thread, where the first save would otherwise stall while
+     * the binding model is built.
+     */
+    public static void warmUp() {
+        MusicXmlSerializer.warmUp();
+    }
+
+    /**
      * The copyright year and the encoding date come from the system clock in the default time zone.
      * Throws an unchecked exception when the song cannot be written as MusicXML.
      *

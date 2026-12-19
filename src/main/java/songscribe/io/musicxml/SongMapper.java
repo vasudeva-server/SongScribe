@@ -25,8 +25,6 @@ import org.xml.sax.SAXException;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
-import songscribe.io.DamagedDocumentException;
-import songscribe.util.Utils;
 
 /**
  * Turns an unmarshalled {@link ScorePartwise} graph into a loaded song.
@@ -39,16 +37,10 @@ final class SongMapper {
     private SongMapper() {
     }
 
-    static SongLoad.LoadedSong map(
-        MusicXmlSerializer.ParsedDocument document, Ss lineWidth
-    ) throws SAXException, RefusedSongException {
-        checkFormat(document);
-
-        var score = document.score();
-
+    static SongLoad.LoadedSong map(ScorePartwise score, Ss lineWidth) throws SAXException, RefusedSongException {
         // Before any mapping, so no Song is built from a document this program did not write.
-        // Both gates read what unmarshalling already produced: a file too damaged to unmarshal
-        // has failed before either runs, and a SongScribe file whose content is corrupt still
+        // The gate reads what unmarshalling already produced: a file too damaged to unmarshal
+        // has failed before it runs, and a SongScribe file whose content is corrupt still
         // passes here and reports the corruption a mapper finds.
         HeaderMapper.checkProvenance(score);
 
@@ -59,37 +51,6 @@ final class SongMapper {
 
             return MeasureMapper.map(score, song, SupportedFeature.declaredIn(ProxyMusicAccess.supports(score)));
         });
-    }
-
-    private static void checkFormat(
-        MusicXmlSerializer.ParsedDocument document
-    ) throws DamagedDocumentException {
-        var rootElement = document.rootElement();
-
-        if (!MusicXmlTags.SCORE_PARTWISE.equals(rootElement)) {
-            throw new DamagedDocumentException("root <" + rootElement + '>');
-        }
-
-        var version = document.version();
-
-        if (version == null) {
-            throw new DamagedDocumentException("missing version attribute");
-        }
-
-        int comparison;
-
-        try {
-            comparison = Utils.compareVersions(version, MusicXmlTags.VERSION_VALUE);
-        } catch (NumberFormatException e) {
-            throw new DamagedDocumentException("unparseable version '" + version + '\'');
-        }
-
-        if (comparison < 0) {
-            throw new DamagedDocumentException(
-                "unsupported MusicXML version '" + version +
-                "'; requires " + MusicXmlTags.VERSION_VALUE + " or later"
-            );
-        }
     }
 
 }

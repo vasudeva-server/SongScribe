@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16b2 | MusicXML parse path | `io/musicxml`: the read side of `MusicXmlSerializer` (`unmarshal`, `INPUT_FACTORY`, `SCHEMA` with `xml.xsd` and `xlink.xsd`, `refuses`, `ParsedDocument`) | ⏳ | XML text to the graph. Its caller is 16d. Split from 16b by its step 1; the write side was reviewed by 16b1 (see *Carry-forward findings*). Tests: the garbled-word cases of `MusicXmlUnwrittenMarkReadTest`. |
+| 16b2 | MusicXML parse path | `io/musicxml`: the read side of `MusicXmlSerializer` (`unmarshal`, `INPUT_FACTORY`, `SCHEMA` with `xml.xsd` and `xlink.xsd`, `refuses`, `ParsedDocument`) | 🔄 | XML text to the graph. Its caller is 16d. Split from 16b by its step 1; the write side was reviewed by 16b1. Tests: the garbled-word cases of `MusicXmlUnwrittenMarkReadTest`. |
 | 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`, `VoltaAlignmentFixtureTest`. |
 | 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
@@ -644,35 +644,6 @@ the reason for it is still in hand.
   (`io/musicxml/EndingNumber.java`), not a `String`. Mapping classes state only the writing direction
   (`toMusicXml`); the reading direction is a `MusicXmlLookup`. A table that must speak a value outside
   its closed enum keeps its own `@Nullable`/`isRetired` (`AccidentalMapping.java:77`).
-- **→ Pass 16b2.** `MusicXmlSerializer` throws `DamagedDocumentException` for each parse failure
-  (`:544`, `:552`, `:598`, `:603`), and it compiles the MusicXML schema once at class load (`:502-512`:
-  `ENUMERATION_RULE`, the schema paths and `SCHEMA`, with `xml.xsd` and `xlink.xsd` as resources in
-  `src/main/resources/songscribe/io/musicxml/`, because the proxymusic jar does not hold them). Its event
-  handler refuses only the rule `cvc-enumeration-valid` (a word off its list) and a number that does not
-  parse, and tolerates every other schema event: older SongScribe files are not schema-valid, so do not
-  refuse every schema-invalid document. The check runs before the provenance and version checks, so a
-  foreign file with an off-list word shows "Invalid format" (settled; see *Settled promises*). The
-  garbled-word cases of `MusicXmlUnwrittenMarkReadTest` are the only test of the `cvc-enumeration-valid`
-  match; they fail if the validator's message text changes. Row 16b2's tests include that class for those
-  cases. The JAXB context lives in `io/musicxml/MusicXmlBinding.java`, which hands out a new
-  `Unmarshaller` for each call (`MusicXmlSerializer.java:562`); a `Marshaller` or `Unmarshaller` is
-  never shared between calls, and nothing else builds a `JAXBContext`. The read side is the block that
-  starts at `LOG` (`MusicXmlSerializer.java:492`) and runs to the end of the class; it uses nothing
-  from the write block above it, so lifting it is one cut. When it moves, the class Javadoc of
-  `MusicXmlSerializer` ("and parses MusicXML into one") and the thread-safety paragraph (which is
-  about `marshal`) change with it. `MusicXmlSerializer.warmUp()` (`:90`) marshals an empty score, and
-  loading the class is what compiles `SCHEMA` (`:512`) and builds `INPUT_FACTORY` (`:518`) at startup;
-  the Javadoc of `warmUp` names only saving. Once the read side is its own type, the write side's
-  `warmUp` no longer loads it, so 16b2 gives the read side its own warm-up, keeps the schema compile
-  at startup, and has `SongScribe.warmMusicXmlSerializer` (`SongScribe.java:125`, the daemon thread
-  that catches `Throwable` because a failed one-time set-up is an `ExceptionInInitializerError`) call
-  both; its name and Javadoc change then. `ParsedDocument.rootElement` and `version` cross as raw
-  strings and are checked later (`SongMapper.java:64-93`); 16b2 step 3 decides whether they stay
-  strings. The read side's `location` capture (`String[1]`, `MusicXmlSerializer.java:569`),
-  `ENTITY_EXPANSION_LIMIT` (a string constant, `:496`, read at `:708`) and `LOG` (`:492`) were not
-  examined by 16b1: check each. Everything above `LOG` was reviewed by 16b1 (`marshal`, `warmUp`,
-  `OUTPUT_FACTORY` and the nested types listed in *Reviewed*); at its close 16b2 adds
-  `MusicXmlSerializer` to *Reviewed* and removes the nested parenthesis there.
 - **→ Pass 16c.** `MetronomeReorderer` (a private class of `MusicXmlSerializer`) moves
   `metronome-relation` before the last `metronome-note` of a `<metronome>`, because the generated
   model marshals the relation after every note. That is correct only when exactly one

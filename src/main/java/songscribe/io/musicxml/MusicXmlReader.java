@@ -40,12 +40,20 @@ public final class MusicXmlReader {
     private MusicXmlReader() {}
 
     /**
+     * Opening a file runs on the event dispatch thread, where the first open would otherwise stall
+     * while the binding model is built.
+     */
+    public static void warmUp() {
+        MusicXmlParser.warmUp();
+    }
+
+    /**
      * When the document carries no {@code <defaults>} font block, the song's fonts are
      * {@link songscribe.font.DocumentFonts#defaultFonts()}.
      */
     public static SongLoad.LoadedSong read(InputSource source, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
-        return SongMapper.map(MusicXmlSerializer.unmarshal(source), lineWidth);
+        return SongMapper.map(MusicXmlParser.parse(source), lineWidth);
     }
 
     public static SongLoad.LoadedSong read(File file, Ss lineWidth)

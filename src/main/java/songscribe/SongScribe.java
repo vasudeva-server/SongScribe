@@ -30,7 +30,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 
 import songscribe.error.RuntimeError;
-import songscribe.io.musicxml.MusicXmlSerializer;
+import songscribe.io.musicxml.MusicXmlReader;
+import songscribe.io.musicxml.MusicXmlWriter;
 import songscribe.ui.component.MainFrame;
 import songscribe.ui.component.score.PreviewElementManager;
 import songscribe.util.UIUtils;
@@ -119,20 +120,26 @@ public final class SongScribe {
     }
 
     /**
-     * A failure here is not fatal: the save path reports its own failure. The catch is
-     * {@link Throwable} because the one-time setup fails as an {@link ExceptionInInitializerError}.
+     * A failure here is not fatal: the save and open paths report their own failures. The catch
+     * is {@link Throwable} because a one-time setup fails as an {@link ExceptionInInitializerError}.
+     * A failed writer warm-up does not skip the reader's.
      */
-    private static void warmMusicXmlSerializer() {
+    private static void warmMusicXml() {
         var warmUp = new Thread(() -> {
-            try {
-                MusicXmlSerializer.warmUp();
-            } catch (Throwable e) {
-                LoggerFactory.getLogger(SongScribe.class).warn("MusicXML serializer warm-up failed", e);
-            }
+            runWarmUp(MusicXmlWriter::warmUp, "MusicXML writer");
+            runWarmUp(MusicXmlReader::warmUp, "MusicXML reader");
         }, "musicxml-warmup");
 
         warmUp.setDaemon(true);
         warmUp.start();
+    }
+
+    private static void runWarmUp(Runnable warmUp, String subject) {
+        try {
+            warmUp.run();
+        } catch (Throwable e) {
+            LoggerFactory.getLogger(SongScribe.class).warn("{} warm-up failed", subject, e);
+        }
     }
 
     static void main(String[] args) {
@@ -183,7 +190,7 @@ public final class SongScribe {
         truncateLogIfRequested();
         logBanner("SongScribe");
 
-        warmMusicXmlSerializer();
+        warmMusicXml();
 
         // The UI bootstraps on the EDT so the splash can appear immediately.
         SwingUtilities.invokeLater(() -> MainFrame.main(args));
