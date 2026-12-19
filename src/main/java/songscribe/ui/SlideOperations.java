@@ -115,7 +115,7 @@ public final class SlideOperations {
         OpName label;
 
         if (removing) {
-            label = OpNames.deleteSlideName(slide);
+            label = OpNames.removeSlideName(slide);
         } else {
             if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricMeasurement)) {
                 OptionDialogs.showErrorMessage(

@@ -50,7 +50,7 @@ public final class AnnotationController extends AttachmentDialogController<Annot
         return OpName.of(switch (op) {
             case ADD -> Strings.ACTION_EDIT_OP_ADD_ANNOTATION;
             case CHANGE -> Strings.ACTION_EDIT_OP_CHANGE_ANNOTATION;
-            case REMOVE -> Strings.ACTION_EDIT_OP_DELETE_ANNOTATION;
+            case REMOVE -> Strings.ACTION_EDIT_OP_REMOVE_ANNOTATION;
         });
     }
 

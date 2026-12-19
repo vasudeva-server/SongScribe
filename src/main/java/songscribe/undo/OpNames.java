@@ -73,7 +73,7 @@ import songscribe.message.mutation.TieRemoval;
  * <p>Every method is a pure function of its arguments, so a name may be computed before the
  * edit, after it, or not used.
  *
- * <p>A step that takes something out of the song is named {@code Delete …}, whatever it takes.
+ * <p>A step that takes something out of the song is named {@code Remove …}, whatever it takes.
  */
 public final class OpNames {
 
@@ -81,35 +81,35 @@ public final class OpNames {
     }
 
     /**
-     * One element is named by its kind ({@code Delete Rest}), several of one kind in the plural
-     * ({@code Delete Rests}), a mix {@code Delete Elements}. A note and a grace note count as one
+     * One element is named by its kind ({@code Remove Rest}), several of one kind in the plural
+     * ({@code Remove Rests}), a mix {@code Remove Elements}. A note and a grace note count as one
      * kind.
      *
      * @param types the types of the elements the user selected, not of what the deletion takes: a
      *              key change drags the barline it sits behind out with it, and naming the step
-     *              from that widened range would report {@code Delete Elements} for a gesture on
+     *              from that widened range would report {@code Remove Elements} for a gesture on
      *              one key change. Must not be empty
      */
-    public static OpName deleteName(List<ElementType> types) {
-        var common = deleteKey(types.getFirst().kind());
+    public static OpName removeName(List<ElementType> types) {
+        var common = removeKey(types.getFirst().kind());
 
         for (var type : types) {
-            if (!common.equals(deleteKey(type.kind()))) {
-                return OpName.of(Strings.ACTION_EDIT_OP_DELETE_ELEMENTS);
+            if (!common.equals(removeKey(type.kind()))) {
+                return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_ELEMENTS);
             }
         }
 
         return OpName.of(common, types.size());
     }
 
-    private static String deleteKey(ElementType.Kind kind) {
+    private static String removeKey(ElementType.Kind kind) {
         return switch (kind) {
-            case NOTE, GRACE_NOTE -> Strings.ACTION_EDIT_OP_DELETE_NOTE;
-            case REST -> Strings.ACTION_EDIT_OP_DELETE_REST;
-            case BARLINE -> Strings.ACTION_EDIT_OP_DELETE_BARLINE;
-            case REPEAT -> Strings.ACTION_EDIT_OP_DELETE_REPEAT;
-            case BREATH_MARK -> Strings.ACTION_EDIT_OP_DELETE_BREATH_MARK;
-            case KEY_CHANGE -> Strings.ACTION_EDIT_OP_DELETE_KEY_CHANGE;
+            case NOTE, GRACE_NOTE -> Strings.ACTION_EDIT_OP_REMOVE_NOTE;
+            case REST -> Strings.ACTION_EDIT_OP_REMOVE_REST;
+            case BARLINE -> Strings.ACTION_EDIT_OP_REMOVE_BARLINE;
+            case REPEAT -> Strings.ACTION_EDIT_OP_REMOVE_REPEAT;
+            case BREATH_MARK -> Strings.ACTION_EDIT_OP_REMOVE_BREATH_MARK;
+            case KEY_CHANGE -> Strings.ACTION_EDIT_OP_REMOVE_KEY_CHANGE;
         };
     }
 
@@ -134,65 +134,65 @@ public final class OpNames {
         });
     }
 
-    public static OpName deleteSlideName(Slide slide) {
+    public static OpName removeSlideName(Slide slide) {
         return OpName.of(switch (slide) {
-            case GLISSANDO -> Strings.ACTION_EDIT_OP_DELETE_GLISSANDO;
-            case FALL -> Strings.ACTION_EDIT_OP_DELETE_FALL;
+            case GLISSANDO -> Strings.ACTION_EDIT_OP_REMOVE_GLISSANDO;
+            case FALL -> Strings.ACTION_EDIT_OP_REMOVE_FALL;
         });
     }
 
-    public static OpName deleteHairpinName(Hairpin hairpin) {
+    public static OpName removeHairpinName(Hairpin hairpin) {
         return OpName.of(switch (hairpin.getKind()) {
-            case CRESCENDO -> Strings.ACTION_EDIT_OP_DELETE_CRESCENDO;
-            case DIMINUENDO -> Strings.ACTION_EDIT_OP_DELETE_DIMINUENDO;
+            case CRESCENDO -> Strings.ACTION_EDIT_OP_REMOVE_CRESCENDO;
+            case DIMINUENDO -> Strings.ACTION_EDIT_OP_REMOVE_DIMINUENDO;
         });
     }
 
-    public static OpName deleteEndingName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_ENDING);
+    public static OpName removeEndingName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_ENDING);
     }
 
-    public static OpName deleteLineName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_LINE);
+    public static OpName removeLineName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LINE);
     }
 
-    public static OpName deleteTieName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_TIE);
+    public static OpName removeTieName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TIE);
     }
 
-    public static OpName deleteBeamName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_BEAM);
+    public static OpName removeBeamName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_BEAM);
     }
 
-    public static OpName deleteTupletName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_TUPLET);
+    public static OpName removeTupletName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TUPLET);
     }
 
-    public static OpName deleteTrillName() {
-        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_TRILL);
+    public static OpName removeTrillName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TRILL);
     }
 
-    public static OpName deleteArticulationName(ArticulationType type) {
+    public static OpName removeArticulationName(ArticulationType type) {
         return OpName.of(switch (type) {
-            case STACCATO -> Strings.ACTION_EDIT_OP_DELETE_STACCATO;
-            case ACCENT -> Strings.ACTION_EDIT_OP_DELETE_ACCENT;
+            case STACCATO -> Strings.ACTION_EDIT_OP_REMOVE_STACCATO;
+            case ACCENT -> Strings.ACTION_EDIT_OP_REMOVE_ACCENT;
         });
     }
 
     /** The kinds that also have a dialog share its Remove-button's key: both reach the same edit. */
-    public static OpName deleteAttachmentName(Attachment attachment) {
+    public static OpName removeAttachmentName(Attachment attachment) {
         return OpName.of(switch (attachment) {
-            case FermataAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_FERMATA;
-            case DynamicAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_DYNAMIC;
-            case AnnotationAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_ANNOTATION;
-            case TempoChangeAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_TEMPO_CHANGE;
-            case BeatChangeAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_BEAT_CHANGE;
+            case FermataAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_FERMATA;
+            case DynamicAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_DYNAMIC;
+            case AnnotationAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_ANNOTATION;
+            case TempoChangeAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_TEMPO_CHANGE;
+            case BeatChangeAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_BEAT_CHANGE;
         });
     }
 
     /**
      * Names an edit by what the note holds before and after it. When a syllable or a carrier gives
-     * way to nothing, the edit is {@link Strings#ACTION_EDIT_OP_DELETE_LYRIC}; when a syllable takes
+     * way to nothing, the edit is {@link Strings#ACTION_EDIT_OP_REMOVE_LYRIC}; when a syllable takes
      * the place of nothing or of a carrier, it is {@link Strings#ACTION_EDIT_OP_ADD_LYRIC}; every
      * other edit, nothing to nothing included, is {@link Strings#ACTION_EDIT_OP_EDIT_LYRIC}.
      *
@@ -204,7 +204,7 @@ public final class OpNames {
         var after = LyricHolding.leftBy(edit);
 
         if (before != LyricHolding.NOTHING && after == LyricHolding.NOTHING) {
-            return OpName.of(Strings.ACTION_EDIT_OP_DELETE_LYRIC);
+            return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC);
         }
 
         if (before != LyricHolding.SYLLABLE && after == LyricHolding.SYLLABLE) {
@@ -293,11 +293,11 @@ public final class OpNames {
     private static OpName changeName(Mutation dominant) {
         return switch (dominant) {
             case ElementInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_NOTE);
-            case ElementDeletion deletion -> OpName.of(Strings.ACTION_EDIT_OP_DELETE_NOTE, deletion.range().size());
+            case ElementDeletion deletion -> OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, deletion.range().size());
             case ElementReplacement _ -> OpName.of(Strings.ACTION_EDIT_OP_REPLACE_NOTE);
             case ElementModification _, AccidentalRestamp _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE);
             case LineInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_LINE);
-            case LineDeletion _ -> OpName.of(Strings.ACTION_EDIT_OP_DELETE_LINE);
+            case LineDeletion _ -> OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LINE);
             case LineKeyChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
             case RowHeightAdjustmentChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
             case TieAddition _, TieRemoval _ -> OpName.of(Strings.ACTION_EDIT_OP_TIE);

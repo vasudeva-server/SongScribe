@@ -45,7 +45,7 @@ public final class BeatChangeController extends MetronomeDialogController<BeatCh
         return OpName.of(switch (op) {
             case ADD -> Strings.ACTION_EDIT_OP_ADD_BEAT_CHANGE;
             case CHANGE -> Strings.ACTION_EDIT_OP_CHANGE_BEAT_CHANGE;
-            case REMOVE -> Strings.ACTION_EDIT_OP_DELETE_BEAT_CHANGE;
+            case REMOVE -> Strings.ACTION_EDIT_OP_REMOVE_BEAT_CHANGE;
         });
     }
 

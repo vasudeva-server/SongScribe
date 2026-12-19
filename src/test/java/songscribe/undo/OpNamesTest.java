@@ -100,14 +100,14 @@ class OpNamesTest extends UnitTest {
      * One category, named through a representative type rather than through the private enum.
      *
      * @param description the category's name, which doubles as the test's display name
-     * @param deleteKey   the key {@code OpNames.deleteName} must select for these types
+     * @param removeKey   the key {@code OpNames.removeName} must select for these types
      * @param addKey      the key {@code OpNames.addName} must select for {@link #one}'s type
      * @param one         a single element of the category
      * @param several     more than one, all of the category
      */
     private record CategoryCase(
         String description,
-        String deleteKey,
+        String removeKey,
         String addKey,
         List<ElementType> one,
         List<ElementType> several
@@ -122,37 +122,37 @@ class OpNamesTest extends UnitTest {
     static Stream<CategoryCase> categoryCases() {
         return Stream.of(
             new CategoryCase("note",
-                Strings.ACTION_EDIT_OP_DELETE_NOTE, Strings.ACTION_EDIT_OP_ADD_NOTE,
+                Strings.ACTION_EDIT_OP_REMOVE_NOTE, Strings.ACTION_EDIT_OP_ADD_NOTE,
                 List.of(ElementType.CROTCHET),
                 List.of(ElementType.CROTCHET, ElementType.QUAVER)),
 
             new CategoryCase("rest",
-                Strings.ACTION_EDIT_OP_DELETE_REST, Strings.ACTION_EDIT_OP_ADD_REST,
+                Strings.ACTION_EDIT_OP_REMOVE_REST, Strings.ACTION_EDIT_OP_ADD_REST,
                 List.of(ElementType.CROTCHET_REST),
                 List.of(ElementType.CROTCHET_REST, ElementType.QUAVER_REST)),
 
             new CategoryCase("barline",
-                Strings.ACTION_EDIT_OP_DELETE_BARLINE, Strings.ACTION_EDIT_OP_ADD_BARLINE,
+                Strings.ACTION_EDIT_OP_REMOVE_BARLINE, Strings.ACTION_EDIT_OP_ADD_BARLINE,
                 List.of(ElementType.SINGLE_BARLINE),
                 List.of(ElementType.SINGLE_BARLINE, ElementType.DOUBLE_BARLINE)),
 
             new CategoryCase("repeat",
-                Strings.ACTION_EDIT_OP_DELETE_REPEAT, Strings.ACTION_EDIT_OP_ADD_REPEAT,
+                Strings.ACTION_EDIT_OP_REMOVE_REPEAT, Strings.ACTION_EDIT_OP_ADD_REPEAT,
                 List.of(ElementType.REPEAT_LEFT),
                 List.of(ElementType.REPEAT_LEFT, ElementType.REPEAT_RIGHT)),
 
             new CategoryCase("breath mark",
-                Strings.ACTION_EDIT_OP_DELETE_BREATH_MARK, Strings.ACTION_EDIT_OP_ADD_BREATH_MARK,
+                Strings.ACTION_EDIT_OP_REMOVE_BREATH_MARK, Strings.ACTION_EDIT_OP_ADD_BREATH_MARK,
                 List.of(ElementType.BREATH_MARK),
                 List.of(ElementType.BREATH_MARK, ElementType.BREATH_MARK)),
 
             new CategoryCase("grace note",
-                Strings.ACTION_EDIT_OP_DELETE_NOTE, Strings.ACTION_EDIT_OP_ADD_GRACE_NOTE,
+                Strings.ACTION_EDIT_OP_REMOVE_NOTE, Strings.ACTION_EDIT_OP_ADD_GRACE_NOTE,
                 List.of(ElementType.GRACE_QUAVER),
                 List.of(ElementType.GRACE_QUAVER, ElementType.GRACE_QUAVER)),
 
             new CategoryCase("key change",
-                Strings.ACTION_EDIT_OP_DELETE_KEY_CHANGE, Strings.ACTION_EDIT_OP_ADD_KEY,
+                Strings.ACTION_EDIT_OP_REMOVE_KEY_CHANGE, Strings.ACTION_EDIT_OP_ADD_KEY,
                 List.of(ElementType.KEY_CHANGE),
                 List.of(ElementType.KEY_CHANGE, ElementType.KEY_CHANGE))
         );
@@ -186,7 +186,7 @@ class OpNamesTest extends UnitTest {
         /** The rule {@code OpNames.lyricName} promises, from what the note holds before and after. */
         String expectedKey() {
             if (before.holding() != Holding.NOTHING && edit.leaves() == Holding.NOTHING) {
-                return Strings.ACTION_EDIT_OP_DELETE_LYRIC;
+                return Strings.ACTION_EDIT_OP_REMOVE_LYRIC;
             }
 
             if (before.holding() != Holding.SYLLABLE && edit.leaves() == Holding.SYLLABLE) {
@@ -356,12 +356,12 @@ class OpNamesTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("categoryCases")
-    void testDeleteNameNamesElementsByCategoryAndCount(CategoryCase testCase) {
-        var singular = OpNames.deleteName(testCase.one());
-        var plural = OpNames.deleteName(testCase.several());
+    void testRemoveNameNamesElementsByCategoryAndCount(CategoryCase testCase) {
+        var singular = OpNames.removeName(testCase.one());
+        var plural = OpNames.removeName(testCase.several());
 
-        assertThat(singular).isEqualTo(OpName.of(testCase.deleteKey(), 1));
-        assertThat(plural).isEqualTo(OpName.of(testCase.deleteKey(), SEVERAL));
+        assertThat(singular).isEqualTo(OpName.of(testCase.removeKey(), 1));
+        assertThat(plural).isEqualTo(OpName.of(testCase.removeKey(), SEVERAL));
 
         // The count has to reach the choice pattern, and the pattern has to distinguish on it.
         // Comparing the resolved forms is what catches a pattern whose branches say the same
@@ -378,21 +378,21 @@ class OpNamesTest extends UnitTest {
     }
 
     @Test
-    void testDeleteNameFoldsAGraceNoteIntoItsHostsCategory() {
+    void testRemoveNameFoldsAGraceNoteIntoItsHostsCategory() {
         var types = List.of(ElementType.CROTCHET, ElementType.GRACE_QUAVER);
 
-        assertThat(OpNames.deleteName(types))
-            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_DELETE_NOTE, types.size()));
+        assertThat(OpNames.removeName(types))
+            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, types.size()));
     }
 
     @Test
-    void testDeleteNameIsGenericForAMixOfCategories() {
+    void testRemoveNameIsGenericForAMixOfCategories() {
         // The pair a key change's deletion actually produces: Line.effectiveBegin drags the
         // barline the key change sits behind out with it, and the two are in different
         // categories.
         var types = List.of(ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE);
 
-        assertThat(OpNames.deleteName(types))
-            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_DELETE_ELEMENTS));
+        assertThat(OpNames.removeName(types))
+            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_ELEMENTS));
     }
 }

@@ -15,12 +15,12 @@ Read [testing-common.md](./testing-common.md) first.
   description field as the display name through `name = "{0}"`:
 
 ```java
-private record DeleteNameCase(String description, List<ElementType> types, String expectedKey) {}
+private record RemoveNameCase(String description, List<ElementType> types, String expectedKey) {}
 
 @ParameterizedTest(name = "{0}")
-@MethodSource("deleteNameCases")
-void testDeleteName(DeleteNameCase testCase) {
-    assertThat(OpNames.deleteName(testCase.types()))
+@MethodSource("removeNameCases")
+void testRemoveName(RemoveNameCase testCase) {
+    assertThat(OpNames.removeName(testCase.types()))
         .isEqualTo(Strings.get(testCase.expectedKey()));
 }
 ```

@@ -626,7 +626,7 @@ public final class ScoreViewController {
             var line = element.requireParentLine();
             var index = line.getElementIndex(element);
 
-            song.withModification(OpName.of(Strings.ACTION_EDIT_OP_DELETE_LYRIC), () ->
+            song.withModification(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_LYRIC), () ->
                 line.lyricChain(script).commit(index, new LyricEdit.Write(new LyricWrite.Erase())));
 
             selectionCoordinator.getActionReflector().restoreSelectedActionStates();
@@ -653,7 +653,7 @@ public final class ScoreViewController {
                 .map(StaffElement::getType)
                 .toList();
 
-            deleteSelectedRange(OpNames.deleteName(selectedTypes), range, () -> {
+            deleteSelectedRange(OpNames.removeName(selectedTypes), range, () -> {
             });
             return;
         }
@@ -676,7 +676,7 @@ public final class ScoreViewController {
                 return;
             }
 
-            outcome = song.edit(OpNames.deleteLineName(), () -> {
+            outcome = song.edit(OpNames.removeLineName(), () -> {
                 song.deleteLine(lineIndex);
                 startingMarkStep.run();
             });
@@ -706,15 +706,15 @@ public final class ScoreViewController {
                 }
 
                 yield line.getSong().edit(
-                    OpNames.deleteSlideName(slide), () -> line.removeSlide(elementIndex)
+                    OpNames.removeSlideName(slide), () -> line.removeSlide(elementIndex)
                 );
             }
 
             case HitTarget.Ending(var ending) ->
-                line.getSong().edit(OpNames.deleteEndingName(), () -> ending.removeFrom());
+                line.getSong().edit(OpNames.removeEndingName(), () -> ending.removeFrom());
 
             case HitTarget.Hairpin(var hairpin) ->
-                line.getSong().edit(OpNames.deleteHairpinName(hairpin), () -> hairpin.removeFrom());
+                line.getSong().edit(OpNames.removeHairpinName(hairpin), () -> hairpin.removeFrom());
 
             // A cross-line tie's anchor sits on only the first of its two lines (see
             // HitTarget.Tie), which is not necessarily the line the hit was made against, so
@@ -724,23 +724,23 @@ public final class ScoreViewController {
                 var anchorLine = anchor.requireParentLine();
 
                 yield anchorLine.getSong().edit(
-                    OpNames.deleteTieName(), () -> anchorLine.removeTie(anchor));
+                    OpNames.removeTieName(), () -> anchorLine.removeTie(anchor));
             }
 
             case HitTarget.Beam(var beam) ->
-                line.getSong().edit(OpNames.deleteBeamName(), () -> beam.removeFrom());
+                line.getSong().edit(OpNames.removeBeamName(), () -> beam.removeFrom());
 
             case HitTarget.Tuplet(var tuplet) ->
-                line.getSong().edit(OpNames.deleteTupletName(), () -> tuplet.removeFrom());
+                line.getSong().edit(OpNames.removeTupletName(), () -> tuplet.removeFrom());
 
             case HitTarget.Trill(var trill) ->
-                line.getSong().edit(OpNames.deleteTrillName(), () -> trill.removeFrom());
+                line.getSong().edit(OpNames.removeTrillName(), () -> trill.removeFrom());
 
             case HitTarget.Articulation articulationTarget -> {
                 var note = articulationTarget.note();
                 var type = articulationTarget.type();
 
-                yield line.getSong().edit(OpNames.deleteArticulationName(type), () ->
+                yield line.getSong().edit(OpNames.removeArticulationName(type), () ->
                     line.write(note, new ElementWrite.RemoveArticulation(type)));
             }
 
@@ -766,7 +766,7 @@ public final class ScoreViewController {
 
         var kind = target.kind();
 
-        return line.getSong().edit(OpNames.deleteAttachmentName(attachment), () ->
+        return line.getSong().edit(OpNames.removeAttachmentName(attachment), () ->
             line.write(element, new ElementWrite.RemoveAttachment(kind)));
     }
 
