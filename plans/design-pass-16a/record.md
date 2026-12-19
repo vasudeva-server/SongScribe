@@ -23,7 +23,7 @@ and the three exceptions nested in `MusicXmlReader.java` (`ForeignSoftwareExcept
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
@@ -76,11 +76,6 @@ to be. Deleted from the register when claimed.
 - **→ Pass 16c.** Step 2 of pass 16a created `io/musicxml/Ticks` for the tick resolution
   (`DIVISIONS`, the six `*_TICKS`, `Ticks.of`), whose users are writer classes only. Row 16c owns
   it, and decides whether `NoteBuilder.performedTicks` joins it.
-- **→ Step 7.** Step 6 ran coverage over every `io/musicxml` unit test and added
-  `PitchSpellingTest`, `SyllabicMappingTest` and `DocumentValidationTest` (`io/`); add them to
-  the suite gate's run. Left alone: `BarlineStyleMapping.forElementType`'s refusal of
-  `REPEAT_LEFT_RIGHT` (a caller's precondition, which no code below recovers from) and
-  `MusicXmlReader.read(File, Ss)` (row 16d's).
 - **→ Pass 16d.** `DocumentValidation.attachUnique` has no test of its two untested paths: the
   refusal of a second attachment of one kind, and the write to a detached element. They move
   with the method (see the first item), so 16d tests them where they land.
