@@ -21,7 +21,6 @@
 package songscribe.io.musicxml;
 
 import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -352,11 +351,6 @@ final class MusicXmlRoundTripSupport {
      */
     static ScorePartwise build(Song song) {
         return ScorePartwiseBuilder.build(song, FIXED_CLOCK);
-    }
-
-    /** Serializes a built graph, for the cases whose subject is the emitted text. */
-    static String marshal(ScorePartwise score) {
-        return new String(MusicXmlSerializer.marshal(score), StandardCharsets.UTF_8);
     }
 
     /** How many non-overlapping times {@code needle} occurs in {@code haystack}. */
