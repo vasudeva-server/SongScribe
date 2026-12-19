@@ -60,6 +60,6 @@ public record ReadAnnotation(Annotation annotation, UserOffset offset) {
     }
 
     public void attachTo(StaffElement element) throws SAXException {
-        DocumentValidation.attachUnique(LOG, element, new AnnotationAttachment(annotation), offset);
+        DocumentValidation.attachUnique(element, new AnnotationAttachment(annotation), offset);
     }
 }

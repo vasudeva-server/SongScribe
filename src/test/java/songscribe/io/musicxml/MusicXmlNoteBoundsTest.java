@@ -116,7 +116,7 @@ class MusicXmlNoteBoundsTest extends UnitTest {
     }
 
     private static final String DURATION =
-        element(MusicXmlRoundTripSupport.DURATION, Integer.toString(MusicXmlUnits.DIVISIONS));
+        element(MusicXmlRoundTripSupport.DURATION, Integer.toString(Ticks.DIVISIONS));
 
     private static final String QUARTER =
         element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_QUARTER);

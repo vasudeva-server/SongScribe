@@ -37,16 +37,15 @@ final class BeatUnitMapping {
     // Derived from the same token/dot derivation entryFor uses, so the two directions cannot
     // drift apart.
 
-    private static final Map<BeatUnitKey, BeatUnit> REVERSE_MAP = buildReverseMap();
+    private static final Map<BeatUnitEntry, BeatUnit> REVERSE_MAP = buildReverseMap();
 
     private BeatUnitMapping() {}
 
-    private static Map<BeatUnitKey, BeatUnit> buildReverseMap() {
-        var reverse = new HashMap<BeatUnitKey, BeatUnit>();
+    private static Map<BeatUnitEntry, BeatUnit> buildReverseMap() {
+        var reverse = new HashMap<BeatUnitEntry, BeatUnit>();
 
         for (var unit : BeatUnit.values()) {
-            var entry = entryFor(unit);
-            reverse.put(new BeatUnitKey(entry.token(), entry.dotCount()), unit);
+            reverse.put(entryFor(unit), unit);
         }
 
         return Map.copyOf(reverse);
@@ -74,10 +73,8 @@ final class BeatUnitMapping {
      */
     @Nullable
     static BeatUnit beatUnitFor(String token, int dotCount) {
-        return REVERSE_MAP.get(new BeatUnitKey(token, dotCount));
+        return REVERSE_MAP.get(new BeatUnitEntry(token, dotCount));
     }
 
     record BeatUnitEntry(String token, int dotCount) {}
-
-    private record BeatUnitKey(String token, int dotCount) {}
 }

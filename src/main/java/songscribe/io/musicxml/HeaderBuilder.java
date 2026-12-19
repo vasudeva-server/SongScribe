@@ -57,6 +57,28 @@ import songscribe.font.FontKey;
  */
 final class HeaderBuilder {
 
+    // Ignored on read. %d is substituted with the current year.
+    private static final String COPYRIGHT =
+        "Copyright © %d Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0";
+
+    // Fixed, never read.
+    private static final String MUSIC_FONT_FAMILY = "Bravura";
+    private static final String MUSIC_FONT_SIZE = "32";
+
+    // Fixed, never read.
+    private static final double SCALING_MILLIMETERS = 7.0;
+    private static final String SCALING_TENTHS = "40";
+    private static final String PAGE_HEIGHT_TENTHS = "1596";
+
+    private static final String LYRIC_LANGUAGE_DEFAULT = "en";
+
+    // The xml:lang of the bangla-lyrics <credit-words>: the Bangla ISO 639-1 code.
+    private static final String CREDIT_LANGUAGE_BANGLA = "bn";
+
+    // SongScribe's single-staff model has no inter-staff spacing, so a zero distance is written
+    // and ignored on read.
+    private static final String STAFF_DISTANCE_TENTHS = "0";
+
     private HeaderBuilder() {}
 
     /**
@@ -68,7 +90,7 @@ final class HeaderBuilder {
 
         static HeaderText from(Clock clock) {
             var currentDate = LocalDate.now(clock);
-            var rights = String.format(Locale.ROOT, MusicXmlTags.COPYRIGHT, currentDate.getYear());
+            var rights = String.format(Locale.ROOT, COPYRIGHT, currentDate.getYear());
             var encodingDate = currentDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
 
             return new HeaderText(rights, encodingDate);
@@ -223,22 +245,22 @@ final class HeaderBuilder {
         var defaults = factory.createDefaults();
 
         var scaling = factory.createScaling();
-        scaling.setMillimeters(new BigDecimal(String.format(Locale.ROOT, "%.0f", MusicXmlTags.SCALING_MILLIMETERS)));
-        scaling.setTenths(new BigDecimal(MusicXmlTags.SCALING_TENTHS));
+        scaling.setMillimeters(new BigDecimal(String.format(Locale.ROOT, "%.0f", SCALING_MILLIMETERS)));
+        scaling.setTenths(new BigDecimal(SCALING_TENTHS));
         defaults.setScaling(scaling);
 
         var pageLayout = factory.createPageLayout();
-        pageLayout.setPageHeight(new BigDecimal(MusicXmlTags.PAGE_HEIGHT_TENTHS));
+        pageLayout.setPageHeight(new BigDecimal(PAGE_HEIGHT_TENTHS));
         pageLayout.setPageWidth(MusicXmlUnits.ssAsTenths(song.getLineWidthSs().value()));
         defaults.setPageLayout(pageLayout);
 
         var staffLayout = factory.createStaffLayout();
-        staffLayout.setStaffDistance(new BigDecimal(MusicXmlUnits.STAFF_DISTANCE_TENTHS));
+        staffLayout.setStaffDistance(new BigDecimal(STAFF_DISTANCE_TENTHS));
         defaults.getStaffLayout().add(staffLayout);
 
         var musicFont = factory.createEmptyFont();
-        musicFont.setFontFamily(MusicXmlTags.MUSIC_FONT_FAMILY);
-        musicFont.setFontSize(MusicXmlTags.MUSIC_FONT_SIZE);
+        musicFont.setFontFamily(MUSIC_FONT_FAMILY);
+        musicFont.setFontSize(MUSIC_FONT_SIZE);
         defaults.setMusicFont(musicFont);
 
         var wordFont = factory.createEmptyFont();
@@ -254,7 +276,7 @@ final class HeaderBuilder {
         defaults.getLyricFont().add(lyricFont);
 
         var lyricLanguage = factory.createLyricLanguage();
-        lyricLanguage.setLang(MusicXmlTags.LYRIC_LANGUAGE_DEFAULT);
+        lyricLanguage.setLang(LYRIC_LANGUAGE_DEFAULT);
         defaults.getLyricLanguage().add(lyricLanguage);
 
         scorePartwise.setDefaults(defaults);
@@ -294,7 +316,7 @@ final class HeaderBuilder {
         entries.add(CreditEntry.attribution(CreditType.PLACE, attribution.place(), attributionRelativeYSs));
         entries.add(new CreditEntry(CreditType.UNDERLYRICS, song.getUnderLyrics(), CreditStyle.plain()));
         entries.add(new CreditEntry(CreditType.BANGLA_LYRICS, song.getBanglaLyrics(),
-            CreditStyle.inLanguage(MusicXmlTags.CREDIT_LANGUAGE_BANGLA)));
+            CreditStyle.inLanguage(CREDIT_LANGUAGE_BANGLA)));
         entries.add(new CreditEntry(CreditType.TRANSLATION, song.getTranslatedLyrics(), CreditStyle.plain()));
         entries.add(new CreditEntry(CreditType.FOOTNOTES, song.getFootnotes(), CreditStyle.plain()));
 

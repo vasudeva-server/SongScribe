@@ -65,6 +65,8 @@ final class ScorePartwiseBuilder {
 
     private static final String EMPTY_PART_NAME = "";
 
+    private static final String PART_ID = "P1";
+
     /**
      * SongScribe has one span level, so the number never has to distinguish spans.
      */
@@ -105,7 +107,7 @@ final class ScorePartwiseBuilder {
         var factory = context.factory();
 
         var scorePart = factory.createScorePart();
-        scorePart.setId(MusicXmlTags.PART_ID);
+        scorePart.setId(PART_ID);
 
         var partName = factory.createPartName();
         partName.setValue(EMPTY_PART_NAME);

@@ -32,11 +32,6 @@ final class MusicXmlTags {
      */
     static final String VERSION_VALUE = "4.0";
 
-    // MusicXML's positional coordinate unit is the tenth: 1 staff space = 10
-    // tenths. Shared by both sides of the codec so the writer's px→tenths and the
-    // reader's tenths→px conversions cannot silently disagree.
-    static final int TENTHS_PER_STAFF_SPACE = 10;
-
     static final String SCORE_PARTWISE = "score-partwise";
 
     static final String NOTE        = "note";
@@ -66,39 +61,12 @@ final class MusicXmlTags {
     static final String ATTR_RELATIVE_Y = "relative-y";
     static final String ATTR_FONT_SIZE  = "font-size";
 
-    // Every SongScribe key is major, so this is the only <mode> value the writer emits and the
-    // reader never reads one back.
-    static final String MODE_MAJOR = "major";
-
-    // The <metronome-relation> symbol between the two metric-modulation note groups; "equals" is
-    // the only value the schema defines.
-    static final String RELATION_EQUALS = "equals";
-
-    static final String PART_ID = "P1";
-
     // The wedge @number is always "1" (only one hairpin is ever open at a time); the ending
     // @number is "1" for the first volta bracket and "2" for the second.
     static final String NUMBER_1 = "1";
     static final String NUMBER_2 = "2";
 
-    // Write-forward: fixed, never read.
-    static final String MUSIC_FONT_FAMILY = "Bravura";
-    static final String MUSIC_FONT_SIZE   = "32";
-
-    // Write-forward: fixed, never read.
-    static final double SCALING_MILLIMETERS = 7.0;
-    static final String SCALING_TENTHS      = "40";
-    static final String PAGE_HEIGHT_TENTHS  = "1596";
-
-    static final String SUPPORTS_ACCIDENTAL = "accidental";
-    static final String SUPPORTS_BEAM       = "beam";
-    static final String SUPPORTS_STEM       = "stem";
-
-    static final String LYRIC_LANGUAGE_DEFAULT = "en";
-
-    // The xml:lang of the bangla-lyrics <credit-words>: the Bangla ISO 639-1 code.
-    static final String CREDIT_LANGUAGE_BANGLA = "bn";
-
-    // Write-forward: ignored on read. %d is substituted with the current year.
-    static final String COPYRIGHT = "Copyright © %d Sri Chinmoy Centre, Creative Commons BY-NC-ND 4.0";
+    static final String ACCIDENTAL = "accidental";
+    static final String BEAM       = "beam";
+    static final String STEM       = "stem";
 }

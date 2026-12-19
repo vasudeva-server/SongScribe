@@ -53,12 +53,12 @@ class SoftwareProvenanceTest extends UnitTest {
 
     static Stream<RejectionCase> rejectionCases() {
         return Stream.of(
-            new RejectionCase(null, MusicXmlReader.ForeignSoftwareException.class),
-            new RejectionCase("", MusicXmlReader.ForeignSoftwareException.class),
-            new RejectionCase("MuseScore 4.0", MusicXmlReader.ForeignSoftwareException.class),
-            new RejectionCase("SongScribeMax 1.0", MusicXmlReader.ForeignSoftwareException.class),
-            new RejectionCase("SongScribe 2.x", MusicXmlReader.UnsupportedVersionException.class),
-            new RejectionCase("SongScribe 1.9.9", MusicXmlReader.UnsupportedVersionException.class)
+            new RejectionCase(null, ForeignSoftwareException.class),
+            new RejectionCase("", ForeignSoftwareException.class),
+            new RejectionCase("MuseScore 4.0", ForeignSoftwareException.class),
+            new RejectionCase("SongScribeMax 1.0", ForeignSoftwareException.class),
+            new RejectionCase("SongScribe 2.x", UnsupportedVersionException.class),
+            new RejectionCase("SongScribe 1.9.9", UnsupportedVersionException.class)
         );
     }
 }

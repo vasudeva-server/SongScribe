@@ -155,7 +155,7 @@ public final class LineIO {
             }
 
             var keyType = parsedType != null ? parsedType : LegacyKeyType.NONE;
-            line.setKey(keyType.keyFor(LOG, accidentalCount));
+            line.setKey(keyType.keyFor(accidentalCount));
         }
 
         /**
@@ -195,7 +195,7 @@ public final class LineIO {
          * @param kind names the mark in the error for a corrupt index
          */
         private static MarkEnds endsIn(Line line, IndexPair pair, String kind) throws SAXException {
-            DocumentValidation.requireIndexInRange(LOG, pair.anchor(), pair.end(), line.elementCount(), kind);
+            DocumentValidation.requireIndexInRange(pair.anchor(), pair.end(), line.elementCount(), kind);
 
             return MarkEnds.in(line, new ElementRange(pair.anchor(), pair.end()));
         }
@@ -210,7 +210,7 @@ public final class LineIO {
 
         private void createTiesFromPendingAnchors(Line line) throws SAXException {
             for (var anchorIndex : pendingTieAnchors) {
-                DocumentValidation.requireIndexInRange(LOG, anchorIndex, anchorIndex, line.elementCount(), "tie");
+                DocumentValidation.requireIndexInRange(anchorIndex, anchorIndex, line.elementCount(), "tie");
 
                 pendingTieData.add(new PendingTie(ElementInLine.at(line, anchorIndex)));
             }
@@ -377,8 +377,8 @@ public final class LineIO {
 
                 leaf.close(qName, (tag, str) -> {
                     switch (tag) {
-                        case XML_KEYS -> parsedKeyAccidentalCount = DocumentValidation.parseIntOrThrow(LOG, XML_KEYS, str);
-                        case XML_KEYTYPE -> parsedKeyType = LegacyKeyType.parse(LOG, str);
+                        case XML_KEYS -> parsedKeyAccidentalCount = DocumentValidation.parseIntOrThrow(XML_KEYS, str);
+                        case XML_KEYTYPE -> parsedKeyType = LegacyKeyType.parse(str);
                         // Legacy line-compression ratio - nothing reads it; ignore for backwards compatibility
                         case XML_NOTE_DIST_CHANGE -> {
                         }
@@ -447,11 +447,6 @@ public final class LineIO {
                 var segment = parseSegmentAB(str, begin, end);
                 pendingTrillPairs.add(new IndexPair(segment.a(), segment.b()));
             });
-        }
-
-        @Nullable
-        Where getWhere() {
-            return where;
         }
 
         @SuppressWarnings("PackageVisibleInnerClass")

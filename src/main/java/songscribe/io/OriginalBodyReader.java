@@ -21,8 +21,6 @@
 package songscribe.io;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 
@@ -43,8 +41,6 @@ import songscribe.font.DocumentFonts;
  * changes, each placed by its position in that run.
  */
 final class OriginalBodyReader extends LegacyBodyReader {
-
-    private static final Logger LOG = LoggerFactory.getLogger(OriginalBodyReader.class);
 
     private static final String XML_NOTES = "notes";
     private static final String XML_TEMPO_CHANGES = "tempochanges";
@@ -165,11 +161,11 @@ final class OriginalBodyReader extends LegacyBodyReader {
 
                 if (!line.hasIndex(index)) {
                     throw DocumentValidation.corrupt(
-                        LOG, "Corrupt document: legacy tempo position index out of range: {}, element count: {}",
+                        "Corrupt document: legacy tempo position index out of range: {}, element count: {}",
                         index, elementCount);
                 }
 
-                DocumentValidation.attachUnique(LOG, line.getElement(index), new TempoChangeAttachment(tempo));
+                DocumentValidation.attachUnique(line.getElement(index), new TempoChangeAttachment(tempo));
 
                 if (tempoReader.shownHiddenMetronome()) {
                     changes.hiddenTempoShown(line);

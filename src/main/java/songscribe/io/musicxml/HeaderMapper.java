@@ -28,8 +28,6 @@ import org.audiveris.proxymusic.FormattedText;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.TypedText;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Attribution;
@@ -64,8 +62,6 @@ import songscribe.io.DocumentValidation;
  * cannot corrupt the model through a credit.
  */
 final class HeaderMapper {
-
-    private static final Logger LOG = LoggerFactory.getLogger(HeaderMapper.class);
 
     private Ss lineWidth;
     private LineRest lineRest = LineRest.DEFAULT;
@@ -152,7 +148,7 @@ final class HeaderMapper {
      * content would also trip a mapper.
      */
     static void checkProvenance(ScorePartwise score)
-        throws MusicXmlReader.ForeignSoftwareException, MusicXmlReader.UnsupportedVersionException {
+        throws ForeignSoftwareException, UnsupportedVersionException {
         SoftwareProvenance.check(ProxyMusicAccess.software(score));
     }
 
@@ -232,7 +228,7 @@ final class HeaderMapper {
     private void applyLineWidth(double lineWidthSs) throws SAXException {
         if (lineWidthSs <= 0) {
             throw DocumentValidation.corrupt(
-                LOG, "Corrupt document: <{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH, lineWidthSs);
+                "Corrupt document: <{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH, lineWidthSs);
         }
 
         lineWidth = new Ss(lineWidthSs);
@@ -244,7 +240,7 @@ final class HeaderMapper {
         try {
             lineRest = new LineRest(lineRestSs);
         } catch (IllegalArgumentException e) {
-            throw DocumentValidation.corrupt(LOG, "Corrupt document: <{}> out of range: {}", field.token(), lineRestSs);
+            throw DocumentValidation.corrupt("Corrupt document: <{}> out of range: {}", field.token(), lineRestSs);
         }
     }
 
@@ -346,7 +342,7 @@ final class HeaderMapper {
             case LYRICS_SOURCE -> headLyricsSource = constantOrThrow(LyricsSource.class, field, text);
             case MUSIC_SOURCE -> headMusicSource = constantOrThrow(MusicSource.class, field, text);
             case UNOFFICIAL_TRANSLATION -> {
-                DocumentValidation.requireTrue(LOG, field.token(), text);
+                DocumentValidation.requireTrue(field.token(), text);
                 headUnofficialTranslation = true;
             }
 
@@ -457,7 +453,7 @@ final class HeaderMapper {
             // parseXxxOrThrow methods: it says only that the constant does not exist, which the
             // message below already reports, with the field.
             throw DocumentValidation.corrupt(
-                LOG, "Corrupt document: malformed <{}> value: '{}'", field.token(), token);
+                "Corrupt document: malformed <{}> value: '{}'", field.token(), token);
         }
     }
 

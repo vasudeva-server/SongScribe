@@ -33,8 +33,8 @@ final class WedgeTypeMapping {
 
     private WedgeTypeMapping() {}
 
-    static WedgeType wedgeType(Hairpin hairpin) {
-        return switch (hairpin.getKind()) {
+    static WedgeType wedgeType(Kind kind) {
+        return switch (kind) {
             case Kind.CRESCENDO -> WedgeType.CRESCENDO;
             case Kind.DIMINUENDO -> WedgeType.DIMINUENDO;
         };

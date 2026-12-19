@@ -19,6 +19,8 @@
  */
 package songscribe.io.musicxml;
 
+import org.audiveris.proxymusic.Step;
+
 import songscribe.dom.Accidental;
 import songscribe.dom.DiatonicPitch;
 import songscribe.dom.NoteElement;
@@ -36,25 +38,45 @@ import songscribe.engraving.StaffPosition;
  * cautionary natural has a glyph and a zero {@code <alter>}. That is why no
  * {@code <alter>}&rarr;{@code Accidental} reverse exists.
  */
-public final class PitchSpelling {
+final class PitchSpelling {
 
     private PitchSpelling() {}
 
-    /**
-     * {@code step} is one of {@code A}..{@code G}, which the schema guarantees for a document.
-     */
-    public static StaffPosition staffPositionFor(char step, int octave) {
-        var staffPositionSp = new DiatonicPitch(PitchClass.valueOf(String.valueOf(step)), octave)
-            .staffPosition();
+    static StaffPosition staffPositionFor(Step step, int octave) {
+        var staffPositionSp = new DiatonicPitch(pitchClassFor(step), octave).staffPosition();
 
         return new StaffPosition(staffPositionSp);
+    }
+
+    static Step stepFor(PitchClass pitchClass) {
+        return switch (pitchClass) {
+            case C -> Step.C;
+            case D -> Step.D;
+            case E -> Step.E;
+            case F -> Step.F;
+            case G -> Step.G;
+            case A -> Step.A;
+            case B -> Step.B;
+        };
+    }
+
+    private static PitchClass pitchClassFor(Step step) {
+        return switch (step) {
+            case C -> PitchClass.C;
+            case D -> PitchClass.D;
+            case E -> PitchClass.E;
+            case F -> PitchClass.F;
+            case G -> PitchClass.G;
+            case A -> PitchClass.A;
+            case B -> PitchClass.B;
+        };
     }
 
     /**
      * Derived from {@link songscribe.dom.AccidentalState#sounding()} alone, so the pitch sounds correct
      * whether or not the note shows an accidental.
      */
-    public static int soundingAlterFor(NoteElement note) {
+    static int soundingAlterFor(NoteElement note) {
         return note.accidentalState().sounding().semitones();
     }
 }

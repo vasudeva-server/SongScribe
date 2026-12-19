@@ -200,7 +200,7 @@ public final class StaffElementIO {
     // both.
     private static ElementType resolveElementType(@Nullable String name) throws SAXException {
         if (name == null) {
-            throw DocumentValidation.corrupt(LOG, "Corrupt document: element type missing");
+            throw DocumentValidation.corrupt("Corrupt document: element type missing");
         }
 
         var elementType = LEGACY_ELEMENT_TYPE_NAMES.get(name);
@@ -209,7 +209,7 @@ public final class StaffElementIO {
             try {
                 elementType = ElementType.valueOf(name);
             } catch (IllegalArgumentException e) {
-                throw DocumentValidation.corrupt(LOG, "Corrupt document: unknown element type: '{}'", name);
+                throw DocumentValidation.corrupt("Corrupt document: unknown element type: '{}'", name);
             }
         }
 
@@ -382,7 +382,7 @@ public final class StaffElementIO {
                         where = Where.LYRIC;
                         var numberStr = attributes.getValue(XML_LYRIC_NUMBER);
                         lyricNumber = numberStr != null
-                            ? DocumentValidation.parseIntOrThrow(LOG, XML_LYRIC_NUMBER, numberStr)
+                            ? DocumentValidation.parseIntOrThrow(XML_LYRIC_NUMBER, numberStr)
                             : 1;
                         lyricSyllabic = "";
                         lyricText = "";
@@ -396,7 +396,7 @@ public final class StaffElementIO {
                                 try {
                                     var dynamicType = DynamicAttachment.DynamicType.valueOf(typeStr);
                                     DocumentValidation.attachUnique(
-                                        LOG, element, new DynamicAttachment(dynamicType));
+                                        element, new DynamicAttachment(dynamicType));
                                 } catch (IllegalArgumentException e) {
                                     LOG.warn("Unknown dynamic type: {}, skipping", typeStr);
                                     droppedDynamic = true;
@@ -411,12 +411,12 @@ public final class StaffElementIO {
                         if (duration != null && beat != null && element != null) {
                             // New two-attribute format (v2.5+)
                             try {
-                                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(
+                                DocumentValidation.attachUnique(element, new BeatChangeAttachment(
                                     new BeatChange(BeatUnit.valueOf(duration), BeatUnit.valueOf(beat))
                                 ));
                             } catch (IllegalArgumentException e) {
                                 throw DocumentValidation.corrupt(
-                                    LOG, "Corrupt document: unknown beat change: '{}' to '{}'", duration, beat);
+                                    "Corrupt document: unknown beat change: '{}' to '{}'", duration, beat);
                             }
                         } else {
                             // Legacy text-content format — defer to endElement11
@@ -449,7 +449,7 @@ public final class StaffElementIO {
                 var t = tempoReader.endElement11(qName);
 
                 if (t != null) {
-                    DocumentValidation.attachUnique(LOG, element, new TempoChangeAttachment(t));
+                    DocumentValidation.attachUnique(element, new TempoChangeAttachment(t));
                     shownHiddenTempo |= tempoReader.shownHiddenMetronome();
                     where = Where.ELEMENT;
                 }
@@ -527,7 +527,7 @@ public final class StaffElementIO {
                 // The stored layout position of a v1.1/v1.2 file. An element carries no
                 // position; layout re-spaces every line after load.
             } else if (tag.equals(XML_DOTTED)) {
-                var dots = Dots.of(DocumentValidation.parseIntOrThrow(LOG, tag, str));
+                var dots = Dots.of(DocumentValidation.parseIntOrThrow(tag, str));
 
                 // A legacy file may write dots on an element that takes none; they
                 // have nowhere to go.
@@ -553,7 +553,7 @@ public final class StaffElementIO {
                 // Legacy per-element trill tag — record the flag; LineIO coalesces into Trill spans.
                 trillFlagged = true;
             } else if (tag.equals(XML_FERMATA)) {
-                DocumentValidation.attachUnique(LOG, element, new FermataAttachment());
+                DocumentValidation.attachUnique(element, new FermataAttachment());
             } else if (tag.equals(XML_STEM_DIRECTION_AUTO)) {
                 stemForced = true;
             } else if (tag.equals(XML_INVERT_FRACTION_BEAM_ORIENTATION)) {
@@ -562,10 +562,10 @@ public final class StaffElementIO {
                 var beatChange = LEGACY_BEAT_CHANGE_NAMES.get(str);
 
                 if (beatChange == null) {
-                    throw DocumentValidation.corrupt(LOG, "Corrupt document: unknown beat change: '{}'", str);
+                    throw DocumentValidation.corrupt("Corrupt document: unknown beat change: '{}'", str);
                 }
 
-                DocumentValidation.attachUnique(LOG, element, new BeatChangeAttachment(beatChange));
+                DocumentValidation.attachUnique(element, new BeatChangeAttachment(beatChange));
             }
         }
 
@@ -577,12 +577,12 @@ public final class StaffElementIO {
             ElementWrite<NoteElement> write;
 
             if (tag.equals(XML_STAFF_POSITION) || tag.equals(XML_YPOS)) {
-                var staffPositionSp = DocumentValidation.parseIntOrThrow(LOG, tag, str);
+                var staffPositionSp = DocumentValidation.parseIntOrThrow(tag, str);
 
                 try {
                     write = new ElementWrite.SetStaffPosition(new StaffPosition(staffPositionSp));
                 } catch (PitchOutOfRangeException e) {
-                    throw DocumentValidation.corrupt(LOG, "Corrupt document: {}", e.detail());
+                    throw DocumentValidation.corrupt("Corrupt document: {}", e.detail());
                 }
             } else if (tag.equals(XML_PREFIX)) {
                 var accidental = ACCIDENTAL_MAP.get(str);

@@ -26,6 +26,7 @@ import java.util.Set;
 
 import org.audiveris.proxymusic.AboveBelow;
 import org.audiveris.proxymusic.Attributes;
+import org.audiveris.proxymusic.BarStyle;
 import org.audiveris.proxymusic.Barline;
 import org.audiveris.proxymusic.BeamValue;
 import org.audiveris.proxymusic.Direction;
@@ -34,6 +35,7 @@ import org.audiveris.proxymusic.Metronome;
 import org.audiveris.proxymusic.MetronomeNote;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.Print;
+import org.audiveris.proxymusic.RightLeftMiddle;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.StartStop;
 import org.audiveris.proxymusic.StartStopDiscontinue;
@@ -423,7 +425,7 @@ final class MeasureMapper {
             key = Key.ofFifths(fifths);
         } catch (IllegalArgumentException e) {
             throw DocumentValidation.corrupt(
-                LOG, "Corrupt document: <fifths> out of range: {}, maximum magnitude {}",
+                "Corrupt document: <fifths> out of range: {}, maximum magnitude {}",
                 fifths, Key.MAX_ACCIDENTAL_COUNT);
         }
 
@@ -449,14 +451,13 @@ final class MeasureMapper {
 
         if (elementCount == 0) {
             throw DocumentValidation.corrupt(
-                LOG, "Corrupt document: mid-measure <key> is not preceded by a barline; the line is empty");
+                "Corrupt document: mid-measure <key> is not preceded by a barline; the line is empty");
         }
 
         var previousType = line.getElement(elementCount - 1).getType();
 
         if (!previousType.isBar()) {
             throw DocumentValidation.corrupt(
-                LOG,
                 "Corrupt document: mid-measure <key> is not preceded by a barline; preceded by {}",
                 previousType);
         }
@@ -488,7 +489,7 @@ final class MeasureMapper {
 
             if (child instanceof Barline barline) {
                 var isForwardLeft = barlineElementType(barline) == ElementType.REPEAT_LEFT
-                    && BarlineStyleMapping.LOCATION_LEFT.equals(ProxyMusicAccess.barlineLocationToken(barline));
+                    && barline.getLocation() == RightLeftMiddle.LEFT;
                 return isForwardLeft ? site : null;
             }
 
@@ -544,13 +545,13 @@ final class MeasureMapper {
      */
     @Nullable
     private static ElementType barlineElementType(Barline barline) {
-        var barStyle = ProxyMusicAccess.barStyleToken(barline);
+        var barStyle = ProxyMusicAccess.barStyle(barline);
 
-        if (barStyle == null || BarlineStyleMapping.BAR_STYLE_NONE.equals(barStyle)) {
+        if (barStyle == null || barStyle == BarStyle.NONE) {
             return null;
         }
 
-        return BarlineStyleMapping.forBarStyle(barStyle, ProxyMusicAccess.repeatDirectionToken(barline));
+        return BarlineStyleMapping.forBarStyle(barStyle, ProxyMusicAccess.repeatDirection(barline));
     }
 
     private ElementInLine appendToCurrentLine(ElementType elementType) throws SAXException {
@@ -562,7 +563,7 @@ final class MeasureMapper {
 
         if (line == null) {
             throw DocumentValidation.corrupt(
-                LOG, "Corrupt document: {} encountered before any line was started", construct);
+                "Corrupt document: {} encountered before any line was started", construct);
         }
 
         return line;
@@ -835,7 +836,7 @@ final class MeasureMapper {
                 var tempoChange = pendingTempo.mark();
                 var builtTempo = tempoChange.mark();
                 DocumentValidation.attachUnique(
-                    LOG, element, new TempoChangeAttachment(builtTempo.tempo()), tempoChange.offset());
+                    element, new TempoChangeAttachment(builtTempo.tempo()), tempoChange.offset());
 
                 if (builtTempo.shownHidden()) {
                     changes.hiddenTempoShown(noteSite.line());
@@ -847,7 +848,7 @@ final class MeasureMapper {
             if (pendingBeatChange != null) {
                 var beatChange = pendingBeatChange.mark();
                 DocumentValidation.attachUnique(
-                    LOG, element, new BeatChangeAttachment(beatChange.mark()), beatChange.offset());
+                    element, new BeatChangeAttachment(beatChange.mark()), beatChange.offset());
                 pendingBeatChange = null;
             }
         }
@@ -895,7 +896,7 @@ final class MeasureMapper {
         var beatsPerMinute = BeatsPerMinute.from(visibleTempo);
 
         if (beatsPerMinute == null) {
-            throw DocumentValidation.corrupt(LOG, "Corrupt document: invalid <per-minute>: {}", visibleTempo);
+            throw DocumentValidation.corrupt("Corrupt document: invalid <per-minute>: {}", visibleTempo);
         }
 
         // print-object="no" hides the mark; the default is shown.

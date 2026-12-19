@@ -21,50 +21,59 @@ package songscribe.io.musicxml;
 
 import java.util.Map;
 
+import org.audiveris.proxymusic.AccidentalValue;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Accidental;
 
 /**
  * Bidirectional lookup between SongScribe {@link Accidental} values and
- * their MusicXML {@code <accidental>} glyph token.
+ * their MusicXML {@code <accidental>} glyph.
  *
- * <p>Every {@link Accidental} has a MusicXML token and every token here maps back
- * to an {@link Accidental}, so the two directions are exact inverses.
+ * <p>Every {@link Accidental} has a glyph, and {@link #forValue} is its exact inverse.
  */
-public final class AccidentalMapping {
+final class AccidentalMapping {
 
-    public static final String ACCIDENTAL_NATURAL       = "natural";
-    public static final String ACCIDENTAL_FLAT          = "flat";
-    public static final String ACCIDENTAL_SHARP         = "sharp";
-    public static final String ACCIDENTAL_FLAT_FLAT     = "flat-flat";
-    public static final String ACCIDENTAL_DOUBLE_SHARP  = "double-sharp";
+    private static final Map<AccidentalValue, Accidental> REVERSE_MAP = Map.of(
+        AccidentalValue.NATURAL,      Accidental.NATURAL,
+        AccidentalValue.FLAT,         Accidental.FLAT,
+        AccidentalValue.SHARP,        Accidental.SHARP,
+        AccidentalValue.FLAT_FLAT,    Accidental.DOUBLE_FLAT,
+        AccidentalValue.DOUBLE_SHARP, Accidental.DOUBLE_SHARP
+    );
 
-    private static final Map<String, Accidental> REVERSE_MAP = Map.of(
-        ACCIDENTAL_NATURAL,       Accidental.NATURAL,
-        ACCIDENTAL_FLAT,          Accidental.FLAT,
-        ACCIDENTAL_SHARP,         Accidental.SHARP,
-        ACCIDENTAL_FLAT_FLAT,     Accidental.DOUBLE_FLAT,
-        ACCIDENTAL_DOUBLE_SHARP,  Accidental.DOUBLE_SHARP
+    /**
+     * The glyphs that SongScribe wrote for the retired natural-flat and natural-sharp, which a
+     * file of those versions still holds.
+     */
+    private static final Map<AccidentalValue, Accidental> RETIRED_MAP = Map.of(
+        AccidentalValue.NATURAL_FLAT,  Accidental.FLAT,
+        AccidentalValue.NATURAL_SHARP, Accidental.SHARP
     );
 
     private AccidentalMapping() {}
 
-    public static String forAccidental(Accidental accidental) {
+    static AccidentalValue forAccidental(Accidental accidental) {
         return switch (accidental) {
-            case NATURAL -> ACCIDENTAL_NATURAL;
-            case FLAT -> ACCIDENTAL_FLAT;
-            case SHARP -> ACCIDENTAL_SHARP;
-            case DOUBLE_FLAT -> ACCIDENTAL_FLAT_FLAT;
-            case DOUBLE_SHARP -> ACCIDENTAL_DOUBLE_SHARP;
+            case NATURAL -> AccidentalValue.NATURAL;
+            case FLAT -> AccidentalValue.FLAT;
+            case SHARP -> AccidentalValue.SHARP;
+            case DOUBLE_FLAT -> AccidentalValue.FLAT_FLAT;
+            case DOUBLE_SHARP -> AccidentalValue.DOUBLE_SHARP;
         };
     }
 
     /**
-     * Returns {@code null} if the token is not recognised.
+     * Returns {@code null} for a glyph that SongScribe does not write.
      */
-    @Nullable
-    public static Accidental forToken(String token) {
-        return REVERSE_MAP.get(token);
+    static @Nullable Accidental forValue(AccidentalValue value) {
+        return REVERSE_MAP.get(value);
+    }
+
+    /**
+     * Returns {@code null} for a glyph that SongScribe never wrote.
+     */
+    static @Nullable Accidental forRetiredValue(AccidentalValue value) {
+        return RETIRED_MAP.get(value);
     }
 }

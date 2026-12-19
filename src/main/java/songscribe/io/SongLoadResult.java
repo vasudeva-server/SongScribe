@@ -23,7 +23,6 @@ import java.io.File;
 import java.io.IOException;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.ConflictingHostSyllableException;
@@ -78,14 +77,12 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
     /**
      * Every refusal except a stranded key change gives {@link ParseError}, so the user sees a damaged
      * file.
-     *
-     * @param log gets what is wrong, and where, as an error for a {@link ParseError}
      */
-    static Failure refused(Logger log, File file, RefusedSongException cause) {
+    static Failure refused(File file, RefusedSongException cause) {
         return switch (cause) {
             case StrandedKeyChangeException stranded -> new StrandedKeyChange(file, stranded);
             case ConflictingHostSyllableException _, SpeedOutOfRangeException _ ->
-                new ParseError(file, DocumentValidation.corrupt(log, "Corrupt document: {}", cause.getMessage()));
+                new ParseError(file, DocumentValidation.corrupt("Corrupt document: {}", cause.getMessage()));
         };
     }
 }

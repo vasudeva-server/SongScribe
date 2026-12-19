@@ -1,0 +1,86 @@
+/*
+ * SongScribe song notation program
+ * Copyright (C) Sri Chinmoy Centres International
+ *
+ * This file is part of SongScribe.
+ *
+ * SongScribe is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * SongScribe is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package songscribe.io.musicxml;
+
+import songscribe.dom.NoteValue;
+
+/**
+ * The time unit of a written {@code <duration>}: {@link #DIVISIONS} ticks to a quarter note, one
+ * resolution for every song.
+ */
+final class Ticks {
+
+    // DIVISIONS must survive more than the plain note values: it must also
+    // stay an exact integer once a tuplet scales a written duration by M/N,
+    // for every ratio N in {2..7} the validator accepts.
+    //
+    // Every written value is base × dotFactor, and every base is an integer
+    // multiple of the 32nd note, so it suffices that the 32nd works. With
+    // u = DIVISIONS / 8 (the 32nd-note tick count), the performed duration
+    // u × f × M/N must be integral for f in {1, 3/2, 7/4} (the dot factors)
+    // and N in {2..7}. M shares no guaranteed factor with N, so u × f must
+    // be divisible by lcm(2..7) = 420 in each case:
+    //
+    //   f = 1      u        divisible by 420   ->  u divisible by 420   (2^2*3*5*7)
+    //   f = 3/2    3u/2     divisible by 420   ->  u divisible by 280   (2^3*5*7)
+    //   f = 7/4    7u/4     divisible by 420   ->  u divisible by 240   (2^4*3*5)
+    //
+    //   u = lcm(420, 280, 240) = 2^4*3*5*7 = 1680
+    //   DIVISIONS = 8u                        = 13440   (2^7*3*5*7)
+    //
+    // Verification table (ticks, then ticks/N for N = 2..7):
+    //
+    //                     ticks    /2     /3     /4     /5     /6     /7
+    // 32nd                 1680    840    560    420    336    280    240
+    // dotted 32nd          2520   1260    840    630    504    420    360
+    // double-dotted 32nd   2940   1470    980    735    588    490    420
+    //
+    // 3360 (= 480 × 7) is NOT enough: u = 420, so a double-dotted 32nd is
+    // 735, which is odd, and 735 × 3/2 = 1102.5 inside a duplet. The
+    // required factor depends on the dot count as well as the ratio, which
+    // is why inspecting only the ratios present cannot find it.
+    //
+    // A whole note at DIVISIONS = 13440 is 53760 ticks, far inside int range.
+    static final int DIVISIONS = 13440;
+
+    // Base ticks per undotted note value; each is an exact divisor of DIVISIONS.
+    private static final int WHOLE_TICKS         = 4 * DIVISIONS; // 53760
+    private static final int HALF_TICKS          = 2 * DIVISIONS; // 26880
+    private static final int QUARTER_TICKS       = DIVISIONS;     // 13440
+    private static final int EIGHTH_TICKS        = DIVISIONS / 2; //  6720
+    private static final int SIXTEENTH_TICKS     = DIVISIONS / 4; //  3360
+    private static final int THIRTY_SECOND_TICKS = DIVISIONS / 8; //  1680
+
+    private Ticks() {}
+
+    /**
+     * The ticks of {@code value} with no dot.
+     */
+    static int of(NoteValue value) {
+        return switch (value) {
+            case WHOLE -> WHOLE_TICKS;
+            case HALF -> HALF_TICKS;
+            case QUARTER -> QUARTER_TICKS;
+            case EIGHTH -> EIGHTH_TICKS;
+            case SIXTEENTH -> SIXTEENTH_TICKS;
+            case THIRTY_SECOND -> THIRTY_SECOND_TICKS;
+        };
+    }
+}

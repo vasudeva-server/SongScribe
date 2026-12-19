@@ -27,7 +27,8 @@ by `DirectionBuilder` and `MeasureMapper`, `SyllabicMapping` by `LyricBuilder` a
 vocabulary, in pass 16a. `ProxyMusicAccess` belongs to the reader (row 16d). The one vocabulary call
 into it, `SupportedFeature.declaredIn` (`SupportedFeature.java:70`, `:76`), takes what
 `ProxyMusicAccess` extracts instead of calling it, as `SoftwareProvenance.check` already does
-(`HeaderMapper.java:156`). That change spans two systems, so row 16d owns it.
+(`HeaderMapper.java:156`). Step 2 (C13) reopened where that change is made: pass 16a makes it, because
+a change now has no real con.
 
 `SoftwareProvenance.check` (`io/musicxml/SoftwareProvenance.java:71-87`) throws
 `MusicXmlReader.ForeignSoftwareException` and `MusicXmlReader.UnsupportedVersionException`,

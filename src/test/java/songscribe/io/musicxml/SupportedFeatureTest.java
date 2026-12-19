@@ -50,7 +50,7 @@ class SupportedFeatureTest extends UnitTest {
         var score = FACTORY.createScorePartwise();
         testCase.declare().accept(score);
 
-        assertThat(SupportedFeature.declaredIn(score).contains(SupportedFeature.NOTE_RELATIVE_X))
+        assertThat(SupportedFeature.declaredIn(ProxyMusicAccess.supports(score)).contains(SupportedFeature.NOTE_RELATIVE_X))
             .isEqualTo(testCase.expectNoteRelativeX());
     }
 
@@ -62,7 +62,7 @@ class SupportedFeatureTest extends UnitTest {
             new SupportsCase("entry names the element but another attribute",
                 score -> declare(score, MusicXmlTags.NOTE, MusicXmlRoundTripSupport.ATTR_DEFAULT_X, YesNo.YES), false),
             new SupportsCase("entry names the attribute but another element",
-                score -> declare(score, MusicXmlTags.SUPPORTS_BEAM, MusicXmlTags.ATTR_RELATIVE_X, YesNo.YES), false),
+                score -> declare(score, MusicXmlTags.BEAM, MusicXmlTags.ATTR_RELATIVE_X, YesNo.YES), false),
             new SupportsCase("exact entry with type no",
                 score -> declare(score, MusicXmlTags.NOTE, MusicXmlTags.ATTR_RELATIVE_X, YesNo.NO), false),
             new SupportsCase("exact entry with type yes",

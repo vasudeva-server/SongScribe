@@ -23,67 +23,20 @@ import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
-import songscribe.dom.ElementType;
 import songscribe.dom.NoteValue;
 
 /**
  * Bidirectional lookup table between a SongScribe {@link NoteValue} and its MusicXML
- * {@code <type>} token, plus tick-duration computation.
- *
- * <p>Grace notes emit {@code <type>} but <b>no</b> {@code <duration>}; guard
- * {@code <duration>} emission with {@link #hasDuration(ElementType)}.
+ * {@code <type>} token.
  */
-public final class NoteTypeMapping {
+final class NoteTypeMapping {
 
-    // DIVISIONS is the quarter-note tick resolution: one compile-time constant for every song.
-    //
-    // DIVISIONS must survive more than the plain note values: it must also
-    // stay an exact integer once a tuplet scales a written duration by M/N,
-    // for every ratio N in {2..7} the validator accepts.
-    //
-    // Every written value is base × dotFactor, and every base is an integer
-    // multiple of the 32nd note, so it suffices that the 32nd works. With
-    // u = DIVISIONS / 8 (the 32nd-note tick count), the performed duration
-    // u × f × M/N must be integral for f in {1, 3/2, 7/4} (the dot factors)
-    // and N in {2..7}. M shares no guaranteed factor with N, so u × f must
-    // be divisible by lcm(2..7) = 420 in each case:
-    //
-    //   f = 1      u        divisible by 420   ->  u divisible by 420   (2^2*3*5*7)
-    //   f = 3/2    3u/2     divisible by 420   ->  u divisible by 280   (2^3*5*7)
-    //   f = 7/4    7u/4     divisible by 420   ->  u divisible by 240   (2^4*3*5)
-    //
-    //   u = lcm(420, 280, 240) = 2^4*3*5*7 = 1680
-    //   DIVISIONS = 8u                        = 13440   (2^7*3*5*7)
-    //
-    // Verification table (ticks, then ticks/N for N = 2..7):
-    //
-    //                     ticks    /2     /3     /4     /5     /6     /7
-    // 32nd                 1680    840    560    420    336    280    240
-    // dotted 32nd          2520   1260    840    630    504    420    360
-    // double-dotted 32nd   2940   1470    980    735    588    490    420
-    //
-    // 3360 (= 480 × 7) is NOT enough: u = 420, so a double-dotted 32nd is
-    // 735, which is odd, and 735 × 3/2 = 1102.5 inside a duplet. The
-    // required factor depends on the dot count as well as the ratio, which
-    // is why inspecting only the ratios present cannot find it.
-    //
-    // A whole note at DIVISIONS = 13440 is 53760 ticks, far inside int range.
-    public static final int DIVISIONS = 13440;
-
-    // Base ticks per undotted note value; each is an exact divisor of DIVISIONS.
-    private static final int WHOLE_TICKS         = 4 * DIVISIONS; // 53760
-    private static final int HALF_TICKS          = 2 * DIVISIONS; // 26880
-    private static final int QUARTER_TICKS       = DIVISIONS;     // 13440
-    private static final int EIGHTH_TICKS        = DIVISIONS / 2; //  6720
-    private static final int SIXTEENTH_TICKS     = DIVISIONS / 4; //  3360
-    private static final int THIRTY_SECOND_TICKS = DIVISIONS / 8; //  1680
-
-    public static final String TYPE_WHOLE   = "whole";
-    public static final String TYPE_HALF    = "half";
-    public static final String TYPE_QUARTER = "quarter";
-    public static final String TYPE_EIGHTH  = "eighth";
-    public static final String TYPE_16TH    = "16th";
-    public static final String TYPE_32ND    = "32nd";
+    static final String TYPE_WHOLE   = "whole";
+    static final String TYPE_HALF    = "half";
+    static final String TYPE_QUARTER = "quarter";
+    static final String TYPE_EIGHTH  = "eighth";
+    static final String TYPE_16TH    = "16th";
+    static final String TYPE_32ND    = "32nd";
 
     // The forward direction is an exhaustive switch in typeToken(), so it needs no map and no
     // null branch.
@@ -99,7 +52,7 @@ public final class NoteTypeMapping {
 
     private NoteTypeMapping() {}
 
-    public static String typeToken(NoteValue value) {
+    static String typeToken(NoteValue value) {
         return switch (value) {
             case WHOLE -> TYPE_WHOLE;
             case HALF -> TYPE_HALF;
@@ -110,49 +63,10 @@ public final class NoteTypeMapping {
         };
     }
 
-    static int baseTicks(NoteValue value) {
-        return switch (value) {
-            case WHOLE -> WHOLE_TICKS;
-            case HALF -> HALF_TICKS;
-            case QUARTER -> QUARTER_TICKS;
-            case EIGHTH -> EIGHTH_TICKS;
-            case SIXTEENTH -> SIXTEENTH_TICKS;
-            case THIRTY_SECOND -> THIRTY_SECOND_TICKS;
-        };
-    }
-
-    /**
-     * Returns {@code null} if the token names no value; with {@code isGrace} the token is not
-     * consulted. {@code typeToken} is already trimmed.
-     */
-    @Nullable
-    public static ElementType forTypeToken(String typeToken, boolean isRest, boolean isGrace) {
-        if (isGrace) {
-            return ElementType.GRACE_QUAVER;
-        }
-
-        var value = noteValueForTypeToken(typeToken);
-
-        if (value == null) {
-            return null;
-        }
-
-        return isRest ? value.rest() : value.note();
-    }
-
     /**
      * Returns {@code null} if the token names no value. {@code typeToken} is already trimmed.
      */
-    public static @Nullable NoteValue noteValueForTypeToken(String typeToken) {
+    static @Nullable NoteValue noteValueForTypeToken(String typeToken) {
         return REVERSE_MAP.get(typeToken);
     }
-
-    /**
-     * A grace note emits no {@code <duration>} because SongScribe assigns it zero playback time
-     * and never steals from the host note.
-     */
-    public static boolean hasDuration(ElementType type) {
-        return type.isDuration();
-    }
-
 }

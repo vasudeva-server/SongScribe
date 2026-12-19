@@ -70,6 +70,13 @@ final class MeasureBuilder {
 
     private static final BigInteger TREBLE_CLEF_LINE = BigInteger.valueOf(2);
 
+    // The MusicXML spec requires positive measure numbers.
+    private static final int FIRST_MEASURE_NUMBER = 1;
+
+    // Every SongScribe key is major, so this is the only <mode> value the writer emits and the
+    // reader never reads one back.
+    private static final String MODE_MAJOR = "major";
+
     private MeasureBuilder() {}
 
     /**
@@ -78,7 +85,7 @@ final class MeasureBuilder {
      */
     static final class ScoreState {
 
-        private int nextMeasureNumber = MusicXmlUnits.FIRST_MEASURE_NUMBER;
+        private int nextMeasureNumber = FIRST_MEASURE_NUMBER;
         private Key runningKey;
         private final SyllabicSequence syllabics = new SyllabicSequence();
 
@@ -87,7 +94,7 @@ final class MeasureBuilder {
         }
 
         boolean isAtFirstMeasure() {
-            return nextMeasureNumber == MusicXmlUnits.FIRST_MEASURE_NUMBER;
+            return nextMeasureNumber == FIRST_MEASURE_NUMBER;
         }
 
         private int takeNextMeasureNumber() {
@@ -200,7 +207,7 @@ final class MeasureBuilder {
                 // measure so the reader can still see the boundary. An ending anchored (or
                 // ended) on the REPEAT_LEFT rides on the forward-left barline.
                 appendAnnotation(context, measure, element);
-                measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, BarlineStyleMapping.LOCATION_RIGHT));
+                measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
                 measure = openMeasure(context, state, measures);
                 output.leftBarline = openForwardRepeat(context, measure);
             } else if (type == ElementType.REPEAT_LEFT_RIGHT) {
@@ -261,7 +268,7 @@ final class MeasureBuilder {
         if (!lineEndsWithBarline) {
             // The line break ends the measure. An invisible right barline marks it so the
             // reader can reconstruct the line boundary without inserting a barline element.
-            measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, BarlineStyleMapping.LOCATION_RIGHT));
+            measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
         }
 
         attachEndings(context, line, outputs);
@@ -281,7 +288,7 @@ final class MeasureBuilder {
     private static Attributes buildAttributes(BuildContext context) {
         var factory = context.factory();
         var attributes = factory.createAttributes();
-        attributes.setDivisions(BigDecimal.valueOf(MusicXmlUnits.DIVISIONS));
+        attributes.setDivisions(BigDecimal.valueOf(Ticks.DIVISIONS));
         attributes.getKey().add(buildKey(context, null, context.song().getStartingKey()));
 
         // SongScribe songs are unmetered, so the time signature is present but not printed.
@@ -344,7 +351,7 @@ final class MeasureBuilder {
         // only SongScribe-authored files get past the provenance gate, so an incoming <mode> is
         // always the one this writer emitted. It is written because output is for everyone — a
         // foreign consumer reads it.
-        key.setMode(MusicXmlTags.MODE_MAJOR);
+        key.setMode(MODE_MAJOR);
 
         return key;
     }
@@ -432,23 +439,24 @@ final class MeasureBuilder {
         return buildBarline(context, entry.location(), entry.barStyle(), entry.repeatDirection());
     }
 
-    private static Barline buildInvisibleBarline(BuildContext context, String location) {
-        return buildBarline(context, location, BarlineStyleMapping.BAR_STYLE_NONE, null);
+    private static Barline buildInvisibleBarline(BuildContext context, RightLeftMiddle location) {
+        return buildBarline(context, location, BarStyle.NONE, null);
     }
 
     private static Barline buildBarline(
-        BuildContext context, String location, String barStyle, @Nullable String repeatDirection) {
+        BuildContext context, RightLeftMiddle location, BarStyle barStyle,
+        @Nullable BackwardForward repeatDirection) {
         var factory = context.factory();
         var barline = factory.createBarline();
-        barline.setLocation(RightLeftMiddle.fromValue(location));
+        barline.setLocation(location);
 
         var style = factory.createBarStyleColor();
-        style.setValue(BarStyle.fromValue(barStyle));
+        style.setValue(barStyle);
         barline.setBarStyle(style);
 
         if (repeatDirection != null) {
             var repeat = factory.createRepeat();
-            repeat.setDirection(BackwardForward.fromValue(repeatDirection));
+            repeat.setDirection(repeatDirection);
             barline.setRepeat(repeat);
         }
 
@@ -505,7 +513,7 @@ final class MeasureBuilder {
         var measureAfter = output.measureAfter;
 
         if (left == null && measureAfter != null) {
-            left = buildInvisibleBarline(context, BarlineStyleMapping.LOCATION_LEFT);
+            left = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
             measureAfter.getNoteOrBackupOrForward().add(0, left);
             output.leftBarline = left;
         }
@@ -538,7 +546,7 @@ final class MeasureBuilder {
             return null;
         }
 
-        var barline = buildInvisibleBarline(context, BarlineStyleMapping.LOCATION_LEFT);
+        var barline = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
         items.add(position, barline);
         output.leftBarline = barline;
         return barline;
@@ -574,7 +582,7 @@ final class MeasureBuilder {
         if (next instanceof Barline following && isInvisibleRightBarline(following)) {
             barline = following;
         } else {
-            barline = buildInvisibleBarline(context, BarlineStyleMapping.LOCATION_RIGHT);
+            barline = buildInvisibleBarline(context, RightLeftMiddle.RIGHT);
             items.add(position + 1, barline);
         }
 

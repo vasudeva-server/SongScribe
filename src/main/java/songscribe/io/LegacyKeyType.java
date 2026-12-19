@@ -19,7 +19,6 @@
  */
 package songscribe.io;
 
-import org.slf4j.Logger;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Key;
@@ -51,11 +50,11 @@ enum LegacyKeyType {
         return key.isFlatKey() ? FLATS : SHARPS;
     }
 
-    static LegacyKeyType parse(Logger log, String str) throws SAXException {
+    static LegacyKeyType parse(String str) throws SAXException {
         try {
             return valueOf(str);
         } catch (IllegalArgumentException e) {
-            throw DocumentValidation.corrupt(log, "Corrupt document: unknown key type: '{}'", str);
+            throw DocumentValidation.corrupt("Corrupt document: unknown key type: '{}'", str);
         }
     }
 
@@ -65,17 +64,16 @@ enum LegacyKeyType {
      * fails the load. A negative count is rejected here because {@link Key#ofFifths} would read
      * it as a valid key in the opposite direction.
      */
-    Key keyFor(Logger log, int accidentalCount) throws SAXException {
+    Key keyFor(int accidentalCount) throws SAXException {
         if (accidentalCount < 0) {
             throw DocumentValidation.corrupt(
-                log, "Corrupt document: negative accidental count: {}", accidentalCount);
+                "Corrupt document: negative accidental count: {}", accidentalCount);
         }
 
         try {
             return Key.ofFifths(sign * accidentalCount);
         } catch (IllegalArgumentException e) {
             throw DocumentValidation.corrupt(
-                log,
                 "Corrupt document: invalid key: {} with {} accidentals",
                 this,
                 accidentalCount);

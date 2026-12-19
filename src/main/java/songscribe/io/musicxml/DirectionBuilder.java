@@ -62,6 +62,10 @@ final class DirectionBuilder {
 
     private static final int MAX_SOUND_TEMPO_DECIMAL_PLACES = 6;
 
+    // The <metronome-relation> symbol between the two metric-modulation note groups; "equals" is
+    // the only value the schema defines.
+    private static final String RELATION_EQUALS = "equals";
+
     private DirectionBuilder() {}
 
     /**
@@ -171,7 +175,7 @@ final class DirectionBuilder {
             attachment.getUserOffset(), metronome::setRelativeX, metronome::setRelativeY);
 
         addMetronomeNote(factory, metronome, beatChange.duration());
-        metronome.setMetronomeRelation(MusicXmlTags.RELATION_EQUALS);
+        metronome.setMetronomeRelation(RELATION_EQUALS);
         addMetronomeNote(factory, metronome, beatChange.beat());
 
         var directionType = factory.createDirectionType();
@@ -202,7 +206,7 @@ final class DirectionBuilder {
      * Belongs immediately before the hairpin's anchor note.
      */
     static Direction buildHairpinStartDirection(BuildContext context, Hairpin hairpin) {
-        return buildWedgeDirection(context, WedgeTypeMapping.wedgeType(hairpin), hairpin.getUserOffset());
+        return buildWedgeDirection(context, WedgeTypeMapping.wedgeType(hairpin.getKind()),hairpin.getUserOffset());
     }
 
     /**

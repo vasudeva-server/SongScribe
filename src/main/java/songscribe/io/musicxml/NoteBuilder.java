@@ -26,7 +26,6 @@ import java.math.RoundingMode;
 import jakarta.xml.bind.JAXBElement;
 import org.audiveris.proxymusic.AboveBelow;
 import org.audiveris.proxymusic.Accidental;
-import org.audiveris.proxymusic.AccidentalValue;
 import org.audiveris.proxymusic.Articulations;
 import org.audiveris.proxymusic.Dynamics;
 import org.audiveris.proxymusic.Empty;
@@ -38,7 +37,6 @@ import org.audiveris.proxymusic.Pitch;
 import org.audiveris.proxymusic.Slide;
 import org.audiveris.proxymusic.Stem;
 import org.audiveris.proxymusic.StemValue;
-import org.audiveris.proxymusic.Step;
 import org.audiveris.proxymusic.Tied;
 import org.audiveris.proxymusic.TimeModification;
 import org.audiveris.proxymusic.YesNo;
@@ -53,12 +51,13 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.StaffElement;
-// The document model's stem arms, imported by their nested names: the simple name Stem is the
-// ProxyMusic <stem> node here.
 import songscribe.dom.Stem.Auto;
 import songscribe.dom.Stem.Forced;
 import songscribe.dom.Tuplet;
 import songscribe.error.RuntimeError;
+
+// The document model's stem arms, imported by their nested names: the simple name Stem is the
+// ProxyMusic <stem> node here.
 
 /**
  * Builds one ProxyMusic {@link Note} from one {@link StaffElement}, and records the pair into
@@ -80,6 +79,14 @@ final class NoteBuilder {
     private static final int ORDER_FERMATA = 6;
 
     private static final int ORDER_OTHER = 7;
+
+    // A staff position is half a staff space.
+    private static final int TENTHS_PER_STAFF_POSITION = MusicXmlUnits.TENTHS_PER_STAFF_SPACE / 2;
+
+    // The usual length of a stem, 3.5 staff spaces, from the notehead up to the tip.
+    private static final int GRACE_STEM_EXTENSION_TENTHS = 35;
+
+    private static final int MIDDLE_LINE_TO_TOP_LINE_TENTHS = 2 * MusicXmlUnits.TENTHS_PER_STAFF_SPACE;
 
     private NoteBuilder() {}
 
@@ -140,8 +147,9 @@ final class NoteBuilder {
         }
 
         // <duration> is the *performed* duration, which is what MusicXML means by it: a tuplet
-        // member sounds shorter than its <type> says. Grace notes have none.
-        if (NoteTypeMapping.hasDuration(type)) {
+        // member sounds shorter than its <type> says. A grace note has none, because SongScribe
+        // gives it no playback time and never takes time from the host note.
+        if (type.isDuration()) {
             pmNote.setDuration(BigDecimal.valueOf(performedTicks(value, writtenDots, tuplet)));
         }
 
@@ -316,7 +324,7 @@ final class NoteBuilder {
         var alterSemitones = PitchSpelling.soundingAlterFor(element);
         var pmPitch = ctx.factory().createPitch();
 
-        pmPitch.setStep(Step.fromValue(spelling.pitchClass().name()));
+        pmPitch.setStep(PitchSpelling.stepFor(spelling.pitchClass()));
 
         if (alterSemitones != 0) {
             pmPitch.setAlter(BigDecimal.valueOf(alterSemitones));
@@ -338,7 +346,7 @@ final class NoteBuilder {
         }
 
         var pmAccidental = ctx.factory().createAccidental();
-        pmAccidental.setValue(AccidentalValue.fromValue(AccidentalMapping.forAccidental(accidental)));
+        pmAccidental.setValue(AccidentalMapping.forAccidental(accidental));
 
         return pmAccidental;
     }
@@ -353,9 +361,9 @@ final class NoteBuilder {
             // MusicXML states the tip of the stem from the top line, positive upward. A staff
             // position counts from the middle line, positive downward.
             pmStem.setDefaultY(BigDecimal.valueOf(
-                element.getStaffPosition().value() * -MusicXmlUnits.TENTHS_PER_STAFF_POSITION
-                    + MusicXmlUnits.GRACE_STEM_EXTENSION_TENTHS
-                    - MusicXmlUnits.MIDDLE_LINE_TO_TOP_LINE_TENTHS));
+                element.getStaffPosition().value() * -TENTHS_PER_STAFF_POSITION
+                    + GRACE_STEM_EXTENSION_TENTHS
+                    - MIDDLE_LINE_TO_TOP_LINE_TENTHS));
 
             return pmStem;
         }
@@ -415,7 +423,7 @@ final class NoteBuilder {
      * @param tuplet the tuplet this note belongs to, or {@code null} if none
      */
     private static int performedTicks(NoteValue value, Dots dots, @Nullable Tuplet tuplet) {
-        var writtenTicks = dots.augment(NoteTypeMapping.baseTicks(value));
+        var writtenTicks = dots.augment(Ticks.of(value));
 
         if (tuplet == null) {
             return writtenTicks;
@@ -426,7 +434,7 @@ final class NoteBuilder {
         } catch (ArithmeticException e) {
             var message = "Performed duration is not an integer for " + value + " dots=" + dots
                 + " in a " + tuplet.getGrade().number() + ':' + tuplet.getRatio().normalNotes() + " tuplet"
-                + " (DIVISIONS=" + NoteTypeMapping.DIVISIONS + " is wrong)";
+                + " (DIVISIONS=" + Ticks.DIVISIONS + " is wrong)";
 
             throw (ArithmeticException) new ArithmeticException(message).initCause(e);
         }

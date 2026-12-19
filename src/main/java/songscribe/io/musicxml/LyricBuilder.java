@@ -25,7 +25,6 @@ import org.audiveris.proxymusic.Extend;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.ObjectFactory;
 import org.audiveris.proxymusic.StartStopContinue;
-import org.audiveris.proxymusic.Syllabic;
 
 import songscribe.dom.Lyric;
 import songscribe.dom.Script;
@@ -94,7 +93,7 @@ final class LyricBuilder {
                 }
 
                 var choiceList = pmLyric.getElisionAndSyllabicAndText();
-                choiceList.add(Syllabic.fromValue(SyllabicMapping.forSyllabic(syllabic)));
+                choiceList.add(SyllabicMapping.forSyllabic(syllabic));
 
                 var pmText = factory.createTextElementData();
                 pmText.setValue(StoredLyric.storedText(syllable));

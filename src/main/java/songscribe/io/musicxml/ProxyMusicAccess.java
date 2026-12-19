@@ -23,7 +23,6 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 
 import jakarta.xml.bind.JAXBElement;
 import org.audiveris.proxymusic.AccidentalValue;
@@ -34,12 +33,12 @@ import org.audiveris.proxymusic.Encoding;
 import org.audiveris.proxymusic.Key;
 import org.audiveris.proxymusic.Lyric;
 import org.audiveris.proxymusic.Note;
+import org.audiveris.proxymusic.Pitch;
 import org.audiveris.proxymusic.Print;
-import org.audiveris.proxymusic.RightLeftMiddle;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.StartStopDiscontinue;
 import org.audiveris.proxymusic.StemValue;
-import org.audiveris.proxymusic.Step;
+import org.audiveris.proxymusic.Supports;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 
@@ -61,20 +60,15 @@ final class ProxyMusicAccess {
 
     private ProxyMusicAccess() {}
 
-    static <T> T require(@Nullable T value, String detail) throws MusicXmlReader.InvalidFormatException {
+    static <T> T require(@Nullable T value, String detail) throws InvalidFormatException {
         if (value == null) {
-            throw new MusicXmlReader.InvalidFormatException(detail);
+            throw new InvalidFormatException(detail);
         }
 
         return value;
     }
 
-    /**
-     * {@code null} when the attribute is absent.
-     */
-    static <T> @Nullable String token(@Nullable T value, Function<? super T, String> toToken) {
-        return value == null ? null : toToken.apply(value);
-    }
+
 
     static boolean isYes(@Nullable YesNo value) {
         return value == YesNo.YES;
@@ -141,6 +135,19 @@ final class ProxyMusicAccess {
 
         return firstJaxbValue(encoding.getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SOFTWARE, String.class);
     }
+    /**
+     * Empty when the score has no {@code <encoding>}.
+     */
+    static List<Supports> supports(ScorePartwise score) {
+        var encoding = encoding(score);
+
+        if (encoding == null) {
+            return List.of();
+        }
+
+        return jaxbValues(encoding.getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SUPPORTS, Supports.class);
+    }
+
 
     /**
      * {@code null} when it states none. Absence takes no fallback: {@code 0} is C major, a key
@@ -156,21 +163,17 @@ final class ProxyMusicAccess {
     }
 
     /** {@code null} when the barline omits it. */
-    static @Nullable String barStyleToken(Barline barline) {
+    static @Nullable BarStyle barStyle(Barline barline) {
         var barStyle = barline.getBarStyle();
-        return barStyle == null ? null : token(barStyle.getValue(), BarStyle::value);
+        return barStyle == null ? null : barStyle.getValue();
     }
 
     /** {@code null} when there is no repeat. */
-    static @Nullable String repeatDirectionToken(Barline barline) {
+    static @Nullable BackwardForward repeatDirection(Barline barline) {
         var repeat = barline.getRepeat();
-        return repeat == null ? null : token(repeat.getDirection(), BackwardForward::value);
+        return repeat == null ? null : repeat.getDirection();
     }
 
-    /** {@code null} when the attribute is absent. */
-    static @Nullable String barlineLocationToken(Barline barline) {
-        return token(barline.getLocation(), RightLeftMiddle::value);
-    }
 
     /**
      * {@code null} when it carries none.
@@ -202,7 +205,7 @@ final class ProxyMusicAccess {
         return noteType == null ? null : noteType.getValue();
     }
 
-    static String requireNoteTypeToken(Note note) throws MusicXmlReader.InvalidFormatException {
+    static String requireNoteTypeToken(Note note) throws InvalidFormatException {
         return require(noteTypeToken(note), "<note> is missing its <type> element");
     }
 
@@ -216,31 +219,24 @@ final class ProxyMusicAccess {
 
     /**
      * {@code null} when the note carries no usable {@code <pitch>} — a rest, or a
-     * {@code <pitch>} whose {@code <step>} is absent or empty. {@code <alter>} is not exposed:
+     * {@code <pitch>} whose {@code <step>} is absent. {@code <alter>} is not exposed:
      * pitch is recovered from step and octave.
      */
-    static @Nullable PitchValue pitch(Note note) {
+    static @Nullable Pitch pitch(Note note) {
         var pitch = note.getPitch();
 
-        if (pitch == null) {
+        if (pitch == null || pitch.getStep() == null) {
             return null;
         }
 
-        var step = token(pitch.getStep(), Step::value);
-
-        if (step == null || step.isEmpty()) {
-            return null;
-        }
-
-        return new PitchValue(step.charAt(0), pitch.getOctave());
+        return pitch;
     }
 
-    record PitchValue(char step, int octave) {}
 
     /** {@code null} when the note carries none. */
-    static @Nullable String accidentalToken(Note note) {
+    static @Nullable AccidentalValue accidentalValue(Note note) {
         var accidental = note.getAccidental();
-        return accidental == null ? null : token(accidental.getValue(), AccidentalValue::value);
+        return accidental == null ? null : accidental.getValue();
     }
 
     static boolean hasStem(Note note) {

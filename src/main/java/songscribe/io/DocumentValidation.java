@@ -19,7 +19,6 @@
  */
 package songscribe.io;
 
-import org.slf4j.Logger;
 import org.slf4j.helpers.MessageFormatter;
 import org.xml.sax.SAXException;
 
@@ -32,24 +31,18 @@ public final class DocumentValidation {
 
     private DocumentValidation() {}
 
-    /**
-     * Public because {@code songscribe.io.musicxml} reports the same failures with its own logger.
-     */
-    public static SAXException corrupt(Logger log, String format, Object... args) {
-        var message = MessageFormatter.arrayFormat(format, args).getMessage();
-        log.error(message);
-        return new SAXException(message);
+    public static SAXException corrupt(String format, Object... args) {
+        return new SAXException(MessageFormatter.arrayFormat(format, args).getMessage());
     }
 
     /**
      * A document that gives an element two attachments of one kind is corrupt: the reader
      * refuses it, rather than let the second replace the first.
      */
-    public static void attachUnique(Logger log, StaffElement element, Attachment attachment)
+    public static void attachUnique(StaffElement element, Attachment attachment)
             throws SAXException {
         if (element.findAttachment(attachment.kind()) != null) {
             throw corrupt(
-                log,
                 "Corrupt document: element already carries a {}",
                 attachment.getClass().getSimpleName()
             );
@@ -66,19 +59,19 @@ public final class DocumentValidation {
     }
 
     /**
-     * As {@link #attachUnique(Logger, StaffElement, Attachment)}, for a document that states how
+     * As {@link #attachUnique(StaffElement, Attachment)}, for a document that states how
      * far the user moved the attachment.
      */
     public static void attachUnique(
-        Logger log, StaffElement element, Attachment attachment, UserOffset offset
+        StaffElement element, Attachment attachment, UserOffset offset
     ) throws SAXException {
         attachment.setUserOffset(offset);
-        attachUnique(log, element, attachment);
+        attachUnique(element, attachment);
     }
 
-    static void requireIndexInRange(Logger log, int start, int end, int elementCount, String kind) throws SAXException {
+    static void requireIndexInRange(int start, int end, int elementCount, String kind) throws SAXException {
         if (start < 0 || end >= elementCount || start > end) {
-            throw corrupt(log, "Corrupt document: {} index out of range: {}, {}", kind, start, end);
+            throw corrupt("Corrupt document: {} index out of range: {}, {}", kind, start, end);
         }
     }
 
@@ -86,17 +79,17 @@ public final class DocumentValidation {
      * For a flag that the writers state only when it is set, and always as {@code true}: any
      * other text is a damaged value, not a flag that is off.
      */
-    public static void requireTrue(Logger log, String tag, String raw) throws SAXException {
+    public static void requireTrue(String tag, String raw) throws SAXException {
         if (!"true".equals(raw)) {
-            throw corrupt(log, "Corrupt document: malformed {} value: '{}'", tag, raw);
+            throw corrupt("Corrupt document: malformed {} value: '{}'", tag, raw);
         }
     }
 
-    public static int parseIntOrThrow(Logger log, String tag, String raw) throws SAXException {
+    public static int parseIntOrThrow(String tag, String raw) throws SAXException {
         try {
             return Integer.parseInt(raw);
         } catch (NumberFormatException e) {
-            throw corrupt(log, "Corrupt document: malformed {} value: '{}'", tag, raw);
+            throw corrupt("Corrupt document: malformed {} value: '{}'", tag, raw);
         }
     }
 
@@ -104,21 +97,21 @@ public final class DocumentValidation {
      * Refuses a value that is no finite number as malformed, though its text parses: {@code NaN}
      * and {@code Infinity}.
      */
-    public static double parseDoubleOrThrow(Logger log, String tag, String raw) throws SAXException {
+    public static double parseDoubleOrThrow(String tag, String raw) throws SAXException {
         double value;
 
         try {
             value = Double.parseDouble(raw);
         } catch (NumberFormatException e) {
-            throw corrupt(log, "Corrupt document: malformed {} value: '{}'", tag, raw);
+            throw corrupt("Corrupt document: malformed {} value: '{}'", tag, raw);
         }
 
-        return requireFinite(log, tag, value);
+        return requireFinite(tag, value);
     }
 
-    public static double requireFinite(Logger log, String tag, double value) throws SAXException {
+    public static double requireFinite(String tag, double value) throws SAXException {
         if (!Double.isFinite(value)) {
-            throw corrupt(log, "Corrupt document: {} value is not a finite number: {}", tag, value);
+            throw corrupt("Corrupt document: {} value is not a finite number: {}", tag, value);
         }
 
         return value;

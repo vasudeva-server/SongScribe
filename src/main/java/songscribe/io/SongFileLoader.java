@@ -29,7 +29,10 @@ import org.xml.sax.SAXException;
 import songscribe.FileExtensions;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.Ss;
+import songscribe.io.musicxml.ForeignSoftwareException;
+import songscribe.io.musicxml.InvalidFormatException;
 import songscribe.io.musicxml.MusicXmlReader;
+import songscribe.io.musicxml.UnsupportedVersionException;
 import songscribe.util.FileUtils;
 
 /**
@@ -88,7 +91,7 @@ public final class SongFileLoader {
                 return loadMusicXml(file, lineWidth);
             }
         } catch (RefusedSongException e) {
-            return SongLoadResult.refused(LOG, file, e);
+            return SongLoadResult.refused(file, e);
         } catch (SAXException e) {
             return new SongLoadResult.ParseError(file, e);
         } catch (IOException e) {
@@ -119,11 +122,11 @@ public final class SongFileLoader {
         throws IOException, SAXException, RefusedSongException {
         try {
             return new SongLoadResult.Success(MusicXmlReader.read(file, lineWidth));
-        } catch (MusicXmlReader.ForeignSoftwareException e) {
+        } catch (ForeignSoftwareException e) {
             return new SongLoadResult.WrongSoftware(file, e.software());
-        } catch (MusicXmlReader.UnsupportedVersionException e) {
+        } catch (UnsupportedVersionException e) {
             return new SongLoadResult.UnsupportedVersion(file, e.version());
-        } catch (MusicXmlReader.InvalidFormatException e) {
+        } catch (InvalidFormatException e) {
             return new SongLoadResult.InvalidFileFormat(file, e.detail());
         }
     }

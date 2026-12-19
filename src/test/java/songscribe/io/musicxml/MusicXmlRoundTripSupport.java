@@ -152,7 +152,7 @@ final class MusicXmlRoundTripSupport {
     private static final String PART_ID = "P1";
 
     /** A written eighth note's {@code <duration>}, in the codec's divisions. */
-    static final String EIGHTH_DURATION = Integer.toString(MusicXmlUnits.DIVISIONS / 2);
+    static final String EIGHTH_DURATION = Integer.toString(Ticks.DIVISIONS / 2);
 
     private static final String MIDDLE_C_STEP = "C";
     private static final String MIDDLE_C_OCTAVE = "4";
@@ -183,7 +183,7 @@ final class MusicXmlRoundTripSupport {
             "    " + openTag(MEASURE, ATTR_NUMBER, "1") + '\n' +
             "      " + emptyTag(PRINT, ATTR_NEW_SYSTEM, YES) + '\n' +
             "      " + openTag(ATTRIBUTES) + '\n' +
-            "        <divisions>" + MusicXmlUnits.DIVISIONS + "</divisions>\n" +
+            "        <divisions>" + Ticks.DIVISIONS + "</divisions>\n" +
             "        " + element(KEY, element(FIFTHS, "0")) + '\n' +
             "        <time print-object=\"no\"><senza-misura/></time>\n" +
             "        <clef><sign>G</sign><line>2</line></clef>\n" +

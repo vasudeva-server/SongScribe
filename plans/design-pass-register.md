@@ -134,7 +134,7 @@ table, never up the numbers.
 |----|---|---|---|---|
 | 16a | MusicXML format vocabulary | `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `BarlineStyleMapping`, `BeatUnitMapping`, `NoteTypeMapping`, `PitchSpelling`, `SyllabicMapping`, `WedgeTypeMapping`, `MusicXmlTags`, `MusicXmlUnits`, `XmlToken`, `CreatorType`, `CreditType`, `MiscellaneousField`, `FontFields`, `SoftwareProvenance`, `SupportedFeature`, the three exceptions nested in `MusicXmlReader`; `io`: `DocumentValidation`, `LyricNumbers` | 🔄 | What the writer and the reader share. Split from row 16 by the map of pass 16a. Tests: `BeatUnitMappingTest`, `SoftwareProvenanceTest`, `SupportedFeatureTest`, `LyricScriptRoundTripTest`. |
 | 16b | MusicXML serialization | `io/musicxml`: `MusicXmlSerializer` | ⏳ | The graph to XML text and back. Takes only `MusicXmlTags`. |
-| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`. |
+| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`. |
 | 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlCrossLineSpanTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
@@ -605,12 +605,6 @@ the reason for it is still in hand.
   a line goes through `Line.write` under `LoadSession`, which records nothing
   (`io/musicxml/MeasureMapper.java:1087`, `io/FormatMigrator.java:63-65`,
   `io/LegacyLyricsImporter.java:339`, `io/DocumentValidation.java:64`).
-- **→ Pass 16d.** The map of pass 16a gives `ProxyMusicAccess` to the reader. The one call into it
-  from the format vocabulary is `SupportedFeature.declaredIn` (`io/musicxml/SupportedFeature.java:70`,
-  `:76`). `declaredIn` takes what `ProxyMusicAccess` extracts, the `Supports` entries, instead of
-  calling it, in the form that `SoftwareProvenance.check(ProxyMusicAccess.software(score))`
-  (`io/musicxml/HeaderMapper.java:156`) already has. Then the vocabulary depends on no type of the
-  reader.
 - **→ Pass 16e.** `io/SongFileLoader`, `io/SongLoadResult` and `io/SongFileWriter` are not legacy code:
   they open and save a file of either format, and are the one entry that the UI calls for each
   direction (`MainFrame.java:1026`, `ScoreView.java:317`). Row 17 skips `io`, so row 16e reviews them.

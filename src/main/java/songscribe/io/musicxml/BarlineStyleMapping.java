@@ -21,6 +21,9 @@ package songscribe.io.musicxml;
 
 import java.util.Map;
 
+import org.audiveris.proxymusic.BackwardForward;
+import org.audiveris.proxymusic.BarStyle;
+import org.audiveris.proxymusic.RightLeftMiddle;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementType;
@@ -33,41 +36,34 @@ import songscribe.dom.ElementType;
  * <p>{@code REPEAT_LEFT_RIGHT} is absent from both maps: it is written as a straddling barline
  * pair and recomposed from it, at a higher level.
  */
-public final class BarlineStyleMapping {
-
-    public static final String BAR_STYLE_REGULAR     = "regular";
-    public static final String BAR_STYLE_LIGHT_LIGHT = "light-light";
-    public static final String BAR_STYLE_LIGHT_HEAVY = "light-heavy";
-    public static final String BAR_STYLE_HEAVY_LIGHT = "heavy-light";
-    public static final String BAR_STYLE_NONE        = "none";
-
-    public static final String REPEAT_FORWARD  = "forward";
-    public static final String REPEAT_BACKWARD = "backward";
-
-    public static final String LOCATION_LEFT  = "left";
-    public static final String LOCATION_RIGHT = "right";
+final class BarlineStyleMapping {
 
     private static final Map<ElementType, BarlineEntry> FORWARD_MAP = Map.of(
-        ElementType.SINGLE_BARLINE,       new BarlineEntry(BAR_STYLE_REGULAR,     null,            LOCATION_RIGHT),
-        ElementType.DOUBLE_BARLINE,       new BarlineEntry(BAR_STYLE_LIGHT_LIGHT, null,            LOCATION_RIGHT),
-        ElementType.FINAL_DOUBLE_BARLINE, new BarlineEntry(BAR_STYLE_LIGHT_HEAVY, null,            LOCATION_RIGHT),
-        ElementType.REPEAT_LEFT,          new BarlineEntry(BAR_STYLE_HEAVY_LIGHT, REPEAT_FORWARD,  LOCATION_LEFT),
-        ElementType.REPEAT_RIGHT,         new BarlineEntry(BAR_STYLE_LIGHT_HEAVY, REPEAT_BACKWARD, LOCATION_RIGHT)
+        ElementType.SINGLE_BARLINE,
+        new BarlineEntry(BarStyle.REGULAR, null, RightLeftMiddle.RIGHT),
+        ElementType.DOUBLE_BARLINE,
+        new BarlineEntry(BarStyle.LIGHT_LIGHT, null, RightLeftMiddle.RIGHT),
+        ElementType.FINAL_DOUBLE_BARLINE,
+        new BarlineEntry(BarStyle.LIGHT_HEAVY, null, RightLeftMiddle.RIGHT),
+        ElementType.REPEAT_LEFT,
+        new BarlineEntry(BarStyle.HEAVY_LIGHT, BackwardForward.FORWARD, RightLeftMiddle.LEFT),
+        ElementType.REPEAT_RIGHT,
+        new BarlineEntry(BarStyle.LIGHT_HEAVY, BackwardForward.BACKWARD, RightLeftMiddle.RIGHT)
     );
 
     // Bar-style alone identifies the element except for light-heavy, which a repeat direction
     // disambiguates (REPEAT_RIGHT has one; FINAL_DOUBLE_BARLINE does not). heavy-light always
     // resolves to REPEAT_LEFT, so REVERSE_MAP_NO_REPEAT covers it alone.
 
-    private static final Map<String, ElementType> REVERSE_MAP_NO_REPEAT = Map.of(
-        BAR_STYLE_REGULAR,     ElementType.SINGLE_BARLINE,
-        BAR_STYLE_LIGHT_LIGHT, ElementType.DOUBLE_BARLINE,
-        BAR_STYLE_LIGHT_HEAVY, ElementType.FINAL_DOUBLE_BARLINE,
-        BAR_STYLE_HEAVY_LIGHT, ElementType.REPEAT_LEFT
+    private static final Map<BarStyle, ElementType> REVERSE_MAP_NO_REPEAT = Map.of(
+        BarStyle.REGULAR,     ElementType.SINGLE_BARLINE,
+        BarStyle.LIGHT_LIGHT, ElementType.DOUBLE_BARLINE,
+        BarStyle.LIGHT_HEAVY, ElementType.FINAL_DOUBLE_BARLINE,
+        BarStyle.HEAVY_LIGHT, ElementType.REPEAT_LEFT
     );
 
-    private static final Map<String, ElementType> REVERSE_MAP_WITH_REPEAT = Map.of(
-        BAR_STYLE_LIGHT_HEAVY, ElementType.REPEAT_RIGHT
+    private static final Map<BarStyle, ElementType> REVERSE_MAP_WITH_REPEAT = Map.of(
+        BarStyle.LIGHT_HEAVY, ElementType.REPEAT_RIGHT
     );
 
     private BarlineStyleMapping() {}
@@ -75,21 +71,20 @@ public final class BarlineStyleMapping {
     /**
      * Returns {@code null} if the type has no entry (e.g. {@code REPEAT_LEFT_RIGHT}).
      */
-    @Nullable
-    public static BarlineEntry forElementType(ElementType type) {
+    static @Nullable BarlineEntry forElementType(ElementType type) {
         return FORWARD_MAP.get(type);
     }
 
     /**
-     * Returns {@code null} if the combination is not recognised.
+     * Returns {@code null} if the combination is not recognized.
      *
      * <p>A non-null {@code repeatDirection} wins: {@code light-heavy + backward} is
      * {@code REPEAT_RIGHT}, not {@code FINAL_DOUBLE_BARLINE}.
      */
-    @Nullable
-    public static ElementType forBarStyle(String barStyle, @Nullable String repeatDirection) {
+    static @Nullable ElementType forBarStyle(BarStyle barStyle, @Nullable BackwardForward repeatDirection) {
         if (repeatDirection != null) {
             var type = REVERSE_MAP_WITH_REPEAT.get(barStyle);
+
             if (type != null) {
                 return type;
             }
@@ -98,9 +93,9 @@ public final class BarlineStyleMapping {
         return REVERSE_MAP_NO_REPEAT.get(barStyle);
     }
 
-    public record BarlineEntry(
-        String barStyle,
-        @Nullable String repeatDirection,
-        String location
+    record BarlineEntry(
+        BarStyle barStyle,
+        @Nullable BackwardForward repeatDirection,
+        RightLeftMiddle location
     ) {}
 }

@@ -22,8 +22,6 @@ package songscribe.io;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.BeatUnit;
@@ -53,8 +51,6 @@ public final class TempoIO {
     private TempoIO() {}
 
     public static class TempoReader {
-
-        private static final Logger LOG = LoggerFactory.getLogger(TempoReader.class);
 
         // Whether a tempo element is open. A Tempo is a value built once, at the closing tag,
         // so there is no half-built instance to stand in for this.
@@ -103,7 +99,7 @@ public final class TempoIO {
                 try {
                     duration = BeatUnit.valueOf(upper);
                 } catch (IllegalArgumentException e) {
-                    throw DocumentValidation.corrupt(LOG, "Corrupt document: unknown tempo duration: '{}'", str);
+                    throw DocumentValidation.corrupt("Corrupt document: unknown tempo duration: '{}'", str);
                 }
             }
 
@@ -121,7 +117,7 @@ public final class TempoIO {
                 // Falls through to the same refusal as an out-of-range value.
             }
 
-            throw DocumentValidation.corrupt(LOG, "Corrupt document: invalid tempo speed: '{}'", str);
+            throw DocumentValidation.corrupt("Corrupt document: invalid tempo speed: '{}'", str);
         }
 
         /**

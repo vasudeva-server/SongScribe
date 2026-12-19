@@ -22,7 +22,6 @@ package songscribe.io.musicxml;
 import java.io.File;
 import java.io.IOException;
 
-import org.jspecify.annotations.Nullable;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
@@ -59,62 +58,4 @@ public final class MusicXmlReader {
         }
     }
 
-    /**
-     * Thrown when the document's {@code <software>} provenance tag is missing,
-     * blank, or does not identify SongScribe.
-     */
-    public static final class ForeignSoftwareException extends SAXException {
-
-        @Nullable
-        private final String software;
-
-        ForeignSoftwareException(@Nullable String software) {
-            super("File was not created by SongScribe (software: " + software + ')');
-            this.software = software;
-        }
-
-        @Nullable
-        public String software() {
-            return software;
-        }
-    }
-
-    /**
-     * Thrown when a document cannot be read as this program's format: it breaks the MusicXML
-     * schema SongScribe implements, or states, in valid MusicXML, something SongScribe cannot
-     * represent.
-     *
-     * <p>{@link #detail()} reaches the user, so each throw site states a distinct one.
-     */
-    public static final class InvalidFormatException extends SAXException {
-
-        private final String detail;
-
-        InvalidFormatException(String detail) {
-            super("Invalid MusicXML format: " + detail);
-            this.detail = detail;
-        }
-
-        public String detail() {
-            return detail;
-        }
-    }
-
-    /**
-     * Thrown when a document's {@code <software>} names this program but carries a
-     * version that is not semver, or one older than {@link SoftwareProvenance#MIN_VERSION}.
-     */
-    public static final class UnsupportedVersionException extends SAXException {
-
-        private final String version;
-
-        UnsupportedVersionException(String version) {
-            super("Unsupported SongScribe version: " + version);
-            this.version = version;
-        }
-
-        public String version() {
-            return version;
-        }
-    }
 }

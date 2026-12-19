@@ -125,7 +125,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
             new ValidFileCase("a page width",
                 () -> withPageWidth(Double.toString(VALID_PAGE_WIDTH_TENTHS)),
                 song -> song.getLineWidthSs().value(),
-                VALID_PAGE_WIDTH_TENTHS / MusicXmlTags.TENTHS_PER_STAFF_SPACE),
+                VALID_PAGE_WIDTH_TENTHS / MusicXmlUnits.TENTHS_PER_STAFF_SPACE),
             new ValidFileCase("a line rest",
                 () -> withField(MiscellaneousField.DEFAULT_REST_LENGTH, Double.toString(VALID_LINE_REST_SS)),
                 song -> song.getLineRest().valueSs(),
@@ -137,7 +137,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
             new ValidFileCase("a position of a note",
                 () -> withNoteOffset(Double.toString(VALID_NOTE_OFFSET_TENTHS)),
                 song -> song.getLine(0).getElement(0).getUserXOffset().value(),
-                VALID_NOTE_OFFSET_TENTHS / MusicXmlTags.TENTHS_PER_STAFF_SPACE)
+                VALID_NOTE_OFFSET_TENTHS / MusicXmlUnits.TENTHS_PER_STAFF_SPACE)
         );
     }
 

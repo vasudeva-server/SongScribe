@@ -59,32 +59,32 @@ final class SoftwareProvenance {
      * @invariant {@link #SOFTWARE} always passes, whatever
      *            {@link Version#PUBLIC_VERSION} says, since no released version
      *            precedes {@link #MIN_VERSION}
-     * @throws MusicXmlReader.ForeignSoftwareException if {@code software} is
+     * @throws ForeignSoftwareException if {@code software} is
      *         {@code null}, blank, or does not have the form <em>product name,
      *         space, version</em> — including a product whose name merely begins
      *         with this one. The document was written by other software.
-     * @throws MusicXmlReader.UnsupportedVersionException if the form matches but the
+     * @throws UnsupportedVersionException if the form matches but the
      *         version is not semver, or is lower than {@link #MIN_VERSION}. Either
      *         means a hand-edited document, since no SongScribe that wrote MusicXML
      *         emitted such a version.
      */
     static void check(@Nullable String software)
-        throws MusicXmlReader.ForeignSoftwareException, MusicXmlReader.UnsupportedVersionException {
+        throws ForeignSoftwareException, UnsupportedVersionException {
         var matcher = software == null ? null : RECOGNIZED.matcher(software);
 
         if (matcher == null || !matcher.matches()) {
-            throw new MusicXmlReader.ForeignSoftwareException(software);
+            throw new ForeignSoftwareException(software);
         }
 
         var version = matcher.group(1);
         var parsed = Semver.parse(version);
 
         if (parsed == null) {
-            throw new MusicXmlReader.UnsupportedVersionException(version);
+            throw new UnsupportedVersionException(version);
         }
 
         if (parsed.isLowerThan(MIN_VERSION)) {
-            throw new MusicXmlReader.UnsupportedVersionException(version);
+            throw new UnsupportedVersionException(version);
         }
     }
 }

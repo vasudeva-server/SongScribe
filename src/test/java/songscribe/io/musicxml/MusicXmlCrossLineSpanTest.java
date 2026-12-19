@@ -24,6 +24,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.audiveris.proxymusic.BackwardForward;
+import org.audiveris.proxymusic.BarStyle;
+import org.audiveris.proxymusic.RightLeftMiddle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -361,26 +364,26 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
     }
 
     private static final String RIGHT_REPEAT =
-        openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, BarlineStyleMapping.LOCATION_RIGHT)
-            + element(MusicXmlRoundTripSupport.BAR_STYLE, BarlineStyleMapping.BAR_STYLE_LIGHT_HEAVY)
-            + emptyTag("repeat", "direction", BarlineStyleMapping.REPEAT_BACKWARD)
+        openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
+            + element(MusicXmlRoundTripSupport.BAR_STYLE, BarStyle.LIGHT_HEAVY.value())
+            + emptyTag("repeat", "direction", BackwardForward.BACKWARD.value())
             + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
 
     /** The invisible left barline that carries an ending's start, which binds to the next note. */
     private static String endingStart() {
         return invisibleBarline(
-            BarlineStyleMapping.LOCATION_LEFT, MusicXmlTags.NUMBER_1, MusicXmlRoundTripSupport.TYPE_START);
+            RightLeftMiddle.LEFT.value(), MusicXmlTags.NUMBER_1, MusicXmlRoundTripSupport.TYPE_START);
     }
 
     /** The invisible right barline that carries an ending's end, which binds to the element before it. */
     private static String endingStop() {
         return invisibleBarline(
-            BarlineStyleMapping.LOCATION_RIGHT, MusicXmlTags.NUMBER_2, MusicXmlRoundTripSupport.TYPE_STOP);
+            RightLeftMiddle.RIGHT.value(), MusicXmlTags.NUMBER_2, MusicXmlRoundTripSupport.TYPE_STOP);
     }
 
     private static String invisibleBarline(String location, String endingNumber, String endingType) {
         return openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, location)
-            + element(MusicXmlRoundTripSupport.BAR_STYLE, BarlineStyleMapping.BAR_STYLE_NONE)
+            + element(MusicXmlRoundTripSupport.BAR_STYLE, BarStyle.NONE.value())
             + '<' + MusicXmlRoundTripSupport.ENDING + ' ' + attr(MusicXmlRoundTripSupport.ATTR_NUMBER, endingNumber)
             + ' ' + attr(MusicXmlRoundTripSupport.ATTR_TYPE, endingType) + "/>"
             + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';

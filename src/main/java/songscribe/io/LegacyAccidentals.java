@@ -21,24 +21,14 @@ package songscribe.io;
 
 import java.util.Map;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Accidental;
 
 /**
  * Lookups for the retired {@code NATURAL_FLAT}, {@code NATURAL_SHARP}, and
  * {@code DOUBLE_NATURAL} {@link Accidental} values, keyed by their legacy
- * serialized forms.
+ * serialized names.
  */
 public final class LegacyAccidentals {
-
-    public static final String ACCIDENTAL_NATURAL_FLAT  = "natural-flat";
-    public static final String ACCIDENTAL_NATURAL_SHARP = "natural-sharp";
-
-    private static final Map<String, Accidental> LEGACY_TOKEN_MAP = Map.of(
-        ACCIDENTAL_NATURAL_FLAT,  Accidental.FLAT,
-        ACCIDENTAL_NATURAL_SHARP, Accidental.SHARP
-    );
 
     private static final Map<String, Accidental> LEGACY_NAME_MAP = Map.of(
         "NATURAL_FLAT",  Accidental.FLAT,
@@ -47,14 +37,6 @@ public final class LegacyAccidentals {
     );
 
     private LegacyAccidentals() {}
-
-    /**
-     * Returns {@code null} if {@code token} is not a retired token.
-     */
-    @Nullable
-    public static Accidental forLegacyToken(String token) {
-        return LEGACY_TOKEN_MAP.get(token);
-    }
 
     /**
      * Underscore-less alias variants are absent; {@code StaffElementIO} owns the alias rule.

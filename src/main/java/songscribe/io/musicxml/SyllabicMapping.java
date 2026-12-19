@@ -27,44 +27,31 @@ import songscribe.dom.Syllabic;
 import songscribe.io.StoredLyric;
 
 /**
- * Lookup table between SongScribe lyric values and their MusicXML {@code <syllabic>} text
- * content / {@code <extend type>} attribute values.
+ * Lookup table between SongScribe lyric values and their MusicXML {@code <syllabic>} and
+ * {@code <extend type>} values.
  *
  * <p>{@link StoredLyric.Extend#NONE} has <b>no</b> MusicXML value: it is the absence of an
  * {@code <extend>} child, and {@link #forExtendType} never produces it.
  */
 final class SyllabicMapping {
 
-    static final String SYLLABIC_SINGLE = "single";
-    static final String SYLLABIC_BEGIN  = "begin";
-    static final String SYLLABIC_MIDDLE = "middle";
-    static final String SYLLABIC_END    = "end";
-
     private SyllabicMapping() {}
 
-    static String forSyllabic(Syllabic syllabic) {
+    static org.audiveris.proxymusic.Syllabic forSyllabic(Syllabic syllabic) {
         return switch (syllabic) {
-            case SINGLE -> SYLLABIC_SINGLE;
-            case BEGIN -> SYLLABIC_BEGIN;
-            case MIDDLE -> SYLLABIC_MIDDLE;
-            case END -> SYLLABIC_END;
+            case SINGLE -> org.audiveris.proxymusic.Syllabic.SINGLE;
+            case BEGIN -> org.audiveris.proxymusic.Syllabic.BEGIN;
+            case MIDDLE -> org.audiveris.proxymusic.Syllabic.MIDDLE;
+            case END -> org.audiveris.proxymusic.Syllabic.END;
         };
     }
 
-    /**
-     * The writer writes {@code <syllabic>} for every syllable, so an unrecognized token means a
-     * damaged file.
-     *
-     * @throws MusicXmlReader.InvalidFormatException if {@code token} is none of the four values
-     */
-    static Syllabic forToken(String token) throws MusicXmlReader.InvalidFormatException {
-        return switch (token) {
-            case SYLLABIC_SINGLE -> Syllabic.SINGLE;
-            case SYLLABIC_BEGIN -> Syllabic.BEGIN;
-            case SYLLABIC_MIDDLE -> Syllabic.MIDDLE;
-            case SYLLABIC_END -> Syllabic.END;
-            default -> throw new MusicXmlReader.InvalidFormatException(
-                "Unrecognized <syllabic> token '" + token + "'");
+    static Syllabic forValue(org.audiveris.proxymusic.Syllabic value) {
+        return switch (value) {
+            case SINGLE -> Syllabic.SINGLE;
+            case BEGIN -> Syllabic.BEGIN;
+            case MIDDLE -> Syllabic.MIDDLE;
+            case END -> Syllabic.END;
         };
     }
 
@@ -80,15 +67,7 @@ final class SyllabicMapping {
         };
     }
 
-    /**
-     * An absent type defaults to {@link StoredLyric.Extend#START}, as for a legacy self-closed
-     * {@code <extend/>}.
-     */
-    static StoredLyric.Extend forExtendType(@Nullable StartStopContinue type) {
-        if (type == null) {
-            return StoredLyric.Extend.START;
-        }
-
+    static StoredLyric.Extend forExtendType(StartStopContinue type) {
         return switch (type) {
             case START -> StoredLyric.Extend.START;
             case STOP -> StoredLyric.Extend.STOP;

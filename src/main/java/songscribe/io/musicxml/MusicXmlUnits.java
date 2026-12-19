@@ -24,8 +24,6 @@ import java.math.RoundingMode;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Ss;
@@ -34,28 +32,13 @@ import songscribe.io.DocumentValidation;
 
 final class MusicXmlUnits {
 
-    private static final Logger LOG = LoggerFactory.getLogger(MusicXmlUnits.class);
-
-    static final int DIVISIONS = NoteTypeMapping.DIVISIONS;
-
-    // The MusicXML spec requires positive measure numbers.
-    static final int FIRST_MEASURE_NUMBER = 1;
+    // Shared by both sides of the codec so the writer's conversion to tenths and the reader's
+    // conversion from tenths cannot silently disagree.
+    static final int TENTHS_PER_STAFF_SPACE = 10;
 
     // MusicXML tenths are decimal. Two places is enough precision for every position
     // value that SongScribe writes.
     private static final int POSITION_DECIMAL_PLACES = 2;
-
-    // A staff position is half a staff space.
-    static final int TENTHS_PER_STAFF_POSITION = MusicXmlTags.TENTHS_PER_STAFF_SPACE / 2;
-
-    // The usual length of a stem, 3.5 staff spaces, from the notehead up to the tip.
-    static final int GRACE_STEM_EXTENSION_TENTHS = 35;
-
-    static final int MIDDLE_LINE_TO_TOP_LINE_TENTHS = 2 * MusicXmlTags.TENTHS_PER_STAFF_SPACE;
-
-    // <staff-distance> is write-forward: SongScribe's single-staff model has no
-    // inter-staff spacing, so a zero distance is emitted and ignored on read.
-    static final String STAFF_DISTANCE_TENTHS = "0";
 
     private MusicXmlUnits() {}
 
@@ -63,7 +46,7 @@ final class MusicXmlUnits {
      * Rounds to {@value #POSITION_DECIMAL_PLACES} decimal places.
      */
     static BigDecimal ssAsTenths(double ss) {
-        return BigDecimal.valueOf(ss * MusicXmlTags.TENTHS_PER_STAFF_SPACE)
+        return BigDecimal.valueOf(ss * MusicXmlUnits.TENTHS_PER_STAFF_SPACE)
             .setScale(POSITION_DECIMAL_PLACES, RoundingMode.HALF_UP);
     }
 
@@ -95,7 +78,7 @@ final class MusicXmlUnits {
             return null;
         }
 
-        return DocumentValidation.requireFinite(LOG, tag, tenths.doubleValue()) / MusicXmlTags.TENTHS_PER_STAFF_SPACE;
+        return DocumentValidation.requireFinite(tag, tenths.doubleValue()) / MusicXmlUnits.TENTHS_PER_STAFF_SPACE;
     }
 
     /**
@@ -139,10 +122,10 @@ final class MusicXmlUnits {
     }
 
     static int parseIntOrThrow(String tag, String raw) throws SAXException {
-        return DocumentValidation.parseIntOrThrow(LOG, tag, raw.trim());
+        return DocumentValidation.parseIntOrThrow(tag, raw.trim());
     }
 
     static double parseDoubleOrThrow(String attr, String raw) throws SAXException {
-        return DocumentValidation.parseDoubleOrThrow(LOG, attr, raw.trim());
+        return DocumentValidation.parseDoubleOrThrow(attr, raw.trim());
     }
 }

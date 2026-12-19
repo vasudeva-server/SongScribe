@@ -22,8 +22,6 @@ package songscribe.io;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
@@ -84,8 +82,6 @@ public final class SongIO {
 
     public static class DocumentReader extends DefaultHandler {
 
-        private static final Logger LOG = LoggerFactory.getLogger(DocumentReader.class);
-
         private final LeafTagText leaf = new LeafTagText();
 
         /**
@@ -130,7 +126,7 @@ public final class SongIO {
         }
 
         private Key documentKey() throws SAXException {
-            return documentKeyType.keyFor(LOG, documentKeyAccidentalCount);
+            return documentKeyType.keyFor(documentKeyAccidentalCount);
         }
 
         /**
@@ -204,22 +200,22 @@ public final class SongIO {
         private void readSongTag(String tag, String str) throws SAXException {
             switch (tag) {
                 case XML_KEYS -> documentKeyAccidentalCount =
-                    DocumentValidation.parseIntOrThrow(LOG, XML_KEYS, str);
-                case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(LOG, str);
+                    DocumentValidation.parseIntOrThrow(XML_KEYS, str);
+                case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(str);
                 case XML_NUMBER -> number = str;
                 case XML_TITLE -> title =
                     str.isEmpty() ? Strings.get(Strings.DOCUMENT_UNTITLED) : str;
                 case XML_SUBTITLE -> subtitle = str;
                 case XML_PLACE -> place = str;
                 case XML_YEAR -> year = str;
-                case XML_MONTH -> month = DocumentValidation.parseIntOrThrow(LOG, XML_MONTH, str);
-                case XML_DAY -> day = DocumentValidation.parseIntOrThrow(LOG, XML_DAY, str);
+                case XML_MONTH -> month = DocumentValidation.parseIntOrThrow(XML_MONTH, str);
+                case XML_DAY -> day = DocumentValidation.parseIntOrThrow(XML_DAY, str);
                 case XML_LYRICS -> lyrics = str;
                 case XML_UNDERLYRICS -> underLyrics = str;
                 case XML_BANGLA_LYRICS -> banglaLyrics = str;
                 case XML_TRANSLATED_LYRICS -> translatedLyrics = str;
                 case XML_UNOFFICIAL_TRANSLATION -> {
-                    DocumentValidation.requireTrue(LOG, XML_UNOFFICIAL_TRANSLATION, str);
+                    DocumentValidation.requireTrue(XML_UNOFFICIAL_TRANSLATION, str);
                     unofficialTranslation = true;
                 }
                 case XML_FOOTNOTES -> footnotes = str;

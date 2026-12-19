@@ -20,10 +20,10 @@
 package songscribe.io.musicxml;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.Supports;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
@@ -36,13 +36,13 @@ import org.jspecify.annotations.Nullable;
 enum SupportedFeature {
 
     /** The writer emits every {@code <accidental>} a note needs. Write-forward. */
-    ACCIDENTAL(MusicXmlTags.SUPPORTS_ACCIDENTAL, null),
+    ACCIDENTAL(MusicXmlTags.ACCIDENTAL, null),
 
     /** The writer emits every {@code <beam>}. Write-forward. */
-    BEAM(MusicXmlTags.SUPPORTS_BEAM, null),
+    BEAM(MusicXmlTags.BEAM, null),
 
     /** The writer emits every {@code <stem>}. Write-forward. */
-    STEM(MusicXmlTags.SUPPORTS_STEM, null),
+    STEM(MusicXmlTags.STEM, null),
 
     /**
      * {@code <note relative-x>} is the user's own horizontal offset. A document without
@@ -62,19 +62,13 @@ enum SupportedFeature {
     }
 
     /**
-     * The features {@code score} declares. Absent {@code <encoding>}, an entry naming a
-     * different element or attribute, or {@code type="no"} all leave a feature out.
+     * The features that {@code entries} declare. An entry naming a different element or
+     * attribute, or {@code type="no"}, leaves a feature out.
      */
-    static Set<SupportedFeature> declaredIn(ScorePartwise score) {
+    static Set<SupportedFeature> declaredIn(List<Supports> entries) {
         var declared = EnumSet.noneOf(SupportedFeature.class);
-        var encoding = ProxyMusicAccess.encoding(score);
 
-        if (encoding == null) {
-            return declared;
-        }
-
-        for (var supports : ProxyMusicAccess.jaxbValues(
-                encoding.getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SUPPORTS, Supports.class)) {
+        for (var supports : entries) {
             for (var feature : values()) {
                 if (feature.matches(supports)) {
                     declared.add(feature);

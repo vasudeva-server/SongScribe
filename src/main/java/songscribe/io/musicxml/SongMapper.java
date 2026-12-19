@@ -56,23 +56,23 @@ final class SongMapper {
         return SongLoad.run(header.storedLayout(), song -> {
             header.applyTo(song);
 
-            return MeasureMapper.map(score, song, SupportedFeature.declaredIn(score));
+            return MeasureMapper.map(score, song, SupportedFeature.declaredIn(ProxyMusicAccess.supports(score)));
         });
     }
 
     private static void checkFormat(
         MusicXmlSerializer.ParsedDocument document
-    ) throws MusicXmlReader.InvalidFormatException {
+    ) throws InvalidFormatException {
         var rootElement = document.rootElement();
 
         if (!MusicXmlTags.SCORE_PARTWISE.equals(rootElement)) {
-            throw new MusicXmlReader.InvalidFormatException("root <" + rootElement + '>');
+            throw new InvalidFormatException("root <" + rootElement + '>');
         }
 
         var version = document.version();
 
         if (version == null) {
-            throw new MusicXmlReader.InvalidFormatException("missing version attribute");
+            throw new InvalidFormatException("missing version attribute");
         }
 
         int comparison;
@@ -80,11 +80,11 @@ final class SongMapper {
         try {
             comparison = Utils.compareVersions(version, MusicXmlTags.VERSION_VALUE);
         } catch (NumberFormatException e) {
-            throw new MusicXmlReader.InvalidFormatException("unparseable version '" + version + '\'');
+            throw new InvalidFormatException("unparseable version '" + version + '\'');
         }
 
         if (comparison < 0) {
-            throw new MusicXmlReader.InvalidFormatException(
+            throw new InvalidFormatException(
                 "unsupported MusicXML version '" + version +
                 "'; requires " + MusicXmlTags.VERSION_VALUE + " or later"
             );

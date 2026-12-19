@@ -58,6 +58,7 @@ import songscribe.dom.Dots;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.ElementInLine;
+import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.LineDraft;
@@ -70,7 +71,6 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
 import songscribe.dom.UserOffset;
 import songscribe.engraving.PitchOutOfRangeException;
-import songscribe.io.LegacyAccidentals;
 import songscribe.io.LyricNumbers;
 import songscribe.io.StoredLyric;
 
@@ -144,14 +144,7 @@ final class NoteMapper {
      * the result says so.
      */
     static MappedNote map(Note pmNote, LineDraft line, Set<SupportedFeature> features) throws SAXException {
-        var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote).trim();
-        var isRest = ProxyMusicAccess.isRest(pmNote);
-        var elementType = NoteTypeMapping.forTypeToken(typeToken, isRest, ProxyMusicAccess.isGrace(pmNote));
-
-        if (elementType == null) {
-            throw new MusicXmlReader.InvalidFormatException("Unrecognised <type> token: '" + typeToken + '\'');
-        }
-
+        var elementType = elementTypeOf(pmNote);
         var facts = EnumSet.noneOf(NoteFact.class);
         var notations = readNotations(pmNote);
         var writes = new ArrayList<ElementWrite<StaffElement>>();
@@ -186,6 +179,25 @@ final class NoteMapper {
 
         return new MappedNote(line.append(element), facts, notations.breathMarkXOffsetSs());
     }
+    /**
+     * A grace note's {@code <type>} is not consulted: every grace note is a grace quaver.
+     */
+    private static ElementType elementTypeOf(Note pmNote) throws InvalidFormatException {
+        var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote).trim();
+
+        if (ProxyMusicAccess.isGrace(pmNote)) {
+            return ElementType.GRACE_QUAVER;
+        }
+
+        var value = NoteTypeMapping.noteValueForTypeToken(typeToken);
+
+        if (value == null) {
+            throw new InvalidFormatException("Unrecognised <type> token: '" + typeToken + '\'');
+        }
+
+        return ProxyMusicAccess.isRest(pmNote) ? value.rest() : value.note();
+    }
+
 
     /**
      * Pitch comes from {@code <step>} and {@code <octave>}, which do not depend on the key;
@@ -208,10 +220,10 @@ final class NoteMapper {
             // the document never states, so the pitch as the document spells it leads it.
             try {
                 writes.add(new ElementWrite.SetStaffPosition(
-                    PitchSpelling.staffPositionFor(pitch.step(), pitch.octave())));
+                    PitchSpelling.staffPositionFor(pitch.getStep(), pitch.getOctave())));
             } catch (PitchOutOfRangeException e) {
-                throw new MusicXmlReader.InvalidFormatException(
-                    "<pitch> " + pitch.step() + pitch.octave() + ": " + e.detail());
+                throw new InvalidFormatException(
+                    "<pitch> " + pitch.getStep().value() + pitch.getOctave() + ": " + e.detail());
             }
         }
 
@@ -250,17 +262,17 @@ final class NoteMapper {
      * @return {@code null} when the note states no accidental this program knows
      */
     private static @Nullable Accidental readAccidental(Note pmNote, Set<NoteFact> facts) {
-        var accidentalToken = ProxyMusicAccess.accidentalToken(pmNote);
+        var accidentalValue = ProxyMusicAccess.accidentalValue(pmNote);
 
-        if (accidentalToken == null) {
+        if (accidentalValue == null) {
             return null;
         }
 
-        var accidental = AccidentalMapping.forToken(accidentalToken);
+        var accidental = AccidentalMapping.forValue(accidentalValue);
 
-        // A token the live map does not know may still be a retired one.
+        // A glyph the live map does not know may still be a retired one.
         if (accidental == null) {
-            accidental = LegacyAccidentals.forLegacyToken(accidentalToken);
+            accidental = AccidentalMapping.forRetiredValue(accidentalValue);
 
             if (accidental != null) {
                 facts.add(NoteFact.USED_RETIRED_ACCIDENTAL);
@@ -520,7 +532,7 @@ final class NoteMapper {
         try {
             return Dots.of(count);
         } catch (IllegalArgumentException e) {
-            throw new MusicXmlReader.InvalidFormatException(
+            throw new InvalidFormatException(
                 "<" + element + "> count " + count + " exceeds the two dots SongScribe can represent");
         }
     }
@@ -581,7 +593,7 @@ final class NoteMapper {
 
     private static @Nullable Lyric mapLyric(org.audiveris.proxymusic.Lyric pmLyric, Script script)
         throws SAXException {
-        var syllabicToken = "";
+        Syllabic pmSyllabic = null;
         var text = "";
 
         // <syllabic> and <text> share one heterogeneous choice list; <extend> is a
@@ -589,7 +601,7 @@ final class NoteMapper {
         // <extend> into one).
         for (var child : pmLyric.getElisionAndSyllabicAndText()) {
             if (child instanceof Syllabic syllabic) {
-                syllabicToken = syllabic.value();
+                pmSyllabic = syllabic;
             } else if (child instanceof TextElementData textElement) {
                 // Not trimmed: the text is emitted inline with no surrounding
                 // whitespace, and a trailing compound marker must survive intact.
@@ -598,17 +610,44 @@ final class NoteMapper {
             }
         }
 
-        var pmExtend = pmLyric.getExtend();
-        var extend = pmExtend == null
-            ? StoredLyric.Extend.NONE
-            : SyllabicMapping.forExtendType(pmExtend.getType());
-        var finalSyllabicToken = syllabicToken;
-        var lyric = StoredLyric.toLyric(extend, text, () -> SyllabicMapping.forToken(finalSyllabicToken));
+        var extend = readExtend(pmLyric);
+        var finalSyllabic = pmSyllabic;
+
+        // The writer writes <syllabic> for every syllable, so a syllable without one is a damaged
+        // file.
+        var lyric = StoredLyric.toLyric(extend, text, () -> {
+            if (finalSyllabic == null) {
+                throw new InvalidFormatException("<lyric> with no <syllabic>");
+            }
+
+            return SyllabicMapping.forValue(finalSyllabic);
+        });
 
         if (lyric == null) {
             LOG.warn("Dropping blank lyric syllable for script {}", script);
         }
 
         return lyric;
+    }
+
+    /**
+     * The writer writes a {@code type} on every {@code <extend>}, so one without it is a damaged
+     * file.
+     */
+    private static StoredLyric.Extend readExtend(org.audiveris.proxymusic.Lyric pmLyric)
+        throws InvalidFormatException {
+        var pmExtend = pmLyric.getExtend();
+
+        if (pmExtend == null) {
+            return StoredLyric.Extend.NONE;
+        }
+
+        var type = pmExtend.getType();
+
+        if (type == null) {
+            throw new InvalidFormatException("<extend> with no type");
+        }
+
+        return SyllabicMapping.forExtendType(type);
     }
 }
