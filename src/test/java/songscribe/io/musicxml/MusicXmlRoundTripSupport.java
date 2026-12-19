@@ -27,16 +27,19 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.audiveris.proxymusic.BarStyle;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.xml.sax.InputSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.NoteValue;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 
 import static songscribe.UnitTest.FIXED_CLOCK;
+import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
@@ -236,7 +239,7 @@ final class MusicXmlRoundTripSupport {
         var children = new ArrayList<>(List.of(
             MIDDLE_C_PITCH,
             element(DURATION, EIGHTH_DURATION),
-            element(NOTE_TYPE, NoteTypeMapping.TYPE_EIGHTH)));
+            element(NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.EIGHTH))));
         children.addAll(List.of(markers));
 
         return note(children.toArray(String[]::new));
@@ -254,6 +257,69 @@ final class MusicXmlRoundTripSupport {
             + element(SYLLABIC, "single")
             + element(LYRIC_TEXT, SYLLABLE)
             + closeTag(LYRIC);
+    }
+
+    /** A {@code <direction>} holding a wedge of {@code wedgeType}, which binds to the next note. */
+    static String wedge(String wedgeType) {
+        return element(DIRECTION, element(DIRECTION_TYPE, emptyTag(WEDGE, ATTR_TYPE, wedgeType))) + '\n';
+    }
+
+    /** A {@code <direction>} holding a metronome with {@code content}, which binds to the next note. */
+    static String metronome(String content) {
+        return element(DIRECTION, element(DIRECTION_TYPE, element(MusicXmlTags.METRONOME, content))) + '\n';
+    }
+
+    /** The content of a metronome that states a tempo of {@code perMinute} beats of {@code beatUnit}. */
+    static String tempo(String beatUnit, String perMinute) {
+        return element(BEAT_UNIT, beatUnit) + element(MusicXmlTags.PER_MINUTE, perMinute);
+    }
+
+    /** The content of a metronome that states a quarter note equal to {@code noteType}. */
+    static String beatChangeTo(String noteType) {
+        return metronomeNote(NoteTypeMapping.typeToken(NoteValue.QUARTER)) + element("metronome-relation", "equals")
+            + metronomeNote(noteType);
+    }
+
+    private static String metronomeNote(String noteType) {
+        return element("metronome-note", element("metronome-type", noteType));
+    }
+
+    /** A {@code <barline>} with no style whose {@code <ending>} is numbered {@code endingNumber}. */
+    static String invisibleBarline(String location, String endingNumber, String endingType) {
+        return openTag(BARLINE, ATTR_LOCATION, location)
+            + element(BAR_STYLE, BarStyle.NONE.value())
+            + '<' + ENDING + ' ' + attr(ATTR_NUMBER, endingNumber) + ' ' + attr(ATTR_TYPE, endingType) + "/>"
+            + closeTag(BARLINE) + '\n';
+    }
+
+    /** A {@code <time-modification>} stating {@code actualNotes} in the time of {@code normalNotes} eighths. */
+    static String timeModification(String actualNotes, String normalNotes) {
+        return timeModification(actualNotes, normalNotes, NoteTypeMapping.typeToken(NoteValue.EIGHTH));
+    }
+
+    /** A {@code <time-modification>} stating {@code actualNotes} in the time of {@code normalNotes} notes of {@code normalType}. */
+    static String timeModification(String actualNotes, String normalNotes, String normalType) {
+        return element(TIME_MOD,
+            element(ACTUAL_NOTES, actualNotes)
+                + element(NORMAL_NOTES, normalNotes)
+                + element(NORMAL_TYPE, normalType));
+    }
+
+    /** Three eighths that open and close one tuplet bracket, each carrying {@code ratio}. */
+    static String threeNoteTuplet(String ratio) {
+        return middleCEighth(ratio, tupletBracket(TYPE_START))
+            + middleCEighth(ratio)
+            + middleCEighth(ratio, tupletBracket(TYPE_STOP));
+    }
+
+    /** The {@code <tuplet>} bracket marker of {@code type}, which only the outer notes carry. */
+    static String tupletBracket(String type) {
+        return element(NOTATIONS, emptyTag(TUPLET, ATTR_TYPE, type));
+    }
+
+    /** A middle-C eighth note whose {@code <type>} is {@code typeToken}. */
+    static String middleCWithType(String typeToken) {
+        return note(MIDDLE_C_PITCH, element(DURATION, EIGHTH_DURATION), element(NOTE_TYPE, typeToken));
     }
 
     static String writeToString(Song song) throws Exception {

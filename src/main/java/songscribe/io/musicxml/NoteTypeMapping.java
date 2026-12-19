@@ -29,12 +29,12 @@ import songscribe.dom.NoteValue;
  */
 final class NoteTypeMapping {
 
-    static final String TYPE_WHOLE   = "whole";
-    static final String TYPE_HALF    = "half";
-    static final String TYPE_QUARTER = "quarter";
-    static final String TYPE_EIGHTH  = "eighth";
-    static final String TYPE_16TH    = "16th";
-    static final String TYPE_32ND    = "32nd";
+    private static final String TYPE_WHOLE   = "whole";
+    private static final String TYPE_HALF    = "half";
+    private static final String TYPE_QUARTER = "quarter";
+    private static final String TYPE_EIGHTH  = "eighth";
+    private static final String TYPE_16TH    = "16th";
+    private static final String TYPE_32ND    = "32nd";
 
     private static final Map<String, NoteValue> REVERSE_MAP = Map.of(
         TYPE_WHOLE,   NoteValue.WHOLE,

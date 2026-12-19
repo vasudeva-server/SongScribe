@@ -35,7 +35,7 @@ import songscribe.Version;
  */
 final class SoftwareProvenance {
 
-    static final String PRODUCT_NAME = "SongScribe";
+    private static final String PRODUCT_NAME = "SongScribe";
 
     /**
      * The first version that wrote MusicXML at all, so nothing below it was ever emitted.

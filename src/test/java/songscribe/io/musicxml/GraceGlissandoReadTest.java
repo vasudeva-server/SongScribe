@@ -30,6 +30,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.LineRange;
 import songscribe.dom.NoteElement;
+import songscribe.dom.NoteValue;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ReportedChanges.linesReportedUnder;
@@ -59,7 +60,7 @@ class GraceGlissandoReadTest extends UnitTest {
     private static final String GRACE_WITH_GLISSANDO_START = note(
         element(MusicXmlRoundTripSupport.GRACE, ""),
         MIDDLE_C_PITCH,
-        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_EIGHTH),
+        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.EIGHTH)),
         element(MusicXmlRoundTripSupport.NOTATIONS, emptyTag(
             MusicXmlRoundTripSupport.SLIDE,
             MusicXmlRoundTripSupport.ATTR_TYPE,

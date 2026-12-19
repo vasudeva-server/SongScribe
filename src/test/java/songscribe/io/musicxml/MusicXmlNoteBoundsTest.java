@@ -33,6 +33,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.FileExtensions;
 import songscribe.UnitTest;
 import songscribe.dom.Dots;
+import songscribe.dom.NoteValue;
 import songscribe.dom.SongFactory;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
@@ -119,7 +120,7 @@ class MusicXmlNoteBoundsTest extends UnitTest {
         element(MusicXmlRoundTripSupport.DURATION, Integer.toString(Ticks.DIVISIONS));
 
     private static final String QUARTER =
-        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_QUARTER);
+        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.QUARTER));
 
     private static String pitch(int octave) {
         return element(

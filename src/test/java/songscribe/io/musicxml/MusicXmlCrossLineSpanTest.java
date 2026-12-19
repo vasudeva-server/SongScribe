@@ -40,24 +40,32 @@ import songscribe.dom.Ending;
 import songscribe.dom.Hairpin;
 import songscribe.dom.LineRange;
 import songscribe.dom.MarkDamage;
+import songscribe.dom.NoteValue;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Span;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.EIGHTH_DURATION;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.note;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.tempo;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.threeNoteTuplet;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.timeModification;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.tupletBracket;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.wedge;
 
 /**
  * A mark the reader cannot keep is dropped, and the rest of the document is read. Each dropped
@@ -275,7 +283,7 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a tie on a grace note",
                 note(element(MusicXmlRoundTripSupport.GRACE, ""), MIDDLE_C_PITCH,
-                    element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_EIGHTH), TIED_START) + middleCEighth(), 2,
+                    element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.EIGHTH)), TIED_START) + middleCEighth(), 2,
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a trill starting on a rest",
                 eighthRest(trill(MusicXmlRoundTripSupport.TYPE_START)) + middleCEighth(trill(MusicXmlRoundTripSupport.TYPE_STOP)), 2,
@@ -295,29 +303,15 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
         return new ReportedChange(heading, reason, FIRST_LINE_RANGE);
     }
 
-    /** Three eighths that open and close one tuplet bracket, each carrying {@code ratio}. */
-    private static String threeNoteTuplet(String ratio) {
-        return middleCEighth(ratio, tupletBracket(MusicXmlRoundTripSupport.TYPE_START))
-            + middleCEighth(ratio)
-            + middleCEighth(ratio, tupletBracket(MusicXmlRoundTripSupport.TYPE_STOP));
-    }
-
     /** An eighth rest carrying {@code markers} after its {@code <type>}. */
     private static String eighthRest(String... markers) {
         var children = new ArrayList<>(List.of(
             element(MusicXmlRoundTripSupport.REST, ""),
             element(MusicXmlRoundTripSupport.DURATION, EIGHTH_DURATION),
-            element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.TYPE_EIGHTH)));
+            element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.EIGHTH))));
         children.addAll(List.of(markers));
 
         return note(children.toArray(String[]::new));
-    }
-
-    /** A {@code <direction>} holding a wedge of {@code wedgeType}, which binds to the next note. */
-    private static String wedge(String wedgeType) {
-        return element(MusicXmlRoundTripSupport.DIRECTION,
-            element(MusicXmlRoundTripSupport.DIRECTION_TYPE, emptyTag(MusicXmlRoundTripSupport.WEDGE, MusicXmlRoundTripSupport.ATTR_TYPE, wedgeType)))
-            + '\n';
     }
 
     /** An annotation's {@code <direction>}, which binds to the next element. */
@@ -327,33 +321,13 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
             + closeTag(MusicXmlRoundTripSupport.DIRECTION) + '\n';
     }
 
-    /** A {@code <direction>} holding a metronome with {@code content}, which binds to the next note. */
-    private static String metronome(String content) {
-        return element(MusicXmlRoundTripSupport.DIRECTION,
-            element(MusicXmlRoundTripSupport.DIRECTION_TYPE, element(MusicXmlTags.METRONOME, content))) + '\n';
-    }
-
     private static final String ATTR_PLACEMENT = "placement";
     private static final String PLACEMENT_ABOVE = "above";
 
-    private static final String TEMPO = tempo(NoteTypeMapping.TYPE_QUARTER, "92");
-    private static final String OTHER_TEMPO = tempo(NoteTypeMapping.TYPE_QUARTER, "60");
+    private static final String TEMPO = tempo(NoteTypeMapping.typeToken(NoteValue.QUARTER), "92");
+    private static final String OTHER_TEMPO = tempo(NoteTypeMapping.typeToken(NoteValue.QUARTER), "60");
 
-    private static final String BEAT_CHANGE = beatChangeTo(NoteTypeMapping.TYPE_EIGHTH);
-
-    private static String tempo(String beatUnit, String perMinute) {
-        return element(MusicXmlRoundTripSupport.BEAT_UNIT, beatUnit) + element(MusicXmlTags.PER_MINUTE, perMinute);
-    }
-
-    /** The content of a metronome that states a quarter note equal to {@code noteType}. */
-    private static String beatChangeTo(String noteType) {
-        return metronomeNote(NoteTypeMapping.TYPE_QUARTER) + element("metronome-relation", "equals")
-            + metronomeNote(noteType);
-    }
-
-    private static String metronomeNote(String noteType) {
-        return element("metronome-note", element("metronome-type", noteType));
-    }
+    private static final String BEAT_CHANGE = beatChangeTo(NoteTypeMapping.typeToken(NoteValue.EIGHTH));
 
     private static final String RIGHT_REPEAT =
         openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
@@ -373,14 +347,6 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
             RightLeftMiddle.RIGHT.value(), EndingNumber.SECOND.token(), MusicXmlRoundTripSupport.TYPE_STOP);
     }
 
-    private static String invisibleBarline(String location, String endingNumber, String endingType) {
-        return openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, location)
-            + element(MusicXmlRoundTripSupport.BAR_STYLE, BarStyle.NONE.value())
-            + '<' + MusicXmlRoundTripSupport.ENDING + ' ' + attr(MusicXmlRoundTripSupport.ATTR_NUMBER, endingNumber)
-            + ' ' + attr(MusicXmlRoundTripSupport.ATTR_TYPE, endingType) + "/>"
-            + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
-    }
-
     /** The {@code <tied type="start">} marker, inside {@code <notations>}. */
     private static final String TIED_START =
         element(MusicXmlRoundTripSupport.NOTATIONS, emptyTag(MusicXmlRoundTripSupport.TIED, MusicXmlRoundTripSupport.ATTR_TYPE, MusicXmlRoundTripSupport.TYPE_START));
@@ -396,19 +362,6 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
     /** A triplet's {@code <time-modification>}, which every note under the bracket carries. */
     private static String tripletRatio() {
         return timeModification(TRIPLET_ACTUAL_NOTES, TRIPLET_NORMAL_NOTES);
-    }
-
-    /** A {@code <time-modification>} stating {@code actualNotes} in the time of {@code normalNotes} eighths. */
-    private static String timeModification(String actualNotes, String normalNotes) {
-        return element(MusicXmlRoundTripSupport.TIME_MOD,
-            element(MusicXmlRoundTripSupport.ACTUAL_NOTES, actualNotes)
-                + element(MusicXmlRoundTripSupport.NORMAL_NOTES, normalNotes)
-                + element(MusicXmlRoundTripSupport.NORMAL_TYPE, NoteTypeMapping.TYPE_EIGHTH));
-    }
-
-    /** The {@code <tuplet>} bracket marker of {@code type}, which only the outer notes carry. */
-    private static String tupletBracket(String type) {
-        return element(MusicXmlRoundTripSupport.NOTATIONS, emptyTag(MusicXmlRoundTripSupport.TUPLET, MusicXmlRoundTripSupport.ATTR_TYPE, type));
     }
 
     /** The {@code <wavy-line>} marker of {@code type}, inside {@code <ornaments>}. */

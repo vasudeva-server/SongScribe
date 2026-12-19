@@ -21,7 +21,7 @@ and the three exceptions nested in `MusicXmlReader.java` (`ForeignSoftwareExcept
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -57,10 +57,6 @@ to be. Deleted from the register when claimed.
   files are read, and nobody confirmed that a SongScribe writer ever wrote `<extend/>` with no
   `type`. If none did, the null branch is dead and the parameter is not `@Nullable`. If one did,
   the Javadoc names that writer.
-- `LyricScriptRoundTripTest` and `LegacyLyricScriptTest` were changed by pass 9 and are untriaged:
-  their subject is `io/LyricNumbers`, which script a lyric number names. At step 0,
-  `LegacyLyricScriptTest` does not exist: commit `93349ac5` deleted it. Only
-  `LyricScriptRoundTripTest` is left to triage.
 - The other items claimed at step 0 belong to rows 16c, 16d and 16e by the map, and went back to
   the register tagged with those rows.
 
@@ -80,19 +76,16 @@ to be. Deleted from the register when claimed.
 - **→ Pass 16c.** Step 2 of pass 16a created `io/musicxml/Ticks` for the tick resolution
   (`DIVISIONS`, the six `*_TICKS`, `Ticks.of`), whose users are writer classes only. Row 16c owns
   it, and decides whether `NoteBuilder.performedTicks` joins it.
-- **→ Step 5.** Tests build XML from table constants that step 2 can move or retype
-  (`NoteTypeMapping.TYPE_*`, `BarlineStyleMapping.BAR_STYLE_*`, `LOCATION_*`, `REPEAT_BACKWARD`,
-  `MusicXmlTags.SUPPORTS_BEAM`, `MusicXmlTags.TENTHS_PER_STAFF_SPACE`, `MusicXmlUnits.DIVISIONS`).
-  `HeaderRoundTripTest.java:138` uses `FontFields.from`.
-- **→ Step 5.** Step 4 wrote refusal contracts with `@invariant` (exact inverse) on
-  `BarlineStyleMapping.forBarStyle`, `BeatUnitMapping.beatUnitFor` and
-  `NoteTypeMapping.noteValueForTypeToken`, and `@throws InvalidFormatException` on
-  `AccidentalMapping.forValue` and `WedgeTypeMapping.wedgeKind`; the tests derive from them. The
-  test Javadocs of `BeatUnitMappingTest`, `SupportedFeatureTest` and `LyricScriptRoundTripTest`
-  were not touched.
-- **→ Step 5.** `HeaderRoundTripTest:138` follows `findings-3.md` C3; `MusicXmlDamagedNumberReadTest`
-  follows C2.
-- **→ Step 5.** The refusals that `findings-3.md` D1–D3, C4 and C5 add need tests.
+- **→ Step 6.** Step 5 added `AccidentalMappingTest`, `BarlineStyleMappingTest`,
+  `NoteTypeMappingTest`, `WedgeTypeMappingTest` and `MusicXmlUnwrittenMarkReadTest` (the reader
+  refuses each unwritten mark of `findings-3.md` D1–D3, C4, C5). `LyricScriptRoundTripTest`,
+  `BeatUnitMappingTest`, `SupportedFeatureTest` and `SoftwareProvenanceTest` were kept as they were;
+  `LyricScriptRoundTripTest` is a corpus test of `LyricNumbers` through the reader and writer.
+  The test-only surface check covered every non-private member of every type in the Target. It
+  found `NoteTypeMapping.TYPE_*` (package-visible for tests only; now private, tests use
+  `typeToken(NoteValue.X)`) and `SoftwareProvenance.PRODUCT_NAME` (widened, used in-file only; now
+  private). `MusicXmlUnwrittenMarkReadTest` also pins the refusal of an unknown `<type>` and
+  `<normal-type>`.
 - **→ Pass 16d.** `MeasureMapper.buildTempo` skips a `<metronome>` with no `<beat-unit>` or no
   `<per-minute>`, and `buildBeatChange` skips one whose `<metronome-note>` count is not two or whose
   note has no `<metronome-type>`, and drops it with `MarkDamage.UNREADABLE`. The writer emits

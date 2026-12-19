@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.BeatUnit;
+import songscribe.dom.NoteValue;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -57,7 +58,7 @@ class MusicXmlTempoReadTest extends UnitTest {
                 MusicXmlRoundTripSupport.ATTR_PRINT_OBJECT,
                 MusicXmlRoundTripSupport.NO
             ) + '\n' +
-            "            " + element(MusicXmlRoundTripSupport.BEAT_UNIT, NoteTypeMapping.TYPE_QUARTER) + '\n' +
+            "            " + element(MusicXmlRoundTripSupport.BEAT_UNIT, NoteTypeMapping.typeToken(NoteValue.QUARTER)) + '\n' +
             "            " + element(MusicXmlTags.PER_MINUTE, Integer.toString(BPM)) + '\n' +
             "          " + closeTag(MusicXmlTags.METRONOME) + '\n' +
             "        " + closeTag(MusicXmlRoundTripSupport.DIRECTION_TYPE) + '\n' +
