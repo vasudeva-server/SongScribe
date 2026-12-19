@@ -21,17 +21,15 @@ package songscribe.io.musicxml;
 
 import org.audiveris.proxymusic.Step;
 
-import songscribe.dom.Accidental;
 import songscribe.dom.DiatonicPitch;
 import songscribe.dom.NoteElement;
 import songscribe.dom.PitchClass;
-import songscribe.engraving.PitchOutOfRangeException;
 import songscribe.engraving.StaffPosition;
 
 /**
- * The MusicXML edge of pitch: converting a SongScribe {@code staffPosition} to and from a
- * {@code <pitch>}'s diatonic {@code <step>} + {@code <octave>}, plus the sounding
- * {@code <alter>} derivation.
+ * The MusicXML edge of pitch: a {@code <pitch>}'s diatonic {@code <step>} and {@code <octave>}
+ * read as a SongScribe staff position, the {@code <step>} written for a pitch class, and the
+ * sounding {@code <alter>}.
  *
  * <p>The displayed accidental glyph is recovered on read from {@code <accidental>}, never from
  * {@code <alter>}: a key-altered note has a nonzero {@code <alter>} and no glyph, and a
@@ -72,10 +70,7 @@ final class PitchSpelling {
         };
     }
 
-    /**
-     * Derived from {@link songscribe.dom.AccidentalState#sounding()} alone, so the pitch sounds correct
-     * whether or not the note shows an accidental.
-     */
+    /** The alteration the note sounds with, whether or not it shows an accidental. */
     static int soundingAlterFor(NoteElement note) {
         return note.accidentalState().sounding().semitones();
     }

@@ -21,7 +21,7 @@ package songscribe.io.musicxml;
 
 import songscribe.font.FontKey;
 
-/** The {@code <credit-type>} values that {@link HeaderBuilder} writes, each with the font its words use. */
+/** The {@code <credit-type>} values that SongScribe defines, each with the font its words use. */
 enum CreditType implements XmlToken {
     TITLE("title", FontKey.TITLE),
     SUBTITLE("subtitle", FontKey.SUBTITLE),

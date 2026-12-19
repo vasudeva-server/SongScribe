@@ -27,6 +27,10 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
 
+/**
+ * The refusals of a damaged document. Each states, in the message of its {@link SAXException},
+ * what was damaged.
+ */
 public final class DocumentValidation {
 
     private DocumentValidation() {}

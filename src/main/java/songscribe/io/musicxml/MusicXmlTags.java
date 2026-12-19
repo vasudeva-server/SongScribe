@@ -27,9 +27,7 @@ final class MusicXmlTags {
 
     private MusicXmlTags() {}
 
-    /**
-     * The minimum version the reader accepts; older documents are rejected.
-     */
+    /** The MusicXML version the writer writes, and the oldest the reader accepts. */
     static final String VERSION_VALUE = "4.0";
 
     static final String SCORE_PARTWISE = "score-partwise";

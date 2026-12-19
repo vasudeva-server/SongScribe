@@ -20,7 +20,7 @@ and the three exceptions nested in `MusicXmlReader.java` (`ForeignSoftwareExcept
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -66,9 +66,6 @@ to be. Deleted from the register when claimed.
 
 ## Findings raised
 
-- **→ Step 4.** The Javadoc of `MusicXmlReader` says that its three nested exceptions are thrown
-  by the mapping classes and not by `MusicXmlReader`. Where the map moves the exceptions, that
-  sentence goes with them.
 - **→ Pass 16d.** `DocumentValidation.attachUnique` (both overloads) leaves for a type of the reader,
   beside `ReadAnnotation`: it writes the model, and every other member of `DocumentValidation` refuses
   or parses a value. Row 16d designs that type with its decision on how a reader writes an element,
@@ -83,30 +80,16 @@ to be. Deleted from the register when claimed.
 - **→ Pass 16c.** Step 2 of pass 16a created `io/musicxml/Ticks` for the tick resolution
   (`DIVISIONS`, the six `*_TICKS`, `Ticks.of`), whose users are writer classes only. Row 16c owns
   it, and decides whether `NoteBuilder.performedTicks` joins it.
-- **→ Step 3.** `MusicXmlUnits` mixes `Ss` and bare `double`: `horizontalOffset` returns `Ss`,
-  `verticalOffsetSs` a `double`. `writeOffset` and `readOffset` wrap and unwrap `Ss` inside one
-  expression (`:127`, `:133`).
-- **→ Step 3.** The canonical constructor of `FontFields` accepts any two `MiscellaneousField`s;
-  only `from(FontKey)` builds a valid pair.
-- **→ Step 3.** `BarlineStyleMapping.forElementType` is `@Nullable` for `REPEAT_LEFT_RIGHT`;
-  `MeasureBuilder.java:222` skips silently on null, and `:428` throws (a guard of row 16c).
-- **→ Step 3.** `BeatUnitEntry.dotCount` is an `int` built from `unit.dotted() ? 1 : 0`.
-- **→ Step 4.** `MusicXmlUnits` and `DocumentValidation` have no type Javadoc. The Javadoc of
-  `PitchSpelling` says "to and from" but the type holds one direction. The comment on `NUMBER_1`
-  in `MusicXmlTags` names a wedge number that nothing uses it for. The Javadocs of `CreatorType`,
-  `CreditType` and `MiscellaneousField` name who writes them.
 - **→ Step 5.** Tests build XML from table constants that step 2 can move or retype
   (`NoteTypeMapping.TYPE_*`, `BarlineStyleMapping.BAR_STYLE_*`, `LOCATION_*`, `REPEAT_BACKWARD`,
   `MusicXmlTags.SUPPORTS_BEAM`, `MusicXmlTags.TENTHS_PER_STAFF_SPACE`, `MusicXmlUnits.DIVISIONS`).
   `HeaderRoundTripTest.java:138` uses `FontFields.from`.
-- **→ Step 4.** Where `findings-3.md` D2 refuses an unknown style, the Javadoc of
-  `MeasureMapper.barlineElementType` (`:541`) says that `null` means only the invisible barline.
-- **→ Step 4.** Where `findings-3.md` C1 holds, the comment at `MeasureBuilder:~224` ("passed over
-  rather than failing the save") and the matching part of the `buildBarlineFor` Javadoc go.
-- **→ Step 4.** The Javadoc of `NoteTypeMapping.noteValueForTypeToken` says "`typeToken` is already
-  trimmed" outside a `@param` tag.
-- **→ Step 5.** `MusicXmlCrossLineSpanTest:398` uses `MusicXmlTags.NUMBER_1` as a beam number, and
-  `:375`, `:381` name `NUMBER_*`; they follow `findings-3.md` C4.
+- **→ Step 5.** Step 4 wrote refusal contracts with `@invariant` (exact inverse) on
+  `BarlineStyleMapping.forBarStyle`, `BeatUnitMapping.beatUnitFor` and
+  `NoteTypeMapping.noteValueForTypeToken`, and `@throws InvalidFormatException` on
+  `AccidentalMapping.forValue` and `WedgeTypeMapping.wedgeKind`; the tests derive from them. The
+  test Javadocs of `BeatUnitMappingTest`, `SupportedFeatureTest` and `LyricScriptRoundTripTest`
+  were not touched.
 - **→ Step 5.** `HeaderRoundTripTest:138` follows `findings-3.md` C3; `MusicXmlDamagedNumberReadTest`
   follows C2.
 - **→ Step 5.** The refusals that `findings-3.md` D1–D3, C4 and C5 add need tests.

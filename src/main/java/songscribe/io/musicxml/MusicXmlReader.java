@@ -34,9 +34,6 @@ import songscribe.io.FileInputSource;
  * Reads a MusicXML 4.0 document produced by {@link MusicXmlWriter} back into a song.
  *
  * <p>This is not a general MusicXML importer — it only handles SongScribe's own output.
- *
- * <p>The three exceptions below are thrown by the mapping classes, not by this class; they are
- * nested here because callers catch them by this class's name.
  */
 public final class MusicXmlReader {
 

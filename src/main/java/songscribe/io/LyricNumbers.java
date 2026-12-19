@@ -26,7 +26,7 @@ import songscribe.dom.Script;
 
 /**
  * Converts between a {@link Script} and the lyric number a file stores it as. A lyric number
- * never reaches code outside {@code songscribe.io}.
+ * never reaches code outside {@code songscribe.io} and its subpackages.
  */
 public final class LyricNumbers {
 
@@ -37,9 +37,7 @@ public final class LyricNumbers {
     private LyricNumbers() {
     }
 
-    /**
-     * @return {@code null} when no script has that lyric number
-     */
+    /** @return {@code null} when no script has that lyric number */
     public static @Nullable Script toScript(int number) {
         for (var script : Script.values()) {
             if (number(script) == number) {

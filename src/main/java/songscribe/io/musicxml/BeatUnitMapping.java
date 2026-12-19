@@ -49,25 +49,17 @@ final class BeatUnitMapping {
         return Map.copyOf(reverse);
     }
 
-    /**
-     * Returns the MusicXML beat-unit representation for the given {@link BeatUnit}.
-     *
-     * @param unit the beat unit being written
-     * @return the token naming the unit's note value, with one dot when the unit is dotted
-     *     and none otherwise
-     */
     static BeatUnitEntry entryFor(BeatUnit unit) {
         return new BeatUnitEntry(
             NoteTypeMapping.typeToken(unit.noteValue()), unit.dotted() ? 1 : 0);
     }
 
     /**
-     * Returns the {@link BeatUnit} for the given MusicXML beat-unit token and dot count.
-     *
-     * @param token    the {@code <beat-unit>} or {@code <metronome-type>} text, already trimmed
+     * @param token    the {@code <beat-unit>} or {@code <metronome-type>} text, trimmed
      * @param dotCount the number of {@code <beat-unit-dot/>} or {@code <metronome-dot/>} children
-     * @return the unit {@link #entryFor} maps to that token and dot count
-     * @throws InvalidFormatException for a token and dot count that SongScribe does not write
+     * @invariant for every {@link BeatUnit}, passing the token and dot count of its
+     *     {@link #entryFor} returns that unit
+     * @throws InvalidFormatException for a token and dot count that no {@link BeatUnit} maps to
      */
     static BeatUnit beatUnitFor(String token, int dotCount) throws InvalidFormatException {
         var unit = REVERSE_MAP.get(new BeatUnitEntry(token, dotCount));

@@ -19,7 +19,7 @@
  */
 package songscribe.io.musicxml;
 
-/** The {@code <creator type>} values that {@link HeaderBuilder} writes. */
+/** The {@code <creator type>} values that SongScribe defines. */
 enum CreatorType implements XmlToken {
     COMPOSER("composer"),
     LYRICIST("lyricist"),

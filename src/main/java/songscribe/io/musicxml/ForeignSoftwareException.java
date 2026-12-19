@@ -17,6 +17,7 @@ public final class ForeignSoftwareException extends SAXException {
         this.software = software;
     }
 
+    /** {@code null} when the document has no {@code <software>} element. */
     @Nullable
     public String software() {
         return software;

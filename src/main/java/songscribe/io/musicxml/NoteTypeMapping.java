@@ -36,9 +36,6 @@ final class NoteTypeMapping {
     static final String TYPE_16TH    = "16th";
     static final String TYPE_32ND    = "32nd";
 
-    // The forward direction is an exhaustive switch in typeToken(), so it needs no map and no
-    // null branch.
-
     private static final Map<String, NoteValue> REVERSE_MAP = Map.of(
         TYPE_WHOLE,   NoteValue.WHOLE,
         TYPE_HALF,    NoteValue.HALF,
@@ -62,9 +59,10 @@ final class NoteTypeMapping {
     }
 
     /**
-     * {@code typeToken} is already trimmed.
-     *
-     * @throws InvalidFormatException for a token that SongScribe does not write
+     * @param typeToken the {@code <type>}, {@code <metronome-type>} or {@code <normal-type>} text,
+     *     trimmed
+     * @invariant for every {@link NoteValue}, passing its {@link #typeToken} returns that value
+     * @throws InvalidFormatException for a token that is no {@link NoteValue}'s
      */
     static NoteValue noteValueForTypeToken(String typeToken) throws InvalidFormatException {
         var value = REVERSE_MAP.get(typeToken);

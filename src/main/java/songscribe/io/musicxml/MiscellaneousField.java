@@ -19,7 +19,7 @@
  */
 package songscribe.io.musicxml;
 
-/** The {@code <miscellaneous-field name>} values that {@link HeaderBuilder} writes. */
+/** The {@code <miscellaneous-field name>} values that SongScribe defines. */
 enum MiscellaneousField implements XmlToken {
     COMPOSITION_DATE("composition-date"),
     LYRICS_DATE("lyrics-date"),

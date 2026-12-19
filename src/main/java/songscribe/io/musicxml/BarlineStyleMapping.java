@@ -34,7 +34,7 @@ import songscribe.dom.ElementType;
  * and their MusicXML {@code <bar-style>}, {@code <repeat direction>}, and
  * {@code location} representations.
  *
- * <p>{@code REPEAT_LEFT_RIGHT} is absent from both maps: it is written as a straddling barline
+ * <p>{@code REPEAT_LEFT_RIGHT} is absent from the table: it is written as a straddling barline
  * pair and recomposed from it, at a higher level.
  */
 final class BarlineStyleMapping {
@@ -69,9 +69,8 @@ final class BarlineStyleMapping {
     }
 
     /**
-     * @throws IllegalArgumentException for {@code REPEAT_LEFT_RIGHT} or a type that is not a
-     *     barline; the caller writes {@code REPEAT_LEFT_RIGHT} as a {@code REPEAT_RIGHT} and a
-     *     {@code REPEAT_LEFT}
+     * @param type a single barline or a repeat sign. {@code REPEAT_LEFT_RIGHT} is not one: the
+     *     caller writes it as a {@code REPEAT_RIGHT} and a {@code REPEAT_LEFT}.
      */
     static BarlineEntry forElementType(ElementType type) {
         var entry = FORWARD_MAP.get(type);
@@ -84,7 +83,14 @@ final class BarlineStyleMapping {
     }
 
     /**
-     * @throws InvalidFormatException for a pair that SongScribe does not write
+     * The barline type that {@link #forElementType} writes as {@code barStyle} with
+     * {@code repeatDirection}.
+     *
+     * @param repeatDirection {@code null} when the barline carries no {@code <repeat>}
+     * @invariant for every type that {@link #forElementType} accepts, passing its entry's style
+     *     and repeat direction returns that type
+     * @throws InvalidFormatException for any other pair, whether the style is one that SongScribe
+     *     never writes or a written style with a repeat direction it never gives it
      */
     static ElementType forBarStyle(BarStyle barStyle, @Nullable BackwardForward repeatDirection)
         throws InvalidFormatException {
@@ -100,6 +106,7 @@ final class BarlineStyleMapping {
 
     private record StyleKey(BarStyle barStyle, @Nullable BackwardForward repeatDirection) {}
 
+    /** @param repeatDirection {@code null} when the barline carries no {@code <repeat>} */
     record BarlineEntry(
         BarStyle barStyle,
         @Nullable BackwardForward repeatDirection,

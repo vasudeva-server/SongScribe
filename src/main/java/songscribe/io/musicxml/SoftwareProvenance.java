@@ -30,9 +30,6 @@ import songscribe.Version;
  * The {@code <software>} provenance string: the one place that spells what this
  * program writes into {@code <encoding>} and what its reader will accept there.
  *
- * <p><b>A document SongScribe writes passes SongScribe's own provenance gate.</b> {@link #SOFTWARE}
- * and {@link #RECOGNIZED} are built from the same {@link #PRODUCT_NAME}.
- *
  * <p>Recognition is exact, not a prefix match: {@code SongScribeMax 1.0} is foreign and is
  * refused.
  */
@@ -52,8 +49,6 @@ final class SoftwareProvenance {
     private SoftwareProvenance() {}
 
     /**
-     * Admits {@code software} as this program's own provenance, or rejects it.
-     *
      * @param software the document's {@code <software>} value, or {@code null} when
      *                 the document carries no {@code <software>} element
      * @invariant {@link #SOFTWARE} always passes, whatever

@@ -30,10 +30,14 @@ import songscribe.dom.Ss;
 import songscribe.dom.UserOffset;
 import songscribe.io.DocumentValidation;
 
+/**
+ * The conversion between staff spaces and MusicXML tenths, and between the two directions that a
+ * vertical position points.
+ */
 final class MusicXmlUnits {
 
-    // Shared by both sides of the codec so the writer's conversion to tenths and the reader's
-    // conversion from tenths cannot silently disagree.
+    // The conversion to tenths and the conversion from tenths read this one value, so they cannot
+    // disagree.
     static final int TENTHS_PER_STAFF_SPACE = 10;
 
     // MusicXML tenths are decimal. Two places is enough precision for every position
@@ -70,8 +74,8 @@ final class MusicXmlUnits {
      * Never rounds, because a rounded line width would move on every open and save. Refuses a
      * position that is out of the range of a {@code double}.
      *
-     * @param tenths null when the document does not state the position
-     * @return null when {@code tenths} is null
+     * @param tenths {@code null} when the document does not state the position
+     * @return {@code null} exactly when {@code tenths} is {@code null}
      */
     static @Nullable Ss statedSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
         if (tenths == null) {

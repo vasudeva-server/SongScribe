@@ -29,7 +29,8 @@ import songscribe.dom.Accidental;
  * Bidirectional lookup between SongScribe {@link Accidental} values and
  * their MusicXML {@code <accidental>} glyph.
  *
- * <p>Every {@link Accidental} has a glyph, and {@link #forValue} is its exact inverse.
+ * <p>Every {@link Accidental} has a glyph. {@link #forValue} reads those glyphs back, and the two
+ * retired ones as well.
  */
 final class AccidentalMapping {
 
@@ -41,10 +42,7 @@ final class AccidentalMapping {
         AccidentalValue.DOUBLE_SHARP, Accidental.DOUBLE_SHARP
     );
 
-    /**
-     * The glyphs that SongScribe wrote for the retired natural-flat and natural-sharp, which a
-     * file of those versions still holds.
-     */
+    /** The glyphs that earlier SongScribe versions wrote for the retired natural-flat and natural-sharp. */
     private static final Map<AccidentalValue, Accidental> RETIRED_MAP = Map.of(
         AccidentalValue.NATURAL_FLAT,  Accidental.FLAT,
         AccidentalValue.NATURAL_SHARP, Accidental.SHARP
@@ -63,9 +61,10 @@ final class AccidentalMapping {
     }
 
     /**
-     * Reads a live glyph or a retired one.
+     * The accidental that {@code value} stands for, whether SongScribe writes the glyph now or
+     * wrote it in an earlier version ({@link #isRetired}).
      *
-     * @throws InvalidFormatException for a glyph that SongScribe never wrote
+     * @throws InvalidFormatException for a glyph that no SongScribe version wrote
      */
     static Accidental forValue(AccidentalValue value) throws InvalidFormatException {
         var accidental = REVERSE_MAP.get(value);

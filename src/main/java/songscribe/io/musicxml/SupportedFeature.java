@@ -35,13 +35,13 @@ import org.jspecify.annotations.Nullable;
  */
 enum SupportedFeature {
 
-    /** The writer emits every {@code <accidental>} a note needs. Write-forward. */
+    /** A document that declares this states every {@code <accidental>} a note needs. */
     ACCIDENTAL(MusicXmlTags.ACCIDENTAL, null),
 
-    /** The writer emits every {@code <beam>}. Write-forward. */
+    /** A document that declares this states every {@code <beam>}. */
     BEAM(MusicXmlTags.BEAM, null),
 
-    /** The writer emits every {@code <stem>}. Write-forward. */
+    /** A document that declares this states every {@code <stem>}. */
     STEM(MusicXmlTags.STEM, null),
 
     /**
