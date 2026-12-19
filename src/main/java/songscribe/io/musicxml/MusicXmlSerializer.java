@@ -53,11 +53,13 @@ import songscribe.io.DamagedDocumentException;
 import songscribe.io.SafeXmlParser;
 
 /**
- * Converts between a {@link ScorePartwise} object graph and MusicXML
- * text. Everything above it works on objects; everything below it is XML.
+ * Writes a {@link ScorePartwise} object graph as MusicXML bytes, and parses MusicXML into one.
+ * Everything above it works on objects; everything below it is XML.
  *
- * <p>ProxyMusic's own {@code Marshalling} helper is not used: it writes a {@code DOCTYPE} and
- * comments, and the reader's provenance gate and the corpus fixtures assume files without them.
+ * <p>Every file it writes is UTF-8, has no {@code DOCTYPE} and no comments, and is indented by two
+ * spaces. The reader's provenance gate and the corpus fixtures assume files without a
+ * {@code DOCTYPE} or comments, which is why ProxyMusic's own {@code Marshalling} helper is not
+ * used.
  */
 public final class MusicXmlSerializer {
 
@@ -73,26 +75,25 @@ public final class MusicXmlSerializer {
     private MusicXmlSerializer() {}
 
     /**
-     * Called ahead of time because saving runs on the event dispatch thread, where the first
-     * save would otherwise build the binding model.
+     * Saving runs on the event dispatch thread, where the first save would otherwise stall while
+     * the binding model is built.
      */
     public static void warmUp() {
         marshal(new ScorePartwise());
     }
 
     /**
-     * The bytes of the file, in {@link #CHARSET}.
+     * Fails with an {@link IllegalStateException}, and only with that type, when the graph cannot
+     * be marshalled; nothing is produced then.
      *
-     * @throws IllegalStateException when the graph cannot be marshalled
+     * @return the bytes of the file, in UTF-8
      */
     public static byte[] marshal(ScorePartwise score) {
         try {
             return marshalToString(score).getBytes(CHARSET);
         } catch (JAXBException | XMLStreamException | RuntimeException e) {
-            // Unchecked failures are caught alongside the declared ones because JAXB
-            // does not confine itself to JAXBException — a graph it cannot serialize
-            // surfaces as a ClassCastException from deep inside the runtime. Both are
-            // the same event to a caller: nothing was produced, and this is why.
+            // JAXB does not confine itself to JAXBException: a graph it cannot serialize
+            // surfaces as a ClassCastException from deep inside the runtime.
             throw new IllegalStateException("Failed to marshal the MusicXML document", e);
         }
     }
@@ -100,15 +101,11 @@ public final class MusicXmlSerializer {
     private static String marshalToString(ScorePartwise score) throws JAXBException, XMLStreamException {
         var buffer = new StringWriter();
 
-        // The declaration is ours, not JAXB's: JAXB_FRAGMENT suppresses the one it
-        // would write, which is the only way to control its exact text.
+        // JAXB_FRAGMENT suppresses JAXB's own declaration, the only way to control its exact text.
         buffer.write(XML_DECLARATION);
         buffer.write(LINE_SEPARATOR);
 
         var streamWriter = OUTPUT_FACTORY.createXMLStreamWriter(buffer);
-
-        // The marshaller writes into the namespace-free adapter, which feeds the reorderer,
-        // which replays into the formatter, which writes the text.
         var formatter = new IndentingWriter(streamWriter);
         var reorderer = new MetronomeReorderingWriter(formatter);
 
@@ -116,8 +113,8 @@ public final class MusicXmlSerializer {
         marshaller.setProperty(Marshaller.JAXB_FRAGMENT, true);
         marshaller.marshal(score, new NamespaceFreeWriter(reorderer));
 
-        // Closes the document's last element, which the JDK writer holds open while
-        // it is still undecided between `/>` and `</name>`.
+        // The JDK writer holds the document's last element open while it is undecided between
+        // `/>` and `</name>`; this closes it.
         streamWriter.writeEndDocument();
         streamWriter.flush();
 
@@ -158,9 +155,8 @@ public final class MusicXmlSerializer {
     /**
      * What the marshaller writes into. It drops every namespace declaration, because JAXB hoists
      * an unused {@code xlink} declaration onto the root, which no file this project writes
-     * carries. It accepts only the calls that JAXB makes while it marshals a fragment and throws
-     * on every other, so no call reaches an {@link ElementStream} in a form that it does not
-     * handle. It holds each start tag back until the first call that follows its attributes.
+     * carries. It accepts only the calls that JAXB makes while it marshals a fragment, and throws
+     * on every other.
      */
     private static final class NamespaceFreeWriter implements XMLStreamWriter {
 
@@ -225,10 +221,9 @@ public final class MusicXmlSerializer {
 
         @Override
         public void writeNamespace(String prefix, String namespaceURI) {
-            // Dropped: this is what the class exists to do.
         }
 
-        /** JAXB tolerates {@code null} here, and the stream has no namespaces to report. */
+        /** JAXB tolerates {@code null} here. */
         @Override
         public @Nullable NamespaceContext getNamespaceContext() {
             return null;
@@ -383,7 +378,7 @@ public final class MusicXmlSerializer {
     /** Supplies all of the document's whitespace. */
     private static final class IndentingWriter implements ElementStream {
 
-        /** Matches the two-space indentation of every existing file. */
+        /** Two spaces, as in every file already saved; a change re-indents every file written afterward. */
         private static final String INDENT = "  ";
 
         private final XMLStreamWriter writer;
@@ -410,7 +405,6 @@ public final class MusicXmlSerializer {
             var pending = pendingElement;
 
             if (pending != null) {
-                // Nothing was written into it, so it collapses to <foo/>.
                 indentTo(hasChildElements.size());
                 recordChildOfCurrentElement();
                 writer.writeEmptyElement(pending.localName());
@@ -573,8 +567,6 @@ public final class MusicXmlSerializer {
                 downstream.startElement(tag);
 
                 if (MusicXmlTags.METRONOME.equals(tag.localName())) {
-                    // Its own start tag is through; from here to the matching end tag the
-                    // children are recorded rather than written.
                     recording = new Recording();
                 }
 
@@ -598,7 +590,6 @@ public final class MusicXmlSerializer {
                 return;
             }
 
-            // The </metronome> itself: replay the children in schema order, then close.
             recording = null;
 
             for (var call : current.orderedCalls()) {

@@ -30,7 +30,6 @@ public final class MusicXmlWriter {
 
     private MusicXmlWriter() {}
 
-    /** The bytes of the file. */
     public static byte[] writeSong(Song song) {
         return writeSong(song, Clock.systemDefaultZone());
     }
@@ -38,7 +37,7 @@ public final class MusicXmlWriter {
     /**
      * The copyright year and the encoding date of the document come from {@code clock}.
      *
-     * @return the bytes of the file
+     * @return the bytes of the file, in UTF-8
      */
     public static byte[] writeSong(Song song, Clock clock) {
         return MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, clock));

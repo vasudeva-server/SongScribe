@@ -26,8 +26,8 @@ import jakarta.xml.bind.Unmarshaller;
 import org.audiveris.proxymusic.ScorePartwise;
 
 /**
- * The JAXB binding of {@link ScorePartwise}. Building its context is expensive, so one is shared;
- * a {@code Marshaller} and an {@code Unmarshaller} are not thread-safe, so each call gets its own.
+ * The JAXB binding of {@link ScorePartwise}, for writing and reading. Each call returns a new
+ * {@code Marshaller} or {@code Unmarshaller}, because neither is thread-safe.
  */
 final class MusicXmlBinding {
 
