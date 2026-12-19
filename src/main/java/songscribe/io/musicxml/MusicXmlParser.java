@@ -90,6 +90,20 @@ final class MusicXmlParser {
         }
     }
 
+    /**
+     * Refuses a document that is not SongScribe's own or is damaged, rather than loading part of it.
+     * Refused: a document that is not well-formed, whose root is not {@code score-partwise}, whose
+     * {@code version} is missing, unparseable or older than {@link MusicXmlTags#VERSION_VALUE}, that
+     * holds a word off its schema list, or that holds a number that does not parse. Any other
+     * departure from the schema is tolerated, because older files of this program are not known to
+     * be schema-valid.
+     *
+     * @param source carries a character or byte stream, which the caller opened and closes: this
+     *     method never closes it
+     * @throws DamagedDocumentException for each refusal above, whatever its cause; the user is shown
+     *     one result for all of them
+     * @throws IllegalArgumentException if {@code source} carries no stream
+     */
     static ScorePartwise parse(InputSource source) throws DamagedDocumentException {
         try {
             var streamReader = SafeXmlParser.newHardenedStaxFactory().createXMLStreamReader(streamSourceFor(source));
@@ -165,9 +179,9 @@ final class MusicXmlParser {
     }
 
     /**
-     * Refuses a value that JAXB would otherwise take silently, and keeps where the reader stood
-     * when it did: JAXB's own message names the value but not the element it came from ("Not a
-     * number: xyz").
+     * Refuses a value that JAXB would otherwise take silently. JAXB's own message names the value
+     * but not the element it came from ("Not a number: xyz"), so the handler keeps where the reader
+     * stood.
      *
      * <p>JAXB swallows a value it cannot convert and leaves the field at its default, so a
      * non-numeric {@code <octave>} would load as a valid song. It also stores null, with no event
@@ -204,10 +218,6 @@ final class MusicXmlParser {
             return location;
         }
 
-        /**
-         * A number that would silently become a default, or a listed word that would silently
-         * become absent.
-         */
         private static boolean refuses(ValidationEvent event) {
             if (event.getLinkedException() instanceof NumberFormatException) {
                 return true;

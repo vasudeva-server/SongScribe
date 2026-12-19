@@ -39,6 +39,9 @@ import org.xml.sax.SAXNotSupportedException;
  * rejection would preempt. The parser acts on everything above the root element first, so only
  * the configuration here defends against external-entity attacks.
  *
+ * <p>Each factory method returns a new factory, which no other caller holds, so a factory is never
+ * shared between threads.
+ *
  * <p>SAX callers should also refuse to resolve entities at the handler level; see
  * {@link #emptyEntitySource()}.
  */
@@ -76,7 +79,9 @@ public final class SafeXmlParser {
 
     /**
      * The StAX equivalent of {@link #newHardenedSaxFactory()}: a {@code DOCTYPE} is read but
-     * nothing it names is fetched. Rejecting it would report a foreign export as damaged.
+     * nothing it names is fetched. Rejecting it would report a foreign export as damaged. Entity
+     * expansion is bounded: a document that expands past the bound fails to parse rather than
+     * exhausting memory.
      */
     public static XMLInputFactory newHardenedStaxFactory() {
         var factory = XMLInputFactory.newInstance();

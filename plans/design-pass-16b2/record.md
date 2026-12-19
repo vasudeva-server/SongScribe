@@ -4,7 +4,13 @@ Run by `/design-pass 16b2` — register row `16b2`, *MusicXML parse path*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production: the read side of
+**Target after step 3.** Production: `src/main/java/songscribe/io/musicxml/MusicXmlParser.java`,
+`SafeXmlParser.newHardenedStaxFactory` with its constants (`src/main/java/songscribe/io/SafeXmlParser.java`),
+`MusicXmlBinding.newUnmarshaller` (`src/main/java/songscribe/io/musicxml/MusicXmlBinding.java`), the
+warm-up path (`MusicXmlReader.warmUp`, `MusicXmlWriter.warmUp`, `MusicXmlSerializer.warmUp`,
+`SongScribe.warmMusicXml` and `runWarmUp`), and the two `.xsd` resources below. Tests: as below.
+
+**Target at step 0.** Production: the read side of
 `src/main/java/songscribe/io/musicxml/MusicXmlSerializer.java` (the block from `LOG` to the end of
 the class: `unmarshal`, `INPUT_FACTORY`, `SCHEMA`, `ENUMERATION_RULE`, `ENTITY_EXPANSION_LIMIT`,
 `refuses`, `ParsedDocument`), `src/main/resources/songscribe/io/musicxml/xml.xsd`,
@@ -16,7 +22,7 @@ the class: `unmarshal`, `INPUT_FACTORY`, `SCHEMA`, `ENUMERATION_RULE`, `ENTITY_E
 | 1 Map | ✅ | ✅ | — | One system, the MusicXML read pipeline (the read block of `MusicXmlSerializer`, `xml.xsd`, `xlink.xsd`; tests: the garbled-word cases of `MusicXmlUnwrittenMarkReadTest`); it takes `MusicXmlBinding` and ProxyMusic, and its one caller is `MusicXmlReader.java:48` (16d); no unowned state. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -93,11 +99,10 @@ register at step 9, before this file is deleted.
 - **→ Pass 16c.** `MusicXmlSchemaTest.java:140` validates against
   `reference/musicxml-4.0-schema/musicxml.xsd`, not the jar's schema that the parser compiles
   (`MusicXmlParser.MUSICXML_SCHEMA`): there are two schema copies.
-- **→ Step 4.** `MusicXmlParser.parse(InputSource)` has no Javadoc. A caller needs: it throws
-  `DamagedDocumentException` for a damaged or foreign file, the source must carry a stream
-  (`IllegalArgumentException` otherwise), and it never closes the caller's stream.
-- **→ Step 4.** The refusal set of `refuses` (a word off its list, a number that does not parse), and
-  `NumberFormatException` reaching the caller as `DamagedDocumentException`.
+- **→ Step 5.** `MusicXmlParser.parse` now promises each refusal (not well-formed, root, missing /
+  unparseable / old version, off-list word, unparseable number) and that a stream is never closed;
+  `MusicXmlReader.read` (16d) must carry them to its own contract. Cases for the root, version and
+  well-formedness refusals and for the never-closed stream have no test yet.
 - **→ Step 5.** The garbled-word tests depend on the validator's message prefix
   `cvc-enumeration-valid` (`ENUMERATION_RULE`).
 
@@ -106,3 +111,7 @@ register at step 9, before this file is deleted.
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 review.
+
+None. The step wrote no promise about music: the refusal set of `MusicXmlParser.parse` is app
+behavior that the register's *Settled promises* (files that cannot open) and the load guide already
+state.
