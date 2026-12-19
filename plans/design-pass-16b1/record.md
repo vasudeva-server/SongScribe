@@ -18,8 +18,8 @@ write side as its subject; `MusicXmlRoundTripSupport.marshal` is a helper of row
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | Target classes 28 passed; whole unit suite 4103 passed. |
+| 7b Visual gate | ✅ | n/a | — | No measurement, geometry or rendering call site moved, so no checklist. The only surface is the saved file; its bytes are unchanged and the unit fixture tests pin them (`VoltaAlignmentFixtureTest`, `MusicXmlOutputFormatTest`, `SongFileWriterTest`). No e2e test was run: none reaches a changed behavior. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
