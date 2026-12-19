@@ -20,7 +20,7 @@ Run by `/design-pass 16b1` — register row `16b1`, *MusicXML output pipeline*. 
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | Target classes 28 passed; whole unit suite 4103 passed. |
 | 7b Visual gate | ✅ | n/a | — | No measurement, geometry or rendering call site moved, so no checklist. The only surface is the saved file; its bytes are unchanged and the unit fixture tests pin them (`VoltaAlignmentFixtureTest`, `MusicXmlOutputFormatTest`, `SongFileWriterTest`). No e2e test was run: none reaches a changed behavior. |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
