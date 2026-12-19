@@ -132,7 +132,11 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
+| 16a | MusicXML format vocabulary | `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `BarlineStyleMapping`, `BeatUnitMapping`, `NoteTypeMapping`, `PitchSpelling`, `SyllabicMapping`, `WedgeTypeMapping`, `MusicXmlTags`, `MusicXmlUnits`, `XmlToken`, `CreatorType`, `CreditType`, `MiscellaneousField`, `FontFields`, `SoftwareProvenance`, `SupportedFeature`, the three exceptions nested in `MusicXmlReader`; `io`: `DocumentValidation`, `LyricNumbers` | 🔄 | What the writer and the reader share. Split from row 16 by the map of pass 16a. Tests: `BeatUnitMappingTest`, `SoftwareProvenanceTest`, `SupportedFeatureTest`, `LyricScriptRoundTripTest`. |
+| 16b | MusicXML serialization | `io/musicxml`: `MusicXmlSerializer` | ⏳ | The graph to XML text and back. Takes only `MusicXmlTags`. |
+| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`. |
+| 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlCrossLineSpanTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
+| 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
 | 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
@@ -291,14 +295,6 @@ the reason for it is still in hand.
   a dirty document is not offered for saving, and the only JVM task today,
   `MidiController::closeMidi` (`ui/playback/MidiController.java:212`), runs on the hook thread.
   Row 30 states whether that is the intended behavior of a fatal error.
-- **→ Pass 16.** `MusicXmlCrossLineSpanTest` was added by pass 6 and is
-  untriaged: its subject is the MusicXML reader, which is row 16's.
-- **→ Pass 16.** `Line.addTie` (`dom/Line.java`) returns without a change when its anchor is
-  already tied. In production, only `TieLoadPass.run` can reach that return, and only when the
-  MusicXML reader gives two `PendingTie`s on one anchor. Row 16 decides whether the reader can
-  give that. If it cannot, the return is dead, and the contract of `addTie` can require an untied
-  anchor. If it can, the second tie is a duplicate in the file, and the reader states what it
-  does with one.
 - **→ Pass 18.** `ElementColumn.setXSs` is package-private, and three `layout`
   methods write a column's X through it: `LayoutEngine.placeColumnsHorizontally`
   writes the solved X, then `LayoutEngine.positionTerminalFlushRight` and
@@ -321,45 +317,10 @@ the reason for it is still in hand.
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
-- **→ Pass 16.** `HeaderMapper` (`io/musicxml/HeaderMapper.java`) holds eleven `head*` fields and
-  `subtitle` as scratch state: `mapMovement`, `mapIdentification` and `mapCredit` fill them, and
-  `metadata` folds them into one `SongMetadata`. The comment banner over the group is the sign of
-  a missing type: an accumulator that the mapping methods write into and that builds the record
-  once. `fontFieldTexts` is scratch state of the same kind for the fonts. Since pass 12e, one
-  instance is the whole header that a file states: `read` gives it, `storedLayout` answers the
-  values that the load needs before it has a song, and `applyTo` writes the rest. Its name still
-  says that it maps.
-- **→ Pass 16.** `HeaderRoundTripTest`, `MusicXmlDateReadTest` and `MusicXmlSchemaTest`
-  (`io/musicxml`), and `io/SongNumberReadTest`, which reads both formats, were added or changed
-  by pass 12b and are untriaged: their subject is what a file states about the song, and the
-  schema of what is written. Pass 33 also changed `MusicXmlSchemaTest`, which now gives each moved
-  mark both distances.
-- **→ Pass 16.** `SyllabicMapping.forExtendType` (`io/musicxml/SyllabicMapping.java:87`)
-  reads a missing `type` as `StoredLyric.Extend.START`, "as for a legacy self-closed
-  `<extend/>`". Only SongScribe-authored files are read, and nobody confirmed that a
-  SongScribe writer ever wrote `<extend/>` with no `type`. If none did, the null branch is
-  dead and the parameter is not `@Nullable`. If one did, the Javadoc names that writer.
-- **→ Pass 16.** `LyricScriptRoundTripTest` and `LegacyLyricScriptTest` were changed by pass 9
-  and are untriaged: their subject is `io/LyricNumbers`, which script a lyric number names.
 - **→ Pass 18.** `HorizontalSpacingCalculatorTest` and `LayoutEngineTest` were added by pass 9
   and are untriaged: their subject is the line layout.
 - **→ Pass 18.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
   subject is the layout of the attribution block.
-- **→ Pass 16.** `MusicXmlAnnotationTest` was extended by pass 12c, with an annotation on a bar, and
-  by pass 33, whose offset cases state both distances. It is untriaged.
-- **→ Pass 16.** `MusicXmlPositionStandardTest`, `MovedMarkCase` and `MovedElementCase`
-  (`io/musicxml`) were added by pass 33, and `MusicXmlOffsetRoundTripTest` was rewritten by it. They
-  are untriaged: their subject is where a file holds the position of a mark, and which sign it has.
-  The two `*Case` classes are tables that the tests share.
-- **→ Pass 16.** The reader reads `relative-y` as positive upward, as MusicXML defines it, for every
-  file version and with no `SupportedFeature`. Versions before pass 33 wrote it positive downward,
-  but the user confirmed that their files hold no moved mark. `relative-x` of a `<note>` stays behind
-  `SupportedFeature.NOTE_RELATIVE_X`, because files of version 2.0.0 hold the layout position of the
-  note there.
-- **→ Pass 16.** `io/SongFileLoader` and `io/SongLoadResult` are not legacy code: they open a file of
-  either format, and turn each failure of either reader into the result that the user sees. Row 17
-  skips `io`, so row 16 reviews them with the MusicXML reader. `io/ReadAnnotation` and
-  `io/DocumentValidation`, which both readers use, go with them.
 - **→ Pass 18.** These tests were changed by pass 12c and are untriaged: `AnnotationPlacementTest`
   (an annotation on a bar), `InsertionSpacingCalculatorTest` (a rest in the place of the second
   note of a glissando) and `VoltaAlignmentFixtureTest` (it compares only the `<part>` element of
@@ -479,14 +440,6 @@ the reason for it is still in hand.
   so a direct write does not compile outside `dom`.
 - **→ Pass 24.** `e2e/NoteActionUndoTest` was added by pass 13 and is untriaged: its subject is the
   undo of a note command of the toolbar.
-- **→ Pass 16.** Detached elements are written through `ElementWrite.writeDetached`, which checks
-  and writes in place. The readers do: `io/musicxml/NoteMapper.java:177-184`,
-  `io/musicxml/MeasureMapper.java:439`, `:592`, `io/StaffElementIO.java:487-620`,
-  `io/DocumentValidation.java:62`. The MusicXML pass keeps a reader's element construction on that
-  route. It never calls a setter, because none is public. A load that writes an element already on
-  a line goes through `Line.write` under `LoadSession`, which records nothing
-  (`io/musicxml/MeasureMapper.java:1087`, `io/FormatMigrator.java:63-65`,
-  `io/LegacyLyricsImporter.java:339`, `io/DocumentValidation.java:64`).
 - **→ Pass 25.** Two decisions of pass 13 bind the score components.
   - The live pitch drag is `dom/ProvisionalPitchShift`: `moveBy` writes staff positions only, so
     no accidental sign changes while the mouse moves, and `commit()` records one undo step across
@@ -615,6 +568,56 @@ the reason for it is still in hand.
   which is posted with the mutations of that song. A handler of a load reaches the new song
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
+- **→ Pass 16c.** `MusicXmlSchemaTest` was added or changed by pass 12b and changed by pass 33,
+  which gives each moved mark both distances. `MusicXmlPositionStandardTest`, `MovedMarkCase` and
+  `MovedElementCase` were added by pass 33. All four are untriaged: their subject is the schema of
+  what is written, and where a written file holds the position of a mark, and which sign it has.
+  The two `*Case` classes are tables that the tests share.
+- **→ Pass 16d.** `MusicXmlCrossLineSpanTest` (added by pass 6), `HeaderRoundTripTest`,
+  `MusicXmlDateReadTest` and `io/SongNumberReadTest` (pass 12b), `MusicXmlAnnotationTest` (pass 12c,
+  with an annotation on a bar, and pass 33, whose offset cases state both distances) and
+  `MusicXmlOffsetRoundTripTest` (rewritten by pass 33) are untriaged. Their subject is what the
+  reader takes from a file. `SongNumberReadTest` reads both formats.
+- **→ Pass 16d.** `Line.addTie` (`dom/Line.java`) returns without a change when its anchor is
+  already tied. In production, only `TieLoadPass.run` can reach that return, and only when the
+  MusicXML reader gives two `PendingTie`s on one anchor. Row 16d decides whether the reader can
+  give that. If it cannot, the return is dead, and the contract of `addTie` can require an untied
+  anchor. If it can, the second tie is a duplicate in the file, and the reader states what it
+  does with one.
+- **→ Pass 16d.** `HeaderMapper` (`io/musicxml/HeaderMapper.java`) holds eleven `head*` fields and
+  `subtitle` as scratch state: `mapMovement`, `mapIdentification` and `mapCredit` fill them, and
+  `metadata` folds them into one `SongMetadata`. The comment banner over the group is the sign of
+  a missing type: an accumulator that the mapping methods write into and that builds the record
+  once. `fontFieldTexts` is scratch state of the same kind for the fonts. Since pass 12e, one
+  instance is the whole header that a file states: `read` gives it, `storedLayout` answers the
+  values that the load needs before it has a song, and `applyTo` writes the rest. Its name still
+  says that it maps.
+- **→ Pass 16d.** The reader reads `relative-y` as positive upward, as MusicXML defines it, for every
+  file version and with no `SupportedFeature`. Versions before pass 33 wrote it positive downward,
+  but the user confirmed that their files hold no moved mark. `relative-x` of a `<note>` stays behind
+  `SupportedFeature.NOTE_RELATIVE_X`, because files of version 2.0.0 hold the layout position of the
+  note there.
+- **→ Pass 16d.** Detached elements are written through `ElementWrite.writeDetached`, which checks
+  and writes in place. The readers do: `io/musicxml/NoteMapper.java:177-184`,
+  `io/musicxml/MeasureMapper.java:439`, `:592`, `io/StaffElementIO.java:487-620`,
+  `io/DocumentValidation.java:62`. The MusicXML pass keeps a reader's element construction on that
+  route. It never calls a setter, because none is public. A load that writes an element already on
+  a line goes through `Line.write` under `LoadSession`, which records nothing
+  (`io/musicxml/MeasureMapper.java:1087`, `io/FormatMigrator.java:63-65`,
+  `io/LegacyLyricsImporter.java:339`, `io/DocumentValidation.java:64`).
+- **→ Pass 16d.** The map of pass 16a gives `ProxyMusicAccess` to the reader. The one call into it
+  from the format vocabulary is `SupportedFeature.declaredIn` (`io/musicxml/SupportedFeature.java:70`,
+  `:76`). `declaredIn` takes what `ProxyMusicAccess` extracts, the `Supports` entries, instead of
+  calling it, in the form that `SoftwareProvenance.check(ProxyMusicAccess.software(score))`
+  (`io/musicxml/HeaderMapper.java:156`) already has. Then the vocabulary depends on no type of the
+  reader.
+- **→ Pass 16e.** `io/SongFileLoader`, `io/SongLoadResult` and `io/SongFileWriter` are not legacy code:
+  they open and save a file of either format, and are the one entry that the UI calls for each
+  direction (`MainFrame.java:1026`, `ScoreView.java:317`). Row 17 skips `io`, so row 16e reviews them.
+  A load failure reaches the UI as a sealed `SongLoadResult`, while a save failure reaches it as a bare
+  `IOException` (`io/SongFileWriter.java:60`). Step 2 of row 16e decides whether that difference is
+  right. The class promise of `SongFileLoader`, that opening a file never writes to it
+  (`io/SongFileLoader.java:38-39`), is a rule about the pair.
 
 ## Settled promises
 
