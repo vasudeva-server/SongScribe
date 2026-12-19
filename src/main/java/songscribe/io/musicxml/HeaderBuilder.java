@@ -22,12 +22,12 @@ package songscribe.io.musicxml;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import javax.xml.datatype.DatatypeConfigurationException;
+import javax.xml.datatype.DatatypeConstants;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.XMLGregorianCalendar;
 
@@ -35,14 +35,12 @@ import org.audiveris.proxymusic.Credit;
 import org.audiveris.proxymusic.Encoding;
 import org.audiveris.proxymusic.FontStyle;
 import org.audiveris.proxymusic.FontWeight;
-import org.audiveris.proxymusic.LeftCenterRight;
 import org.audiveris.proxymusic.Miscellaneous;
 import org.audiveris.proxymusic.ObjectFactory;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.Supports;
 import org.audiveris.proxymusic.TypedText;
 import org.audiveris.proxymusic.YesNo;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.CreditedName;
 import songscribe.dom.LineRest;
@@ -73,8 +71,7 @@ final class HeaderBuilder {
 
     private static final String LYRIC_LANGUAGE_DEFAULT = "en";
 
-    // The xml:lang of the bangla-lyrics <credit-words>: the Bangla ISO 639-1 code.
-    private static final String CREDIT_LANGUAGE_BANGLA = "bn";
+    private static final Ss NO_SHIFT = new Ss(0);
 
     // SongScribe's single-staff model has no inter-staff spacing, so a zero distance is written
     // and ignored on read.
@@ -87,14 +84,13 @@ final class HeaderBuilder {
      * can read a later year from the clock, and the {@code <rights>} element and the rights
      * {@code <credit>} then disagree.
      */
-    record HeaderText(String rights, String encodingDate) {
+    record HeaderText(String rights, LocalDate encodingDate) {
 
         static HeaderText from(Clock clock) {
             var currentDate = LocalDate.now(clock);
             var rights = String.format(Locale.ROOT, COPYRIGHT, currentDate.getYear());
-            var encodingDate = currentDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
 
-            return new HeaderText(rights, encodingDate);
+            return new HeaderText(rights, currentDate);
         }
     }
 
@@ -165,9 +161,10 @@ final class HeaderBuilder {
         return supports;
     }
 
-    private static XMLGregorianCalendar toEncodingDate(String isoDate) {
+    private static XMLGregorianCalendar toEncodingDate(LocalDate date) {
         try {
-            return DatatypeFactory.newInstance().newXMLGregorianCalendar(isoDate);
+            return DatatypeFactory.newInstance().newXMLGregorianCalendarDate(
+                date.getYear(), date.getMonthValue(), date.getDayOfMonth(), DatatypeConstants.FIELD_UNDEFINED);
         } catch (DatatypeConfigurationException e) {
             throw new IllegalStateException("No XML datatype factory available", e);
         }
@@ -293,81 +290,50 @@ final class HeaderBuilder {
         var attributionRelativeYSs = song.getAttributionUserYOffsetSs();
         var entries = new ArrayList<CreditEntry>();
 
-        entries.add(new CreditEntry(CreditType.TITLE, metadata.numberedTitle(), CreditStyle.centered()));
-        entries.add(new CreditEntry(CreditType.SUBTITLE, metadata.subtitle().text(), CreditStyle.plain()));
-        entries.add(CreditEntry.attribution(CreditType.COMPOSER, musicCredit.name().text(), attributionRelativeYSs));
-        entries.add(CreditEntry.attribution(CreditType.LYRICIST, wordsCredit.name().text(), attributionRelativeYSs));
+        entries.add(new CreditEntry(CreditType.TITLE, metadata.numberedTitle()));
+        entries.add(new CreditEntry(CreditType.SUBTITLE, metadata.subtitle().text()));
+        entries.add(new CreditEntry(CreditType.COMPOSER, musicCredit.name().text()));
+        entries.add(new CreditEntry(CreditType.LYRICIST, wordsCredit.name().text()));
 
         if (music.arrangement()) {
-            entries.add(CreditEntry.attribution(
-                CreditType.ARRANGER, CreditedName.SRI_CHINMOY.text(), attributionRelativeYSs));
+            entries.add(new CreditEntry(CreditType.ARRANGER, CreditedName.SRI_CHINMOY.text()));
         }
 
         if (musicCredit.date() instanceof PartialDate.Stated compositionDate) {
-            entries.add(CreditEntry.attribution(
-                CreditType.COMPOSITION_DATE, compositionDate.isoDate(), attributionRelativeYSs));
+            entries.add(new CreditEntry(CreditType.COMPOSITION_DATE, compositionDate.isoDate()));
         }
 
         if (wordsCredit.date() instanceof PartialDate.Stated lyricsDate) {
-            entries.add(CreditEntry.attribution(
-                CreditType.LYRICS_DATE, lyricsDate.isoDate(), attributionRelativeYSs));
+            entries.add(new CreditEntry(CreditType.LYRICS_DATE, lyricsDate.isoDate()));
         }
 
-        entries.add(CreditEntry.attribution(CreditType.RIGHTS, headerText.rights(), attributionRelativeYSs));
-        entries.add(CreditEntry.attribution(CreditType.PLACE, attribution.place(), attributionRelativeYSs));
-        entries.add(new CreditEntry(CreditType.UNDERLYRICS, song.getUnderLyrics(), CreditStyle.plain()));
-        entries.add(new CreditEntry(CreditType.BANGLA_LYRICS, song.getBanglaLyrics(),
-            CreditStyle.inLanguage(CREDIT_LANGUAGE_BANGLA)));
-        entries.add(new CreditEntry(CreditType.TRANSLATION, song.getTranslatedLyrics(), CreditStyle.plain()));
-        entries.add(new CreditEntry(CreditType.FOOTNOTES, song.getFootnotes(), CreditStyle.plain()));
+        entries.add(new CreditEntry(CreditType.RIGHTS, headerText.rights()));
+        entries.add(new CreditEntry(CreditType.PLACE, attribution.place()));
+        entries.add(new CreditEntry(CreditType.UNDERLYRICS, song.getUnderLyrics()));
+        entries.add(new CreditEntry(CreditType.BANGLA_LYRICS, song.getBanglaLyrics()));
+        entries.add(new CreditEntry(CreditType.TRANSLATION, song.getTranslatedLyrics()));
+        entries.add(new CreditEntry(CreditType.FOOTNOTES, song.getFootnotes()));
 
         var credits = scorePartwise.getCredit();
 
         for (var entry : entries) {
-            addCredit(context, credits, entry);
+            addCredit(context, credits, entry, attributionRelativeYSs);
         }
     }
 
-    private record CreditEntry(CreditType creditType, String text, CreditStyle style) {
-
-        static CreditEntry attribution(CreditType creditType, String text, Ss relativeYSs) {
-            return new CreditEntry(creditType, text, CreditStyle.atOffset(relativeYSs));
-        }
-    }
-
-    private record CreditStyle(
-        @Nullable LeftCenterRight justify,
-        Ss relativeYSs,
-        @Nullable String xmlLang) {
-
-        private static final Ss NO_SHIFT = new Ss(0);
-
-        private static final CreditStyle PLAIN = new CreditStyle(null, NO_SHIFT, null);
-
-        static CreditStyle plain() {
-            return PLAIN;
-        }
-
-        static CreditStyle centered() {
-            return new CreditStyle(LeftCenterRight.CENTER, NO_SHIFT, null);
-        }
-
-        static CreditStyle atOffset(Ss offsetSs) {
-            return new CreditStyle(null, offsetSs, null);
-        }
-
-        static CreditStyle inLanguage(String language) {
-            return new CreditStyle(null, NO_SHIFT, language);
-        }
-    }
+    private record CreditEntry(CreditType creditType, String text) {}
 
     /**
      * {@code default-x}/{@code default-y} are never set here.
+     *
+     * @param attributionRelativeYSs the shift of a credit whose style takes the song's attribution
+     *                               offset
      */
-    private static void addCredit(BuildContext context, List<Credit> credits, CreditEntry entry) {
+    private static void addCredit(
+        BuildContext context, List<Credit> credits, CreditEntry entry, Ss attributionRelativeYSs) {
         var creditType = entry.creditType();
         var text = entry.text();
-        var style = entry.style();
+        var style = creditType.style;
 
         if (text.isBlank()) {
             return;
@@ -387,7 +353,8 @@ final class HeaderBuilder {
         creditWords.setFontStyle(font.isItalic() ? FontStyle.ITALIC : FontStyle.NORMAL);
         creditWords.setJustify(style.justify());
         creditWords.setLang(style.xmlLang());
-        creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(style.relativeYSs()));
+        creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(
+            style.takesAttributionOffset() ? attributionRelativeYSs : NO_SHIFT));
 
         items.add(factory.createCreditCreditWords(creditWords));
         credits.add(credit);

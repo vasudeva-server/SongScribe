@@ -25,20 +25,32 @@ import java.util.Map;
 import org.audiveris.proxymusic.Note;
 
 import songscribe.dom.StaffElement;
+import songscribe.error.RuntimeError;
 
 /**
- * Handles into the {@link org.audiveris.proxymusic.ScorePartwise} graph, recorded by the
- * builders as they emit nodes.
- *
- * @param notes must be an {@link IdentityHashMap}: {@code StaffElement} defines no
- *     {@code equals}/{@code hashCode}, and value equality would collide equivalent rests and
- *     attach a span to the wrong note.
+ * The {@code <note>} that each element of the song wrote, recorded by {@link NoteBuilder}. Elements
+ * are matched by identity: {@code StaffElement} defines no {@code equals}/{@code hashCode}, and
+ * value equality would collide equivalent rests and attach a span to the wrong note.
  */
-record BuildIndex(Map<StaffElement, Note> notes) {
+final class BuildIndex {
 
-    BuildIndex {
-        if (!(notes instanceof IdentityHashMap<StaffElement, Note>)) {
-            throw new IllegalArgumentException("BuildIndex.notes must be an IdentityHashMap");
+    private final Map<StaffElement, Note> notes = new IdentityHashMap<>();
+
+    void record(StaffElement element, Note note) {
+        notes.put(element, note);
+    }
+
+    /**
+     * Every note and rest writes a {@code <note>}, so asking for any other element, or for an element
+     * not yet built, is a defect of the caller.
+     */
+    Note noteOf(StaffElement element) {
+        var note = notes.get(element);
+
+        if (note == null) {
+            throw RuntimeError.exit("The " + element.getType() + " element wrote no <note>");
         }
+
+        return note;
     }
 }

@@ -62,8 +62,9 @@ public final class TupletValidator {
     }
 
     /**
-     * The rules on a tempo change or a beat change, and on a bar or a breath mark, inside the span
-     * hold under {@link #STRICT} only.
+     * The rules on a tempo change or a beat change, and on a bar or a breath mark inside the span,
+     * hold under {@link #STRICT} only. A span never begins or ends on a bar or a breath mark, under
+     * either.
      */
     public enum Strictness {
 
@@ -101,13 +102,14 @@ public final class TupletValidator {
     enum PlacementFault {
         FERMATA,
         METRONOME_MARK,
-        BAR_OR_BREATH_MARK;
+        BAR_OR_BREATH_MARK,
+        BAR_OR_BREATH_MARK_AT_END;
 
         private Reason reason() {
             return switch (this) {
                 case FERMATA -> Reason.FERMATA;
                 case METRONOME_MARK -> Reason.METRONOME_MARK;
-                case BAR_OR_BREATH_MARK -> Reason.BAR_OR_BREATH_MARK;
+                case BAR_OR_BREATH_MARK, BAR_OR_BREATH_MARK_AT_END -> Reason.BAR_OR_BREATH_MARK;
             };
         }
     }
@@ -278,6 +280,10 @@ public final class TupletValidator {
             return PlacementFault.FERMATA.reason();
         }
 
+        if (faults.contains(PlacementFault.BAR_OR_BREATH_MARK_AT_END)) {
+            return PlacementFault.BAR_OR_BREATH_MARK_AT_END.reason();
+        }
+
         if (!context.enoughPitchedNotes()) {
             return Reason.TOO_FEW_NOTES;
         }
@@ -371,18 +377,12 @@ public final class TupletValidator {
                 placementFaults.add(PlacementFault.FERMATA);
             }
 
-            if (isBarOrBreathMarkBeforeEnd(type, index)) {
-                placementFaults.add(PlacementFault.BAR_OR_BREATH_MARK);
+            if (type.isBar() || type.isBreathMark()) {
+                var isAtEnd = index == span.begin() || index == span.end();
+                placementFaults.add(isAtEnd
+                    ? PlacementFault.BAR_OR_BREATH_MARK_AT_END
+                    : PlacementFault.BAR_OR_BREATH_MARK);
             }
-        }
-
-        /**
-         * A bar or breath mark at the very end of the span divides nothing; counting it would
-         * disable the tuplet control on ordinary selections, which sweep in a trailing breath
-         * mark and end on the line's maintained barline.
-         */
-        private boolean isBarOrBreathMarkBeforeEnd(ElementType type, int index) {
-            return index != span.end() && (type.isBar() || type.isBreathMark());
         }
 
         private SpanContext context(boolean enoughPitchedNotes) {

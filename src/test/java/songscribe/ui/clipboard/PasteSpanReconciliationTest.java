@@ -460,9 +460,7 @@ class PasteSpanReconciliationTest extends UnitTest {
 
         return Stream.of(
             new StrandedCase("an ending", "6 :| 6 | K:" + RUNNING_KEY.name() + " 6",
-                line -> endingOver(line, range), ChangeHeading.ENDINGS_REMOVED),
-            new StrandedCase("a tuplet", "Q Q Q | K:" + RUNNING_KEY.name() + " Q",
-                line -> tripletOver(line, range, NoteValue.EIGHTH), ChangeHeading.TUPLETS_REMOVED)
+                line -> endingOver(line, range), ChangeHeading.ENDINGS_REMOVED)
         );
     }
 

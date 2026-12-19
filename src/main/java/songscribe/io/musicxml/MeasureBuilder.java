@@ -23,7 +23,6 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import org.audiveris.proxymusic.Attributes;
 import org.audiveris.proxymusic.BackwardForward;
@@ -46,13 +45,10 @@ import songscribe.dom.Ending;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
-import songscribe.dom.Script;
-import songscribe.dom.Song;
 import songscribe.dom.StaffElement;
-import songscribe.dom.Syllabic;
 import songscribe.dom.SyllabicSequence;
 import songscribe.dom.UserOffset;
-import songscribe.smufl.SMuFLGlyph;
+import songscribe.error.RuntimeError;
 
 /**
  * Builds the {@code <measure>} objects one {@link Line} contributes to a
@@ -117,30 +113,26 @@ final class MeasureBuilder {
      * Measure numbers are continuous across lines. A MusicXML key persists until restated, so
      * lines that keep the running key emit nothing.
      */
-    static final class ScoreState {
+    private static final class ScoreState {
 
         private int nextMeasureNumber = FIRST_MEASURE_NUMBER;
         private Key runningKey;
         private final SyllabicSequence syllabics = new SyllabicSequence();
 
+        /**
+         * @param runningKey the value measure 1's {@code <attributes>} carries
+         */
         private ScoreState(Key runningKey) {
             this.runningKey = runningKey;
         }
 
-        boolean isAtFirstMeasure() {
+        private boolean isAtFirstMeasure() {
             return nextMeasureNumber == FIRST_MEASURE_NUMBER;
         }
 
         private int takeNextMeasureNumber() {
             return nextMeasureNumber++;
         }
-    }
-
-    /**
-     * The key is initialized to the value measure 1's {@code <attributes>} carries.
-     */
-    static ScoreState newScoreState(Song song) {
-        return new ScoreState(song.getStartingKey());
     }
 
     /**
@@ -162,19 +154,16 @@ final class MeasureBuilder {
          */
         void insertWedge(Direction wedge) {
             var items = items();
-            var position = positionOf(items, annotation != null ? annotation : note);
-
-            if (position == null) {
-                return;
-            }
-
-            items.add(position, wedge);
+            items.add(positionOf(items, annotation != null ? annotation : note), wedge);
         }
     }
 
     /**
      * The nodes one {@link StaffElement} contributed. One per element of the line, in element
-     * order; an element that produced nothing leaves every field null.
+     * order. Which parts exist follows the kind of the element: a note, a grace note or a rest has
+     * content; a repeat has a left barline, a right barline or both; any other bar has a right
+     * barline, and the measure after it unless it ends the line. A part that the element's kind
+     * has no way to produce is a defect of the caller that asks for it.
      */
     static final class ElementOutput {
 
@@ -186,13 +175,32 @@ final class MeasureBuilder {
 
         @Nullable private NoteContent content = null;
 
-        /**
-         * A wedge bound to an element that produced no note is dropped, not emitted loose.
-         */
+        private Barline leftBarline() {
+            return required(leftBarline, "left barline");
+        }
+
+        private Barline rightBarline() {
+            return required(rightBarline, "right barline");
+        }
+
+        private Measure measureAfter() {
+            return required(measureAfter, "measure after");
+        }
+
+        private NoteContent content() {
+            return required(content, "note");
+        }
+
         void insertWedge(Direction wedge) {
-            if (content != null) {
-                content.insertWedge(wedge);
+            content().insertWedge(wedge);
+        }
+
+        private static <T> T required(@Nullable T part, String name) {
+            if (part == null) {
+                throw RuntimeError.exit("The element wrote no " + name);
             }
+
+            return part;
         }
     }
 
@@ -209,25 +217,41 @@ final class MeasureBuilder {
     ) {}
 
     /**
-     * Every line-starting measure carries {@code <print new-system="yes">}, so
-     * {@code new-system="yes"} always starts a new line on read. The song-level tempo
-     * {@code <direction>} is not emitted here.
+     * One entry for each line of the song, in order. Every line-starting measure carries
+     * {@code <print new-system="yes">}, so {@code new-system="yes"} always starts a new line on
+     * read.
      */
-    static LineOutput buildLine(BuildContext context, ScoreState state, Line line) {
-        return new MeasureBuilder(context, state, line).build();
+    static List<LineOutput> buildLines(BuildContext context) {
+        var song = context.song();
+        var state = new ScoreState(song.getStartingKey());
+        var lineOutputs = new ArrayList<LineOutput>(song.getLines().size());
+
+        for (var line : song.getLines()) {
+            lineOutputs.add(new MeasureBuilder(context, state, line).build());
+        }
+
+        return lineOutputs;
     }
 
     private LineOutput build() {
-        measure.getNoteOrBackupOrForward().add(buildNewSystemPrint(context));
+        var items = measure.getNoteOrBackupOrForward();
 
         if (startsScore) {
-            measure.getNoteOrBackupOrForward().add(buildAttributes(context));
+            // The song tempo is not bound to a note; the reader recovers it as the first tempo
+            // <direction> in the first <measure>.
+            items.add(DirectionBuilder.buildTempoDirection(context, context.song().getTempo(), UserOffset.NONE));
+        }
+
+        items.add(buildNewSystemPrint(context));
+
+        if (startsScore) {
+            items.add(buildAttributes(context));
         } else {
             var lineKey = line.getRunningKey();
 
             if (!lineKey.equals(state.runningKey)) {
-                measure.getNoteOrBackupOrForward()
-                    .add(buildKeyOnlyAttributes(context, buildKey(context, new KeyTransition(state.runningKey, lineKey))));
+                items.add(buildKeyOnlyAttributes(
+                    context, buildKeyChange(context, new KeyTransition(state.runningKey, lineKey))));
                 state.runningKey = lineKey;
             }
         }
@@ -250,20 +274,13 @@ final class MeasureBuilder {
 
     private void appendElement(int elementIndex, boolean isLastElement) {
         var element = line.getElement(elementIndex);
-        var type = element.getType();
         var output = outputs.get(elementIndex);
-        var syllabics = state.syllabics.advance(element);
 
-        if (type == ElementType.REPEAT_LEFT) {
-            appendRepeatLeft(element, output);
-        } else if (type == ElementType.REPEAT_LEFT_RIGHT) {
-            appendRepeatLeftRight(element, output);
-        } else if (type.isBar()) {
-            appendBar(element, output, isLastElement);
-        } else if (type.isKeyChange()) {
-            appendKeyChange(element, elementIndex);
-        } else {
-            appendNote(element, output, elementIndex, syllabics);
+        switch (element.getType().kind()) {
+        case NOTE, GRACE_NOTE, REST -> appendNote(element, output, elementIndex);
+        case BARLINE, REPEAT -> appendBar(element, output, isLastElement);
+        case BREATH_MARK -> NoteBuilder.foldBreathMark(context, line, elementIndex);
+        case KEY_CHANGE -> appendKeyChange(element, elementIndex);
         }
     }
 
@@ -289,8 +306,20 @@ final class MeasureBuilder {
         output.leftBarline = openForwardRepeat(context, measure);
     }
 
-    // Every other barline/repeat type closes the current measure with a right barline.
     private void appendBar(StaffElement element, ElementOutput output, boolean isLastElement) {
+        var type = element.getType();
+
+        if (type == ElementType.REPEAT_LEFT) {
+            appendRepeatLeft(element, output);
+        } else if (type == ElementType.REPEAT_LEFT_RIGHT) {
+            appendRepeatLeftRight(element, output);
+        } else {
+            appendClosingBar(element, output, isLastElement);
+        }
+    }
+
+    // Every other barline/repeat type closes the current measure with a right barline.
+    private void appendClosingBar(StaffElement element, ElementOutput output, boolean isLastElement) {
         appendAnnotation(context, measure, element);
         output.rightBarline = buildBarlineFor(context, element.getType());
         measure.getNoteOrBackupOrForward().add(output.rightBarline);
@@ -313,23 +342,14 @@ final class MeasureBuilder {
     // for an element with no <note> form and would drop the key change without a word.
     private void appendKeyChange(StaffElement element, int elementIndex) {
         var newKey = ((KeyChangeElement) element).getKey();
-        var pmKey = buildKey(context, new KeyTransition(line.keyBefore(elementIndex), newKey));
+        var pmKey = buildKeyChange(context, new KeyTransition(line.keyBefore(elementIndex), newKey));
         pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffset()));
         measure.getNoteOrBackupOrForward().add(buildKeyOnlyAttributes(context, pmKey));
         state.runningKey = newKey;
     }
 
-    /**
-     * An element with no MusicXML note form appends nothing at all, directions included.
-     */
-    private void appendNote(
-        StaffElement element, ElementOutput output, int elementIndex, Map<Script, Syllabic> syllabics) {
+    private void appendNote(StaffElement element, ElementOutput output, int elementIndex) {
         var pmNote = NoteBuilder.buildNote(context, line, elementIndex);
-
-        if (pmNote == null) {
-            return;
-        }
-
         var items = measure.getNoteOrBackupOrForward();
         var headIndex = items.size();
         var annotation = DirectionBuilder.buildElementAnnotationDirection(context, element);
@@ -338,7 +358,7 @@ final class MeasureBuilder {
             context, element, new ElementLocation(line.index(), elementIndex)));
         addIfPresent(items, annotation);
 
-        LyricBuilder.addLyrics(context, element, pmNote, syllabics);
+        LyricBuilder.addLyrics(context, element, pmNote, state.syllabics);
         items.add(pmNote);
 
         output.content = new NoteContent(measure, items.get(headIndex), pmNote, annotation);
@@ -359,7 +379,7 @@ final class MeasureBuilder {
         var factory = context.factory();
         var attributes = factory.createAttributes();
         attributes.setDivisions(BigDecimal.valueOf(Ticks.DIVISIONS));
-        attributes.getKey().add(buildKey(context, new KeyTransition(null, context.song().getStartingKey())));
+        attributes.getKey().add(buildKey(context, context.song().getStartingKey()));
 
         // SongScribe songs are unmetered, so the time signature is present but not printed.
         var time = factory.createTime();
@@ -389,29 +409,25 @@ final class MeasureBuilder {
     }
 
     /**
-     * <b>The {@code <cancel>} comes from the policy, not from a second copy of it.</b>
-     * {@link Key#accidentalsFrom} promises that a change which cancels puts its naturals first, so
-     * whether a cancellation is owed is answered by what the change draws.
-     *
+     * The {@code <cancel>} is owed exactly when {@link Key#cancels} says so, so the policy has one
+     * copy.
      */
-    private static org.audiveris.proxymusic.Key buildKey(BuildContext context, KeyTransition transition) {
-        var factory = context.factory();
-        var key = factory.createKey();
+    private static org.audiveris.proxymusic.Key buildKeyChange(BuildContext context, KeyTransition transition) {
+        var key = buildKey(context, transition.next());
         var previousKey = transition.previous();
-        var newKey = transition.next();
 
-        if (previousKey != null) {
-            var drawn = newKey.accidentalsFrom(previousKey);
-
-            if (!drawn.isEmpty() && drawn.getFirst().glyph() == SMuFLGlyph.ACCIDENTAL_NATURAL) {
-                // <cancel>'s value is the signed fifths of the key being cancelled, not of the
-                // new one.
-                var cancel = factory.createCancel();
-                cancel.setValue(BigInteger.valueOf(previousKey.fifths()));
-                key.setCancel(cancel);
-            }
+        if (transition.next().cancels(previousKey)) {
+            // <cancel>'s value is the signed fifths of the key being cancelled, not of the new one.
+            var cancel = context.factory().createCancel();
+            cancel.setValue(BigInteger.valueOf(previousKey.fifths()));
+            key.setCancel(cancel);
         }
 
+        return key;
+    }
+
+    private static org.audiveris.proxymusic.Key buildKey(BuildContext context, Key newKey) {
+        var key = context.factory().createKey();
         key.setFifths(BigInteger.valueOf(newKey.fifths()));
 
         // Written on every <key> and never read back: nothing in the model stores a mode, and
@@ -502,17 +518,14 @@ final class MeasureBuilder {
 
     /**
      * A key and the key it replaces.
-     *
-     * @param previous null at measure 1, where nothing precedes the key and no cancellation is
-     *                 possible
      */
-    private record KeyTransition(@Nullable Key previous, Key next) {}
+    private record KeyTransition(Key previous, Key next) {}
 
     private record EndingBracket(EndingNumber number, StartStopDiscontinue type, UserOffset offset) {}
 
     private static void attachEndingAnchor(BuildContext context, ElementOutput output, Ending ending) {
         var anchorType = ending.getAnchorElement().getType();
-        var host = anchorType.isDuration() ? leftBarlineBeforeContent(context, output) : output.rightBarline;
+        var host = anchorType.isDuration() ? leftBarlineBeforeContent(context, output) : output.rightBarline();
         attachBracket(
             context, host,
             new EndingBracket(EndingNumber.FIRST, StartStopDiscontinue.START, ending.getUserOffset()));
@@ -524,58 +537,39 @@ final class MeasureBuilder {
         var bracket = new EndingBracket(EndingNumber.SECOND, type, ending.getUserOffset());
 
         if (endType == ElementType.REPEAT_LEFT) {
-            attachBracket(context, output.leftBarline, bracket);
+            attachBracket(context, output.leftBarline(), bracket);
         } else if (endType.isDuration()) {
             attachBracket(context, rightBarlineAfterContent(context, output), bracket);
         } else {
-            attachBracket(context, output.rightBarline, bracket);
+            attachBracket(context, output.rightBarline(), bracket);
         }
     }
 
     private static void attachEndingSplit(BuildContext context, ElementOutput output, Ending ending) {
         var offset = ending.getUserOffset();
         attachBracket(
-            context, output.rightBarline,
+            context, output.rightBarline(),
             new EndingBracket(EndingNumber.FIRST, StartStopDiscontinue.STOP, offset));
 
-        var left = output.leftBarline;
-        var measureAfter = output.measureAfter;
-
-        if (left == null && measureAfter != null) {
-            left = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
-            measureAfter.getNoteOrBackupOrForward().add(0, left);
-            output.leftBarline = left;
-        }
+        var left = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
+        output.measureAfter().getNoteOrBackupOrForward().add(0, left);
+        output.leftBarline = left;
 
         attachBracket(
             context, left, new EndingBracket(EndingNumber.SECOND, StartStopDiscontinue.START, offset));
     }
 
-    /**
-     * Returns {@code null} when the element produced no content, which leaves the volta
-     * start unattached.
-     */
-    @Nullable
     private static Barline leftBarlineBeforeContent(BuildContext context, ElementOutput output) {
-        if (output.leftBarline != null) {
-            return output.leftBarline;
+        var existing = output.leftBarline;
+
+        if (existing != null) {
+            return existing;
         }
 
-        var content = output.content;
-
-        if (content == null) {
-            return null;
-        }
-
+        var content = output.content();
         var items = content.items();
-        var position = positionOf(items, content.head());
-
-        if (position == null) {
-            return null;
-        }
-
         var barline = buildInvisibleBarline(context, RightLeftMiddle.LEFT);
-        items.add(position, barline);
+        items.add(positionOf(items, content.head()), barline);
         output.leftBarline = barline;
         return barline;
     }
@@ -584,25 +578,16 @@ final class MeasureBuilder {
      * When the note is already followed by an invisible right barline, the volta rides on that
      * one rather than adding a second.
      */
-    @Nullable
     private static Barline rightBarlineAfterContent(BuildContext context, ElementOutput output) {
-        if (output.rightBarline != null) {
-            return output.rightBarline;
+        var existing = output.rightBarline;
+
+        if (existing != null) {
+            return existing;
         }
 
-        var content = output.content;
-
-        if (content == null) {
-            return null;
-        }
-
+        var content = output.content();
         var items = content.items();
         var position = positionOf(items, content.note());
-
-        if (position == null) {
-            return null;
-        }
-
         var next = position + 1 < items.size() ? items.get(position + 1) : null;
         Barline barline;
 
@@ -618,18 +603,16 @@ final class MeasureBuilder {
     }
 
     private static boolean isInvisibleRightBarline(Barline barline) {
-        var style = barline.getBarStyle();
-        return barline.getLocation() == RightLeftMiddle.RIGHT && style != null && style.getValue() == BarStyle.NONE;
+        return barline.getLocation() == RightLeftMiddle.RIGHT && barline.getBarStyle().getValue() == BarStyle.NONE;
     }
 
     /**
-     * MusicXML allows at most one {@code <ending>} per {@code <barline>}, so a second volta
-     * marker landing on the same barline is dropped.
+     * MusicXML allows at most one {@code <ending>} per {@code <barline>}, and the span rules give
+     * each bracket a barline of its own.
      */
-    private static void attachBracket(
-        BuildContext context, @Nullable Barline host, EndingBracket bracket) {
-        if (host == null || host.getEnding() != null) {
-            return;
+    private static void attachBracket(BuildContext context, Barline host, EndingBracket bracket) {
+        if (host.getEnding() != null) {
+            throw RuntimeError.exit("A barline would hold two <ending> elements");
         }
 
         var pmEnding = context.factory().createEnding();
@@ -643,16 +626,16 @@ final class MeasureBuilder {
     }
 
     /**
-     * Returns {@code null} when {@code node} is not there. Compared by identity, not by
-     * {@code equals}.
+     * Compared by identity, not by {@code equals}. Every node asked for was added to {@code items}
+     * by this builder, so one that is absent is a defect.
      */
-    private static @Nullable Integer positionOf(List<Object> items, Object node) {
+    private static int positionOf(List<Object> items, Object node) {
         for (var i = 0; i < items.size(); i++) {
             if (items.get(i) == node) {
                 return i;
             }
         }
 
-        return null;
+        throw RuntimeError.exit("A node the builder wrote is missing from its measure");
     }
 }

@@ -774,6 +774,11 @@ when the user changes the decision.
 - While the user drags a note or a selection to another pitch, the accidental signs stay as they were.
   The song decides them once, at the release.
 
+**Tuplets**
+
+- A tuplet is never offered on a selection that holds a bar or a breath mark, at its end or inside it. A
+  tuplet therefore never begins or ends on one, and a saved tuplet always has both brackets on notes.
+
 **Undo names**
 
 - When an edit has no name of its own, its changes of the highest rank name it. Changes of one kind

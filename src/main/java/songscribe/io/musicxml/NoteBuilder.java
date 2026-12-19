@@ -58,7 +58,7 @@ import songscribe.error.RuntimeError;
 
 /**
  * Builds one ProxyMusic {@link Note} from one {@link StaffElement}, and records the pair into
- * {@link BuildIndex#notes()}.
+ * {@link BuildIndex}.
  *
  * <p>The children of {@code <notations>} are an unordered heterogeneous list, so this class keeps
  * them in rank order.
@@ -75,8 +75,6 @@ final class NoteBuilder {
     private static final int ORDER_DYNAMICS = 5;
     private static final int ORDER_FERMATA = 6;
 
-    private static final int ORDER_OTHER = 7;
-
     // A staff position is half a staff space.
     private static final int TENTHS_PER_STAFF_POSITION = MusicXmlUnits.TENTHS_PER_STAFF_SPACE / 2;
 
@@ -88,24 +86,12 @@ final class NoteBuilder {
     private NoteBuilder() {}
 
     /**
-     * Returns {@code null} for an element that produces no note: a breath mark (folded into the
-     * preceding note) or anything else without a note value.
+     * @param elementIndex the index of a note, a grace note or a rest
      */
-    static @Nullable Note buildNote(BuildContext ctx, Line line, int elementIndex) {
+    static Note buildNote(BuildContext ctx, Line line, int elementIndex) {
         var element = line.getElement(elementIndex);
         var type = element.getType();
-
-        if (type.isBreathMark()) {
-            foldBreathMark(ctx, line, elementIndex);
-            return null;
-        }
-
-        var value = type.noteValue();
-
-        if (value == null) {
-            return null;
-        }
-
+        var value = type.requireNoteValue();
         var typeToken = NoteTypeMapping.toMusicXml(value);
         var factory = ctx.factory();
         var pmNote = factory.createNote();
@@ -174,7 +160,7 @@ final class NoteBuilder {
 
         buildNotations(ctx, element, pmNote);
 
-        ctx.index().notes().put(element, pmNote);
+        ctx.index().record(element, pmNote);
 
         return pmNote;
     }
@@ -223,7 +209,8 @@ final class NoteBuilder {
             case Articulations ignored -> ORDER_ARTICULATIONS;
             case Dynamics ignored -> ORDER_DYNAMICS;
             case Fermata ignored -> ORDER_FERMATA;
-            default -> ORDER_OTHER;
+            default -> throw RuntimeError.exit(
+                "No <notations> rank for " + member.getClass().getSimpleName());
         };
     }
 
@@ -255,11 +242,10 @@ final class NoteBuilder {
 
                 for (var articulation : articulations) {
                     var placement = factory.createEmptyPlacement();
-                    MusicXmlUnits.writeOffset(
-                        articulation.getUserOffset(), relative -> {
-            placement.setRelativeX(relative.x());
-            placement.setRelativeY(relative.y());
-        });
+                    MusicXmlUnits.writeOffset(articulation.getUserOffset(), relative -> {
+                        placement.setRelativeX(relative.x());
+                        placement.setRelativeY(relative.y());
+                    });
                     members.add(switch (articulation.getType()) {
                         case ACCENT -> factory.createArticulationsAccent(placement);
                         case STACCATO -> factory.createArticulationsStaccato(placement);
@@ -277,11 +263,10 @@ final class NoteBuilder {
         if (dynamic != null) {
             var pmDynamics = factory.createDynamics();
             pmDynamics.setPlacement(AboveBelow.ABOVE);
-            MusicXmlUnits.writeOffset(
-                dynamic.getUserOffset(), relative -> {
-            pmDynamics.setRelativeX(relative.x());
-            pmDynamics.setRelativeY(relative.y());
-        });
+            MusicXmlUnits.writeOffset(dynamic.getUserOffset(), relative -> {
+                pmDynamics.setRelativeX(relative.x());
+                pmDynamics.setRelativeY(relative.y());
+            });
             pmDynamics.getPOrPpOrPpp().add(dynamicMark(ctx, dynamic.getType()));
             addNotation(ctx, pmNote, pmDynamics);
         }
@@ -290,29 +275,24 @@ final class NoteBuilder {
 
         if (fermata != null) {
             var pmFermata = factory.createFermata();
-            MusicXmlUnits.writeOffset(
-                fermata.getUserOffset(), relative -> {
-            pmFermata.setRelativeX(relative.x());
-            pmFermata.setRelativeY(relative.y());
-        });
+            MusicXmlUnits.writeOffset(fermata.getUserOffset(), relative -> {
+                pmFermata.setRelativeX(relative.x());
+                pmFermata.setRelativeY(relative.y());
+            });
             addNotation(ctx, pmNote, pmFermata);
         }
     }
 
     /**
-     * A breath mark with no preceding note is an invariant failure.
+     * A breath mark stands immediately after a note or a rest, so the note it folds into is already
+     * built.
      */
-    private static void foldBreathMark(BuildContext ctx, Line line, int elementIndex) {
-        var precedingNote = elementIndex == 0
-            ? null
-            : ctx.index().notes().get(line.getElement(elementIndex - 1));
-
-        if (precedingNote == null) {
-            throw RuntimeError.exit(
-                "Breath mark at line " + line.index() + ", element " + elementIndex
-                    + " has no preceding note");
+    static void foldBreathMark(BuildContext ctx, Line line, int elementIndex) {
+        if (elementIndex == 0) {
+            throw RuntimeError.exit("Breath mark at line " + line.index() + " is the first element");
         }
 
+        var precedingNote = ctx.index().noteOf(line.getElement(elementIndex - 1));
         var factory = ctx.factory();
         var pmBreathMark = factory.createBreathMark();
         pmBreathMark.setRelativeX(

@@ -19,9 +19,7 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 
 import org.audiveris.proxymusic.BeamValue;
@@ -94,11 +92,7 @@ final class NoteSpanBuilder {
 
     private static void addBeams(
         BuildContext context, StaffElement element, EnumMap<BeamLevel, BeamValue> levelValues) {
-        var pmNote = context.index().notes().get(element);
-
-        if (pmNote == null) {
-            return;
-        }
+        var pmNote = context.index().noteOf(element);
 
         for (var levelValue : levelValues.entrySet()) {
             var beam = context.factory().createBeam();
@@ -154,11 +148,7 @@ final class NoteSpanBuilder {
                     continue;
                 }
 
-                var pmNote = context.index().notes().get(note);
-
-                if (pmNote == null) {
-                    continue;
-                }
+                var pmNote = context.index().noteOf(note);
 
                 addTie(context, pmNote, note.incomingTie(), StartStop.STOP);
                 addTie(context, pmNote, note.tie(), StartStop.START);
@@ -205,12 +195,7 @@ final class NoteSpanBuilder {
 
     private static void addTupletBracket(
             BuildContext context, StaffElement element, StartStop type, UserOffset offset) {
-        var pmNote = context.index().notes().get(element);
-
-        if (pmNote == null) {
-            return;
-        }
-
+        var pmNote = context.index().noteOf(element);
         var pmTuplet = context.factory().createTuplet();
         pmTuplet.setType(type);
         pmTuplet.setNumber(SINGLE_SPAN_NUMBER);
@@ -222,22 +207,17 @@ final class NoteSpanBuilder {
     }
 
     private static void applyTrills(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
-        var notes = context.index().notes();
+        var index = context.index();
 
         for (var entry : lines) {
             for (var trill : entry.line().spanRegistry().findSpans(Trill.class)) {
-                var anchorNote = notes.get(trill.getAnchorElement());
-                var endNote = notes.get(trill.getEndElement());
+                var anchorNote = index.noteOf(trill.getAnchorElement());
+                var endNote = index.noteOf(trill.getEndElement());
                 var offset = trill.getUserOffset();
 
-                if (anchorNote != null) {
-                    addTrillMark(context, anchorNote);
-                    addWavyLine(context, anchorNote, StartStopContinue.START, offset);
-                }
-
-                if (endNote != null) {
-                    addWavyLine(context, endNote, StartStopContinue.STOP, offset);
-                }
+                addTrillMark(context, anchorNote);
+                addWavyLine(context, anchorNote, StartStopContinue.START, offset);
+                addWavyLine(context, endNote, StartStopContinue.STOP, offset);
             }
         }
     }
@@ -310,12 +290,7 @@ final class NoteSpanBuilder {
     }
 
     private static void addSlide(BuildContext context, StaffElement element, StartStop type) {
-        var pmNote = context.index().notes().get(element);
-
-        if (pmNote == null) {
-            return;
-        }
-
+        var pmNote = context.index().noteOf(element);
         var slide = context.factory().createSlide();
         slide.setType(type);
         slide.setLineType(LineType.SOLID);
@@ -329,34 +304,17 @@ final class NoteSpanBuilder {
      */
     private static void applyHairpins(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
         for (var entry : lines) {
-            var line = entry.line();
-
-            // Only the indices that actually carry a hairpin get an entry — a long line with one
-            // crescendo should not allocate a list per element.
-            var starting = new HashMap<Integer, List<Hairpin>>();
-            var ending = new HashMap<Integer, List<Hairpin>>();
-
-            for (var hairpin : line.spanRegistry().findSpans(Hairpin.class)) {
-                var range = hairpin.range();
-                starting.computeIfAbsent(range.begin(), unusedKey -> new ArrayList<>()).add(hairpin);
-                ending.computeIfAbsent(range.end(), unusedKey -> new ArrayList<>()).add(hairpin);
-            }
-
-            if (starting.isEmpty()) {
-                continue;
-            }
-
-            var count = line.elementCount();
+            var hairpins = entry.line().spanRegistry().findSpans(Hairpin.class);
             var outputs = entry.elements();
 
-            for (var i = 0; i < count; i++) {
-                for (var hairpin : ending.getOrDefault(i, List.of())) {
-                    outputs.get(i).insertWedge(DirectionBuilder.buildHairpinStopDirection(context, hairpin));
-                }
+            for (var hairpin : hairpins) {
+                outputs.get(hairpin.range().end())
+                    .insertWedge(DirectionBuilder.buildHairpinStopDirection(context, hairpin));
+            }
 
-                for (var hairpin : starting.getOrDefault(i, List.of())) {
-                    outputs.get(i).insertWedge(DirectionBuilder.buildHairpinStartDirection(context, hairpin));
-                }
+            for (var hairpin : hairpins) {
+                outputs.get(hairpin.range().begin())
+                    .insertWedge(DirectionBuilder.buildHairpinStartDirection(context, hairpin));
             }
         }
     }

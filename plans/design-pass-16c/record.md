@@ -26,7 +26,7 @@ Run by `/design-pass 16c` — register row `16c`, *MusicXML writer*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system (the write pipeline, driven by `ScorePartwiseBuilder`); no order; no ownership question. |
 | 2 Class design | ✅ | ✅ | — | Findings agent ab1e5c0564ea28484 wrote `findings-2.md`. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent a54891e65b9a90bff wrote `findings-3.md`. |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -131,7 +131,30 @@ to be. Deleted from the register when claimed.
   `MusicXmlUnits.writeOffset` call sites; `applyHairpins` holds two maps that could be two loops.
 - **→ Step 5.** `MusicXmlWriter.toMusicXml(Song, Clock)` has one production caller, the other overload
   (`MusicXmlWriter.java:48`). Check for test-only surface.
+- **→ Step 4.** Javadocs that describe a null return or a silent drop that step 3 removes:
+  `MeasureBuilder.buildLine`, `ElementOutput.insertWedge`, `leftBarlineBeforeContent`, `attachBracket`,
+  `positionOf`, `NoteBuilder.buildNote`, `foldBreathMark`. `SyllabicSequence.advance` changes its
+  contract if decision 3 of `findings-3.md` builds. The `@param notes` clause of `BuildIndex` goes.
+- **→ Step 5.** `SyllabicSequenceTest` follows decision 3 of `findings-3.md`. Decision 4 needs a
+  round-trip case for a tuplet that ends on a barline. Check that `MusicXmlOutputFormatTest` pins the
+  `<a/>` form of empty text. The schema-copy question (`MusicXmlSchemaTest.java:140` against the jar's
+  schema) is a test question that step 3 did not settle.
+- **→ Pass owning `dom`.** `Beam.Member` could carry "a member alone in a run has a stub"
+  (`NoteSpanBuilder.hookValue`'s throwing arm). `Tuplet` allows a non-note end element.
 - **→ Step 4.** `BuildContext` Javadoc says it holds nothing that varies per call, but it holds the
   mutable `BuildIndex`.
 
+- **→ Step 7.** Decision 4 of `findings-3.md` turns the tuplet control off for a selection that ends on a
+  bar or a breath mark, as the user settled. Any e2e test that makes a tuplet on a selection with a
+  trailing barline or breath mark is affected.
+- **→ Step 4.** Built differently from `findings-3.md`: `ElementType.requireNoteValue()` replaces
+  `Dottable.noteValue()` (the nullable storage is on `ElementType`); `CreditType.Style` stays as the
+  parameter object of the style, held by each `CreditType`, so the free pairing is gone;
+  `TupletValidator` refuses a span that begins or ends on a bar or a breath mark under both
+  strictness modes (`PlacementFault.BAR_OR_BREATH_MARK_AT_END`), so a loaded legacy tuplet cannot
+  reach the writer's throwing lookup. `Key.cancels` is documented, and `accidentalsFrom` calls it.
+
 ## Domain promises decided
+
+- A tuplet is never offered on a selection that holds a bar or a breath mark, at its end or inside it
+  (user, step 3; recorded in the register's *Settled promises*, *Tuplets*).

@@ -188,8 +188,9 @@ class TupletValidatorTest extends UnitTest {
                 invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
             derived("a breath mark inside the span divides nothing",
                 () -> withInside(breathMark()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS)),
-            derived("a barline that ends the span breaks nothing",
-                TupletValidatorTest::endedByBarline, Strictness.STRICT, valid(TRIPLET_OF_QUAVERS)),
+            derivedUnderBoth("a barline that ends the span is refused",
+                TupletValidatorTest::endedByBarline, TupletGrade.TRIPLET,
+                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
 
             statedUnderBoth("a stated number equal to the grade re-times nothing",
                 () -> quaversFor(TupletGrade.TRIPLET), TupletGrade.TRIPLET,

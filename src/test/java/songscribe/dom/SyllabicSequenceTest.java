@@ -21,6 +21,7 @@
 package songscribe.dom;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -122,7 +123,15 @@ class SyllabicSequenceTest extends UnitTest {
 
         for (var line : testCase.lines()) {
             for (var element : line) {
-                derived.add(sequence.advance(element));
+                var syllabics = new EnumMap<Script, Syllabic>(Script.class);
+
+                element.getLyrics().forEach((script, lyric) -> {
+                    if (lyric instanceof Lyric.Syllable syllable) {
+                        syllabics.put(script, sequence.advance(script, syllable));
+                    }
+                });
+
+                derived.add(syllabics);
             }
         }
 

@@ -172,8 +172,7 @@ final class DirectionBuilder {
         var beatChange = attachment.getBeatChange();
         var factory = context.factory();
         var metronome = factory.createMetronome();
-        MusicXmlUnits.writeOffset(
-            attachment.getUserOffset(), relative -> {
+        MusicXmlUnits.writeOffset(attachment.getUserOffset(), relative -> {
             metronome.setRelativeX(relative.x());
             metronome.setRelativeY(relative.y());
         });
@@ -260,8 +259,7 @@ final class DirectionBuilder {
         words.setValue(annotation.text());
         words.setHalign(alignment);
         words.setJustify(LeftCenterRight.LEFT);
-        MusicXmlUnits.writeOffset(
-            annotationAttachment.getUserOffset(), relative -> {
+        MusicXmlUnits.writeOffset(annotationAttachment.getUserOffset(), relative -> {
             words.setRelativeX(relative.x());
             words.setRelativeY(relative.y());
         });

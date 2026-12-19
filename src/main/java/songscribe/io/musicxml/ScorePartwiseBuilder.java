@@ -20,15 +20,12 @@
 package songscribe.io.musicxml;
 
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
 
 import org.audiveris.proxymusic.ObjectFactory;
 import org.audiveris.proxymusic.ScorePartwise;
 
 import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
-import songscribe.dom.UserOffset;
 
 /**
  * Builds the whole {@link ScorePartwise} graph for a {@link Song}: the header, the single
@@ -48,8 +45,7 @@ final class ScorePartwiseBuilder {
     static ScorePartwise build(Song song, Clock clock) {
         var factory = new ObjectFactory();
 
-        // Must be an IdentityHashMap; see BuildIndex.
-        var index = new BuildIndex(new IdentityHashMap<>());
+        var index = new BuildIndex();
         var context = new BuildContext(song, factory, index, TempoMap.from(song));
 
         var scorePartwise = factory.createScorePartwise();
@@ -93,27 +89,12 @@ final class ScorePartwiseBuilder {
     }
 
     private static void buildLines(BuildContext context, ScorePartwise.Part part) {
-        var state = MeasureBuilder.newScoreState(context.song());
-        var lines = context.song().getLines();
-        var lineOutputs = new ArrayList<MeasureBuilder.LineOutput>(lines.size());
+        var lineOutputs = MeasureBuilder.buildLines(context);
 
-        for (var line : lines) {
-            var lineOutput = MeasureBuilder.buildLine(context, state, line);
-            lineOutputs.add(lineOutput);
+        for (var lineOutput : lineOutputs) {
             part.getMeasure().addAll(lineOutput.measures());
         }
 
-        addSongTempoDirection(context, part);
         NoteSpanBuilder.attach(context, lineOutputs);
-    }
-
-    /**
-     * The song tempo is not bound to a note; the reader recovers it as the first tempo
-     * {@code <direction>} in the first {@code <measure>}.
-     */
-    private static void addSongTempoDirection(BuildContext context, ScorePartwise.Part part) {
-        var tempo = DirectionBuilder.buildTempoDirection(context, context.song().getTempo(), UserOffset.NONE);
-
-        part.getMeasure().getFirst().getNoteOrBackupOrForward().add(0, tempo);
     }
 }

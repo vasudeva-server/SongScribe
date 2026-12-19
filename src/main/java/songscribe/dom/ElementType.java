@@ -24,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
 import songscribe.engraving.Staff;
+import songscribe.error.RuntimeError;
 import songscribe.engraving.StemMetrics;
 import songscribe.smufl.SMuFLGlyph;
 import songscribe.smufl.SMuFLMetadata;
@@ -212,6 +213,17 @@ public enum ElementType {
      *     mark or a key change
      */
     public @Nullable NoteValue noteValue() {
+        return value;
+    }
+
+    /**
+     * A caller that holds a note, a grace note or a rest has a value to read.
+     */
+    public NoteValue requireNoteValue() {
+        if (value == null) {
+            throw RuntimeError.exit(this + " has no note value");
+        }
+
         return value;
     }
 

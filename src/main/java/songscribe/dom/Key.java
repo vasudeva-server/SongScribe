@@ -270,24 +270,19 @@ public enum Key implements Copyable<Key> {
      * <p>Cancellation naturals always come first, so a caller may rely on the result being a
      * (possibly empty) run of naturals followed by a (possibly empty) run of sharps or flats.
      * There is no case in which a cancellation follows the key it cancels, which is why only
-     * {@link DrawnAccidental#CANCELLATION_TO_KEY_GAP_SS} ever separates the two groups, and it
-     * is what lets the MusicXML writer decide whether a {@code <cancel>} is owed by asking whether
-     * the list opens with a natural.
+     * {@link DrawnAccidental#CANCELLATION_TO_KEY_GAP_SS} ever separates the two groups.
      *
      * @param sourceKey the key in effect before the change
      * @return the accidentals to draw, in drawing order; empty when {@code sourceKey} is this key,
      *         since a key that does not change draws nothing. The returned list is immutable.
      */
-    public List<DrawnAccidental> accidentalsFrom(Key sourceKey) {
-        if (sourceKey == this) {
+    public List<DrawnAccidental> accidentalsFrom(Key sourceKey) {        if (sourceKey == this) {
             return List.of();
         }
 
         var accidentals = new ArrayList<DrawnAccidental>();
 
-        // A type change is a change of sign. NO_ACCIDENTALS has nothing to cancel, so it is only
-        // ever the target of a cancellation, never its source.
-        if (sourceKey != NO_ACCIDENTALS && Integer.signum(sourceKey.fifths) != Integer.signum(fifths)) {
+        if (cancels(sourceKey)) {
             accidentals.addAll(groupOf(sourceKey, SMuFLGlyph.ACCIDENTAL_NATURAL, accidentals.size()));
         }
 
@@ -296,6 +291,19 @@ public enum Key implements Copyable<Key> {
         }
 
         return List.copyOf(accidentals);
+    }
+
+    /**
+     * Whether a change from {@code sourceKey} into this key draws cancellation naturals: whether
+     * the two keys differ in type, that is in the sign of their count. {@link #NO_ACCIDENTALS} has
+     * nothing to cancel, so it is only ever the target of a cancellation, never its source. This is
+     * the one place the policy is decided; every consumer of the policy asks here or through
+     * {@link #accidentalsFrom}.
+     *
+     * @param sourceKey the key in effect before the change
+     */
+    public boolean cancels(Key sourceKey) {
+        return sourceKey != NO_ACCIDENTALS && Integer.signum(sourceKey.fifths) != Integer.signum(fifths);
     }
 
     public List<DrawnAccidental> signatureAccidentals() {

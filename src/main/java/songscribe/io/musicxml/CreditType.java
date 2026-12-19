@@ -19,31 +19,68 @@
  */
 package songscribe.io.musicxml;
 
+import org.audiveris.proxymusic.LeftCenterRight;
+import org.jspecify.annotations.Nullable;
+
 import songscribe.font.FontKey;
 
-/** The {@code <credit-type>} values that SongScribe defines, each with the font its words use. */
+/**
+ * The {@code <credit-type>} values that SongScribe defines, each with the font and the style its
+ * words use.
+ */
 enum CreditType implements XmlToken {
-    TITLE("title", FontKey.TITLE),
-    SUBTITLE("subtitle", FontKey.SUBTITLE),
-    COMPOSER("composer", FontKey.ATTRIBUTION),
-    LYRICIST("lyricist", FontKey.ATTRIBUTION),
-    ARRANGER("arranger", FontKey.ATTRIBUTION),
-    COMPOSITION_DATE("composition date", FontKey.ATTRIBUTION),
-    LYRICS_DATE("lyrics date", FontKey.ATTRIBUTION),
-    RIGHTS("rights", FontKey.ATTRIBUTION),
-    PLACE("place", FontKey.ATTRIBUTION),
-    UNDERLYRICS("underlyrics", FontKey.LYRICS),
-    BANGLA_LYRICS("bangla-lyrics", FontKey.BANGLA),
-    TRANSLATION("translation", FontKey.LYRICS),
-    FOOTNOTES("footnotes", FontKey.FOOTNOTE);
+    TITLE("title", FontKey.TITLE, Style.CENTERED),
+    SUBTITLE("subtitle", FontKey.SUBTITLE, Style.PLAIN),
+    COMPOSER("composer", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
+    LYRICIST("lyricist", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
+    ARRANGER("arranger", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
+    COMPOSITION_DATE("composition date", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
+    LYRICS_DATE("lyrics date", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
+    RIGHTS("rights", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
+    PLACE("place", FontKey.ATTRIBUTION, Style.ATTRIBUTION),
+    UNDERLYRICS("underlyrics", FontKey.LYRICS, Style.PLAIN),
+    BANGLA_LYRICS("bangla-lyrics", FontKey.BANGLA, Style.BANGLA),
+    TRANSLATION("translation", FontKey.LYRICS, Style.PLAIN),
+    FOOTNOTES("footnotes", FontKey.FOOTNOTE, Style.PLAIN);
+
+    /**
+     * How the words of a credit sit.
+     *
+     * @param justify the {@code justify} of the words, or {@code null} to leave it out
+     * @param xmlLang the {@code xml:lang} of the words, or {@code null} to leave it out
+     * @param shift   whether the words take the vertical offset the song stores for its attribution
+     *                block
+     */
+    record Style(@Nullable LeftCenterRight justify, @Nullable String xmlLang, Shift shift) {
+
+        enum Shift {
+            NONE,
+            ATTRIBUTION
+        }
+
+        // The Bangla ISO 639-1 code.
+        private static final String LANGUAGE_BANGLA = "bn";
+
+        static final Style PLAIN = new Style(null, null, Shift.NONE);
+        static final Style CENTERED = new Style(LeftCenterRight.CENTER, null, Shift.NONE);
+        static final Style ATTRIBUTION = new Style(null, null, Shift.ATTRIBUTION);
+        static final Style BANGLA = new Style(null, LANGUAGE_BANGLA, Shift.NONE);
+
+        boolean takesAttributionOffset() {
+            return shift == Shift.ATTRIBUTION;
+        }
+    }
 
     private final String token;
 
     final FontKey fontKey;
 
-    CreditType(String token, FontKey fontKey) {
+    final Style style;
+
+    CreditType(String token, FontKey fontKey, Style style) {
         this.token = token;
         this.fontKey = fontKey;
+        this.style = style;
     }
 
     @Override

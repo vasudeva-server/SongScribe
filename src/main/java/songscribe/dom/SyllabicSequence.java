@@ -21,7 +21,6 @@
 package songscribe.dom;
 
 import java.util.EnumMap;
-import java.util.Map;
 
 /**
  * Walks a song's elements in song order and answers the MusicXML syllabic of each syllable.
@@ -30,22 +29,16 @@ public final class SyllabicSequence {
     private final EnumMap<Script, SyllableEnd> lastEnd = new EnumMap<>(Script.class);
 
     /**
-     * Called once for every element of every line, in order.
+     * Called once for every syllable of every line, in song order. A carrier is never passed: it
+     * changes nothing, because the syllable before it already says whether its word goes on.
      *
-     * @return the syllabic of each syllable on {@code element}, keyed by script
+     * @return the syllabic of {@code syllable}, which stands in {@code script}
      */
-    public Map<Script, Syllabic> advance(StaffElement element) {
-        var syllabics = new EnumMap<Script, Syllabic>(Script.class);
+    public Syllabic advance(Script script, Lyric.Syllable syllable) {
+        var end = syllable.end();
+        var syllabic = end.syllabicAfter(lastEnd.get(script));
+        lastEnd.put(script, end);
 
-        // A carrier changes nothing: the syllable before it already says whether its word goes on.
-        element.getLyrics().forEach((script, lyric) -> {
-            if (lyric instanceof Lyric.Syllable syllable) {
-                var end = syllable.end();
-                syllabics.put(script, end.syllabicAfter(lastEnd.get(script)));
-                lastEnd.put(script, end);
-            }
-        });
-
-        return syllabics;
+        return syllabic;
     }
 }

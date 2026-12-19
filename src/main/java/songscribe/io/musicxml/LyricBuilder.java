@@ -19,18 +19,14 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.Map;
-
 import org.audiveris.proxymusic.Extend;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.ObjectFactory;
 import org.audiveris.proxymusic.StartStopContinue;
 
 import songscribe.dom.Lyric;
-import songscribe.dom.Script;
 import songscribe.dom.StaffElement;
 import songscribe.dom.SyllabicSequence;
-import songscribe.error.RuntimeError;
 import songscribe.io.LyricNumbers;
 import songscribe.io.StoredLyric;
 
@@ -45,30 +41,25 @@ final class LyricBuilder {
     private LyricBuilder() {}
 
     /**
-     * @param syllabics the syllabic of each syllable on {@code element}, from
-     *                  {@link SyllabicSequence#advance}
+     * @param syllabics advanced by every syllable written, so it must see the syllables in song
+     *                  order
      */
     static void addLyrics(
         BuildContext context,
         StaffElement element,
         Note pmNote,
-        Map<Script, songscribe.dom.Syllabic> syllabics
+        SyllabicSequence syllabics
     ) {
-        var lyrics = element.getLyrics();
-
-        if (lyrics.isEmpty()) {
-            return;
-        }
-
         var factory = context.factory();
 
-        for (var entry : lyrics.entrySet()) {
+        for (var entry : element.getLyrics().entrySet()) {
             var script = entry.getKey();
             var lyric = entry.getValue();
             var pmLyric = factory.createLyric();
             pmLyric.setNumber(Integer.toString(LyricNumbers.number(script)));
 
-            if (lyric instanceof Lyric.Carrier carrier) {
+            switch (lyric) {
+            case Lyric.Carrier carrier -> {
                 var extend = SyllabicMapping.forCarrierKind(carrier.kind());
 
                 if (extend == null) {
@@ -77,7 +68,8 @@ final class LyricBuilder {
 
                 // A carrier has no text of its own: the <extend> is the whole element.
                 pmLyric.setExtend(buildExtend(factory, extend));
-            } else if (lyric instanceof Lyric.Syllable syllable) {
+            }
+            case Lyric.Syllable syllable -> {
                 // ORDER IS LOAD-BEARING, AND NOTHING BUT THE SCHEMA CHECK ENFORCES IT.
                 // getElisionAndSyllabicAndText() is a heterogeneous List<Object> whose
                 // @XmlElements annotation admits Elision, Syllabic and TextElementData, and
@@ -86,12 +78,7 @@ final class LyricBuilder {
                 // unmarshal reads straight back into the same object graph — so no
                 // round-trip test can see it. Only validation against the MusicXML schema
                 // does: "Element 'syllabic': This element is not expected."
-                var syllabic = syllabics.get(script);
-
-                if (syllabic == null) {
-                    throw RuntimeError.exit("No syllabic for the " + script + " syllable");
-                }
-
+                var syllabic = syllabics.advance(script, syllable);
                 var choiceList = pmLyric.getElisionAndSyllabicAndText();
                 choiceList.add(SyllabicMapping.toMusicXml(syllabic));
 
@@ -107,6 +94,7 @@ final class LyricBuilder {
                     // JAXB places the element after <text> on its own.
                     pmLyric.setExtend(buildExtend(factory, StartStopContinue.START));
                 }
+            }
             }
 
             pmNote.getLyric().add(pmLyric);
