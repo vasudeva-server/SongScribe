@@ -32,6 +32,7 @@ import songscribe.dom.Direction;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Song;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.UserOffset;
 
@@ -70,7 +71,7 @@ class MusicXmlAnnotationTest extends UnitTest {
      * A hand-placed offset that is a fraction of a staff space on both axes, so the case fails if
      * either side of a conversion rounds it.
      */
-    private static final UserOffset USER_OFFSET = new UserOffset(-1.5, 3.25);
+    private static final UserOffset USER_OFFSET = new UserOffset(new Ss(-1.5), new Ss(3.25));
 
     @ParameterizedTest
     @EnumSource(Annotation.Alignment.class)

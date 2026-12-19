@@ -51,13 +51,12 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 import songscribe.dom.StaffElement;
+// The document model's stem arms, imported by their nested names: the simple name Stem is the
+// ProxyMusic <stem> node here.
 import songscribe.dom.Stem.Auto;
 import songscribe.dom.Stem.Forced;
 import songscribe.dom.Tuplet;
 import songscribe.error.RuntimeError;
-
-// The document model's stem arms, imported by their nested names: the simple name Stem is the
-// ProxyMusic <stem> node here.
 
 /**
  * Builds one ProxyMusic {@link Note} from one {@link StaffElement}, and records the pair into
@@ -109,7 +108,7 @@ final class NoteBuilder {
             return null;
         }
 
-        var typeToken = NoteTypeMapping.typeToken(value);
+        var typeToken = NoteTypeMapping.toMusicXml(value);
         var factory = ctx.factory();
         var pmNote = factory.createNote();
         var isGrace = type.isGraceNote();
@@ -259,7 +258,10 @@ final class NoteBuilder {
                 for (var articulation : articulations) {
                     var placement = factory.createEmptyPlacement();
                     MusicXmlUnits.writeOffset(
-                        articulation.getUserOffset(), placement::setRelativeX, placement::setRelativeY);
+                        articulation.getUserOffset(), relative -> {
+            placement.setRelativeX(relative.x());
+            placement.setRelativeY(relative.y());
+        });
                     members.add(switch (articulation.getType()) {
                         case ACCENT -> factory.createArticulationsAccent(placement);
                         case STACCATO -> factory.createArticulationsStaccato(placement);
@@ -278,7 +280,10 @@ final class NoteBuilder {
             var pmDynamics = factory.createDynamics();
             pmDynamics.setPlacement(AboveBelow.ABOVE);
             MusicXmlUnits.writeOffset(
-                dynamic.getUserOffset(), pmDynamics::setRelativeX, pmDynamics::setRelativeY);
+                dynamic.getUserOffset(), relative -> {
+            pmDynamics.setRelativeX(relative.x());
+            pmDynamics.setRelativeY(relative.y());
+        });
             pmDynamics.getPOrPpOrPpp().add(dynamicMark(ctx, dynamic.getType()));
             addNotation(ctx, pmNote, pmDynamics);
         }
@@ -288,7 +293,10 @@ final class NoteBuilder {
         if (fermata != null) {
             var pmFermata = factory.createFermata();
             MusicXmlUnits.writeOffset(
-                fermata.getUserOffset(), pmFermata::setRelativeX, pmFermata::setRelativeY);
+                fermata.getUserOffset(), relative -> {
+            pmFermata.setRelativeX(relative.x());
+            pmFermata.setRelativeY(relative.y());
+        });
             addNotation(ctx, pmNote, pmFermata);
         }
     }
@@ -324,7 +332,7 @@ final class NoteBuilder {
         var alterSemitones = PitchSpelling.soundingAlterFor(element);
         var pmPitch = ctx.factory().createPitch();
 
-        pmPitch.setStep(PitchSpelling.stepFor(spelling.pitchClass()));
+        pmPitch.setStep(PitchSpelling.toMusicXml(spelling.pitchClass()));
 
         if (alterSemitones != 0) {
             pmPitch.setAlter(BigDecimal.valueOf(alterSemitones));
@@ -346,7 +354,7 @@ final class NoteBuilder {
         }
 
         var pmAccidental = ctx.factory().createAccidental();
-        pmAccidental.setValue(AccidentalMapping.forAccidental(accidental));
+        pmAccidental.setValue(AccidentalMapping.toMusicXml(accidental));
 
         return pmAccidental;
     }
@@ -386,7 +394,7 @@ final class NoteBuilder {
 
         timeModification.setActualNotes(BigInteger.valueOf(tuplet.getGrade().number()));
         timeModification.setNormalNotes(BigInteger.valueOf(ratio.normalNotes()));
-        timeModification.setNormalType(NoteTypeMapping.typeToken(value));
+        timeModification.setNormalType(NoteTypeMapping.toMusicXml(value));
 
         var normalDots = timeModification.getNormalDot();
 

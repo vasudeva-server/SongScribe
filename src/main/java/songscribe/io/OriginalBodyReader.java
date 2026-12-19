@@ -161,7 +161,7 @@ final class OriginalBodyReader extends LegacyBodyReader {
 
                 if (!line.hasIndex(index)) {
                     throw DocumentValidation.corrupt(
-                        "Corrupt document: legacy tempo position index out of range: {}, element count: {}",
+                        "legacy tempo position index out of range: {}, element count: {}",
                         index, elementCount);
                 }
 

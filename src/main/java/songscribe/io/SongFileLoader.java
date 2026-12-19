@@ -21,16 +21,19 @@ package songscribe.io;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.function.BiFunction;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
 import songscribe.FileExtensions;
+import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.RefusedSongException;
+import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.Ss;
+import songscribe.dom.StrandedKeyChangeException;
 import songscribe.io.musicxml.ForeignSoftwareException;
-import songscribe.io.musicxml.InvalidFormatException;
 import songscribe.io.musicxml.MusicXmlReader;
 import songscribe.io.musicxml.UnsupportedVersionException;
 import songscribe.util.FileUtils;
@@ -60,40 +63,55 @@ public final class SongFileLoader {
      *         paired grace note that conflicts with the lyric of the grace note;
      *         {@link SongLoadResult.IoError} when the file cannot be read.
      *     <li>{@code .musicxml} or {@code .xml}: {@link SongLoadResult.Success};
-     *         {@link SongLoadResult.InvalidFileFormat} for a root element other than
-     *         {@code <score-partwise>}, or a MusicXML version that is missing, unparseable or
-     *         older than the one this program writes; otherwise, whatever the content,
+     *         {@link SongLoadResult.InvalidFileFormat} for every document SongScribe refuses for
+     *         its content: one that is not well formed, has the wrong root element or MusicXML
+     *         version, holds a value damaged beyond reading, or states something a SongScribe
+     *         song cannot hold or that SongScribe never writes; otherwise, whatever the content,
      *         {@link SongLoadResult.WrongSoftware} for a document another program wrote and
      *         {@link SongLoadResult.UnsupportedVersion} for one written by a SongScribe version
-     *         this program does not read; {@link SongLoadResult.InvalidFileFormat} for a
-     *         note or a syllable in a form that a SongScribe song cannot hold, whose detail names
-     *         the value for more dots than {@link songscribe.dom.Dots} has, a pitch off the staff
-     *         grid or an unknown note type, and names the element for an absent note type or an
-     *         unknown kind of syllable;
-     *         {@link SongLoadResult.StrandedKeyChange};
-     *         {@link SongLoadResult.ParseError} for a document that is not well formed, holds a
-     *         value damaged beyond reading, has a speed out of range, or has a syllable on the host
-     *         of a paired grace note that conflicts with the lyric of the grace note;
+     *         this program does not read; {@link SongLoadResult.StrandedKeyChange};
      *         {@link SongLoadResult.IoError} when the file cannot be read.
      *     <li>any other extension, or none: {@link SongLoadResult.UnsupportedFileFormat}, naming
      *         the extension.
      *     </ul>
-     *     A reader that fails on a defect in this program, not in the file, gives
-     *     {@link SongLoadResult.ParseError}.
+     *     A reader that fails on a defect in this program, not in the file, gives the result of
+     *     a damaged document of its format: {@link SongLoadResult.ParseError} for {@code .mssw},
+     *     {@link SongLoadResult.InvalidFileFormat} for MusicXML.
      */
     public static SongLoadResult load(File file, Ss lineWidth) {
-        try {
-            if (FileUtils.hasExtension(file, FileExtensions.SONGWRITER)) {
-                return loadLegacy(file, lineWidth);
-            }
+        if (FileUtils.hasExtension(file, FileExtensions.SONGWRITER)) {
+            return read(file, () -> loadLegacy(file, lineWidth), SongLoadResult.ParseError::new);
+        }
 
-            if (FileUtils.hasExtension(file, FileExtensions.MUSICXML, FileExtensions.XML)) {
-                return loadMusicXml(file, lineWidth);
-            }
+        if (FileUtils.hasExtension(file, FileExtensions.MUSICXML, FileExtensions.XML)) {
+            return read(file, () -> loadMusicXml(file, lineWidth), SongLoadResult.InvalidFileFormat::new);
+        }
+
+        return new SongLoadResult.UnsupportedFileFormat(file, FileUtils.getExtension(file.getName()));
+    }
+
+    @FunctionalInterface
+    private interface SongRead {
+        SongLoadResult read() throws IOException, SAXException, RefusedSongException;
+    }
+
+    /**
+     * @param damaged the result of a document of this format that SongScribe refuses for its
+     *     content
+     */
+    private static SongLoadResult read(
+        File file, SongRead songRead, BiFunction<File, SAXException, SongLoadResult.Failure> damaged
+    ) {
+        try {
+            return songRead.read();
         } catch (RefusedSongException e) {
-            return SongLoadResult.refused(file, e);
+            return switch (e) {
+                case StrandedKeyChangeException stranded -> new SongLoadResult.StrandedKeyChange(file, stranded);
+                case ConflictingHostSyllableException _, SpeedOutOfRangeException _ ->
+                    damaged.apply(file, DocumentValidation.corrupt("{}", e.getMessage()));
+            };
         } catch (SAXException e) {
-            return new SongLoadResult.ParseError(file, e);
+            return damaged.apply(file, e);
         } catch (IOException e) {
             return new SongLoadResult.IoError(file, e);
         } catch (RuntimeException e) {
@@ -103,10 +121,8 @@ public final class SongFileLoader {
             // a damaged file, because taking the application down is the wrong answer to a file
             // the user merely tried to open.
             LOG.error("Unexpected failure reading file '{}'", file.getName(), e);
-            return new SongLoadResult.ParseError(file, new SAXException("Unexpected reader failure", e));
+            return damaged.apply(file, new SAXException("Unexpected reader failure", e));
         }
-
-        return new SongLoadResult.UnsupportedFileFormat(file, FileUtils.getExtension(file.getName()));
     }
 
     private static SongLoadResult loadLegacy(File file, Ss lineWidth)
@@ -126,8 +142,6 @@ public final class SongFileLoader {
             return new SongLoadResult.WrongSoftware(file, e.software());
         } catch (UnsupportedVersionException e) {
             return new SongLoadResult.UnsupportedVersion(file, e.version());
-        } catch (InvalidFormatException e) {
-            return new SongLoadResult.InvalidFileFormat(file, e.detail());
         }
     }
 }

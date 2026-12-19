@@ -54,7 +54,7 @@ enum LegacyKeyType {
         try {
             return valueOf(str);
         } catch (IllegalArgumentException e) {
-            throw DocumentValidation.corrupt("Corrupt document: unknown key type: '{}'", str);
+            throw DocumentValidation.corrupt("unknown key type: '{}'", str);
         }
     }
 
@@ -67,14 +67,14 @@ enum LegacyKeyType {
     Key keyFor(int accidentalCount) throws SAXException {
         if (accidentalCount < 0) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: negative accidental count: {}", accidentalCount);
+                "negative accidental count: {}", accidentalCount);
         }
 
         try {
             return Key.ofFifths(sign * accidentalCount);
         } catch (IllegalArgumentException e) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: invalid key: {} with {} accidentals",
+                "invalid key: {} with {} accidentals",
                 this,
                 accidentalCount);
         }

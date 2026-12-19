@@ -94,7 +94,7 @@ class HeaderRoundTripTest extends UnitTest {
         var layout = new StoredLayout(
             new Ss(TEST_LINE_WIDTH.value() + LINE_WIDTH_EXTRA_SS),
             new LineRest(LineRest.DEFAULT.valueSs() + LINE_REST_EXTRA_SS),
-            ATTRIBUTION_OFFSET_SS);
+            new Ss(ATTRIBUTION_OFFSET_SS));
         var song = atLayout(layout, () -> fullSong(EnumSet.noneOf(FontKey.class)));
         song.setRowHeightAdjustmentSs(new Ss(ROW_HEIGHT_ADJUSTMENT_SS));
 

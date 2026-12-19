@@ -33,11 +33,15 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
+import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.Schema;
+import javax.xml.validation.SchemaFactory;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Marshaller;
+import jakarta.xml.bind.ValidationEvent;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.util.StreamWriterDelegate;
 import org.jspecify.annotations.Nullable;
@@ -46,6 +50,7 @@ import org.slf4j.LoggerFactory;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
+import songscribe.io.DamagedDocumentException;
 import songscribe.io.SafeXmlParser;
 
 /**
@@ -85,6 +90,22 @@ public final class MusicXmlSerializer {
             throw new IllegalStateException("Failed to build the MusicXML JAXB context", e);
         }
     }
+
+    /**
+     * The rule name that the W3C XML Schema validator puts first in its message for a value that
+     * is not on its type's list of words (XML Schema Part 1, appendix C).
+     */
+    private static final String ENUMERATION_RULE = "cvc-enumeration-valid";
+
+    /** The schema that ProxyMusic's classes are generated from, bundled in its jar. */
+    private static final String MUSICXML_SCHEMA = "/META-INF/jaxb/xsd/musicxml.xsd";
+
+    private static final String XML_NAMESPACE_SCHEMA = "xml.xsd";
+
+    private static final String XLINK_SCHEMA = "xlink.xsd";
+
+    /** Compiled once because compiling it takes far longer than reading a song. */
+    private static final Schema SCHEMA = newSchema();
 
     /**
      * Reads nothing outside the document it is given, as {@link SafeXmlParser#newHardenedFactory()}
@@ -136,7 +157,7 @@ public final class MusicXmlSerializer {
      * Takes an {@link InputSource} so that {@code MusicXmlReader}'s two {@code read} overloads
      * share one parse path.
      */
-    public static ParsedDocument unmarshal(InputSource source) throws IOException, SAXException {
+    public static ParsedDocument unmarshal(InputSource source) throws IOException, DamagedDocumentException {
         try {
             var streamReader = INPUT_FACTORY.createXMLStreamReader(streamSourceFor(source));
 
@@ -148,15 +169,15 @@ public final class MusicXmlSerializer {
                 closeQuietly(streamReader);
             }
         } catch (JAXBException | XMLStreamException e) {
-            throw new SAXException(parseFailureMessage(null, e), e);
+            throw new DamagedDocumentException(parseFailureMessage(null, e), e);
         }
     }
 
     private static ParsedDocument unmarshal(XMLStreamReader streamReader)
-        throws JAXBException, SAXException, XMLStreamException {
+        throws JAXBException, DamagedDocumentException, XMLStreamException {
         while (streamReader.getEventType() != XMLStreamConstants.START_ELEMENT) {
             if (!streamReader.hasNext()) {
-                throw new SAXException("The MusicXML document has no root element");
+                throw new DamagedDocumentException("The MusicXML document has no root element");
             }
 
             streamReader.next();
@@ -168,22 +189,25 @@ public final class MusicXmlSerializer {
 
         var unmarshaller = CONTEXT.createUnmarshaller();
 
+        unmarshaller.setSchema(SCHEMA);
+
         // Where the reader stood when a value was rejected. JAXB's own message names
         // the value but not the element it came from ("Not a number: xyz"), and the
         // load path's diagnostics are worth more than that.
         var location = new String[1];
 
-        // JAXB's default is to swallow a value it cannot convert and leave the field
-        // at its default, so a non-numeric <octave> would load as a valid song.
+        // JAXB swallows a value it cannot convert and leaves the field at its default, so
+        // a non-numeric <octave> would load as a valid song. It also stores null, with no
+        // event of its own, for a word that is not on its schema list, so a misspelled
+        // <bar-style> would load as a song with no barline there. Only the schema
+        // validator reports that word.
         //
-        // Only conversion failures abort. Everything else a document can surprise JAXB
-        // with — chiefly an element the schema does not allow there — stays tolerated:
-        // refusing to open a file over a construct this program does not model is worse
-        // than ignoring it. A value that is not the kind of thing it claims to be is
-        // different in kind: there is nothing to ignore, only a number that would silently
-        // become a default.
+        // Every other validation event stays tolerated, chiefly an element the schema does
+        // not allow in its place: files from older versions of this program are not known
+        // to be schema-valid, and refusing one over a construct this program ignores is
+        // worse than ignoring it.
         unmarshaller.setEventHandler(event -> {
-            if (!(event.getLinkedException() instanceof NumberFormatException)) {
+            if (!refuses(event)) {
                 return true;
             }
 
@@ -199,13 +223,26 @@ public final class MusicXmlSerializer {
             // line and column — in its linked exception. Dropping it would turn
             // every load-path diagnostic into "unmarshal failed".
             var cause = causeOf(e);
-            throw new SAXException(parseFailureMessage(location[0], cause), cause);
+            throw new DamagedDocumentException(parseFailureMessage(location[0], cause), cause);
         } catch (NumberFormatException e) {
             // Not every conversion reaches the event handler: a malformed decimal goes
             // straight to BigDecimal's constructor and leaves the unmarshaller
             // unwrapped, which would escape read()'s declared exceptions entirely.
-            throw new SAXException(parseFailureMessage(describeLocation(streamReader), e), e);
+            throw new DamagedDocumentException(parseFailureMessage(describeLocation(streamReader), e), e);
         }
+    }
+
+    /**
+     * A number that would silently become a default, or a listed word that would silently
+     * become absent.
+     */
+    private static boolean refuses(ValidationEvent event) {
+        if (event.getLinkedException() instanceof NumberFormatException) {
+            return true;
+        }
+
+        var message = event.getMessage();
+        return message != null && message.startsWith(ENUMERATION_RULE);
     }
 
     /**
@@ -762,6 +799,37 @@ public final class MusicXmlSerializer {
             (publicID, systemID, baseURI, namespace) -> new ByteArrayInputStream(new byte[0]));
 
         return factory;
+    }
+
+    private static Schema newSchema() {
+        var factory = SchemaFactory.newDefaultInstance();
+
+        try {
+            // Nothing a schema document names is fetched: every document is listed below.
+            factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+
+            // The jar's musicxml.xsd imports xml.xsd and xlink.xsd from beside itself, and
+            // the jar does not hold them. The factory skips the import of a namespace that
+            // an earlier source already defines, so these two must come first.
+            return factory.newSchema(new Source[] {
+                schemaSource(MusicXmlSerializer.class, XML_NAMESPACE_SCHEMA),
+                schemaSource(MusicXmlSerializer.class, XLINK_SCHEMA),
+                schemaSource(ScorePartwise.class, MUSICXML_SCHEMA)
+            });
+        } catch (SAXException e) {
+            throw new IllegalStateException("Failed to compile the MusicXML schema", e);
+        }
+    }
+
+    private static Source schemaSource(Class<?> owner, String resource) {
+        var url = owner.getResource(resource);
+
+        if (url == null) {
+            throw new IllegalStateException("Missing schema resource " + resource);
+        }
+
+        return new StreamSource(url.toExternalForm());
     }
 
     /**

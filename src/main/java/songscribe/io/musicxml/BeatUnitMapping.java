@@ -19,10 +19,11 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.EnumSet;
 
 import songscribe.dom.BeatUnit;
+import songscribe.io.DamagedDocumentException;
+import songscribe.io.TagName;
 
 /**
  * Bidirectional lookup table between SongScribe {@link BeatUnit} values and
@@ -32,44 +33,25 @@ import songscribe.dom.BeatUnit;
  */
 final class BeatUnitMapping {
 
-    // Derived from the same token/dot derivation entryFor uses, so the two directions cannot
-    // drift apart.
-
-    private static final Map<BeatUnitEntry, BeatUnit> REVERSE_MAP = buildReverseMap();
+    private static final MusicXmlLookup<BeatUnit, BeatUnitEntry> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(BeatUnit.class), BeatUnitMapping::toMusicXml);
 
     private BeatUnitMapping() {}
 
-    private static Map<BeatUnitEntry, BeatUnit> buildReverseMap() {
-        var reverse = new HashMap<BeatUnitEntry, BeatUnit>();
-
-        for (var unit : BeatUnit.values()) {
-            reverse.put(entryFor(unit), unit);
-        }
-
-        return Map.copyOf(reverse);
-    }
-
-    static BeatUnitEntry entryFor(BeatUnit unit) {
+    static BeatUnitEntry toMusicXml(BeatUnit unit) {
         return new BeatUnitEntry(
-            NoteTypeMapping.typeToken(unit.noteValue()), unit.dotted() ? 1 : 0);
+            NoteTypeMapping.toMusicXml(unit.noteValue()), unit.dotted() ? 1 : 0);
     }
 
     /**
      * @param token    the {@code <beat-unit>} or {@code <metronome-type>} text, trimmed
      * @param dotCount the number of {@code <beat-unit-dot/>} or {@code <metronome-dot/>} children
-     * @invariant for every {@link BeatUnit}, passing the token and dot count of its
-     *     {@link #entryFor} returns that unit
-     * @throws InvalidFormatException for a token and dot count that no {@link BeatUnit} maps to
+     * @param element  the {@code <beat-unit>} or {@code <metronome-type>} element that stated
+     *                 {@code token}
+     * @throws DamagedDocumentException for a token and dot count that no {@link BeatUnit} maps to
      */
-    static BeatUnit beatUnitFor(String token, int dotCount) throws InvalidFormatException {
-        var unit = REVERSE_MAP.get(new BeatUnitEntry(token, dotCount));
-
-        if (unit == null) {
-            throw new InvalidFormatException(
-                "Unrecognised beat unit: '" + token + "' with " + dotCount + " dot(s)");
-        }
-
-        return unit;
+    static BeatUnit fromMusicXml(String token, int dotCount, TagName element) throws DamagedDocumentException {
+        return LOOKUP.read(new BeatUnitEntry(token, dotCount), element);
     }
 
     record BeatUnitEntry(String token, int dotCount) {}

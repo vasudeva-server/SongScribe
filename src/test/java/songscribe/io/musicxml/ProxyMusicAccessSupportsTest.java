@@ -19,22 +19,19 @@
  */
 package songscribe.io.musicxml;
 
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.audiveris.proxymusic.ObjectFactory;
+import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
-import songscribe.dom.Syllabic;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A syllabic that SongScribe writes is read back as the same syllabic. */
-class SyllabicMappingTest extends UnitTest {
+class ProxyMusicAccessSupportsTest extends UnitTest {
 
-    @ParameterizedTest
-    @EnumSource(Syllabic.class)
-    void testEverySyllabicReadsBackFromItsWrittenValue(Syllabic syllabic) {
-        var written = SyllabicMapping.forSyllabic(syllabic);
+    @Test
+    void testAScoreWithoutAnEncodingBlockDeclaresNoSupports() {
+        var score = new ObjectFactory().createScorePartwise();
 
-        assertThat(SyllabicMapping.forValue(written)).isSameAs(syllabic);
+        assertThat(ProxyMusicAccess.supports(score)).isEmpty();
     }
 }

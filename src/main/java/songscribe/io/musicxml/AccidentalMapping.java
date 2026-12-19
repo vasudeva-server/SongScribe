@@ -19,28 +19,23 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumSet;
 import java.util.Map;
 
 import org.audiveris.proxymusic.AccidentalValue;
 
 import songscribe.dom.Accidental;
+import songscribe.io.DamagedDocumentException;
+import songscribe.io.TagName;
 
 /**
  * Bidirectional lookup between SongScribe {@link Accidental} values and
  * their MusicXML {@code <accidental>} glyph.
- *
- * <p>Every {@link Accidental} has a glyph. {@link #forValue} reads those glyphs back, and the two
- * retired ones as well.
  */
 final class AccidentalMapping {
 
-    private static final Map<AccidentalValue, Accidental> REVERSE_MAP = Map.of(
-        AccidentalValue.NATURAL,      Accidental.NATURAL,
-        AccidentalValue.FLAT,         Accidental.FLAT,
-        AccidentalValue.SHARP,        Accidental.SHARP,
-        AccidentalValue.FLAT_FLAT,    Accidental.DOUBLE_FLAT,
-        AccidentalValue.DOUBLE_SHARP, Accidental.DOUBLE_SHARP
-    );
+    private static final MusicXmlLookup<Accidental, AccidentalValue> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(Accidental.class), AccidentalMapping::toMusicXml);
 
     /** The glyphs that earlier SongScribe versions wrote for the retired natural-flat and natural-sharp. */
     private static final Map<AccidentalValue, Accidental> RETIRED_MAP = Map.of(
@@ -50,7 +45,7 @@ final class AccidentalMapping {
 
     private AccidentalMapping() {}
 
-    static AccidentalValue forAccidental(Accidental accidental) {
+    static AccidentalValue toMusicXml(Accidental accidental) {
         return switch (accidental) {
             case NATURAL -> AccidentalValue.NATURAL;
             case FLAT -> AccidentalValue.FLAT;
@@ -62,22 +57,21 @@ final class AccidentalMapping {
 
     /**
      * The accidental that {@code value} stands for, whether SongScribe writes the glyph now or
-     * wrote it in an earlier version ({@link #isRetired}).
+     * wrote it in an earlier version.
      *
-     * @throws InvalidFormatException for a glyph that no SongScribe version wrote
+     * @invariant a natural-flat reads as a flat and a natural-sharp as a sharp, and
+     *     {@link #isRetired} is {@code true} for each: a natural-flat cancels an earlier double
+     *     flat, so the note sounds as a single flat, and a natural-sharp likewise
+     * @throws DamagedDocumentException for a glyph that no SongScribe version wrote
      */
-    static Accidental forValue(AccidentalValue value) throws InvalidFormatException {
-        var accidental = REVERSE_MAP.get(value);
+    static Accidental fromMusicXml(AccidentalValue value) throws DamagedDocumentException {
+        var retired = RETIRED_MAP.get(value);
 
-        if (accidental == null) {
-            accidental = RETIRED_MAP.get(value);
+        if (retired != null) {
+            return retired;
         }
 
-        if (accidental == null) {
-            throw new InvalidFormatException("Unrecognised <accidental>: '" + value.value() + '\'');
-        }
-
-        return accidental;
+        return LOOKUP.read(value, new TagName(MusicXmlTags.ACCIDENTAL));
     }
 
     static boolean isRetired(AccidentalValue value) {

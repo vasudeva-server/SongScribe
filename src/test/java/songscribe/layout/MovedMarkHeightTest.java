@@ -41,6 +41,7 @@ import songscribe.dom.Line;
 import songscribe.dom.NoteValue;
 import songscribe.dom.OffsetMark;
 import songscribe.dom.Span;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StoredLayout;
 import songscribe.dom.UserOffset;
@@ -96,7 +97,7 @@ class MovedMarkHeightTest extends UnitTest {
             return new MovableMark(
                 () -> LineLayouts.layOut(line),
                 userYOffsetSs -> {
-                    mark.setUserOffset(UserOffset.vertical(userYOffsetSs));
+                    mark.setUserOffset(UserOffset.vertical(new Ss(userYOffsetSs)));
 
                     return LineLayouts.layOut(line);
                 },
@@ -240,13 +241,13 @@ class MovedMarkHeightTest extends UnitTest {
     private static MovableMark credits() {
         DoubleFunction<LayoutResult> layOutMovedBy = userYOffsetSs -> {
             var layout = testLayout();
-            var movedLayout = new StoredLayout(layout.lineWidth(), layout.lineRest(), userYOffsetSs);
+            var movedLayout = new StoredLayout(layout.lineWidth(), layout.lineRest(), new Ss(userYOffsetSs));
             var song = atLayout(movedLayout, () -> compactSong(Key.NO_ACCIDENTALS, FOUR_NOTES, EMPTY_LINE));
 
             return LineLayouts.layOut(song.getLine(0));
         };
 
-        return new MovableMark(() -> layOutMovedBy.apply(testLayout().attributionUserYOffsetSs()), layOutMovedBy,
+        return new MovableMark(() -> layOutMovedBy.apply(testLayout().attributionUserYOffsetSs().value()), layOutMovedBy,
             result -> {
                 var credits = result.decorationLayouts().attribution();
                 assertThat(credits).isNotNull();

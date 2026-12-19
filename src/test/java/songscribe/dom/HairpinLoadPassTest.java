@@ -54,7 +54,7 @@ class HairpinLoadPassTest extends UnitTest {
 
     private static final String FOUR_NOTES = PITCH + " " + PITCH + " " + PITCH + " " + PITCH;
 
-    private static final UserOffset OFFSET = new UserOffset(0.75, 1.5);
+    private static final UserOffset OFFSET = new UserOffset(new Ss(0.75), new Ss(1.5));
 
     /**
      * One pending hairpin over {@link #SPAN} that the pass adds.

@@ -37,6 +37,7 @@ import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
+import songscribe.dom.Syllabic;
 
 import static songscribe.UnitTest.FIXED_CLOCK;
 import static songscribe.io.XmlFixtures.attr;
@@ -81,7 +82,6 @@ final class MusicXmlRoundTripSupport {
     static final String LYRIC          = "lyric";
     static final String SYLLABIC       = "syllabic";
     static final String LYRIC_TEXT     = "text";
-    static final String BEAM           = "beam";
     static final String TIED           = "tied";
     static final String SLIDE          = "slide";
     static final String TIME_MOD       = "time-modification";
@@ -161,8 +161,7 @@ final class MusicXmlRoundTripSupport {
     private static final String MIDDLE_C_OCTAVE = "4";
 
     /** The {@code <pitch>} of middle C. */
-    static final String MIDDLE_C_PITCH =
-        element(PITCH, element(STEP, MIDDLE_C_STEP) + element(OCTAVE, MIDDLE_C_OCTAVE));
+    static final String MIDDLE_C_PITCH = pitchInMiddleCOctave(MIDDLE_C_STEP);
 
     private static final String NOTE_INDENT = "      ";
     private static final String NOTE_CHILD_INDENT = "        ";
@@ -218,6 +217,10 @@ final class MusicXmlRoundTripSupport {
         return openTag(MISCELLANEOUS_FIELD, "name", field.token()) + text + closeTag(MISCELLANEOUS_FIELD);
     }
 
+    private static String pitchInMiddleCOctave(String step) {
+        return element(PITCH, element(STEP, step) + element(OCTAVE, MIDDLE_C_OCTAVE));
+    }
+
     /**
      * A {@code <note>} inside a measure body, holding {@code children} in order, one per line.
      * An empty child is left out, so a caller can pass a marker it may not need.
@@ -236,10 +239,18 @@ final class MusicXmlRoundTripSupport {
 
     /** A middle-C eighth note carrying {@code markers} after its {@code <type>}. */
     static String middleCEighth(String... markers) {
+        return eighthOnStep(MIDDLE_C_STEP, markers);
+    }
+
+    /**
+     * An eighth note whose {@code <step>} is {@code step}, in middle C's octave, carrying
+     * {@code markers} after its {@code <type>}.
+     */
+    static String eighthOnStep(String step, String... markers) {
         var children = new ArrayList<>(List.of(
-            MIDDLE_C_PITCH,
+            pitchInMiddleCOctave(step),
             element(DURATION, EIGHTH_DURATION),
-            element(NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.EIGHTH))));
+            element(NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH))));
         children.addAll(List.of(markers));
 
         return note(children.toArray(String[]::new));
@@ -254,7 +265,7 @@ final class MusicXmlRoundTripSupport {
     /** A {@code <lyric>} of one whole word. Both file formats write it so. */
     static String lyricNumbered(int number) {
         return openTag(LYRIC, ATTR_NUMBER, Integer.toString(number))
-            + element(SYLLABIC, "single")
+            + element(SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())
             + element(LYRIC_TEXT, SYLLABLE)
             + closeTag(LYRIC);
     }
@@ -276,12 +287,12 @@ final class MusicXmlRoundTripSupport {
 
     /** The content of a metronome that states a quarter note equal to {@code noteType}. */
     static String beatChangeTo(String noteType) {
-        return metronomeNote(NoteTypeMapping.typeToken(NoteValue.QUARTER)) + element("metronome-relation", "equals")
+        return metronomeNote(NoteTypeMapping.toMusicXml(NoteValue.QUARTER)) + element(MusicXmlTags.METRONOME_RELATION, "equals")
             + metronomeNote(noteType);
     }
 
     private static String metronomeNote(String noteType) {
-        return element("metronome-note", element("metronome-type", noteType));
+        return element(MusicXmlTags.METRONOME_NOTE, element("metronome-type", noteType));
     }
 
     /** A {@code <barline>} with no style whose {@code <ending>} is numbered {@code endingNumber}. */
@@ -294,7 +305,7 @@ final class MusicXmlRoundTripSupport {
 
     /** A {@code <time-modification>} stating {@code actualNotes} in the time of {@code normalNotes} eighths. */
     static String timeModification(String actualNotes, String normalNotes) {
-        return timeModification(actualNotes, normalNotes, NoteTypeMapping.typeToken(NoteValue.EIGHTH));
+        return timeModification(actualNotes, normalNotes, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH));
     }
 
     /** A {@code <time-modification>} stating {@code actualNotes} in the time of {@code normalNotes} notes of {@code normalType}. */
@@ -315,11 +326,6 @@ final class MusicXmlRoundTripSupport {
     /** The {@code <tuplet>} bracket marker of {@code type}, which only the outer notes carry. */
     static String tupletBracket(String type) {
         return element(NOTATIONS, emptyTag(TUPLET, ATTR_TYPE, type));
-    }
-
-    /** A middle-C eighth note whose {@code <type>} is {@code typeToken}. */
-    static String middleCWithType(String typeToken) {
-        return note(MIDDLE_C_PITCH, element(DURATION, EIGHTH_DURATION), element(NOTE_TYPE, typeToken));
     }
 
     static String writeToString(Song song) throws Exception {

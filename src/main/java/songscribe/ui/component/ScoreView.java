@@ -378,7 +378,7 @@ public final class ScoreView
                 OptionDialogs.showErrorMessage(
                     null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ALERT_MUSICXML_INVALID, fileName)
                 );
-                LOG.error("Refused to open '{}': invalid MusicXML ({})", fileName, e.detail());
+                LOG.error("Refused to open '{}': invalid MusicXML", fileName, e.cause());
                 yield false;
             }
             case SongLoadResult.StrandedKeyChange e -> {

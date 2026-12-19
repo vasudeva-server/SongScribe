@@ -19,7 +19,6 @@
  */
 package songscribe.io.musicxml;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,8 +38,12 @@ import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.StartStopDiscontinue;
 import org.audiveris.proxymusic.StemValue;
 import org.audiveris.proxymusic.Supports;
+import org.audiveris.proxymusic.Wedge;
+import org.audiveris.proxymusic.WedgeType;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
+
+import songscribe.io.DamagedDocumentException;
 
 /**
  * The reads of the generated ProxyMusic object graph that are more than a null
@@ -60,9 +63,9 @@ final class ProxyMusicAccess {
 
     private ProxyMusicAccess() {}
 
-    static <T> T require(@Nullable T value, String detail) throws InvalidFormatException {
+    static <T> T require(@Nullable T value, String detail) throws DamagedDocumentException {
         if (value == null) {
-            throw new InvalidFormatException(detail);
+            throw new DamagedDocumentException(detail);
         }
 
         return value;
@@ -135,6 +138,7 @@ final class ProxyMusicAccess {
 
         return firstJaxbValue(encoding.getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SOFTWARE, String.class);
     }
+
     /**
      * Empty when the score has no {@code <encoding>}.
      */
@@ -147,7 +151,6 @@ final class ProxyMusicAccess {
 
         return jaxbValues(encoding.getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SUPPORTS, Supports.class);
     }
-
 
     /**
      * {@code null} when it states none. Absence takes no fallback: {@code 0} is C major, a key
@@ -162,10 +165,13 @@ final class ProxyMusicAccess {
         return isYes(print.getNewSystem());
     }
 
-    /** {@code null} when the barline omits it. */
-    static @Nullable BarStyle barStyle(Barline barline) {
-        var barStyle = barline.getBarStyle();
-        return barStyle == null ? null : barStyle.getValue();
+    static BarStyle barStyle(Barline barline) throws DamagedDocumentException {
+        var barStyle = require(barline.getBarStyle(), "<barline> is missing its <bar-style> element");
+        return require(barStyle.getValue(), "<bar-style> states no style");
+    }
+
+    static WedgeType wedgeType(Wedge wedge) throws DamagedDocumentException {
+        return require(wedge.getType(), "<wedge> is missing its type attribute");
     }
 
     /** {@code null} when there is no repeat. */
@@ -178,7 +184,7 @@ final class ProxyMusicAccess {
     /**
      * {@code null} when it carries none.
      */
-    static @Nullable EndingMarker endingMarker(Barline barline) throws InvalidFormatException {
+    static @Nullable EndingMarker endingMarker(Barline barline) throws DamagedDocumentException {
         var ending = barline.getEnding();
 
         if (ending == null) {
@@ -189,21 +195,15 @@ final class ProxyMusicAccess {
         var number = XmlToken.forToken(EndingNumber.class, token);
 
         if (number == null) {
-            throw new InvalidFormatException("Unrecognised <ending number>: '" + token + '\'');
+            throw new DamagedDocumentException("Unrecognised <ending number>: '" + token + '\'');
         }
 
-        return new EndingMarker(number, ending.getType(), ending.getRelativeX(), ending.getRelativeY());
+        var type = require(ending.getType(), "<ending> is missing its type attribute");
+        return new EndingMarker(
+            number, type, new RelativeTenths(ending.getRelativeX(), ending.getRelativeY()));
     }
 
-    /**
-     * {@code type} may be null for malformed input.
-     */
-    record EndingMarker(
-        EndingNumber number,
-        @Nullable StartStopDiscontinue type,
-        @Nullable BigDecimal relativeX,
-        @Nullable BigDecimal relativeY
-    ) {}
+    record EndingMarker(EndingNumber number, StartStopDiscontinue type, RelativeTenths relative) {}
 
     /** {@code null} when the note omits the element. */
     static @Nullable String noteTypeToken(Note note) {
@@ -211,7 +211,7 @@ final class ProxyMusicAccess {
         return noteType == null ? null : noteType.getValue();
     }
 
-    static String requireNoteTypeToken(Note note) throws InvalidFormatException {
+    static String requireNoteTypeToken(Note note) throws DamagedDocumentException {
         return require(noteTypeToken(note), "<note> is missing its <type> element");
     }
 
@@ -224,17 +224,12 @@ final class ProxyMusicAccess {
     }
 
     /**
-     * {@code null} when the note carries no usable {@code <pitch>} — a rest, or a
-     * {@code <pitch>} whose {@code <step>} is absent. {@code <alter>} is not exposed:
-     * pitch is recovered from step and octave.
+     * Only for a note that is not a rest: {@link #isRest} tells a rest apart. {@code <alter>} is
+     * not consulted: pitch is recovered from step and octave.
      */
-    static @Nullable Pitch pitch(Note note) {
-        var pitch = note.getPitch();
-
-        if (pitch == null || pitch.getStep() == null) {
-            return null;
-        }
-
+    static Pitch pitch(Note note) throws DamagedDocumentException {
+        var pitch = require(note.getPitch(), "<note> is missing its <pitch> element");
+        require(pitch.getStep(), "<pitch> is missing its <step> element");
         return pitch;
     }
 

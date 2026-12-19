@@ -19,10 +19,15 @@
  */
 package songscribe.io;
 
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.xml.sax.SAXException;
 
 import songscribe.UnitTest;
+import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -47,53 +52,85 @@ class DocumentValidationTest extends UnitTest {
     private static final double WRITTEN_DOUBLE = 1.5;
 
     @Test
-    void testAnIndexRangeInsideTheElementsIsAccepted() throws SAXException {
-        DocumentValidation.requireIndexInRange(0, LAST_INDEX, ELEMENT_COUNT, KIND);
+    void testAnIndexRangeInsideTheElementsIsReturned() throws SAXException {
+        assertThat(DocumentValidation.requireRangeInLine(new IndexPair(INDEX_INSIDE, LAST_INDEX), ELEMENT_COUNT, KIND))
+            .isEqualTo(new ElementRange(INDEX_INSIDE, LAST_INDEX));
+    }
+
+    @Test
+    void testAPositionInsideTheElementsIsReturnedAsASingleRange() throws SAXException {
+        assertThat(DocumentValidation.requirePositionInLine(INDEX_INSIDE, ELEMENT_COUNT, KIND))
+            .isEqualTo(ElementRange.single(INDEX_INSIDE));
+    }
+
+    @Test
+    void testAStartEqualToTheEndIsAccepted() throws SAXException {
+        assertThat(DocumentValidation.requireRangeInLine(new IndexPair(INDEX_INSIDE, INDEX_INSIDE), ELEMENT_COUNT, KIND))
+            .isEqualTo(ElementRange.single(INDEX_INSIDE));
     }
 
     @Test
     void testAnIndexRangeOutsideTheElementsIsRefused() {
-        assertThatExceptionOfType(SAXException.class)
+        assertThatExceptionOfType(DamagedDocumentException.class)
             .as("start before the first element")
-            .isThrownBy(() -> DocumentValidation.requireIndexInRange(INDEX_BEFORE_FIRST, INDEX_INSIDE, ELEMENT_COUNT, KIND))
+            .isThrownBy(() -> DocumentValidation.requireRangeInLine(new IndexPair(INDEX_BEFORE_FIRST, INDEX_INSIDE), ELEMENT_COUNT, KIND))
             .withMessageContaining(KIND);
-        assertThatExceptionOfType(SAXException.class)
+        assertThatExceptionOfType(DamagedDocumentException.class)
             .as("end past the last element")
-            .isThrownBy(() -> DocumentValidation.requireIndexInRange(0, ELEMENT_COUNT, ELEMENT_COUNT, KIND));
-        assertThatExceptionOfType(SAXException.class)
+            .isThrownBy(() -> DocumentValidation.requireRangeInLine(new IndexPair(0, ELEMENT_COUNT), ELEMENT_COUNT, KIND))
+            .withMessageContaining(KIND);
+        assertThatExceptionOfType(DamagedDocumentException.class)
             .as("start after end")
-            .isThrownBy(() -> DocumentValidation.requireIndexInRange(INDEX_AFTER_INSIDE, INDEX_INSIDE, ELEMENT_COUNT, KIND));
+            .isThrownBy(() -> DocumentValidation.requireRangeInLine(new IndexPair(INDEX_AFTER_INSIDE, INDEX_INSIDE), ELEMENT_COUNT, KIND))
+            .withMessageContaining(KIND);
     }
 
     @Test
-    void testOnlyTrueIsAFlagThatIsSet() throws SAXException {
-        DocumentValidation.requireTrue("flag", "true");
+    void testTrueIsAFlagThatIsSet() throws SAXException {
+        DocumentValidation.requireTrue(new TagName("flag"), "true");
+    }
 
-        assertThatExceptionOfType(SAXException.class)
-            .isThrownBy(() -> DocumentValidation.requireTrue("flag", "false"))
+    @Test
+    void testAFlagThatIsNotTrueIsRefused() {
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> DocumentValidation.requireTrue(new TagName("flag"), "false"))
             .withMessageContaining("flag");
     }
 
     @Test
-    void testAnIntegerThatIsNoNumberIsRefused() throws SAXException {
-        assertThat(DocumentValidation.parseIntOrThrow("count", String.valueOf(WRITTEN_INT))).isEqualTo(WRITTEN_INT);
+    void testAnIntegerThatIsWrittenIsParsed() throws SAXException {
+        assertThat(DocumentValidation.parseIntOrThrow(new TagName("count"), String.valueOf(WRITTEN_INT))).isEqualTo(WRITTEN_INT);
+    }
 
-        assertThatExceptionOfType(SAXException.class)
-            .isThrownBy(() -> DocumentValidation.parseIntOrThrow("count", "twelve"))
+    @Test
+    void testAnIntegerThatIsNoNumberIsRefused() {
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> DocumentValidation.parseIntOrThrow(new TagName("count"), "twelve"))
             .withMessageContaining("count");
     }
 
     @Test
-    void testADecimalThatIsNoFiniteNumberIsRefused() throws SAXException {
-        assertThat(DocumentValidation.parseDoubleOrThrow("width", String.valueOf(WRITTEN_DOUBLE)))
+    void testADecimalThatIsWrittenIsParsed() throws SAXException {
+        assertThat(DocumentValidation.parseDoubleOrThrow(new TagName("width"), String.valueOf(WRITTEN_DOUBLE)))
             .isEqualTo(WRITTEN_DOUBLE);
+    }
 
-        assertThatExceptionOfType(SAXException.class)
-            .as("not a number")
-            .isThrownBy(() -> DocumentValidation.parseDoubleOrThrow("width", "wide"))
+    @Test
+    void testADecimalThatIsNoNumberIsRefused() {
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> DocumentValidation.parseDoubleOrThrow(new TagName("width"), "wide"))
             .withMessageContaining("width");
-        assertThatExceptionOfType(SAXException.class)
-            .as("a number's text that is not finite")
-            .isThrownBy(() -> DocumentValidation.parseDoubleOrThrow("width", "NaN"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("notFiniteDecimals")
+    void testADecimalWhoseTextIsNotFiniteIsRefused(String text) {
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> DocumentValidation.parseDoubleOrThrow(new TagName("width"), text))
+            .withMessageContaining("width");
+    }
+
+    private static Stream<String> notFiniteDecimals() {
+        return Stream.of("NaN", "Infinity", "-Infinity");
     }
 }

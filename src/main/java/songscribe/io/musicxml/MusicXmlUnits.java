@@ -29,6 +29,7 @@ import org.xml.sax.SAXException;
 import songscribe.dom.Ss;
 import songscribe.dom.UserOffset;
 import songscribe.io.DocumentValidation;
+import songscribe.io.TagName;
 
 /**
  * The conversion between staff spaces and MusicXML tenths, and between the two directions that a
@@ -42,7 +43,7 @@ final class MusicXmlUnits {
 
     // MusicXML tenths are decimal. Two places is enough precision for every position
     // value that SongScribe writes.
-    private static final int POSITION_DECIMAL_PLACES = 2;
+    static final int POSITION_DECIMAL_PLACES = 2;
 
     private MusicXmlUnits() {}
 
@@ -77,7 +78,7 @@ final class MusicXmlUnits {
      * @param tenths {@code null} when the document does not state the position
      * @return {@code null} exactly when {@code tenths} is {@code null}
      */
-    static @Nullable Ss statedSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
+    static @Nullable Ss statedSs(TagName tag, @Nullable BigDecimal tenths) throws SAXException {
         if (tenths == null) {
             return null;
         }
@@ -90,7 +91,7 @@ final class MusicXmlUnits {
      * @return 0 when the document does not state the position
      */
     static Ss horizontalOffset(@Nullable BigDecimal tenths) throws SAXException {
-        return offsetSs(MusicXmlTags.ATTR_RELATIVE_X, tenths);
+        return offsetSs(new TagName(MusicXmlTags.ATTR_RELATIVE_X), tenths);
     }
 
     /**
@@ -99,38 +100,33 @@ final class MusicXmlUnits {
      */
     static Ss verticalOffset(@Nullable BigDecimal tenths) throws SAXException {
         // Subtract, do not negate: -0.0 is not equal to 0.0 in a record such as UserOffset.
-        return new Ss(0 - offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, tenths).value());
+        return new Ss(0 - offsetSs(new TagName(MusicXmlTags.ATTR_RELATIVE_Y), tenths).value());
     }
 
     /**
      * In MusicXML, an element that states one end or one bracket of a span moves only that part.
      * Write the offset of a span to each of its elements, or the span is bent and not moved.
      */
-    static void writeOffset(
-        UserOffset offset,
-        Consumer<@Nullable BigDecimal> setRelativeX,
-        Consumer<@Nullable BigDecimal> setRelativeY
-    ) {
-        setRelativeX.accept(horizontalShiftTenths(new Ss(offset.xSs())));
-        setRelativeY.accept(verticalShiftTenths(new Ss(offset.ySs())));
+    static void writeOffset(UserOffset offset, Consumer<RelativeTenths> setRelative) {
+        setRelative.accept(
+            new RelativeTenths(horizontalShiftTenths(offset.xSs()), verticalShiftTenths(offset.ySs())));
     }
 
-    static UserOffset readOffset(@Nullable BigDecimal relativeX, @Nullable BigDecimal relativeY)
-        throws SAXException {
-        return new UserOffset(horizontalOffset(relativeX).value(), verticalOffset(relativeY).value());
+    static UserOffset readOffset(RelativeTenths relative) throws SAXException {
+        return new UserOffset(horizontalOffset(relative.x()), verticalOffset(relative.y()));
     }
 
-    private static Ss offsetSs(String attribute, @Nullable BigDecimal tenths) throws SAXException {
+    private static Ss offsetSs(TagName attribute, @Nullable BigDecimal tenths) throws SAXException {
         var stated = statedSs(attribute, tenths);
 
         return stated == null ? new Ss(0) : stated;
     }
 
-    static int parseIntOrThrow(String tag, String raw) throws SAXException {
+    static int parseIntOrThrow(TagName tag, String raw) throws SAXException {
         return DocumentValidation.parseIntOrThrow(tag, raw.trim());
     }
 
-    static double parseDoubleOrThrow(String attr, String raw) throws SAXException {
-        return DocumentValidation.parseDoubleOrThrow(attr, raw.trim());
+    static double parseDoubleOrThrow(TagName tag, String raw) throws SAXException {
+        return DocumentValidation.parseDoubleOrThrow(tag, raw.trim());
     }
 }

@@ -61,7 +61,7 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
     /** Fractions of a staff space, so a case fails if either side of the tenths conversion rounds them. */
     private static final double X_OFFSET_SS = 0.25;
     private static final double Y_OFFSET_SS = -1.75;
-    private static final UserOffset OFFSET = new UserOffset(X_OFFSET_SS, Y_OFFSET_SS);
+    private static final UserOffset OFFSET = new UserOffset(new Ss(X_OFFSET_SS), new Ss(Y_OFFSET_SS));
 
     /** An offset the writer's precision cannot hold: 1.234 tenths, which it keeps as 1.23. */
     private static final double UNREPRESENTABLE_OFFSET_SS = 0.1234;
@@ -128,11 +128,11 @@ class MusicXmlOffsetRoundTripTest extends UnitTest {
     void testAnOffsetFinerThanTheWritersPrecisionComesBackRoundedToIt() throws Exception {
         var testCase = MovedMarkCase.crescendo();
         var song = testCase.songWith().apply(
-            new UserOffset(UNREPRESENTABLE_OFFSET_SS, UNREPRESENTABLE_OFFSET_SS));
+            new UserOffset(new Ss(UNREPRESENTABLE_OFFSET_SS), new Ss(UNREPRESENTABLE_OFFSET_SS)));
 
         var restored = testCase.markIn(roundTrip(song)).getUserOffset();
 
-        assertThat(restored.xSs()).isCloseTo(ROUNDED_OFFSET_SS, within(OFFSET_TOLERANCE_SS));
-        assertThat(restored.ySs()).isCloseTo(ROUNDED_OFFSET_SS, within(OFFSET_TOLERANCE_SS));
+        assertThat(restored.xSs().value()).isCloseTo(ROUNDED_OFFSET_SS, within(OFFSET_TOLERANCE_SS));
+        assertThat(restored.ySs().value()).isCloseTo(ROUNDED_OFFSET_SS, within(OFFSET_TOLERANCE_SS));
     }
 }

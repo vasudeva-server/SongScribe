@@ -48,7 +48,6 @@ import songscribe.dom.PendingTrill;
 import songscribe.dom.PendingTuplet;
 import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
-import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.TupletGrade;
 import songscribe.dom.UserOffset;
 import songscribe.util.StringUtils;
@@ -110,11 +109,6 @@ public final class LineIO {
 
         @Nullable
         private Where where = null;
-
-        /**
-         * The first and last element index of a mark, as read. Unchecked until {@link #endsIn}.
-         */
-        private record IndexPair(int anchor, int end) {}
 
         private final List<IndexPair> pendingEndingPairs = new ArrayList<>();
 
@@ -195,9 +189,10 @@ public final class LineIO {
          * @param kind names the mark in the error for a corrupt index
          */
         private static MarkEnds endsIn(Line line, IndexPair pair, String kind) throws SAXException {
-            DocumentValidation.requireIndexInRange(pair.anchor(), pair.end(), line.elementCount(), kind);
-
-            return MarkEnds.in(line, new ElementRange(pair.anchor(), pair.end()));
+            return MarkEnds.in(
+                line,
+                DocumentValidation.requireRangeInLine(pair, line.elementCount(), kind)
+            );
         }
 
         private void createBeamsFromPending(Line line) throws SAXException {
@@ -210,9 +205,9 @@ public final class LineIO {
 
         private void createTiesFromPendingAnchors(Line line) throws SAXException {
             for (var anchorIndex : pendingTieAnchors) {
-                DocumentValidation.requireIndexInRange(anchorIndex, anchorIndex, line.elementCount(), "tie");
+                var anchor = DocumentValidation.requirePositionInLine(anchorIndex, line.elementCount(), "tie");
 
-                pendingTieData.add(new PendingTie(ElementInLine.at(line, anchorIndex)));
+                pendingTieData.add(new PendingTie(ElementInLine.at(line, anchor.begin())));
             }
 
             pendingTieAnchors.clear();
@@ -377,7 +372,7 @@ public final class LineIO {
 
                 leaf.close(qName, (tag, str) -> {
                     switch (tag) {
-                        case XML_KEYS -> parsedKeyAccidentalCount = DocumentValidation.parseIntOrThrow(XML_KEYS, str);
+                        case XML_KEYS -> parsedKeyAccidentalCount = DocumentValidation.parseIntOrThrow(new TagName(XML_KEYS), str);
                         case XML_KEYTYPE -> parsedKeyType = LegacyKeyType.parse(str);
                         // Legacy line-compression ratio - nothing reads it; ignore for backwards compatibility
                         case XML_NOTE_DIST_CHANGE -> {

@@ -26,9 +26,9 @@ package songscribe.dom;
  * @param attributionUserYOffsetSs positive downward, from the position that layout gives the
  *                                 attribution block
  */
-public record StoredLayout(Ss lineWidth, LineRest lineRest, double attributionUserYOffsetSs) {
+public record StoredLayout(Ss lineWidth, LineRest lineRest, Ss attributionUserYOffsetSs) {
 
     public static StoredLayout ofNewSong(Ss lineWidth) {
-        return new StoredLayout(lineWidth, LineRest.DEFAULT, 0);
+        return new StoredLayout(lineWidth, LineRest.DEFAULT, new Ss(0));
     }
 }

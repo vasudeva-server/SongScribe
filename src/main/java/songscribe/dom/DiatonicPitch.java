@@ -50,6 +50,9 @@ public record DiatonicPitch(PitchClass pitchClass, int octave) {
     /**
      * Returns the staff position this pitch is written at.
      *
+     * <p>Each letter step up is one half staff space higher, which is one less in staff position,
+     * and B of one octave to the C above it is a step like any other. B4 is at position 0.
+     *
      * @return the staff position; the exact inverse of {@link #at(int)}, and not
      *     necessarily within {@link songscribe.engraving.StaffPosition#MIN}..{@link
      *     songscribe.engraving.StaffPosition#MAX} — a caller that needs a drawable position

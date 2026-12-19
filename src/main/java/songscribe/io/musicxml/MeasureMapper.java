@@ -50,6 +50,7 @@ import org.xml.sax.SAXException;
 import songscribe.dom.Annotation;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
+import songscribe.dom.BeatUnit;
 import songscribe.dom.BeatsPerMinute;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
@@ -63,9 +64,7 @@ import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.MarkEnds;
-import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
-import songscribe.dom.NoteValue;
 import songscribe.dom.PendingBeam;
 import songscribe.dom.PendingEnding;
 import songscribe.dom.PendingHairpin;
@@ -80,12 +79,13 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.Tempo;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.TupletGrade;
-import songscribe.dom.TupletNormalTime;
 import songscribe.dom.UserOffset;
+import songscribe.io.DamagedDocumentException;
 import songscribe.io.DocumentValidation;
 import songscribe.io.MetronomePrint;
 import songscribe.io.ReadAnnotation;
 import songscribe.io.ReaderChanges;
+import songscribe.io.TagName;
 
 /**
  * Maps the first {@code <part>} of an unmarshalled {@code <score-partwise>} onto the
@@ -228,6 +228,11 @@ final class MeasureMapper {
     private record Unbound<T>(T mark, @Nullable Line line) {}
 
     private record MovedMark<T>(T mark, UserOffset offset) {}
+
+    /**
+     * The two ends of a span as the file states them, in document order.
+     */
+    private record SpanEnds(ElementInLine opener, ElementInLine end) {}
 
     private final Song song;
 
@@ -425,7 +430,7 @@ final class MeasureMapper {
             key = Key.ofFifths(fifths);
         } catch (IllegalArgumentException e) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: <fifths> out of range: {}, maximum magnitude {}",
+                "<fifths> out of range: {}, maximum magnitude {}",
                 fifths, Key.MAX_ACCIDENTAL_COUNT);
         }
 
@@ -451,19 +456,19 @@ final class MeasureMapper {
 
         if (elementCount == 0) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: mid-measure <key> is not preceded by a barline; the line is empty");
+                "mid-measure <key> is not preceded by a barline; the line is empty");
         }
 
         var previousType = line.getElement(elementCount - 1).getType();
 
         if (!previousType.isBar()) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: mid-measure <key> is not preceded by a barline; preceded by {}",
+                "mid-measure <key> is not preceded by a barline; preceded by {}",
                 previousType);
         }
     }
 
-    private static void pairMergedRepeats(List<ChildSite> sites) throws InvalidFormatException {
+    private static void pairMergedRepeats(List<ChildSite> sites) throws DamagedDocumentException {
         for (var index = 0; index < sites.size(); index++) {
             var site = sites.get(index);
 
@@ -482,7 +487,7 @@ final class MeasureMapper {
     }
 
     @Nullable
-    private static ChildSite repeatLeftPartner(List<ChildSite> sites, int index) throws InvalidFormatException {
+    private static ChildSite repeatLeftPartner(List<ChildSite> sites, int index) throws DamagedDocumentException {
         for (var scan = index + 1; scan < sites.size(); scan++) {
             var site = sites.get(scan);
             var child = site.child;
@@ -539,18 +544,17 @@ final class MeasureMapper {
     }
 
     /**
-     * Returns {@code null} for an invisible barline, which contributes no element. A missing
-     * {@code <bar-style>} is treated like {@code none}.
+     * Returns {@code null} for an invisible barline, which contributes no element.
      */
     @Nullable
-    private static ElementType barlineElementType(Barline barline) throws InvalidFormatException {
+    private static ElementType barlineElementType(Barline barline) throws DamagedDocumentException {
         var barStyle = ProxyMusicAccess.barStyle(barline);
 
-        if (barStyle == null || barStyle == BarStyle.NONE) {
+        if (barStyle == BarStyle.NONE) {
             return null;
         }
 
-        return BarlineStyleMapping.forBarStyle(barStyle, ProxyMusicAccess.repeatDirection(barline));
+        return BarlineStyleMapping.fromMusicXml(barStyle, ProxyMusicAccess.repeatDirection(barline));
     }
 
     private ElementInLine appendToCurrentLine(ElementType elementType) throws SAXException {
@@ -562,7 +566,7 @@ final class MeasureMapper {
 
         if (line == null) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: {} encountered before any line was started", construct);
+                "{} encountered before any line was started", construct);
         }
 
         return line;
@@ -624,7 +628,7 @@ final class MeasureMapper {
                         // A note-anchored start (a null host) defers to the next note, which the
                         // invisible barline carrying it always precedes — including across a
                         // line break.
-                        var offset = MusicXmlUnits.readOffset(marker.relativeX(), marker.relativeY());
+                        var offset = MusicXmlUnits.readOffset(marker.relative());
                         open = host != null
                             ? new Anchored(host, offset)
                             : new AwaitingNote(offset, site.line);
@@ -661,7 +665,7 @@ final class MeasureMapper {
             return;
         }
 
-        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, anchored.anchor(), end);
+        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, new SpanEnds(anchored.anchor(), end));
 
         if (ends != null) {
             pendingEndings.add(new PendingEnding(ends, open.offset()));
@@ -730,7 +734,7 @@ final class MeasureMapper {
             : AnnotationXml.fromXml(halign);
 
         return ReadAnnotation.fromText(words.getValue(), alignment, AnnotationXml.fromXml(placement),
-            MusicXmlUnits.readOffset(words.getRelativeX(), words.getRelativeY()));
+            MusicXmlUnits.readOffset(new RelativeTenths(words.getRelativeX(), words.getRelativeY())));
     }
 
     private static DirectionContent readDirection(Direction direction) {
@@ -788,12 +792,6 @@ final class MeasureMapper {
 
                 if (!metronomeNotes.isEmpty()) {
                     var beatChange = buildBeatChange(metronomeNotes);
-
-                    if (beatChange == null) {
-                        dropDamaged(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNREADABLE, on(site.line));
-                        continue;
-                    }
-
                     dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingBeatChange);
                     pendingBeatChange = new Unbound<>(movedMark(beatChange, metronome), site.line);
                     continue;
@@ -804,16 +802,11 @@ final class MeasureMapper {
 
                 if (!songTempoTaken && site.measureIndex == firstMeasureIndex) {
                     songTempoTaken = true;
+                    song.setTempo(built.tempo());
 
-                    if (built != null) {
-                        song.setTempo(built.tempo());
-
-                        if (built.shownHidden()) {
-                            changes.songTempoShown();
-                        }
+                    if (built.shownHidden()) {
+                        changes.songTempoShown();
                     }
-                } else if (built == null) {
-                    dropDamaged(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNREADABLE, on(site.line));
                 } else {
                     dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingTempo);
                     pendingTempo = new Unbound<>(movedMark(built, metronome), site.line);
@@ -857,38 +850,34 @@ final class MeasureMapper {
 
     private static <T> MovedMark<T> movedMark(T mark, Metronome metronome) throws SAXException {
         return new MovedMark<>(
-            mark, MusicXmlUnits.readOffset(metronome.getRelativeX(), metronome.getRelativeY()));
+            mark, MusicXmlUnits.readOffset(new RelativeTenths(metronome.getRelativeX(), metronome.getRelativeY())));
     }
 
     /**
      * A {@code print-object="no"} metronome with no description states a tempo that draws
-     * nothing; it is shown rather than dropped, and the result says so. See
+     * nothing; it is shown rather than dropped, keeps its beat and its speed, and the result
+     * says so. See
      * {@link MetronomePrint#marking}.
      *
      * @param description {@code null} when the direction carries no words, or carries words that
      *                    belong to an annotation rather than to this tempo
-     * @return {@code null} when the element states no speed, no beat unit, or a beat unit this
-     *         reader does not know
      */
-    @Nullable
     private static BuiltTempo buildTempo(Metronome metronome, @Nullable String description) throws SAXException {
-        var beatUnit = metronome.getBeatUnit();
-        var perMinute = metronome.getPerMinute();
-        var perMinuteValue = perMinute == null ? null : perMinute.getValue();
-
-        if (beatUnit == null || perMinuteValue == null) {
-            // Not a complete metronome tempo direction — nothing to build.
-            return null;
-        }
+        var beatUnit = ProxyMusicAccess.require(
+            metronome.getBeatUnit(), "<metronome> is missing its <beat-unit> element");
+        var perMinute = ProxyMusicAccess.require(
+            metronome.getPerMinute(), "<metronome> is missing its <per-minute> element");
+        var perMinuteValue = ProxyMusicAccess.require(perMinute.getValue(), "<per-minute> states no speed");
 
         var beatUnitDotCount = metronome.getBeatUnitDot().size();
-        var duration = BeatUnitMapping.beatUnitFor(beatUnit.trim(), beatUnitDotCount);
-        var visibleTempo = MusicXmlUnits.parseIntOrThrow(MusicXmlTags.PER_MINUTE, perMinuteValue);
+        var duration = BeatUnitMapping.fromMusicXml(
+            beatUnit.trim(), beatUnitDotCount, new TagName(MusicXmlTags.BEAT_UNIT));
+        var visibleTempo = MusicXmlUnits.parseIntOrThrow(new TagName(MusicXmlTags.PER_MINUTE), perMinuteValue);
 
         var beatsPerMinute = BeatsPerMinute.from(visibleTempo);
 
         if (beatsPerMinute == null) {
-            throw DocumentValidation.corrupt("Corrupt document: invalid <per-minute>: {}", visibleTempo);
+            throw DocumentValidation.corrupt("invalid <per-minute>: {}", visibleTempo);
         }
 
         // print-object="no" hides the mark; the default is shown.
@@ -903,34 +892,22 @@ final class MeasureMapper {
      */
     private record BuiltTempo(Tempo tempo, boolean shownHidden) {}
 
-    /**
-     * Returns {@code null} when the metronome is unsupported: not exactly two
-     * {@code <metronome-note>}s, or a note with no {@code <metronome-type>}.
-     */
-    @Nullable
-    private static BeatChange buildBeatChange(List<MetronomeNote> metronomeNotes) throws InvalidFormatException {
+    private static BeatChange buildBeatChange(List<MetronomeNote> metronomeNotes) throws DamagedDocumentException {
         if (metronomeNotes.size() != METRIC_MODULATION_NOTE_COUNT) {
-            LOG.warn("Ignoring <metronome> metric modulation with {} note(s); expected {}",
+            throw DocumentValidation.corrupt(
+                "<metronome> metric modulation has {} <metronome-note> element(s); expected {}",
                 metronomeNotes.size(), METRIC_MODULATION_NOTE_COUNT);
-            return null;
         }
 
-        var durationNote = metronomeNotes.get(0);
-        var beatNote = metronomeNotes.get(1);
-        var durationToken = durationNote.getMetronomeType();
-        var beatToken = beatNote.getMetronomeType();
+        return new BeatChange(beatUnitOf(metronomeNotes.get(0)), beatUnitOf(metronomeNotes.get(1)));
+    }
 
-        if (durationToken == null || beatToken == null) {
-            LOG.warn("Ignoring <metronome> metric modulation with a <metronome-note> missing its <metronome-type>");
-            return null;
-        }
+    private static BeatUnit beatUnitOf(MetronomeNote metronomeNote) throws DamagedDocumentException {
+        var token = ProxyMusicAccess.require(
+            metronomeNote.getMetronomeType(), "<metronome-note> is missing its <metronome-type> element");
 
-        var durationDotCount = durationNote.getMetronomeDot().size();
-        var beatDotCount = beatNote.getMetronomeDot().size();
-        var duration = BeatUnitMapping.beatUnitFor(durationToken.trim(), durationDotCount);
-        var beat = BeatUnitMapping.beatUnitFor(beatToken.trim(), beatDotCount);
-
-        return new BeatChange(duration, beat);
+        return BeatUnitMapping.fromMusicXml(
+            token.trim(), metronomeNote.getMetronomeDot().size(), new TagName(MusicXmlTags.METRONOME_TYPE));
     }
 
     /**
@@ -968,7 +945,7 @@ final class MeasureMapper {
         for (var pending : pendingWedges) {
             dropPending(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.UNBOUND, pending);
 
-            if (pending.mark().getType() == WedgeType.STOP) {
+            if (ProxyMusicAccess.wedgeType(pending.mark()) == WedgeType.STOP) {
                 // The stop's own entry already stands for the hairpin it would have closed.
                 open = null;
             }
@@ -990,22 +967,18 @@ final class MeasureMapper {
 
         for (var pending : wedges) {
             var wedge = pending.mark();
-            var type = wedge.getType();
+            var wedgeType = ProxyMusicAccess.wedgeType(wedge);
 
-            if (type == null) {
-                continue;
-            }
-
-            var kind = WedgeTypeMapping.wedgeKind(type);
-
-            if (kind == null) {
+            if (wedgeType == WedgeType.STOP) {
                 hasStop = true;
                 continue;
             }
 
+            var kind = WedgeTypeMapping.fromMusicXml(wedgeType);
+
             dropDangling(ChangeHeading.HAIRPINS_REMOVED, started);
             started = new OpenHairpin(noteSite, new WedgeStart(
-                kind, MusicXmlUnits.readOffset(wedge.getRelativeX(), wedge.getRelativeY())));
+                kind, MusicXmlUnits.readOffset(new RelativeTenths(wedge.getRelativeX(), wedge.getRelativeY()))));
         }
 
         if (started == null) {
@@ -1039,7 +1012,7 @@ final class MeasureMapper {
      * Builds no {@link Hairpin}: the span load pass judges each record once the song is complete.
      */
     private void buildHairpin(OpenHairpin open, NoteSite end) {
-        var ends = endsOnOneLine(ChangeHeading.HAIRPINS_REMOVED, open.opener().placed(), end.placed());
+        var ends = endsOnOneLine(ChangeHeading.HAIRPINS_REMOVED, new SpanEnds(open.opener().placed(), end.placed()));
 
         if (ends != null) {
             var start = open.start();
@@ -1069,7 +1042,7 @@ final class MeasureMapper {
                 if (glissando == null || markedNote(note) == null) {
                     dropDamaged(
                         ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT,
-                        through(open.opener().placed(), note.placed()));
+                        through(new SpanEnds(open.opener().placed(), note.placed())));
                 } else {
                     open.opener().line().write(glissando, new ElementWrite.SetSlide(Slide.GLISSANDO));
                 }
@@ -1108,7 +1081,7 @@ final class MeasureMapper {
     }
 
     private void closeBeam(OpenBeam open, NoteSite end) {
-        var ends = endsOnOneLine(ChangeHeading.BEAMS_REMOVED, open.opener().placed(), end.placed());
+        var ends = endsOnOneLine(ChangeHeading.BEAMS_REMOVED, new SpanEnds(open.opener().placed(), end.placed()));
 
         if (ends != null) {
             pendingBeams.add(new PendingBeam(ends));
@@ -1132,11 +1105,6 @@ final class MeasureMapper {
      *
      * <p>The ratio cannot be read when {@code <actual-notes>} names no {@link TupletGrade}, or
      * when a {@code <normal-type>} comes without a positive {@code <normal-notes>}.
-     *
-     * <p>{@code <normal-type>} is the trust discriminator. A file that carries it states a
-     * complete {@code <time-modification>}, taken at face value. Without it the ratio is unknown,
-     * not damaged: the pending tuplet carries none and the tuplet load pass derives it from the
-     * beat in effect.
      */
     private void resolveTuplets(List<NoteSite> notes) throws SAXException {
         OpenTuplet open = null;
@@ -1165,50 +1133,23 @@ final class MeasureMapper {
         dropDangling(ChangeHeading.TUPLETS_REMOVED, open);
     }
 
-    private void buildTuplet(OpenTuplet open, NoteSite end) throws InvalidFormatException {
-        var first = open.opener().placed();
-        var last = end.placed();
-        var ends = endsOnOneLine(ChangeHeading.TUPLETS_REMOVED, first, last);
+    private void buildTuplet(OpenTuplet open, NoteSite end) {
+        var spanEnds = new SpanEnds(open.opener().placed(), end.placed());
+        var ends = endsOnOneLine(ChangeHeading.TUPLETS_REMOVED, spanEnds);
 
         if (ends == null) {
             return;
         }
 
         var marker = open.marker();
-        var noteValue = statedNoteValue(marker);
-        TupletNormalTime statedRatio = null;
 
-        if (noteValue != null) {
-            var normalNotes = marker.normalNotes();
-
-            // SongScribe writes <normal-notes> beside every <normal-type> that states a ratio, so
-            // a stated ratio without a positive count is damaged.
-            if (normalNotes <= 0) {
-                dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.NORMAL_NOTES, through(first, last));
-                return;
-            }
-
-            statedRatio = new TupletNormalTime(normalNotes, new NotatableValue(noteValue, marker.normalDots()));
+        switch (marker.time()) {
+            case NoteMapper.TupletRatio ratio ->
+                pendingTuplets.add(new PendingTuplet(ends, ratio.grade(), ratio.statedNormalTime(), marker.offset()));
+            case NoteMapper.UnreadableTupletTime unreadable ->
+                dropDamaged(ChangeHeading.TUPLETS_REMOVED, unreadable.damage(), through(spanEnds));
+            case null -> dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(spanEnds));
         }
-
-        var grade = TupletGrade.from(marker.actualNotes());
-
-        if (grade == null) {
-            dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(first, last));
-            return;
-        }
-
-        pendingTuplets.add(new PendingTuplet(ends, grade, statedRatio, marker.offset()));
-    }
-
-    /**
-     * Returns {@code null} when the file states no {@code <normal-type>}, which is not damage.
-     */
-    @Nullable
-    private static NoteValue statedNoteValue(NoteMapper.TupletMarker marker) throws InvalidFormatException {
-        var token = marker.normalTypeToken();
-
-        return token == null ? null : NoteTypeMapping.noteValueForTypeToken(token.trim());
     }
 
     /**
@@ -1242,7 +1183,7 @@ final class MeasureMapper {
     }
 
     private void closeTrill(OpenTrill open, NoteSite end) {
-        var ends = endsOnOneLine(ChangeHeading.TRILLS_REMOVED, open.opener().placed(), end.placed());
+        var ends = endsOnOneLine(ChangeHeading.TRILLS_REMOVED, new SpanEnds(open.opener().placed(), end.placed()));
 
         if (ends != null) {
             pendingTrills.add(new PendingTrill(ends, open.offset()));
@@ -1253,11 +1194,11 @@ final class MeasureMapper {
      * @return {@code null} when the two are in different lines, which it has then reported as damage
      *     under {@code heading}
      */
-    private @Nullable MarkEnds endsOnOneLine(ChangeHeading heading, ElementInLine opener, ElementInLine end) {
-        var ends = MarkEnds.of(opener, end);
+    private @Nullable MarkEnds endsOnOneLine(ChangeHeading heading, SpanEnds spanEnds) {
+        var ends = MarkEnds.of(spanEnds.opener(), spanEnds.end());
 
         if (ends == null) {
-            dropDamaged(heading, MarkDamage.LINE_BREAK, through(opener, end));
+            dropDamaged(heading, MarkDamage.LINE_BREAK, through(spanEnds));
         }
 
         return ends;
@@ -1297,8 +1238,8 @@ final class MeasureMapper {
         song.report(entry);
     }
 
-    private static ChangeLines through(ElementInLine opener, ElementInLine end) {
-        return new ChangeLines(opener.line(), end.line());
+    private static ChangeLines through(SpanEnds spanEnds) {
+        return new ChangeLines(spanEnds.opener().line(), spanEnds.end().line());
     }
 
     /**

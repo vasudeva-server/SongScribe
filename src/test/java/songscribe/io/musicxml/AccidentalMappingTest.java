@@ -30,35 +30,35 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Accidental;
+import songscribe.io.DamagedDocumentException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
- * {@link AccidentalMapping#forValue} reads back every glyph that SongScribe writes, and the two
- * that earlier versions wrote for the retired natural-flat and natural-sharp, and refuses every
- * other glyph.
+ * {@link AccidentalMapping#fromMusicXml} reads the two glyphs that earlier versions wrote for the
+ * retired natural-flat and natural-sharp, and refuses every glyph that no version wrote.
  */
 class AccidentalMappingTest extends UnitTest {
 
-    /** The glyphs that earlier versions wrote, with the accidental each stands for now. */
+    /**
+     * The clause of {@link AccidentalMapping#fromMusicXml}: a natural-flat reads as a flat and a
+     * natural-sharp as a sharp.
+     */
     private static final Map<AccidentalValue, Accidental> RETIRED_GLYPHS = Map.of(
         AccidentalValue.NATURAL_FLAT, Accidental.FLAT,
         AccidentalValue.NATURAL_SHARP, Accidental.SHARP);
 
     @ParameterizedTest
     @EnumSource(Accidental.class)
-    void testEveryAccidentalReadsBackFromItsGlyph(Accidental accidental) throws InvalidFormatException {
-        var glyph = AccidentalMapping.forAccidental(accidental);
-
-        assertThat(AccidentalMapping.forValue(glyph)).isSameAs(accidental);
-        assertThat(AccidentalMapping.isRetired(glyph)).isFalse();
+    void testNoWrittenGlyphIsReportedRetired(Accidental accidental) {
+        assertThat(AccidentalMapping.isRetired(AccidentalMapping.toMusicXml(accidental))).isFalse();
     }
 
     @Test
-    void testARetiredGlyphReadsAsItsAccidentalAndIsReportedRetired() throws InvalidFormatException {
+    void testARetiredGlyphReadsAsItsAccidentalAndIsReportedRetired() throws DamagedDocumentException {
         for (var retired : RETIRED_GLYPHS.entrySet()) {
-            assertThat(AccidentalMapping.forValue(retired.getKey())).isSameAs(retired.getValue());
+            assertThat(AccidentalMapping.fromMusicXml(retired.getKey())).isSameAs(retired.getValue());
             assertThat(AccidentalMapping.isRetired(retired.getKey())).isTrue();
         }
     }
@@ -66,13 +66,13 @@ class AccidentalMappingTest extends UnitTest {
     @Test
     void testEveryOtherGlyphIsRefused() {
         var known = new HashSet<>(RETIRED_GLYPHS.keySet());
-        Arrays.stream(Accidental.values()).map(AccidentalMapping::forAccidental).forEach(known::add);
+        Arrays.stream(Accidental.values()).map(AccidentalMapping::toMusicXml).forEach(known::add);
 
         for (var glyph : AccidentalValue.values()) {
             if (!known.contains(glyph)) {
-                assertThatExceptionOfType(InvalidFormatException.class)
+                assertThatExceptionOfType(DamagedDocumentException.class)
                     .as("%s", glyph)
-                    .isThrownBy(() -> AccidentalMapping.forValue(glyph));
+                    .isThrownBy(() -> AccidentalMapping.fromMusicXml(glyph));
             }
         }
     }

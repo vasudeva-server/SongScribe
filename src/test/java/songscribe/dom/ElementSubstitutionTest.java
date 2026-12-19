@@ -227,9 +227,11 @@ class ElementSubstitutionTest extends UnitTest {
         assertThat(notation(line)).as("one undo restores the lyrics").isEqualTo(lyricsBefore);
     }
 
-    private static final AnnotationAttachment NEIGHBOR_ANNOTATION =annotation("Fine", new UserOffset(1, 2));
+    private static final AnnotationAttachment NEIGHBOR_ANNOTATION =
+        annotation("Fine", new UserOffset(new Ss(1), new Ss(2)));
 
-    private static final AnnotationAttachment CLICKED_ANNOTATION = annotation("dolce", new UserOffset(3, 4));
+    private static final AnnotationAttachment CLICKED_ANNOTATION =
+        annotation("dolce", new UserOffset(new Ss(3), new Ss(4)));
 
     private static final int NEIGHBOR_INDEX = 1;
 

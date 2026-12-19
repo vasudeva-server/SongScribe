@@ -76,7 +76,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.wedge;
  * its own spans. A row for each span kind is also read with its notes on one line, which proves
  * the span is dropped for the line break and not for anything else in the markup.
  */
-class MusicXmlCrossLineSpanTest extends UnitTest {
+class MusicXmlDroppedMarkReadTest extends UnitTest {
 
     /**
      * One span kind and the elements that carry it from its start marker to its stop marker.
@@ -283,7 +283,7 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a tie on a grace note",
                 note(element(MusicXmlRoundTripSupport.GRACE, ""), MIDDLE_C_PITCH,
-                    element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.EIGHTH)), TIED_START) + middleCEighth(), 2,
+                    element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH)), TIED_START) + middleCEighth(), 2,
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a trill starting on a rest",
                 eighthRest(trill(MusicXmlRoundTripSupport.TYPE_START)) + middleCEighth(trill(MusicXmlRoundTripSupport.TYPE_STOP)), 2,
@@ -308,7 +308,7 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
         var children = new ArrayList<>(List.of(
             element(MusicXmlRoundTripSupport.REST, ""),
             element(MusicXmlRoundTripSupport.DURATION, EIGHTH_DURATION),
-            element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.EIGHTH))));
+            element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH))));
         children.addAll(List.of(markers));
 
         return note(children.toArray(String[]::new));
@@ -324,10 +324,10 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
     private static final String ATTR_PLACEMENT = "placement";
     private static final String PLACEMENT_ABOVE = "above";
 
-    private static final String TEMPO = tempo(NoteTypeMapping.typeToken(NoteValue.QUARTER), "92");
-    private static final String OTHER_TEMPO = tempo(NoteTypeMapping.typeToken(NoteValue.QUARTER), "60");
+    private static final String TEMPO = tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), "92");
+    private static final String OTHER_TEMPO = tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), "60");
 
-    private static final String BEAT_CHANGE = beatChangeTo(NoteTypeMapping.typeToken(NoteValue.EIGHTH));
+    private static final String BEAT_CHANGE = beatChangeTo(NoteTypeMapping.toMusicXml(NoteValue.EIGHTH));
 
     private static final String RIGHT_REPEAT =
         openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
@@ -355,8 +355,8 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
 
     /** The primary {@code <beam number="1">} marker with {@code beamValue}. */
     private static String beam(String beamValue) {
-        return openTag(MusicXmlRoundTripSupport.BEAM, MusicXmlRoundTripSupport.ATTR_NUMBER, PRIMARY_BEAM_NUMBER)
-            + beamValue + closeTag(MusicXmlRoundTripSupport.BEAM);
+        return openTag(MusicXmlTags.BEAM, MusicXmlRoundTripSupport.ATTR_NUMBER, PRIMARY_BEAM_NUMBER)
+            + beamValue + closeTag(MusicXmlTags.BEAM);
     }
 
     /** A triplet's {@code <time-modification>}, which every note under the bracket carries. */

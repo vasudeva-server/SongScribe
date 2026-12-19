@@ -21,7 +21,7 @@ package songscribe.io.musicxml;
 
 /**
  * The MusicXML element names, attribute names and fixed values that the code reads or writes
- * by name rather than through the proxymusic object graph.
+ * by name rather than through the proxymusic object graph, or names in a refusal.
  */
 final class MusicXmlTags {
 
@@ -62,4 +62,13 @@ final class MusicXmlTags {
     static final String ACCIDENTAL = "accidental";
     static final String BEAM       = "beam";
     static final String STEM       = "stem";
+
+    static final String STEP           = "step";
+    static final String TYPE           = "type";
+    static final String NORMAL_TYPE    = "normal-type";
+    static final String BEAT_UNIT      = "beat-unit";
+    static final String METRONOME_TYPE = "metronome-type";
+    static final String BAR_STYLE      = "bar-style";
+    static final String WEDGE          = "wedge";
+    static final String SYLLABIC       = "syllabic";
 }

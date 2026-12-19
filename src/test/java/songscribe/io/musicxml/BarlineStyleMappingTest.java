@@ -27,41 +27,30 @@ import org.audiveris.proxymusic.BackwardForward;
 import org.audiveris.proxymusic.BarStyle;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
+import songscribe.io.DamagedDocumentException;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
- * {@link BarlineStyleMapping#forBarStyle} is the exact inverse of {@link BarlineStyleMapping#forElementType}:
- * what is written for a barline reads back as that barline, and every other pair of style and repeat
- * direction is refused.
+ * {@link BarlineStyleMapping#fromMusicXml} refuses every pair of style and repeat direction that
+ * {@link BarlineStyleMapping#toMusicXml} does not write.
  */
 class BarlineStyleMappingTest extends UnitTest {
 
     /** Every single barline and repeat sign; {@code REPEAT_LEFT_RIGHT} is written as a pair of them. */
-    static Stream<ElementType> writtenTypes() {
+    private static Stream<ElementType> writtenTypes() {
         return Stream.of(ElementType.values())
             .filter(ElementType::isBar)
             .filter(type -> type != ElementType.REPEAT_LEFT_RIGHT);
     }
 
-    @ParameterizedTest
-    @MethodSource("writtenTypes")
-    void testEveryWrittenBarlineReadsBackFromWhatIsWrittenForIt(ElementType type) throws InvalidFormatException {
-        var entry = BarlineStyleMapping.forElementType(type);
-
-        assertThat(BarlineStyleMapping.forBarStyle(entry.barStyle(), entry.repeatDirection())).isSameAs(type);
-    }
-
     @Test
     void testEveryPairThatIsNotWrittenIsRefused() {
         var written = writtenTypes()
-            .map(BarlineStyleMapping::forElementType)
+            .map(BarlineStyleMapping::toMusicXml)
             .map(entry -> new StylePair(entry.barStyle(), entry.repeatDirection()))
             .toList();
         var directions = new ArrayList<@Nullable BackwardForward>(Arrays.asList(BackwardForward.values()));
@@ -70,9 +59,9 @@ class BarlineStyleMappingTest extends UnitTest {
         for (var style : BarStyle.values()) {
             for (var direction : directions) {
                 if (!written.contains(new StylePair(style, direction))) {
-                    assertThatExceptionOfType(InvalidFormatException.class)
+                    assertThatExceptionOfType(DamagedDocumentException.class)
                         .as("%s with repeat %s", style, direction)
-                        .isThrownBy(() -> BarlineStyleMapping.forBarStyle(style, direction));
+                        .isThrownBy(() -> BarlineStyleMapping.fromMusicXml(style, direction));
                 }
             }
         }

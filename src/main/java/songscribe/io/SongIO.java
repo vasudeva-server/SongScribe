@@ -183,7 +183,7 @@ public final class SongIO {
 
             try {
                 if (!body.endElement(qName)) {
-                    leaf.close(qName, this::readSongTag);
+                    leaf.close(qName, (tag, str) -> readSongTag(new TagName(tag), str));
                 }
             } catch (RuntimeException e) {
                 throw new SAXException(e.getMessage(), e);
@@ -197,10 +197,10 @@ public final class SongIO {
             }
         }
 
-        private void readSongTag(String tag, String str) throws SAXException {
-            switch (tag) {
+        private void readSongTag(TagName tag, String str) throws SAXException {
+            switch (tag.name()) {
                 case XML_KEYS -> documentKeyAccidentalCount =
-                    DocumentValidation.parseIntOrThrow(XML_KEYS, str);
+                    DocumentValidation.parseIntOrThrow(tag, str);
                 case XML_KEYTYPE -> documentKeyType = LegacyKeyType.parse(str);
                 case XML_NUMBER -> number = str;
                 case XML_TITLE -> title =
@@ -208,14 +208,14 @@ public final class SongIO {
                 case XML_SUBTITLE -> subtitle = str;
                 case XML_PLACE -> place = str;
                 case XML_YEAR -> year = str;
-                case XML_MONTH -> month = DocumentValidation.parseIntOrThrow(XML_MONTH, str);
-                case XML_DAY -> day = DocumentValidation.parseIntOrThrow(XML_DAY, str);
+                case XML_MONTH -> month = DocumentValidation.parseIntOrThrow(tag, str);
+                case XML_DAY -> day = DocumentValidation.parseIntOrThrow(tag, str);
                 case XML_LYRICS -> lyrics = str;
                 case XML_UNDERLYRICS -> underLyrics = str;
                 case XML_BANGLA_LYRICS -> banglaLyrics = str;
                 case XML_TRANSLATED_LYRICS -> translatedLyrics = str;
                 case XML_UNOFFICIAL_TRANSLATION -> {
-                    DocumentValidation.requireTrue(XML_UNOFFICIAL_TRANSLATION, str);
+                    DocumentValidation.requireTrue(tag, str);
                     unofficialTranslation = true;
                 }
                 case XML_FOOTNOTES -> footnotes = str;

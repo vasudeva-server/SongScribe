@@ -82,7 +82,7 @@ class TupletLoadPassTest extends UnitTest {
     private static final TupletNormalTime THREE_CROTCHETS =
         ratioOf(DOTTED_BEAT_QUINTUPLET_NORMAL_NOTES, NoteValue.QUARTER);
 
-    private static final UserOffset OFFSET = new UserOffset(0.75, 1.5);
+    private static final UserOffset OFFSET = new UserOffset(new Ss(0.75), new Ss(1.5));
 
     /**
      * One pending tuplet over {@link #SPAN} that the pass adds.

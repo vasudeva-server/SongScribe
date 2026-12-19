@@ -30,7 +30,7 @@ import static songscribe.dom.StaffElementFactory.bar;
 final class AnnotatedTerminals {
 
     private static final Annotation ANNOTATION = Annotation.of("Fine");
-    private static final UserOffset USER_OFFSET = new UserOffset(1.5, 3.25);
+    private static final UserOffset USER_OFFSET = new UserOffset(new Ss(1.5), new Ss(3.25));
 
     private AnnotatedTerminals() {}
 

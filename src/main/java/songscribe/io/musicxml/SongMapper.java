@@ -25,6 +25,7 @@ import org.xml.sax.SAXException;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
+import songscribe.io.DamagedDocumentException;
 import songscribe.util.Utils;
 
 /**
@@ -62,17 +63,17 @@ final class SongMapper {
 
     private static void checkFormat(
         MusicXmlSerializer.ParsedDocument document
-    ) throws InvalidFormatException {
+    ) throws DamagedDocumentException {
         var rootElement = document.rootElement();
 
         if (!MusicXmlTags.SCORE_PARTWISE.equals(rootElement)) {
-            throw new InvalidFormatException("root <" + rootElement + '>');
+            throw new DamagedDocumentException("root <" + rootElement + '>');
         }
 
         var version = document.version();
 
         if (version == null) {
-            throw new InvalidFormatException("missing version attribute");
+            throw new DamagedDocumentException("missing version attribute");
         }
 
         int comparison;
@@ -80,11 +81,11 @@ final class SongMapper {
         try {
             comparison = Utils.compareVersions(version, MusicXmlTags.VERSION_VALUE);
         } catch (NumberFormatException e) {
-            throw new InvalidFormatException("unparseable version '" + version + '\'');
+            throw new DamagedDocumentException("unparseable version '" + version + '\'');
         }
 
         if (comparison < 0) {
-            throw new InvalidFormatException(
+            throw new DamagedDocumentException(
                 "unsupported MusicXML version '" + version +
                 "'; requires " + MusicXmlTags.VERSION_VALUE + " or later"
             );

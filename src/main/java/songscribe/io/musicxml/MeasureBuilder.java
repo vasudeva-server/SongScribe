@@ -157,6 +157,13 @@ final class MeasureBuilder {
     ) {}
 
     /**
+     * What writing one element of a line needs besides its measure and index: the line it
+     * belongs to, the {@link ElementOutput} that records what it contributes, and the lyric
+     * syllabics in force at it.
+     */
+    private record ElementSink(Line line, ElementOutput output, Map<Script, Syllabic> syllabics) {}
+
+    /**
      * Every line-starting measure carries {@code <print new-system="yes">}, so
      * {@code new-system="yes"} always starts a new line on read. The song-level tempo
      * {@code <direction>} is not emitted here.
@@ -175,7 +182,7 @@ final class MeasureBuilder {
 
             if (!lineKey.equals(state.runningKey)) {
                 measure.getNoteOrBackupOrForward()
-                    .add(buildKeyOnlyAttributes(context, buildKey(context, state.runningKey, lineKey)));
+                    .add(buildKeyOnlyAttributes(context, buildKey(context, new KeyTransition(state.runningKey, lineKey))));
                 state.runningKey = lineKey;
             }
         }
@@ -243,13 +250,13 @@ final class MeasureBuilder {
                 // the branch below, which appends nothing for an element with no <note> form and
                 // would drop the key change without a word.
                 var newKey = ((KeyChangeElement) element).getKey();
-                var pmKey = buildKey(context, line.keyBefore(i), newKey);
+                var pmKey = buildKey(context, new KeyTransition(line.keyBefore(i), newKey));
                 pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffset()));
                 measure.getNoteOrBackupOrForward().add(buildKeyOnlyAttributes(context, pmKey));
                 state.runningKey = newKey;
                 output.measure = measure;
             } else {
-                appendElementContent(context, measure, line, i, output, syllabics);
+                appendElementContent(context, measure, i, new ElementSink(line, output, syllabics));
 
                 if (output.note != null) {
                     emitted.add(element);
@@ -281,7 +288,7 @@ final class MeasureBuilder {
         var factory = context.factory();
         var attributes = factory.createAttributes();
         attributes.setDivisions(BigDecimal.valueOf(Ticks.DIVISIONS));
-        attributes.getKey().add(buildKey(context, null, context.song().getStartingKey()));
+        attributes.getKey().add(buildKey(context, new KeyTransition(null, context.song().getStartingKey())));
 
         // SongScribe songs are unmetered, so the time signature is present but not printed.
         var time = factory.createTime();
@@ -316,14 +323,12 @@ final class MeasureBuilder {
      * {@link Key#accidentalsFrom} promises that a change which cancels puts its naturals first, so
      * whether a cancellation is owed is answered by what the change draws.
      *
-     * @param previousKey null at measure 1, where nothing precedes the key and no cancellation
-     *                    is possible
      */
-    private static org.audiveris.proxymusic.Key buildKey(
-        BuildContext context, @Nullable Key previousKey, Key newKey) {
-
+    private static org.audiveris.proxymusic.Key buildKey(BuildContext context, KeyTransition transition) {
         var factory = context.factory();
         var key = factory.createKey();
+        var previousKey = transition.previous();
+        var newKey = transition.next();
 
         if (previousKey != null) {
             var drawn = newKey.accidentalsFrom(previousKey);
@@ -371,11 +376,11 @@ final class MeasureBuilder {
     private static void appendElementContent(
         BuildContext context,
         Measure measure,
-        Line line,
         int elementIndex,
-        ElementOutput output,
-        Map<Script, Syllabic> syllabics
+        ElementSink sink
     ) {
+        var line = sink.line();
+        var output = sink.output();
         var element = line.getElement(elementIndex);
         var pmNote = NoteBuilder.buildNote(context, line, elementIndex);
 
@@ -391,7 +396,7 @@ final class MeasureBuilder {
             context, element, new ElementLocation(line.index(), elementIndex)));
         addIfPresent(items, annotation);
 
-        LyricBuilder.addLyrics(context, element, pmNote, syllabics);
+        LyricBuilder.addLyrics(context, element, pmNote, sink.syllabics());
         items.add(pmNote);
 
         output.measure = measure;
@@ -418,7 +423,7 @@ final class MeasureBuilder {
     }
 
     private static Barline buildBarlineFor(BuildContext context, ElementType type) {
-        var entry = BarlineStyleMapping.forElementType(type);
+        var entry = BarlineStyleMapping.toMusicXml(type);
         return buildBarline(context, entry.location(), entry.barStyle(), entry.repeatDirection());
     }
 
@@ -462,7 +467,15 @@ final class MeasureBuilder {
         }
     }
 
-    private record EndingBracket(EndingNumber number,StartStopDiscontinue type, UserOffset offset) {}
+    /**
+     * A key and the key it replaces.
+     *
+     * @param previous null at measure 1, where nothing precedes the key and no cancellation is
+     *                 possible
+     */
+    private record KeyTransition(@Nullable Key previous, Key next) {}
+
+    private record EndingBracket(EndingNumber number, StartStopDiscontinue type, UserOffset offset) {}
 
     private static void attachEndingAnchor(BuildContext context, ElementOutput output, Ending ending) {
         var anchorType = ending.getAnchorElement().getType();
@@ -475,7 +488,7 @@ final class MeasureBuilder {
     private static void attachEndingEnd(BuildContext context, ElementOutput output, Ending ending) {
         var endType = ending.getEndElement().getType();
         var type = ending.isSecondBracketClosed() ? StartStopDiscontinue.STOP : StartStopDiscontinue.DISCONTINUE;
-        var bracket = new EndingBracket(EndingNumber.SECOND, type,ending.getUserOffset());
+        var bracket = new EndingBracket(EndingNumber.SECOND, type, ending.getUserOffset());
 
         if (endType == ElementType.REPEAT_LEFT) {
             attachBracket(context, output.leftBarline, bracket);
@@ -591,7 +604,10 @@ final class MeasureBuilder {
         var pmEnding = context.factory().createEnding();
         pmEnding.setNumber(bracket.number().token());
         pmEnding.setType(bracket.type());
-        MusicXmlUnits.writeOffset(bracket.offset(), pmEnding::setRelativeX, pmEnding::setRelativeY);
+        MusicXmlUnits.writeOffset(bracket.offset(), relative -> {
+            pmEnding.setRelativeX(relative.x());
+            pmEnding.setRelativeY(relative.y());
+        });
         host.setEnding(pmEnding);
     }
 

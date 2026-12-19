@@ -53,8 +53,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  */
 class ElementCopyIsDeepTest extends UnitTest {
 
-    private static final UserOffset PLACED_OFFSET = new UserOffset(1.5, 2.5);
-    private static final UserOffset MOVED_OFFSET = new UserOffset(-3.25, -0.5);
+    private static final UserOffset PLACED_OFFSET = new UserOffset(new Ss(1.5), new Ss(2.5));
+    private static final UserOffset MOVED_OFFSET = new UserOffset(new Ss(-3.25), new Ss(-0.5));
 
     /**
      * One copy route and one kind of child to follow through it.

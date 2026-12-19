@@ -99,7 +99,7 @@ public final class TempoIO {
                 try {
                     duration = BeatUnit.valueOf(upper);
                 } catch (IllegalArgumentException e) {
-                    throw DocumentValidation.corrupt("Corrupt document: unknown tempo duration: '{}'", str);
+                    throw DocumentValidation.corrupt("unknown tempo duration: '{}'", str);
                 }
             }
 
@@ -117,7 +117,7 @@ public final class TempoIO {
                 // Falls through to the same refusal as an out-of-range value.
             }
 
-            throw DocumentValidation.corrupt("Corrupt document: invalid tempo speed: '{}'", str);
+            throw DocumentValidation.corrupt("invalid tempo speed: '{}'", str);
         }
 
         /**

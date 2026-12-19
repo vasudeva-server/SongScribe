@@ -19,68 +19,101 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.function.Consumer;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.audiveris.proxymusic.ObjectFactory;
-import org.audiveris.proxymusic.ScorePartwise;
+import org.audiveris.proxymusic.Supports;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Which {@code <supports>} declarations {@link SupportedFeature#declaredIn} takes as
- * {@link SupportedFeature#NOTE_RELATIVE_X}: only an entry naming exactly that element and
- * attribute with {@code type="yes"}.
+ * Which {@code <supports>} entries {@link SupportedFeature#declaredIn} takes as a feature:
+ * only an entry naming exactly that feature's element and attribute with {@code type="yes"}.
  */
 class SupportedFeatureTest extends UnitTest {
 
     private static final ObjectFactory FACTORY = new ObjectFactory();
 
-    private record SupportsCase(String description, Consumer<ScorePartwise> declare, boolean expectNoteRelativeX) {}
+    private static final String STRAY_ATTRIBUTE = MusicXmlRoundTripSupport.ATTR_DEFAULT_X;
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("supportsCases")
-    void testNoteRelativeXFollowsTheDeclaration(SupportsCase testCase) {
-        var score = FACTORY.createScorePartwise();
-        testCase.declare().accept(score);
+    @ParameterizedTest
+    @EnumSource(SupportedFeature.class)
+    void testTheExactEntryWithTypeYesDeclaresOnlyItsFeature(SupportedFeature feature) {
+        var declared = SupportedFeature.declaredIn(List.of(entry(feature.element, feature.attribute, YesNo.YES)));
 
-        assertThat(SupportedFeature.declaredIn(ProxyMusicAccess.supports(score)).contains(SupportedFeature.NOTE_RELATIVE_X))
-            .isEqualTo(testCase.expectNoteRelativeX());
+        assertThat(declared).containsExactly(feature);
     }
 
-    static Stream<SupportsCase> supportsCases() {
-        return Stream.of(
-            new SupportsCase("no encoding block", score -> {}, false),
-            new SupportsCase("entry names the element but no attribute",
-                score -> declare(score, MusicXmlTags.NOTE, null, YesNo.YES), false),
-            new SupportsCase("entry names the element but another attribute",
-                score -> declare(score, MusicXmlTags.NOTE, MusicXmlRoundTripSupport.ATTR_DEFAULT_X, YesNo.YES), false),
-            new SupportsCase("entry names the attribute but another element",
-                score -> declare(score, MusicXmlTags.BEAM, MusicXmlTags.ATTR_RELATIVE_X, YesNo.YES), false),
-            new SupportsCase("exact entry with type no",
-                score -> declare(score, MusicXmlTags.NOTE, MusicXmlTags.ATTR_RELATIVE_X, YesNo.NO), false),
-            new SupportsCase("exact entry with type yes",
-                score -> declare(score, MusicXmlTags.NOTE, MusicXmlTags.ATTR_RELATIVE_X, YesNo.YES), true)
-        );
+    @ParameterizedTest
+    @EnumSource(SupportedFeature.class)
+    void testTheExactEntryWithTypeNoDeclaresNothing(SupportedFeature feature) {
+        var declared = SupportedFeature.declaredIn(List.of(entry(feature.element, feature.attribute, YesNo.NO)));
+
+        assertThat(declared).isEmpty();
     }
 
-    private static void declare(ScorePartwise score, String element, @Nullable String attribute, YesNo type) {
+    @ParameterizedTest
+    @EnumSource(SupportedFeature.class)
+    void testAnEntryWithAStrayAttributeDeclaresNothing(SupportedFeature feature) {
+        var declared = SupportedFeature.declaredIn(List.of(entry(feature.element, STRAY_ATTRIBUTE, YesNo.YES)));
+
+        assertThat(declared).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(SupportedFeature.class)
+    void testAnEntryNamingAnotherElementDeclaresNothing(SupportedFeature feature) {
+        var otherElement = feature.element.equals(MusicXmlTags.NOTE) ? MusicXmlTags.BEAM : MusicXmlTags.NOTE;
+        var declared = SupportedFeature.declaredIn(List.of(entry(otherElement, feature.attribute, YesNo.YES)));
+
+        assertThat(declared).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(SupportedFeature.class)
+    void testAnEntryNamingTheElementButNoAttributeDeclaresOnlyAWholeElementFeature(SupportedFeature feature) {
+        var declared = SupportedFeature.declaredIn(List.of(entry(feature.element, null, YesNo.YES)));
+
+        if (feature.attribute == null) {
+            assertThat(declared).containsExactly(feature);
+        } else {
+            assertThat(declared).isEmpty();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(SupportedFeature.class)
+    void testOnlyTheFeatureWhoseEntryIsYesIsDeclaredAmongSeveralEntries(SupportedFeature declaredFeature) {
+        var entries = Stream.of(SupportedFeature.values())
+            .map(feature -> entry(feature.element, feature.attribute, feature == declaredFeature ? YesNo.YES : YesNo.NO))
+            .toList();
+
+        assertThat(SupportedFeature.declaredIn(entries)).containsExactly(declaredFeature);
+    }
+
+    @Test
+    void testEveryFeatureIsDeclaredWhenEveryEntryIsYes() {
+        var entries = Stream.of(SupportedFeature.values())
+            .map(feature -> entry(feature.element, feature.attribute, YesNo.YES))
+            .toList();
+
+        assertThat(SupportedFeature.declaredIn(entries)).isEqualTo(EnumSet.allOf(SupportedFeature.class));
+    }
+
+    private static Supports entry(String element, @Nullable String attribute, YesNo type) {
         var supports = FACTORY.createSupports();
         supports.setElement(element);
         supports.setAttribute(attribute);
         supports.setType(type);
-
-        var encoding = FACTORY.createEncoding();
-        encoding.getEncodingDateOrEncoderOrSoftware().add(FACTORY.createEncodingSupports(supports));
-
-        var identification = FACTORY.createIdentification();
-        identification.setEncoding(encoding);
-        score.setIdentification(identification);
+        return supports;
     }
 }

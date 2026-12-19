@@ -27,7 +27,6 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.xml.sax.SAXException;
 
 import songscribe.UnitTest;
 import songscribe.dom.ElementWrite;
@@ -35,6 +34,7 @@ import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
+import songscribe.io.DamagedDocumentException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -103,7 +103,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("damagedFileCases")
     void testAFileThatStatesANumberTheSongCannotHoldIsRefused(DamagedFileCase testCase) {
-        assertThatThrownBy(() -> parse(testCase.document().call())).isInstanceOf(SAXException.class);
+        assertThatThrownBy(() -> parse(testCase.document().call())).isInstanceOf(DamagedDocumentException.class);
     }
 
     /**

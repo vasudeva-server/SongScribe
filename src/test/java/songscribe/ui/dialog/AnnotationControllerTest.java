@@ -28,6 +28,7 @@ import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.Direction;
 import songscribe.dom.ElementWrite;
+import songscribe.dom.Ss;
 import songscribe.dom.UserOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ import static songscribe.dom.StaffElementFactory.crotchet;
  */
 class AnnotationControllerTest extends UnitTest {
 
-    private static final UserOffset OFFSET = new UserOffset(1.5, -2.25);
+    private static final UserOffset OFFSET = new UserOffset(new Ss(1.5), new Ss(-2.25));
     private static final String TEXT = "dolce";
     private static final String OTHER_TEXT = "cresc.";
 

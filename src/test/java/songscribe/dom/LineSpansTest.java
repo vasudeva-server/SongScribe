@@ -287,7 +287,7 @@ class LineSpansTest extends UnitTest {
     /** The first element of the line, which the first-note deletion row deletes. */
     private static final ElementRange FIRST_ELEMENT = ElementRange.single(EXISTING.begin());
 
-    private static final UserOffset FIRST_HAIRPIN_OFFSET = new UserOffset(-0.25, 0.5);
+    private static final UserOffset FIRST_HAIRPIN_OFFSET = new UserOffset(new Ss(-0.25), new Ss(0.5));
 
     /** A hairpin of {@code kind} over {@code range}. */
     private record PlacedHairpin(Hairpin.Kind kind, ElementRange range) {}

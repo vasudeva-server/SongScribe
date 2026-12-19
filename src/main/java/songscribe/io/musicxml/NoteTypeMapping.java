@@ -19,9 +19,11 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.Map;
+import java.util.EnumSet;
 
 import songscribe.dom.NoteValue;
+import songscribe.io.DamagedDocumentException;
+import songscribe.io.TagName;
 
 /**
  * Bidirectional lookup table between a SongScribe {@link NoteValue} and its MusicXML
@@ -36,18 +38,12 @@ final class NoteTypeMapping {
     private static final String TYPE_16TH    = "16th";
     private static final String TYPE_32ND    = "32nd";
 
-    private static final Map<String, NoteValue> REVERSE_MAP = Map.of(
-        TYPE_WHOLE,   NoteValue.WHOLE,
-        TYPE_HALF,    NoteValue.HALF,
-        TYPE_QUARTER, NoteValue.QUARTER,
-        TYPE_EIGHTH,  NoteValue.EIGHTH,
-        TYPE_16TH,    NoteValue.SIXTEENTH,
-        TYPE_32ND,    NoteValue.THIRTY_SECOND
-    );
+    private static final MusicXmlLookup<NoteValue, String> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(NoteValue.class), NoteTypeMapping::toMusicXml);
 
     private NoteTypeMapping() {}
 
-    static String typeToken(NoteValue value) {
+    static String toMusicXml(NoteValue value) {
         return switch (value) {
             case WHOLE -> TYPE_WHOLE;
             case HALF -> TYPE_HALF;
@@ -59,18 +55,11 @@ final class NoteTypeMapping {
     }
 
     /**
-     * @param typeToken the {@code <type>}, {@code <metronome-type>} or {@code <normal-type>} text,
-     *     trimmed
-     * @invariant for every {@link NoteValue}, passing its {@link #typeToken} returns that value
-     * @throws InvalidFormatException for a token that is no {@link NoteValue}'s
+     * @param typeToken the element's text, trimmed
+     * @param element   the {@code <type>} or {@code <normal-type>} element that stated it
+     * @throws DamagedDocumentException for a token that is no {@link NoteValue}'s
      */
-    static NoteValue noteValueForTypeToken(String typeToken) throws InvalidFormatException {
-        var value = REVERSE_MAP.get(typeToken);
-
-        if (value == null) {
-            throw new InvalidFormatException("Unrecognised note type token: '" + typeToken + '\'');
-        }
-
-        return value;
+    static NoteValue fromMusicXml(String typeToken, TagName element) throws DamagedDocumentException {
+        return LOOKUP.read(typeToken, element);
     }
 }

@@ -272,7 +272,7 @@ class MusicXmlSchemaTest extends UnitTest {
             List.of(), compact("N F")));
 
         var layout = new StoredLayout(
-            TEST_LINE_WIDTH, new LineRest(LineRest.DEFAULT.valueSs() + OFFSET_SS), OFFSET_SS);
+            TEST_LINE_WIDTH, new LineRest(LineRest.DEFAULT.valueSs() + OFFSET_SS), new Ss(OFFSET_SS));
         var song = atLayout(layout, () -> songOfLines(lines));
 
         song.withModification(() -> {
@@ -330,7 +330,7 @@ class MusicXmlSchemaTest extends UnitTest {
     }
 
     private static <M extends OffsetMark> M moved(M mark) {
-        mark.setUserOffset(new UserOffset(OFFSET_SS, OFFSET_SS));
+        mark.setUserOffset(new UserOffset(new Ss(OFFSET_SS), new Ss(OFFSET_SS)));
 
         return mark;
     }

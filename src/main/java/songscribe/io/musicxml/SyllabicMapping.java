@@ -19,12 +19,16 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumSet;
+
 import org.audiveris.proxymusic.StartStopContinue;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Lyric;
 import songscribe.dom.Syllabic;
+import songscribe.io.DamagedDocumentException;
 import songscribe.io.StoredLyric;
+import songscribe.io.TagName;
 
 /**
  * Lookup table between SongScribe lyric values and their MusicXML {@code <syllabic>} and
@@ -35,9 +39,12 @@ import songscribe.io.StoredLyric;
  */
 final class SyllabicMapping {
 
+    private static final MusicXmlLookup<Syllabic, org.audiveris.proxymusic.Syllabic> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(Syllabic.class), SyllabicMapping::toMusicXml);
+
     private SyllabicMapping() {}
 
-    static org.audiveris.proxymusic.Syllabic forSyllabic(Syllabic syllabic) {
+    static org.audiveris.proxymusic.Syllabic toMusicXml(Syllabic syllabic) {
         return switch (syllabic) {
             case SINGLE -> org.audiveris.proxymusic.Syllabic.SINGLE;
             case BEGIN -> org.audiveris.proxymusic.Syllabic.BEGIN;
@@ -46,13 +53,8 @@ final class SyllabicMapping {
         };
     }
 
-    static Syllabic forValue(org.audiveris.proxymusic.Syllabic value) {
-        return switch (value) {
-            case SINGLE -> Syllabic.SINGLE;
-            case BEGIN -> Syllabic.BEGIN;
-            case MIDDLE -> Syllabic.MIDDLE;
-            case END -> Syllabic.END;
-        };
+    static Syllabic fromMusicXml(org.audiveris.proxymusic.Syllabic value) throws DamagedDocumentException {
+        return LOOKUP.read(value, new TagName(MusicXmlTags.SYLLABIC));
     }
 
     /**

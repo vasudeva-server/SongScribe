@@ -16,6 +16,10 @@ Read `MusicXmlWriter` first.
   what it changed.
 - Convert every `relative-x` and `relative-y` that a builder writes or a mapper reads through
   `MusicXmlUnits`, never in the builder or the mapper.
+- Convert between a closed SongScribe enum and its MusicXML value in a mapping class that states
+  only the writing direction, as `toMusicXml`, and reads through a `MusicXmlLookup` built from it,
+  as `fromMusicXml`. Never write the reading direction by hand: it would let the reader drift from
+  what the writer writes.
 - Never read back a value an earlier builder wrote to decide what to emit next; do that read in a
   later pass over the finished graph.
 - Cover every construct the writer emits with a schema-validation test, because the generated

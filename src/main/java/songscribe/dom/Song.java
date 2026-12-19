@@ -205,7 +205,7 @@ public final class Song {
     }
 
     /** Positive downward, from the position that layout gives the attribution block. */
-    public double getAttributionUserYOffsetSs() {
+    public Ss getAttributionUserYOffsetSs() {
         return storedLayout.attributionUserYOffsetSs();
     }
 

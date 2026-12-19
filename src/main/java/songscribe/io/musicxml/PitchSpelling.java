@@ -19,12 +19,16 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumSet;
+
 import org.audiveris.proxymusic.Step;
 
 import songscribe.dom.DiatonicPitch;
 import songscribe.dom.NoteElement;
 import songscribe.dom.PitchClass;
 import songscribe.engraving.StaffPosition;
+import songscribe.io.DamagedDocumentException;
+import songscribe.io.TagName;
 
 /**
  * The MusicXML edge of pitch: a {@code <pitch>}'s diatonic {@code <step>} and {@code <octave>}
@@ -38,15 +42,19 @@ import songscribe.engraving.StaffPosition;
  */
 final class PitchSpelling {
 
+    private static final MusicXmlLookup<PitchClass, Step> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(PitchClass.class), PitchSpelling::toMusicXml);
+
     private PitchSpelling() {}
 
-    static StaffPosition staffPositionFor(Step step, int octave) {
-        var staffPositionSp = new DiatonicPitch(pitchClassFor(step), octave).staffPosition();
+    static StaffPosition staffPositionFor(Step step, int octave) throws DamagedDocumentException {
+        var pitchClass = LOOKUP.read(step, new TagName(MusicXmlTags.STEP));
+        var staffPositionSp = new DiatonicPitch(pitchClass, octave).staffPosition();
 
         return new StaffPosition(staffPositionSp);
     }
 
-    static Step stepFor(PitchClass pitchClass) {
+    static Step toMusicXml(PitchClass pitchClass) {
         return switch (pitchClass) {
             case C -> Step.C;
             case D -> Step.D;
@@ -55,18 +63,6 @@ final class PitchSpelling {
             case G -> Step.G;
             case A -> Step.A;
             case B -> Step.B;
-        };
-    }
-
-    private static PitchClass pitchClassFor(Step step) {
-        return switch (step) {
-            case C -> PitchClass.C;
-            case D -> PitchClass.D;
-            case E -> PitchClass.E;
-            case F -> PitchClass.F;
-            case G -> PitchClass.G;
-            case A -> PitchClass.A;
-            case B -> PitchClass.B;
         };
     }
 

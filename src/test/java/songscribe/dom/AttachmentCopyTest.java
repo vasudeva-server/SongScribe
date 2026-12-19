@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AttachmentCopyTest extends UnitTest {
 
-    private static final UserOffset USER_OFFSET = new UserOffset(1.5, -2.25);
+    private static final UserOffset USER_OFFSET = new UserOffset(new Ss(1.5), new Ss(-2.25));
 
     static Stream<AttachmentCase> casesWithAPayload() {
         return AttachmentCase.cases().filter(testCase -> testCase.payload() != null);

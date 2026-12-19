@@ -56,7 +56,7 @@ class SpanCopyTest extends UnitTest {
     private static final ElementRange COPIED = new ElementRange(1, 2);
 
     /** A user offset a copy must carry: neither distance is the zero a new span starts with, or the other one. */
-    private static final UserOffset USER_OFFSET = new UserOffset(0.75, -1.25);
+    private static final UserOffset USER_OFFSET = new UserOffset(new Ss(0.75), new Ss(-1.25));
 
     /**
      * One kind of span.

@@ -67,9 +67,9 @@ final class HeaderBuilder {
     private static final String MUSIC_FONT_SIZE = "32";
 
     // Fixed, never read.
-    private static final double SCALING_MILLIMETERS = 7.0;
-    private static final String SCALING_TENTHS = "40";
-    private static final String PAGE_HEIGHT_TENTHS = "1596";
+    private static final BigDecimal SCALING_MILLIMETERS = new BigDecimal("7");
+    private static final BigDecimal SCALING_TENTHS = new BigDecimal("40");
+    private static final BigDecimal PAGE_HEIGHT_TENTHS = new BigDecimal("1596");
 
     private static final String LYRIC_LANGUAGE_DEFAULT = "en";
 
@@ -78,7 +78,7 @@ final class HeaderBuilder {
 
     // SongScribe's single-staff model has no inter-staff spacing, so a zero distance is written
     // and ignored on read.
-    private static final String STAFF_DISTANCE_TENTHS = "0";
+    private static final BigDecimal STAFF_DISTANCE_TENTHS = BigDecimal.ZERO;
 
     private HeaderBuilder() {}
 
@@ -246,17 +246,17 @@ final class HeaderBuilder {
         var defaults = factory.createDefaults();
 
         var scaling = factory.createScaling();
-        scaling.setMillimeters(new BigDecimal(String.format(Locale.ROOT, "%.0f", SCALING_MILLIMETERS)));
-        scaling.setTenths(new BigDecimal(SCALING_TENTHS));
+        scaling.setMillimeters(SCALING_MILLIMETERS);
+        scaling.setTenths(SCALING_TENTHS);
         defaults.setScaling(scaling);
 
         var pageLayout = factory.createPageLayout();
-        pageLayout.setPageHeight(new BigDecimal(PAGE_HEIGHT_TENTHS));
+        pageLayout.setPageHeight(PAGE_HEIGHT_TENTHS);
         pageLayout.setPageWidth(MusicXmlUnits.ssAsTenths(song.getLineWidthSs()));
         defaults.setPageLayout(pageLayout);
 
         var staffLayout = factory.createStaffLayout();
-        staffLayout.setStaffDistance(new BigDecimal(STAFF_DISTANCE_TENTHS));
+        staffLayout.setStaffDistance(STAFF_DISTANCE_TENTHS);
         defaults.getStaffLayout().add(staffLayout);
 
         var musicFont = factory.createEmptyFont();
@@ -330,32 +330,34 @@ final class HeaderBuilder {
 
     private record CreditEntry(CreditType creditType, String text, CreditStyle style) {
 
-        static CreditEntry attribution(CreditType creditType, String text, double relativeYSs) {
+        static CreditEntry attribution(CreditType creditType, String text, Ss relativeYSs) {
             return new CreditEntry(creditType, text, CreditStyle.atOffset(relativeYSs));
         }
     }
 
     private record CreditStyle(
         @Nullable LeftCenterRight justify,
-        double relativeYSs,
+        Ss relativeYSs,
         @Nullable String xmlLang) {
 
-        private static final CreditStyle PLAIN = new CreditStyle(null, 0, null);
+        private static final Ss NO_SHIFT = new Ss(0);
+
+        private static final CreditStyle PLAIN = new CreditStyle(null, NO_SHIFT, null);
 
         static CreditStyle plain() {
             return PLAIN;
         }
 
         static CreditStyle centered() {
-            return new CreditStyle(LeftCenterRight.CENTER, 0, null);
+            return new CreditStyle(LeftCenterRight.CENTER, NO_SHIFT, null);
         }
 
-        static CreditStyle atOffset(double offsetSs) {
+        static CreditStyle atOffset(Ss offsetSs) {
             return new CreditStyle(null, offsetSs, null);
         }
 
         static CreditStyle inLanguage(String language) {
-            return new CreditStyle(null, 0, language);
+            return new CreditStyle(null, NO_SHIFT, language);
         }
     }
 
@@ -385,7 +387,7 @@ final class HeaderBuilder {
         creditWords.setFontStyle(font.isItalic() ? FontStyle.ITALIC : FontStyle.NORMAL);
         creditWords.setJustify(style.justify());
         creditWords.setLang(style.xmlLang());
-        creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(new Ss(style.relativeYSs())));
+        creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(style.relativeYSs()));
 
         items.add(factory.createCreditCreditWords(creditWords));
         credits.add(credit);

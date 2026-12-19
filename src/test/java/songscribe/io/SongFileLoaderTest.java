@@ -48,8 +48,8 @@ import static songscribe.io.XmlFixtures.originalDocument;
 /**
  * {@link SongFileLoader#load}: a document of either format that holds a key change restating the
  * key already in effect is refused as a stranded key change on its line, whichever reader read it;
- * a MusicXML document with a damaged unofficial-translation flag is a parse error; and a
- * {@code .mssw} file that cannot be read gives the result that names its fault.
+ * a MusicXML document refused for its content is an invalid file format, whatever the category of
+ * the refusal; and a {@code .mssw} file that cannot be read gives the result that names its fault.
  */
 class SongFileLoaderTest extends UnitTest {
 
@@ -79,18 +79,54 @@ class SongFileLoaderTest extends UnitTest {
                 assertThat(refused.cause().lineNumber()).isEqualTo(STRANDED_LINE_NUMBER));
     }
 
-    @Test
-    void testAMusicXmlFileWithADamagedUnofficialTranslationFlagIsAParseError(@TempDir Path directory)
-        throws IOException {
-        var file = directory.resolve("damaged.musicxml");
-        var field = "<miscellaneous-field name=\"music-source\">";
-        var damagedFlag = "<miscellaneous-field name=\"unofficial-translation\">tru</miscellaneous-field>";
-        var document = musicXmlDocument().replace(field, damagedFlag + field);
-        Files.writeString(file, document);
+    /**
+     * A MusicXML document that SongScribe refuses for its content.
+     *
+     * @param description the category of refusal, as the test's display name
+     * @param document    the document's text
+     */
+    private record RefusedMusicXmlCase(String description, String document) {}
 
-        assertThat(document).contains(damagedFlag);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("refusedMusicXmlCases")
+    void testEachMusicXmlDocumentRefusedForItsContentIsAnInvalidFileFormat(
+        RefusedMusicXmlCase testCase, @TempDir Path directory) throws IOException {
+        var file = directory.resolve("refused.musicxml");
+        Files.writeString(file, testCase.document());
+
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
-            .isInstanceOf(SongLoadResult.ParseError.class);
+            .isInstanceOf(SongLoadResult.InvalidFileFormat.class);
+    }
+
+    static Stream<RefusedMusicXmlCase> refusedMusicXmlCases() {
+        var document = musicXmlDocument();
+
+        return Stream.of(
+            new RefusedMusicXmlCase("a document that is not well formed", document.substring(0, document.length() / 2)),
+            new RefusedMusicXmlCase("a document with the wrong root element", "<?xml version=\"1.0\"?><other/>"),
+            new RefusedMusicXmlCase("a value damaged beyond reading", inserted(document, MUSIC_SOURCE_FIELD, DAMAGED_UNOFFICIAL_FLAG)),
+            new RefusedMusicXmlCase("a value that SongScribe never writes", replaced(document, CROTCHET_TYPE, UNKNOWN_NOTE_TYPE)));
+    }
+
+    /** The document's unofficial-translation flag, stated with a value that is no flag. */
+    private static final String DAMAGED_UNOFFICIAL_FLAG =
+        "<miscellaneous-field name=\"unofficial-translation\">tru</miscellaneous-field>";
+
+    /** A field that every written document holds, before which the damaged flag goes. */
+    private static final String MUSIC_SOURCE_FIELD = "<miscellaneous-field name=\"music-source\">";
+
+    private static final String CROTCHET_TYPE = "<type>quarter</type>";
+
+    private static final String UNKNOWN_NOTE_TYPE = "<type>crotchet</type>";
+
+    private static String inserted(String document, String before, String insertion) {
+        return replaced(document, before, insertion + before);
+    }
+
+    /** Fails the case's arrangement, rather than leave the document whole, when it lacks {@code target}. */
+    private static String replaced(String document, String target, String replacement) {
+        assertThat(document).contains(target);
+        return document.replace(target, replacement);
     }
 
     static Stream<StrandedFileCase> strandedFileCases() {

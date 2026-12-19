@@ -566,7 +566,7 @@ public final class LayoutResult {
 
             @Override
             public Plain shiftedBy(UserOffset offset) {
-                return new Plain(xSs + offset.xSs(), ySs + offset.ySs(), widthSs, heightSs, marginSs);
+                return new Plain(xSs + offset.xSs().value(), ySs + offset.ySs().value(), widthSs, heightSs, marginSs);
             }
         }
 
@@ -593,7 +593,7 @@ public final class LayoutResult {
             @Override
             public Typeset<C> shiftedBy(UserOffset offset) {
                 return new Typeset<>(
-                    xSs + offset.xSs(), ySs + offset.ySs(), widthSs, heightSs, marginSs, content);
+                    xSs + offset.xSs().value(), ySs + offset.ySs().value(), widthSs, heightSs, marginSs, content);
             }
         }
 
@@ -625,7 +625,7 @@ public final class LayoutResult {
             @Override
             public Sloped shiftedBy(UserOffset offset) {
                 return new Sloped(
-                    xSs + offset.xSs(), ySs + offset.ySs(), dySs, widthSs, heightSs, marginSs);
+                    xSs + offset.xSs().value(), ySs + offset.ySs().value(), dySs, widthSs, heightSs, marginSs);
             }
         }
 
@@ -662,7 +662,7 @@ public final class LayoutResult {
 
             @Override
             public Volta shiftedBy(UserOffset offset) {
-                return new Volta(ySs + offset.ySs(), heightSs, marginSs, brackets.shiftedBy(offset.xSs()));
+                return new Volta(ySs + offset.ySs().value(), heightSs, marginSs, brackets.shiftedBy(offset.xSs().value()));
             }
         }
     }

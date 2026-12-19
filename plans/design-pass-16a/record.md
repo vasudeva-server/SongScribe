@@ -69,21 +69,11 @@ to be. Deleted from the register when claimed.
 - **→ Pass 16d.** `MusicXmlUnits.parseIntOrThrow` and `parseDoubleOrThrow` trim and call the
   `DocumentValidation` member of the same name. Row 16d decides whether any caller needs the `trim()`,
   then deletes the wrappers or makes them a reader member (`findings-2.md`, C8).
-- **→ Pass 16d.** A damaged SongScribe file is refused two ways: an `InvalidFormatException` gives
-  `SongLoadResult.InvalidFileFormat` (`NoteMapper.java:152`, `SongFileLoader.java:126`), and
-  `DocumentValidation.corrupt` gives `ParseError` (`MeasureMapper.java:898`). Which alert a damaged
-  file shows is how the app acts: a question for the user.
 - **→ Pass 16c.** Step 2 of pass 16a created `io/musicxml/Ticks` for the tick resolution
   (`DIVISIONS`, the six `*_TICKS`, `Ticks.of`), whose users are writer classes only. Row 16c owns
   it, and decides whether `NoteBuilder.performedTicks` joins it.
 - **→ Pass 16d.** `DocumentValidation.attachUnique` has no test of its two untested paths: the
   refusal of a second attachment of one kind, and the write to a detached element. They move
   with the method (see the first item), so 16d tests them where they land.
-- **→ Pass 16d.** `MeasureMapper.buildTempo` skips a `<metronome>` with no `<beat-unit>` or no
-  `<per-minute>`, and `buildBeatChange` skips one whose `<metronome-note>` count is not two or whose
-  note has no `<metronome-type>`, and drops it with `MarkDamage.UNREADABLE`. The writer emits
-  neither. The user settled that a file with a mark SongScribe never writes is refused (register,
-  *Settled promises*, *Marks SongScribe never writes*); row 16d applies it to each such reader guard,
-  `applyWedges`' skip of a `<wedge>` with no `type` among them.
 
 ## Domain promises decided

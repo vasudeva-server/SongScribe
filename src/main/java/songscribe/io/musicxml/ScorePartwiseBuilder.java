@@ -262,8 +262,8 @@ final class ScorePartwiseBuilder {
                     continue;
                 }
 
-                addTie(context, pmNote, note.incomingTie(), StartStop.STOP, TiedType.STOP);
-                addTie(context, pmNote, note.tie(), StartStop.START, TiedType.START);
+                addTie(context, pmNote, note.incomingTie(), StartStop.STOP);
+                addTie(context, pmNote, note.tie(), StartStop.START);
             }
         }
     }
@@ -275,8 +275,7 @@ final class ScorePartwiseBuilder {
             BuildContext context,
             Note pmNote,
             @Nullable Tie tie,
-            StartStop soundType,
-            TiedType notationType) {
+            StartStop end) {
         if (tie == null) {
             return;
         }
@@ -284,11 +283,11 @@ final class ScorePartwiseBuilder {
         var factory = context.factory();
 
         var pmTie = factory.createTie();
-        pmTie.setType(soundType);
+        pmTie.setType(end);
         pmNote.getTie().add(pmTie);
 
         var pmTied = factory.createTied();
-        pmTied.setType(notationType);
+        pmTied.setType(end == StartStop.START ? TiedType.START : TiedType.STOP);
         pmTied.setOrientation(tie.isAbove() ? OverUnder.OVER : OverUnder.UNDER);
         NoteBuilder.addNotation(context, pmNote, pmTied);
     }
@@ -317,7 +316,10 @@ final class ScorePartwiseBuilder {
         var pmTuplet = context.factory().createTuplet();
         pmTuplet.setType(type);
         pmTuplet.setNumber(SINGLE_SPAN_NUMBER);
-        MusicXmlUnits.writeOffset(offset, pmTuplet::setRelativeX, pmTuplet::setRelativeY);
+        MusicXmlUnits.writeOffset(offset, relative -> {
+            pmTuplet.setRelativeX(relative.x());
+            pmTuplet.setRelativeY(relative.y());
+        });
         NoteBuilder.addNotation(context, pmNote, pmTuplet);
     }
 
@@ -354,7 +356,10 @@ final class ScorePartwiseBuilder {
         var wavyLine = factory.createWavyLine();
         wavyLine.setType(type);
         wavyLine.setNumber(SINGLE_SPAN_NUMBER);
-        MusicXmlUnits.writeOffset(offset, wavyLine::setRelativeX, wavyLine::setRelativeY);
+        MusicXmlUnits.writeOffset(offset, relative -> {
+            wavyLine.setRelativeX(relative.x());
+            wavyLine.setRelativeY(relative.y());
+        });
         ornamentsOf(context, pmNote).getTrillMarkOrTurnOrDelayedTurn()
             .add(factory.createOrnamentsWavyLine(wavyLine));
     }

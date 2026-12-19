@@ -22,25 +22,31 @@ package songscribe.io.musicxml;
 import java.util.stream.Stream;
 
 import org.audiveris.proxymusic.AccidentalValue;
+import org.audiveris.proxymusic.BackwardForward;
 import org.audiveris.proxymusic.BarStyle;
 import org.audiveris.proxymusic.RightLeftMiddle;
+import org.audiveris.proxymusic.Step;
 import org.audiveris.proxymusic.WedgeType;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.NoteValue;
+import songscribe.io.DamagedDocumentException;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
+import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.eighthOnStep;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCWithType;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.threeNoteTuplet;
@@ -48,20 +54,25 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.timeModification;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.wedge;
 
 /**
- * A file that holds a mark SongScribe never writes is refused, and no song is made from it. The
- * corpus is one document for each such mark, beside the same document with a mark that SongScribe
- * does write, which the reader accepts: a refusal that the document reaches only because it is
- * malformed elsewhere would prove nothing.
+ * A file that holds a mark SongScribe never writes is refused, and no song is made from it. Such a
+ * mark includes a word that is on no MusicXML list, such as a misspelled bar style, and a mark that
+ * lacks a part SongScribe always writes, such as a pitched note with no step. The corpus is
+ * one document for each such mark, beside the same document with a mark that SongScribe does write,
+ * which the reader accepts: a refusal that the document reaches only because it is malformed
+ * elsewhere would prove nothing.
+ *
+ * <p>An element that the MusicXML schema does not allow in its place is not such a mark: the
+ * reader ignores it.
  */
 class MusicXmlUnwrittenMarkReadTest extends UnitTest {
 
     /** A beat unit that no SongScribe beat unit is written as. */
     private static final String UNWRITTEN_BEAT_UNIT = "64th";
 
-    private static final String WRITTEN_TEMPO_UNIT = NoteTypeMapping.typeToken(NoteValue.QUARTER);
-    private static final String WRITTEN_BEAT_CHANGE_UNIT = NoteTypeMapping.typeToken(NoteValue.EIGHTH);
+    private static final String WRITTEN_TEMPO_UNIT = NoteTypeMapping.toMusicXml(NoteValue.QUARTER);
+    private static final String WRITTEN_BEAT_CHANGE_UNIT = NoteTypeMapping.toMusicXml(NoteValue.EIGHTH);
     private static final String PER_MINUTE = "92";
-    private static final String WRITTEN_NOTE_TYPE = NoteTypeMapping.typeToken(NoteValue.EIGHTH);
+    private static final String WRITTEN_NOTE_TYPE = NoteTypeMapping.toMusicXml(NoteValue.EIGHTH);
     private static final String UNWRITTEN_NOTE_TYPE = UNWRITTEN_BEAT_UNIT;
     private static final String TRIPLET_ACTUAL_NOTES = "3";
     private static final String TRIPLET_NORMAL_NOTES = "2";
@@ -70,6 +81,21 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     private static final String WRITTEN_ENDING_START_NUMBER = EndingNumber.FIRST.token();
     private static final String WRITTEN_ENDING_STOP_NUMBER = EndingNumber.SECOND.token();
     private static final String UNWRITTEN_ENDING_NUMBER = "3";
+
+    private static final String GARBLED_BAR_STYLE = "lihgt-heavy";
+    private static final String GARBLED_REPEAT_DIRECTION = "bakward";
+    private static final String GARBLED_ACCIDENTAL = "shrap";
+    private static final String GARBLED_STEP = "H";
+    private static final String GARBLED_WEDGE_TYPE = "cresendo";
+
+    private static final String WRITTEN_STEP = Step.C.value();
+    private static final String UNPITCHED = "<unpitched/>";
+    private static final String METRONOME_NOTE = MusicXmlTags.METRONOME_NOTE;
+    private static final String METRONOME_TYPE = "metronome-type";
+
+    private static final String REPEAT = "repeat";
+    private static final String ATTR_DIRECTION = "direction";
+    private static final String MISPLACED_WORDS = "Allegro";
 
     /**
      * @param writtenBody the measure body with a mark that SongScribe writes
@@ -86,11 +112,11 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     static Stream<UnwrittenMarkCase> unwrittenMarkCases() {
         return Stream.of(
             new UnwrittenMarkCase("an accidental glyph",
-                accidentalBody(AccidentalValue.SHARP), accidentalBody(AccidentalValue.QUARTER_SHARP)),
+                accidentalBody(AccidentalValue.SHARP.value()), accidentalBody(AccidentalValue.QUARTER_SHARP.value())),
             new UnwrittenMarkCase("a barline style",
-                barlineBody(BarStyle.LIGHT_HEAVY), barlineBody(BarStyle.DASHED)),
+                barlineBody(BarStyle.LIGHT_HEAVY.value()), barlineBody(BarStyle.DASHED.value())),
             new UnwrittenMarkCase("a hairpin of type continue",
-                hairpinBody(WedgeType.CRESCENDO), hairpinBody(WedgeType.CONTINUE)),
+                hairpinBody(WedgeType.CRESCENDO.value()), hairpinBody(WedgeType.CONTINUE.value())),
             new UnwrittenMarkCase("a volta ending numbered other than 1 or 2",
                 endingBody(WRITTEN_ENDING_START_NUMBER), endingBody(UNWRITTEN_ENDING_NUMBER)),
             new UnwrittenMarkCase("a tempo change with an unknown beat unit",
@@ -99,11 +125,52 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
                 tempoBody(WRITTEN_TEMPO_UNIT, BEAT_UNIT_DOT), tempoBody(WRITTEN_TEMPO_UNIT, BEAT_UNIT_DOT + BEAT_UNIT_DOT)),
             new UnwrittenMarkCase("a beat change with an unknown beat unit",
                 beatChangeBody(WRITTEN_BEAT_CHANGE_UNIT), beatChangeBody(UNWRITTEN_BEAT_UNIT)),
-            new UnwrittenMarkCase("a note with an unknown note type",
-                middleCWithType(WRITTEN_NOTE_TYPE), middleCWithType(UNWRITTEN_NOTE_TYPE)),
             new UnwrittenMarkCase("a time modification with an unknown normal type",
-                tripletBody(WRITTEN_NOTE_TYPE), tripletBody(UNWRITTEN_NOTE_TYPE))
+                tripletBody(WRITTEN_NOTE_TYPE), tripletBody(UNWRITTEN_NOTE_TYPE)),
+            new UnwrittenMarkCase("a barline style that is no MusicXML word",
+                barlineBody(BarStyle.LIGHT_HEAVY.value()), barlineBody(GARBLED_BAR_STYLE)),
+            new UnwrittenMarkCase("a repeat direction that is no MusicXML word",
+                repeatBody(BackwardForward.BACKWARD.value()), repeatBody(GARBLED_REPEAT_DIRECTION)),
+            new UnwrittenMarkCase("an accidental that is no MusicXML word",
+                accidentalBody(AccidentalValue.SHARP.value()), accidentalBody(GARBLED_ACCIDENTAL)),
+            new UnwrittenMarkCase("a pitch step that is no MusicXML word",
+                middleCEighth(), eighthOnStep(GARBLED_STEP)),
+            new UnwrittenMarkCase("a hairpin type that is no MusicXML word",
+                hairpinBody(WedgeType.CRESCENDO.value()), hairpinBody(GARBLED_WEDGE_TYPE)),
+            withoutPart("a pitched note with no step",
+                eighthOnStep(WRITTEN_STEP), element(MusicXmlRoundTripSupport.STEP, WRITTEN_STEP)),
+            new UnwrittenMarkCase("a note that is not a rest and states no pitch",
+                middleCEighth(), middleCEighth().replace(MusicXmlRoundTripSupport.MIDDLE_C_PITCH, UNPITCHED)),
+            withoutPart("a barline with no style",
+                barlineBody(BarStyle.LIGHT_HEAVY.value()),
+                element(MusicXmlRoundTripSupport.BAR_STYLE, BarStyle.LIGHT_HEAVY.value())),
+            withoutPart("an ending with no type",
+                endingBody(WRITTEN_ENDING_START_NUMBER),
+                ' ' + attr(MusicXmlRoundTripSupport.ATTR_TYPE, MusicXmlRoundTripSupport.TYPE_START)),
+            withoutPart("a hairpin with no type",
+                hairpinBody(WedgeType.CRESCENDO.value()),
+                ' ' + attr(MusicXmlRoundTripSupport.ATTR_TYPE, WedgeType.CRESCENDO.value())),
+            withoutPart("a tempo change with no beat unit",
+                tempoBody(WRITTEN_TEMPO_UNIT, ""), element(MusicXmlRoundTripSupport.BEAT_UNIT, WRITTEN_TEMPO_UNIT)),
+            withoutPart("a tempo change with no speed",
+                tempoBody(WRITTEN_TEMPO_UNIT, ""), element(MusicXmlTags.PER_MINUTE, PER_MINUTE)),
+            new UnwrittenMarkCase("a beat change with one note",
+                beatChangeBody(WRITTEN_BEAT_CHANGE_UNIT),
+                middleCEighth() + metronome(element(METRONOME_NOTE, element(METRONOME_TYPE, WRITTEN_BEAT_CHANGE_UNIT)))
+                    + middleCEighth())
         );
+    }
+
+    /**
+     * The case whose unwritten body is {@code writtenBody} with {@code part}, which SongScribe always
+     * writes, taken out.
+     */
+    private static UnwrittenMarkCase withoutPart(String description, String writtenBody, String part) {
+        if (!writtenBody.contains(part)) {
+            throw new IllegalArgumentException("The written body of '" + description + "' does not hold " + part);
+        }
+
+        return new UnwrittenMarkCase(description, writtenBody, writtenBody.replace(part, ""));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -111,8 +178,15 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     void testAFileWithAMarkThatSongScribeNeverWritesIsRefused(UnwrittenMarkCase testCase) {
         assertThatCode(() -> parse(scoreWithMeasureBody(testCase.writtenBody()))).doesNotThrowAnyException();
 
-        assertThatExceptionOfType(InvalidFormatException.class)
+        assertThatExceptionOfType(DamagedDocumentException.class)
             .isThrownBy(() -> parse(scoreWithMeasureBody(testCase.unwrittenBody())));
+    }
+
+    @Test
+    void testAnElementThatTheSchemaDoesNotAllowInItsPlaceIsTolerated() {
+        var noteWithMisplacedWords = middleCEighth(element(MusicXmlRoundTripSupport.WORDS, MISPLACED_WORDS));
+
+        assertThatCode(() -> parse(scoreWithMeasureBody(noteWithMisplacedWords))).doesNotThrowAnyException();
     }
 
     /** Three eighths under one tuplet bracket, each stating {@code normalType} in its time modification. */
@@ -120,19 +194,28 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
         return threeNoteTuplet(timeModification(TRIPLET_ACTUAL_NOTES, TRIPLET_NORMAL_NOTES, normalType));
     }
 
-    private static String accidentalBody(AccidentalValue glyph) {
-        return middleCEighth(element("accidental", glyph.value()));
+    private static String accidentalBody(String glyph) {
+        return middleCEighth(element(MusicXmlTags.ACCIDENTAL, glyph));
     }
 
-    private static String barlineBody(BarStyle style) {
+    private static String barlineBody(String style) {
         return middleCEighth()
             + openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
-            + element(MusicXmlRoundTripSupport.BAR_STYLE, style.value())
+            + element(MusicXmlRoundTripSupport.BAR_STYLE, style)
             + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
     }
 
-    private static String hairpinBody(WedgeType start) {
-        return wedge(start.value()) + middleCEighth() + middleCEighth()
+    /** An eighth closed by a right repeat sign facing {@code direction}. */
+    private static String repeatBody(String direction) {
+        return middleCEighth()
+            + openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
+            + element(MusicXmlRoundTripSupport.BAR_STYLE, BarStyle.LIGHT_HEAVY.value())
+            + emptyTag(REPEAT, ATTR_DIRECTION, direction)
+            + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
+    }
+
+    private static String hairpinBody(String startType) {
+        return wedge(startType) + middleCEighth() + middleCEighth()
             + wedge(WedgeType.STOP.value()) + middleCEighth();
     }
 

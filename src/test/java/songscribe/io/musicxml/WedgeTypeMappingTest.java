@@ -21,25 +21,18 @@ package songscribe.io.musicxml;
 
 import org.audiveris.proxymusic.WedgeType;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.Hairpin;
+import songscribe.io.DamagedDocumentException;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-/** The wedge type written for a hairpin kind reads back as that kind, and a {@code stop} starts no hairpin. */
+/** A {@code continue} wedge, which SongScribe never writes, is refused. */
 class WedgeTypeMappingTest extends UnitTest {
 
-    @ParameterizedTest
-    @EnumSource(Hairpin.Kind.class)
-    void testEveryHairpinKindReadsBackFromItsWedgeType(Hairpin.Kind kind) throws InvalidFormatException {
-        assertThat(WedgeTypeMapping.wedgeKind(WedgeTypeMapping.wedgeType(kind))).isSameAs(kind);
-    }
-
     @Test
-    void testAStopStartsNoHairpin() throws InvalidFormatException {
-        assertThat(WedgeTypeMapping.wedgeKind(WedgeType.STOP)).isNull();
+    void testAContinueIsRefused() {
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> WedgeTypeMapping.fromMusicXml(WedgeType.CONTINUE));
     }
 }

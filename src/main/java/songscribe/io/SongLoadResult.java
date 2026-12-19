@@ -25,10 +25,7 @@ import java.io.IOException;
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.SAXException;
 
-import songscribe.dom.ConflictingHostSyllableException;
-import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
-import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.StrandedKeyChangeException;
 
 public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadResult.Failure {
@@ -49,6 +46,10 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
 
     record IoError(File file, IOException cause) implements Failure {}
 
+    /**
+     * The result for a {@code .mssw} document that cannot be read; a MusicXML document gives
+     * {@link InvalidFileFormat} instead.
+     */
     record ParseError(File file, SAXException cause) implements Failure {}
 
     record NewerVersion(File file, SongIO.NewerVersionException cause) implements Failure {}
@@ -61,10 +62,11 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
     record UnsupportedFileFormat(File file, String extension) implements Failure {}
 
     /**
-     * The result for a {@code .musicxml}/{@code .xml} or {@code .mssw} document that cannot be
-     * read as this program's format.
+     * The result for a {@code .musicxml}/{@code .xml} document that SongScribe refuses for its
+     * content. The alert names only the file; {@code cause} states what was refused, and its
+     * location, for the log.
      */
-    record InvalidFileFormat(File file, String detail) implements Failure {}
+    record InvalidFileFormat(File file, SAXException cause) implements Failure {}
 
     record StrandedKeyChange(File file, StrandedKeyChangeException cause) implements Failure {}
 
@@ -73,16 +75,4 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
      * {@link songscribe.io.musicxml.SoftwareProvenance#check} refuses.
      */
     record UnsupportedVersion(File file, String version) implements Failure {}
-
-    /**
-     * Every refusal except a stranded key change gives {@link ParseError}, so the user sees a damaged
-     * file.
-     */
-    static Failure refused(File file, RefusedSongException cause) {
-        return switch (cause) {
-            case StrandedKeyChangeException stranded -> new StrandedKeyChange(file, stranded);
-            case ConflictingHostSyllableException _, SpeedOutOfRangeException _ ->
-                new ParseError(file, DocumentValidation.corrupt("Corrupt document: {}", cause.getMessage()));
-        };
-    }
 }

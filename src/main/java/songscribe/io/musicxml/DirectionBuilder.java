@@ -75,7 +75,7 @@ final class DirectionBuilder {
      * @param offset {@link UserOffset#NONE} for the song's own tempo, which the user cannot move
      */
     static Direction buildTempoDirection(BuildContext context, Tempo tempo, UserOffset offset) {
-        var beatUnit = BeatUnitMapping.entryFor(tempo.beat());
+        var beatUnit = BeatUnitMapping.toMusicXml(tempo.beat());
         var factory = context.factory();
         var direction = factory.createDirection();
         direction.getDirectionType().add(buildMetronomeDirectionType(factory, tempo, beatUnit, offset));
@@ -127,7 +127,10 @@ final class DirectionBuilder {
     private static DirectionType buildMetronomeDirectionType(
             ObjectFactory factory, Tempo tempo, BeatUnitMapping.BeatUnitEntry beatUnit, UserOffset offset) {
         var metronome = factory.createMetronome();
-        MusicXmlUnits.writeOffset(offset, metronome::setRelativeX, metronome::setRelativeY);
+        MusicXmlUnits.writeOffset(offset, relative -> {
+            metronome.setRelativeX(relative.x());
+            metronome.setRelativeY(relative.y());
+        });
 
         if (tempo.marking() instanceof TempoMarking.TextOnly) {
             metronome.setPrintObject(YesNo.NO);
@@ -150,7 +153,10 @@ final class DirectionBuilder {
             ObjectFactory factory, String text, UserOffset offset) {
         var words = factory.createFormattedTextId();
         words.setValue(text);
-        MusicXmlUnits.writeOffset(offset, words::setRelativeX, words::setRelativeY);
+        MusicXmlUnits.writeOffset(offset, relative -> {
+            words.setRelativeX(relative.x());
+            words.setRelativeY(relative.y());
+        });
 
         var directionType = factory.createDirectionType();
         directionType.getWordsOrSymbol().add(words);
@@ -172,7 +178,10 @@ final class DirectionBuilder {
         var factory = context.factory();
         var metronome = factory.createMetronome();
         MusicXmlUnits.writeOffset(
-            attachment.getUserOffset(), metronome::setRelativeX, metronome::setRelativeY);
+            attachment.getUserOffset(), relative -> {
+            metronome.setRelativeX(relative.x());
+            metronome.setRelativeY(relative.y());
+        });
 
         addMetronomeNote(factory, metronome, beatChange.duration());
         metronome.setMetronomeRelation(RELATION_EQUALS);
@@ -189,7 +198,7 @@ final class DirectionBuilder {
 
     private static void addMetronomeNote(
             ObjectFactory factory, Metronome metronome, BeatUnit duration) {
-        var beatUnit = BeatUnitMapping.entryFor(duration);
+        var beatUnit = BeatUnitMapping.toMusicXml(duration);
         var metronomeNote = factory.createMetronomeNote();
         metronomeNote.setMetronomeType(beatUnit.token());
         addDots(factory, metronomeNote.getMetronomeDot(), beatUnit.dotCount());
@@ -206,7 +215,7 @@ final class DirectionBuilder {
      * Belongs immediately before the hairpin's anchor note.
      */
     static Direction buildHairpinStartDirection(BuildContext context, Hairpin hairpin) {
-        return buildWedgeDirection(context, WedgeTypeMapping.wedgeType(hairpin.getKind()),hairpin.getUserOffset());
+        return buildWedgeDirection(context, WedgeTypeMapping.toMusicXml(hairpin.getKind()), hairpin.getUserOffset());
     }
 
     /**
@@ -222,7 +231,10 @@ final class DirectionBuilder {
         var wedge = factory.createWedge();
         wedge.setType(type);
         wedge.setNumber(WEDGE_NUMBER);
-        MusicXmlUnits.writeOffset(offset, wedge::setRelativeX, wedge::setRelativeY);
+        MusicXmlUnits.writeOffset(offset, relative -> {
+            wedge.setRelativeX(relative.x());
+            wedge.setRelativeY(relative.y());
+        });
 
         var directionType = factory.createDirectionType();
         directionType.setWedge(wedge);
@@ -254,7 +266,10 @@ final class DirectionBuilder {
         words.setHalign(alignment);
         words.setJustify(LeftCenterRight.LEFT);
         MusicXmlUnits.writeOffset(
-            annotationAttachment.getUserOffset(), words::setRelativeX, words::setRelativeY);
+            annotationAttachment.getUserOffset(), relative -> {
+            words.setRelativeX(relative.x());
+            words.setRelativeY(relative.y());
+        });
 
         var directionType = factory.createDirectionType();
         directionType.getWordsOrSymbol().add(words);

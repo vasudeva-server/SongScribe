@@ -42,6 +42,7 @@ import org.audiveris.proxymusic.Syllabic;
 import org.audiveris.proxymusic.TextElementData;
 import org.audiveris.proxymusic.Tied;
 import org.audiveris.proxymusic.TiedType;
+import org.audiveris.proxymusic.TimeModification;
 import org.audiveris.proxymusic.Tuplet;
 import org.audiveris.proxymusic.WavyLine;
 import org.jspecify.annotations.Nullable;
@@ -63,16 +64,22 @@ import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.LineDraft;
 import songscribe.dom.Lyric;
+import songscribe.dom.MarkDamage;
+import songscribe.dom.NotatableValue;
 import songscribe.dom.NoteElement;
 import songscribe.dom.RestElement;
 import songscribe.dom.Script;
 import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.Stem;
+import songscribe.dom.TupletGrade;
+import songscribe.dom.TupletNormalTime;
 import songscribe.dom.UserOffset;
 import songscribe.engraving.PitchOutOfRangeException;
+import songscribe.io.DamagedDocumentException;
 import songscribe.io.LyricNumbers;
 import songscribe.io.StoredLyric;
+import songscribe.io.TagName;
 
 /**
  * Maps one unmarshalled {@code <note>} onto a {@link StaffElement} appended to a
@@ -121,15 +128,23 @@ final class NoteMapper {
 
     /**
      * @param offset {@link UserOffset#NONE} when the note starts no tuplet
+     * @param time {@code null} when the note has no {@code <time-modification>}
      */
-    record TupletMarker(
-        Set<SpanEnd> ends,
-        UserOffset offset,
-        int actualNotes,
-        int normalNotes,
-        @Nullable String normalTypeToken,
-        Dots normalDots
-    ) {}
+    record TupletMarker(Set<SpanEnd> ends, UserOffset offset, @Nullable TupletTime time) {}
+
+    /**
+     * What a note's {@code <time-modification>} says about the tuplet it belongs to.
+     */
+    sealed interface TupletTime permits TupletRatio, UnreadableTupletTime {}
+
+    /**
+     * @param statedNormalTime {@code null} when the file states no {@code <normal-type>}. The
+     *     ratio is then unknown, not damaged: the tuplet load pass derives it from the beat in
+     *     effect.
+     */
+    record TupletRatio(TupletGrade grade, @Nullable TupletNormalTime statedNormalTime) implements TupletTime {}
+
+    record UnreadableTupletTime(MarkDamage damage) implements TupletTime {}
 
     /**
      * A note carrying both bounds a single-note trill.
@@ -179,17 +194,19 @@ final class NoteMapper {
 
         return new MappedNote(line.append(element), facts, notations.breathMarkXOffsetSs());
     }
+
     /**
-     * A grace note's {@code <type>} is not consulted: every grace note is a grace quaver.
+     * A grace note reads as a grace quaver whatever its {@code <type>} names, and like every note it must state
+     * one: a note without a {@code <type>} is refused.
      */
-    private static ElementType elementTypeOf(Note pmNote) throws InvalidFormatException {
+    private static ElementType elementTypeOf(Note pmNote) throws DamagedDocumentException {
         var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote).trim();
 
         if (ProxyMusicAccess.isGrace(pmNote)) {
             return ElementType.GRACE_QUAVER;
         }
 
-        var value = NoteTypeMapping.noteValueForTypeToken(typeToken);
+        var value = NoteTypeMapping.fromMusicXml(typeToken, new TagName(MusicXmlTags.TYPE));
 
         return ProxyMusicAccess.isRest(pmNote) ? value.rest() : value.note();
     }
@@ -208,19 +225,17 @@ final class NoteMapper {
         var writes = new ArrayList<ElementWrite<? super NoteElement>>();
         var pitch = ProxyMusicAccess.pitch(pmNote);
 
-        if (pitch != null) {
-            // A pitch beyond the outermost ledger line is valid MusicXML stating something
-            // this program cannot represent, not a bug in the mapper, so it is refused here
-            // rather than left to the reader's runtime-exception backstop. Its detail is the
-            // only thing that reaches the user, and it names only the staff position, which
-            // the document never states, so the pitch as the document spells it leads it.
-            try {
-                writes.add(new ElementWrite.SetStaffPosition(
-                    PitchSpelling.staffPositionFor(pitch.getStep(), pitch.getOctave())));
-            } catch (PitchOutOfRangeException e) {
-                throw new InvalidFormatException(
-                    "<pitch> " + pitch.getStep().value() + pitch.getOctave() + ": " + e.detail());
-            }
+        // A pitch beyond the outermost ledger line is valid MusicXML stating something
+        // this program cannot represent, not a bug in the mapper, so it is refused here
+        // rather than left to the reader's runtime-exception backstop. Its detail names
+        // only the staff position, which the document never states, so the pitch as the
+        // document spells it leads it.
+        try {
+            writes.add(new ElementWrite.SetStaffPosition(
+                PitchSpelling.staffPositionFor(pitch.getStep(), pitch.getOctave())));
+        } catch (PitchOutOfRangeException e) {
+            throw new DamagedDocumentException(
+                "<pitch> " + pitch.getStep().value() + pitch.getOctave() + ": " + e.detail());
         }
 
         var accidental = readAccidental(pmNote, facts);
@@ -258,7 +273,7 @@ final class NoteMapper {
      * @return {@code null} when the note states no accidental
      */
     private static @Nullable Accidental readAccidental(Note pmNote, Set<NoteFact> facts)
-        throws InvalidFormatException {
+        throws DamagedDocumentException {
         var accidentalValue = ProxyMusicAccess.accidentalValue(pmNote);
 
         if (accidentalValue == null) {
@@ -269,7 +284,7 @@ final class NoteMapper {
             facts.add(NoteFact.USED_RETIRED_ACCIDENTAL);
         }
 
-        return AccidentalMapping.forValue(accidentalValue);
+        return AccidentalMapping.fromMusicXml(accidentalValue);
     }
 
     private enum MovableMark {
@@ -323,7 +338,7 @@ final class NoteMapper {
                 }
                 case Fermata fermata -> markOffsets.put(
                     MovableMark.FERMATA,
-                    MusicXmlUnits.readOffset(fermata.getRelativeX(), fermata.getRelativeY()));
+                    MusicXmlUnits.readOffset(new RelativeTenths(fermata.getRelativeX(), fermata.getRelativeY())));
                 case Dynamics dynamics -> {
                     // The child element's name is the dynamic symbol itself
                     // (e.g. <f/>, <mf/>); an unrecognised one is ignored.
@@ -333,7 +348,7 @@ final class NoteMapper {
                         if (symbol != null) {
                             dynamic = new ReadDynamic(
                                 symbol,
-                                MusicXmlUnits.readOffset(dynamics.getRelativeX(), dynamics.getRelativeY()));
+                                MusicXmlUnits.readOffset(new RelativeTenths(dynamics.getRelativeX(), dynamics.getRelativeY())));
                         }
                     }
                 }
@@ -355,7 +370,7 @@ final class NoteMapper {
 
         return placement == null
             ? null
-            : MusicXmlUnits.readOffset(placement.getRelativeX(), placement.getRelativeY());
+            : MusicXmlUnits.readOffset(new RelativeTenths(placement.getRelativeX(), placement.getRelativeY()));
     }
 
     private static List<Object> notationChildren(Note pmNote) {
@@ -488,7 +503,7 @@ final class NoteMapper {
 
                 if (type == StartStop.START) {
                     ends.add(SpanEnd.START);
-                    offset = MusicXmlUnits.readOffset(tuplet.getRelativeX(), tuplet.getRelativeY());
+                    offset = MusicXmlUnits.readOffset(new RelativeTenths(tuplet.getRelativeX(), tuplet.getRelativeY()));
                 } else if (type == StartStop.STOP) {
                     ends.add(SpanEnd.STOP);
                 }
@@ -496,19 +511,40 @@ final class NoteMapper {
         }
 
         var timeModification = pmNote.getTimeModification();
+        var time = timeModification == null ? null : tupletTime(timeModification);
 
-        if (timeModification == null) {
-            return new TupletMarker(ends, offset, 0, 0, null, Dots.NONE);
+        return new TupletMarker(ends, offset, time);
+    }
+
+    /**
+     * {@code <normal-type>} is the trust discriminator. A file that carries it states a complete
+     * {@code <time-modification>}, taken at face value.
+     */
+    private static TupletTime tupletTime(TimeModification timeModification) throws SAXException {
+        var normalTypeToken = timeModification.getNormalType();
+        TupletNormalTime statedNormalTime = null;
+
+        if (normalTypeToken != null) {
+            var noteValue = NoteTypeMapping.fromMusicXml(normalTypeToken.trim(), new TagName(MusicXmlTags.NORMAL_TYPE));
+            var normalNotes = ProxyMusicAccess.integer(timeModification.getNormalNotes(), 0);
+
+            // SongScribe writes <normal-notes> beside every <normal-type> that states a ratio, so
+            // a stated ratio without a positive count is damaged.
+            if (normalNotes <= 0) {
+                return new UnreadableTupletTime(MarkDamage.NORMAL_NOTES);
+            }
+
+            var normalDots = dotsOf(timeModification.getNormalDot().size(), MusicXmlTags.NORMAL_DOT);
+            statedNormalTime = new TupletNormalTime(normalNotes, new NotatableValue(noteValue, normalDots));
         }
 
-        return new TupletMarker(
-            ends,
-            offset,
-            ProxyMusicAccess.integer(timeModification.getActualNotes(), 0),
-            ProxyMusicAccess.integer(timeModification.getNormalNotes(), 0),
-            timeModification.getNormalType(),
-            dotsOf(timeModification.getNormalDot().size(), MusicXmlTags.NORMAL_DOT)
-        );
+        var grade = TupletGrade.from(ProxyMusicAccess.integer(timeModification.getActualNotes(), 0));
+
+        if (grade == null) {
+            return new UnreadableTupletTime(MarkDamage.TUPLET_NUMBER);
+        }
+
+        return new TupletRatio(grade, statedNormalTime);
     }
 
     private static Dots dotsOf(Note pmNote) throws SAXException {
@@ -522,7 +558,7 @@ final class NoteMapper {
         try {
             return Dots.of(count);
         } catch (IllegalArgumentException e) {
-            throw new InvalidFormatException(
+            throw new DamagedDocumentException(
                 "<" + element + "> count " + count + " exceeds the two dots SongScribe can represent");
         }
     }
@@ -544,7 +580,7 @@ final class NoteMapper {
 
                 if (type == StartStopContinue.START) {
                     ends.add(SpanEnd.START);
-                    offset = MusicXmlUnits.readOffset(wavyLine.getRelativeX(), wavyLine.getRelativeY());
+                    offset = MusicXmlUnits.readOffset(new RelativeTenths(wavyLine.getRelativeX(), wavyLine.getRelativeY()));
                 } else if (type == StartStopContinue.STOP) {
                     ends.add(SpanEnd.STOP);
                 }
@@ -607,10 +643,10 @@ final class NoteMapper {
         // file.
         var lyric = StoredLyric.toLyric(extend, text, () -> {
             if (finalSyllabic == null) {
-                throw new InvalidFormatException("<lyric> with no <syllabic>");
+                throw new DamagedDocumentException("<lyric> with no <syllabic>");
             }
 
-            return SyllabicMapping.forValue(finalSyllabic);
+            return SyllabicMapping.fromMusicXml(finalSyllabic);
         });
 
         if (lyric == null) {
@@ -625,7 +661,7 @@ final class NoteMapper {
      * file.
      */
     private static StoredLyric.Extend readExtend(org.audiveris.proxymusic.Lyric pmLyric)
-        throws InvalidFormatException {
+        throws DamagedDocumentException {
         var pmExtend = pmLyric.getExtend();
 
         if (pmExtend == null) {
@@ -635,7 +671,7 @@ final class NoteMapper {
         var type = pmExtend.getType();
 
         if (type == null) {
-            throw new InvalidFormatException("<extend> with no type");
+            throw new DamagedDocumentException("<extend> with no type");
         }
 
         return SyllabicMapping.forExtendType(type);

@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.LineRest;
+import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
 import songscribe.dom.UserOffset;
 
@@ -72,7 +73,7 @@ class MusicXmlPositionStandardTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("marksWithAPosition")
     void testAMarkMovedRightAndDownIsWrittenSoOnEachOfItsElements(MovedMarkCase testCase) throws Exception {
-        var xml = writeToString(testCase.songWith().apply(new UserOffset(OFFSET_SS, OFFSET_SS)));
+        var xml = writeToString(testCase.songWith().apply(new UserOffset(new Ss(OFFSET_SS), new Ss(OFFSET_SS))));
 
         testCase.writtenOn().forEach((element, count) -> {
             assertThat(writtenValues(xml, element, MusicXmlTags.ATTR_RELATIVE_X))
@@ -101,7 +102,7 @@ class MusicXmlPositionStandardTest extends UnitTest {
 
     @Test
     void testTheAttributionMovedDownIsWrittenSo() throws Exception {
-        var layout = new StoredLayout(TEST_LINE_WIDTH, LineRest.DEFAULT, OFFSET_SS);
+        var layout = new StoredLayout(TEST_LINE_WIDTH, LineRest.DEFAULT, new Ss(OFFSET_SS));
 
         var xml = writeToString(atLayout(layout, () -> songOfLines(List.of(crotchet()))));
 

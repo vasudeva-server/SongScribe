@@ -19,20 +19,15 @@
  */
 package songscribe.io.musicxml;
 
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import java.math.BigDecimal;
 
-import songscribe.UnitTest;
-import songscribe.dom.NoteValue;
+import org.jspecify.annotations.Nullable;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-/** The two directions of {@link NoteTypeMapping} agree: the token written for a value reads back as that value. */
-class NoteTypeMappingTest extends UnitTest {
-
-    @ParameterizedTest
-    @EnumSource(NoteValue.class)
-    void testEveryNoteValueReadsBackFromItsToken(NoteValue value) throws InvalidFormatException {
-        assertThat(NoteTypeMapping.noteValueForTypeToken(NoteTypeMapping.typeToken(value))).isSameAs(value);
-    }
-}
+/**
+ * The {@code relative-x} and {@code relative-y} attributes of one element, as the document states
+ * them, in tenths. Vertical is positive upward, as in the document.
+ *
+ * @param x {@code null} when the document does not state it
+ * @param y {@code null} when the document does not state it
+ */
+record RelativeTenths(@Nullable BigDecimal x, @Nullable BigDecimal y) {}

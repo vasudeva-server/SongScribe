@@ -24,15 +24,20 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.semver4j.Semver;
 
 import songscribe.UnitTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+/**
+ * Covers {@link SoftwareProvenance#check}: which {@code <software>} values pass, which are
+ * refused as written by another program, and which as a SongScribe version this program does
+ * not read.
+ */
 class SoftwareProvenanceTest extends UnitTest {
-
-    private record RejectionCase(@Nullable String software, Class<? extends Exception> expectedExceptionType) {}
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("acceptedSoftwareValues")
@@ -41,24 +46,36 @@ class SoftwareProvenanceTest extends UnitTest {
     }
 
     static Stream<String> acceptedSoftwareValues() {
-        return Stream.of(SoftwareProvenance.SOFTWARE, "SongScribe 2.0.0", "SongScribe 3.0.0");
+        return Stream.of(
+            SoftwareProvenance.SOFTWARE,
+            "SongScribe " + SoftwareProvenance.MIN_VERSION,
+            "SongScribe 3.0.0"
+        );
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @MethodSource("foreignSoftwareValues")
+    void testCheckRefusesSoftwareWrittenByAnotherProgram(@Nullable String software) {
+        assertThatExceptionOfType(ForeignSoftwareException.class)
+            .isThrownBy(() -> SoftwareProvenance.check(software));
+    }
+
+    static Stream<@Nullable String> foreignSoftwareValues() {
+        return Stream.of(null, "", "MuseScore 4.0", "SongScribeMax 1.0");
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("rejectionCases")
-    void testCheckRejectsWithExpectedException(RejectionCase testCase) {
-        assertThatExceptionOfType(testCase.expectedExceptionType())
-            .isThrownBy(() -> SoftwareProvenance.check(testCase.software()));
+    @MethodSource("unsupportedVersionValues")
+    void testCheckRefusesSongScribeVersionThisProgramDoesNotRead(String software) {
+        assertThatExceptionOfType(UnsupportedVersionException.class)
+            .isThrownBy(() -> SoftwareProvenance.check(software));
     }
 
-    static Stream<RejectionCase> rejectionCases() {
-        return Stream.of(
-            new RejectionCase(null, ForeignSoftwareException.class),
-            new RejectionCase("", ForeignSoftwareException.class),
-            new RejectionCase("MuseScore 4.0", ForeignSoftwareException.class),
-            new RejectionCase("SongScribeMax 1.0", ForeignSoftwareException.class),
-            new RejectionCase("SongScribe 2.x", UnsupportedVersionException.class),
-            new RejectionCase("SongScribe 1.9.9", UnsupportedVersionException.class)
-        );
+    static Stream<String> unsupportedVersionValues() {
+        var minimum = Semver.parse(SoftwareProvenance.MIN_VERSION);
+        assertThat(minimum).isNotNull();
+        var belowMinimum = (minimum.getMajor() - 1) + ".9.9";
+
+        return Stream.of("SongScribe 2.x", "SongScribe " + belowMinimum);
     }
 }

@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Ending;
 import songscribe.dom.OffsetMark;
+import songscribe.dom.Ss;
 import songscribe.dom.Tuplet;
 import songscribe.dom.UserOffset;
 import songscribe.layout.LayoutResult.DecorationLayout;
@@ -163,7 +164,7 @@ public final class DecorationLayouts {
         private final Map<Ending, Volta> endings = new HashMap<>();
         private @Nullable Typeset<?> songTempoMark = null;
         private @Nullable Typeset<TextBlock> attribution = null;
-        private double attributionYOffsetSs = 0;
+        private UserOffset attributionOffset = UserOffset.NONE;
 
         public void putPlain(OffsetMark element, Plain layout) {
             plains.put(element, layout);
@@ -180,9 +181,9 @@ public final class DecorationLayouts {
         /**
          * @param userYOffsetSs the block's own offset, which {@link #applyUserOffsets} applies
          */
-        public void putAttribution(Typeset<TextBlock> layout, double userYOffsetSs) {
+        public void putAttribution(Typeset<TextBlock> layout, Ss userYOffsetSs) {
             attribution = layout;
-            attributionYOffsetSs = userYOffsetSs;
+            attributionOffset = UserOffset.vertical(userYOffsetSs);
         }
 
         public void putTuplet(Tuplet tuplet, Sloped layout) {
@@ -217,7 +218,7 @@ public final class DecorationLayouts {
             shiftByUserOffsets(endings, Volta::shiftedBy);
 
             if (attribution != null) {
-                attribution = attribution.shiftedBy(UserOffset.vertical(attributionYOffsetSs));
+                attribution = attribution.shiftedBy(attributionOffset);
             }
         }
 

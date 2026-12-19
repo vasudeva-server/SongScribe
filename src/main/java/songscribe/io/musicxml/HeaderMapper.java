@@ -50,6 +50,7 @@ import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.io.DocumentValidation;
+import songscribe.io.TagName;
 
 /**
  * The score-header of an unmarshalled {@code <score-partwise>}: the
@@ -65,7 +66,7 @@ final class HeaderMapper {
 
     private Ss lineWidth;
     private LineRest lineRest = LineRest.DEFAULT;
-    private double attributionUserYOffsetSs = 0;
+    private Ss attributionUserYOffsetSs = new Ss(0);
 
     private double rowHeightAdjustmentSs = 0;
 
@@ -204,7 +205,7 @@ final class HeaderMapper {
         var pageLayout = defaults.getPageLayout();
 
         if (pageLayout != null) {
-            var lineWidthSs = MusicXmlUnits.statedSs(MusicXmlTags.PAGE_WIDTH, pageLayout.getPageWidth());
+            var lineWidthSs = MusicXmlUnits.statedSs(new TagName(MusicXmlTags.PAGE_WIDTH),pageLayout.getPageWidth());
 
             if (lineWidthSs != null) {
                 applyLineWidth(lineWidthSs);
@@ -228,7 +229,7 @@ final class HeaderMapper {
     private void applyLineWidth(Ss lineWidthSs) throws SAXException {
         if (lineWidthSs.value() <= 0) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: <{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH,
+                "<{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH,
                 lineWidthSs.value());
         }
 
@@ -236,12 +237,12 @@ final class HeaderMapper {
     }
 
     private void applyLineRest(MiscellaneousField field, String text) throws SAXException {
-        var lineRestSs = MusicXmlUnits.parseDoubleOrThrow(field.token(), text);
+        var lineRestSs = MusicXmlUnits.parseDoubleOrThrow(new TagName(field.token()), text);
 
         try {
             lineRest = new LineRest(lineRestSs);
         } catch (IllegalArgumentException e) {
-            throw DocumentValidation.corrupt("Corrupt document: <{}> out of range: {}", field.token(), lineRestSs);
+            throw DocumentValidation.corrupt("<{}> out of range: {}", field.token(), lineRestSs);
         }
     }
 
@@ -306,7 +307,7 @@ final class HeaderMapper {
      */
     private void readAttributionOffset(@Nullable FormattedText creditWords) throws SAXException {
         if (creditWords != null) {
-            attributionUserYOffsetSs = MusicXmlUnits.verticalOffset(creditWords.getRelativeY()).value();
+            attributionUserYOffsetSs = MusicXmlUnits.verticalOffset(creditWords.getRelativeY());
         }
     }
 
@@ -343,13 +344,13 @@ final class HeaderMapper {
             case LYRICS_SOURCE -> headLyricsSource = constantOrThrow(LyricsSource.class, field, text);
             case MUSIC_SOURCE -> headMusicSource = constantOrThrow(MusicSource.class, field, text);
             case UNOFFICIAL_TRANSLATION -> {
-                DocumentValidation.requireTrue(field.token(), text);
+                DocumentValidation.requireTrue(new TagName(field.token()), text);
                 headUnofficialTranslation = true;
             }
 
             // A staff-space delta stored verbatim (the writer omits it when 0).
             case ROW_HEIGHT_ADJUSTMENT ->
-                rowHeightAdjustmentSs = MusicXmlUnits.parseDoubleOrThrow(field.token(), text);
+                rowHeightAdjustmentSs = MusicXmlUnits.parseDoubleOrThrow(new TagName(field.token()), text);
 
             // The writer omits it at the default.
             case DEFAULT_REST_LENGTH -> applyLineRest(field, text);
@@ -388,7 +389,7 @@ final class HeaderMapper {
         }
 
         // font-size is a schema decimal; the writer emits an integer point size.
-        var size = (int) Math.round(MusicXmlUnits.parseDoubleOrThrow(MusicXmlTags.ATTR_FONT_SIZE, sizeText));
+        var size = (int) Math.round(MusicXmlUnits.parseDoubleOrThrow(new TagName(MusicXmlTags.ATTR_FONT_SIZE), sizeText));
         documentFonts = documentFonts.withFont(key, family, size);
     }
 
@@ -400,7 +401,7 @@ final class HeaderMapper {
             var sizeText = fontFieldTexts.get(sizeField);
 
             if (name != null && sizeText != null) {
-                documentFonts = documentFonts.withFont(fontKey, name, MusicXmlUnits.parseIntOrThrow(sizeField.token(), sizeText));
+                documentFonts = documentFonts.withFont(fontKey, name, MusicXmlUnits.parseIntOrThrow(new TagName(sizeField.token()), sizeText));
             }
         }
     }
@@ -454,7 +455,7 @@ final class HeaderMapper {
             // parseXxxOrThrow methods: it says only that the constant does not exist, which the
             // message below already reports, with the field.
             throw DocumentValidation.corrupt(
-                "Corrupt document: malformed <{}> value: '{}'", field.token(), token);
+                "malformed <{}> value: '{}'", field.token(), token);
         }
     }
 

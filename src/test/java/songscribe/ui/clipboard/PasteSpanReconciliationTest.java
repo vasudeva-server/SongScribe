@@ -47,6 +47,7 @@ import songscribe.dom.LineRange;
 import songscribe.dom.NoteValue;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.Span;
+import songscribe.dom.Ss;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.StaffElementRun.InsertionTarget;
@@ -90,7 +91,7 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  */
 class PasteSpanReconciliationTest extends UnitTest {
 
-    private static final UserOffset USER_OFFSET = new UserOffset(0.25, -1.5);
+    private static final UserOffset USER_OFFSET = new UserOffset(new Ss(0.25), new Ss(-1.5));
 
     private static final String EMPTY_LINE = "";
 

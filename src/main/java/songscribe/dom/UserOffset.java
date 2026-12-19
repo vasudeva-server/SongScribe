@@ -24,14 +24,16 @@ package songscribe.dom;
  * How far the user moved a mark from the place layout gives it, on both axes. The drawn
  * position is the calculated position plus the offset.
  *
- * @param xSs in staff spaces, positive rightward
- * @param ySs in staff spaces, positive downward
+ * @param xSs positive rightward
+ * @param ySs positive downward
  */
-public record UserOffset(double xSs, double ySs) {
+public record UserOffset(Ss xSs, Ss ySs) {
 
-    public static final UserOffset NONE = new UserOffset(0, 0);
+    private static final Ss NO_SHIFT = new Ss(0);
 
-    public static UserOffset vertical(double ySs) {
-        return new UserOffset(0, ySs);
+    public static final UserOffset NONE = new UserOffset(NO_SHIFT, NO_SHIFT);
+
+    public static UserOffset vertical(Ss ySs) {
+        return new UserOffset(NO_SHIFT, ySs);
     }
 }

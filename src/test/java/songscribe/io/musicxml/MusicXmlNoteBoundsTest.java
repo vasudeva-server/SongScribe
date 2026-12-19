@@ -20,33 +20,26 @@
 
 package songscribe.io.musicxml;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import songscribe.FileExtensions;
 import songscribe.UnitTest;
 import songscribe.dom.Dots;
 import songscribe.dom.NoteValue;
-import songscribe.dom.SongFactory;
-import songscribe.io.SongFileLoader;
-import songscribe.io.SongLoadResult;
+import songscribe.io.DamagedDocumentException;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.note;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
 /**
- * A {@code <note>} in a form that a SongScribe song cannot hold is refused as an invalid document,
- * and the refusal names the value or the element, as {@link SongFileLoader#load} promises.
+ * A {@code <note>} in a form that a SongScribe song cannot hold is refused as a damaged document,
+ * and the refusal names the value or the element, as {@link DamagedDocumentException} promises.
  */
 class MusicXmlNoteBoundsTest extends UnitTest {
 
@@ -74,18 +67,11 @@ class MusicXmlNoteBoundsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("boundsCases")
-    void testANoteThatASongCannotHoldIsInvalidFileFormatNamingTheCause(BoundsCase testCase, @TempDir Path tempDir)
-            throws IOException {
-        var file = tempDir.resolve("bounds." + FileExtensions.MUSICXML);
-        Files.writeString(
-            file, scoreWithMeasureBody(testCase.noteBody()), StandardCharsets.UTF_8);
-
-        var result = SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
-
-        assertThat(result).isInstanceOfSatisfying(SongLoadResult.InvalidFileFormat.class,
-            invalidFileFormat -> assertThat(invalidFileFormat.detail())
-                .as("the refusal names what the document was refused for")
-                .contains(testCase.named()));
+    void testANoteThatASongCannotHoldIsRefusedAsDamagedNamingTheCause(BoundsCase testCase) {
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> parse(scoreWithMeasureBody(testCase.noteBody())))
+            .as("the refusal names what the document was refused for")
+            .withMessageContaining(testCase.named());
     }
 
     static Stream<BoundsCase> boundsCases() {
@@ -93,11 +79,11 @@ class MusicXmlNoteBoundsTest extends UnitTest {
             new BoundsCase(
                 "more dots than a note can have",
                 note(VALID_PITCH, DURATION, QUARTER, "<dot/>".repeat(TOO_MANY_DOTS)),
-                "count " + TOO_MANY_DOTS + ' '),
+                Integer.toString(TOO_MANY_DOTS)),
             new BoundsCase(
                 "a pitch off the staff grid",
                 note(pitch(OFF_GRID_OCTAVE), DURATION, QUARTER),
-                "C" + OFF_GRID_OCTAVE),
+                Integer.toString(OFF_GRID_OCTAVE)),
             new BoundsCase(
                 "no note type",
                 note(VALID_PITCH, DURATION),
@@ -120,7 +106,7 @@ class MusicXmlNoteBoundsTest extends UnitTest {
         element(MusicXmlRoundTripSupport.DURATION, Integer.toString(Ticks.DIVISIONS));
 
     private static final String QUARTER =
-        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.typeToken(NoteValue.QUARTER));
+        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.QUARTER));
 
     private static String pitch(int octave) {
         return element(

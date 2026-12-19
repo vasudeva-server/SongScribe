@@ -35,8 +35,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class KeyedMarksTest extends UnitTest {
 
-    private static final UserOffset REPLACED_OFFSET = new UserOffset(1.5, -2.25);
-    private static final UserOffset SOURCE_OFFSET = new UserOffset(-0.75, 3.5);
+    private static final UserOffset REPLACED_OFFSET = new UserOffset(new Ss(1.5), new Ss(-2.25));
+    private static final UserOffset SOURCE_OFFSET = new UserOffset(new Ss(-0.75), new Ss(3.5));
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(ArticulationType.class)

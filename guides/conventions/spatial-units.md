@@ -30,8 +30,10 @@ Terms are in [Spatial Units concepts](../concepts/spatial-units.md). Zoom behavi
 - Never use the typed unit records (`Ss`, `DocPx`, `ViewPx`) inside the per-frame paint path, and
   unwrap a typed value from a measurement helper at once there, because the wrapper costs an
   allocation on every frame and buys no correctness.
-- Type a spatial field of the document model `double` with the `Ss` suffix unless it is one of
-  the following, and never hold view pixels in it, because zoom is per-view state:
+- Pass an `Ss` on as it is. Never unwrap one to cross a call and wrap the `double` again on the
+  other side, because a `double` in pixels compiles at the same place.
+- Type a spatial field of the document model `Ss`, or `double` with the `Ss` suffix, unless it is
+  one of the following, and never hold view pixels in it, because zoom is per-view state:
   - a discrete pitch-grid step is a `StaffPosition`;
   - a raw count of half-space steps that is not itself a position, such as a shift delta, takes the
     `Sp` suffix;

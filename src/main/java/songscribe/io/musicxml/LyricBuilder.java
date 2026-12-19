@@ -93,7 +93,7 @@ final class LyricBuilder {
                 }
 
                 var choiceList = pmLyric.getElisionAndSyllabicAndText();
-                choiceList.add(SyllabicMapping.forSyllabic(syllabic));
+                choiceList.add(SyllabicMapping.toMusicXml(syllabic));
 
                 var pmText = factory.createTextElementData();
                 pmText.setValue(StoredLyric.storedText(syllable));

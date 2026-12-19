@@ -32,24 +32,18 @@ import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
+/**
+ * A hidden metronome ({@code print-object="no"}) keeps its beat and its speed when the file is
+ * read; see {@code MeasureMapper.buildTempo}.
+ */
 class MusicXmlTempoReadTest extends UnitTest {
 
     private static final int BPM = 92;
 
     /**
-     * A {@code <metronome print-object="no">} with the given sibling {@code <words>} text, or
-     * with no {@code <words>} at all when {@code description} is empty.
-     *
-     * @param description the text of the {@code <words>}, {@code ""} for no {@code <words>}
-     * @return the {@code <direction>} body, ready for a measure
+     * A {@code <metronome print-object="no">} direction body, ready for a measure.
      */
-    private static String hiddenMetronome(String description) {
-        var words = description.isEmpty()
-            ? ""
-            : "        " + openTag(MusicXmlRoundTripSupport.DIRECTION_TYPE) + '\n'
-                + "          " + element(MusicXmlRoundTripSupport.WORDS, description) + '\n'
-                + "        " + closeTag(MusicXmlRoundTripSupport.DIRECTION_TYPE) + '\n';
-
+    private static String hiddenMetronome() {
         return
             "      " + openTag(MusicXmlRoundTripSupport.DIRECTION) + '\n' +
             "        " + openTag(MusicXmlRoundTripSupport.DIRECTION_TYPE) + '\n' +
@@ -58,17 +52,16 @@ class MusicXmlTempoReadTest extends UnitTest {
                 MusicXmlRoundTripSupport.ATTR_PRINT_OBJECT,
                 MusicXmlRoundTripSupport.NO
             ) + '\n' +
-            "            " + element(MusicXmlRoundTripSupport.BEAT_UNIT, NoteTypeMapping.typeToken(NoteValue.QUARTER)) + '\n' +
+            "            " + element(MusicXmlRoundTripSupport.BEAT_UNIT, NoteTypeMapping.toMusicXml(NoteValue.QUARTER)) + '\n' +
             "            " + element(MusicXmlTags.PER_MINUTE, Integer.toString(BPM)) + '\n' +
             "          " + closeTag(MusicXmlTags.METRONOME) + '\n' +
             "        " + closeTag(MusicXmlRoundTripSupport.DIRECTION_TYPE) + '\n' +
-            words +
             "      " + closeTag(MusicXmlRoundTripSupport.DIRECTION) + '\n';
     }
 
     @Test
     void testHidingTheMetronomeKeepsTheBeatAndTheBpm() throws Exception {
-        var tempo = parse(scoreWithMeasureBody(hiddenMetronome(""))).getTempo();
+        var tempo = parse(scoreWithMeasureBody(hiddenMetronome())).getTempo();
 
         assertThat(tempo.beatsPerMinute().value()).isEqualTo(BPM);
         assertThat(tempo.beat()).isEqualTo(BeatUnit.CROTCHET);

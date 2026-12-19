@@ -19,11 +19,14 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumSet;
+
 import org.audiveris.proxymusic.WedgeType;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Hairpin;
 import songscribe.dom.Hairpin.Kind;
+import songscribe.io.DamagedDocumentException;
+import songscribe.io.TagName;
 
 /**
  * Bidirectional mapping between a {@link Hairpin}'s {@link Kind} and its MusicXML
@@ -31,9 +34,12 @@ import songscribe.dom.Hairpin.Kind;
  */
 final class WedgeTypeMapping {
 
+    private static final MusicXmlLookup<Kind, WedgeType> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(Kind.class), WedgeTypeMapping::toMusicXml);
+
     private WedgeTypeMapping() {}
 
-    static WedgeType wedgeType(Kind kind) {
+    static WedgeType toMusicXml(Kind kind) {
         return switch (kind) {
             case Kind.CRESCENDO -> WedgeType.CRESCENDO;
             case Kind.DIMINUENDO -> WedgeType.DIMINUENDO;
@@ -41,15 +47,11 @@ final class WedgeTypeMapping {
     }
 
     /**
-     * @return {@code null} for {@code stop}, which starts no hairpin
-     * @throws InvalidFormatException for {@code continue}, which SongScribe does not write
+     * @param wedgeType a type that starts a hairpin; the caller handles {@code stop} itself
+     * @throws DamagedDocumentException for {@code stop} and {@code continue}, which no hairpin
+     *     kind writes
      */
-    static Hairpin.@Nullable Kind wedgeKind(WedgeType wedgeType) throws InvalidFormatException {
-        return switch (wedgeType) {
-            case CRESCENDO -> Kind.CRESCENDO;
-            case DIMINUENDO -> Kind.DIMINUENDO;
-            case STOP -> null;
-            case CONTINUE -> throw new InvalidFormatException("Unrecognised <wedge type>: 'continue'");
-        };
+    static Kind fromMusicXml(WedgeType wedgeType) throws DamagedDocumentException {
+        return LOOKUP.read(wedgeType, new TagName(MusicXmlTags.WEDGE));
     }
 }
