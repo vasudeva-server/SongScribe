@@ -13,7 +13,7 @@ write side as its subject; `MusicXmlRoundTripSupport.marshal` is a helper of row
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Findings agent a0ee055abff6877bc did not read `design.md`, `classification.md` or the two subsystem guides; the advisor (Fable) checked every item against them. |
-| 2 Class design | ⏳ | ⏳ | — | |
+| 2 Class design | ✅ | ✅ | — | Built: `MusicXmlBinding`, `ElementStream`, `NamespaceFreeWriter`; the file is a write block then a read block. Compile and 91 unit tests pass. |
 | 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
@@ -71,6 +71,16 @@ register at step 9, before this file is deleted.
   (`location`, a `String[1]` used as a mutable capture, is on the read side: check it and, if so, carry it to 16b2.)
 - **→ Step 4.** The comment around `writeStartElement` in `IndentingWriter` carries contract text.
   (`ENTITY_EXPANSION_LIMIT` as a string constant is on the read side: carry it to 16b2 if so.)
+- **→ Step 3.** `marshal(score, pw)` could return the `String`, which makes "`pw` untouched on failure"
+  structural. `IndentingWriter.attribute` with `pendingElement == null` looks like an unreachable guard.
+  `pendingAttributes.clear()` in `startElement` and `depth = 0` in the reorderer's `startElement` look
+  redundant. `NamespaceFreeWriter.getProperty`, `flush` and `close`: check which calls JAXB makes. `depth` is derivable from `hasChildElements.size()`.
+  `pendingElement` with `pendingAttributes` is one "pending element" value. "UTF-8" is written twice
+  (`XML_DECLARATION`, `ENCODING`); whether `JAXB_ENCODING` has any effect is unverified.
+- **→ Step 4.** The class Javadoc (`:56-62`) says "converts between"; its second paragraph is write-side
+  only. The holder's Javadoc takes the fact at `:80-83`.
+- **→ Pass 16b2.** `LOG`, `ENTITY_EXPANSION_LIMIT*` and `location` (`:197`) are read-side.
+  `SongScribe.warmMusicXmlSerializer`'s name and Javadoc change when the warm-up splits.
 - **→ Step 5.** Nothing tests `marshal`, `IndentingWriter` or `MetronomeReorderingWriter` directly; round
   trips reach them only.
 
