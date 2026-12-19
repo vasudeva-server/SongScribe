@@ -35,4 +35,4 @@ alongside it.
 **Then the gate**, as *Running the gate* in `SKILL.md` states. No type is created,
 split, dissolved or renamed until it is through.
 
-**Stop when the step is committed**, as *The two stops* in `SKILL.md` states.
+**When the step is committed, go on to step 3** with no stop and no message.

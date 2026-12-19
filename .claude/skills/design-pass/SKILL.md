@@ -37,8 +37,8 @@ settled in the pass. *The advisor* in this skill is the one that file defines.
 **Between steps, tell the user only what they must act on**, as *Messages to the
 user* states.
 
-**The pass stops at the end of step 2 and at the end of step 3**, as *The two
-stops* states.
+**The pass stops twice, at the end of step 3 and at the end of step 7**, as *The
+two stops* states. After each stop, it runs on when the user continues.
 
 Paths in this file are relative to `.claude/skills/design-pass/`.
 
@@ -294,9 +294,9 @@ entry that names what is done and what is left. A resume starts there.
 
 ### The two stops
 
-**Stop at the end of step 2, and again at the end of step 3.** The step ends when
-its work is built and committed and its row is ✅. Then end the turn. Do not read
-the next step's document, and do not start its agent.
+**Stop at the end of step 3, and again at the end of step 7.** The step ends
+when its work is built and committed and its row is ✅. Then end the turn. Do not
+read the next step's document, and do not start its agent.
 
 The message names the step that is complete and the next step, and says that the
 user can continue here or run `/design-pass <pass>` in a new session. It also
@@ -304,7 +304,14 @@ holds each item that *Messages to the user* permits, and nothing else.
 
 **Only the user starts the next step**, with a reply that says to continue or
 with `/design-pass <pass>`. A notification from an agent or a command does not
-start it. An invocation that resumes at step 3 stops again at the end of step 3.
+start it. An invocation that resumes before step 4 stops at the end of step 3.
+An invocation that resumes at step 4, 5, 6 or 7 stops at the end of step 7.
+
+**Between the stops, run with no stop.** When a step is committed, start the
+next one in the same turn. When a delegated agent returns, check its work,
+commit, and go on. The other stops are the ones that other text requires: a
+question for the user, a failure that only the user can settle, and the user's
+own review in step 8.
 
 ### Messages to the user
 
@@ -320,7 +327,7 @@ report of step 9 gives what the user needs from the whole pass.
   of, stated so that the user can confirm it or change it;
 - a run, a check or a review that only the user can start;
 - a failure or a state of the tree that only the user can settle;
-- the message of *The two stops*, at the end of steps 2 and 3.
+- the message of *The two stops*, at the end of steps 3 and 7.
 
 **When there is none, go on to the next step without a message.** When a turn must
 end because an agent or a command is still at work, the message is one line that

@@ -54,3 +54,5 @@ rendering call site, there is no checklist: mark 7b ✅ when the e2e tests pass.
 **Commit after each gate**, and mark 7a and 7b separately. The visual gate can
 sit open for a long time — it needs a person at the application — so a resume has
 to be able to see that the suite is through and the eyes are not.
+
+**Stop when both gates are committed**, as *The two stops* in `SKILL.md` states.
