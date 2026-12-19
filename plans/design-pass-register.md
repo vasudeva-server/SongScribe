@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`, `VoltaAlignmentFixtureTest`. |
+| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | 🔄 | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`, `VoltaAlignmentFixtureTest`. |
 | 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
@@ -572,11 +572,6 @@ the reason for it is still in hand.
   which is posted with the mutations of that song. A handler of a load reaches the new song
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
-- **→ Pass 16c.** `MusicXmlSchemaTest` was added or changed by pass 12b and changed by pass 33,
-  which gives each moved mark both distances. `MusicXmlPositionStandardTest`, `MovedMarkCase` and
-  `MovedElementCase` were added by pass 33. All four are untriaged: their subject is the schema of
-  what is written, and where a written file holds the position of a mark, and which sign it has.
-  The two `*Case` classes are tables that the tests share.
 - **→ Pass 16d.** `MusicXmlDroppedMarkReadTest` (added by pass 6), `HeaderRoundTripTest`,
   `MusicXmlDateReadTest` and `io/SongNumberReadTest` (pass 12b), `MusicXmlAnnotationTest` (pass 12c,
   with an annotation on a bar, and pass 33, whose offset cases state both distances) and
@@ -631,48 +626,6 @@ the reason for it is still in hand.
   absent value that the writer always writes; the accidental and the repeat stay optional.
   `SupportedFeature.declaredIn` takes `ProxyMusicAccess.supports(score)` (`SongMapper.java:60`), so the
   vocabulary never calls `ProxyMusicAccess`. `RelativeTenths` carries a document offset as one value.
-- **→ Pass 16c.** `io/musicxml/Ticks` holds the tick resolution (`DIVISIONS`, the six `*_TICKS`, `Ticks.of`);
-  its users are writer classes only. Row 16c decides whether `NoteBuilder.performedTicks`
-  (`NoteBuilder.java:433`) joins it.
-- **→ Pass 16c.** `MusicXmlTags` holds element names and attribute names, whichever classes use them,
-  and `MusicXmlUnits` holds the conversion between staff spaces and tenths. A value that is not a name
-  and that one builder alone uses (`COPYRIGHT`, the page and scaling values, `MODE_MAJOR`, `PART_ID`,
-  `FIRST_MEASURE_NUMBER`, `STAFF_DISTANCE_TENTHS`, the stem and staff-position tenths) lives in that
-  builder; do not move one back. `EndingBracket.number` is an `EndingNumber`
-  (`io/musicxml/EndingNumber.java`), not a `String`. Mapping classes state only the writing direction
-  (`toMusicXml`); the reading direction is a `MusicXmlLookup`. A table that must speak a value outside
-  its closed enum keeps its own `@Nullable`/`isRetired` (`AccidentalMapping.java:77`).
-- **→ Pass 16c.** `MetronomeReorderer` (a private class of `MusicXmlSerializer`) moves
-  `metronome-relation` before the last `metronome-note` of a `<metronome>`, because the generated
-  model marshals the relation after every note. That is correct only when exactly one
-  `metronome-note` follows the relation, and its Javadoc states that precondition
-  (`MusicXmlSerializer.java:332-339`); `DirectionBuilder.buildMetricModulationDirection` must emit
-  exactly that, and 16c's gate checks it.
-- **→ Pass 16c.** `ElementFormatter.characters` returns on empty text (`MusicXmlSerializer.java:285`).
-  JAXB calls `characters` for an empty string value, and the return is what writes that element as
-  `<a/>` and not `<a></a>`. 16b1 left the guard because a builder may set an empty string; 16c checks
-  whether any builder does. If none can, the guard is dead and goes; if one can, the `<a/>` form is
-  the file's promise for it.
-- **→ Pass 16c.** The write chain accepts an attribute only without a namespace or in the XML
-  namespace (`xml:lang`): `NamespaceFreeHandler.attributeName` (`MusicXmlSerializer.java:161`)
-  throws `IllegalStateException` for any other, which stops the save. Today only
-  `HeaderBuilder.java:280` and `:389` (`setLang`) produce a namespaced attribute, and no builder uses
-  `Link` or `getOtherAttributes`. A builder that sets an `xlink` attribute must change that method
-  first. Every namespace declaration is dropped on purpose, because JAXB hoists an unused `xlink`
-  declaration onto the root.
-- **→ Pass 16c.** `MusicXmlWriter.toMusicXml(Song)` and `toMusicXml(Song, Clock)` return the bytes of
-  the file in UTF-8 and write nothing; they throw an unchecked exception when the song cannot be
-  written. The encoding is named in one place, `MusicXmlSerializer.CHARSET` (`:62`), which also writes
-  the declaration, so a caller never names a charset. Tests decode with `StandardCharsets.UTF_8`
-  (`XmlFixtures.musicXmlDocument`). `MusicXmlOutputFormatTest` pins the exact bytes, and
-  `MusicXmlSchemaTest` and the fixture tests pin the output of the builders.
-- **→ Pass 16c.** The MusicXML schema exists twice. The parser compiles the copy inside the
-  proxymusic jar (`io/musicxml/MusicXmlParser.java:70`, `MUSICXML_SCHEMA`, with the bundled
-  `xml.xsd` and `xlink.xsd` beside it in `src/main/resources/songscribe/io/musicxml/`), and
-  `MusicXmlSchemaTest.java:140` validates written documents against the copy in
-  `reference/musicxml-4.0-schema/musicxml.xsd`. A difference between them makes the test accept a
-  document the reader refuses, or the reverse. Row 16c decides whether the test uses the jar's
-  schema or a test checks that the two agree.
 - **→ Pass 16d.** `MusicXmlParser.parse` (`io/musicxml/MusicXmlParser.java:127`) has a full contract
   of its refusals: `DamagedDocumentException` for a damaged document, and
   `ForeignSoftwareException`, `UnsupportedVersionException` and `NewerMajorVersionException`

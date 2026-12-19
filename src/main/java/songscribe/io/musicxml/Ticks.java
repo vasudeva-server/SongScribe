@@ -19,7 +19,13 @@
  */
 package songscribe.io.musicxml;
 
+import java.math.RoundingMode;
+
+import org.jspecify.annotations.Nullable;
+
+import songscribe.dom.Dots;
 import songscribe.dom.NoteValue;
+import songscribe.dom.Tuplet;
 
 /**
  * The time unit of a written {@code <duration>}: {@link #DIVISIONS} ticks to a quarter note, one
@@ -71,9 +77,31 @@ final class Ticks {
     private Ticks() {}
 
     /**
-     * The ticks of {@code value} with no dot.
+     * Throws rather than rounds: {@link #DIVISIONS} makes the scaling exact for
+     * every accepted note value, dots and tuplet ratio, so an inexact result means
+     * {@code DIVISIONS} is wrong.
+     *
+     * @param tuplet the tuplet this note belongs to, or {@code null} if none
      */
-    static int of(NoteValue value) {
+    static int performed(NoteValue value, Dots dots, @Nullable Tuplet tuplet) {
+        var writtenTicks = dots.augment(of(value));
+
+        if (tuplet == null) {
+            return writtenTicks;
+        }
+
+        try {
+            return Math.toIntExact(tuplet.performedTicks(writtenTicks, RoundingMode.UNNECESSARY));
+        } catch (ArithmeticException e) {
+            var message = "Performed duration is not an integer for " + value + " dots=" + dots
+                + " in a " + tuplet.getGrade().number() + ':' + tuplet.getRatio().normalNotes() + " tuplet"
+                + " (DIVISIONS=" + DIVISIONS + " is wrong)";
+
+            throw (ArithmeticException) new ArithmeticException(message).initCause(e);
+        }
+    }
+
+    private static int of(NoteValue value) {
         return switch (value) {
             case WHOLE -> WHOLE_TICKS;
             case HALF -> HALF_TICKS;

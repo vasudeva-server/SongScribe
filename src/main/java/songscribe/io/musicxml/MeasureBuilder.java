@@ -77,7 +77,41 @@ final class MeasureBuilder {
     // reader never reads one back.
     private static final String MODE_MAJOR = "major";
 
-    private MeasureBuilder() {}
+    private final BuildContext context;
+
+    private final ScoreState state;
+
+    private final Line line;
+
+    private final boolean startsScore;
+
+    private final List<Measure> measures = new ArrayList<>();
+
+    private final List<ElementOutput> outputs;
+
+    private final List<StaffElement> emitted = new ArrayList<>();
+
+    private Measure measure;
+
+    // True once a real right barline has closed the line's final measure. Only the line's
+    // last element can leave it true — every earlier barline opens the next measure — so
+    // this decides one thing: whether the line break needs an invisible right barline of
+    // its own, or would only add a spurious empty measure.
+    private boolean endsWithBarline = false;
+
+    private MeasureBuilder(BuildContext context, ScoreState state, Line line) {
+        this.context = context;
+        this.state = state;
+        this.line = line;
+        startsScore = state.isAtFirstMeasure();
+        outputs = new ArrayList<>(line.elementCount());
+
+        for (var i = 0; i < line.elementCount(); i++) {
+            outputs.add(new ElementOutput());
+        }
+
+        measure = openMeasure();
+    }
 
     /**
      * Measure numbers are continuous across lines. A MusicXML key persists until restated, so
@@ -110,6 +144,35 @@ final class MeasureBuilder {
     }
 
     /**
+     * The nodes of an element that wrote a {@code <note>}: the measure that holds them, the
+     * earliest of them (the first direction, or the note when the element carries none), the
+     * note, and its annotation direction if it has one. A note-anchored volta start is inserted
+     * ahead of {@code head}.
+     */
+    private record NoteContent(
+        Measure measure, Object head, Note note, @Nullable Direction annotation) {
+
+        List<Object> items() {
+            return measure.getNoteOrBackupOrForward();
+        }
+
+        /**
+         * Puts the wedge after the tempo and metric-modulation directions and before the
+         * annotation, or before the note when there is no annotation.
+         */
+        void insertWedge(Direction wedge) {
+            var items = items();
+            var position = positionOf(items, annotation != null ? annotation : note);
+
+            if (position == null) {
+                return;
+            }
+
+            items.add(position, wedge);
+        }
+    }
+
+    /**
      * The nodes one {@link StaffElement} contributed. One per element of the line, in element
      * order; an element that produced nothing leaves every field null.
      */
@@ -121,25 +184,15 @@ final class MeasureBuilder {
 
         @Nullable private Measure measureAfter = null;
 
-        @Nullable private Measure measure = null;
-
-        @Nullable private Object head = null;
-
-        @Nullable private Note note = null;
-
-        @Nullable private Direction annotation = null;
-
-        /** Null when the element produced no content. */
-        @Nullable Measure measure() {
-            return measure;
-        }
+        @Nullable private NoteContent content = null;
 
         /**
-         * Placing a wedge before this node puts it after the tempo and metric-modulation
-         * directions and before the annotation. Null when the element produced no note.
+         * A wedge bound to an element that produced no note is dropped, not emitted loose.
          */
-        @Nullable Object wedgeAnchor() {
-            return annotation != null ? annotation : note;
+        void insertWedge(Direction wedge) {
+            if (content != null) {
+                content.insertWedge(wedge);
+            }
         }
     }
 
@@ -150,32 +203,24 @@ final class MeasureBuilder {
      */
     record LineOutput(
         Line line,
-        int lineIndex,
         List<Measure> measures,
         List<ElementOutput> elements,
         List<StaffElement> emitted
     ) {}
 
     /**
-     * What writing one element of a line needs besides its measure and index: the line it
-     * belongs to, the {@link ElementOutput} that records what it contributes, and the lyric
-     * syllabics in force at it.
-     */
-    private record ElementSink(Line line, ElementOutput output, Map<Script, Syllabic> syllabics) {}
-
-    /**
      * Every line-starting measure carries {@code <print new-system="yes">}, so
      * {@code new-system="yes"} always starts a new line on read. The song-level tempo
      * {@code <direction>} is not emitted here.
      */
-    static LineOutput buildLine(BuildContext context, ScoreState state, Line line, int lineIndex) {
-        var measures = new ArrayList<Measure>();
-        var isFirstMeasure = state.isAtFirstMeasure();
-        var measure = openMeasure(context, state, measures);
+    static LineOutput buildLine(BuildContext context, ScoreState state, Line line) {
+        return new MeasureBuilder(context, state, line).build();
+    }
 
+    private LineOutput build() {
         measure.getNoteOrBackupOrForward().add(buildNewSystemPrint(context));
 
-        if (isFirstMeasure) {
+        if (startsScore) {
             measure.getNoteOrBackupOrForward().add(buildAttributes(context));
         } else {
             var lineKey = line.getRunningKey();
@@ -187,91 +232,117 @@ final class MeasureBuilder {
             }
         }
 
-        var elements = line.getElements();
-        var outputs = new ArrayList<ElementOutput>(elements.size());
-        var emitted = new ArrayList<StaffElement>();
+        var lastIndex = line.elementCount() - 1;
 
-        for (var i = 0; i < elements.size(); i++) {
-            outputs.add(new ElementOutput());
+        for (var i = 0; i <= lastIndex; i++) {
+            appendElement(i, i == lastIndex);
         }
 
-        // True once a real right barline has closed the line's final measure. Only the line's
-        // last element can leave it true — every earlier barline opens the next measure — so
-        // this decides one thing: whether the line break needs an invisible right barline of
-        // its own, or would only add a spurious empty measure.
-        var lineEndsWithBarline = false;
-
-        for (var i = 0; i < elements.size(); i++) {
-            var element = elements.get(i);
-            var type = element.getType();
-            var output = outputs.get(i);
-            var isLastElement = i == elements.size() - 1;
-            var syllabics = state.syllabics.advance(element);
-
-            if (type == ElementType.REPEAT_LEFT) {
-                // REPEAT_LEFT opens a new measure: the forward-repeat barline is a left
-                // barline, not a right one. An invisible right barline closes the current
-                // measure so the reader can still see the boundary. An ending anchored (or
-                // ended) on the REPEAT_LEFT rides on the forward-left barline.
-                appendAnnotation(context, measure, element);
-                measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
-                measure = openMeasure(context, state, measures);
-                output.leftBarline = openForwardRepeat(context, measure);
-            } else if (type == ElementType.REPEAT_LEFT_RIGHT) {
-                // REPEAT_LEFT_RIGHT straddles a measure boundary: a backward-repeat right
-                // barline closes the current measure and a forward-repeat left barline opens
-                // the next one. The reader reconstructs the REPEAT_LEFT_RIGHT from the pair.
-                appendAnnotation(context, measure, element);
-                output.rightBarline = buildBarlineFor(context, ElementType.REPEAT_RIGHT);
-                measure.getNoteOrBackupOrForward().add(output.rightBarline);
-                measure = openMeasure(context, state, measures);
-                output.leftBarline = openForwardRepeat(context, measure);
-            } else if (type.isBar()) {
-                // Every other barline/repeat type closes the current measure with a right
-                // barline.
-                appendAnnotation(context, measure, element);
-                output.rightBarline = buildBarlineFor(context, type);
-                measure.getNoteOrBackupOrForward().add(output.rightBarline);
-
-                if (isLastElement) {
-                    lineEndsWithBarline = true;
-                } else {
-                    measure = openMeasure(context, state, measures);
-                    output.measureAfter = measure;
-                }
-            } else if (type.isKeyChange()) {
-                // The key takes effect here, so its <key> goes in this measure's <attributes>.
-                // KeyChangeElement's position invariant puts a barline immediately before this
-                // element, and that barline opened the measure we are in — so the <attributes>
-                // lands at the head of the measure, which is where the schema wants it.
-                //
-                // The cast is unguarded on purpose: every KEY_CHANGE element is a
-                // KeyChangeElement, and one that is not must fail here rather than fall into
-                // the branch below, which appends nothing for an element with no <note> form and
-                // would drop the key change without a word.
-                var newKey = ((KeyChangeElement) element).getKey();
-                var pmKey = buildKey(context, new KeyTransition(line.keyBefore(i), newKey));
-                pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffset()));
-                measure.getNoteOrBackupOrForward().add(buildKeyOnlyAttributes(context, pmKey));
-                state.runningKey = newKey;
-                output.measure = measure;
-            } else {
-                appendElementContent(context, measure, i, new ElementSink(line, output, syllabics));
-
-                if (output.note != null) {
-                    emitted.add(element);
-                }
-            }
-        }
-
-        if (!lineEndsWithBarline) {
+        if (!endsWithBarline) {
             // The line break ends the measure. An invisible right barline marks it so the
             // reader can reconstruct the line boundary without inserting a barline element.
             measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
         }
 
         attachEndings(context, line, outputs);
-        return new LineOutput(line, lineIndex, measures, outputs, emitted);
+        return new LineOutput(line, measures, outputs, emitted);
+    }
+
+    private void appendElement(int elementIndex, boolean isLastElement) {
+        var element = line.getElement(elementIndex);
+        var type = element.getType();
+        var output = outputs.get(elementIndex);
+        var syllabics = state.syllabics.advance(element);
+
+        if (type == ElementType.REPEAT_LEFT) {
+            appendRepeatLeft(element, output);
+        } else if (type == ElementType.REPEAT_LEFT_RIGHT) {
+            appendRepeatLeftRight(element, output);
+        } else if (type.isBar()) {
+            appendBar(element, output, isLastElement);
+        } else if (type.isKeyChange()) {
+            appendKeyChange(element, elementIndex);
+        } else {
+            appendNote(element, output, elementIndex, syllabics);
+        }
+    }
+
+    // REPEAT_LEFT opens a new measure: the forward-repeat barline is a left barline, not a
+    // right one. An invisible right barline closes the current measure so the reader can still
+    // see the boundary. An ending anchored (or ended) on the REPEAT_LEFT rides on the
+    // forward-left barline.
+    private void appendRepeatLeft(StaffElement element, ElementOutput output) {
+        appendAnnotation(context, measure, element);
+        measure.getNoteOrBackupOrForward().add(buildInvisibleBarline(context, RightLeftMiddle.RIGHT));
+        measure = openMeasure();
+        output.leftBarline = openForwardRepeat(context, measure);
+    }
+
+    // REPEAT_LEFT_RIGHT straddles a measure boundary: a backward-repeat right barline closes
+    // the current measure and a forward-repeat left barline opens the next one. The reader
+    // reconstructs the REPEAT_LEFT_RIGHT from the pair.
+    private void appendRepeatLeftRight(StaffElement element, ElementOutput output) {
+        appendAnnotation(context, measure, element);
+        output.rightBarline = buildBarlineFor(context, ElementType.REPEAT_RIGHT);
+        measure.getNoteOrBackupOrForward().add(output.rightBarline);
+        measure = openMeasure();
+        output.leftBarline = openForwardRepeat(context, measure);
+    }
+
+    // Every other barline/repeat type closes the current measure with a right barline.
+    private void appendBar(StaffElement element, ElementOutput output, boolean isLastElement) {
+        appendAnnotation(context, measure, element);
+        output.rightBarline = buildBarlineFor(context, element.getType());
+        measure.getNoteOrBackupOrForward().add(output.rightBarline);
+
+        if (isLastElement) {
+            endsWithBarline = true;
+        } else {
+            measure = openMeasure();
+            output.measureAfter = measure;
+        }
+    }
+
+    // The key takes effect here, so its <key> goes in this measure's <attributes>.
+    // KeyChangeElement's position invariant puts a barline immediately before this element,
+    // and that barline opened the measure we are in — so the <attributes> lands at the head of
+    // the measure, which is where the schema wants it.
+    //
+    // The cast is unguarded on purpose: every KEY_CHANGE element is a KeyChangeElement, and one
+    // that is not must fail here rather than fall into the note branch, which appends nothing
+    // for an element with no <note> form and would drop the key change without a word.
+    private void appendKeyChange(StaffElement element, int elementIndex) {
+        var newKey = ((KeyChangeElement) element).getKey();
+        var pmKey = buildKey(context, new KeyTransition(line.keyBefore(elementIndex), newKey));
+        pmKey.setRelativeX(MusicXmlUnits.horizontalShiftTenths(element.getUserXOffset()));
+        measure.getNoteOrBackupOrForward().add(buildKeyOnlyAttributes(context, pmKey));
+        state.runningKey = newKey;
+    }
+
+    /**
+     * An element with no MusicXML note form appends nothing at all, directions included.
+     */
+    private void appendNote(
+        StaffElement element, ElementOutput output, int elementIndex, Map<Script, Syllabic> syllabics) {
+        var pmNote = NoteBuilder.buildNote(context, line, elementIndex);
+
+        if (pmNote == null) {
+            return;
+        }
+
+        var items = measure.getNoteOrBackupOrForward();
+        var headIndex = items.size();
+        var annotation = DirectionBuilder.buildElementAnnotationDirection(context, element);
+
+        addIfPresent(items, DirectionBuilder.buildElementMetronomeDirection(
+            context, element, new ElementLocation(line.index(), elementIndex)));
+        addIfPresent(items, annotation);
+
+        LyricBuilder.addLyrics(context, element, pmNote, syllabics);
+        items.add(pmNote);
+
+        output.content = new NoteContent(measure, items.get(headIndex), pmNote, annotation);
+        emitted.add(element);
     }
 
     private static Measure buildMeasure(BuildContext context, int measureNumber) {
@@ -304,11 +375,10 @@ final class MeasureBuilder {
         return attributes;
     }
 
-    private static Measure openMeasure(
-        BuildContext context, ScoreState state, List<Measure> measures) {
-        var measure = buildMeasure(context, state.takeNextMeasureNumber());
-        measures.add(measure);
-        return measure;
+    private Measure openMeasure() {
+        var opened = buildMeasure(context, state.takeNextMeasureNumber());
+        measures.add(opened);
+        return opened;
     }
 
     private static Attributes buildKeyOnlyAttributes(
@@ -368,43 +438,6 @@ final class MeasureBuilder {
         addIfPresent(
             measure.getNoteOrBackupOrForward(),
             DirectionBuilder.buildElementAnnotationDirection(context, element));
-    }
-
-    /**
-     * An element with no MusicXML note form appends nothing at all, directions included.
-     */
-    private static void appendElementContent(
-        BuildContext context,
-        Measure measure,
-        int elementIndex,
-        ElementSink sink
-    ) {
-        var line = sink.line();
-        var output = sink.output();
-        var element = line.getElement(elementIndex);
-        var pmNote = NoteBuilder.buildNote(context, line, elementIndex);
-
-        if (pmNote == null) {
-            return;
-        }
-
-        var items = measure.getNoteOrBackupOrForward();
-        var headIndex = items.size();
-        var annotation = DirectionBuilder.buildElementAnnotationDirection(context, element);
-
-        addIfPresent(items, DirectionBuilder.buildElementMetronomeDirection(
-            context, element, new ElementLocation(line.index(), elementIndex)));
-        addIfPresent(items, annotation);
-
-        LyricBuilder.addLyrics(context, element, pmNote, sink.syllabics());
-        items.add(pmNote);
-
-        output.measure = measure;
-        // The earliest of the nodes just appended — the first direction, or the note when the
-        // element carries none. A note-anchored volta start is inserted ahead of it.
-        output.head = items.get(headIndex);
-        output.note = pmNote;
-        output.annotation = annotation;
     }
 
     private static void addIfPresent(List<Object> items, @Nullable Direction direction) {
@@ -528,15 +561,14 @@ final class MeasureBuilder {
             return output.leftBarline;
         }
 
-        var measure = output.measure;
-        var head = output.head;
+        var content = output.content;
 
-        if (measure == null || head == null) {
+        if (content == null) {
             return null;
         }
 
-        var items = measure.getNoteOrBackupOrForward();
-        var position = positionOf(items, head);
+        var items = content.items();
+        var position = positionOf(items, content.head());
 
         if (position == null) {
             return null;
@@ -558,15 +590,14 @@ final class MeasureBuilder {
             return output.rightBarline;
         }
 
-        var measure = output.measure;
-        var tail = output.note;
+        var content = output.content;
 
-        if (measure == null || tail == null) {
+        if (content == null) {
             return null;
         }
 
-        var items = measure.getNoteOrBackupOrForward();
-        var position = positionOf(items, tail);
+        var items = content.items();
+        var position = positionOf(items, content.note());
 
         if (position == null) {
             return null;
@@ -615,7 +646,7 @@ final class MeasureBuilder {
      * Returns {@code null} when {@code node} is not there. Compared by identity, not by
      * {@code equals}.
      */
-    static @Nullable Integer positionOf(List<Object> items, Object node) {
+    private static @Nullable Integer positionOf(List<Object> items, Object node) {
         for (var i = 0; i < items.size(); i++) {
             if (items.get(i) == node) {
                 return i;

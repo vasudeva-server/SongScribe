@@ -55,11 +55,6 @@ import songscribe.dom.UserOffset;
  */
 final class DirectionBuilder {
 
-    /**
-     * The model has one hairpin level, so the number never has to distinguish wedges.
-     */
-    private static final int WEDGE_NUMBER = 1;
-
     private static final int MAX_SOUND_TEMPO_DECIMAL_PLACES = 6;
 
     // The <metronome-relation> symbol between the two metric-modulation note groups; "equals" is
@@ -230,7 +225,7 @@ final class DirectionBuilder {
         var factory = context.factory();
         var wedge = factory.createWedge();
         wedge.setType(type);
-        wedge.setNumber(WEDGE_NUMBER);
+        wedge.setNumber(NoteSpanBuilder.SINGLE_SPAN_NUMBER);
         MusicXmlUnits.writeOffset(offset, relative -> {
             wedge.setRelativeX(relative.x());
             wedge.setRelativeY(relative.y());

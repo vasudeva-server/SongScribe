@@ -21,7 +21,6 @@ package songscribe.io.musicxml;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.RoundingMode;
 
 import jakarta.xml.bind.JAXBElement;
 import org.audiveris.proxymusic.AboveBelow;
@@ -44,19 +43,18 @@ import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DiatonicPitch;
-import songscribe.dom.Dots;
 import songscribe.dom.Dottable;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
-import songscribe.dom.NoteValue;
 import songscribe.dom.StaffElement;
-// The document model's stem arms, imported by their nested names: the simple name Stem is the
-// ProxyMusic <stem> node here.
 import songscribe.dom.Stem.Auto;
 import songscribe.dom.Stem.Forced;
 import songscribe.dom.Tuplet;
 import songscribe.error.RuntimeError;
+
+// The document model's stem arms, imported by their nested names: the simple name Stem is the
+// ProxyMusic <stem> node here.
 
 /**
  * Builds one ProxyMusic {@link Note} from one {@link StaffElement}, and records the pair into
@@ -149,7 +147,7 @@ final class NoteBuilder {
         // member sounds shorter than its <type> says. A grace note has none, because SongScribe
         // gives it no playback time and never takes time from the host note.
         if (type.isDuration()) {
-            pmNote.setDuration(BigDecimal.valueOf(performedTicks(value, writtenDots, tuplet)));
+            pmNote.setDuration(BigDecimal.valueOf(Ticks.performed(value, writtenDots, tuplet)));
         }
 
         var noteType = factory.createNoteType();
@@ -421,30 +419,5 @@ final class NoteBuilder {
             case FORTE -> factory.createDynamicsF(empty);
             case FORTISSIMO -> factory.createDynamicsFf(empty);
         };
-    }
-
-    /**
-     * Throws rather than rounds: {@link Ticks#DIVISIONS} makes the scaling exact for
-     * every accepted note value, dots and tuplet ratio, so an inexact result means
-     * {@code DIVISIONS} is wrong.
-     *
-     * @param tuplet the tuplet this note belongs to, or {@code null} if none
-     */
-    private static int performedTicks(NoteValue value, Dots dots, @Nullable Tuplet tuplet) {
-        var writtenTicks = dots.augment(Ticks.of(value));
-
-        if (tuplet == null) {
-            return writtenTicks;
-        }
-
-        try {
-            return Math.toIntExact(tuplet.performedTicks(writtenTicks, RoundingMode.UNNECESSARY));
-        } catch (ArithmeticException e) {
-            var message = "Performed duration is not an integer for " + value + " dots=" + dots
-                + " in a " + tuplet.getGrade().number() + ':' + tuplet.getRatio().normalNotes() + " tuplet"
-                + " (DIVISIONS=" + Ticks.DIVISIONS + " is wrong)";
-
-            throw (ArithmeticException) new ArithmeticException(message).initCause(e);
-        }
     }
 }
