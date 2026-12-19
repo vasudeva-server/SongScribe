@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 15b | Undo | `undo` (`UndoHistory`, `OpNames`); `message/notification`: `UndoStateDidChangeNotification`, `DocumentWasSavedNotification` | 🔄 | Split from row 15 at step 1 of pass 15a. |
 | 16 | MusicXML I/O | `io/musicxml` | ⏳ | The live boundary — converts into domain types. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
@@ -168,9 +167,11 @@ reviewed.
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
+- `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
-  `EditWasRefusedNotification`, `EditWasReplayedNotification`, `LintInputsDidChangeNotification`,
-  `SongDidChangeNotification`, `SongWasEditedNotification`
+  `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
+  `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
+  `SongDidChangeNotification`, `SongWasEditedNotification`, `UndoStateDidChangeNotification`
 - `io`: `FileInputSource`, `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`
 - `io/musicxml`: `FontFields`
@@ -182,7 +183,7 @@ reviewed.
   `BeatsPerMinute`, `BreathMarkElement`, `BreathMarkLoadPass`, `ChainEdit`,
   `ChainedAccidental`, `ChangeHeading`, `ChangeLines`, `ChangeReason`, `ChangeReport`,
   `ConflictingHostSyllableException`, `Credit`, `CreditForm`, `CreditSource`, `CreditedName`, `Cursor`, `DeliveredEdit`, `DetachedRun`, `DiatonicPitch`, `Direction`, `Displacement`, `DocPx`, `DocumentScale`, `Dots`, `Dottable`,
-  `DottableGlyphAppearance`, `DynamicAttachment`, `EditAnswer`, `EditOutcome`, `EditSession`,
+  `DottableGlyphAppearance`, `DynamicAttachment`, `EditAnswer`, `EditOutcome`, `EditRecorder`, `EditSession`,
   `ElementAppearance`, `ElementBounds`,
   `ElementChange`, `ElementInLine`, `ElementLocation`, `ElementSubstitution`, `ElementType`, `ElementWrite`, `Ending`, `EndingSectionRule`,
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
@@ -194,7 +195,7 @@ reviewed.
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
   `ModificationSession`, `MonthStyle`, `MusicCredit`, `MusicSource`, `MutationReplayer`,
   `NestingCounter`, `NotatableValue`,
-  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `PartialDate`, `PendingBeam`, `PendingEnding`,
+  `NoteElement`, `NoteValue`, `NoteheadAppearance`, `OffsetMark`, `OpName`, `PartialDate`, `PendingBeam`, `PendingEnding`,
   `PendingHairpin`, `PendingMarks`, `PendingSpan`, `PendingTie`, `PendingTrill`, `PendingTuplet`, `PersonYears`, `PitchClass`, `PixelDistance`, `PlainGlyphAppearance`,
   `ProjectedEdit`, `ProjectedElements`, `ProjectedLine`, `ProjectedSong`, `ProvisionalInsertion`, `ProvisionalPitchShift`,
   `QuarterNotesPerMinute`, `RecordedChange`, `RedundantKeyRule`, `RefusedSongException`, `RepeatSections`,
@@ -372,7 +373,39 @@ the reason for it is still in hand.
   an accepted span in place of two) were changed by pass 12c and are untriaged. Pass 12d also
   changed `FragmentTest`, for the leading barline that a reduced fragment drops.
 - **→ Pass 23.** `ui/dialog/KeyChangeDialogControllerTest` was changed by pass 12d, and
-  `ui/dialog/SongSettingsControllerTest` by pass 12e. Both are untriaged.
+  `ui/dialog/SongSettingsControllerTest` by pass 12e. Pass 15b changed both again. Both are
+  untriaged.
+- **→ Pass 25.** `ui/component/ReportPanelStatusTest` was changed by pass 15b and is untriaged.
+- **→ Pass 25.** `EditWasReplayedNotification(Song, MutationBatch)` is one type for undo and for
+  redo, and `ReportPanel.editWasReplayed` (`ui/component/ReportPanel.java:193`) is its only handler.
+  It reads neither the song nor the batch: it clears the change report. A direction (undo or redo)
+  on the message is state with no reader, so pass 15b refused it. Add one only together with a
+  handler that branches on it. The poster is `EditSession.deliver` (`dom/EditSession.java:209`); both
+  replays reach it through `DeliveredEdit.undo` and `DeliveredEdit.redo` (`dom/DeliveredEdit.java:63`,
+  `:76`).
+- **→ Pass 25.** `SongDocument` (`SongDocument.java:69`) builds the song's one `UndoHistory`.
+  `MainFrame.java:878` and `RevertToSavedAction.java:62` (row 24) are the only handlers of
+  `ModifiedStateDidChangeNotification`.
+- **→ Pass 22, 23, 24, 25, 26.** The name of an undo step is an `OpName` (`dom/OpName.java`), made
+  only from a `Strings` key. A key is turned into an `OpName` where the edit is named.
+  `Song.edit(@Nullable OpName, Runnable)` takes nothing else, so a pass that moves one of these
+  keeps the type. The producers outside `undo` and `dom`:
+  - row 24, actions: `UIAction.setUndoOpName(@Nullable OpName)` (`ui/action/UIAction.java:425`) and
+    its 13 callers (`TrillAction.java:59`, `ElementTypeAction.java:239`, `PasteAction.java:48`,
+    `FirstSecondEndingAction.java:42`, `InsertLineAction.java:62`, `ToggleNotationAction.java:160`,
+    `AccidentalAction.java:160`, `ArticulationAction.java:85`, `StemDirectionAction.java:75`,
+    `CutAction.java:50`, `DynamicMarkingAction.java:104`, `FermataAction.java:49`,
+    `DotAction.java:92`); the `getUndoOpName` overrides `TupletAction.java:122` and
+    `ElementTypeAction.java:288`; `TupletAction.baseAddKey()` (`:127`) holds a key until then.
+  - row 23, dialog controllers: `AnnotationController.java:49`, `BeatChangeController.java:44`,
+    `TempoChangeController.java:48`, `SongTempoController.java:58`,
+    `SongSettingsController.java:101`, `KeyChangeDialogController.java:141-153`, the abstract
+    `AttachmentDialogController.opName(AttachmentOp)` (`:74`), and
+    `DocumentDialogController.edit(OpName, …)` (`:69`).
+  - row 25: `ScoreViewController.java:558`, `:590`, `:629`; `LyricEditor.java:817`;
+    `PreviewElementInserter.java:190`.
+  - rows 22 and 26: `ui/MusicEditOperations.java:285` (`Applicable.nameKey()` holds a key until
+    then), `ui/SlideOperations.java:115`, `ui/edit/PasteModeManager.java:92`.
 - **→ Pass 25.** `ScoreView.setActiveScript` (`ui/component/ScoreView.java:706`) has no caller, so
   nothing posts `ActiveScriptDidChangeNotification`. It is not dead: the user plans a control that
   changes the script shown. `SongDocument` holds the active script.
@@ -677,6 +710,10 @@ when the user changes the decision.
   name it together, so two notes taken out are "Remove Notes". Note changes of mixed kinds are
   "Edit Notes", and line changes of mixed kinds "Edit Lines". Of changes to different kinds of thing,
   such as a beam and a tuplet, or the tempo and the fonts, the first change names the edit.
+- A step that takes something out of the song is named "Remove …", whatever it takes: "Remove
+  Note", "Remove Beam", "Remove Lyric", "Remove Ending".
+- In the lyric editor, clearing a melisma line from a note is "Remove Lyric". Emptying a syllable and
+  typing `_`, so that the note gets a melisma line, is "Edit Lyric".
 
 ## Blockers
 
