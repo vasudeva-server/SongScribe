@@ -22,7 +22,7 @@ and the three exceptions nested in `MusicXmlReader.java` (`ForeignSoftwareExcept
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -76,16 +76,14 @@ to be. Deleted from the register when claimed.
 - **→ Pass 16c.** Step 2 of pass 16a created `io/musicxml/Ticks` for the tick resolution
   (`DIVISIONS`, the six `*_TICKS`, `Ticks.of`), whose users are writer classes only. Row 16c owns
   it, and decides whether `NoteBuilder.performedTicks` joins it.
-- **→ Step 6.** Step 5 added `AccidentalMappingTest`, `BarlineStyleMappingTest`,
-  `NoteTypeMappingTest`, `WedgeTypeMappingTest` and `MusicXmlUnwrittenMarkReadTest` (the reader
-  refuses each unwritten mark of `findings-3.md` D1–D3, C4, C5). `LyricScriptRoundTripTest`,
-  `BeatUnitMappingTest`, `SupportedFeatureTest` and `SoftwareProvenanceTest` were kept as they were;
-  `LyricScriptRoundTripTest` is a corpus test of `LyricNumbers` through the reader and writer.
-  The test-only surface check covered every non-private member of every type in the Target. It
-  found `NoteTypeMapping.TYPE_*` (package-visible for tests only; now private, tests use
-  `typeToken(NoteValue.X)`) and `SoftwareProvenance.PRODUCT_NAME` (widened, used in-file only; now
-  private). `MusicXmlUnwrittenMarkReadTest` also pins the refusal of an unknown `<type>` and
-  `<normal-type>`.
+- **→ Step 7.** Step 6 ran coverage over every `io/musicxml` unit test and added
+  `PitchSpellingTest`, `SyllabicMappingTest` and `DocumentValidationTest` (`io/`); add them to
+  the suite gate's run. Left alone: `BarlineStyleMapping.forElementType`'s refusal of
+  `REPEAT_LEFT_RIGHT` (a caller's precondition, which no code below recovers from) and
+  `MusicXmlReader.read(File, Ss)` (row 16d's).
+- **→ Pass 16d.** `DocumentValidation.attachUnique` has no test of its two untested paths: the
+  refusal of a second attachment of one kind, and the write to a detached element. They move
+  with the method (see the first item), so 16d tests them where they land.
 - **→ Pass 16d.** `MeasureMapper.buildTempo` skips a `<metronome>` with no `<beat-unit>` or no
   `<per-minute>`, and `buildBeatChange` skips one whose `<metronome-note>` count is not two or whose
   note has no `<metronome-type>`, and drops it with `MarkDamage.UNREADABLE`. The writer emits
