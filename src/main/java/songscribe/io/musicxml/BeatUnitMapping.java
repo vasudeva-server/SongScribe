@@ -22,8 +22,6 @@ package songscribe.io.musicxml;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.BeatUnit;
 
 /**
@@ -68,12 +66,18 @@ final class BeatUnitMapping {
      *
      * @param token    the {@code <beat-unit>} or {@code <metronome-type>} text, already trimmed
      * @param dotCount the number of {@code <beat-unit-dot/>} or {@code <metronome-dot/>} children
-     * @return the unit {@link #entryFor} maps to that token and dot count, or {@code null} if
-     *     no unit does
+     * @return the unit {@link #entryFor} maps to that token and dot count
+     * @throws InvalidFormatException for a token and dot count that SongScribe does not write
      */
-    @Nullable
-    static BeatUnit beatUnitFor(String token, int dotCount) {
-        return REVERSE_MAP.get(new BeatUnitEntry(token, dotCount));
+    static BeatUnit beatUnitFor(String token, int dotCount) throws InvalidFormatException {
+        var unit = REVERSE_MAP.get(new BeatUnitEntry(token, dotCount));
+
+        if (unit == null) {
+            throw new InvalidFormatException(
+                "Unrecognised beat unit: '" + token + "' with " + dotCount + " dot(s)");
+        }
+
+        return unit;
     }
 
     record BeatUnitEntry(String token, int dotCount) {}

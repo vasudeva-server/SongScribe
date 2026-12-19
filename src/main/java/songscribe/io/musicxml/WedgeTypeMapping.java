@@ -40,12 +40,16 @@ final class WedgeTypeMapping {
         };
     }
 
-    /** {@code null} for a type that does not start a hairpin. */
-    static Hairpin.@Nullable Kind wedgeKind(WedgeType wedgeType) {
+    /**
+     * @return {@code null} for {@code stop}, which starts no hairpin
+     * @throws InvalidFormatException for {@code continue}, which SongScribe does not write
+     */
+    static Hairpin.@Nullable Kind wedgeKind(WedgeType wedgeType) throws InvalidFormatException {
         return switch (wedgeType) {
             case CRESCENDO -> Kind.CRESCENDO;
             case DIMINUENDO -> Kind.DIMINUENDO;
-            case STOP, CONTINUE -> null;
+            case STOP -> null;
+            case CONTINUE -> throw new InvalidFormatException("Unrecognised <wedge type>: 'continue'");
         };
     }
 }

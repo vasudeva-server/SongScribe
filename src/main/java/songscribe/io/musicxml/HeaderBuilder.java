@@ -48,6 +48,7 @@ import songscribe.dom.CreditedName;
 import songscribe.dom.LineRest;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
+import songscribe.dom.Ss;
 import songscribe.font.FontKey;
 
 /**
@@ -251,7 +252,7 @@ final class HeaderBuilder {
 
         var pageLayout = factory.createPageLayout();
         pageLayout.setPageHeight(new BigDecimal(PAGE_HEIGHT_TENTHS));
-        pageLayout.setPageWidth(MusicXmlUnits.ssAsTenths(song.getLineWidthSs().value()));
+        pageLayout.setPageWidth(MusicXmlUnits.ssAsTenths(song.getLineWidthSs()));
         defaults.setPageLayout(pageLayout);
 
         var staffLayout = factory.createStaffLayout();
@@ -384,7 +385,7 @@ final class HeaderBuilder {
         creditWords.setFontStyle(font.isItalic() ? FontStyle.ITALIC : FontStyle.NORMAL);
         creditWords.setJustify(style.justify());
         creditWords.setLang(style.xmlLang());
-        creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(style.relativeYSs()));
+        creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(new Ss(style.relativeYSs())));
 
         items.add(factory.createCreditCreditWords(creditWords));
         credits.add(credit);

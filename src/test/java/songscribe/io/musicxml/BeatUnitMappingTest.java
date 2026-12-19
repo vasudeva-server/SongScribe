@@ -40,7 +40,7 @@ class BeatUnitMappingTest extends UnitTest {
 
     @ParameterizedTest
     @EnumSource(BeatUnit.class)
-    void testEveryUnitReadsBackFromWhatIsWrittenForIt(BeatUnit unit) {
+    void testEveryUnitReadsBackFromWhatIsWrittenForIt(BeatUnit unit) throws InvalidFormatException {
         var entry = BeatUnitMapping.entryFor(unit);
 
         assertThat(BeatUnitMapping.beatUnitFor(entry.token(), entry.dotCount()))

@@ -221,17 +221,9 @@ final class MeasureBuilder {
                 output.leftBarline = openForwardRepeat(context, measure);
             } else if (type.isBar()) {
                 // Every other barline/repeat type closes the current measure with a right
-                // barline. REPEAT_LEFT and REPEAT_LEFT_RIGHT are handled above, so every
-                // remaining type has a forward-map entry; one that ever does not is passed
-                // over rather than failing the save.
-                var entry = BarlineStyleMapping.forElementType(type);
-
-                if (entry == null) {
-                    continue;
-                }
-
+                // barline.
                 appendAnnotation(context, measure, element);
-                output.rightBarline = buildBarline(context, entry.location(), entry.barStyle(), entry.repeatDirection());
+                output.rightBarline = buildBarlineFor(context, type);
                 measure.getNoteOrBackupOrForward().add(output.rightBarline);
 
                 if (isLastElement) {
@@ -425,17 +417,8 @@ final class MeasureBuilder {
         return barline;
     }
 
-    /**
-     * The type must have a forward-map entry; the caller decomposes {@code REPEAT_LEFT_RIGHT},
-     * the only one without, into {@code REPEAT_RIGHT} and {@code REPEAT_LEFT}.
-     */
     private static Barline buildBarlineFor(BuildContext context, ElementType type) {
         var entry = BarlineStyleMapping.forElementType(type);
-
-        if (entry == null) {
-            throw new IllegalStateException("No MusicXML barline mapping for " + type);
-        }
-
         return buildBarline(context, entry.location(), entry.barStyle(), entry.repeatDirection());
     }
 
@@ -479,20 +462,20 @@ final class MeasureBuilder {
         }
     }
 
-    private record EndingBracket(String number, StartStopDiscontinue type, UserOffset offset) {}
+    private record EndingBracket(EndingNumber number,StartStopDiscontinue type, UserOffset offset) {}
 
     private static void attachEndingAnchor(BuildContext context, ElementOutput output, Ending ending) {
         var anchorType = ending.getAnchorElement().getType();
         var host = anchorType.isDuration() ? leftBarlineBeforeContent(context, output) : output.rightBarline;
         attachBracket(
             context, host,
-            new EndingBracket(MusicXmlTags.NUMBER_1, StartStopDiscontinue.START, ending.getUserOffset()));
+            new EndingBracket(EndingNumber.FIRST, StartStopDiscontinue.START, ending.getUserOffset()));
     }
 
     private static void attachEndingEnd(BuildContext context, ElementOutput output, Ending ending) {
         var endType = ending.getEndElement().getType();
         var type = ending.isSecondBracketClosed() ? StartStopDiscontinue.STOP : StartStopDiscontinue.DISCONTINUE;
-        var bracket = new EndingBracket(MusicXmlTags.NUMBER_2, type, ending.getUserOffset());
+        var bracket = new EndingBracket(EndingNumber.SECOND, type,ending.getUserOffset());
 
         if (endType == ElementType.REPEAT_LEFT) {
             attachBracket(context, output.leftBarline, bracket);
@@ -507,7 +490,7 @@ final class MeasureBuilder {
         var offset = ending.getUserOffset();
         attachBracket(
             context, output.rightBarline,
-            new EndingBracket(MusicXmlTags.NUMBER_1, StartStopDiscontinue.STOP, offset));
+            new EndingBracket(EndingNumber.FIRST, StartStopDiscontinue.STOP, offset));
 
         var left = output.leftBarline;
         var measureAfter = output.measureAfter;
@@ -519,7 +502,7 @@ final class MeasureBuilder {
         }
 
         attachBracket(
-            context, left, new EndingBracket(MusicXmlTags.NUMBER_2, StartStopDiscontinue.START, offset));
+            context, left, new EndingBracket(EndingNumber.SECOND, StartStopDiscontinue.START, offset));
     }
 
     /**
@@ -606,7 +589,7 @@ final class MeasureBuilder {
         }
 
         var pmEnding = context.factory().createEnding();
-        pmEnding.setNumber(bracket.number());
+        pmEnding.setNumber(bracket.number().token());
         pmEnding.setType(bracket.type());
         MusicXmlUnits.writeOffset(bracket.offset(), pmEnding::setRelativeX, pmEnding::setRelativeY);
         host.setEnding(pmEnding);

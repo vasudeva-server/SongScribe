@@ -191,10 +191,6 @@ final class NoteMapper {
 
         var value = NoteTypeMapping.noteValueForTypeToken(typeToken);
 
-        if (value == null) {
-            throw new InvalidFormatException("Unrecognised <type> token: '" + typeToken + '\'');
-        }
-
         return ProxyMusicAccess.isRest(pmNote) ? value.rest() : value.note();
     }
 
@@ -259,27 +255,21 @@ final class NoteMapper {
     /**
      * The accidental state comes from {@code <accidental>} and never from {@code <alter>}.
      *
-     * @return {@code null} when the note states no accidental this program knows
+     * @return {@code null} when the note states no accidental
      */
-    private static @Nullable Accidental readAccidental(Note pmNote, Set<NoteFact> facts) {
+    private static @Nullable Accidental readAccidental(Note pmNote, Set<NoteFact> facts)
+        throws InvalidFormatException {
         var accidentalValue = ProxyMusicAccess.accidentalValue(pmNote);
 
         if (accidentalValue == null) {
             return null;
         }
 
-        var accidental = AccidentalMapping.forValue(accidentalValue);
-
-        // A glyph the live map does not know may still be a retired one.
-        if (accidental == null) {
-            accidental = AccidentalMapping.forRetiredValue(accidentalValue);
-
-            if (accidental != null) {
-                facts.add(NoteFact.USED_RETIRED_ACCIDENTAL);
-            }
+        if (AccidentalMapping.isRetired(accidentalValue)) {
+            facts.add(NoteFact.USED_RETIRED_ACCIDENTAL);
         }
 
-        return accidental;
+        return AccidentalMapping.forValue(accidentalValue);
     }
 
     private enum MovableMark {

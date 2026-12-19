@@ -19,7 +19,7 @@ and the three exceptions nested in `MusicXmlReader.java` (`ForeignSoftwareExcept
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -99,5 +99,22 @@ to be. Deleted from the register when claimed.
   (`NoteTypeMapping.TYPE_*`, `BarlineStyleMapping.BAR_STYLE_*`, `LOCATION_*`, `REPEAT_BACKWARD`,
   `MusicXmlTags.SUPPORTS_BEAM`, `MusicXmlTags.TENTHS_PER_STAFF_SPACE`, `MusicXmlUnits.DIVISIONS`).
   `HeaderRoundTripTest.java:138` uses `FontFields.from`.
+- **→ Step 4.** Where `findings-3.md` D2 refuses an unknown style, the Javadoc of
+  `MeasureMapper.barlineElementType` (`:541`) says that `null` means only the invisible barline.
+- **→ Step 4.** Where `findings-3.md` C1 holds, the comment at `MeasureBuilder:~224` ("passed over
+  rather than failing the save") and the matching part of the `buildBarlineFor` Javadoc go.
+- **→ Step 4.** The Javadoc of `NoteTypeMapping.noteValueForTypeToken` says "`typeToken` is already
+  trimmed" outside a `@param` tag.
+- **→ Step 5.** `MusicXmlCrossLineSpanTest:398` uses `MusicXmlTags.NUMBER_1` as a beam number, and
+  `:375`, `:381` name `NUMBER_*`; they follow `findings-3.md` C4.
+- **→ Step 5.** `HeaderRoundTripTest:138` follows `findings-3.md` C3; `MusicXmlDamagedNumberReadTest`
+  follows C2.
+- **→ Step 5.** The refusals that `findings-3.md` D1–D3, C4 and C5 add need tests.
+- **→ Pass 16d.** `MeasureMapper.buildTempo` skips a `<metronome>` with no `<beat-unit>` or no
+  `<per-minute>`, and `buildBeatChange` skips one whose `<metronome-note>` count is not two or whose
+  note has no `<metronome-type>`, and drops it with `MarkDamage.UNREADABLE`. The writer emits
+  neither. The user settled that a file with a mark SongScribe never writes is refused (register,
+  *Settled promises*, *Marks SongScribe never writes*); row 16d applies it to each such reader guard,
+  `applyWedges`' skip of a `<wedge>` with no `type` among them.
 
 ## Domain promises decided

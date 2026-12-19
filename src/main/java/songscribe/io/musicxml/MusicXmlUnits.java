@@ -45,8 +45,8 @@ final class MusicXmlUnits {
     /**
      * Rounds to {@value #POSITION_DECIMAL_PLACES} decimal places.
      */
-    static BigDecimal ssAsTenths(double ss) {
-        return BigDecimal.valueOf(ss * MusicXmlUnits.TENTHS_PER_STAFF_SPACE)
+    static BigDecimal ssAsTenths(Ss ss) {
+        return BigDecimal.valueOf(ss.value() * MusicXmlUnits.TENTHS_PER_STAFF_SPACE)
             .setScale(POSITION_DECIMAL_PLACES, RoundingMode.HALF_UP);
     }
 
@@ -54,16 +54,16 @@ final class MusicXmlUnits {
      * {@code null} when the shift is zero, which keeps the attribute out of the document.
      */
     static @Nullable BigDecimal horizontalShiftTenths(Ss shift) {
-        return shift.value() != 0 ? ssAsTenths(shift.value()) : null;
+        return shift.value() != 0 ? ssAsTenths(shift) : null;
     }
 
     /**
-     * MusicXML states a position as positive upward, and {@code shiftSs} is positive downward, so
+     * MusicXML states a position as positive upward, and {@code shift} is positive downward, so
      * the sign changes. {@code null} when the shift is zero, which keeps the attribute out of the
      * document.
      */
-    static @Nullable BigDecimal verticalShiftTenths(double shiftSs) {
-        return shiftSs != 0 ? ssAsTenths(-shiftSs) : null;
+    static @Nullable BigDecimal verticalShiftTenths(Ss shift) {
+        return shift.value() != 0 ? ssAsTenths(new Ss(-shift.value())) : null;
     }
 
     /**
@@ -73,28 +73,29 @@ final class MusicXmlUnits {
      * @param tenths null when the document does not state the position
      * @return null when {@code tenths} is null
      */
-    static @Nullable Double statedSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
+    static @Nullable Ss statedSs(String tag, @Nullable BigDecimal tenths) throws SAXException {
         if (tenths == null) {
             return null;
         }
 
-        return DocumentValidation.requireFinite(tag, tenths.doubleValue()) / MusicXmlUnits.TENTHS_PER_STAFF_SPACE;
+        return new Ss(
+            DocumentValidation.requireFinite(tag, tenths.doubleValue()) / MusicXmlUnits.TENTHS_PER_STAFF_SPACE);
     }
 
     /**
      * @return 0 when the document does not state the position
      */
     static Ss horizontalOffset(@Nullable BigDecimal tenths) throws SAXException {
-        return new Ss(offsetSs(MusicXmlTags.ATTR_RELATIVE_X, tenths));
+        return offsetSs(MusicXmlTags.ATTR_RELATIVE_X, tenths);
     }
 
     /**
      * @return positive downward, the opposite of the document; 0 when the document does not state
      *     the position
      */
-    static double verticalOffsetSs(@Nullable BigDecimal tenths) throws SAXException {
+    static Ss verticalOffset(@Nullable BigDecimal tenths) throws SAXException {
         // Subtract, do not negate: -0.0 is not equal to 0.0 in a record such as UserOffset.
-        return 0 - offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, tenths);
+        return new Ss(0 - offsetSs(MusicXmlTags.ATTR_RELATIVE_Y, tenths).value());
     }
 
     /**
@@ -107,18 +108,18 @@ final class MusicXmlUnits {
         Consumer<@Nullable BigDecimal> setRelativeY
     ) {
         setRelativeX.accept(horizontalShiftTenths(new Ss(offset.xSs())));
-        setRelativeY.accept(verticalShiftTenths(offset.ySs()));
+        setRelativeY.accept(verticalShiftTenths(new Ss(offset.ySs())));
     }
 
     static UserOffset readOffset(@Nullable BigDecimal relativeX, @Nullable BigDecimal relativeY)
         throws SAXException {
-        return new UserOffset(horizontalOffset(relativeX).value(),verticalOffsetSs(relativeY));
+        return new UserOffset(horizontalOffset(relativeX).value(), verticalOffset(relativeY).value());
     }
 
-    private static double offsetSs(String attribute, @Nullable BigDecimal tenths) throws SAXException {
+    private static Ss offsetSs(String attribute, @Nullable BigDecimal tenths) throws SAXException {
         var stated = statedSs(attribute, tenths);
 
-        return stated == null ? 0 : stated;
+        return stated == null ? new Ss(0) : stated;
     }
 
     static int parseIntOrThrow(String tag, String raw) throws SAXException {

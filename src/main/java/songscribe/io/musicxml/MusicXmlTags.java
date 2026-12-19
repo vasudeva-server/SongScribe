@@ -61,11 +61,6 @@ final class MusicXmlTags {
     static final String ATTR_RELATIVE_Y = "relative-y";
     static final String ATTR_FONT_SIZE  = "font-size";
 
-    // The wedge @number is always "1" (only one hairpin is ever open at a time); the ending
-    // @number is "1" for the first volta bracket and "2" for the second.
-    static final String NUMBER_1 = "1";
-    static final String NUMBER_2 = "2";
-
     static final String ACCIDENTAL = "accidental";
     static final String BEAM       = "beam";
     static final String STEM       = "stem";

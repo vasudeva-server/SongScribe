@@ -21,8 +21,6 @@ package songscribe.io.musicxml;
 
 import java.util.Map;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.NoteValue;
 
 /**
@@ -64,9 +62,17 @@ final class NoteTypeMapping {
     }
 
     /**
-     * Returns {@code null} if the token names no value. {@code typeToken} is already trimmed.
+     * {@code typeToken} is already trimmed.
+     *
+     * @throws InvalidFormatException for a token that SongScribe does not write
      */
-    static @Nullable NoteValue noteValueForTypeToken(String typeToken) {
-        return REVERSE_MAP.get(typeToken);
+    static NoteValue noteValueForTypeToken(String typeToken) throws InvalidFormatException {
+        var value = REVERSE_MAP.get(typeToken);
+
+        if (value == null) {
+            throw new InvalidFormatException("Unrecognised note type token: '" + typeToken + '\'');
+        }
+
+        return value;
     }
 }

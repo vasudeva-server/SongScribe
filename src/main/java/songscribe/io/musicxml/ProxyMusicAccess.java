@@ -178,22 +178,28 @@ final class ProxyMusicAccess {
     /**
      * {@code null} when it carries none.
      */
-    static @Nullable EndingMarker endingMarker(Barline barline) {
+    static @Nullable EndingMarker endingMarker(Barline barline) throws InvalidFormatException {
         var ending = barline.getEnding();
 
         if (ending == null) {
             return null;
         }
 
-        return new EndingMarker(
-            ending.getNumber(), ending.getType(), ending.getRelativeX(), ending.getRelativeY());
+        var token = ending.getNumber();
+        var number = XmlToken.forToken(EndingNumber.class, token);
+
+        if (number == null) {
+            throw new InvalidFormatException("Unrecognised <ending number>: '" + token + '\'');
+        }
+
+        return new EndingMarker(number, ending.getType(), ending.getRelativeX(), ending.getRelativeY());
     }
 
     /**
-     * {@code number} and {@code type} may be null for malformed input.
+     * {@code type} may be null for malformed input.
      */
     record EndingMarker(
-        @Nullable String number,
+        EndingNumber number,
         @Nullable StartStopDiscontinue type,
         @Nullable BigDecimal relativeX,
         @Nullable BigDecimal relativeY

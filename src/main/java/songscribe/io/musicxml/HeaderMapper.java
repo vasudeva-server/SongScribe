@@ -225,13 +225,14 @@ final class HeaderMapper {
         }
     }
 
-    private void applyLineWidth(double lineWidthSs) throws SAXException {
-        if (lineWidthSs <= 0) {
+    private void applyLineWidth(Ss lineWidthSs) throws SAXException {
+        if (lineWidthSs.value() <= 0) {
             throw DocumentValidation.corrupt(
-                "Corrupt document: <{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH, lineWidthSs);
+                "Corrupt document: <{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH,
+                lineWidthSs.value());
         }
 
-        lineWidth = new Ss(lineWidthSs);
+        lineWidth = lineWidthSs;
     }
 
     private void applyLineRest(MiscellaneousField field, String text) throws SAXException {
@@ -305,7 +306,7 @@ final class HeaderMapper {
      */
     private void readAttributionOffset(@Nullable FormattedText creditWords) throws SAXException {
         if (creditWords != null) {
-            attributionUserYOffsetSs = MusicXmlUnits.verticalOffsetSs(creditWords.getRelativeY());
+            attributionUserYOffsetSs = MusicXmlUnits.verticalOffset(creditWords.getRelativeY()).value();
         }
     }
 

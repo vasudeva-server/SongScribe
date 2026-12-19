@@ -22,7 +22,6 @@ package songscribe.io.musicxml;
 import java.util.Map;
 
 import org.audiveris.proxymusic.AccidentalValue;
-import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Accidental;
 
@@ -64,16 +63,25 @@ final class AccidentalMapping {
     }
 
     /**
-     * Returns {@code null} for a glyph that SongScribe does not write.
+     * Reads a live glyph or a retired one.
+     *
+     * @throws InvalidFormatException for a glyph that SongScribe never wrote
      */
-    static @Nullable Accidental forValue(AccidentalValue value) {
-        return REVERSE_MAP.get(value);
+    static Accidental forValue(AccidentalValue value) throws InvalidFormatException {
+        var accidental = REVERSE_MAP.get(value);
+
+        if (accidental == null) {
+            accidental = RETIRED_MAP.get(value);
+        }
+
+        if (accidental == null) {
+            throw new InvalidFormatException("Unrecognised <accidental>: '" + value.value() + '\'');
+        }
+
+        return accidental;
     }
 
-    /**
-     * Returns {@code null} for a glyph that SongScribe never wrote.
-     */
-    static @Nullable Accidental forRetiredValue(AccidentalValue value) {
-        return RETIRED_MAP.get(value);
+    static boolean isRetired(AccidentalValue value) {
+        return RETIRED_MAP.containsKey(value);
     }
 }

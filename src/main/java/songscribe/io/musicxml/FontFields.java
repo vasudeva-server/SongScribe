@@ -22,7 +22,23 @@ package songscribe.io.musicxml;
 import songscribe.font.FontKey;
 
 /** The two {@code <miscellaneous-field>}s that store the font of one role: its PostScript name and its point size. */
-record FontFields(MiscellaneousField name, MiscellaneousField size) {
+final class FontFields {
+
+    private final MiscellaneousField name;
+    private final MiscellaneousField size;
+
+    private FontFields(MiscellaneousField name, MiscellaneousField size) {
+        this.name = name;
+        this.size = size;
+    }
+
+    MiscellaneousField name() {
+        return name;
+    }
+
+    MiscellaneousField size() {
+        return size;
+    }
 
     static FontFields from(FontKey key) {
         return switch (key) {

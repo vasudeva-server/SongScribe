@@ -657,6 +657,12 @@ when the user changes the decision.
 - A file whose line width is not positive, or that holds a number that is not finite, is refused as
   damaged.
 
+**Marks SongScribe never writes**
+
+- A file is refused when it holds a mark that SongScribe never writes: an unknown note type, beat
+  unit, accidental glyph or barline style, a hairpin of type `continue`, or a volta ending numbered
+  other than 1 or 2. The app does not open it with the mark dropped.
+
 **Fonts**
 
 - A new song starts with the built-in fonts. The user has no preference for them.

@@ -463,7 +463,7 @@ final class MeasureMapper {
         }
     }
 
-    private static void pairMergedRepeats(List<ChildSite> sites) {
+    private static void pairMergedRepeats(List<ChildSite> sites) throws InvalidFormatException {
         for (var index = 0; index < sites.size(); index++) {
             var site = sites.get(index);
 
@@ -482,7 +482,7 @@ final class MeasureMapper {
     }
 
     @Nullable
-    private static ChildSite repeatLeftPartner(List<ChildSite> sites, int index) {
+    private static ChildSite repeatLeftPartner(List<ChildSite> sites, int index) throws InvalidFormatException {
         for (var scan = index + 1; scan < sites.size(); scan++) {
             var site = sites.get(scan);
             var child = site.child;
@@ -539,12 +539,11 @@ final class MeasureMapper {
     }
 
     /**
-     * Returns {@code null} for a barline that contributes none: an invisible barline or a
-     * style/repeat combination this reader does not know. A missing {@code <bar-style>} is
-     * treated like {@code none}.
+     * Returns {@code null} for an invisible barline, which contributes no element. A missing
+     * {@code <bar-style>} is treated like {@code none}.
      */
     @Nullable
-    private static ElementType barlineElementType(Barline barline) {
+    private static ElementType barlineElementType(Barline barline) throws InvalidFormatException {
         var barStyle = ProxyMusicAccess.barStyle(barline);
 
         if (barStyle == null || barStyle == BarStyle.NONE) {
@@ -620,8 +619,7 @@ final class MeasureMapper {
                     var isStop = type == StartStopDiscontinue.STOP
                         || type == StartStopDiscontinue.DISCONTINUE;
 
-                    if (MusicXmlTags.NUMBER_1.equals(marker.number())
-                        && type == StartStopDiscontinue.START) {
+                    if (marker.number() == EndingNumber.FIRST && type == StartStopDiscontinue.START) {
                         dropOpenEnding(open);
                         // A note-anchored start (a null host) defers to the next note, which the
                         // invisible barline carrying it always precedes — including across a
@@ -630,7 +628,7 @@ final class MeasureMapper {
                         open = host != null
                             ? new Anchored(host, offset)
                             : new AwaitingNote(offset, site.line);
-                    } else if (MusicXmlTags.NUMBER_2.equals(marker.number()) && isStop) {
+                    } else if (marker.number() == EndingNumber.SECOND && isStop) {
                         if (open == null) {
                             dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, on(site.line));
                         } else {
@@ -885,12 +883,6 @@ final class MeasureMapper {
 
         var beatUnitDotCount = metronome.getBeatUnitDot().size();
         var duration = BeatUnitMapping.beatUnitFor(beatUnit.trim(), beatUnitDotCount);
-
-        if (duration == null) {
-            LOG.warn("Ignoring <metronome> with unrecognised beat-unit '{}' (dots={})", beatUnit, beatUnitDotCount);
-            return null;
-        }
-
         var visibleTempo = MusicXmlUnits.parseIntOrThrow(MusicXmlTags.PER_MINUTE, perMinuteValue);
 
         var beatsPerMinute = BeatsPerMinute.from(visibleTempo);
@@ -913,10 +905,10 @@ final class MeasureMapper {
 
     /**
      * Returns {@code null} when the metronome is unsupported: not exactly two
-     * {@code <metronome-note>}s, or an unrecognised note.
+     * {@code <metronome-note>}s, or a note with no {@code <metronome-type>}.
      */
     @Nullable
-    private static BeatChange buildBeatChange(List<MetronomeNote> metronomeNotes) {
+    private static BeatChange buildBeatChange(List<MetronomeNote> metronomeNotes) throws InvalidFormatException {
         if (metronomeNotes.size() != METRIC_MODULATION_NOTE_COUNT) {
             LOG.warn("Ignoring <metronome> metric modulation with {} note(s); expected {}",
                 metronomeNotes.size(), METRIC_MODULATION_NOTE_COUNT);
@@ -937,12 +929,6 @@ final class MeasureMapper {
         var beatDotCount = beatNote.getMetronomeDot().size();
         var duration = BeatUnitMapping.beatUnitFor(durationToken.trim(), durationDotCount);
         var beat = BeatUnitMapping.beatUnitFor(beatToken.trim(), beatDotCount);
-
-        if (duration == null || beat == null) {
-            LOG.warn("Ignoring <metronome> metric modulation with unrecognised note ('{}' dots={} / '{}' dots={})",
-                durationToken, durationDotCount, beatToken, beatDotCount);
-            return null;
-        }
 
         return new BeatChange(duration, beat);
     }
@@ -1006,14 +992,14 @@ final class MeasureMapper {
             var wedge = pending.mark();
             var type = wedge.getType();
 
-            if (type == WedgeType.STOP) {
-                hasStop = true;
+            if (type == null) {
                 continue;
             }
 
-            var kind = type == null ? null : WedgeTypeMapping.wedgeKind(type);
+            var kind = WedgeTypeMapping.wedgeKind(type);
 
             if (kind == null) {
+                hasStop = true;
                 continue;
             }
 
@@ -1179,7 +1165,7 @@ final class MeasureMapper {
         dropDangling(ChangeHeading.TUPLETS_REMOVED, open);
     }
 
-    private void buildTuplet(OpenTuplet open, NoteSite end) {
+    private void buildTuplet(OpenTuplet open, NoteSite end) throws InvalidFormatException {
         var first = open.opener().placed();
         var last = end.placed();
         var ends = endsOnOneLine(ChangeHeading.TUPLETS_REMOVED, first, last);
@@ -1216,11 +1202,10 @@ final class MeasureMapper {
     }
 
     /**
-     * Returns {@code null} when the file states no {@code <normal-type>} or names a token this
-     * reader does not know; neither is damage.
+     * Returns {@code null} when the file states no {@code <normal-type>}, which is not damage.
      */
     @Nullable
-    private static NoteValue statedNoteValue(NoteMapper.TupletMarker marker) {
+    private static NoteValue statedNoteValue(NoteMapper.TupletMarker marker) throws InvalidFormatException {
         var token = marker.normalTypeToken();
 
         return token == null ? null : NoteTypeMapping.noteValueForTypeToken(token.trim());

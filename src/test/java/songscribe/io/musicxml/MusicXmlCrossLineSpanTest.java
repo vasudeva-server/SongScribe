@@ -255,12 +255,6 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
             new DroppedMarkCase("two beat changes before one note",
                 middleCEighth() + metronome(BEAT_CHANGE) + metronome(BEAT_CHANGE) + middleCEighth(), 2,
                 dropped(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.DUPLICATE)),
-            new DroppedMarkCase("a tempo change with an unknown beat unit",
-                metronome(TEMPO) + middleCEighth() + metronome(tempo(UNKNOWN_NOTE_TYPE, "60")) + middleCEighth(), 2,
-                dropped(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNREADABLE)),
-            new DroppedMarkCase("a beat change with an unknown note",
-                middleCEighth() + metronome(beatChangeTo(UNKNOWN_NOTE_TYPE)) + middleCEighth(), 2,
-                dropped(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNREADABLE)),
             new DroppedMarkCase("a beat change no note follows",
                 middleCEighth() + metronome(BEAT_CHANGE), 1,
                 dropped(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNBOUND)),
@@ -342,8 +336,6 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
     private static final String ATTR_PLACEMENT = "placement";
     private static final String PLACEMENT_ABOVE = "above";
 
-    private static final String UNKNOWN_NOTE_TYPE = "unknown";
-
     private static final String TEMPO = tempo(NoteTypeMapping.TYPE_QUARTER, "92");
     private static final String OTHER_TEMPO = tempo(NoteTypeMapping.TYPE_QUARTER, "60");
 
@@ -372,13 +364,13 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
     /** The invisible left barline that carries an ending's start, which binds to the next note. */
     private static String endingStart() {
         return invisibleBarline(
-            RightLeftMiddle.LEFT.value(), MusicXmlTags.NUMBER_1, MusicXmlRoundTripSupport.TYPE_START);
+            RightLeftMiddle.LEFT.value(), EndingNumber.FIRST.token(), MusicXmlRoundTripSupport.TYPE_START);
     }
 
     /** The invisible right barline that carries an ending's end, which binds to the element before it. */
     private static String endingStop() {
         return invisibleBarline(
-            RightLeftMiddle.RIGHT.value(), MusicXmlTags.NUMBER_2, MusicXmlRoundTripSupport.TYPE_STOP);
+            RightLeftMiddle.RIGHT.value(), EndingNumber.SECOND.token(), MusicXmlRoundTripSupport.TYPE_STOP);
     }
 
     private static String invisibleBarline(String location, String endingNumber, String endingType) {
@@ -393,9 +385,11 @@ class MusicXmlCrossLineSpanTest extends UnitTest {
     private static final String TIED_START =
         element(MusicXmlRoundTripSupport.NOTATIONS, emptyTag(MusicXmlRoundTripSupport.TIED, MusicXmlRoundTripSupport.ATTR_TYPE, MusicXmlRoundTripSupport.TYPE_START));
 
+    private static final String PRIMARY_BEAM_NUMBER = "1";
+
     /** The primary {@code <beam number="1">} marker with {@code beamValue}. */
     private static String beam(String beamValue) {
-        return openTag(MusicXmlRoundTripSupport.BEAM, MusicXmlRoundTripSupport.ATTR_NUMBER, MusicXmlTags.NUMBER_1)
+        return openTag(MusicXmlRoundTripSupport.BEAM, MusicXmlRoundTripSupport.ATTR_NUMBER, PRIMARY_BEAM_NUMBER)
             + beamValue + closeTag(MusicXmlRoundTripSupport.BEAM);
     }
 

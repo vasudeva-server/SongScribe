@@ -19,6 +19,7 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import org.audiveris.proxymusic.BackwardForward;
@@ -51,47 +52,53 @@ final class BarlineStyleMapping {
         new BarlineEntry(BarStyle.LIGHT_HEAVY, BackwardForward.BACKWARD, RightLeftMiddle.RIGHT)
     );
 
-    // Bar-style alone identifies the element except for light-heavy, which a repeat direction
-    // disambiguates (REPEAT_RIGHT has one; FINAL_DOUBLE_BARLINE does not). heavy-light always
-    // resolves to REPEAT_LEFT, so REVERSE_MAP_NO_REPEAT covers it alone.
-
-    private static final Map<BarStyle, ElementType> REVERSE_MAP_NO_REPEAT = Map.of(
-        BarStyle.REGULAR,     ElementType.SINGLE_BARLINE,
-        BarStyle.LIGHT_LIGHT, ElementType.DOUBLE_BARLINE,
-        BarStyle.LIGHT_HEAVY, ElementType.FINAL_DOUBLE_BARLINE,
-        BarStyle.HEAVY_LIGHT, ElementType.REPEAT_LEFT
-    );
-
-    private static final Map<BarStyle, ElementType> REVERSE_MAP_WITH_REPEAT = Map.of(
-        BarStyle.LIGHT_HEAVY, ElementType.REPEAT_RIGHT
-    );
+    // Derived from FORWARD_MAP so that the reader accepts exactly the pairs the writer emits.
+    private static final Map<StyleKey, ElementType> REVERSE_MAP = buildReverseMap();
 
     private BarlineStyleMapping() {}
 
-    /**
-     * Returns {@code null} if the type has no entry (e.g. {@code REPEAT_LEFT_RIGHT}).
-     */
-    static @Nullable BarlineEntry forElementType(ElementType type) {
-        return FORWARD_MAP.get(type);
-    }
+    private static Map<StyleKey, ElementType> buildReverseMap() {
+        var reverse = new HashMap<StyleKey, ElementType>();
 
-    /**
-     * Returns {@code null} if the combination is not recognized.
-     *
-     * <p>A non-null {@code repeatDirection} wins: {@code light-heavy + backward} is
-     * {@code REPEAT_RIGHT}, not {@code FINAL_DOUBLE_BARLINE}.
-     */
-    static @Nullable ElementType forBarStyle(BarStyle barStyle, @Nullable BackwardForward repeatDirection) {
-        if (repeatDirection != null) {
-            var type = REVERSE_MAP_WITH_REPEAT.get(barStyle);
-
-            if (type != null) {
-                return type;
-            }
+        for (var entry : FORWARD_MAP.entrySet()) {
+            var barline = entry.getValue();
+            reverse.put(new StyleKey(barline.barStyle(), barline.repeatDirection()), entry.getKey());
         }
 
-        return REVERSE_MAP_NO_REPEAT.get(barStyle);
+        return Map.copyOf(reverse);
     }
+
+    /**
+     * @throws IllegalArgumentException for {@code REPEAT_LEFT_RIGHT} or a type that is not a
+     *     barline; the caller writes {@code REPEAT_LEFT_RIGHT} as a {@code REPEAT_RIGHT} and a
+     *     {@code REPEAT_LEFT}
+     */
+    static BarlineEntry forElementType(ElementType type) {
+        var entry = FORWARD_MAP.get(type);
+
+        if (entry == null) {
+            throw new IllegalArgumentException("No single MusicXML barline for " + type);
+        }
+
+        return entry;
+    }
+
+    /**
+     * @throws InvalidFormatException for a pair that SongScribe does not write
+     */
+    static ElementType forBarStyle(BarStyle barStyle, @Nullable BackwardForward repeatDirection)
+        throws InvalidFormatException {
+        var type = REVERSE_MAP.get(new StyleKey(barStyle, repeatDirection));
+
+        if (type == null) {
+            throw new InvalidFormatException(
+                "Unrecognised <bar-style> '" + barStyle.value() + "' with repeat " + repeatDirection);
+        }
+
+        return type;
+    }
+
+    private record StyleKey(BarStyle barStyle, @Nullable BackwardForward repeatDirection) {}
 
     record BarlineEntry(
         BarStyle barStyle,
