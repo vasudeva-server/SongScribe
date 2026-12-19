@@ -32,6 +32,7 @@ import javax.xml.validation.SchemaFactory;
 
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.ValidationEvent;
+import jakarta.xml.bind.ValidationEventHandler;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -117,37 +118,10 @@ final class MusicXmlParser {
 
         checkFormat(streamReader.getLocalName(), streamReader.getAttributeValue(null, MusicXmlTags.ATTR_VERSION));
 
-        var unmarshaller = MusicXmlBinding.newUnmarshaller();
+        var handler = new RefusingHandler(streamReader);
+        var unmarshaller = MusicXmlBinding.newUnmarshaller(handler);
 
         unmarshaller.setSchema(SCHEMA);
-
-        // Where the reader stood when a value was rejected. JAXB's own message names
-        // the value but not the element it came from ("Not a number: xyz"), and the
-        // load path's diagnostics are worth more than that.
-        var location = new String[1];
-
-        // JAXB swallows a value it cannot convert and leaves the field at its default, so
-        // a non-numeric <octave> would load as a valid song. It also stores null, with no
-        // event of its own, for a word that is not on its schema list, so a misspelled
-        // <bar-style> would load as a song with no barline there. Only the schema
-        // validator reports that word.
-        //
-        // Every other validation event stays tolerated, chiefly an element the schema does
-        // not allow in its place: files from older versions of this program are not known
-        // to be schema-valid, and refusing one over a construct this program ignores is
-        // worse than ignoring it.
-        try {
-            unmarshaller.setEventHandler(event -> {
-                if (!refuses(event)) {
-                    return true;
-                }
-
-                location[0] = describeLocation(streamReader);
-                return false;
-            });
-        } catch (JAXBException e) {
-            throw new IllegalStateException("The MusicXML unmarshaller refused its event handler", e);
-        }
 
         try {
             return unmarshaller.unmarshal(streamReader, ScorePartwise.class).getValue();
@@ -156,7 +130,7 @@ final class MusicXmlParser {
             // line and column — in its linked exception. Dropping it would turn
             // every load-path diagnostic into "unmarshal failed".
             var cause = causeOf(e);
-            throw new DamagedDocumentException(parseFailureMessage(location[0], cause), cause);
+            throw new DamagedDocumentException(parseFailureMessage(handler.location(), cause), cause);
         } catch (NumberFormatException e) {
             // Not every conversion reaches the event handler: a malformed decimal goes
             // straight to BigDecimal's constructor and leaves the unmarshaller
@@ -191,16 +165,57 @@ final class MusicXmlParser {
     }
 
     /**
-     * A number that would silently become a default, or a listed word that would silently
-     * become absent.
+     * Refuses a value that JAXB would otherwise take silently, and keeps where the reader stood
+     * when it did: JAXB's own message names the value but not the element it came from ("Not a
+     * number: xyz").
+     *
+     * <p>JAXB swallows a value it cannot convert and leaves the field at its default, so a
+     * non-numeric {@code <octave>} would load as a valid song. It also stores null, with no event
+     * of its own, for a word that is not on its schema list, so a misspelled {@code <bar-style>}
+     * would load as a song with no barline there. Only the schema validator reports that word.
+     *
+     * <p>Every other validation event stays tolerated, chiefly an element the schema does not
+     * allow in its place: files from older versions of this program are not known to be
+     * schema-valid, and refusing one over a construct this program ignores is worse than
+     * ignoring it.
      */
-    private static boolean refuses(ValidationEvent event) {
-        if (event.getLinkedException() instanceof NumberFormatException) {
-            return true;
+    private static final class RefusingHandler implements ValidationEventHandler {
+
+        private final XMLStreamReader reader;
+
+        private @Nullable String location = null;
+
+        RefusingHandler(XMLStreamReader reader) {
+            this.reader = reader;
         }
 
-        var message = event.getMessage();
-        return message != null && message.startsWith(ENUMERATION_RULE);
+        @Override
+        public boolean handleEvent(ValidationEvent event) {
+            if (!refuses(event)) {
+                return true;
+            }
+
+            location = describeLocation(reader);
+            return false;
+        }
+
+        /** @return {@code null} if no value was refused, or the reader stood on no tag then */
+        @Nullable String location() {
+            return location;
+        }
+
+        /**
+         * A number that would silently become a default, or a listed word that would silently
+         * become absent.
+         */
+        private static boolean refuses(ValidationEvent event) {
+            if (event.getLinkedException() instanceof NumberFormatException) {
+                return true;
+            }
+
+            var message = event.getMessage();
+            return message != null && message.startsWith(ENUMERATION_RULE);
+        }
     }
 
     /**
@@ -218,7 +233,7 @@ final class MusicXmlParser {
     private static String parseFailureMessage(@Nullable String location, Throwable cause) {
         var message = new StringBuilder("Failed to parse the MusicXML document");
 
-        if (location != null && !location.isEmpty()) {
+        if (location != null) {
             message.append(", at ").append(location);
         }
 
@@ -233,33 +248,29 @@ final class MusicXmlParser {
 
     /**
      * Diagnostic only: it changes what a failure says, never what is accepted.
+     *
+     * @return {@code null} if the reader stands on no tag
      */
-    private static String describeLocation(XMLStreamReader reader) {
-        try {
-            var eventType = reader.getEventType();
+    private static @Nullable String describeLocation(XMLStreamReader reader) {
+        var eventType = reader.getEventType();
 
-            if (eventType != XMLStreamConstants.START_ELEMENT && eventType != XMLStreamConstants.END_ELEMENT) {
-                return "";
-            }
-
-            var description = new StringBuilder("<").append(reader.getLocalName()).append('>');
-
-            if (eventType == XMLStreamConstants.START_ELEMENT && reader.getAttributeCount() > 0) {
-                var names = new ArrayList<String>();
-
-                for (var i = 0; i < reader.getAttributeCount(); i++) {
-                    names.add(reader.getAttributeLocalName(i));
-                }
-
-                description.append(" (attributes: ").append(String.join(", ", names)).append(')');
-            }
-
-            return description.toString();
-        } catch (RuntimeException e) {
-            // The reader is in no position to describe; an unlocated message still reports
-            // the failure, which matters more than where it happened.
-            return "";
+        if (eventType != XMLStreamConstants.START_ELEMENT && eventType != XMLStreamConstants.END_ELEMENT) {
+            return null;
         }
+
+        var description = new StringBuilder("<").append(reader.getLocalName()).append('>');
+
+        if (eventType == XMLStreamConstants.START_ELEMENT && reader.getAttributeCount() > 0) {
+            var names = new ArrayList<String>();
+
+            for (var i = 0; i < reader.getAttributeCount(); i++) {
+                names.add(reader.getAttributeLocalName(i));
+            }
+
+            description.append(" (attributes: ").append(String.join(", ", names)).append(')');
+        }
+
+        return description.toString();
     }
 
     private static Schema newSchema() {

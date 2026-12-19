@@ -23,6 +23,7 @@ import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Marshaller;
 import jakarta.xml.bind.Unmarshaller;
+import jakarta.xml.bind.ValidationEventHandler;
 import org.audiveris.proxymusic.ScorePartwise;
 
 /**
@@ -51,9 +52,11 @@ final class MusicXmlBinding {
         }
     }
 
-    static Unmarshaller newUnmarshaller() {
+    static Unmarshaller newUnmarshaller(ValidationEventHandler handler) {
         try {
-            return CONTEXT.createUnmarshaller();
+            var unmarshaller = CONTEXT.createUnmarshaller();
+            unmarshaller.setEventHandler(handler);
+            return unmarshaller;
         } catch (JAXBException e) {
             throw new IllegalStateException("Failed to create a MusicXML unmarshaller", e);
         }

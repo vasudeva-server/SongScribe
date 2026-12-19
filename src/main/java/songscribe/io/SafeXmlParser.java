@@ -46,7 +46,7 @@ public final class SafeXmlParser {
 
     private static final String ENTITY_EXPANSION_LIMIT_PROPERTY = "jdk.xml.entityExpansionLimit";
 
-    private static final String ENTITY_EXPANSION_LIMIT = "64000";
+    private static final int ENTITY_EXPANSION_LIMIT = 64000;
 
     private SafeXmlParser() {}
 

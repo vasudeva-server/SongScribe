@@ -15,7 +15,7 @@ the class: `unmarshal`, `INPUT_FACTORY`, `SCHEMA`, `ENUMERATION_RULE`, `ENTITY_E
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the MusicXML read pipeline (the read block of `MusicXmlSerializer`, `xml.xsd`, `xlink.xsd`; tests: the garbled-word cases of `MusicXmlUnwrittenMarkReadTest`); it takes `MusicXmlBinding` and ProxyMusic, and its one caller is `MusicXmlReader.java:48` (16d); no unowned state. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -85,9 +85,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 3.** `describeLocation` returns `""` for "no location" (`MusicXmlParser`), while
-  `parseFailureMessage` takes `@Nullable String location` and tests both null and empty: absence has
-  two representations, one of them a sentinel.
 - **→ Step 5.** No case of `MusicXmlUnwrittenMarkReadTest` covers the `NumberFormatException` branch of
   `refuses` (`MusicXmlParser`); `MusicXmlDamagedNumberReadTest` (16d) was not read.
 - **→ Pass 16d.** `MusicXmlReader.read(InputSource, Ss)` (`io/musicxml/MusicXmlReader.java:46`) admits
@@ -96,10 +93,9 @@ register at step 9, before this file is deleted.
 - **→ Pass 16c.** `MusicXmlSchemaTest.java:140` validates against
   `reference/musicxml-4.0-schema/musicxml.xsd`, not the jar's schema that the parser compiles
   (`MusicXmlParser.MUSICXML_SCHEMA`): there are two schema copies.
-- **→ Step 3.** The `String[1]` location capture, written from the event-handler lambda in the private
-  `MusicXmlParser.parse(XMLStreamReader)`.
-- **→ Step 3.** `ENTITY_EXPANSION_LIMIT` (`io/SafeXmlParser.java`) is a numeric value held as a string
-  constant, read by `setProperty`.
+- **→ Step 4.** `MusicXmlParser.parse(InputSource)` has no Javadoc. A caller needs: it throws
+  `DamagedDocumentException` for a damaged or foreign file, the source must carry a stream
+  (`IllegalArgumentException` otherwise), and it never closes the caller's stream.
 - **→ Step 4.** The refusal set of `refuses` (a word off its list, a number that does not parse), and
   `NumberFormatException` reaching the caller as `DamagedDocumentException`.
 - **→ Step 5.** The garbled-word tests depend on the validator's message prefix
