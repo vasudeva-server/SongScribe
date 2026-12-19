@@ -21,7 +21,9 @@ package songscribe.undo;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -35,27 +37,48 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
-import songscribe.dom.NoteElement;
+import songscribe.dom.LyricEdit;
+import songscribe.dom.LyricWrite;
 import songscribe.dom.OpName;
 import songscribe.dom.Ss;
+import songscribe.dom.StaffElementRun;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
+import songscribe.font.DocumentFonts;
 import songscribe.message.mutation.AccidentalRestamp;
+import songscribe.message.mutation.ElementDeletion;
+import songscribe.message.mutation.ElementField;
+import songscribe.message.mutation.ElementInsertion;
+import songscribe.message.mutation.ElementModification;
+import songscribe.message.mutation.ElementReplacement;
+import songscribe.message.mutation.FontChange;
+import songscribe.message.mutation.FootnotesChange;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
+import songscribe.message.mutation.LineKeyChange;
+import songscribe.message.mutation.LyricsChange;
+import songscribe.message.mutation.LyricsField;
 import songscribe.message.mutation.Mutation;
 import songscribe.message.mutation.MutationBatch;
 import songscribe.message.mutation.RowHeightAdjustmentChange;
+import songscribe.message.mutation.SongMetadataChange;
+import songscribe.message.mutation.SpanAddition;
+import songscribe.message.mutation.SpanRemoval;
+import songscribe.message.mutation.TempoChange;
+import songscribe.message.mutation.TieAddition;
+import songscribe.message.mutation.TieRemoval;
+import songscribe.util.SealedTypes;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.SongFactory.compactSong;
+import static songscribe.dom.SongFactory.lineOfQuavers;
+import static songscribe.dom.SpanFactory.beamOver;
 
 /**
  * That an edit is named for what it acted on: the category every element shares, and how many
  * of them there were; whether a lyric edit adds, deletes or edits one; and which change names an
  * edit that holds several.
  *
- * <p>Every label method is a pure function of its arguments, so each case is the arguments and the
+ * <p>Every name method is a pure function of its arguments, so each case is the arguments and the
  * name they must produce — no document, no window, nothing arranged.
  *
  * <p><b>The expected values are built from the same {@code Strings} keys the production code
@@ -66,12 +89,7 @@ import static songscribe.dom.SongFactory.compactSong;
  * against a key whose choice pattern was broken in a way that moved both forms together, so
  * each also asserts that the two forms differ.
  *
- * <p>The table is hand-listed and no assertion claims it is complete. The categories are a
- * private enum inside {@code OpNames}, which nothing here can reach, and the domain cannot be
- * derived from {@link ElementType#values()} either: the legacy alias constants sort after
- * {@code KEY_CHANGE} and so answer {@code false} to the ordinal-range predicates the categories
- * are built on. Widening either to let a test see it is surface the production code does not
- * need.
+ * <p>The table has one row for each element kind, and a test holds it complete.
  */
 class OpNamesTest extends UnitTest {
 
@@ -82,8 +100,8 @@ class OpNamesTest extends UnitTest {
      * One category, named through a representative type rather than through the private enum.
      *
      * @param description the category's name, which doubles as the test's display name
-     * @param deleteKey   the key {@code OpNames.deleteLabel} must select for these types
-     * @param addKey      the key {@code OpNames.addLabel} must select for {@link #one}'s type
+     * @param deleteKey   the key {@code OpNames.deleteName} must select for these types
+     * @param addKey      the key {@code OpNames.addName} must select for {@link #one}'s type
      * @param one         a single element of the category
      * @param several     more than one, all of the category
      */
@@ -140,46 +158,93 @@ class OpNamesTest extends UnitTest {
         );
     }
 
+    @Test
+    void testCategoryTableHasOneRowForEachElementKind() {
+        var kinds = categoryCases()
+            .map(testCase -> testCase.one().getFirst().kind())
+            .toList();
+
+        assertThat(kinds).containsExactlyInAnyOrder(ElementType.Kind.values());
+    }
+
+    /** What a note holds in one script, as the name of a lyric edit depends on it. */
+    private enum Holding { NOTHING, CARRIER, SYLLABLE }
+
     /**
-     * @param existing the lyric before the edit, or null for none
-     * @param after    the syllable the edit leaves, or null for none
+     * @param lyric   the lyric on the note before the edit, or null for none
+     * @param holding what {@link #lyric} is
      */
-    private record LyricCase(
-        String description,
-        @Nullable Lyric existing,
-        @Nullable SyllableText after,
-        String expectedKey
-    ) {
+    private record LyricBefore(String description, @Nullable Lyric lyric, Holding holding) {}
+
+    /**
+     * @param leaves what the note holds after the edit, as {@code LyricChain.commit} promises
+     */
+    private record LyricEditCase(String description, LyricEdit edit, Holding leaves) {}
+
+    private record LyricCase(LyricBefore before, LyricEditCase edit) {
+
+        /** The rule {@code OpNames.lyricName} promises, from what the note holds before and after. */
+        String expectedKey() {
+            if (before.holding() != Holding.NOTHING && edit.leaves() == Holding.NOTHING) {
+                return Strings.ACTION_EDIT_OP_DELETE_LYRIC;
+            }
+
+            if (before.holding() != Holding.SYLLABLE && edit.leaves() == Holding.SYLLABLE) {
+                return Strings.ACTION_EDIT_OP_ADD_LYRIC;
+            }
+
+            return Strings.ACTION_EDIT_OP_EDIT_LYRIC;
+        }
 
         @Override
         public String toString() {
-            return description;
+            return edit.description() + " on " + before.description();
         }
     }
 
     static Stream<LyricCase> lyricCases() {
         var syllable = new Lyric.Syllable(Objects.requireNonNull(SyllableText.from("la")), SyllableEnd.WORD_END);
-        var carrier = new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA);
-        var text = SyllableText.from("lo");
+        var text = Objects.requireNonNull(SyllableText.from("lo"));
 
-        return Stream.of(
-            new LyricCase("a syllable typed on a bare note", null, text, Strings.ACTION_EDIT_OP_ADD_LYRIC),
-            new LyricCase("a syllable typed on a carrier", carrier, text, Strings.ACTION_EDIT_OP_ADD_LYRIC),
-            new LyricCase("a syllable cleared", syllable, null, Strings.ACTION_EDIT_OP_DELETE_LYRIC),
-            new LyricCase("a syllable replaced", syllable, text, Strings.ACTION_EDIT_OP_EDIT_LYRIC));
+        var befores = List.of(
+            new LyricBefore("a bare note", null, Holding.NOTHING),
+            new LyricBefore("a melisma carrier", new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA), Holding.CARRIER),
+            new LyricBefore("a syllable", syllable, Holding.SYLLABLE));
+
+        var edits = List.of(
+            new LyricEditCase("an erasure", new LyricEdit.Write(new LyricWrite.Erase()), Holding.NOTHING),
+            new LyricEditCase("a carrier stored",
+                new LyricEdit.Write(new LyricWrite.Store(new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA_END))),
+                Holding.CARRIER),
+            new LyricEditCase("a syllable stored",
+                new LyricEdit.Write(new LyricWrite.Store(new Lyric.Syllable(text, SyllableEnd.WORD_END))),
+                Holding.SYLLABLE),
+            new LyricEditCase("a melisma run on", new LyricEdit.RunMelismaOn(text), Holding.SYLLABLE),
+            new LyricEditCase("a melisma extended back", new LyricEdit.ExtendMelismaBack(), Holding.CARRIER),
+            new LyricEditCase("a word continued", new LyricEdit.ContinueWord(), Holding.CARRIER));
+
+        return befores.stream().flatMap(before -> edits.stream().map(edit -> new LyricCase(before, edit)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("lyricCases")
-    void testLyricLabelNamesAnEditByWhetherASyllableAppearsOrDisappears(LyricCase testCase) {
-        assertThat(OpNames.lyricLabel(testCase.existing(), testCase.after()))
+    void testLyricNameNamesAnEditByWhatTheNoteHoldsBeforeAndAfter(LyricCase testCase) {
+        assertThat(OpNames.lyricName(testCase.before().lyric(), testCase.edit().edit()))
             .isEqualTo(OpName.of(testCase.expectedKey()));
     }
 
     /**
-     * @param mutations in the order the edit made them
+     * The ranks {@code OpNames.changesName} promises, weakest first. An accidental restamp ranks
+     * below every other kind, because it never names an edit that holds a change of another kind.
      */
-    private record RankCase(String description, List<Function<Line, Mutation>> mutations, String expectedKey) {
+    private enum Rank { ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY, ELEMENT, LINE }
+
+    /**
+     * One change of one concrete kind of {@link Mutation}.
+     *
+     * @param make the change, on a line of {@link #QUAVERS} quavers
+     */
+    private record Representative(String description, Rank rank, Function<Line, Mutation> make) {
 
         @Override
         public String toString() {
@@ -187,45 +252,113 @@ class OpNamesTest extends UnitTest {
         }
     }
 
-    static Stream<RankCase> rankCases() {
-        Function<Line, Mutation> layoutChange = _ -> new RowHeightAdjustmentChange(new Ss(0), new Ss(1));
-        Function<Line, Mutation> lineDeletion = line -> new LineDeletion(0, line);
-        Function<Line, Mutation> lineInsertion = line -> new LineInsertion(0, line);
-        Function<Line, Mutation> restamp = line -> {
-            var note = (NoteElement) line.getElement(0);
-            return AccidentalRestamp.stamping(line, note, note.accidentalState());
-        };
+    /** Two, so that a beam can span the line. */
+    private static final int QUAVERS = 2;
 
-        return Stream.of(
-            new RankCase("a line change after a property change",
-                List.of(layoutChange, lineDeletion), Strings.ACTION_EDIT_OP_DELETE_LINE),
-            new RankCase("a line change before a property change",
-                List.of(lineDeletion, layoutChange), Strings.ACTION_EDIT_OP_DELETE_LINE),
-            new RankCase("two line changes, the deletion first",
-                List.of(lineDeletion, lineInsertion), Strings.ACTION_EDIT_OP_DELETE_LINE),
-            new RankCase("two line changes, the insertion first",
-                List.of(lineInsertion, lineDeletion), Strings.ACTION_EDIT_OP_ADD_LINE),
-            new RankCase("a restamp before a property change",
-                List.of(restamp, layoutChange), Strings.ACTION_EDIT_OP_CHANGE_LAYOUT),
-            new RankCase("a restamp after a property change",
-                List.of(layoutChange, restamp), Strings.ACTION_EDIT_OP_CHANGE_LAYOUT));
+    private static List<Representative> representatives() {
+        var bothNotes = new StaffElementRun.ElementRange(0, 1);
+
+        return List.of(
+            new Representative("a line inserted", Rank.LINE, line -> new LineInsertion(0, line)),
+            new Representative("a line deleted", Rank.LINE, line -> new LineDeletion(0, line)),
+
+            new Representative("an element inserted", Rank.ELEMENT,
+                line -> new ElementInsertion(line, 0, line.getElement(0))),
+            new Representative("an element deleted", Rank.ELEMENT,
+                line -> new ElementDeletion(line, 0, List.of(line.getElement(0)))),
+            new Representative("an element replaced", Rank.ELEMENT,
+                line -> new ElementReplacement(line, 0, line.getElement(0), line.getElement(1))),
+            new Representative("an element modified", Rank.ELEMENT,
+                line -> ElementModification.begin(line, 0, line.getElement(0), Set.of(ElementField.PITCH))
+                    .finish()),
+
+            new Representative("a line's key changed", Rank.PROPERTY,
+                line -> new LineKeyChange(line, null, Key.ONE_SHARP)),
+            new Representative("the metadata changed", Rank.PROPERTY, line -> {
+                var metadata = line.getSong().getMetadata();
+                return new SongMetadataChange(metadata, metadata);
+            }),
+            new Representative("the tempo changed", Rank.PROPERTY, line -> {
+                var tempo = line.getSong().getTempo();
+                return new TempoChange(tempo, tempo);
+            }),
+            new Representative("the footnotes changed", Rank.PROPERTY, _ -> new FootnotesChange("", "")),
+            new Representative("the row height changed", Rank.PROPERTY,
+                _ -> new RowHeightAdjustmentChange(new Ss(0), new Ss(1))),
+            new Representative("the lyrics changed", Rank.PROPERTY,
+                _ -> new LyricsChange(LyricsField.UNDER, "", "")),
+            new Representative("the fonts changed", Rank.PROPERTY,
+                _ -> new FontChange(DocumentFonts.defaultFonts(), DocumentFonts.defaultFonts())),
+
+            new Representative("a span added", Rank.SPAN_OR_TIE,
+                line -> new SpanAddition(line, beamOver(line, bothNotes))),
+            new Representative("a span removed", Rank.SPAN_OR_TIE,
+                line -> new SpanRemoval(line, beamOver(line, bothNotes))),
+            new Representative("a tie added", Rank.SPAN_OR_TIE,
+                line -> new TieAddition(line, line.noteAt(0))),
+            new Representative("a tie removed", Rank.SPAN_OR_TIE,
+                line -> new TieRemoval(line, line.noteAt(0))),
+
+            new Representative("an accidental restamped", Rank.ACCIDENTAL_RESTAMP, line -> {
+                var note = line.noteAt(0);
+                return AccidentalRestamp.stamping(line, note, note.accidentalState());
+            }));
+    }
+
+    /**
+     * @param earlier the change the edit made first
+     * @param later   the change the edit made second
+     */
+    private record RankCase(Representative earlier, Representative later) {
+
+        Representative winner() {
+            return later.rank().compareTo(earlier.rank()) > 0 ? later : earlier;
+        }
+
+        @Override
+        public String toString() {
+            return earlier + ", then " + later;
+        }
+    }
+
+    static Stream<RankCase> rankCases() {
+        var representatives = representatives();
+
+        return representatives.stream().flatMap(earlier -> representatives.stream()
+            .filter(later -> later != earlier)
+            .map(later -> new RankCase(earlier, later)));
+    }
+
+    @Test
+    void testTheRankCasesHaveARepresentativeOfEveryKindOfChange() {
+        var line = lineOfQuavers(QUAVERS);
+        var kinds = representatives().stream()
+            .map(representative -> representative.make().apply(line).getClass())
+            .collect(Collectors.toSet());
+
+        assertThat(kinds).isEqualTo(SealedTypes.leavesOf(Mutation.class));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rankCases")
-    void testChangesLabelNamesAnEditByItsHighestRankedChangeAndOfEqualRankTheEarlier(RankCase testCase) {
-        var line = compactSong(Key.NO_ACCIDENTALS, "3f").getLine(0);
-        var mutations = testCase.mutations().stream().map(make -> make.apply(line)).toList();
+    void testChangesNameNamesAnEditByItsHighestRankedChangeAndOfEqualRankTheEarlier(RankCase testCase) {
+        var line = lineOfQuavers(QUAVERS);
+        var earlier = testCase.earlier().make().apply(line);
+        var later = testCase.later().make().apply(line);
+        var winner = testCase.winner() == testCase.earlier() ? earlier : later;
 
-        assertThat(OpNames.changesLabel(Objects.requireNonNull(MutationBatch.of(mutations))))
-            .isEqualTo(OpName.of(testCase.expectedKey()));
+        assertThat(OpNames.changesName(batchOf(earlier, later))).isEqualTo(OpNames.changesName(batchOf(winner)));
+    }
+
+    private static MutationBatch batchOf(Mutation... mutations) {
+        return Objects.requireNonNull(MutationBatch.of(List.of(mutations)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("categoryCases")
-    void testDeleteLabelNamesElementsByCategoryAndCount(CategoryCase testCase) {
-        var singular = OpNames.deleteLabel(testCase.one());
-        var plural = OpNames.deleteLabel(testCase.several());
+    void testDeleteNameNamesElementsByCategoryAndCount(CategoryCase testCase) {
+        var singular = OpNames.deleteName(testCase.one());
+        var plural = OpNames.deleteName(testCase.several());
 
         assertThat(singular).isEqualTo(OpName.of(testCase.deleteKey(), 1));
         assertThat(plural).isEqualTo(OpName.of(testCase.deleteKey(), SEVERAL));
@@ -238,28 +371,28 @@ class OpNamesTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("categoryCases")
-    void testAddLabelNamesAnInsertionByItsCategory(CategoryCase testCase) {
+    void testAddNameNamesAnInsertionByItsCategory(CategoryCase testCase) {
         var type = testCase.one().getFirst();
 
-        assertThat(OpNames.addLabel(type)).isEqualTo(OpName.of(testCase.addKey()));
+        assertThat(OpNames.addName(type)).isEqualTo(OpName.of(testCase.addKey()));
     }
 
     @Test
-    void testDeleteLabelFoldsAGraceNoteIntoItsHostsCategory() {
+    void testDeleteNameFoldsAGraceNoteIntoItsHostsCategory() {
         var types = List.of(ElementType.CROTCHET, ElementType.GRACE_QUAVER);
 
-        assertThat(OpNames.deleteLabel(types))
+        assertThat(OpNames.deleteName(types))
             .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_DELETE_NOTE, types.size()));
     }
 
     @Test
-    void testDeleteLabelIsGenericForAMixOfCategories() {
+    void testDeleteNameIsGenericForAMixOfCategories() {
         // The pair a key change's deletion actually produces: Line.effectiveBegin drags the
         // barline the key change sits behind out with it, and the two are in different
         // categories.
         var types = List.of(ElementType.SINGLE_BARLINE, ElementType.KEY_CHANGE);
 
-        assertThat(OpNames.deleteLabel(types))
+        assertThat(OpNames.deleteName(types))
             .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_DELETE_ELEMENTS));
     }
 }

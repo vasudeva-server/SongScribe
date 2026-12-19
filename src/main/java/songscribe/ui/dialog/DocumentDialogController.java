@@ -65,8 +65,6 @@ abstract class DocumentDialogController<I extends @Nullable Copyable<I>, O exten
     /**
      * However many fields {@code mutator} touches, the whole of it is <strong>one undoable
      * step</strong> and posts one {@code SongDidChangeNotification}.
-     *
-     * @param label the undo-step name, already resolved to display text
      */
     protected final AfterCommit edit(OpName label, Runnable mutator) {
         return AfterCommit.from(getSong().edit(label, mutator));

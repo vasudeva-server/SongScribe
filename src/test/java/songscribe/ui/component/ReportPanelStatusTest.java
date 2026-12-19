@@ -36,6 +36,7 @@ import songscribe.dom.StaffElementFactory;
 import songscribe.message.notification.SongWasEditedNotification;
 import songscribe.ui.action.MockEnvHelper;
 import songscribe.undo.SongUndo;
+import songscribe.undo.UndoHistory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,16 +52,20 @@ class ReportPanelStatusTest extends UnitTest {
     void testAnUndoAfterChangesReturnsTheStatusToEmpty() {
         // Made before the panel, which would also hear the edits that they are made from.
         var song = cleanSong();
-        var undo = new SongUndo(song);
-        song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
-        var edit = withOneChange(undo.edits().getFirst());
-        undo.close();
+        SongWasEditedNotification edit;
+        UndoHistory history;
+
+        try (var undo = new SongUndo(song)) {
+            song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
+            edit = withOneChange(undo.edits().getFirst());
+            history = undo.history();
+        }
 
         var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
         panel.songWasEdited(edit);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);
 
-        undo.history().undo();
+        history.undo();
 
         assertThat(panel.status().get()).isEqualTo(ReportStatus.EMPTY);
     }

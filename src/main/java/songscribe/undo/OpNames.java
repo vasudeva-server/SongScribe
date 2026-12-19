@@ -36,10 +36,11 @@ import songscribe.dom.Ending;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.Hairpin;
 import songscribe.dom.Lyric;
+import songscribe.dom.LyricEdit;
+import songscribe.dom.LyricWrite;
 import songscribe.dom.OpName;
 import songscribe.dom.Slide;
 import songscribe.dom.Span;
-import songscribe.dom.SyllableText;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
@@ -69,11 +70,10 @@ import songscribe.message.mutation.TieRemoval;
  * Names an edit for the Edit menu, in the words the user would use for what they just
  * did.
  *
- * <p>Every method is a pure function of its arguments, so a label may be computed before the
+ * <p>Every method is a pure function of its arguments, so a name may be computed before the
  * edit, after it, or not used.
  *
- * <p>Elements are {@code Delete}d; slides, ties, beams, tuplets, trills, accidentals,
- * articulations and attachments are {@code Remove}d.
+ * <p>A step that takes something out of the song is named {@code Delete …}, whatever it takes.
  */
 public final class OpNames {
 
@@ -90,7 +90,7 @@ public final class OpNames {
      *              from that widened range would report {@code Delete Elements} for a gesture on
      *              one key change. Must not be empty
      */
-    public static OpName deleteLabel(List<ElementType> types) {
+    public static OpName deleteName(List<ElementType> types) {
         var common = deleteKey(types.getFirst().kind());
 
         for (var type : types) {
@@ -114,7 +114,7 @@ public final class OpNames {
     }
 
     /** A grace note is {@code Add Grace Note}, not {@code Add Note}. */
-    public static OpName addLabel(ElementType type) {
+    public static OpName addName(ElementType type) {
         return OpName.of(
             switch (type.kind()) {
                 case NOTE -> Strings.ACTION_EDIT_OP_ADD_NOTE;
@@ -127,85 +127,122 @@ public final class OpNames {
             });
     }
 
-    public static OpName addSlideLabel(Slide slide) {
+    public static OpName addSlideName(Slide slide) {
         return OpName.of(switch (slide) {
             case GLISSANDO -> Strings.ACTION_EDIT_OP_ADD_GLISSANDO;
             case FALL -> Strings.ACTION_EDIT_OP_ADD_FALL;
         });
     }
 
-    public static OpName removeSlideLabel(Slide slide) {
+    public static OpName deleteSlideName(Slide slide) {
         return OpName.of(switch (slide) {
             case GLISSANDO -> Strings.ACTION_EDIT_OP_DELETE_GLISSANDO;
             case FALL -> Strings.ACTION_EDIT_OP_DELETE_FALL;
         });
     }
 
-    public static OpName deleteHairpinLabel(Hairpin hairpin) {
+    public static OpName deleteHairpinName(Hairpin hairpin) {
         return OpName.of(switch (hairpin.getKind()) {
             case CRESCENDO -> Strings.ACTION_EDIT_OP_DELETE_CRESCENDO;
             case DIMINUENDO -> Strings.ACTION_EDIT_OP_DELETE_DIMINUENDO;
         });
     }
 
-    public static OpName deleteEndingLabel() {
+    public static OpName deleteEndingName() {
         return OpName.of(Strings.ACTION_EDIT_OP_DELETE_ENDING);
     }
 
-    public static OpName deleteLineLabel() {
+    public static OpName deleteLineName() {
         return OpName.of(Strings.ACTION_EDIT_OP_DELETE_LINE);
     }
 
-    public static OpName removeTieLabel() {
-        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TIE);
+    public static OpName deleteTieName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_TIE);
     }
 
-    public static OpName removeBeamLabel() {
-        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_BEAM);
+    public static OpName deleteBeamName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_BEAM);
     }
 
-    public static OpName removeTupletLabel() {
-        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TUPLET);
+    public static OpName deleteTupletName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_TUPLET);
     }
 
-    public static OpName removeTrillLabel() {
-        return OpName.of(Strings.ACTION_EDIT_OP_REMOVE_TRILL);
+    public static OpName deleteTrillName() {
+        return OpName.of(Strings.ACTION_EDIT_OP_DELETE_TRILL);
     }
 
-    public static OpName removeArticulationLabel(ArticulationType type) {
+    public static OpName deleteArticulationName(ArticulationType type) {
         return OpName.of(switch (type) {
-            case STACCATO -> Strings.ACTION_EDIT_OP_REMOVE_STACCATO;
-            case ACCENT -> Strings.ACTION_EDIT_OP_REMOVE_ACCENT;
+            case STACCATO -> Strings.ACTION_EDIT_OP_DELETE_STACCATO;
+            case ACCENT -> Strings.ACTION_EDIT_OP_DELETE_ACCENT;
         });
     }
 
-    /** The kinds that also have a dialog share its Remove-button key: both reach the same edit. */
-    public static OpName removeAttachmentLabel(Attachment attachment) {
+    /** The kinds that also have a dialog share its Remove-button's key: both reach the same edit. */
+    public static OpName deleteAttachmentName(Attachment attachment) {
         return OpName.of(switch (attachment) {
-            case FermataAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_FERMATA;
-            case DynamicAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_DYNAMIC;
-            case AnnotationAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_ANNOTATION;
-            case TempoChangeAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_TEMPO_CHANGE;
-            case BeatChangeAttachment _ -> Strings.ACTION_EDIT_OP_REMOVE_BEAT_CHANGE;
+            case FermataAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_FERMATA;
+            case DynamicAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_DYNAMIC;
+            case AnnotationAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_ANNOTATION;
+            case TempoChangeAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_TEMPO_CHANGE;
+            case BeatChangeAttachment _ -> Strings.ACTION_EDIT_OP_DELETE_BEAT_CHANGE;
         });
     }
 
     /**
+     * Names an edit by what the note holds before and after it. When a syllable or a carrier gives
+     * way to nothing, the edit is {@link Strings#ACTION_EDIT_OP_DELETE_LYRIC}; when a syllable takes
+     * the place of nothing or of a carrier, it is {@link Strings#ACTION_EDIT_OP_ADD_LYRIC}; every
+     * other edit, nothing to nothing included, is {@link Strings#ACTION_EDIT_OP_EDIT_LYRIC}.
+     *
      * @param existing the lyric before the edit, or {@code null} when there was none
-     * @param after    the syllable the edit leaves, or {@code null} when it leaves none
+     * @param edit     the edit of that lyric's note, as {@link songscribe.dom.LyricChain#commit} makes it
      */
-    public static OpName lyricLabel(@Nullable Lyric existing, @Nullable SyllableText after) {
-        var hadSyllable = existing instanceof Lyric.Syllable;
+    public static OpName lyricName(@Nullable Lyric existing, LyricEdit edit) {
+        var before = LyricHolding.of(existing);
+        var after = LyricHolding.leftBy(edit);
 
-        if (!hadSyllable && after != null) {
-            return OpName.of(Strings.ACTION_EDIT_OP_ADD_LYRIC);
-        }
-
-        if (hadSyllable && after == null) {
+        if (before != LyricHolding.NOTHING && after == LyricHolding.NOTHING) {
             return OpName.of(Strings.ACTION_EDIT_OP_DELETE_LYRIC);
         }
 
+        if (before != LyricHolding.SYLLABLE && after == LyricHolding.SYLLABLE) {
+            return OpName.of(Strings.ACTION_EDIT_OP_ADD_LYRIC);
+        }
+
         return OpName.of(Strings.ACTION_EDIT_OP_EDIT_LYRIC);
+    }
+
+    /**
+     * What one script's lyric on a note is, as far as the name of an edit to it depends.
+     */
+    private enum LyricHolding {
+        NOTHING,
+        CARRIER,
+        SYLLABLE;
+
+        static LyricHolding of(@Nullable Lyric lyric) {
+            return switch (lyric) {
+                case null -> NOTHING;
+                case Lyric.Carrier _ -> CARRIER;
+                case Lyric.Syllable _ -> SYLLABLE;
+            };
+        }
+
+        /**
+         * Follows the effects that {@link songscribe.dom.LyricChain#commit} promises for each edit
+         * on the edited note: a melisma run on starts with a syllable there, and a melisma extended
+         * back or a word continued leaves a carrier there.
+         */
+        static LyricHolding leftBy(LyricEdit edit) {
+            return switch (edit) {
+                case LyricEdit.Write(LyricWrite.Erase _) -> NOTHING;
+                case LyricEdit.Write(LyricWrite.Store(var lyric)) -> of(lyric);
+                case LyricEdit.RunMelismaOn _ -> SYLLABLE;
+                case LyricEdit.ExtendMelismaBack _, LyricEdit.ContinueWord _ -> CARRIER;
+            };
+        }
     }
 
     /**
@@ -215,8 +252,8 @@ public final class OpNames {
      * kind, because the restamp follows the change that caused it. Of equal rank, the earlier change
      * names the edit.
      */
-    public static OpName changesLabel(MutationBatch batch) {
-        return changeLabel(dominantMutation(batch));
+    public static OpName changesName(MutationBatch batch) {
+        return changeName(dominantMutation(batch));
     }
 
     /** Declared weakest first: a later constant outranks an earlier one. */
@@ -253,7 +290,7 @@ public final class OpNames {
         return dominant;
     }
 
-    private static OpName changeLabel(Mutation dominant) {
+    private static OpName changeName(Mutation dominant) {
         return switch (dominant) {
             case ElementInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_NOTE);
             case ElementDeletion deletion -> OpName.of(Strings.ACTION_EDIT_OP_DELETE_NOTE, deletion.range().size());
@@ -264,8 +301,8 @@ public final class OpNames {
             case LineKeyChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
             case RowHeightAdjustmentChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
             case TieAddition _, TieRemoval _ -> OpName.of(Strings.ACTION_EDIT_OP_TIE);
-            case SpanAddition addition -> spanLabel(addition.span());
-            case SpanRemoval removal -> spanLabel(removal.span());
+            case SpanAddition addition -> spanName(addition.span());
+            case SpanRemoval removal -> spanName(removal.span());
             case SongMetadataChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_ATTRIBUTION);
             case TempoChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_TEMPO);
             case FootnotesChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_FOOTNOTES);
@@ -274,7 +311,7 @@ public final class OpNames {
         };
     }
 
-    private static OpName spanLabel(Span<?> span) {
+    private static OpName spanName(Span<?> span) {
         return OpName.of(switch (span) {
             case Beam _ -> Strings.ACTION_EDIT_OP_BEAMING;
             case Tuplet _ -> Strings.ACTION_EDIT_OP_TUPLET;

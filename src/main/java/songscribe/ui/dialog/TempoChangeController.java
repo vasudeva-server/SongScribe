@@ -45,11 +45,11 @@ public final class TempoChangeController extends MetronomeDialogController<Tempo
     }
 
     @Override
-    protected OpName opLabel(AttachmentOp op) {
+    protected OpName opName(AttachmentOp op) {
         return OpName.of(switch (op) {
             case ADD -> Strings.ACTION_EDIT_OP_ADD_TEMPO_CHANGE;
             case CHANGE -> Strings.ACTION_EDIT_OP_CHANGE_TEMPO_CHANGE;
-            case REMOVE -> Strings.ACTION_EDIT_OP_REMOVE_TEMPO_CHANGE;
+            case REMOVE -> Strings.ACTION_EDIT_OP_DELETE_TEMPO_CHANGE;
         });
     }
 

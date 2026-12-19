@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.Strings;
 import songscribe.UnitTest;
+import songscribe.dom.BatchReplay;
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.ChangeReport;
@@ -48,8 +49,7 @@ import static songscribe.dom.SongFactory.compactSong;
  */
 class UndoHistoryTest extends UnitTest {
 
-    /** More edits than the history retains. */
-    private static final int EDITS_PAST_THE_HISTORY = 200;
+    private static final int EDITS_PAST_THE_HISTORY = UndoHistory.UNDO_STACK_MAX_DEPTH + 1;
 
     private static final String ONE_NOTE = "0";
 
@@ -71,7 +71,6 @@ class UndoHistoryTest extends UnitTest {
 
     @Test
     void testADocumentReturnsToCleanWhenTheHistoryDroppedOnlyTheEditsBeforeItsSave() {
-        var retainedEdits = retainedEdits();
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
         try (var undo = new SongUndo(song)) {
@@ -79,7 +78,7 @@ class UndoHistoryTest extends UnitTest {
             undo.history().markSaved();
             var savedAdjustment = song.getRowHeightAdjustmentSs();
 
-            makeEdits(song, retainedEdits);
+            makeEdits(song, UndoHistory.UNDO_STACK_MAX_DEPTH);
             assertThat(undo.history().isModified()).as("modified by the edits after the save").isTrue();
 
             undoEverything(undo);
@@ -88,6 +87,66 @@ class UndoHistoryTest extends UnitTest {
                 .as("the edit before the save is past undoing")
                 .isEqualTo(savedAdjustment);
             assertThat(undo.history().isModified()).isFalse();
+        }
+    }
+
+    @Test
+    void testASongStaysModifiedWhenANewEditDiscardsItsSavedStep() {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+
+        try (var undo = new SongUndo(song)) {
+            var history = undo.history();
+
+            makeEdits(song, 1);
+            history.markSaved();
+            history.undo();
+            makeEdits(song, 1);
+
+            assertThat(history.isModified()).as("modified by the new edit").isTrue();
+
+            undoEverything(undo);
+
+            assertThat(history.isModified()).as("modified after every undo").isTrue();
+
+            history.markSaved();
+
+            assertThat(history.isModified()).as("modified after the save").isFalse();
+        }
+    }
+
+    @Test
+    void testASongIsModifiedWhenTwoEditsRestoreItsSavedContent() {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+
+        try (var undo = new SongUndo(song)) {
+            makeEdits(song, 1);
+            undo.history().markSaved();
+            var savedAdjustment = song.getRowHeightAdjustmentSs();
+
+            setRowHeightAdjustment(song, new Ss(savedAdjustment.value() + 1));
+            setRowHeightAdjustment(song, savedAdjustment);
+
+            assertThat(song.getRowHeightAdjustmentSs()).as("the saved content is restored").isEqualTo(savedAdjustment);
+            assertThat(undo.history().isModified()).isTrue();
+        }
+    }
+
+    @Test
+    void testASongIsCleanWhenItsSavedStepIsUndoneAndRedone() {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+
+        try (var undo = new SongUndo(song)) {
+            var history = undo.history();
+
+            makeEdits(song, 1);
+            history.markSaved();
+            history.undo();
+
+            assertThat(history.isModified()).as("modified after the undo").isTrue();
+
+            history.redo();
+
+            assertThat(history.isModified()).as("modified after the redo").isFalse();
         }
     }
 
@@ -110,9 +169,14 @@ class UndoHistoryTest extends UnitTest {
     /**
      * @param label        the label of the edit itself, or null for none
      * @param pendingName  the name given around the edit, or null for none
-     * @param expectedName the name of the step
+     * @param expectedName the name of the step, or null for the name {@link OpNames#changesName}
+     *                     gives the row-height change
      */
-    private record NameCase(String description, @Nullable OpName label, @Nullable OpName pendingName, OpName expectedName) {
+    private record NameCase(
+        String description,
+        @Nullable OpName label,
+        @Nullable OpName pendingName,
+        @Nullable OpName expectedName) {
 
         @Override
         public String toString() {
@@ -121,18 +185,30 @@ class UndoHistoryTest extends UnitTest {
     }
 
     static Stream<NameCase> nameCases() {
-        var nameOfTheChange = OpName.of(Strings.ACTION_EDIT_OP_CHANGE_LAYOUT);
-
         return Stream.of(
             new NameCase("a label and a pending name", LABEL, PENDING_NAME, LABEL),
             new NameCase("a label alone", LABEL, null, LABEL),
             new NameCase("a pending name alone", null, PENDING_NAME, PENDING_NAME),
-            new NameCase("neither", null, null, nameOfTheChange));
+            new NameCase("neither", null, null, null));
+    }
+
+    private static OpName nameOfTheRowHeightChange() {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+        var recorder = new BatchReplay.BatchRecorder(song);
+
+        try {
+            song.edit(null, () -> song.setRowHeightAdjustmentSs(new Ss(1)));
+
+            return OpNames.changesName(recorder.edits().getFirst().batch());
+        } finally {
+            recorder.dispose();
+        }
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("nameCases")
     void testAStepIsNamedByItsLabelElseByThePendingNameElseByItsChange(NameCase testCase) {
+        var expectedName = testCase.expectedName() != null ? testCase.expectedName() : nameOfTheRowHeightChange();
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
 
         try (var undo = new SongUndo(song)) {
@@ -143,12 +219,12 @@ class UndoHistoryTest extends UnitTest {
                 () -> song.edit(testCase.label(), () -> song.setRowHeightAdjustmentSs(new Ss(1))));
 
             assertThat(history.undoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, testCase.expectedName().text()));
+                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, expectedName.text()));
 
             history.undo();
 
             assertThat(history.redoLabel())
-                .isEqualTo(Strings.get(Strings.ACTION_EDIT_REDO_LABELED, testCase.expectedName().text()));
+                .isEqualTo(Strings.get(Strings.ACTION_EDIT_REDO_LABELED, expectedName.text()));
         }
     }
 
@@ -180,23 +256,15 @@ class UndoHistoryTest extends UnitTest {
         }
     }
 
-    /** How many of the latest edits the history can undo. */
-    private static int retainedEdits() {
-        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
-
-        try (var undo = new SongUndo(song)) {
-            makeEdits(song, EDITS_PAST_THE_HISTORY);
-            undoEverything(undo);
-        }
-
-        return EDITS_PAST_THE_HISTORY - (int) song.getRowHeightAdjustmentSs().value();
-    }
-
     /** Makes {@code count} edits, each of which adds one to the row height adjustment. */
     private static void makeEdits(Song song, int count) {
         for (var edit = 0; edit < count; edit++) {
             song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(song.getRowHeightAdjustmentSs().value() + 1)));
         }
+    }
+
+    private static void setRowHeightAdjustment(Song song, Ss adjustment) {
+        song.withModification(() -> song.setRowHeightAdjustmentSs(adjustment));
     }
 
     private static void undoEverything(SongUndo undo) {

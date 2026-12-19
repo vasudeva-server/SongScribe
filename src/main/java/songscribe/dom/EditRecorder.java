@@ -24,8 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Takes each edit that one song keeps, after the song posts its
- * {@link songscribe.message.notification.SongWasEditedNotification}. A song has at most one, for
- * its whole life ({@link Song#recordEditsWith}).
+ * {@link songscribe.message.notification.SongWasEditedNotification}.
  */
 @FunctionalInterface
 public interface EditRecorder {

@@ -653,7 +653,7 @@ public final class ScoreViewController {
                 .map(StaffElement::getType)
                 .toList();
 
-            deleteSelectedRange(OpNames.deleteLabel(selectedTypes), range, () -> {
+            deleteSelectedRange(OpNames.deleteName(selectedTypes), range, () -> {
             });
             return;
         }
@@ -676,7 +676,7 @@ public final class ScoreViewController {
                 return;
             }
 
-            outcome = song.edit(OpNames.deleteLineLabel(), () -> {
+            outcome = song.edit(OpNames.deleteLineName(), () -> {
                 song.deleteLine(lineIndex);
                 startingMarkStep.run();
             });
@@ -706,15 +706,15 @@ public final class ScoreViewController {
                 }
 
                 yield line.getSong().edit(
-                    OpNames.removeSlideLabel(slide), () -> line.removeSlide(elementIndex)
+                    OpNames.deleteSlideName(slide), () -> line.removeSlide(elementIndex)
                 );
             }
 
             case HitTarget.Ending(var ending) ->
-                line.getSong().edit(OpNames.deleteEndingLabel(), () -> ending.removeFrom());
+                line.getSong().edit(OpNames.deleteEndingName(), () -> ending.removeFrom());
 
             case HitTarget.Hairpin(var hairpin) ->
-                line.getSong().edit(OpNames.deleteHairpinLabel(hairpin), () -> hairpin.removeFrom());
+                line.getSong().edit(OpNames.deleteHairpinName(hairpin), () -> hairpin.removeFrom());
 
             // A cross-line tie's anchor sits on only the first of its two lines (see
             // HitTarget.Tie), which is not necessarily the line the hit was made against, so
@@ -724,23 +724,23 @@ public final class ScoreViewController {
                 var anchorLine = anchor.requireParentLine();
 
                 yield anchorLine.getSong().edit(
-                    OpNames.removeTieLabel(), () -> anchorLine.removeTie(anchor));
+                    OpNames.deleteTieName(), () -> anchorLine.removeTie(anchor));
             }
 
             case HitTarget.Beam(var beam) ->
-                line.getSong().edit(OpNames.removeBeamLabel(), () -> beam.removeFrom());
+                line.getSong().edit(OpNames.deleteBeamName(), () -> beam.removeFrom());
 
             case HitTarget.Tuplet(var tuplet) ->
-                line.getSong().edit(OpNames.removeTupletLabel(), () -> tuplet.removeFrom());
+                line.getSong().edit(OpNames.deleteTupletName(), () -> tuplet.removeFrom());
 
             case HitTarget.Trill(var trill) ->
-                line.getSong().edit(OpNames.removeTrillLabel(), () -> trill.removeFrom());
+                line.getSong().edit(OpNames.deleteTrillName(), () -> trill.removeFrom());
 
             case HitTarget.Articulation articulationTarget -> {
                 var note = articulationTarget.note();
                 var type = articulationTarget.type();
 
-                yield line.getSong().edit(OpNames.removeArticulationLabel(type), () ->
+                yield line.getSong().edit(OpNames.deleteArticulationName(type), () ->
                     line.write(note, new ElementWrite.RemoveArticulation(type)));
             }
 
@@ -766,7 +766,7 @@ public final class ScoreViewController {
 
         var kind = target.kind();
 
-        return line.getSong().edit(OpNames.removeAttachmentLabel(attachment), () ->
+        return line.getSong().edit(OpNames.deleteAttachmentName(attachment), () ->
             line.write(element, new ElementWrite.RemoveAttachment(kind)));
     }
 

@@ -814,8 +814,8 @@ public final class LyricEditor extends MyJTextField {
      * Evaluate before opening the modification bracket: the op-name is captured at the depth
      * 0->1 transition only.
      */
-    private OpName commitOpName() {
-        return OpNames.lyricLabel(element.getLyricForScript(activeScript), SyllableText.from(commitText()));
+    private OpName commitOpName(LyricEdit edit) {
+        return OpNames.lyricName(element.getLyricForScript(activeScript), edit);
     }
 
     /**
@@ -882,7 +882,7 @@ public final class LyricEditor extends MyJTextField {
 
         var index = line.getElementIndex(element);
         var result = new AtomicReference<@Nullable LyricPosition<Line>>();
-        line.getSong().withModification(commitOpName(), () -> result.set(lyricChain.commit(index, edit)));
+        line.getSong().withModification(commitOpName(edit), () -> result.set(lyricChain.commit(index, edit)));
 
         logState("commit done");
         return result.get();

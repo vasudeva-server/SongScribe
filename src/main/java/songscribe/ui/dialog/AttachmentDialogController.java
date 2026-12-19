@@ -25,12 +25,12 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.AnnotationAttachment;
-import songscribe.dom.OpName;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
+import songscribe.dom.OpName;
 import songscribe.dom.StaffElement;
 import songscribe.dom.TempoChangeAttachment;
 import songscribe.hit.HitTarget;
@@ -71,7 +71,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
         return target.element();
     }
 
-    protected abstract OpName opLabel(AttachmentOp op);
+    protected abstract OpName opName(AttachmentOp op);
 
     protected abstract AttachmentKind<?> kind();
 
@@ -80,7 +80,7 @@ public abstract sealed class AttachmentDialogController<T extends Copyable<T>>
                                              ElementWrite<StaffElement>... rest) {
         var line = target.line();
 
-        return AfterCommit.from(line.getSong().edit(opLabel(op), () -> line.write(target.element(), first, rest)));
+        return AfterCommit.from(line.getSong().edit(opName(op), () -> line.write(target.element(), first, rest)));
     }
 
     /**

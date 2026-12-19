@@ -25,12 +25,12 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.Dots;
-import songscribe.dom.OpName;
 import songscribe.dom.Dottable;
 import songscribe.dom.ElementSubstitution;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
+import songscribe.dom.OpName;
 import songscribe.dom.ProjectedEdit;
 import songscribe.dom.RestElement;
 import songscribe.dom.StaffElement;
@@ -141,7 +141,7 @@ final class PreviewElementInserter {
         // edit from the one the click then makes.
         var appends = click.appends();
         var replacesExisting = !appends && overElementX;
-        var opLabel = OpNames.addLabel(previewElement.getType());
+        var opLabel = OpNames.addName(previewElement.getType());
 
         if (replacesExisting) {
             // The replacement is built and gated before the bracket opens, so a refusal leaves

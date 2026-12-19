@@ -128,7 +128,7 @@ class SongSettingsControllerTest extends UnitTest {
         try (var undo = new SongUndo(song)) {
             controller.ops().commit().apply(new SongSettingsOutput(song.getMetadata(), fonts));
 
-            assertThat(undo.edits()).as("the edits").isEmpty();
+            assertThat(undo.history().canUndo()).as("an undo step").isFalse();
             assertThat(undo.history().isModified()).as("the song is modified").isFalse();
         }
     }
@@ -145,12 +145,13 @@ class SongSettingsControllerTest extends UnitTest {
                 SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE),
                 fontsWithLyrics(WIDER_LYRICS_FONT)));
 
-            assertThat(undo.edits()).as("the edits").hasSize(1);
+            assertThat(undo.history().canUndo()).as("an undo step after the OK").isTrue();
             assertThat(song.getMetadata().title().text()).as("the title after the OK").isEqualTo(OTHER_TITLE);
             assertThat(song.getFonts()).as("the fonts after the OK").isEqualTo(fontsWithLyrics(WIDER_LYRICS_FONT));
 
             undo.history().undo();
 
+            assertThat(undo.history().canUndo()).as("an undo step after one undo").isFalse();
             assertThat(song.getMetadata()).as("the metadata after one undo").isEqualTo(metadataBefore);
             assertThat(song.getFonts()).as("the fonts after one undo").isEqualTo(fonts);
         }

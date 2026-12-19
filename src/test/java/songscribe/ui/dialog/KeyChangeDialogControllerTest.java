@@ -176,11 +176,12 @@ class KeyChangeDialogControllerTest extends UnitTest {
             commit(testCase.site().apply(line), testCase.key());
 
             assertThat(LineContents.from(line)).as("the line after the commit").isEqualTo(testCase.expected());
-            assertThat(undo.edits()).as("the edits").hasSize(1);
+            assertThat(undo.history().canUndo()).as("an undo step after the commit").isTrue();
 
             undo.history().undo();
 
             assertThat(LineContents.from(line)).as("the line after one undo").isEqualTo(before);
+            assertThat(undo.history().canUndo()).as("an undo step after one undo").isFalse();
         }
     }
 
@@ -192,7 +193,7 @@ class KeyChangeDialogControllerTest extends UnitTest {
         try (var undo = new SongUndo(song)) {
             commit(testCase.site().apply(song), testCase.key());
 
-            assertThat(undo.edits()).as("the edits").hasSize(1);
+            assertThat(undo.history().canUndo()).as("an undo step after the commit").isTrue();
             assertThat(undo.history().undoLabel())
                 .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, Strings.get(testCase.expectedKey())));
         }
@@ -232,11 +233,12 @@ class KeyChangeDialogControllerTest extends UnitTest {
             assertThat(LineContents.from(line)).as("the line after the insertion").isEqualTo(new LineContents(
                 DOCUMENT_KEY,
                 List.of(ElementType.CROTCHET, ElementType.SINGLE_BARLINE, OTHER_KEY, ElementType.CROTCHET)));
-            assertThat(undo.edits()).as("the edits").hasSize(1);
+            assertThat(undo.history().canUndo()).as("an undo step after the insertion").isTrue();
 
             undo.history().undo();
 
             assertThat(LineContents.from(line)).as("the line after one undo").isEqualTo(before);
+            assertThat(undo.history().canUndo()).as("an undo step after one undo").isFalse();
         }
     }
 

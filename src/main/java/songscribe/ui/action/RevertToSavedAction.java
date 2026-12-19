@@ -53,8 +53,11 @@ public final class RevertToSavedAction extends UIAction {
         return document.getFile() != null && document.getUndoHistory().isModified();
     }
 
-    // A save leaves the document unmodified but posts no SongDidChangeNotification, so the
-    // inherited handlers never re-run on a save.
+    // Two reasons the inherited song-change handlers are not enough, so do not narrow this to
+    // saves: a save leaves the document unmodified but posts no SongDidChangeNotification; and
+    // after an edit, SongDidChangeNotification arrives before the undo history has recorded the
+    // step, so those handlers read the modified state from before the edit. This notification
+    // follows every edit, undo and redo, and is what enables Revert after the first edit.
     @Handler
     public void modifiedStateDidChange(ModifiedStateDidChangeNotification message) {
         updateEnabledState();

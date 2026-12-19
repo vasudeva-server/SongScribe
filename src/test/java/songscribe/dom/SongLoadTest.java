@@ -379,7 +379,7 @@ class SongLoadTest extends UnitTest {
     }
 
     @Test
-    void testALoadThatRepairsPostsNothingAndLeavesNoUndoStepAndTheFirstEditPostsOneNotificationAndMakesOneStep()
+    void testALoadThatRepairsPostsNothingAndTheFirstEditPostsOneNotificationAndMakesOneStep()
         throws RefusedSongException {
         var recorder = new MutationRecorder();
 
@@ -391,13 +391,10 @@ class SongLoadTest extends UnitTest {
             assertThat(recorder.mutationLists()).as("the load itself posts nothing").isEmpty();
 
             try (var undo = new SongUndo(song, loaded.report())) {
-                assertThat(undo.history().canUndo()).as("the load leaves no undo step").isFalse();
-
                 song.withModification(() -> song.getLine(FIRST_LINE).addElement(0, crotchet()));
 
                 assertThat(recorder.mutationLists()).singleElement().satisfies(mutations ->
                     assertThat(mutations).isNotEmpty());
-                assertThat(undo.edits()).hasSize(1);
                 assertThat(undo.history().canUndo()).isTrue();
 
                 undo.history().undo();

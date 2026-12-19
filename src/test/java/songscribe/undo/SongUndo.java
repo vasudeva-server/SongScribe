@@ -31,14 +31,15 @@ import songscribe.message.MessageSubscription;
 import songscribe.message.notification.SongWasEditedNotification;
 
 /**
- * The undo history of a song that no window shows, with every edit that any song delivers, in
- * arrival order.
+ * The undo history of a song that no window shows, with the edits that song delivers, in
+ * arrival order. An edit of another song on the bus is not collected.
  *
  * <p>It is subscribed to the message bus until {@link #close()}, so a test closes it in a
  * {@code finally} block or a try-with-resources statement.
  */
 public final class SongUndo implements AutoCloseable {
 
+    private final Song song;
     private final UndoHistory history;
     private final MessageSubscription subscription;
     private final List<SongWasEditedNotification> edits = new ArrayList<>();
@@ -51,13 +52,16 @@ public final class SongUndo implements AutoCloseable {
      * @param loadReport what the load of the song changed
      */
     public SongUndo(Song song, ChangeReport loadReport) {
+        this.song = song;
         history = new UndoHistory(song, loadReport);
         subscription = new MessageSubscription(this);
     }
 
     @Handler
     void songWasEdited(SongWasEditedNotification notification) {
-        edits.add(notification);
+        if (notification.getSong() == song) {
+            edits.add(notification);
+        }
     }
 
     public List<SongWasEditedNotification> edits() {

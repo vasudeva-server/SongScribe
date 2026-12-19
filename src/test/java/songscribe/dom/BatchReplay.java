@@ -32,8 +32,8 @@ import songscribe.message.notification.SongDidChangeNotification;
 import songscribe.message.notification.SongWasEditedNotification;
 
 /**
- * Records what a test's edits deliver on the class's bus, for a test that undoes or
- * redoes an edit, or reads its batch or its report.
+ * Takes the edits a song keeps and the batches and reports that the class's bus delivers, for a
+ * test that undoes or redoes an edit, or reads its batch or its report.
  */
 public final class BatchReplay {
 
@@ -69,14 +69,14 @@ public final class BatchReplay {
      */
     public static final class BatchRecorder {
         private final List<DeliveredEdit> edits = new ArrayList<>();
-        private final MutationRecorder mutations = new MutationRecorder();
+        private final MutationRecorder mutations;
 
         /**
-         * @param song a song that has no history and no other recorder, because a song has one
-         *             recorder for its life
+         * @param song a song with no recorder yet ({@link Song#recordEditsWith})
          */
         public BatchRecorder(Song song) {
             song.recordEditsWith((edit, _) -> edits.add(edit));
+            mutations = new MutationRecorder();
         }
 
         /** The edits the song kept since this recorder was made, in delivery order. */

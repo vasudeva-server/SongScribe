@@ -21,8 +21,7 @@
 package songscribe.message.notification;
 
 /**
- * The steps that undo and redo can reach changed: an edit, an undo or a redo. A save changes none,
- * so a subscriber that reads only the undo and redo labels handles this type and not its supertype.
+ * The steps that undo and redo can reach changed: an edit, an undo or a redo. A save changes none.
  */
 public final class UndoStateDidChangeNotification extends ModifiedStateDidChangeNotification {
 }

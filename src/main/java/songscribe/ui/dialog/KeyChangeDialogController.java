@@ -140,7 +140,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
      */
     private OpName label() {
         return switch (site) {
-            case KeyChangeSite.LineKey(var line) -> lineKeyLabel(line);
+            case KeyChangeSite.LineKey(var line) -> lineKeyName(line);
             case KeyChangeSite.ExistingKeyChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_KEY);
             case KeyChangeSite.NewPosition _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_KEY);
         };
@@ -149,7 +149,7 @@ public final class KeyChangeDialogController extends DialogController<Key, Key> 
     /**
      * Read before the mutation, so it describes what the notator did, not what the line stores.
      */
-    private static OpName lineKeyLabel(Line line) {
+    private static OpName lineKeyName(Line line) {
         return OpName.of(line.getKey() != null
             ? Strings.ACTION_EDIT_OP_CHANGE_KEY
             : Strings.ACTION_EDIT_OP_ADD_KEY);

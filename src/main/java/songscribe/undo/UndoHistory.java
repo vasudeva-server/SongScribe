@@ -48,19 +48,19 @@ import songscribe.message.notification.UndoStateDidChangeNotification;
  *       step not undone is the one that was last at the latest save (or at the load, when the load
  *       left the song as its file holds it). Reaching an identical song by another route does not
  *       make it clean.
+ *   <li>At most {@value #UNDO_STACK_MAX_DEPTH} steps are kept. An edit beyond that drops the
+ *       oldest step, and a song whose latest save came before a dropped step stays modified until
+ *       it is saved.
  * </ul>
  *
  * <p>EDT only, by contract; no synchronization.
  */
 public final class UndoHistory {
 
-    private static final Logger LOG = LoggerFactory.getLogger(UndoHistory.class);
+    /** The most edits that undo can take back. */
+    public static final int UNDO_STACK_MAX_DEPTH = 50;
 
-    /**
-     * The most undo steps retained. A push past it evicts the oldest step; if the song was clean
-     * only before that step, it can no longer return to clean.
-     */
-    private static final int UNDO_STACK_MAX_DEPTH = 50;
+    private static final Logger LOG = LoggerFactory.getLogger(UndoHistory.class);
 
     /** Compared by identity, so a step doubles as the clean marker. */
     private record UndoStep(DeliveredEdit edit, OpName opName) {
@@ -87,9 +87,7 @@ public final class UndoHistory {
     private @Nullable OpName pendingOpName = null;
 
     /**
-     * Takes a step from every edit that {@code song} keeps, for the life of the song.
-     *
-     * @param song       a song that has no history, because a song has one for its life
+     * @param song       a song with no recorder yet ({@link Song#recordEditsWith})
      * @param loadReport what the load of the song changed, or {@link ChangeReport#EMPTY} for a song
      *                   that no file holds. A song that its load changed differs from its file,
      *                   so it is modified until it is saved
@@ -124,7 +122,7 @@ public final class UndoHistory {
             return label;
         }
 
-        return pendingOpName != null ? pendingOpName : OpNames.changesLabel(edit.batch());
+        return pendingOpName != null ? pendingOpName : OpNames.changesName(edit.batch());
     }
 
     /** A clean position never names a step that no stack holds. */

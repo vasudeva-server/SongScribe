@@ -115,7 +115,7 @@ public final class SlideOperations {
         OpName label;
 
         if (removing) {
-            label = OpNames.removeSlideLabel(slide);
+            label = OpNames.deleteSlideName(slide);
         } else {
             if (!InsertionSpacingCalculator.hasRoomForSlides(line, addedIndices, slide, lyricMeasurement)) {
                 OptionDialogs.showErrorMessage(
@@ -125,7 +125,7 @@ public final class SlideOperations {
                 return EditResult.REPORTED;
             }
 
-            label = OpNames.addSlideLabel(slide);
+            label = OpNames.addSlideName(slide);
         }
 
         line.getSong().withModification(label, () -> {

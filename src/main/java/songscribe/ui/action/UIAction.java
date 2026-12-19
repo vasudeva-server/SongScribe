@@ -418,13 +418,14 @@ public class UIAction extends AbstractAction {
         return true;
     }
 
+    /**
+     * @param undoOpName the name of the undo step this action makes; {@code null} gives the step
+     *     the name given around the action, if any, else the name of its main change
+     */
     protected void setUndoOpName(@Nullable OpName undoOpName) {
         this.undoOpName = undoOpName;
     }
 
-    /**
-     * Returns {@code null} if none is declared.
-     */
     public @Nullable OpName getUndoOpName() {
         return undoOpName;
     }
