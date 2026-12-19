@@ -17,7 +17,7 @@ The two notifications have no test class.
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -82,11 +82,6 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
-
-- **→ Step 6.** `OpNames.changesLabel` has no test of "an accidental restamp never names an edit
-  that holds a change of another kind": `AccidentalRestamp` can only be built through
-  `stamping(Line, NoteElement, AccidentalState)` on a live note. `OpNamesTest.rankCases` covers
-  line over property and the earlier-of-equals rule only.
 
 ## Domain promises decided
 

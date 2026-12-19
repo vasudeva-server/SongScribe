@@ -168,6 +168,18 @@ class UndoHistoryTest extends UnitTest {
         }
     }
 
+    @Test
+    void testTheUndoAndRedoCommandsNameNoStepWhenThereIsNone() {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+
+        try (var undo = new SongUndo(song)) {
+            var history = undo.history();
+
+            assertThat(history.undoLabel()).isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO));
+            assertThat(history.redoLabel()).isEqualTo(Strings.get(Strings.ACTION_EDIT_REDO));
+        }
+    }
+
     /** How many of the latest edits the history can undo. */
     private static int retainedEdits() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);

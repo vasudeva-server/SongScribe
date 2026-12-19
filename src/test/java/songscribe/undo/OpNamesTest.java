@@ -35,10 +35,12 @@ import songscribe.dom.ElementType;
 import songscribe.dom.Key;
 import songscribe.dom.Line;
 import songscribe.dom.Lyric;
+import songscribe.dom.NoteElement;
 import songscribe.dom.OpName;
 import songscribe.dom.Ss;
 import songscribe.dom.SyllableEnd;
 import songscribe.dom.SyllableText;
+import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.LineDeletion;
 import songscribe.message.mutation.LineInsertion;
 import songscribe.message.mutation.Mutation;
@@ -189,6 +191,10 @@ class OpNamesTest extends UnitTest {
         Function<Line, Mutation> layoutChange = _ -> new RowHeightAdjustmentChange(new Ss(0), new Ss(1));
         Function<Line, Mutation> lineDeletion = line -> new LineDeletion(0, line);
         Function<Line, Mutation> lineInsertion = line -> new LineInsertion(0, line);
+        Function<Line, Mutation> restamp = line -> {
+            var note = (NoteElement) line.getElement(0);
+            return AccidentalRestamp.stamping(line, note, note.accidentalState());
+        };
 
         return Stream.of(
             new RankCase("a line change after a property change",
@@ -198,13 +204,17 @@ class OpNamesTest extends UnitTest {
             new RankCase("two line changes, the deletion first",
                 List.of(lineDeletion, lineInsertion), Strings.ACTION_EDIT_OP_DELETE_LINE),
             new RankCase("two line changes, the insertion first",
-                List.of(lineInsertion, lineDeletion), Strings.ACTION_EDIT_OP_ADD_LINE));
+                List.of(lineInsertion, lineDeletion), Strings.ACTION_EDIT_OP_ADD_LINE),
+            new RankCase("a restamp before a property change",
+                List.of(restamp, layoutChange), Strings.ACTION_EDIT_OP_CHANGE_LAYOUT),
+            new RankCase("a restamp after a property change",
+                List.of(layoutChange, restamp), Strings.ACTION_EDIT_OP_CHANGE_LAYOUT));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rankCases")
     void testChangesLabelNamesAnEditByItsHighestRankedChangeAndOfEqualRankTheEarlier(RankCase testCase) {
-        var line = compactSong(Key.NO_ACCIDENTALS, "0").getLine(0);
+        var line = compactSong(Key.NO_ACCIDENTALS, "3f").getLine(0);
         var mutations = testCase.mutations().stream().map(make -> make.apply(line)).toList();
 
         assertThat(OpNames.changesLabel(Objects.requireNonNull(MutationBatch.of(mutations))))
