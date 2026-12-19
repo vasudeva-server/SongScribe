@@ -137,7 +137,7 @@ class InheritedKeyPropagationTest extends UnitTest {
     }
 
     private static void deleteTheSecondLineAndUndo(Song song) {
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> song.deleteLine(SECOND_LINE));
@@ -296,7 +296,7 @@ class InheritedKeyPropagationTest extends UnitTest {
     void testALineGivesUpAKeyThatAnEditMakesRedundantAndUndoAndRedoRestoreEachKey(RedundancyCase testCase) {
         var song = testCase.song().get();
         var before = ownKeysOf(song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             testCase.edit().accept(song);

@@ -122,7 +122,7 @@ class InheritanceChainTest extends UnitTest {
 
         /** The reach, in {@code song} as the edit leaves it, of the record the song made. */
         List<Line> makeAndAskReach(Song song) {
-            var recorder = new BatchRecorder();
+            var recorder = new BatchRecorder(song);
 
             try {
                 edit.accept(song);

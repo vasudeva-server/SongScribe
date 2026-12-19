@@ -432,7 +432,7 @@ class LyricChainTest extends UnitTest {
         var song = songOfLines(testCase.lines());
         var chain = song.getLine(testCase.at().lineIndex()).lyricChain(Script.LATIN);
         var index = testCase.at().elementIndex();
-        var recorder = new BatchReplay.BatchRecorder();
+        var recorder = new BatchReplay.BatchRecorder(song);
 
         try {
             song.withModification(() -> chain.commit(index, testCase.edit()));

@@ -82,7 +82,7 @@ class SpanTest extends UnitTest {
             bystander.addTo();
         });
 
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> removed.removeFrom());
@@ -117,7 +117,7 @@ class SpanTest extends UnitTest {
             .as("the arrangement leaves both crescendos touching and apart")
             .containsExactlyInAnyOrder(EXISTING, LAST_CRESCENDO_LEFT);
 
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> line.setElement(LAST_CRESCENDO_LEFT.end(), quaverRest()));
@@ -151,7 +151,7 @@ class SpanTest extends UnitTest {
         var crescendo = hairpinOver(line, Hairpin.Kind.CRESCENDO, EXISTING);
         song.withModification(() -> crescendo.addTo());
 
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> line.deleteRange(line.effectiveRange(EXISTING)));

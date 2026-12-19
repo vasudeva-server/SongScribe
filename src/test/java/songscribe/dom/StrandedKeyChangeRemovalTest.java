@@ -101,7 +101,7 @@ class StrandedKeyChangeRemovalTest extends UnitTest {
         var before = SongReading.from(song);
 
         ReportRecorder.whileRecording(reportRecorder -> {
-            var batchRecorder = new BatchRecorder();
+            var batchRecorder = new BatchRecorder(song);
 
             try {
                 song.withModification(() -> testCase.edit().edit().accept(song));

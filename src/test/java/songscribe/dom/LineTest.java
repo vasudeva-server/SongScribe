@@ -506,7 +506,7 @@ class LineTest extends UnitTest {
         var line = song.getLine(0);
         var note = line.getElement(0);
         var fermata = new FermataAttachment();
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> line.write(note, new ElementWrite.PutAttachment(fermata)));
@@ -530,7 +530,7 @@ class LineTest extends UnitTest {
         var note = crotchet();
         addLines(song, draft -> draft.append(note));
         var fermata = new FermataAttachment();
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.getLine(0).write(note, new ElementWrite.PutAttachment(fermata));

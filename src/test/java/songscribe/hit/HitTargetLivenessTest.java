@@ -91,10 +91,11 @@ class HitTargetLivenessTest extends UnitTest {
 
         /** Edits the note and undoes the edit, which restores its state onto the same note. */
         void undoAnEditToTheNote() {
-            var recorder = new BatchRecorder();
+            var song = line.getSong();
+            var recorder = new BatchRecorder(song);
 
             try {
-                line.getSong().withModification(() -> line.write(note,
+                song.withModification(() -> line.write(note,
                     new ElementWrite.SetStaffPosition(new StaffPosition(note.getStaffPosition().value() + 1))));
                 recorder.edits().getFirst().undo();
             } finally {

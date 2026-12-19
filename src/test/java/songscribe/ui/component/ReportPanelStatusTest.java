@@ -50,13 +50,17 @@ class ReportPanelStatusTest extends UnitTest {
     @Test
     void testAnUndoAfterChangesReturnsTheStatusToEmpty() {
         // Made before the panel, which would also hear the edits that they are made from.
-        var edit = editWithOneChange(cleanSong());
+        var song = cleanSong();
+        var undo = new SongUndo(song);
+        song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
+        var edit = withOneChange(undo.edits().getFirst());
+        undo.close();
 
         var panel = new ReportPanel(MockEnvHelper.setupMockEnv().frame());
         panel.songWasEdited(edit);
         assertThat(panel.status().get()).as("the status after the edit").isEqualTo(ReportStatus.CHANGES);
 
-        edit.getEdit().undo();
+        undo.history().undo();
 
         assertThat(panel.status().get()).isEqualTo(ReportStatus.EMPTY);
     }
@@ -70,14 +74,10 @@ class ReportPanelStatusTest extends UnitTest {
     }
 
     /**
-     * The notification carries a real edit, because only a song delivers one, and {@link #ONE_CHANGE}
-     * in place of that edit's own report.
+     * The notification of a real edit, because only a song delivers one, with {@link #ONE_CHANGE} in
+     * place of that edit's own report.
      */
-    private static SongWasEditedNotification editWithOneChange(Song song) {
-        try (var undo = new SongUndo(song)) {
-            song.withModification(() -> song.setRowHeightAdjustmentSs(new Ss(1)));
-
-            return new SongWasEditedNotification(undo.edits().getFirst().getEdit(), ONE_CHANGE);
-        }
+    private static SongWasEditedNotification withOneChange(SongWasEditedNotification edit) {
+        return new SongWasEditedNotification(edit.getSong(), edit.getBatch(), ONE_CHANGE);
     }
 }

@@ -115,7 +115,7 @@ class MetronomeMarksTest extends UnitTest {
     void testAnEditThatMakesAMarkRedundantRemovesAndReportsItAndOneUndoRestoresTheSong(RedundantEditCase testCase) {
         var song = testCase.song().get();
         var before = SongReading.from(song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             ReportRecorder.whileRecording(reports -> {

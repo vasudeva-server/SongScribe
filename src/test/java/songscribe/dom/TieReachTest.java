@@ -99,7 +99,7 @@ class TieReachTest extends UnitTest {
 
         testCase.before().accept(song);
 
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             testCase.edit().accept(song);

@@ -104,7 +104,7 @@ class ElementSubstitutionTest extends UnitTest {
         var song = line.getSong();
         var before = SongReading.from(song);
         var resultIndex = new AtomicInteger();
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> resultIndex.set(substitution.make()));

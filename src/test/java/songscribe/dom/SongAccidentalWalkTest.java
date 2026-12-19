@@ -63,7 +63,7 @@ class SongAccidentalWalkTest extends UnitTest {
 
     private static void assertEditWalksItselfAndUndoRestores(Song song, Runnable edit) {
         var before = snapshot(song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(edit);

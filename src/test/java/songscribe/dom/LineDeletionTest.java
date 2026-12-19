@@ -361,7 +361,7 @@ class LineDeletionTest extends UnitTest {
         var song = SongFactory.songOfLines(testCase.lines());
         var script = testCase.script();
         var before = LyricNotes.notation(script, song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> song.deleteLine(testCase.deleted()));
@@ -388,7 +388,7 @@ class LineDeletionTest extends UnitTest {
         });
         var soleLine = song.getLine(0);
         var elements = List.copyOf(soleLine.getElements());
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> song.deleteLine(0));
@@ -499,7 +499,7 @@ class LineDeletionTest extends UnitTest {
         var song = compactSong(LINE_KEY, "3 | K:" + Key.TWO_SHARPS.name() + " 3", "3 3");
         var keyBefore = song.getLine(1).getRunningKey();
         var before = SongReading.from(song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         assertThat(keyBefore).as("the fixture reaches the case only if the line runs in another key")
             .isEqualTo(Key.TWO_SHARPS);
@@ -524,7 +524,7 @@ class LineDeletionTest extends UnitTest {
      */
     private static void assertAfterDeletingTheLastLineThatUndoRestoresTheSong(Song song, Consumer<Line> assertion) {
         var before = SongReading.from(song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> song.deleteLine(song.lineCount() - 1));

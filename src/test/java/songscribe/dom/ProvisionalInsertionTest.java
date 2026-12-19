@@ -152,7 +152,7 @@ class ProvisionalInsertionTest extends UnitTest {
         var song = songOfLines(original);
         var line = song.getLine(0);
         var accidentalBefore = melismaStop.chainedAccidental();
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             var insertion = line.insertProvisionally(INSERTION_INDEX, (NoteElement) compactElement("g3n"));

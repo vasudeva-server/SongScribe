@@ -20,8 +20,11 @@
 package songscribe.undo;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -29,16 +32,29 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.Strings;
 import songscribe.UnitTest;
 import songscribe.dom.ElementType;
+import songscribe.dom.Key;
+import songscribe.dom.Line;
+import songscribe.dom.Lyric;
 import songscribe.dom.OpName;
+import songscribe.dom.Ss;
+import songscribe.dom.SyllableEnd;
+import songscribe.dom.SyllableText;
+import songscribe.message.mutation.LineDeletion;
+import songscribe.message.mutation.LineInsertion;
+import songscribe.message.mutation.Mutation;
+import songscribe.message.mutation.MutationBatch;
+import songscribe.message.mutation.RowHeightAdjustmentChange;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.SongFactory.compactSong;
 
 /**
  * That an edit is named for what it acted on: the category every element shares, and how many
- * of them there were.
+ * of them there were; whether a lyric edit adds, deletes or edits one; and which change names an
+ * edit that holds several.
  *
- * <p>Both label methods are pure functions of {@link ElementType}, so every case here is a list
- * of types and the name it must produce — no document, no window, nothing arranged.
+ * <p>Every label method is a pure function of its arguments, so each case is the arguments and the
+ * name they must produce — no document, no window, nothing arranged.
  *
  * <p><b>The expected values are built from the same {@code Strings} keys the production code
  * reads</b>, never from the English text, which would duplicate the resource file into the test
@@ -110,11 +126,89 @@ class OpNamesTest extends UnitTest {
                 List.of(ElementType.BREATH_MARK),
                 List.of(ElementType.BREATH_MARK, ElementType.BREATH_MARK)),
 
+            new CategoryCase("grace note",
+                Strings.ACTION_EDIT_OP_DELETE_NOTE, Strings.ACTION_EDIT_OP_ADD_GRACE_NOTE,
+                List.of(ElementType.GRACE_QUAVER),
+                List.of(ElementType.GRACE_QUAVER, ElementType.GRACE_QUAVER)),
+
             new CategoryCase("key change",
                 Strings.ACTION_EDIT_OP_DELETE_KEY_CHANGE, Strings.ACTION_EDIT_OP_ADD_KEY,
                 List.of(ElementType.KEY_CHANGE),
                 List.of(ElementType.KEY_CHANGE, ElementType.KEY_CHANGE))
         );
+    }
+
+    /**
+     * @param existing the lyric before the edit, or null for none
+     * @param after    the syllable the edit leaves, or null for none
+     */
+    private record LyricCase(
+        String description,
+        @Nullable Lyric existing,
+        @Nullable SyllableText after,
+        String expectedKey
+    ) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<LyricCase> lyricCases() {
+        var syllable = new Lyric.Syllable(Objects.requireNonNull(SyllableText.from("la")), SyllableEnd.WORD_END);
+        var carrier = new Lyric.Carrier(Lyric.Carrier.Kind.MELISMA);
+        var text = SyllableText.from("lo");
+
+        return Stream.of(
+            new LyricCase("a syllable typed on a bare note", null, text, Strings.ACTION_EDIT_OP_ADD_LYRIC),
+            new LyricCase("a syllable typed on a carrier", carrier, text, Strings.ACTION_EDIT_OP_ADD_LYRIC),
+            new LyricCase("a syllable cleared", syllable, null, Strings.ACTION_EDIT_OP_DELETE_LYRIC),
+            new LyricCase("a syllable replaced", syllable, text, Strings.ACTION_EDIT_OP_EDIT_LYRIC));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lyricCases")
+    void testLyricLabelNamesAnEditByWhetherASyllableAppearsOrDisappears(LyricCase testCase) {
+        assertThat(OpNames.lyricLabel(testCase.existing(), testCase.after()))
+            .isEqualTo(OpName.of(testCase.expectedKey()));
+    }
+
+    /**
+     * @param mutations in the order the edit made them
+     */
+    private record RankCase(String description, List<Function<Line, Mutation>> mutations, String expectedKey) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    static Stream<RankCase> rankCases() {
+        Function<Line, Mutation> layoutChange = _ -> new RowHeightAdjustmentChange(new Ss(0), new Ss(1));
+        Function<Line, Mutation> lineDeletion = line -> new LineDeletion(0, line);
+        Function<Line, Mutation> lineInsertion = line -> new LineInsertion(0, line);
+
+        return Stream.of(
+            new RankCase("a line change after a property change",
+                List.of(layoutChange, lineDeletion), Strings.ACTION_EDIT_OP_DELETE_LINE),
+            new RankCase("a line change before a property change",
+                List.of(lineDeletion, layoutChange), Strings.ACTION_EDIT_OP_DELETE_LINE),
+            new RankCase("two line changes, the deletion first",
+                List.of(lineDeletion, lineInsertion), Strings.ACTION_EDIT_OP_DELETE_LINE),
+            new RankCase("two line changes, the insertion first",
+                List.of(lineInsertion, lineDeletion), Strings.ACTION_EDIT_OP_ADD_LINE));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rankCases")
+    void testChangesLabelNamesAnEditByItsHighestRankedChangeAndOfEqualRankTheEarlier(RankCase testCase) {
+        var line = compactSong(Key.NO_ACCIDENTALS, "0").getLine(0);
+        var mutations = testCase.mutations().stream().map(make -> make.apply(line)).toList();
+
+        assertThat(OpNames.changesLabel(Objects.requireNonNull(MutationBatch.of(mutations))))
+            .isEqualTo(OpName.of(testCase.expectedKey()));
     }
 
     @ParameterizedTest(name = "{0}")

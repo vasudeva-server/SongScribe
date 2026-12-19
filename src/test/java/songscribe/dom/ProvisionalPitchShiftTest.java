@@ -69,7 +69,7 @@ class ProvisionalPitchShiftTest extends UnitTest {
         var flat = noteAt(song, FIRST_LINE, FIRST_ELEMENT);
         var stateBefore = flat.accidentalState();
         var shift = ProvisionalPitchShift.of(List.of(flat));
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             shift.moveBy(ONE_STEP_UP);
@@ -89,7 +89,7 @@ class ProvisionalPitchShiftTest extends UnitTest {
         var second = noteAt(song, FIRST_LINE, SECOND_ELEMENT);
         var other = noteAt(song, SECOND_LINE, FIRST_ELEMENT);
         var shift = ProvisionalPitchShift.of(List.of(first, second, other));
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             shift.moveBy(ONE_STEP_DOWN);

@@ -224,7 +224,7 @@ class SplitWordsTest extends UnitTest {
         var song = SongFactory.songOfLines(testCase.lines());
         var script = testCase.script();
         var before = LyricNotes.notation(script, song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         assertThat(SplitWords.ofLineInsertion(song, testCase.index()).place())
             .isEqualTo(testCase.isSplit() ? SplitWords.Place.END_OF_PREVIOUS_LINE : null);

@@ -147,7 +147,7 @@ class LineReplacementTest extends UnitTest {
         var line = song.getLine(0);
         var before = notation(line);
         var replacing = StaffElement.convertedFrom(testCase.newType(), line.getElement(testCase.index()));
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(

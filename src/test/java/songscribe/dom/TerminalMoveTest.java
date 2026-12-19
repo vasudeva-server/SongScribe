@@ -49,7 +49,7 @@ class TerminalMoveTest extends UnitTest {
     ) {
         var song = songOfLines(List.of(crotchet(), annotatedTerminal(terminalType)));
         var before = SongReading.from(song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             var newLine = song.insertEmptyLine(song.lineCount());

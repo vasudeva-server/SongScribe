@@ -41,27 +41,16 @@ public final class BatchReplay {
     }
 
     /**
-     * Takes each edit, and the batch of each edit, undo and redo, that the class's bus delivers. The
-     * caller disposes it.
+     * Takes the batch of each edit, undo and redo that the class's bus delivers, for a test that
+     * has no song yet. The caller disposes it.
      */
-    public static final class BatchRecorder {
-        private final List<DeliveredEdit> edits = new ArrayList<>();
+    public static final class MutationRecorder {
         private final List<List<Mutation>> mutationLists = new ArrayList<>();
         private final MessageSubscription subscription = new MessageSubscription(this);
 
         @Handler
-        void songWasEdited(SongWasEditedNotification notification) {
-            edits.add(notification.getEdit());
-        }
-
-        @Handler
         void songDidChange(SongDidChangeNotification notification) {
             mutationLists.add(notification.getBatch().mutations());
-        }
-
-        /** The edits delivered since this recorder was made, in delivery order. */
-        public List<DeliveredEdit> edits() {
-            return edits;
         }
 
         /** The batches delivered since this recorder was made, replays included, in delivery order. */
@@ -71,6 +60,36 @@ public final class BatchReplay {
 
         public void dispose() {
             subscription.dispose();
+        }
+    }
+
+    /**
+     * Takes each edit that its song keeps, and what {@link MutationRecorder} takes. The caller
+     * disposes it.
+     */
+    public static final class BatchRecorder {
+        private final List<DeliveredEdit> edits = new ArrayList<>();
+        private final MutationRecorder mutations = new MutationRecorder();
+
+        /**
+         * @param song a song that has no history and no other recorder, because a song has one
+         *             recorder for its life
+         */
+        public BatchRecorder(Song song) {
+            song.recordEditsWith((edit, _) -> edits.add(edit));
+        }
+
+        /** The edits the song kept since this recorder was made, in delivery order. */
+        public List<DeliveredEdit> edits() {
+            return edits;
+        }
+
+        List<List<Mutation>> mutationLists() {
+            return mutations.mutationLists();
+        }
+
+        public void dispose() {
+            mutations.dispose();
         }
     }
 

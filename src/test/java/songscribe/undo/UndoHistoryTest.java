@@ -152,6 +152,22 @@ class UndoHistoryTest extends UnitTest {
         }
     }
 
+    @Test
+    void testAnInnerBracketWithNoNameKeepsTheOuterName() {
+        var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);
+
+        try (var undo = new SongUndo(song)) {
+            var history = undo.history();
+
+            history.withPendingOpName(
+                PENDING_NAME,
+                () -> history.withPendingOpName(null, () -> song.edit(null, () -> song.setRowHeightAdjustmentSs(new Ss(1)))));
+
+            assertThat(history.undoLabel())
+                .isEqualTo(Strings.get(Strings.ACTION_EDIT_UNDO_LABELED, PENDING_NAME.text()));
+        }
+    }
+
     /** How many of the latest edits the history can undo. */
     private static int retainedEdits() {
         var song = compactSong(Key.NO_ACCIDENTALS, ONE_NOTE);

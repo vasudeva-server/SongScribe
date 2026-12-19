@@ -420,7 +420,7 @@ class LyricRunTest extends UnitTest {
         var leadingContextSize = row.leadingContext().size();
         var song = songOfLines(gap.lines(syllable(FIRST_SYLLABLE, SyllableEnd.CONTINUES), row.leadingContext(),
             syllable(LAST_SYLLABLE, SyllableEnd.WORD_END)));
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> gap.insert(song, leadingContextSize, row.inserted()));

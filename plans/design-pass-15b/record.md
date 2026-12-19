@@ -16,7 +16,7 @@ The two notifications have no test class.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -83,19 +83,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** `SongWasEditedNotification.getEdit()` has no production reader since the history
-  takes its edits through `EditRecorder`: its readers are `BatchReplay`, `ReportPanelStatusTest`
-  and `SongUndo` users. It is test-only surface.
-- **→ Step 5.** From findings-3: an `OpNamesTest` `addLabel` case checks a grace note (C3);
-  `UndoHistoryTest.nameCases` covers the nested pending name (C7) only if the promise is on the
-  floor; `SongUndo` now takes the `Song` its history records (D1).
-- **→ Step 5.** `OpNames.addLabel` lost its "must belong to a pen category" precondition (the
-  switch over `ElementType.Kind` is exhaustive, so every kind is insertable); a test that feeds it
-  only some kinds needs no case for the rest. `OpNames.deleteSlideLabel` was renamed
-  `removeSlideLabel` (its text is "Remove …"): `OpNamesTest` calls, if any, follow the rename.
-- **→ Step 5.** `SongUndo` builds a second `UndoHistory` on the global bus.
-  `UndoHistoryTest.nameCases` pins the name-from-changes rule through the history, and moves with
-  findings-2 C1. A deleted `removeAccidentalLabel` needs no `OpNamesTest` change.
+- **→ Step 6.** `OpNames.changesLabel` has no test of "an accidental restamp never names an edit
+  that holds a change of another kind": `AccidentalRestamp` can only be built through
+  `stamping(Line, NoteElement, AccidentalState)` on a live note. `OpNamesTest.rankCases` covers
+  line over property and the earlier-of-equals rule only.
 
 ## Domain promises decided
 

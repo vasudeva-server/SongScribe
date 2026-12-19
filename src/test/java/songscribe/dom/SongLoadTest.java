@@ -29,7 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.dom.BatchReplay.BatchRecorder;
+import songscribe.dom.BatchReplay.MutationRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.undo.SongUndo;
@@ -381,7 +381,7 @@ class SongLoadTest extends UnitTest {
     @Test
     void testALoadThatRepairsPostsNothingAndLeavesNoUndoStepAndTheFirstEditPostsOneNotificationAndMakesOneStep()
         throws RefusedSongException {
-        var recorder = new BatchRecorder();
+        var recorder = new MutationRecorder();
 
         try {
             var loaded = loadSongThatSeveralStagesRepair();

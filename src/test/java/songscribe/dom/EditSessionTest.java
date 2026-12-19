@@ -72,7 +72,7 @@ class EditSessionTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
         var end = (NoteElement) line.getElement(END);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> move(line, END, OTHER));
@@ -106,7 +106,7 @@ class EditSessionTest extends UnitTest {
         var end = (NoteElement) line.getElement(END);
         song.withoutMutationTracking(() -> move(line, END, OTHER));
 
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> move(line, END, TIED));
@@ -134,7 +134,7 @@ class EditSessionTest extends UnitTest {
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
         var end = (NoteElement) line.getElement(END);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             assertThatThrownBy(() -> moveTheEndAndThrow(song)).isInstanceOf(IllegalStateException.class);
@@ -165,7 +165,7 @@ class EditSessionTest extends UnitTest {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED_PAIR);
         var line = song.getLine(FIRST_LINE);
         var anchor = (NoteElement) line.getElement(ANCHOR);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             assertThatThrownBy(() -> moveTheEndAndThrow(song)).isInstanceOf(IllegalStateException.class);

@@ -199,7 +199,7 @@ class DeliveredEditTest extends UnitTest {
     private static Outcome deliver(DeliveryCase testCase) {
         var song = lineOfQuavers(QUAVERS).getSong();
         var edit = testCase.arrange().apply(song);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             var before = SongReading.from(song);
@@ -286,7 +286,7 @@ class DeliveredEditTest extends UnitTest {
     void testAnUndoAndARedoEachDeliverTheChangesTheyMake(Direction direction) {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED + " " + OTHER);
         var line = song.getLine(FIRST_LINE);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             song.withModification(() -> move(line, FIRST_ELEMENT, OTHER));
@@ -313,7 +313,7 @@ class DeliveredEditTest extends UnitTest {
     void testTheRevisionChangesWithEachDeliveredEditUndoAndRedoButNotWithAnUntrackedChange() {
         var song = compactSong(Key.NO_ACCIDENTALS, TIED + " " + OTHER);
         var line = song.getLine(FIRST_LINE);
-        var recorder = new BatchRecorder();
+        var recorder = new BatchRecorder(song);
 
         try {
             var initial = song.getRevision();

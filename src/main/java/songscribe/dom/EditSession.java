@@ -211,7 +211,7 @@ final class EditSession extends ModificationSession {
         }
 
         var delivered = new DeliveredEdit(this, batch);
-        MessageCenter.post(new SongWasEditedNotification(delivered, edit.report.build()));
+        MessageCenter.post(new SongWasEditedNotification(song, batch, edit.report.build()));
 
         // After the post: a handler of the notification that reads the selection range runs before
         // any reader of the history, and the history's own notification refreshes those readers.

@@ -21,7 +21,8 @@
 package songscribe.message.notification;
 
 import songscribe.dom.ChangeReport;
-import songscribe.dom.DeliveredEdit;
+import songscribe.dom.Song;
+import songscribe.message.mutation.MutationBatch;
 
 /**
  * The notification that a song kept a new edit. An undo or a redo of that edit posts an
@@ -29,17 +30,11 @@ import songscribe.dom.DeliveredEdit;
  */
 public final class SongWasEditedNotification extends SongDidChangeNotification {
 
-    private final DeliveredEdit edit;
     private final ChangeReport report;
 
-    public SongWasEditedNotification(DeliveredEdit edit, ChangeReport report) {
-        super(edit.song(), edit.batch());
-        this.edit = edit;
+    public SongWasEditedNotification(Song song, MutationBatch batch, ChangeReport report) {
+        super(song, batch);
         this.report = report;
-    }
-
-    public DeliveredEdit getEdit() {
-        return edit;
     }
 
     public ChangeReport getReport() {
