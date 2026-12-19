@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.element;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.DURATION;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.OCTAVE;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
@@ -81,6 +82,7 @@ class MusicXmlParserTest extends UnitTest {
         return Stream.of(
             new RefusedDocumentCase("a document that is cut off", DOCUMENT.substring(0, DOCUMENT.length() / 2)),
             new RefusedDocumentCase("a document with no element", ""),
+            new RefusedDocumentCase("a document with a comment and no element", "<!-- nothing else -->"),
             new RefusedDocumentCase("a root that is not score-partwise",
                 DOCUMENT.replace(MusicXmlTags.SCORE_PARTWISE, ROOT_OF_ANOTHER_KIND)),
             new RefusedDocumentCase("a root with no version",
@@ -89,7 +91,13 @@ class MusicXmlParserTest extends UnitTest {
             new RefusedDocumentCase("a version older than this program reads", withVersion(OLDER_VERSION)),
             new RefusedDocumentCase("a number that does not parse",
                 scoreWithMeasureBody(middleCEighth().replaceAll(
-                    "<" + OCTAVE + ">[^<]*</" + OCTAVE + '>', element(OCTAVE, NOT_A_NUMBER))))
+                    "<" + OCTAVE + ">[^<]*</" + OCTAVE + '>', element(OCTAVE, NOT_A_NUMBER)))),
+            new RefusedDocumentCase("a decimal that does not parse",
+                scoreWithMeasureBody(middleCEighth().replaceAll(
+                    "<" + DURATION + ">[^<]*</" + DURATION + '>', element(DURATION, NOT_A_NUMBER)))),
+            new RefusedDocumentCase("a decimal attribute that does not parse",
+                scoreWithMeasureBody(middleCEighth().replaceFirst("<note", "<note " +
+                    attr(MusicXmlTags.ATTR_RELATIVE_X, NOT_A_NUMBER))))
         );
     }
 

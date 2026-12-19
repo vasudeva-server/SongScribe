@@ -125,10 +125,6 @@ final class MusicXmlParser {
     private static ScorePartwise parse(XMLStreamReader streamReader)
         throws DamagedDocumentException, XMLStreamException {
         while (streamReader.getEventType() != XMLStreamConstants.START_ELEMENT) {
-            if (!streamReader.hasNext()) {
-                throw new DamagedDocumentException("The MusicXML document has no root element");
-            }
-
             streamReader.next();
         }
 
