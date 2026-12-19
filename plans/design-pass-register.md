@@ -671,6 +671,13 @@ when the user changes the decision.
 - While the user drags a note or a selection to another pitch, the accidental signs stay as they were.
   The song decides them once, at the release.
 
+**Undo names**
+
+- When an edit has no name of its own, its changes of the highest rank name it. Changes of one kind
+  name it together, so two notes taken out are "Remove Notes". Note changes of mixed kinds are
+  "Edit Notes", and line changes of mixed kinds "Edit Lines". Of changes to different kinds of thing,
+  such as a beam and a tuplet, or the tempo and the fonts, the first change names the edit.
+
 ## Blockers
 
 **None.** Every track that held a pass back has landed on `develop`: the dialog

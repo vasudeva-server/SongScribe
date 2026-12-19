@@ -20,6 +20,7 @@
 
 package songscribe.undo;
 
+import java.util.Comparator;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -249,11 +250,28 @@ public final class OpNames {
      * Names an edit that has no name of its own by the change in it that outranks the others: a
      * line change outranks an element change, which outranks a property change, which outranks a
      * span or tie change. An accidental restamp never names the edit that holds a change of another
-     * kind, because the restamp follows the change that caused it. Of equal rank, the earlier change
-     * names the edit.
+     * kind, because the restamp follows the change that caused it.
+     *
+     * <p>Of the changes of the highest rank, changes of one kind name the edit together: several
+     * notes taken out are {@code Remove Notes}. Element changes of mixed kinds are
+     * {@code Edit Notes}, and line changes of mixed kinds {@code Edit Lines}. Of any other mix, the
+     * earlier change names the edit, because those changes are to different things.
      */
     public static OpName changesName(MutationBatch batch) {
-        return changeName(dominantMutation(batch));
+        var mutations = batch.mutations();
+        var rank = mutations.stream().map(OpNames::precedenceOf).max(Comparator.naturalOrder()).orElseThrow();
+        var leaders = mutations.stream().filter(mutation -> precedenceOf(mutation) == rank).toList();
+        var first = leaders.getFirst();
+
+        if (leaders.stream().allMatch(mutation -> mutation.getClass() == first.getClass())) {
+            return changeName(leaders);
+        }
+
+        return switch (rank) {
+            case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTES);
+            case LINE -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LINES);
+            case ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> changeName(List.of(first));
+        };
     }
 
     /** Declared weakest first: a later constant outranks an earlier one. */
@@ -278,22 +296,11 @@ public final class OpNames {
         };
     }
 
-    private static Mutation dominantMutation(MutationBatch batch) {
-        var dominant = batch.first();
-
-        for (var mutation : batch.mutations()) {
-            if (precedenceOf(mutation).compareTo(precedenceOf(dominant)) > 0) {
-                dominant = mutation;
-            }
-        }
-
-        return dominant;
-    }
-
-    private static OpName changeName(Mutation dominant) {
-        return switch (dominant) {
+    /** @param sameKind changes of one record type, first the one that names them */
+    private static OpName changeName(List<Mutation> sameKind) {
+        return switch (sameKind.getFirst()) {
             case ElementInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_NOTE);
-            case ElementDeletion deletion -> OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, deletion.range().size());
+            case ElementDeletion _ -> OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, removedCount(sameKind));
             case ElementReplacement _ -> OpName.of(Strings.ACTION_EDIT_OP_REPLACE_NOTE);
             case ElementModification _, AccidentalRestamp _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTE);
             case LineInsertion _ -> OpName.of(Strings.ACTION_EDIT_OP_ADD_LINE);
@@ -309,6 +316,13 @@ public final class OpNames {
             case FontChange _ -> OpName.of(Strings.ACTION_EDIT_OP_CHANGE_FONTS);
             case LyricsChange _ -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LYRICS);
         };
+    }
+
+    private static int removedCount(List<Mutation> deletions) {
+        return deletions.stream()
+            .map(ElementDeletion.class::cast)
+            .mapToInt(deletion -> deletion.range().size())
+            .sum();
     }
 
     private static OpName spanName(Span<?> span) {

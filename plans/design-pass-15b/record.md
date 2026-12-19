@@ -100,3 +100,6 @@ review.
   Not settled: the rank order itself is settled — the Javadoc of `LabelPrecedence` at the start
   commit declares it weakest first (written in pass 7, `e1cbb8cd`), and pass 13 (`2335c71b`) put
   the restamp lowest on purpose. No Javadoc, guide, test or decision states the tie rule.
+
+  Corrected by the user: "If they are equal and the same entity, then something like “Undo Edit
+  Notes”"; of different kinds of thing, the first change names it. Written to *Settled promises*.

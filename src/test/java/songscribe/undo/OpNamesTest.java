@@ -311,8 +311,26 @@ class OpNamesTest extends UnitTest {
      */
     private record RankCase(Representative earlier, Representative later) {
 
-        Representative winner() {
-            return later.rank().compareTo(earlier.rank()) > 0 ? later : earlier;
+        /**
+         * @param earlierChange the change {@link #earlier} makes
+         * @param laterChange   the change {@link #later} makes
+         */
+        OpName expectedName(Mutation earlierChange, Mutation laterChange) {
+            var comparison = later.rank().compareTo(earlier.rank());
+
+            if (comparison > 0) {
+                return OpNames.changesName(batchOf(laterChange));
+            }
+
+            if (comparison < 0) {
+                return OpNames.changesName(batchOf(earlierChange));
+            }
+
+            return switch (earlier.rank()) {
+                case ELEMENT -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_NOTES);
+                case LINE -> OpName.of(Strings.ACTION_EDIT_OP_EDIT_LINES);
+                case ACCIDENTAL_RESTAMP, SPAN_OR_TIE, PROPERTY -> OpNames.changesName(batchOf(earlierChange));
+            };
         }
 
         @Override
@@ -341,13 +359,22 @@ class OpNamesTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rankCases")
-    void testChangesNameNamesAnEditByItsHighestRankedChangeAndOfEqualRankTheEarlier(RankCase testCase) {
+    void testChangesNameNamesAnEditByItsHighestRankedChangeAndAMixOfEqualRankByItsKind(RankCase testCase) {
         var line = lineOfQuavers(QUAVERS);
         var earlier = testCase.earlier().make().apply(line);
         var later = testCase.later().make().apply(line);
-        var winner = testCase.winner() == testCase.earlier() ? earlier : later;
 
-        assertThat(OpNames.changesName(batchOf(earlier, later))).isEqualTo(OpNames.changesName(batchOf(winner)));
+        assertThat(OpNames.changesName(batchOf(earlier, later))).isEqualTo(testCase.expectedName(earlier, later));
+    }
+
+    @Test
+    void testChangesNameCountsTheNotesOfEveryDeletionInTheEdit() {
+        var line = lineOfQuavers(QUAVERS);
+        var first = new ElementDeletion(line, 0, List.of(line.getElement(0)));
+        var second = new ElementDeletion(line, 0, List.of(line.getElement(1)));
+
+        assertThat(OpNames.changesName(batchOf(first, second)))
+            .isEqualTo(OpName.of(Strings.ACTION_EDIT_OP_REMOVE_NOTE, QUAVERS));
     }
 
     private static MutationBatch batchOf(Mutation... mutations) {
