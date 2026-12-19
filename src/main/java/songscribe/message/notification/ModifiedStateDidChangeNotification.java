@@ -24,7 +24,8 @@ import songscribe.message.Message;
 
 /**
  * Apart from a load ({@link DocumentDidLoadNotification}), the answer of
- * {@link songscribe.undo.UndoHistory#isModified} changes only with a notification of this type.
+ * {@link songscribe.undo.UndoHistory#isModified} changes only with a notification of this type. A
+ * subscriber that reads {@code isModified} handles this type, not each subtype, so it misses none.
  */
 public abstract sealed class ModifiedStateDidChangeNotification extends Message
     permits UndoStateDidChangeNotification, DocumentWasSavedNotification {

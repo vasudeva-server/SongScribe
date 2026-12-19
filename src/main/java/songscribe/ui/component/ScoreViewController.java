@@ -706,7 +706,7 @@ public final class ScoreViewController {
                 }
 
                 yield line.getSong().edit(
-                    OpNames.deleteSlideLabel(slide), () -> line.removeSlide(elementIndex)
+                    OpNames.removeSlideLabel(slide), () -> line.removeSlide(elementIndex)
                 );
             }
 

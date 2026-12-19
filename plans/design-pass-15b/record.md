@@ -15,7 +15,7 @@ The two notifications have no test class.
 | 1 Map | ✅ | ✅ | — | One system, *Undo history and its labels*: `UndoHistory`, `OpNames`, `UndoStateDidChangeNotification`, `DocumentWasSavedNotification`; tests `UndoHistoryTest`, `OpNamesTest`, `SongUndo`. No order to decide. No unowned state: `UndoHistory` owns the modified state and is the only poster of both notifications; the label rule's split is claimed above. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -86,15 +86,13 @@ register at step 9, before this file is deleted.
 - **→ Step 5.** `SongWasEditedNotification.getEdit()` has no production reader since the history
   takes its edits through `EditRecorder`: its readers are `BatchReplay`, `ReportPanelStatusTest`
   and `SongUndo` users. It is test-only surface.
-- **→ Step 4.** The Javadoc of `UndoStateDidChangeNotification` and of
-  `ModifiedStateDidChangeNotification`: which messages a reader of `isModified()` handles.
-- **→ Step 4.** From findings-3: the `canUndo`/`canRedo` preconditions on `undo()` and `redo()`
-  (C5; a first wording is in place); the non-empty precondition on `deleteLabel`; that a `null`
-  pending name keeps the outer one (C7; a first wording is in place).
 - **→ Step 5.** From findings-3: an `OpNamesTest` `addLabel` case checks a grace note (C3);
   `UndoHistoryTest.nameCases` covers the nested pending name (C7) only if the promise is on the
   floor; `SongUndo` now takes the `Song` its history records (D1).
-- **→ Step 4.** The Javadoc of `OpNames.deleteLabel` narrates `deleteKey` and the folding mechanism.
+- **→ Step 5.** `OpNames.addLabel` lost its "must belong to a pen category" precondition (the
+  switch over `ElementType.Kind` is exhaustive, so every kind is insertable); a test that feeds it
+  only some kinds needs no case for the rest. `OpNames.deleteSlideLabel` was renamed
+  `removeSlideLabel` (its text is "Remove …"): `OpNamesTest` calls, if any, follow the rename.
 - **→ Step 5.** `SongUndo` builds a second `UndoHistory` on the global bus.
   `UndoHistoryTest.nameCases` pins the name-from-changes rule through the history, and moves with
   findings-2 C1. A deleted `removeAccidentalLabel` needs no `OpNamesTest` change.
@@ -104,3 +102,20 @@ register at step 9, before this file is deleted.
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 review.
+
+`OpNames.changesLabel(MutationBatch)`
+
+  Proposing: when one edit holds several kinds of change, the step is named by the highest of
+  line change, element change, property change (key, document settings), span or tie change,
+  accidental restamp. Of two changes of equal rank, the earlier one names the step.
+
+  Today: the same. The order is the declaration order of the private `LabelPrecedence` enum and the
+  comparison is strict, so the first of equals wins. So the proposal describes the code.
+
+  Also defensible: the last of equals names the step, or an element change outranks a line change
+  (a gesture that inserts a line and a note would then read "Add Note").
+
+  Not settled: `plans/design-pass-register.md` and the guides hold no ranking beyond "a restamp
+  never leads" (`guides/subsystems/undo.md`); the Javadoc and `UndoHistoryTest` at the start commit
+  state no order; `git log -S'SPAN_OR_TIE'` finds only the commit that wrote the enum. The order
+  was read from the body.

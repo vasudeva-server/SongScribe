@@ -81,22 +81,14 @@ public final class OpNames {
     }
 
     /**
-     * Names a deletion by the kinds of the deleted elements: a single element yields the
-     * singular {@code Delete <Kind>}; several elements that all share one delete label yield
-     * the plural {@code Delete <Kind>s}; a mix yields the generic {@code Delete Elements}.
-     * A note and its grace note share the {@code Note} label — {@link #deleteKey} folds the
-     * two kinds — so deleting them together is {@code Delete Notes} rather than the generic
-     * label.
+     * One element is named by its kind ({@code Delete Rest}), several of one kind in the plural
+     * ({@code Delete Rests}), a mix {@code Delete Elements}. A note and a grace note count as one
+     * kind.
      *
-     * <p>{@code types} is what the user selected, not what the deletion will take: a key
-     * change drags the barline it sits behind out with it, and that barline is in a
-     * category of its own. Naming the step from the widened range would report
-     * {@code Delete Elements} for a gesture the user made on one key change.
-     *
-     * @param types the types of the elements being deleted, in any order; must not be
-     *              empty — a deletion of nothing has no name, and nothing is promised for
-     *              an empty list
-     * @return the localized name for the deletion
+     * @param types the types of the elements the user selected, not of what the deletion takes: a
+     *              key change drags the barline it sits behind out with it, and naming the step
+     *              from that widened range would report {@code Delete Elements} for a gesture on
+     *              one key change. Must not be empty
      */
     public static OpName deleteLabel(List<ElementType> types) {
         var common = deleteKey(types.getFirst().kind());
@@ -110,7 +102,6 @@ public final class OpNames {
         return OpName.of(common, types.size());
     }
 
-    /** A grace note deletes as a note. */
     private static String deleteKey(ElementType.Kind kind) {
         return switch (kind) {
             case NOTE, GRACE_NOTE -> Strings.ACTION_EDIT_OP_DELETE_NOTE;
@@ -122,16 +113,7 @@ public final class OpNames {
         };
     }
 
-    /**
-     * Names an insertion by the type of the element being inserted. Insertion is always of
-     * a single element, so the label is always singular. A grace note is named
-     * {@code Add Grace Note} rather than folding into {@code Add Note}.
-     *
-     * @param type the type being inserted; must belong to one of the categories the pen
-     *             can insert — a note, a rest, a barline, a repeat, a breath mark or a key
-     *             change
-     * @return the localized name for the insertion
-     */
+    /** A grace note is {@code Add Grace Note}, not {@code Add Note}. */
     public static OpName addLabel(ElementType type) {
         return OpName.of(
             switch (type.kind()) {
@@ -152,8 +134,7 @@ public final class OpNames {
         });
     }
 
-    /** Worded as a removal, not a {@code Delete}, because a slide is not an element of its own. */
-    public static OpName deleteSlideLabel(Slide slide) {
+    public static OpName removeSlideLabel(Slide slide) {
         return OpName.of(switch (slide) {
             case GLISSANDO -> Strings.ACTION_EDIT_OP_DELETE_GLISSANDO;
             case FALL -> Strings.ACTION_EDIT_OP_DELETE_FALL;
@@ -227,7 +208,13 @@ public final class OpNames {
         return OpName.of(Strings.ACTION_EDIT_OP_EDIT_LYRIC);
     }
 
-    /** Names an edit that has no name of its own by the change in it that outranks the others. */
+    /**
+     * Names an edit that has no name of its own by the change in it that outranks the others: a
+     * line change outranks an element change, which outranks a property change, which outranks a
+     * span or tie change. An accidental restamp never names the edit that holds a change of another
+     * kind, because the restamp follows the change that caused it. Of equal rank, the earlier change
+     * names the edit.
+     */
     public static OpName changesLabel(MutationBatch batch) {
         return changeLabel(dominantMutation(batch));
     }

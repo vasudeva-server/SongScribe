@@ -89,10 +89,10 @@ public final class UndoHistory {
     /**
      * Takes a step from every edit that {@code song} keeps, for the life of the song.
      *
+     * @param song       a song that has no history, because a song has one for its life
      * @param loadReport what the load of the song changed, or {@link ChangeReport#EMPTY} for a song
      *                   that no file holds. A song that its load changed differs from its file,
      *                   so it is modified until it is saved
-     * @throws IllegalStateException if {@code song} has a history
      */
     public UndoHistory(Song song, ChangeReport loadReport) {
         cleanPosition = loadReport.isEmpty()
@@ -208,7 +208,8 @@ public final class UndoHistory {
     }
 
     /**
-     * The song was written to its file.
+     * Call it after the document's file is set to the file that was written: a subscriber of
+     * {@link DocumentWasSavedNotification} reads the file when the message arrives.
      *
      * @effects {@link #isModified()} is {@code false}
      * @effects posts one {@link DocumentWasSavedNotification}
