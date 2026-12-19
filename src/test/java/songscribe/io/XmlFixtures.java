@@ -20,9 +20,8 @@
 package songscribe.io;
 
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.io.StringReader;
-import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
@@ -150,13 +149,7 @@ public final class XmlFixtures {
      * {@link UnitTest#FIXED_CLOCK}, so the documents of two equal songs are equal.
      */
     public static String musicXmlDocument(Song song) {
-        var text = new StringWriter();
-        var writer = new PrintWriter(text);
-
-        MusicXmlWriter.writeSong(song, writer, UnitTest.FIXED_CLOCK);
-        writer.flush();
-
-        return text.toString();
+        return new String(MusicXmlWriter.writeSong(song, UnitTest.FIXED_CLOCK), StandardCharsets.UTF_8);
     }
 
     /**

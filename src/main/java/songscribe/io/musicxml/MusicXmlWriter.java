@@ -19,7 +19,6 @@
  */
 package songscribe.io.musicxml;
 
-import java.io.PrintWriter;
 import java.time.Clock;
 
 import songscribe.dom.Song;
@@ -31,14 +30,17 @@ public final class MusicXmlWriter {
 
     private MusicXmlWriter() {}
 
-    public static void writeSong(Song song, PrintWriter pw) {
-        writeSong(song, pw, Clock.systemDefaultZone());
+    /** The bytes of the file. */
+    public static byte[] writeSong(Song song) {
+        return writeSong(song, Clock.systemDefaultZone());
     }
 
     /**
      * The copyright year and the encoding date of the document come from {@code clock}.
+     *
+     * @return the bytes of the file
      */
-    public static void writeSong(Song song, PrintWriter pw, Clock clock) {
-        MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, clock), pw);
+    public static byte[] writeSong(Song song, Clock clock) {
+        return MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, clock));
     }
 }

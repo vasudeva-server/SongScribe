@@ -21,8 +21,6 @@
 package songscribe.layout;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,7 +38,7 @@ import songscribe.dom.SongMetadataFactory;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.SyllableEnd;
-import songscribe.io.musicxml.MusicXmlWriter;
+import songscribe.io.XmlFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.text;
@@ -175,13 +173,7 @@ class VoltaAlignmentFixtureTest extends UnitTest {
 
         song.setMetadata(SongMetadataFactory.withTitle(song.getMetadata(), SONG_TITLE));
 
-        var out = new StringWriter();
-
-        try (var pw = new PrintWriter(out)) {
-            MusicXmlWriter.writeSong(song, pw, FIXED_CLOCK);
-        }
-
-        return out.toString();
+        return XmlFixtures.musicXmlDocument(song);
     }
 
     /**

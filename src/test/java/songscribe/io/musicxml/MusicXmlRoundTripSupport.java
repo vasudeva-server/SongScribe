@@ -20,9 +20,8 @@
 
 package songscribe.io.musicxml;
 
-import java.io.PrintWriter;
 import java.io.StringReader;
-import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -357,12 +356,7 @@ final class MusicXmlRoundTripSupport {
 
     /** Serializes a built graph, for the cases whose subject is the emitted text. */
     static String marshal(ScorePartwise score) {
-        var sw = new StringWriter();
-        var pw = new PrintWriter(sw);
-        MusicXmlSerializer.marshal(score, pw);
-        pw.flush();
-
-        return sw.toString();
+        return new String(MusicXmlSerializer.marshal(score), StandardCharsets.UTF_8);
     }
 
     /** How many non-overlapping times {@code needle} occurs in {@code haystack}. */

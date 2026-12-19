@@ -14,7 +14,7 @@ write side as its subject; `MusicXmlRoundTripSupport.marshal` is a helper of row
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Findings agent a0ee055abff6877bc did not read `design.md`, `classification.md` or the two subsystem guides; the advisor (Fable) checked every item against them. |
 | 2 Class design | ✅ | ✅ | — | Built: `MusicXmlBinding`, `ElementStream`, `NamespaceFreeWriter`; the file is a write block then a read block. Compile and 91 unit tests pass. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | Built: `byte[] marshal`, `StartTag`, `Attribute`, `Recording`; `MusicXmlWriter.writeSong` and `SongFileWriter` changed. Compile and 4101 unit tests pass. |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -81,6 +81,14 @@ register at step 9, before this file is deleted.
   only. The holder's Javadoc takes the fact at `:80-83`.
 - **→ Pass 16b2.** `LOG`, `ENTITY_EXPANSION_LIMIT*` and `location` (`:197`) are read-side.
   `SongScribe.warmMusicXmlSerializer`'s name and Javadoc change when the warm-up splits.
+- **→ Step 4 (from step 3).** The `marshal` Javadoc changes with step 3 Decision 1. The `flush` Javadoc and
+  the "Dropped: see the class contract" comments go with Confirmations 2 and 3. The `NamespaceFreeWriter`
+  class Javadoc must match the forms that remain. The reorderer's `null when no <metronome> is open` moves
+  to the `Recording` field. The `INDENT` Javadoc moves with the constant.
+- **→ Step 5 (from step 3).** Under Decision 1, three test helpers change shape:
+  `MusicXmlRoundTripSupport.marshal`, `XmlFixtures.musicXmlDocument`,
+  `VoltaAlignmentFixtureTest.writeVoltaAlignments`.
+- **→ Pass 16c (from step 3).** Whether any builder emits an empty text value (the `characters("")` guard).
 - **→ Step 5.** Nothing tests `marshal`, `IndentingWriter` or `MetronomeReorderingWriter` directly; round
   trips reach them only.
 

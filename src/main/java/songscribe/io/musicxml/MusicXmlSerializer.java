@@ -21,9 +21,9 @@ package songscribe.io.musicxml;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.io.Writer;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import javax.xml.XMLConstants;
@@ -61,14 +61,12 @@ import songscribe.io.SafeXmlParser;
  */
 public final class MusicXmlSerializer {
 
-    /** Matches the two-space indentation of every existing file. */
-    private static final String INDENT = "  ";
-
     private static final String LINE_SEPARATOR = "\n";
 
-    private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+    /** The encoding of every file this class writes; the declaration names it, and the bytes use it. */
+    private static final Charset CHARSET = StandardCharsets.UTF_8;
 
-    private static final String ENCODING = "UTF-8";
+    private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"" + CHARSET.name() + "\"?>";
 
     private static final XMLOutputFactory OUTPUT_FACTORY = XMLOutputFactory.newInstance();
 
@@ -79,27 +77,24 @@ public final class MusicXmlSerializer {
      * save would otherwise build the binding model.
      */
     public static void warmUp() {
-        marshal(new ScorePartwise(), new PrintWriter(Writer.nullWriter()));
+        marshal(new ScorePartwise());
     }
 
     /**
-     * {@code pw} is written only once the whole document exists, so a marshalling failure leaves
-     * it untouched. It is neither flushed nor closed here.
+     * The bytes of the file, in {@link #CHARSET}.
+     *
+     * @throws IllegalStateException when the graph cannot be marshalled
      */
-    public static void marshal(ScorePartwise score, PrintWriter pw) {
-        String document;
-
+    public static byte[] marshal(ScorePartwise score) {
         try {
-            document = marshalToString(score);
+            return marshalToString(score).getBytes(CHARSET);
         } catch (JAXBException | XMLStreamException | RuntimeException e) {
             // Unchecked failures are caught alongside the declared ones because JAXB
             // does not confine itself to JAXBException — a graph it cannot serialize
             // surfaces as a ClassCastException from deep inside the runtime. Both are
-            // the same event to a caller: nothing was written, and this is why.
+            // the same event to a caller: nothing was produced, and this is why.
             throw new IllegalStateException("Failed to marshal the MusicXML document", e);
         }
-
-        pw.write(document);
     }
 
     private static String marshalToString(ScorePartwise score) throws JAXBException, XMLStreamException {
@@ -119,7 +114,6 @@ public final class MusicXmlSerializer {
 
         var marshaller = MusicXmlBinding.newMarshaller();
         marshaller.setProperty(Marshaller.JAXB_FRAGMENT, true);
-        marshaller.setProperty(Marshaller.JAXB_ENCODING, ENCODING);
         marshaller.marshal(score, new NamespaceFreeWriter(reorderer));
 
         // Closes the document's last element, which the JDK writer holds open while
@@ -131,12 +125,30 @@ public final class MusicXmlSerializer {
         return buffer.toString();
     }
 
-    /** The four calls that carry a MusicXML document's content, with no namespace in any of them. */
+    private record Attribute(String localName, String value) {}
+
+    /** The start of an element together with all of its attributes. */
+    private record StartTag(String localName, List<Attribute> attributes) {
+
+        StartTag {
+            attributes = List.copyOf(attributes);
+        }
+
+        StartTag(String localName) {
+            this(localName, List.of());
+        }
+
+        StartTag withAttribute(Attribute attribute) {
+            var extended = new ArrayList<>(attributes);
+            extended.add(attribute);
+            return new StartTag(localName, extended);
+        }
+    }
+
+    /** The calls that carry a MusicXML document's content, with no namespace in any of them. */
     private interface ElementStream {
 
-        void startElement(String localName) throws XMLStreamException;
-
-        void attribute(String localName, String value) throws XMLStreamException;
+        void startElement(StartTag tag) throws XMLStreamException;
 
         void characters(String text) throws XMLStreamException;
 
@@ -148,84 +160,40 @@ public final class MusicXmlSerializer {
      * an unused {@code xlink} declaration onto the root, which no file this project writes
      * carries. It accepts only the calls that JAXB makes while it marshals a fragment and throws
      * on every other, so no call reaches an {@link ElementStream} in a form that it does not
-     * handle.
+     * handle. It holds each start tag back until the first call that follows its attributes.
      */
     private static final class NamespaceFreeWriter implements XMLStreamWriter {
 
         private final ElementStream stream;
+
+        @Nullable
+        private StartTag heldStart = null;
 
         NamespaceFreeWriter(ElementStream stream) {
             this.stream = stream;
         }
 
         @Override
-        public void writeStartElement(String localName) throws XMLStreamException {
-            stream.startElement(localName);
-        }
-
-        @Override
-        public void writeStartElement(String namespaceURI, String localName) throws XMLStreamException {
-            stream.startElement(localName);
-        }
-
-        @Override
-        public void writeStartElement(
-            String prefix,
-            String localName,
-            String namespaceURI
-        ) throws XMLStreamException {
-            stream.startElement(localName);
-        }
-
-        @Override
-        public void writeEmptyElement(String namespaceURI, String localName) throws XMLStreamException {
-            stream.startElement(localName);
-            stream.endElement();
-        }
-
-        @Override
-        public void writeEmptyElement(
-            String prefix,
-            String localName,
-            String namespaceURI
-        ) throws XMLStreamException {
-            stream.startElement(localName);
-            stream.endElement();
-        }
-
-        @Override
-        public void writeEmptyElement(String localName) throws XMLStreamException {
-            stream.startElement(localName);
-            stream.endElement();
+        public void writeStartElement(String prefix, String localName, String namespaceURI)
+            throws XMLStreamException {
+            releaseStart();
+            heldStart = new StartTag(localName);
         }
 
         @Override
         public void writeEndElement() throws XMLStreamException {
+            releaseStart();
             stream.endElement();
         }
 
         @Override
-        public void writeAttribute(String localName, String value) throws XMLStreamException {
-            stream.attribute(localName, value);
+        public void writeAttribute(String localName, String value) {
+            addAttribute(new Attribute(localName, value));
         }
 
         @Override
-        public void writeAttribute(
-            String namespaceURI,
-            String localName,
-            String value
-        ) throws XMLStreamException {
-            stream.attribute(qualify(XMLConstants.DEFAULT_NS_PREFIX, namespaceURI, localName), value);
-        }
-
-        @Override
-        public void writeAttribute(
-            String prefix,
-            String namespaceURI,
-            String localName,
-            String value
-        ) throws XMLStreamException {
-            stream.attribute(qualify(prefix, namespaceURI, localName), value);
+        public void writeAttribute(String prefix, String namespaceURI, String localName, String value) {
+            addAttribute(new Attribute(qualify(prefix, namespaceURI, localName), value));
         }
 
         /**
@@ -246,37 +214,18 @@ public final class MusicXmlSerializer {
 
         @Override
         public void writeCharacters(String text) throws XMLStreamException {
+            releaseStart();
             stream.characters(text);
         }
 
         @Override
         public void writeCharacters(char[] text, int start, int len) throws XMLStreamException {
-            stream.characters(new String(text, start, len));
+            writeCharacters(new String(text, start, len));
         }
 
         @Override
         public void writeNamespace(String prefix, String namespaceURI) {
-            // Dropped: see the class contract.
-        }
-
-        @Override
-        public void writeDefaultNamespace(String namespaceURI) {
-            // Dropped: see the class contract.
-        }
-
-        @Override
-        public void setPrefix(String prefix, String uri) {
-            // Dropped: see the class contract.
-        }
-
-        @Override
-        public void setDefaultNamespace(String uri) {
-            // Dropped: see the class contract.
-        }
-
-        @Override
-        public void setNamespaceContext(NamespaceContext context) {
-            // Dropped: see the class contract.
+            // Dropped: this is what the class exists to do.
         }
 
         /** JAXB tolerates {@code null} here, and the stream has no namespaces to report. */
@@ -286,24 +235,73 @@ public final class MusicXmlSerializer {
         }
 
         @Override
-        public @Nullable String getPrefix(String uri) {
-            return null;
+        public Object getProperty(String name) {
+            throw new IllegalArgumentException("The MusicXML writer has no property " + name);
         }
 
-        /** The formatter owns the JDK writer, and the caller flushes that. */
+        @Override
+        public void writeStartElement(String localName) {
+            throw unsupported();
+        }
+
+        @Override
+        public void writeStartElement(String namespaceURI, String localName) {
+            throw unsupported();
+        }
+
+        @Override
+        public void writeEmptyElement(String namespaceURI, String localName) {
+            throw unsupported();
+        }
+
+        @Override
+        public void writeEmptyElement(String prefix, String localName, String namespaceURI) {
+            throw unsupported();
+        }
+
+        @Override
+        public void writeEmptyElement(String localName) {
+            throw unsupported();
+        }
+
+        @Override
+        public void writeAttribute(String namespaceURI, String localName, String value) {
+            throw unsupported();
+        }
+
+        @Override
+        public void writeDefaultNamespace(String namespaceURI) {
+            throw unsupported();
+        }
+
+        @Override
+        public void setPrefix(String prefix, String uri) {
+            throw unsupported();
+        }
+
+        @Override
+        public void setDefaultNamespace(String uri) {
+            throw unsupported();
+        }
+
+        @Override
+        public void setNamespaceContext(NamespaceContext context) {
+            throw unsupported();
+        }
+
+        @Override
+        public String getPrefix(String uri) {
+            throw unsupported();
+        }
+
         @Override
         public void flush() {
-            // Nothing is buffered here.
+            throw unsupported();
         }
 
         @Override
         public void close() {
-            // Nothing is held here.
-        }
-
-        @Override
-        public Object getProperty(String name) {
-            throw new IllegalArgumentException("The MusicXML writer has no property " + name);
+            throw unsupported();
         }
 
         @Override
@@ -356,6 +354,27 @@ public final class MusicXmlSerializer {
             throw unsupported();
         }
 
+        private void addAttribute(Attribute attribute) {
+            var start = heldStart;
+
+            if (start == null) {
+                throw new IllegalStateException("An attribute arrived with no start tag open");
+            }
+
+            heldStart = start.withAttribute(attribute);
+        }
+
+        private void releaseStart() throws XMLStreamException {
+            var start = heldStart;
+
+            if (start == null) {
+                return;
+            }
+
+            heldStart = null;
+            stream.startElement(start);
+        }
+
         private static UnsupportedOperationException unsupported() {
             return new UnsupportedOperationException("The MusicXML writer takes no call of this kind");
         }
@@ -364,16 +383,13 @@ public final class MusicXmlSerializer {
     /** Supplies all of the document's whitespace. */
     private static final class IndentingWriter implements ElementStream {
 
-        private record PendingAttribute(String localName, String value) {}
+        /** Matches the two-space indentation of every existing file. */
+        private static final String INDENT = "  ";
 
         private final XMLStreamWriter writer;
 
         @Nullable
-        private String pendingElement = null;
-
-        private final List<PendingAttribute> pendingAttributes = new ArrayList<>();
-
-        private int depth = 0;
+        private StartTag pendingElement = null;
 
         private final List<Boolean> hasChildElements = new ArrayList<>();
 
@@ -384,10 +400,9 @@ public final class MusicXmlSerializer {
         }
 
         @Override
-        public void startElement(String localName) throws XMLStreamException {
+        public void startElement(StartTag tag) throws XMLStreamException {
             openPendingElement();
-            pendingElement = localName;
-            pendingAttributes.clear();
+            pendingElement = tag;
         }
 
         @Override
@@ -396,31 +411,21 @@ public final class MusicXmlSerializer {
 
             if (pending != null) {
                 // Nothing was written into it, so it collapses to <foo/>.
-                indentTo(depth);
+                indentTo(hasChildElements.size());
                 recordChildOfCurrentElement();
-                writer.writeEmptyElement(pending);
-                writePendingAttributes();
+                writer.writeEmptyElement(pending.localName());
+                writeAttributes(pending);
                 pendingElement = null;
                 return;
             }
 
-            depth--;
+            var hadChildElements = hasChildElements.removeLast();
 
-            if (hasChildElements.remove(depth)) {
-                indentTo(depth);
+            if (hadChildElements) {
+                indentTo(hasChildElements.size());
             }
 
             writer.writeEndElement();
-        }
-
-        @Override
-        public void attribute(String localName, String value) throws XMLStreamException {
-            if (pendingElement == null) {
-                writer.writeAttribute(localName, value);
-                return;
-            }
-
-            pendingAttributes.add(new PendingAttribute(localName, value));
         }
 
         @Override
@@ -440,26 +445,23 @@ public final class MusicXmlSerializer {
                 return;
             }
 
-            indentTo(depth);
+            indentTo(hasChildElements.size());
             recordChildOfCurrentElement();
-            writer.writeStartElement(pending);
-            writePendingAttributes();
+            writer.writeStartElement(pending.localName());
+            writeAttributes(pending);
             pendingElement = null;
             hasChildElements.add(false);
-            depth++;
         }
 
-        private void writePendingAttributes() throws XMLStreamException {
-            for (var attribute : pendingAttributes) {
+        private void writeAttributes(StartTag tag) throws XMLStreamException {
+            for (var attribute : tag.attributes()) {
                 writer.writeAttribute(attribute.localName(), attribute.value());
             }
-
-            pendingAttributes.clear();
         }
 
         private void recordChildOfCurrentElement() {
-            if (depth > 0) {
-                hasChildElements.set(depth - 1, true);
+            if (!hasChildElements.isEmpty()) {
+                hasChildElements.set(hasChildElements.size() - 1, true);
             }
         }
 
@@ -490,62 +492,116 @@ public final class MusicXmlSerializer {
 
         private record Child(String name, List<BufferedCall> calls) {}
 
+        /** The children of one open {@code <metronome>}, recorded rather than written. */
+        private static final class Recording {
+
+            private final List<Child> children = new ArrayList<>();
+
+            /** How many elements are open inside the current child; 0 between children. */
+            private int depth = 0;
+
+            boolean isInsideChild() {
+                return depth > 0;
+            }
+
+            void open(StartTag tag) {
+                if (depth == 0) {
+                    children.add(new Child(tag.localName(), new ArrayList<>()));
+                }
+
+                depth++;
+                add(stream -> stream.startElement(tag));
+            }
+
+            void add(BufferedCall call) {
+                children.getLast().calls().add(call);
+            }
+
+            void close() {
+                add(ElementStream::endElement);
+                depth--;
+            }
+
+            List<BufferedCall> orderedCalls() {
+                var relationIndex = indexOfChild(MusicXmlTags.METRONOME_RELATION);
+                var lastNoteIndex = lastIndexOfChild(MusicXmlTags.METRONOME_NOTE);
+                var reordered = new ArrayList<>(children);
+
+                if (relationIndex != null && lastNoteIndex != null && relationIndex > lastNoteIndex) {
+                    reordered.add(lastNoteIndex, reordered.remove((int) relationIndex));
+                }
+
+                return reordered.stream().flatMap(child -> child.calls().stream()).toList();
+            }
+
+            private @Nullable Integer indexOfChild(String name) {
+                for (var i = 0; i < children.size(); i++) {
+                    if (children.get(i).name().equals(name)) {
+                        return i;
+                    }
+                }
+
+                return null;
+            }
+
+            private @Nullable Integer lastIndexOfChild(String name) {
+                for (var i = children.size() - 1; i >= 0; i--) {
+                    if (children.get(i).name().equals(name)) {
+                        return i;
+                    }
+                }
+
+                return null;
+            }
+        }
+
         private final ElementStream downstream;
 
         /** {@code null} when no {@code <metronome>} is open. */
         @Nullable
-        private List<Child> children = null;
-
-        private int depth = 0;
+        private Recording recording = null;
 
         MetronomeReorderingWriter(ElementStream downstream) {
             this.downstream = downstream;
         }
 
         @Override
-        public void startElement(String localName) throws XMLStreamException {
-            var recorded = children;
+        public void startElement(StartTag tag) throws XMLStreamException {
+            var current = recording;
 
-            if (recorded == null) {
-                downstream.startElement(localName);
+            if (current == null) {
+                downstream.startElement(tag);
 
-                if (MusicXmlTags.METRONOME.equals(localName)) {
+                if (MusicXmlTags.METRONOME.equals(tag.localName())) {
                     // Its own start tag is through; from here to the matching end tag the
                     // children are recorded rather than written.
-                    children = new ArrayList<>();
-                    depth = 0;
+                    recording = new Recording();
                 }
 
                 return;
             }
 
-            if (depth == 0) {
-                recorded.add(new Child(localName, new ArrayList<>()));
-            }
-
-            depth++;
-            record(stream -> stream.startElement(localName));
+            current.open(tag);
         }
 
         @Override
         public void endElement() throws XMLStreamException {
-            var recorded = children;
+            var current = recording;
 
-            if (recorded == null) {
+            if (current == null) {
                 downstream.endElement();
                 return;
             }
 
-            if (depth > 0) {
-                record(ElementStream::endElement);
-                depth--;
+            if (current.isInsideChild()) {
+                current.close();
                 return;
             }
 
             // The </metronome> itself: replay the children in schema order, then close.
-            children = null;
+            recording = null;
 
-            for (var call : orderedCalls(recorded)) {
+            for (var call : current.orderedCalls()) {
                 call.replay(downstream);
             }
 
@@ -553,60 +609,15 @@ public final class MusicXmlSerializer {
         }
 
         @Override
-        public void attribute(String localName, String value) throws XMLStreamException {
-            if (!record(stream -> stream.attribute(localName, value))) {
-                downstream.attribute(localName, value);
-            }
-        }
-
-        @Override
         public void characters(String text) throws XMLStreamException {
-            if (!record(stream -> stream.characters(text))) {
-                downstream.characters(text);
-            }
-        }
+            var current = recording;
 
-        private boolean record(BufferedCall call) {
-            var recorded = children;
-
-            if (recorded == null || depth == 0) {
-                return false;
+            if (current != null && current.isInsideChild()) {
+                current.add(stream -> stream.characters(text));
+                return;
             }
 
-            recorded.getLast().calls().add(call);
-            return true;
-        }
-
-        private static List<BufferedCall> orderedCalls(List<Child> children) {
-            var relationIndex = indexOfChild(children, MusicXmlTags.METRONOME_RELATION);
-            var lastNoteIndex = lastIndexOfChild(children, MusicXmlTags.METRONOME_NOTE);
-            var reordered = new ArrayList<>(children);
-
-            if (relationIndex != null && lastNoteIndex != null && relationIndex > lastNoteIndex) {
-                reordered.add(lastNoteIndex, reordered.remove((int) relationIndex));
-            }
-
-            return reordered.stream().flatMap(child -> child.calls().stream()).toList();
-        }
-
-        private static @Nullable Integer indexOfChild(List<Child> children, String name) {
-            for (var i = 0; i < children.size(); i++) {
-                if (children.get(i).name().equals(name)) {
-                    return i;
-                }
-            }
-
-            return null;
-        }
-
-        private static @Nullable Integer lastIndexOfChild(List<Child> children, String name) {
-            for (var i = children.size() - 1; i >= 0; i--) {
-                if (children.get(i).name().equals(name)) {
-                    return i;
-                }
-            }
-
-            return null;
+            downstream.characters(text);
         }
     }
 

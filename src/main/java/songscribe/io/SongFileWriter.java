@@ -22,9 +22,6 @@ package songscribe.io;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,7 +55,7 @@ public final class SongFileWriter {
      *          not
      */
     public static void write(Song song, File file) throws IOException {
-        var content = musicXml(song).getBytes(StandardCharsets.UTF_8);
+        var content = musicXml(song);
         var path = file.toPath();
 
         if (Files.exists(path)) {
@@ -78,16 +75,12 @@ public final class SongFileWriter {
         }
     }
 
-    private static String musicXml(Song song) throws IOException {
-        var text = new StringWriter();
-
+    private static byte[] musicXml(Song song) throws IOException {
         try {
-            MusicXmlWriter.writeSong(song, new PrintWriter(text));
+            return MusicXmlWriter.writeSong(song);
         } catch (RuntimeException e) {
             throw new IOException("The song cannot be written as MusicXML", e);
         }
-
-        return text.toString();
     }
 
     private static void replace(Path target, byte[] content) throws IOException {
