@@ -132,10 +132,9 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16a | MusicXML format vocabulary | `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `BarlineStyleMapping`, `BeatUnitMapping`, `NoteTypeMapping`, `PitchSpelling`, `SyllabicMapping`, `WedgeTypeMapping`, `MusicXmlTags`, `MusicXmlUnits`, `XmlToken`, `CreatorType`, `CreditType`, `MiscellaneousField`, `FontFields`, `SoftwareProvenance`, `SupportedFeature`, the three exceptions nested in `MusicXmlReader`; `io`: `DocumentValidation`, `LyricNumbers` | 🔄 | What the writer and the reader share. Split from row 16 by the map of pass 16a. Tests: `BeatUnitMappingTest`, `SoftwareProvenanceTest`, `SupportedFeatureTest`, `LyricScriptRoundTripTest`. |
-| 16b | MusicXML serialization | `io/musicxml`: `MusicXmlSerializer` | ⏳ | The graph to XML text and back. Takes only `MusicXmlTags`. |
+| 16b | MusicXML serialization | `io/musicxml`: `MusicXmlSerializer` | ⏳ | The graph to XML text and back. |
 | 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`. |
-| 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
+| 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
@@ -176,9 +175,14 @@ reviewed.
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `UndoStateDidChangeNotification`
-- `io`: `FileInputSource`, `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `MetronomePrint`,
-  `OriginalBodyReader`, `StoredLyric`
-- `io/musicxml`: `FontFields`
+- `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `IndexPair`,
+  `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,
+  `OriginalBodyReader`, `StoredLyric`, `TagName`
+- `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `BarlineStyleMapping`, `BeatUnitMapping`,
+  `CreatorType`, `CreditType`, `EndingNumber`, `FontFields`, `ForeignSoftwareException`,
+  `MiscellaneousField`, `MusicXmlLookup`, `MusicXmlTags`, `MusicXmlUnits`, `NoteTypeMapping`,
+  `PitchSpelling`, `RelativeTenths`, `SoftwareProvenance`, `SupportedFeature`, `SyllabicMapping`,
+  `UnsupportedVersionException`, `WedgeTypeMapping`, `XmlToken`
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
   `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
   `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `AttachmentLoadPass`, `Attribution`,
@@ -573,7 +577,7 @@ the reason for it is still in hand.
   `MovedElementCase` were added by pass 33. All four are untriaged: their subject is the schema of
   what is written, and where a written file holds the position of a mark, and which sign it has.
   The two `*Case` classes are tables that the tests share.
-- **→ Pass 16d.** `MusicXmlCrossLineSpanTest` (added by pass 6), `HeaderRoundTripTest`,
+- **→ Pass 16d.** `MusicXmlDroppedMarkReadTest` (added by pass 6), `HeaderRoundTripTest`,
   `MusicXmlDateReadTest` and `io/SongNumberReadTest` (pass 12b), `MusicXmlAnnotationTest` (pass 12c,
   with an annotation on a bar, and pass 33, whose offset cases state both distances) and
   `MusicXmlOffsetRoundTripTest` (rewritten by pass 33) are untriaged. Their subject is what the
@@ -598,13 +602,63 @@ the reason for it is still in hand.
   `SupportedFeature.NOTE_RELATIVE_X`, because files of version 2.0.0 hold the layout position of the
   note there.
 - **→ Pass 16d.** Detached elements are written through `ElementWrite.writeDetached`, which checks
-  and writes in place. The readers do: `io/musicxml/NoteMapper.java:177-184`,
-  `io/musicxml/MeasureMapper.java:439`, `:592`, `io/StaffElementIO.java:487-620`,
-  `io/DocumentValidation.java:62`. The MusicXML pass keeps a reader's element construction on that
+  and writes in place. The readers do: `io/musicxml/NoteMapper.java:185-192`,
+  `io/musicxml/MeasureMapper.java:446`, `:596`, `io/StaffElementIO.java:487-620`,
+  `io/DocumentValidation.java:65`. The MusicXML pass keeps a reader's element construction on that
   route. It never calls a setter, because none is public. A load that writes an element already on
   a line goes through `Line.write` under `LoadSession`, which records nothing
-  (`io/musicxml/MeasureMapper.java:1087`, `io/FormatMigrator.java:63-65`,
-  `io/LegacyLyricsImporter.java:339`, `io/DocumentValidation.java:64`).
+  (`io/musicxml/MeasureMapper.java:1047`, `io/FormatMigrator.java:63-65`,
+  `io/LegacyLyricsImporter.java:339`, `io/DocumentValidation.java:67`).
+- **→ Pass 16d.** `DocumentValidation.attachUnique` (both overloads, `io/DocumentValidation.java:52`, `:75`)
+  writes the model: it puts an attachment on an element, on the line (`line.write`, `:67`) or detached
+  (`ElementWrite.writeDetached`, `:65`). Every other member of `DocumentValidation` refuses or parses a
+  value. It leaves for a type of the reader, beside `ReadAnnotation`, and row 16d decides it together with
+  how a reader writes an element, detached or on a line. Callers: `musicxml/MeasureMapper.java:829`,
+  `:841`, `ReadAnnotation.java:63`, `OriginalBodyReader.java:168`, `StaffElementIO.java:398-568`.
+  `DocumentValidationTest` does not test its two paths — the refusal of a second attachment of one kind,
+  and the write to a detached element — so 16d tests them where they land.
+- **→ Pass 16d.** `MusicXmlUnits.parseIntOrThrow` and `parseDoubleOrThrow` are not unit conversions: each
+  trims the text and calls the `DocumentValidation` member of the same name. Callers:
+  `musicxml/HeaderMapper.java:240`, `:353`, `:392`, `:404`, `musicxml/MeasureMapper.java:875`.
+  `NoteMapper.java:203` trims the note type token in the same way
+  (`ProxyMusicAccess.requireNoteTypeToken(pmNote).trim()`). Row 16d decides whether a SongScribe-written
+  file ever needs the `trim()`, then deletes the wrappers or makes them a reader member.
+- **→ Pass 16d.** The tables hand the reader the graph's own enums: `AccidentalMapping`,
+  `BarlineStyleMapping`, `SyllabicMapping`, `WedgeTypeMapping`, `PitchSpelling` and (as `String`, because
+  `NoteType.getValue()` is a `String`) `NoteTypeMapping` and `BeatUnitMapping`. Each `fromMusicXml`
+  refuses a value the writer never writes with `DamagedDocumentException`, naming the element; do not add
+  a lookup that skips one. `ProxyMusicAccess.pitch`, `barStyle`, `endingMarker` and `wedgeType` throw for an
+  absent value that the writer always writes; the accidental and the repeat stay optional.
+  `SupportedFeature.declaredIn` takes `ProxyMusicAccess.supports(score)` (`SongMapper.java:60`), so the
+  vocabulary never calls `ProxyMusicAccess`. `RelativeTenths` carries a document offset as one value.
+- **→ Pass 16c.** `io/musicxml/Ticks` holds the tick resolution (`DIVISIONS`, the six `*_TICKS`, `Ticks.of`);
+  its users are writer classes only. Row 16c decides whether `NoteBuilder.performedTicks`
+  (`NoteBuilder.java:433`) joins it.
+- **→ Pass 16c.** `MusicXmlTags` holds element names and attribute names, whichever classes use them,
+  and `MusicXmlUnits` holds the conversion between staff spaces and tenths. A value that is not a name
+  and that one builder alone uses (`COPYRIGHT`, the page and scaling values, `MODE_MAJOR`, `PART_ID`,
+  `FIRST_MEASURE_NUMBER`, `STAFF_DISTANCE_TENTHS`, the stem and staff-position tenths) lives in that
+  builder; do not move one back. `EndingBracket.number` is an `EndingNumber`
+  (`io/musicxml/EndingNumber.java`), not a `String`. Mapping classes state only the writing direction
+  (`toMusicXml`); the reading direction is a `MusicXmlLookup`. A table that must speak a value outside
+  its closed enum keeps its own `@Nullable`/`isRetired` (`AccidentalMapping.java:77`).
+- **→ Pass 16b.** `MusicXmlSerializer` throws `DamagedDocumentException` for each parse failure
+  (`:172`, `:180`, `:226`, `:231`), and it compiles the MusicXML schema once at class load (`:98-108`:
+  `ENUMERATION_RULE`, the schema paths and `SCHEMA`, with `xml.xsd` and `xlink.xsd` as resources in
+  `src/main/resources/songscribe/io/musicxml/`, because the proxymusic jar does not hold them). Its event
+  handler refuses only the rule `cvc-enumeration-valid` (a word off its list) and a number that does not
+  parse, and tolerates every other schema event: older SongScribe files are not schema-valid, so do not
+  refuse every schema-invalid document. The check runs before the provenance and version checks, so a
+  foreign file with an off-list word shows "Invalid format". The garbled-word cases of
+  `MusicXmlUnwrittenMarkReadTest` are the only test of the `cvc-enumeration-valid` match; they fail if
+  the validator's message text changes. Row 16b's tests include that class for those cases.
+- **→ Pass 16e.** One refusal type serves both formats: `io/DamagedDocumentException`.
+  `ForeignSoftwareException` and `UnsupportedVersionException` stay separate, with no common supertype,
+  because `SongFileLoader` takes each by name to build a different result (`SongFileLoader.java:141-143`).
+  The loader runs each format through one private `read` that is told which result means "damaged":
+  `ParseError` for `.mssw`, `InvalidFileFormat` for MusicXML (`:83`, `:87`); `InvalidFileFormat` carries
+  the exception. Row 16e decides nothing about which alert a refusal shows: the user settled it (see
+  *Files that cannot open* in *Settled promises*).
 - **→ Pass 16e.** `io/SongFileLoader`, `io/SongLoadResult` and `io/SongFileWriter` are not legacy code:
   they open and save a file of either format, and are the one entry that the UI calls for each
   direction (`MainFrame.java:1026`, `ScoreView.java:317`). Row 17 skips `io`, so row 16e reviews them.
@@ -661,7 +715,19 @@ when the user changes the decision.
 
 - A file is refused when it holds a mark that SongScribe never writes: an unknown note type, beat
   unit, accidental glyph or barline style, a hairpin of type `continue`, or a volta ending numbered
-  other than 1 or 2. The app does not open it with the mark dropped.
+  other than 1 or 2, or a word that is not on the MusicXML list for its element, or an absent value
+  that SongScribe always writes (a note's type or pitch letter, the type of an ending or a hairpin, the
+  style of a barline, the beat unit and speed of a tempo mark, the two notes of a beat change). The app
+  does not open it with the mark dropped.
+
+**Files that cannot open**
+
+- A MusicXML file that SongScribe refuses for its content shows one alert, "Invalid format": a file that
+  is not well formed, holds a damaged value, or holds a mark SongScribe never writes. "Damaged" is shown
+  only for an old `.mssw` file. Every "refused as damaged" line above holds, for a MusicXML file, as this
+  alert. A file of other software, of an unsupported version, or with a stranded key change keeps its own
+  alert, except that a file of other software or of an unsupported version that holds a garbled word or
+  number shows "Invalid format".
 
 **Fonts**
 

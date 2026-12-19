@@ -20,6 +20,12 @@ Read `MusicXmlWriter` first.
   only the writing direction, as `toMusicXml`, and reads through a `MusicXmlLookup` built from it,
   as `fromMusicXml`. Never write the reading direction by hand: it would let the reader drift from
   what the writer writes.
+- Put an element name or an attribute name in `MusicXmlTags` and a conversion between staff spaces
+  and tenths in `MusicXmlUnits`, and put any other value that one builder or one mapper alone uses
+  in that class.
+- Never call `ProxyMusicAccess`, a builder or a mapper from a mapping class, `MusicXmlTags`,
+  `MusicXmlUnits`, `SoftwareProvenance` or `SupportedFeature`; a mapper takes the value out of the
+  graph and passes it in.
 - Never read back a value an earlier builder wrote to decide what to emit next; do that read in a
   later pass over the finished graph.
 - Cover every construct the writer emits with a schema-validation test, because the generated

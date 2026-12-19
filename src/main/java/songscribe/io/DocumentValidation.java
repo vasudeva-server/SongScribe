@@ -35,14 +35,12 @@ public final class DocumentValidation {
 
     private DocumentValidation() {}
 
-    private static final String MESSAGE_PREFIX = "Corrupt document: ";
-
     /**
-     * @param format names what was damaged; the refusal's message begins with the "Corrupt
-     *               document" prefix, which the caller must not repeat
+     * @param format an SLF4J pattern that names what was damaged, as for
+     *               {@link DamagedDocumentException#DamagedDocumentException(String)}
      */
     public static DamagedDocumentException corrupt(String format, Object... args) {
-        return new DamagedDocumentException(MESSAGE_PREFIX + MessageFormatter.arrayFormat(format, args).getMessage());
+        return new DamagedDocumentException(MessageFormatter.arrayFormat(format, args).getMessage());
     }
 
     /**

@@ -424,7 +424,7 @@ final class NoteBuilder {
     }
 
     /**
-     * Throws rather than rounds: {@link NoteTypeMapping#DIVISIONS} makes the scaling exact for
+     * Throws rather than rounds: {@link Ticks#DIVISIONS} makes the scaling exact for
      * every accepted note value, dots and tuplet ratio, so an inexact result means
      * {@code DIVISIONS} is wrong.
      *

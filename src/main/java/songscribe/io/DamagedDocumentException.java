@@ -30,11 +30,20 @@ import org.xml.sax.SAXException;
  */
 public final class DamagedDocumentException extends SAXException {
 
-    public DamagedDocumentException(String message) {
-        super(message);
+    private static final String MESSAGE_PREFIX = "Corrupt document: ";
+
+    /**
+     * @param detail names what was damaged; the message begins with the "Corrupt document"
+     *               prefix, which the caller must not repeat
+     */
+    public DamagedDocumentException(String detail) {
+        super(MESSAGE_PREFIX + detail);
     }
 
-    public DamagedDocumentException(String message, Exception cause) {
-        super(message, cause);
+    /**
+     * @param detail names what was damaged, as for {@link #DamagedDocumentException(String)}
+     */
+    public DamagedDocumentException(String detail, Exception cause) {
+        super(MESSAGE_PREFIX + detail, cause);
     }
 }

@@ -55,7 +55,7 @@ public enum Dots {
      * {@link #count()}.
      *
      * <p>At both tick bases in use — {@link songscribe.midi.MidiSequenceBuilder#PPQ} in the
-     * model and {@link songscribe.io.musicxml.NoteTypeMapping#DIVISIONS} in MusicXML — every
+     * model and {@link songscribe.io.musicxml.Ticks#DIVISIONS} in MusicXML — every
      * {@link NoteValue} augments exactly, so the integer division truncates only for a caller
      * supplying a base of its own.
      *
