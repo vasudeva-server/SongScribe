@@ -39,11 +39,8 @@ public final class SongFileWriter {
     private SongFileWriter() {}
 
     /**
-     * Saves {@code song} as MusicXML, so that a save that fails does not cost the user the file
-     * that was there.
-     *
-     * <p>The one exception is a folder that refuses a new file: there, a write that fails after it
-     * starts can leave {@code file} cut off.
+     * The last {@code @effects} clause has one limit: in a folder that refuses a new file, a write
+     * that fails after it starts can leave {@code file} cut off.
      *
      * @param file the file to write, which need not exist; a symbolic link stands for the file that
      *             it points to
@@ -77,8 +74,13 @@ public final class SongFileWriter {
 
     private static byte[] musicXml(Song song) throws IOException {
         try {
-            return MusicXmlWriter.writeSong(song);
-        } catch (RuntimeException e) {
+            return MusicXmlWriter.toMusicXml(song);
+        } catch (RuntimeException | LinkageError e) {
+            // JAXB does not confine itself to JAXBException: a graph it cannot serialize surfaces as
+            // a ClassCastException from deep inside the runtime. A failed one-time set-up of the
+            // MusicXML classes arrives as a LinkageError: ExceptionInInitializerError on the first
+            // call, NoClassDefFoundError on every later one. Either must reach the user as a failed
+            // save, never as an uncaught error.
             throw new IOException("The song cannot be written as MusicXML", e);
         }
     }
@@ -107,8 +109,16 @@ public final class SongFileWriter {
 
             Files.write(temporary, content);
             Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(temporary);
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException deleteFailure) {
+                failure.addSuppressed(deleteFailure);
+            }
+
+            throw failure;
         }
+
+        Files.deleteIfExists(temporary);
     }
 }

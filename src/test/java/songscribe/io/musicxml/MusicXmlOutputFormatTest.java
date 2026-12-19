@@ -22,10 +22,12 @@ package songscribe.io.musicxml;
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Stream;
 
+import org.audiveris.proxymusic.PartGroup;
 import org.audiveris.proxymusic.PartList;
 import org.audiveris.proxymusic.PartName;
 import org.audiveris.proxymusic.ScorePart;
 import org.audiveris.proxymusic.ScorePartwise;
+import org.audiveris.proxymusic.StartStop;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -66,15 +68,37 @@ class MusicXmlOutputFormatTest extends UnitTest {
             new FormatCase("an element with no content as one tag", new ScorePartwise(), """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <score-partwise/>
+                """),
+            new FormatCase("a nested element with an attribute and no content as one indented tag",
+                scoreWithAnEmptyPartGroup(), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <score-partwise>
+                  <part-list>
+                    <part-group type="start"/>
+                  </part-list>
+                </score-partwise>
                 """));
     }
 
     @ParameterizedTest
     @MethodSource("formatCases")
-    void testAFileIsWrittenAsExactText(FormatCase formatCase) {
+    void testAScoreIsWrittenAsTheBytesOfTheFilesAlreadySaved(FormatCase formatCase) {
         var written = new String(MusicXmlSerializer.marshal(formatCase.score()), StandardCharsets.UTF_8);
 
         assertThat(written).isEqualTo(formatCase.expected());
+    }
+
+    private static ScorePartwise scoreWithAnEmptyPartGroup() {
+        var partGroup = new PartGroup();
+        partGroup.setType(StartStop.START);
+
+        var partList = new PartList();
+        partList.getPartGroupOrScorePart().add(partGroup);
+
+        var score = new ScorePartwise();
+        score.setPartList(partList);
+
+        return score;
     }
 
     private static ScorePartwise scoreWithOnePart() {

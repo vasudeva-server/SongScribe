@@ -149,7 +149,7 @@ public final class XmlFixtures {
      * {@link UnitTest#FIXED_CLOCK}, so the documents of two equal songs are equal.
      */
     public static String musicXmlDocument(Song song) {
-        return new String(MusicXmlWriter.writeSong(song, UnitTest.FIXED_CLOCK), StandardCharsets.UTF_8);
+        return new String(MusicXmlWriter.toMusicXml(song, UnitTest.FIXED_CLOCK), StandardCharsets.UTF_8);
     }
 
     /**

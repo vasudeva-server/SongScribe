@@ -125,4 +125,3 @@ comes from the generated model, which no builder controls. The one-note-per-side
   on each side of a modulation, which `DirectionBuilder` (row 16c) emits; that assumption is a boundary
   with row 16c, and row 16c's gate reads it.
 - **`DamagedDocumentException` stays in `io`, row 16e.** The read side throws it; it is not row 16b's type.
-

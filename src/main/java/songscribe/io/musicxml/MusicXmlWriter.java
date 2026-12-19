@@ -30,16 +30,23 @@ public final class MusicXmlWriter {
 
     private MusicXmlWriter() {}
 
-    public static byte[] writeSong(Song song) {
-        return writeSong(song, Clock.systemDefaultZone());
-    }
-
     /**
-     * The copyright year and the encoding date of the document come from {@code clock}.
+     * The copyright year and the encoding date come from the system clock in the default time zone.
+     * Throws an unchecked exception when the song cannot be written as MusicXML.
      *
      * @return the bytes of the file, in UTF-8
      */
-    public static byte[] writeSong(Song song, Clock clock) {
+    public static byte[] toMusicXml(Song song) {
+        return toMusicXml(song, Clock.systemDefaultZone());
+    }
+
+    /**
+     * Throws an unchecked exception when the song cannot be written as MusicXML.
+     *
+     * @param clock the source of the copyright year and the encoding date of the document
+     * @return the bytes of the file, in UTF-8
+     */
+    public static byte[] toMusicXml(Song song, Clock clock) {
         return MusicXmlSerializer.marshal(ScorePartwiseBuilder.build(song, clock));
     }
 }

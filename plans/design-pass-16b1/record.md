@@ -5,10 +5,10 @@ Run by `/design-pass 16b1` — register row `16b1`, *MusicXML output pipeline*. 
 **Status:** 🔄 in progress
 
 **Target.** Production: the write side of `src/main/java/songscribe/io/musicxml/MusicXmlSerializer.java`
-(`marshal`, `marshalToString`, `OUTPUT_FACTORY`, `IndentingWriter` with `PendingAttribute`,
-`MetronomeReorderingWriter` with `BufferedCall` and `Child`), and the new holder of the shared `JAXBContext`.
-The read side belongs to row 16b2 and stays in the file until 16b2 takes it. Tests: no test class has the
-write side as its subject; `MusicXmlRoundTripSupport.marshal` is a helper of row 16c.
+(`marshal`, `marshalToString`, `OUTPUT_FACTORY`, `NamespaceFreeHandler`, `ElementFormatter`,
+`MetronomeReorderer`, `StartTag`, `Attribute`, `ElementStream`), and the new holder of the shared
+`JAXBContext`. The read side belongs to row 16b2 and stays in the file until 16b2 takes it. Tests:
+`MusicXmlOutputFormatTest` is the test class whose subject is the write side.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|

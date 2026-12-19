@@ -132,9 +132,9 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16b1 | MusicXML output pipeline | `io/musicxml`: the write side of `MusicXmlSerializer` (`marshal`, `marshalToString`, `OUTPUT_FACTORY`, `IndentingWriter`, `MetronomeReorderingWriter`), and the new holder of the shared `JAXBContext` | 🔄 | The graph to XML text. Split from 16b by its step 1 (`plans/design-pass-16b1/findings-1.md`). Its caller is 16c. |
+| 16b1 | MusicXML output pipeline | `io/musicxml`: the write side of `MusicXmlSerializer` (`marshal`, `marshalToString`, `OUTPUT_FACTORY`, `ElementFormatter`, `MetronomeReorderer`), and the new holder of the shared `JAXBContext` | 🔄 | The graph to XML text. Split from 16b by its step 1 (`plans/design-pass-16b1/findings-1.md`). Its caller is 16c. Tests: `MusicXmlOutputFormatTest`. |
 | 16b2 | MusicXML parse path | `io/musicxml`: the read side of `MusicXmlSerializer` (`unmarshal`, `INPUT_FACTORY`, `SCHEMA` with `xml.xsd` and `xlink.xsd`, `refuses`, `ParsedDocument`) | ⏳ | XML text to the graph. Its caller is 16d. Reads `plans/design-pass-16b1/findings-1.md`. Tests: the garbled-word cases of `MusicXmlUnwrittenMarkReadTest`. |
-| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`. |
+| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`, `VoltaAlignmentFixtureTest`. |
 | 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
@@ -658,7 +658,7 @@ the reason for it is still in hand.
   both sides (`plans/design-pass-16b1/findings-1.md`, Decisions 2 and 3). `ParsedDocument.rootElement`
   and `version` cross as raw strings and are checked later (`SongMapper.java:64-93`); 16b2 step 3
   decides whether they stay strings.
-- **→ Pass 16c.** `MetronomeReorderingWriter` (row 16b1) assumes one `metronome-note` on each side of a
+- **→ Pass 16c.** `MetronomeReorderer` (row 16b1) assumes one `metronome-note` on each side of a
   modulation. `DirectionBuilder` must emit exactly that; 16c's gate checks it.
 - **→ Pass 16e.** One refusal type serves both formats: `io/DamagedDocumentException`.
   `ForeignSoftwareException` and `UnsupportedVersionException` stay separate, with no common supertype,
