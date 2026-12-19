@@ -29,8 +29,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.semver4j.Semver;
 
 import songscribe.UnitTest;
+import songscribe.Version;
 import songscribe.dom.Key;
 import songscribe.dom.SongFactory;
 
@@ -44,12 +46,15 @@ import static songscribe.io.XmlFixtures.legacyLine;
 import static songscribe.io.XmlFixtures.legacyNote;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.XmlFixtures.originalDocument;
+import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 
 /**
  * {@link SongFileLoader#load}: a document of either format that holds a key change restating the
  * key already in effect is refused as a stranded key change on its line, whichever reader read it;
  * a MusicXML document refused for its content is an invalid file format, whatever the category of
- * the refusal; and a {@code .mssw} file that cannot be read gives the result that names its fault.
+ * the refusal, unless a SongScribe of a newer major version wrote it, which makes it a newer version
+ * whatever it holds; and a {@code .mssw} file that cannot be read gives the result that names its
+ * fault.
  */
 class SongFileLoaderTest extends UnitTest {
 
@@ -127,6 +132,18 @@ class SongFileLoaderTest extends UnitTest {
     private static String replaced(String document, String target, String replacement) {
         assertThat(document).contains(target);
         return document.replace(target, replacement);
+    }
+
+    @Test
+    void testAMusicXmlFileOfANewerSongScribeMajorVersionIsANewerVersionWhateverItHolds(@TempDir Path directory)
+        throws IOException {
+        var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
+        var garbled = replaced(musicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var file = directory.resolve("newer.musicxml");
+        Files.writeString(file, writtenBySongScribe(garbled, nextMajor));
+
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+            .isInstanceOf(SongLoadResult.NewerVersion.class);
     }
 
     static Stream<StrandedFileCase> strandedFileCases() {

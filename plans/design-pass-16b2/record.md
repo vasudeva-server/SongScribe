@@ -91,13 +91,10 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Pass 16d.** `MusicXmlReader.read(InputSource, Ss)` (`io/musicxml/MusicXmlReader.java:46`) admits
-  a source with no stream; its parameter type is the owner of that invariant. It still declares
-  `IOException`, which `parse` stops throwing under C4 of step 2.
 - **→ Pass 16c.** `MusicXmlSchemaTest.java:140` validates against
   `reference/musicxml-4.0-schema/musicxml.xsd`, not the jar's schema that the parser compiles
   (`MusicXmlParser.MUSICXML_SCHEMA`): there are two schema copies.
-- **→ Pass 16d.** `MusicXmlParser.parse` promises each refusal and that a stream is never closed;
+- **→ Pass 16d.** `MusicXmlParser.parse` promises each refusal;
   `MusicXmlReader.read` must carry them to its own contract. `MusicXmlParserTest` (step 5) now covers
   them at the parser.
 

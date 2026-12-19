@@ -35,6 +35,7 @@ import songscribe.dom.Ss;
 import songscribe.dom.StrandedKeyChangeException;
 import songscribe.io.musicxml.ForeignSoftwareException;
 import songscribe.io.musicxml.MusicXmlReader;
+import songscribe.io.musicxml.NewerMajorVersionException;
 import songscribe.io.musicxml.UnsupportedVersionException;
 import songscribe.util.FileUtils;
 
@@ -66,11 +67,16 @@ public final class SongFileLoader {
      *         {@link SongLoadResult.InvalidFileFormat} for every document SongScribe refuses for
      *         its content: one that is not well formed, has the wrong root element or MusicXML
      *         version, holds a value damaged beyond reading, or states something a SongScribe
-     *         song cannot hold or that SongScribe never writes; otherwise, whatever the content,
-     *         {@link SongLoadResult.WrongSoftware} for a document another program wrote and
+     *         song cannot hold or that SongScribe never writes;
+     *         {@link SongLoadResult.WrongSoftware} for a document another program wrote,
      *         {@link SongLoadResult.UnsupportedVersion} for one written by a SongScribe version
-     *         this program does not read; {@link SongLoadResult.StrandedKeyChange};
-     *         {@link SongLoadResult.IoError} when the file cannot be read.
+     *         this program does not read, and {@link SongLoadResult.NewerVersion} for one written
+     *         by a SongScribe of a newer major version; {@link SongLoadResult.StrandedKeyChange};
+     *         {@link SongLoadResult.IoError} when the file cannot be read. Who wrote the document
+     *         is judged before its content: once the document up to the end of
+     *         {@code <identification>} is well formed and its root element and MusicXML version
+     *         pass, {@code WrongSoftware}, {@code UnsupportedVersion} and {@code NewerVersion} are
+     *         given whatever the rest of the document holds.
      *     <li>any other extension, or none: {@link SongLoadResult.UnsupportedFileFormat}, naming
      *         the extension.
      *     </ul>
@@ -142,6 +148,8 @@ public final class SongFileLoader {
             return new SongLoadResult.WrongSoftware(file, e.software());
         } catch (UnsupportedVersionException e) {
             return new SongLoadResult.UnsupportedVersion(file, e.version());
+        } catch (NewerMajorVersionException e) {
+            return new SongLoadResult.NewerVersion(file, e);
         }
     }
 }

@@ -45,13 +45,9 @@ import org.xml.sax.SAXNotSupportedException;
  * <p>SAX callers should also refuse to resolve entities at the handler level; see
  * {@link #emptyEntitySource()}.
  */
-public final class SafeXmlParser {
+public final class HardenedXmlFactories {
 
-    private static final String ENTITY_EXPANSION_LIMIT_PROPERTY = "jdk.xml.entityExpansionLimit";
-
-    private static final int ENTITY_EXPANSION_LIMIT = 64000;
-
-    private SafeXmlParser() {}
+    private HardenedXmlFactories() {}
 
     /**
      * Resolves nothing outside the document it is given. Namespace handling is left to the
@@ -79,8 +75,7 @@ public final class SafeXmlParser {
 
     /**
      * The StAX equivalent of {@link #newHardenedSaxFactory()}: a {@code DOCTYPE} is read but
-     * nothing it names is fetched. Rejecting it would report a foreign export as damaged. Entity
-     * expansion is bounded: a document that expands past the bound fails to parse rather than
+     * nothing it names is fetched. Entity expansion is bounded: a document that expands past the bound fails to parse rather than
      * exhausting memory.
      */
     public static XMLInputFactory newHardenedStaxFactory() {
@@ -100,26 +95,9 @@ public final class SafeXmlParser {
             throw new IllegalStateException("XML parser refused the security settings", e);
         }
 
-        // Caps entity expansion, which bounds the one thing a tolerated DOCTYPE can still
-        // do: declare a shortcut referring to ten more, nested deeply enough to expand a
-        // small file into gigabytes. Asked for explicitly rather than left to the runtime's
-        // default, but not required — StAX has no standard name for it, so an
-        // implementation that does not recognize this one still parses, under whatever
-        // default it applies.
-        try {
-            factory.setProperty(ENTITY_EXPANSION_LIMIT_PROPERTY, ENTITY_EXPANSION_LIMIT);
-        } catch (IllegalArgumentException e) {
-            // Not recognized here; the runtime's own cap is what bounds expansion.
-        }
-
-        // Every external reference resolves to nothing at all: the declaration is read,
-        // and whatever it names is never opened.
-        //
         // Deliberately not ACCESS_EXTERNAL_DTD="": with DTD support on, an emptied
-        // protocol allow-list makes an external declaration a fatal parse error, which
-        // would report a foreign export — they all carry a DOCTYPE naming musicxml.org —
-        // as damaged rather than as foreign. Returning nothing refuses the fetch just as
-        // completely without failing the parse.
+        // protocol allow-list makes an external declaration a fatal parse error.
+        // Resolving to nothing refuses the fetch just as completely without failing the parse.
         //
         // An empty stream, not an empty Reader. XMLResolver is specified to return an
         // InputStream, XMLStreamReader or Source; anything else is discarded silently and

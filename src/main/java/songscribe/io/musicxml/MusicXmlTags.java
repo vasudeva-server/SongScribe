@@ -46,8 +46,13 @@ final class MusicXmlTags {
     static final String METRONOME_NOTE     = "metronome-note";
     static final String METRONOME_RELATION = "metronome-relation";
 
-    static final String SOFTWARE = "software";
-    static final String SUPPORTS = "supports";
+    static final String WORK            = "work";
+    static final String MOVEMENT_NUMBER = "movement-number";
+    static final String MOVEMENT_TITLE  = "movement-title";
+    static final String IDENTIFICATION  = "identification";
+    static final String ENCODING        = "encoding";
+    static final String SOFTWARE        = "software";
+    static final String SUPPORTS        = "supports";
 
     static final String PAGE_WIDTH = "page-width";
 

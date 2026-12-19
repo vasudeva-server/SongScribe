@@ -122,12 +122,11 @@ public final class SongScribe {
     /**
      * A failure here is not fatal: the save and open paths report their own failures. The catch
      * is {@link Throwable} because a one-time setup fails as an {@link ExceptionInInitializerError}.
-     * A failed writer warm-up does not skip the reader's.
      */
     private static void warmMusicXml() {
         var warmUp = new Thread(() -> {
-            runWarmUp(MusicXmlWriter::warmUp, "MusicXML writer");
             runWarmUp(MusicXmlReader::warmUp, "MusicXML reader");
+            runWarmUp(MusicXmlWriter::warmUp, "MusicXML writer");
         }, "musicxml-warmup");
 
         warmUp.setDaemon(true);

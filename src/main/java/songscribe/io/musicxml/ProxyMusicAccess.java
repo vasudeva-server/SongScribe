@@ -126,20 +126,6 @@ final class ProxyMusicAccess {
     }
 
     /**
-     * {@code null} when it is absent. Present-but-blank is returned as-is: the provenance gate
-     * distinguishes missing from blank.
-     */
-    static @Nullable String software(ScorePartwise score) {
-        var encoding = encoding(score);
-
-        if (encoding == null) {
-            return null;
-        }
-
-        return firstJaxbValue(encoding.getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SOFTWARE, String.class);
-    }
-
-    /**
      * Empty when the score has no {@code <encoding>}.
      */
     static List<Supports> supports(ScorePartwise score) {

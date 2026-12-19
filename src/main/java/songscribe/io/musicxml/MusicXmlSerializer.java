@@ -65,10 +65,6 @@ final class MusicXmlSerializer {
 
     private MusicXmlSerializer() {}
 
-    /**
-     * Saving runs on the event dispatch thread, where the first save would otherwise stall while
-     * the binding model is built.
-     */
     static void warmUp() {
         marshal(new ScorePartwise());
     }

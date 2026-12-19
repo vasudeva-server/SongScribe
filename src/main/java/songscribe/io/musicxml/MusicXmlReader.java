@@ -21,14 +21,13 @@ package songscribe.io.musicxml;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 
-import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Ss;
-import songscribe.io.FileInputSource;
 
 /**
  * Reads a MusicXML 4.0 document produced by {@link MusicXmlWriter} back into a song.
@@ -41,7 +40,7 @@ public final class MusicXmlReader {
 
     /**
      * Opening a file runs on the event dispatch thread, where the first open would otherwise stall
-     * while the binding model is built.
+     * while the schema is compiled and the binding model is built.
      */
     public static void warmUp() {
         MusicXmlParser.warmUp();
@@ -51,16 +50,13 @@ public final class MusicXmlReader {
      * When the document carries no {@code <defaults>} font block, the song's fonts are
      * {@link songscribe.font.DocumentFonts#defaultFonts()}.
      */
-    public static SongLoad.LoadedSong read(InputSource source, Ss lineWidth)
-        throws IOException, SAXException, RefusedSongException {
-        return SongMapper.map(MusicXmlParser.parse(source), lineWidth);
-    }
-
     public static SongLoad.LoadedSong read(File file, Ss lineWidth)
         throws IOException, SAXException, RefusedSongException {
-        try (var source = new FileInputSource(file)) {
-            return read(source, lineWidth);
-        }
+        return read(Files.readAllBytes(file.toPath()), lineWidth);
+    }
+
+    static SongLoad.LoadedSong read(byte[] document, Ss lineWidth) throws SAXException, RefusedSongException {
+        return SongMapper.map(MusicXmlParser.parse(document), lineWidth);
     }
 
 }

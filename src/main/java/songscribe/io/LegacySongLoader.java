@@ -23,7 +23,6 @@ import java.io.File;
 import java.io.IOException;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
-import javax.xml.parsers.SAXParserFactory;
 
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
@@ -41,9 +40,6 @@ import songscribe.dom.StoredLayout;
  */
 public final class LegacySongLoader {
 
-    // A .mssw file is user-supplied like any other, so it gets the same hardening
-    // as the MusicXML path — see SafeXmlParser.
-    private static final SAXParserFactory PARSER_FACTORY = SafeXmlParser.newHardenedSaxFactory();
 
     private LegacySongLoader() {}
 
@@ -59,7 +55,7 @@ public final class LegacySongLoader {
         SAXParser parser;
 
         try {
-            parser = PARSER_FACTORY.newSAXParser();
+            parser = HardenedXmlFactories.newHardenedSaxFactory().newSAXParser();
         } catch (ParserConfigurationException e) {
             throw new SAXException("Failed to create SAX parser", e);
         }

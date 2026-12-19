@@ -42,11 +42,18 @@ final class SoftwareProvenance {
      */
     static final String MIN_VERSION = "2.0.0";
 
-    static final String SOFTWARE = PRODUCT_NAME + ' ' + Version.PUBLIC_VERSION;
+    static final String SOFTWARE = software(Version.PUBLIC_VERSION);
 
     private static final Pattern RECOGNIZED = Pattern.compile('^' + Pattern.quote(PRODUCT_NAME) + " (.+)$");
 
+    private static final int CURRENT_MAJOR = new Semver(Version.PUBLIC_VERSION).getMajor();
+
     private SoftwareProvenance() {}
+
+    /** The {@code <software>} value that the SongScribe of {@code version} writes. */
+    static String software(String version) {
+        return PRODUCT_NAME + ' ' + version;
+    }
 
     /**
      * @param software the document's {@code <software>} value, or {@code null} when
@@ -62,9 +69,12 @@ final class SoftwareProvenance {
      *         version is not semver, or is lower than {@link #MIN_VERSION}. Either
      *         means a hand-edited document, since no SongScribe that wrote MusicXML
      *         emitted such a version.
+     * @throws NewerMajorVersionException if the form matches and the version's major
+     *         version is above that of {@link Version#PUBLIC_VERSION}. A newer minor or
+     *         patch version passes.
      */
     static void check(@Nullable String software)
-        throws ForeignSoftwareException, UnsupportedVersionException {
+        throws ForeignSoftwareException, UnsupportedVersionException, NewerMajorVersionException {
         var matcher = software == null ? null : RECOGNIZED.matcher(software);
 
         if (matcher == null || !matcher.matches()) {
@@ -80,6 +90,10 @@ final class SoftwareProvenance {
 
         if (parsed.isLowerThan(MIN_VERSION)) {
             throw new UnsupportedVersionException(version);
+        }
+
+        if (parsed.getMajor() > CURRENT_MAJOR) {
+            throw new NewerMajorVersionException(version);
         }
     }
 }

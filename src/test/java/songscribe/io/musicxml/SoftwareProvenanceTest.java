@@ -27,6 +27,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.semver4j.Semver;
 
 import songscribe.UnitTest;
+import songscribe.Version;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -34,23 +35,37 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Covers {@link SoftwareProvenance#check}: which {@code <software>} values pass, which are
- * refused as written by another program, and which as a SongScribe version this program does
- * not read.
+ * refused as written by another program, which as a SongScribe version this program does
+ * not read, and which as a SongScribe of a newer major version.
  */
 class SoftwareProvenanceTest extends UnitTest {
 
+    private static final Semver CURRENT_VERSION = new Semver(Version.PUBLIC_VERSION);
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("acceptedSoftwareValues")
-    void testCheckAcceptsSongScribeAtOrAboveMinimumVersion(String software) {
+    void testCheckAcceptsSongScribeFromTheMinimumVersionThroughThisMajorVersion(String software) {
         assertThatCode(() -> SoftwareProvenance.check(software)).doesNotThrowAnyException();
     }
 
     static Stream<String> acceptedSoftwareValues() {
         return Stream.of(
             SoftwareProvenance.SOFTWARE,
-            "SongScribe " + SoftwareProvenance.MIN_VERSION,
-            "SongScribe 3.0.0"
+            SoftwareProvenance.software(SoftwareProvenance.MIN_VERSION),
+            SoftwareProvenance.software(CURRENT_VERSION.nextMinor().getVersion()),
+            SoftwareProvenance.software(CURRENT_VERSION.nextPatch().getVersion())
         );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("newerMajorVersionValues")
+    void testCheckRefusesSongScribeOfANewerMajorVersion(String software) {
+        assertThatExceptionOfType(NewerMajorVersionException.class)
+            .isThrownBy(() -> SoftwareProvenance.check(software));
+    }
+
+    static Stream<String> newerMajorVersionValues() {
+        return Stream.of(SoftwareProvenance.software(CURRENT_VERSION.nextMajor().getVersion()));
     }
 
     @ParameterizedTest(name = "\"{0}\"")
@@ -76,6 +91,6 @@ class SoftwareProvenanceTest extends UnitTest {
         assertThat(minimum).isNotNull();
         var belowMinimum = (minimum.getMajor() - 1) + ".9.9";
 
-        return Stream.of("SongScribe 2.x", "SongScribe " + belowMinimum);
+        return Stream.of(SoftwareProvenance.software("2.x"), SoftwareProvenance.software(belowMinimum));
     }
 }

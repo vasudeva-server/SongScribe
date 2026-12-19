@@ -144,15 +144,6 @@ final class HeaderMapper {
         song.setFonts(documentFonts);
     }
 
-    /**
-     * Called before any mapping, so a foreign document reports its provenance even when its
-     * content would also trip a mapper.
-     */
-    static void checkProvenance(ScorePartwise score)
-        throws ForeignSoftwareException, UnsupportedVersionException {
-        SoftwareProvenance.check(ProxyMusicAccess.software(score));
-    }
-
     private void mapScore(ScorePartwise score) throws SAXException {
         mapMovement(score);
         mapIdentification(score);

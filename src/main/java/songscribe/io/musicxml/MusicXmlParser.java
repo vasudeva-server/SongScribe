@@ -19,11 +19,13 @@
  */
 package songscribe.io.musicxml;
 
-import java.io.FilterInputStream;
-import java.io.FilterReader;
-import java.io.StringReader;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Optional;
+import java.util.Set;
 import javax.xml.XMLConstants;
+import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -39,16 +41,16 @@ import org.audiveris.proxymusic.ScorePartwise;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import songscribe.io.DamagedDocumentException;
-import songscribe.io.SafeXmlParser;
+import songscribe.io.HardenedXmlFactories;
 import songscribe.util.Utils;
 
 /**
  * Parses MusicXML text into a {@link ScorePartwise} object graph, and refuses a document that is
- * not a {@code score-partwise} of a version this program reads.
+ * not a {@code score-partwise} of a version this program reads, or that a SongScribe this program
+ * reads did not write.
  *
  * <p>{@code parse} may be called from any thread, and from several at once: the startup warm-up
  * and an open can overlap. Each call makes its own stream reader factory and its own
@@ -71,64 +73,214 @@ final class MusicXmlParser {
 
     private static final String XLINK_SCHEMA = "xlink.xsd";
 
+    /** The children of {@code score-partwise} that the schema places before {@code identification}. */
+    private static final Set<String> PRECEDING_IDENTIFICATION =
+        Set.of(MusicXmlTags.WORK, MusicXmlTags.MOVEMENT_NUMBER, MusicXmlTags.MOVEMENT_TITLE);
+
     private static final String WARM_UP_DOCUMENT =
-        "<" + MusicXmlTags.SCORE_PARTWISE + ' ' + MusicXmlTags.ATTR_VERSION + "=\"" +
-        MusicXmlTags.VERSION_VALUE + "\"/>";
+        '<' + MusicXmlTags.SCORE_PARTWISE + ' ' + MusicXmlTags.ATTR_VERSION + "=\"" + MusicXmlTags.VERSION_VALUE + "\">" +
+        '<' + MusicXmlTags.IDENTIFICATION + "><" + MusicXmlTags.ENCODING + "><" + MusicXmlTags.SOFTWARE + '>' +
+        SoftwareProvenance.SOFTWARE +
+        "</" + MusicXmlTags.SOFTWARE + "></" + MusicXmlTags.ENCODING + "></" + MusicXmlTags.IDENTIFICATION + '>' +
+        "</" + MusicXmlTags.SCORE_PARTWISE + '>';
 
     /** Compiled once because compiling it takes far longer than reading a song. */
     private static final Schema SCHEMA = newSchema();
 
     private MusicXmlParser() {}
 
-    /**
-     * Opening a file runs on the event dispatch thread, where the first open would otherwise stall
-     * while the binding model is built.
-     */
     static void warmUp() {
         try {
-            parse(new InputSource(new StringReader(WARM_UP_DOCUMENT)));
-        } catch (DamagedDocumentException e) {
+            parse(WARM_UP_DOCUMENT.getBytes(StandardCharsets.UTF_8));
+        } catch (SAXException e) {
             throw new IllegalStateException("The MusicXML warm-up document was refused", e);
         }
     }
 
     /**
      * Refuses a document that is not SongScribe's own or is damaged, rather than loading part of it.
-     * Refused: a document that is not well-formed, whose root is not {@code score-partwise}, whose
-     * {@code version} is missing, unparseable or older than {@link MusicXmlTags#VERSION_VALUE}, that
-     * holds a word off its schema list, or that holds a number that does not parse. Any other
-     * departure from the schema is tolerated, because older files of this program are not known to
-     * be schema-valid.
+     * A {@code version} newer than {@link MusicXmlTags#VERSION_VALUE} is accepted. Any departure
+     * from the schema that no clause below names is tolerated, because older files of this program
+     * are not known to be schema-valid.
      *
-     * @param source carries a character or byte stream, which the caller opened and closes: this
-     *     method never closes it
-     * @throws DamagedDocumentException for each refusal above, whatever its cause; the user is shown
-     *     one result for all of them
-     * @throws IllegalArgumentException if {@code source} carries no stream
+     * <p>Who wrote the document is judged from its {@code <software>} once the root and its
+     * {@code version} pass, and before anything after {@code <identification>} is read: a document
+     * of another program, or of a SongScribe version this program does not read, gets that refusal
+     * whatever the rest of it holds.
+     *
+     * <p>A document with a {@code DOCTYPE} is accepted, and nothing that the {@code DOCTYPE} names
+     * is fetched. Another program's export carries a {@code DOCTYPE} naming musicxml.org, and must
+     * reach the judgment of who wrote it rather than be refused as damaged.
+     *
+     * @throws DamagedDocumentException if the document is not well-formed; its entities expand past
+     *     the runtime's limit; its root is not
+     *     {@code score-partwise}; its {@code version} is missing, unparseable or older than
+     *     {@link MusicXmlTags#VERSION_VALUE}; it holds a word off its schema list; or it holds a
+     *     number, integer or decimal, in an element or an attribute, that does not parse. The user is
+     *     shown one result for all of these.
+     * @throws ForeignSoftwareException if another program wrote the document
+     * @throws UnsupportedVersionException if a SongScribe version that this program does not read
+     *     wrote the document
+     * @throws NewerMajorVersionException if a SongScribe of a newer major version than this program
+     *     wrote the document
      */
-    static ScorePartwise parse(InputSource source) throws DamagedDocumentException {
-        try {
-            var streamReader = SafeXmlParser.newHardenedStaxFactory().createXMLStreamReader(streamSourceFor(source));
+    static ScorePartwise parse(byte[] document)
+        throws DamagedDocumentException, ForeignSoftwareException, UnsupportedVersionException,
+        NewerMajorVersionException {
+        var factory = HardenedXmlFactories.newHardenedStaxFactory();
 
-            try {
-                return parse(streamReader);
-            } finally {
-                // Frees the parser's own buffers. Per the StAX contract this does not
-                // touch the underlying stream, which belongs to whoever opened it.
-                closeQuietly(streamReader);
-            }
+        try {
+            var software = read(factory, document, MusicXmlParser::readSoftware);
+
+            SoftwareProvenance.check(software.orElse(null));
+
+            return read(factory, document, MusicXmlParser::unmarshal);
         } catch (XMLStreamException e) {
             throw new DamagedDocumentException(parseFailureMessage(null, e), e);
         }
     }
 
-    private static ScorePartwise parse(XMLStreamReader streamReader)
+    @FunctionalInterface
+    private interface StreamRead<T> {
+        T read(XMLStreamReader streamReader) throws DamagedDocumentException, XMLStreamException;
+    }
+
+    /** Each call reads the document from its first byte, with a reader of its own. */
+    private static <T> T read(XMLInputFactory factory, byte[] document, StreamRead<T> streamRead)
         throws DamagedDocumentException, XMLStreamException {
+        var streamReader = factory.createXMLStreamReader(new StreamSource(new ByteArrayInputStream(document)));
+
+        try {
+            return streamRead.read(streamReader);
+        } finally {
+            closeQuietly(streamReader);
+        }
+    }
+
+    /**
+     * Reads no further than the end of {@code <identification>}, or the first child of the root that
+     * the schema places after it, so that nothing past the header can stop the judgment of who wrote
+     * the document.
+     *
+     * @return the text of the first {@code <software>} of the root's {@code <identification>}
+     *     {@code <encoding>}, or empty when there is none
+     */
+    private static Optional<String> readSoftware(XMLStreamReader streamReader)
+        throws DamagedDocumentException, XMLStreamException {
+        moveToRoot(streamReader);
+        checkFormat(streamReader.getLocalName(), streamReader.getAttributeValue(null, MusicXmlTags.ATTR_VERSION));
+
+        while (nextChild(streamReader)) {
+            var name = streamReader.getLocalName();
+
+            if (MusicXmlTags.IDENTIFICATION.equals(name)) {
+                return softwareOfIdentification(streamReader);
+            }
+
+            if (!PRECEDING_IDENTIFICATION.contains(name)) {
+                break;
+            }
+
+            skipElement(streamReader);
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * @param streamReader at the start of {@code <identification>}; left at its end
+     */
+    private static Optional<String> softwareOfIdentification(XMLStreamReader streamReader) throws XMLStreamException {
+        Optional<String> software = Optional.empty();
+
+        while (nextChild(streamReader)) {
+            if (software.isEmpty() && MusicXmlTags.ENCODING.equals(streamReader.getLocalName())) {
+                software = softwareOfEncoding(streamReader);
+            } else {
+                skipElement(streamReader);
+            }
+        }
+
+        return software;
+    }
+
+    /**
+     * @param streamReader at the start of {@code <encoding>}; left at its end
+     */
+    private static Optional<String> softwareOfEncoding(XMLStreamReader streamReader) throws XMLStreamException {
+        Optional<String> software = Optional.empty();
+
+        while (nextChild(streamReader)) {
+            if (software.isEmpty() && MusicXmlTags.SOFTWARE.equals(streamReader.getLocalName())) {
+                software = Optional.of(textOf(streamReader));
+            } else {
+                skipElement(streamReader);
+            }
+        }
+
+        return software;
+    }
+
+    /**
+     * @param streamReader at the start of an element or at the end of one of its children
+     * @return {@code true} at the start of its next child, or {@code false} at the element's end
+     */
+    private static boolean nextChild(XMLStreamReader streamReader) throws XMLStreamException {
+        while (true) {
+            var event = streamReader.next();
+
+            if (event == XMLStreamConstants.START_ELEMENT) {
+                return true;
+            }
+
+            if (event == XMLStreamConstants.END_ELEMENT) {
+                return false;
+            }
+        }
+    }
+
+    /**
+     * @param streamReader at the start of an element; left at its end
+     */
+    private static void skipElement(XMLStreamReader streamReader) throws XMLStreamException {
+        while (nextChild(streamReader)) {
+            skipElement(streamReader);
+        }
+    }
+
+    /**
+     * Unlike {@link XMLStreamReader#getElementText()}, keeps the text of nested elements rather than
+     * refusing them, so that a departure from the schema here is tolerated as it is elsewhere.
+     *
+     * @param streamReader at the start of an element; left at its end
+     */
+    private static String textOf(XMLStreamReader streamReader) throws XMLStreamException {
+        var text = new StringBuilder();
+        var depth = 1;
+
+        while (depth > 0) {
+            switch (streamReader.next()) {
+                case XMLStreamConstants.START_ELEMENT -> depth++;
+                case XMLStreamConstants.END_ELEMENT -> depth--;
+                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.CDATA, XMLStreamConstants.SPACE ->
+                    text.append(streamReader.getText());
+                default -> {
+                }
+            }
+        }
+
+        return text.toString();
+    }
+
+    private static void moveToRoot(XMLStreamReader streamReader) throws XMLStreamException {
         while (streamReader.getEventType() != XMLStreamConstants.START_ELEMENT) {
             streamReader.next();
         }
+    }
 
-        checkFormat(streamReader.getLocalName(), streamReader.getAttributeValue(null, MusicXmlTags.ATTR_VERSION));
+    private static ScorePartwise unmarshal(XMLStreamReader streamReader)
+        throws DamagedDocumentException, XMLStreamException {
+        moveToRoot(streamReader);
 
         var handler = new RefusingHandler(streamReader);
         var unmarshaller = MusicXmlBinding.newUnmarshaller(handler);
@@ -146,7 +298,7 @@ final class MusicXmlParser {
         } catch (NumberFormatException e) {
             // Not every conversion reaches the event handler: a malformed decimal goes
             // straight to BigDecimal's constructor and leaves the unmarshaller
-            // unwrapped, which would escape read()'s declared exceptions entirely.
+            // unwrapped, which would escape parse()'s declared exceptions entirely.
             throw new DamagedDocumentException(parseFailureMessage(describeLocation(streamReader), e), e);
         }
     }
@@ -310,40 +462,6 @@ final class MusicXmlParser {
         }
 
         return new StreamSource(url.toExternalForm());
-    }
-
-    /**
-     * A stream the caller supplied belongs to the caller: this class never closes it. The JDK's
-     * parser closes the stream it reads when it reaches the end of the document, so the stream
-     * reaches it behind a wrapper that ignores {@code close}.
-     */
-    private static StreamSource streamSourceFor(InputSource source) {
-        var characterStream = source.getCharacterStream();
-        var byteStream = source.getByteStream();
-
-        StreamSource streamSource;
-
-        if (characterStream != null) {
-            streamSource = new StreamSource(new FilterReader(characterStream) {
-                @Override
-                public void close() {}
-            });
-        } else if (byteStream != null) {
-            streamSource = new StreamSource(new FilterInputStream(byteStream) {
-                @Override
-                public void close() {}
-            });
-        } else {
-            throw new IllegalArgumentException("MusicXML input source carries no stream");
-        }
-
-        var systemId = source.getSystemId();
-
-        if (systemId != null) {
-            streamSource.setSystemId(systemId);
-        }
-
-        return streamSource;
     }
 
     private static Exception causeOf(JAXBException e) {

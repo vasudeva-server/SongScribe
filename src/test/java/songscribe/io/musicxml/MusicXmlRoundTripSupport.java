@@ -20,14 +20,13 @@
 
 package songscribe.io.musicxml;
 
-import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.audiveris.proxymusic.BarStyle;
 import org.audiveris.proxymusic.ScorePartwise;
-import org.xml.sax.InputSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.NoteValue;
@@ -94,8 +93,6 @@ final class MusicXmlRoundTripSupport {
     static final String ENDING         = "ending";
     static final String BEAT_UNIT      = "beat-unit";
     static final String WORDS          = "words";
-    static final String IDENTIFICATION = "identification";
-    static final String ENCODING       = "encoding";
 
     static final String ATTR_NEW_SYSTEM   = "new-system";
     static final String ATTR_LOCATION     = "location";
@@ -130,9 +127,9 @@ final class MusicXmlRoundTripSupport {
      * so a fixture that emits two loses whichever it did not keep.
      */
     static final String SOFTWARE_ENCODING =
-        "    " + openTag(ENCODING) + '\n' +
+        "    " + openTag(MusicXmlTags.ENCODING) + '\n' +
         "      " + element(MusicXmlTags.SOFTWARE, SoftwareProvenance.SOFTWARE) + '\n' +
-        "    " + closeTag(ENCODING) + '\n';
+        "    " + closeTag(MusicXmlTags.ENCODING) + '\n';
 
     /**
      * Minimal SongScribe provenance block. Every hand-built {@code <score-partwise>}
@@ -142,9 +139,9 @@ final class MusicXmlRoundTripSupport {
      * root element so future fixtures inherit the tag instead of silently breaking.
      */
     static final String SOFTWARE_IDENTIFICATION =
-        "  " + openTag(IDENTIFICATION) + '\n' +
+        "  " + openTag(MusicXmlTags.IDENTIFICATION) + '\n' +
         SOFTWARE_ENCODING +
-        "  " + closeTag(IDENTIFICATION) + '\n';
+        "  " + closeTag(MusicXmlTags.IDENTIFICATION) + '\n';
 
     private static final String MISCELLANEOUS = "miscellaneous";
     private static final String MISCELLANEOUS_FIELD = "miscellaneous-field";
@@ -157,6 +154,9 @@ final class MusicXmlRoundTripSupport {
 
     private static final String MIDDLE_C_STEP = "C";
     private static final String MIDDLE_C_OCTAVE = "4";
+
+    /** A {@code <step>} that is off its schema list, which the schema refuses. */
+    static final String GARBLED_STEP = "H";
 
     /** The {@code <pitch>} of middle C. */
     static final String MIDDLE_C_PITCH = pitchInMiddleCOctave(MIDDLE_C_STEP);
@@ -200,13 +200,13 @@ final class MusicXmlRoundTripSupport {
      */
     static String scoreWithIdentification(String creators, String fields) {
         var identification =
-            openTag(IDENTIFICATION) +
+            openTag(MusicXmlTags.IDENTIFICATION) +
             creators +
             SOFTWARE_ENCODING +
             openTag(MISCELLANEOUS) +
             fields +
             closeTag(MISCELLANEOUS) +
-            closeTag(IDENTIFICATION);
+            closeTag(MusicXmlTags.IDENTIFICATION);
 
         return scoreWithMeasureBody(middleCEighth()).replace(SOFTWARE_IDENTIFICATION, identification);
     }
@@ -335,7 +335,7 @@ final class MusicXmlRoundTripSupport {
     }
 
     static SongLoad.LoadedSong parseResult(String xml) throws Exception {
-        return MusicXmlReader.read(new InputSource(new StringReader(xml)), SongFactory.TEST_LINE_WIDTH);
+        return MusicXmlReader.read(xml.getBytes(StandardCharsets.UTF_8), SongFactory.TEST_LINE_WIDTH);
     }
 
     static Song roundTrip(Song song) throws Exception {

@@ -52,7 +52,7 @@ public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadR
      */
     record ParseError(File file, SAXException cause) implements Failure {}
 
-    record NewerVersion(File file, SongIO.NewerVersionException cause) implements Failure {}
+    record NewerVersion(File file, SAXException cause) implements Failure {}
 
     record WrongSoftware(File file, @Nullable String software) implements Failure {}
 

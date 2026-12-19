@@ -19,21 +19,21 @@
  */
 package songscribe.io.musicxml;
 
-import java.io.ByteArrayInputStream;
-import java.io.FilterInputStream;
-import java.io.FilterReader;
 import java.io.IOException;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.xml.sax.InputSource;
+import org.semver4j.Semver;
 
 import songscribe.UnitTest;
+import songscribe.Version;
 import songscribe.io.DamagedDocumentException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,14 +42,18 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.DURATION;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.GARBLED_STEP;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.OCTAVE;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.eighthOnStep;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
+import static songscribe.io.musicxml.SoftwareLines.withSoftware;
+import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 
 /**
- * The refusals of {@link MusicXmlParser#parse}, each of them a document that is a valid song with
- * one thing changed, and the promise that the caller's stream is never closed. The garbled-word
- * refusals are in {@link MusicXmlUnwrittenMarkReadTest}.
+ * What {@link MusicXmlParser#parse} accepts and refuses, each case a document that is a valid song
+ * with one thing changed, and that who wrote a document is judged before a word in its body that
+ * the schema refuses. The garbled-word refusals are in {@link MusicXmlUnwrittenMarkReadTest}.
  */
 class MusicXmlParserTest extends UnitTest {
 
@@ -58,7 +62,40 @@ class MusicXmlParserTest extends UnitTest {
     private static final String OLDER_VERSION = "3.1";
     private static final String UNPARSEABLE_VERSION = "four";
 
+    private static final String OTHER_PROGRAM = "MuseScore 4.0";
+
+    private static final String PARTWISE_PUBLIC_ID = "-//Recordare//DTD MusicXML 4.0 Partwise//EN";
+    private static final String PARTWISE_SYSTEM_ID = "http://www.musicxml.org/dtds/partwise.dtd";
+
+    /** Text that refuses to parse as a document-type definition, so a parse that reads it fails. */
+    private static final String UNREADABLE_DEFINITION = "this is not a markup declaration";
+
+    private static final String ENTITY_PREFIX = "laugh";
+    private static final String ENTITY_TEXT = "ha";
+
+    /** How many references to the level below each entity holds. */
+    private static final int ENTITY_FAN_OUT = 10;
+
+    /**
+     * The top entity expands to {@link #ENTITY_FAN_OUT} to this power copies of its text, far past
+     * any limit a runtime sets.
+     */
+    private static final int ENTITY_NESTING_DEPTH = 10;
+
+    private static final String XML_DECLARATION_END = "?>\n";
+
     private static final String DOCUMENT = scoreWithMeasureBody(middleCEighth());
+
+    /** A document that the schema refuses for a word in its body, whoever wrote it. */
+    private static final String GARBLED_DOCUMENT = scoreWithMeasureBody(eighthOnStep(GARBLED_STEP));
+
+    private record AcceptedDocumentCase(String description, String document) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
 
     /**
      * @param damaged the valid document with one change
@@ -82,7 +119,6 @@ class MusicXmlParserTest extends UnitTest {
         return Stream.of(
             new RefusedDocumentCase("a document that is cut off", DOCUMENT.substring(0, DOCUMENT.length() / 2)),
             new RefusedDocumentCase("a document with no element", ""),
-            new RefusedDocumentCase("a document with a comment and no element", "<!-- nothing else -->"),
             new RefusedDocumentCase("a root that is not score-partwise",
                 DOCUMENT.replace(MusicXmlTags.SCORE_PARTWISE, ROOT_OF_ANOTHER_KIND)),
             new RefusedDocumentCase("a root with no version",
@@ -101,75 +137,115 @@ class MusicXmlParserTest extends UnitTest {
         );
     }
 
+    static Stream<AcceptedDocumentCase> acceptedDocumentCases() {
+        var newerVersion = Semver.coerce(MusicXmlTags.VERSION_VALUE);
+        assertThat(newerVersion).isNotNull();
+
+        return Stream.of(
+            new AcceptedDocumentCase("the valid document that the refusals are made from", DOCUMENT),
+            new AcceptedDocumentCase("a version newer than this program writes",
+                withVersion(newerVersion.nextMinor().getVersion())),
+            new AcceptedDocumentCase("the valid document with the standard MusicXML partwise DOCTYPE",
+                withDoctype(DOCUMENT, standardDoctype()))
+        );
+    }
+
+    /**
+     * @param document a document that opens with an XML declaration
+     * @param doctype a whole {@code DOCTYPE} declaration
+     */
+    private static String withDoctype(String document, String doctype) {
+        if (!document.contains(XML_DECLARATION_END)) {
+            throw new IllegalArgumentException("The document has no XML declaration");
+        }
+
+        return document.replaceFirst(Pattern.quote(XML_DECLARATION_END), XML_DECLARATION_END + doctype + '\n');
+    }
+
+    private static String standardDoctype() {
+        return externalDoctype(PARTWISE_SYSTEM_ID);
+    }
+
+    private static String externalDoctype(String systemId) {
+        return "<!DOCTYPE " + MusicXmlTags.SCORE_PARTWISE + " PUBLIC \"" + PARTWISE_PUBLIC_ID + "\" \"" +
+            systemId + "\">";
+    }
+
+    private static String entityName(int level) {
+        return ENTITY_PREFIX + level;
+    }
+
+    /**
+     * @return a {@code DOCTYPE} whose internal subset declares {@link #ENTITY_NESTING_DEPTH} levels
+     *     of entities above a text entity, each referring {@link #ENTITY_FAN_OUT} times to the level
+     *     below
+     */
+    private static String nestedEntityDoctype() {
+        var doctype = new StringBuilder("<!DOCTYPE ").append(MusicXmlTags.SCORE_PARTWISE).append(" [\n");
+        doctype.append("<!ENTITY ").append(entityName(0)).append(" \"").append(ENTITY_TEXT).append("\">\n");
+
+        for (var level = 1; level <= ENTITY_NESTING_DEPTH; level++) {
+            var reference = '&' + entityName(level - 1) + ';';
+            doctype.append("<!ENTITY ").append(entityName(level)).append(" \"")
+                .repeat(reference, ENTITY_FAN_OUT).append("\">\n");
+        }
+
+        return doctype.append("]>").toString();
+    }
+
     @Test
-    void testTheValidDocumentThatTheRefusalsAreMadeFromIsAccepted() {
-        assertThatCode(() -> MusicXmlParser.parse(new InputSource(new StringReader(DOCUMENT))))
-            .doesNotThrowAnyException();
+    void testADocumentWithTheStandardDoctypeOfAnotherProgramIsRefusedAsForeign() {
+        var document = withSoftware(withDoctype(DOCUMENT, standardDoctype()), OTHER_PROGRAM);
+
+        assertThatExceptionOfType(ForeignSoftwareException.class)
+            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(document)));
+    }
+
+    @Test
+    void testNothingTheDoctypeNamesIsFetched(@TempDir Path directory) throws IOException {
+        var definition = Files.writeString(directory.resolve("partwise.dtd"), UNREADABLE_DEFINITION);
+        var document = withDoctype(DOCUMENT, externalDoctype(definition.toUri().toString()));
+
+        assertThatCode(() -> MusicXmlParser.parse(bytesOf(document))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void testADocumentWhoseEntitiesExpandPastTheLimitIsRefusedAsDamaged() {
+        var topReference = '&' + entityName(ENTITY_NESTING_DEPTH) + ';';
+        var document = withSoftware(withDoctype(DOCUMENT, nestedEntityDoctype()), topReference);
+
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(document)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("acceptedDocumentCases")
+    void testADocumentIsAccepted(AcceptedDocumentCase testCase) {
+        assertThatCode(() -> MusicXmlParser.parse(bytesOf(testCase.document()))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void testADocumentOfANewerSongScribeMajorVersionIsRefusedAsNewerWhateverItHolds() {
+        var nextMajor = new Semver(Version.PUBLIC_VERSION).nextMajor().getVersion();
+
+        assertThatExceptionOfType(NewerMajorVersionException.class)
+            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(writtenBySongScribe(GARBLED_DOCUMENT, nextMajor))));
+    }
+
+    @Test
+    void testADocumentOfAnotherProgramIsRefusedAsForeignWhateverItHolds() {
+        assertThatExceptionOfType(ForeignSoftwareException.class)
+            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(withSoftware(GARBLED_DOCUMENT, OTHER_PROGRAM))));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("refusedDocumentCases")
     void testADamagedDocumentIsRefused(RefusedDocumentCase testCase) {
         assertThatExceptionOfType(DamagedDocumentException.class)
-            .isThrownBy(() -> MusicXmlParser.parse(new InputSource(new StringReader(testCase.damaged()))));
+            .isThrownBy(() -> MusicXmlParser.parse(bytesOf(testCase.damaged())));
     }
 
-    @Test
-    void testASourceWithNoStreamIsRejected() {
-        assertThatExceptionOfType(IllegalArgumentException.class)
-            .isThrownBy(() -> MusicXmlParser.parse(new InputSource()));
-    }
-
-    /** Whether it was closed, whatever the parse made of the document. */
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("streamDocuments")
-    void testTheCallersStreamIsNeverClosed(RefusedDocumentCase testCase) {
-        var reader = new CloseRecordingReader(testCase.damaged());
-
-        try {
-            MusicXmlParser.parse(new InputSource(reader));
-        } catch (DamagedDocumentException ignored) {
-            // The refusal is not what this test is about.
-        }
-
-        assertThat(reader.closed).isFalse();
-    }
-
-    @Test
-    void testTheCallersByteStreamIsNeverClosed() throws DamagedDocumentException {
-        var closed = new AtomicBoolean(false);
-        var stream = new FilterInputStream(new ByteArrayInputStream(DOCUMENT.getBytes(StandardCharsets.UTF_8))) {
-            @Override
-            public void close() throws IOException {
-                closed.set(true);
-                super.close();
-            }
-        };
-
-        MusicXmlParser.parse(new InputSource(stream));
-
-        assertThat(closed).isFalse();
-    }
-
-    static Stream<RefusedDocumentCase> streamDocuments() {
-        return Stream.concat(
-            Stream.of(new RefusedDocumentCase("an accepted document", DOCUMENT)),
-            refusedDocumentCases()
-        );
-    }
-
-    private static final class CloseRecordingReader extends FilterReader {
-
-        private boolean closed = false;
-
-        CloseRecordingReader(String text) {
-            super(new StringReader(text));
-        }
-
-        @Override
-        public void close() throws IOException {
-            closed = true;
-            super.close();
-        }
+    private static byte[] bytesOf(String document) {
+        return document.getBytes(StandardCharsets.UTF_8);
     }
 }

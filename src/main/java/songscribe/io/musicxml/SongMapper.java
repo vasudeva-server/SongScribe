@@ -28,9 +28,6 @@ import songscribe.dom.Ss;
 
 /**
  * Turns an unmarshalled {@link ScorePartwise} graph into a loaded song.
- *
- * <p>Takes no {@code File}: it never learns where the bytes came from. A caller that needs a
- * document name in a message passes a {@code String}.
  */
 final class SongMapper {
 
@@ -38,12 +35,6 @@ final class SongMapper {
     }
 
     static SongLoad.LoadedSong map(ScorePartwise score, Ss lineWidth) throws SAXException, RefusedSongException {
-        // Before any mapping, so no Song is built from a document this program did not write.
-        // The gate reads what unmarshalling already produced: a file too damaged to unmarshal
-        // has failed before it runs, and a SongScribe file whose content is corrupt still
-        // passes here and reports the corruption a mapper finds.
-        HeaderMapper.checkProvenance(score);
-
         var header = HeaderMapper.read(score, lineWidth);
 
         return SongLoad.run(header.storedLayout(), song -> {

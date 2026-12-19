@@ -85,7 +85,6 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     private static final String GARBLED_BAR_STYLE = "lihgt-heavy";
     private static final String GARBLED_REPEAT_DIRECTION = "bakward";
     private static final String GARBLED_ACCIDENTAL = "shrap";
-    private static final String GARBLED_STEP = "H";
     private static final String GARBLED_WEDGE_TYPE = "cresendo";
 
     private static final String WRITTEN_STEP = Step.C.value();
@@ -134,7 +133,7 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
             new UnwrittenMarkCase("an accidental that is no MusicXML word",
                 accidentalBody(AccidentalValue.SHARP.value()), accidentalBody(GARBLED_ACCIDENTAL)),
             new UnwrittenMarkCase("a pitch step that is no MusicXML word",
-                middleCEighth(), eighthOnStep(GARBLED_STEP)),
+                middleCEighth(), eighthOnStep(MusicXmlRoundTripSupport.GARBLED_STEP)),
             new UnwrittenMarkCase("a hairpin type that is no MusicXML word",
                 hairpinBody(WedgeType.CRESCENDO.value()), hairpinBody(GARBLED_WEDGE_TYPE)),
             withoutPart("a pitched note with no step",

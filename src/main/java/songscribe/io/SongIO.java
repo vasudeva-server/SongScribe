@@ -145,7 +145,7 @@ public final class SongIO {
          */
         @Override
         public InputSource resolveEntity(String publicId, String systemId) {
-            return SafeXmlParser.emptyEntitySource();
+            return HardenedXmlFactories.emptyEntitySource();
         }
 
         @Override
