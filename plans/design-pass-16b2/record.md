@@ -23,7 +23,7 @@ the class: `unmarshal`, `INPUT_FACTORY`, `SCHEMA`, `ENUMERATION_RULE`, `ENTITY_E
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -91,20 +91,15 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 5.** No case of `MusicXmlUnwrittenMarkReadTest` covers the `NumberFormatException` branch of
-  `refuses` (`MusicXmlParser`); `MusicXmlDamagedNumberReadTest` (16d) was not read.
 - **→ Pass 16d.** `MusicXmlReader.read(InputSource, Ss)` (`io/musicxml/MusicXmlReader.java:46`) admits
   a source with no stream; its parameter type is the owner of that invariant. It still declares
   `IOException`, which `parse` stops throwing under C4 of step 2.
 - **→ Pass 16c.** `MusicXmlSchemaTest.java:140` validates against
   `reference/musicxml-4.0-schema/musicxml.xsd`, not the jar's schema that the parser compiles
   (`MusicXmlParser.MUSICXML_SCHEMA`): there are two schema copies.
-- **→ Step 5.** `MusicXmlParser.parse` now promises each refusal (not well-formed, root, missing /
-  unparseable / old version, off-list word, unparseable number) and that a stream is never closed;
-  `MusicXmlReader.read` (16d) must carry them to its own contract. Cases for the root, version and
-  well-formedness refusals and for the never-closed stream have no test yet.
-- **→ Step 5.** The garbled-word tests depend on the validator's message prefix
-  `cvc-enumeration-valid` (`ENUMERATION_RULE`).
+- **→ Pass 16d.** `MusicXmlParser.parse` promises each refusal and that a stream is never closed;
+  `MusicXmlReader.read` must carry them to its own contract. `MusicXmlParserTest` (step 5) now covers
+  them at the parser.
 
 ## Domain promises decided
 

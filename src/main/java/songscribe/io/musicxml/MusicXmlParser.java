@@ -19,6 +19,8 @@
  */
 package songscribe.io.musicxml;
 
+import java.io.FilterInputStream;
+import java.io.FilterReader;
 import java.io.StringReader;
 import java.util.ArrayList;
 import javax.xml.XMLConstants;
@@ -315,7 +317,9 @@ final class MusicXmlParser {
     }
 
     /**
-     * A stream the caller supplied belongs to the caller: this class never closes it.
+     * A stream the caller supplied belongs to the caller: this class never closes it. The JDK's
+     * parser closes the stream it reads when it reaches the end of the document, so the stream
+     * reaches it behind a wrapper that ignores {@code close}.
      */
     private static StreamSource streamSourceFor(InputSource source) {
         var characterStream = source.getCharacterStream();
@@ -324,9 +328,15 @@ final class MusicXmlParser {
         StreamSource streamSource;
 
         if (characterStream != null) {
-            streamSource = new StreamSource(characterStream);
+            streamSource = new StreamSource(new FilterReader(characterStream) {
+                @Override
+                public void close() {}
+            });
         } else if (byteStream != null) {
-            streamSource = new StreamSource(byteStream);
+            streamSource = new StreamSource(new FilterInputStream(byteStream) {
+                @Override
+                public void close() {}
+            });
         } else {
             throw new IllegalArgumentException("MusicXML input source carries no stream");
         }
