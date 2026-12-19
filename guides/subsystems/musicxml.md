@@ -33,3 +33,5 @@ Read `MusicXmlWriter` first.
   emits, so a round-trip test cannot catch them.
 - Set no attribute in a namespace other than `xml` on a ProxyMusic object, because the write chain drops
   every namespace declaration and stops the save for any other namespaced attribute.
+- Build every XML parser of a user-opened file, of either format, from `HardenedXmlFactories`
+  (`songscribe.io`), never from a JAXP factory directly.

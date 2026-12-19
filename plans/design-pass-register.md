@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16b2 | MusicXML parse path | `io/musicxml`: the read side of `MusicXmlSerializer` (`unmarshal`, `INPUT_FACTORY`, `SCHEMA` with `xml.xsd` and `xlink.xsd`, `refuses`, `ParsedDocument`) | 🔄 | XML text to the graph. Its caller is 16d. Split from 16b by its step 1; the write side was reviewed by 16b1. Tests: the garbled-word cases of `MusicXmlUnwrittenMarkReadTest`. |
 | 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | ⏳ | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`, `VoltaAlignmentFixtureTest`. |
 | 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
@@ -175,16 +174,15 @@ reviewed.
   `DocumentWasSavedNotification`, `EditWasRefusedNotification`, `EditWasReplayedNotification`,
   `LintInputsDidChangeNotification`, `ModifiedStateDidChangeNotification`,
   `SongDidChangeNotification`, `SongWasEditedNotification`, `UndoStateDidChangeNotification`
-- `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `IndexPair`,
+- `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,
   `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`, `TagName`
 - `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `BarlineStyleMapping`, `BeatUnitMapping`,
   `CreatorType`, `CreditType`, `EndingNumber`, `FontFields`, `ForeignSoftwareException`,
-  `MiscellaneousField`, `MusicXmlBinding`, `MusicXmlLookup`, `MusicXmlTags`, `MusicXmlUnits`,
-  `NoteTypeMapping`, `PitchSpelling`, `RelativeTenths`, `SoftwareProvenance`, `SupportedFeature`,
-  `SyllabicMapping`, `UnsupportedVersionException`, `WedgeTypeMapping`, `XmlToken`; nested in
-  `MusicXmlSerializer`: `Attribute`, `ElementFormatter`, `ElementStream`, `MetronomeReorderer`
-  (with `Child` and `Recording`), `NamespaceFreeHandler`, `StartTag`, `StreamCall`
+  `MiscellaneousField`, `MusicXmlBinding`, `MusicXmlLookup`, `MusicXmlParser`, `MusicXmlSerializer`,
+  `MusicXmlTags`, `MusicXmlUnits`, `NewerMajorVersionException`, `NoteTypeMapping`, `PitchSpelling`,
+  `RelativeTenths`, `SoftwareProvenance`, `SupportedFeature`, `SyllabicMapping`,
+  `UnsupportedVersionException`, `WedgeTypeMapping`, `XmlToken`
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
   `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
   `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `AttachmentLoadPass`, `Attribution`,
@@ -648,15 +646,15 @@ the reason for it is still in hand.
   `metronome-relation` before the last `metronome-note` of a `<metronome>`, because the generated
   model marshals the relation after every note. That is correct only when exactly one
   `metronome-note` follows the relation, and its Javadoc states that precondition
-  (`MusicXmlSerializer.java:354-361`); `DirectionBuilder.buildMetricModulationDirection` must emit
+  (`MusicXmlSerializer.java:332-339`); `DirectionBuilder.buildMetricModulationDirection` must emit
   exactly that, and 16c's gate checks it.
-- **→ Pass 16c.** `ElementFormatter.characters` returns on empty text (`MusicXmlSerializer.java:308`).
+- **→ Pass 16c.** `ElementFormatter.characters` returns on empty text (`MusicXmlSerializer.java:285`).
   JAXB calls `characters` for an empty string value, and the return is what writes that element as
   `<a/>` and not `<a></a>`. 16b1 left the guard because a builder may set an empty string; 16c checks
   whether any builder does. If none can, the guard is dead and goes; if one can, the `<a/>` form is
   the file's promise for it.
 - **→ Pass 16c.** The write chain accepts an attribute only without a namespace or in the XML
-  namespace (`xml:lang`): `NamespaceFreeHandler.attributeName` (`MusicXmlSerializer.java:183-195`)
+  namespace (`xml:lang`): `NamespaceFreeHandler.attributeName` (`MusicXmlSerializer.java:161`)
   throws `IllegalStateException` for any other, which stops the save. Today only
   `HeaderBuilder.java:280` and `:389` (`setLang`) produce a namespaced attribute, and no builder uses
   `Link` or `getOtherAttributes`. A builder that sets an `xlink` attribute must change that method
@@ -664,17 +662,39 @@ the reason for it is still in hand.
   declaration onto the root.
 - **→ Pass 16c.** `MusicXmlWriter.toMusicXml(Song)` and `toMusicXml(Song, Clock)` return the bytes of
   the file in UTF-8 and write nothing; they throw an unchecked exception when the song cannot be
-  written. The encoding is named in one place, `MusicXmlSerializer.CHARSET` (`:78`), which also writes
+  written. The encoding is named in one place, `MusicXmlSerializer.CHARSET` (`:62`), which also writes
   the declaration, so a caller never names a charset. Tests decode with `StandardCharsets.UTF_8`
   (`XmlFixtures.musicXmlDocument`). `MusicXmlOutputFormatTest` pins the exact bytes, and
   `MusicXmlSchemaTest` and the fixture tests pin the output of the builders.
-- **→ Pass 16e.** One refusal type serves both formats: `io/DamagedDocumentException`.
-  `ForeignSoftwareException` and `UnsupportedVersionException` stay separate, with no common supertype,
-  because `SongFileLoader` takes each by name to build a different result (`SongFileLoader.java:141-143`).
-  The loader runs each format through one private `read` that is told which result means "damaged":
-  `ParseError` for `.mssw`, `InvalidFileFormat` for MusicXML (`:83`, `:87`); `InvalidFileFormat` carries
-  the exception. Row 16e decides nothing about which alert a refusal shows: the user settled it (see
-  *Files that cannot open* in *Settled promises*).
+- **→ Pass 16c.** The MusicXML schema exists twice. The parser compiles the copy inside the
+  proxymusic jar (`io/musicxml/MusicXmlParser.java:70`, `MUSICXML_SCHEMA`, with the bundled
+  `xml.xsd` and `xlink.xsd` beside it in `src/main/resources/songscribe/io/musicxml/`), and
+  `MusicXmlSchemaTest.java:140` validates written documents against the copy in
+  `reference/musicxml-4.0-schema/musicxml.xsd`. A difference between them makes the test accept a
+  document the reader refuses, or the reverse. Row 16c decides whether the test uses the jar's
+  schema or a test checks that the two agree.
+- **→ Pass 16d.** `MusicXmlParser.parse` (`io/musicxml/MusicXmlParser.java:127`) has a full contract
+  of its refusals: `DamagedDocumentException` for a damaged document, and
+  `ForeignSoftwareException`, `UnsupportedVersionException` and `NewerMajorVersionException`
+  (all `SAXException`s) for who wrote it, judged before the body is read. `MusicXmlReader.read(File, Ss)`
+  (`MusicXmlReader.java:53`) declares only `SAXException` and has no Javadoc contract, so its
+  callers (`SongFileLoader`, which tells the four apart) cannot learn the refusals from it. Row 16d
+  writes the contract of `read` so that it carries them. `MusicXmlParserTest` already covers each
+  refusal at the parser.
+- **→ Pass 16e.** One refusal type serves both formats for a damaged document:
+  `io/DamagedDocumentException`. Who wrote a `.musicxml` file has three refusals,
+  `ForeignSoftwareException`, `UnsupportedVersionException` and `NewerMajorVersionException`, with no
+  common supertype but `SAXException`, because `SongFileLoader.loadMusicXml` takes each by name to build
+  a different result (`SongFileLoader.java:147-152`). Pass 16b2 settled that a `.musicxml` document is
+  judged by who wrote it before its body is read, so `SongFileLoader.load` returns `WrongSoftware`,
+  `UnsupportedVersion` or `NewerVersion` whatever the file holds after its header (stated in its
+  `@return`). `SongLoadResult.NewerVersion` carries a `SAXException`, the supertype of both formats'
+  causes (`SongIO.NewerVersionException` for `.mssw` at `:138`, `NewerMajorVersionException` for
+  `.musicxml` at `:151`); keep one `NewerVersion` result for both formats. The loader runs each format
+  through one private `read` (`:108`) that is told which result means "damaged": `ParseError` for
+  `.mssw`, `InvalidFileFormat` for MusicXML (`:89`, `:93`); `InvalidFileFormat` carries the exception.
+  Row 16e decides nothing about which alert a refusal shows: the user settled it (see *Files that
+  cannot open* in *Settled promises*).
 - **→ Pass 16e.** `io/SongFileLoader`, `io/SongLoadResult` and `io/SongFileWriter` are not legacy code:
   they open and save a file of either format, and are the one entry that the UI calls for each
   direction (`MainFrame.java:1026`, `ScoreView.java:317`). Row 17 skips `io`, so row 16e reviews them.
@@ -751,8 +771,11 @@ when the user changes the decision.
   is not well formed, holds a damaged value, or holds a mark SongScribe never writes. "Damaged" is shown
   only for an old `.mssw` file. Every "refused as damaged" line above holds, for a MusicXML file, as this
   alert. A file of other software, of an unsupported version, or with a stranded key change keeps its own
-  alert, except that a file of other software or of an unsupported version that holds a garbled word or
-  number shows "Invalid format".
+  alert. A file of other software or of an unsupported version shows its own alert whatever the file
+  holds after its header.
+- A `.musicxml` file written by a SongScribe of a newer major version than the running app's shows the
+  newer-version alert, the same as a newer `.mssw` file, whatever the file holds after its header. A
+  newer minor or patch version opens.
 
 **Fonts**
 

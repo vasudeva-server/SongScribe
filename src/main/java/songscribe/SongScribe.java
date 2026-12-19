@@ -125,6 +125,8 @@ public final class SongScribe {
      */
     private static void warmMusicXml() {
         var warmUp = new Thread(() -> {
+            // The reader goes first: the most recent document can reopen at launch, on the event
+            // dispatch thread, and that open compiles the schema itself if it starts before this.
             runWarmUp(MusicXmlReader::warmUp, "MusicXML reader");
             runWarmUp(MusicXmlWriter::warmUp, "MusicXML writer");
         }, "musicxml-warmup");
