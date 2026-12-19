@@ -91,17 +91,12 @@ review.
 
 `OpNames.changesLabel(MutationBatch)`
 
-  Proposing: when one edit holds several kinds of change, the step is named by the highest of
-  line change, element change, property change (key, document settings), span or tie change,
-  accidental restamp. Of two changes of equal rank, the earlier one names the step.
+  Proposing: of two changes of equal rank in one edit, the earlier one names the step.
 
-  Today: the same. The order is the declaration order of the private `LabelPrecedence` enum and the
-  comparison is strict, so the first of equals wins. So the proposal describes the code.
+  Today: the same. The comparison in `dominantMutation` is strict, so the first of equals wins.
 
-  Also defensible: the last of equals names the step, or an element change outranks a line change
-  (a gesture that inserts a line and a note would then read "Add Note").
+  Also defensible: the last of equals names the step.
 
-  Not settled: `plans/design-pass-register.md` and the guides hold no ranking beyond "a restamp
-  never leads" (`guides/subsystems/undo.md`); the Javadoc and `UndoHistoryTest` at the start commit
-  state no order; `git log -S'SPAN_OR_TIE'` finds only the commit that wrote the enum. The order
-  was read from the body.
+  Not settled: the rank order itself is settled — the Javadoc of `LabelPrecedence` at the start
+  commit declares it weakest first (written in pass 7, `e1cbb8cd`), and pass 13 (`2335c71b`) put
+  the restamp lowest on purpose. No Javadoc, guide, test or decision states the tie rule.
