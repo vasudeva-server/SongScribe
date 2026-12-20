@@ -132,7 +132,8 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
+| 16d1 | Reader header | `io/musicxml`: `HeaderMapper` | 🔄 | The header of the live boundary: `movement-*`, `identification`, `defaults` and `credit` into the song's metadata and stored layout. Tests (`io/musicxml` unless named): `HeaderRoundTripTest`, `MusicXmlDateReadTest`, `MusicSourceReadTest`, `io/SongNumberReadTest`. |
+| 16d2 | Reader body | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The body of the live boundary — converts measures into domain types, and orders the header and the body. Takes the items both halves share. Tests (`io/musicxml`): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
@@ -232,10 +233,6 @@ the reason for it is still in hand.
   switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
   writer's arm.
-- **→ Pass 16d.** Pass 16c moved one promise into `HeaderMapper.mapDefaults`'s Javadoc
-  (`io/musicxml/HeaderMapper.java`): `<page-width>` is the only source of the line width. The writer's
-  `HeaderBuilder.buildDefaults` states nothing about the reader. The contracts step of 16d keeps or
-  restates that sentence with the rest of the class's contract.
 - **→ Pass 18.** What is drawn for a grace note today is an ordinary
   `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
   Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
@@ -586,31 +583,36 @@ the reason for it is still in hand.
   which is posted with the mutations of that song. A handler of a load reaches the new song
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
-- **→ Pass 16d.** `MusicXmlDroppedMarkReadTest` (added by pass 6), `HeaderRoundTripTest`,
-  `MusicXmlDateReadTest` and `io/SongNumberReadTest` (pass 12b), `MusicXmlAnnotationTest` (pass 12c,
+- **→ Pass 16d2.** The map of row 16d split the reader into the header (`16d1`, `HeaderMapper` alone) and the body (`16d2`). It settled that
+  each item both halves share belongs to `16d2`: `ProxyMusicAccess` (the header calls only
+  `jaxbValues`, `HeaderMapper.java:243-244`, and `SongMapper` calls `supports`, `:43`); `SongMapper`,
+  whose one rule — the stored layout before the song, `applyTo` before the measures (`:38-43`) — names
+  members of both halves; the `MusicXmlUnits` wrappers (below); and the two mixed tests,
+  `MusicXmlDamagedNumberReadTest` (page width, line rest, row height and a note offset) and
+  `UnstorableCharacterRoundTripTest` (title and Bengali lyrics, an annotation and two tempos). The map
+  also settled that the span pairing of `MeasureMapper` (`resolve*` and the `Open*` records,
+  `MeasureMapper.java:195`, which read its `pending*` and `changes` fields) is part of `16d2`, not a
+  system of its own. Step 2 of `16d2` decides whether the pairing becomes its own type.
+- **→ Pass 16d2.** `MusicXmlReader.java:50-51` states a fact of the header (the default fonts). The
+  contracts step of `16d2` keeps or moves it, against what `16d1` leaves in `HeaderMapper`'s contract.
+- **→ Pass 16d2.** `ReadAnnotation.fromText` returns null for a corrupt annotation, and its contract
+  states this only in `@return`. Step 3 of `16d2` decides whether a type carries the corrupt case.
+- **→ Pass 16d2.** `MusicXmlDroppedMarkReadTest` (added by pass 6), `MusicXmlAnnotationTest` (pass 12c,
   with an annotation on a bar, and pass 33, whose offset cases state both distances) and
-  `MusicXmlOffsetRoundTripTest` (rewritten by pass 33) are untriaged. Their subject is what the
-  reader takes from a file. `SongNumberReadTest` reads both formats.
-- **→ Pass 16d.** `Line.addTie` (`dom/Line.java`) returns without a change when its anchor is
+  `MusicXmlOffsetRoundTripTest` (rewritten by pass 33) are untriaged. Their subject is what the reader
+  takes from a file.
+- **→ Pass 16d2.** `Line.addTie` (`dom/Line.java`) returns without a change when its anchor is
   already tied. In production, only `TieLoadPass.run` can reach that return, and only when the
-  MusicXML reader gives two `PendingTie`s on one anchor. Row 16d decides whether the reader can
+  MusicXML reader gives two `PendingTie`s on one anchor. Row 16d2 decides whether the reader can
   give that. If it cannot, the return is dead, and the contract of `addTie` can require an untied
   anchor. If it can, the second tie is a duplicate in the file, and the reader states what it
   does with one.
-- **→ Pass 16d.** `HeaderMapper` (`io/musicxml/HeaderMapper.java`) holds eleven `head*` fields and
-  `subtitle` as scratch state: `mapMovement`, `mapIdentification` and `mapCredit` fill them, and
-  `metadata` folds them into one `SongMetadata`. The comment banner over the group is the sign of
-  a missing type: an accumulator that the mapping methods write into and that builds the record
-  once. `fontFieldTexts` is scratch state of the same kind for the fonts. Since pass 12e, one
-  instance is the whole header that a file states: `read` gives it, `storedLayout` answers the
-  values that the load needs before it has a song, and `applyTo` writes the rest. Its name still
-  says that it maps.
-- **→ Pass 16d.** The reader reads `relative-y` as positive upward, as MusicXML defines it, for every
+- **→ Pass 16d2.** The reader reads `relative-y` as positive upward, as MusicXML defines it, for every
   file version and with no `SupportedFeature`. Versions before pass 33 wrote it positive downward,
   but the user confirmed that their files hold no moved mark. `relative-x` of a `<note>` stays behind
   `SupportedFeature.NOTE_RELATIVE_X`, because files of version 2.0.0 hold the layout position of the
   note there.
-- **→ Pass 16d.** Detached elements are written through `ElementWrite.writeDetached`, which checks
+- **→ Pass 16d2.** Detached elements are written through `ElementWrite.writeDetached`, which checks
   and writes in place. The readers do: `io/musicxml/NoteMapper.java:185-192`,
   `io/musicxml/MeasureMapper.java:446`, `:596`, `io/StaffElementIO.java:487-620`,
   `io/DocumentValidation.java:65`. The MusicXML pass keeps a reader's element construction on that
@@ -618,21 +620,22 @@ the reason for it is still in hand.
   a line goes through `Line.write` under `LoadSession`, which records nothing
   (`io/musicxml/MeasureMapper.java:1047`, `io/FormatMigrator.java:63-65`,
   `io/LegacyLyricsImporter.java:339`, `io/DocumentValidation.java:67`).
-- **→ Pass 16d.** `DocumentValidation.attachUnique` (both overloads, `io/DocumentValidation.java:52`, `:75`)
+- **→ Pass 16d2.** `DocumentValidation.attachUnique` (both overloads, `io/DocumentValidation.java:52`, `:75`)
   writes the model: it puts an attachment on an element, on the line (`line.write`, `:67`) or detached
   (`ElementWrite.writeDetached`, `:65`). Every other member of `DocumentValidation` refuses or parses a
-  value. It leaves for a type of the reader, beside `ReadAnnotation`, and row 16d decides it together with
+  value. It leaves for a type of the reader, beside `ReadAnnotation`, and row 16d2 decides it together with
   how a reader writes an element, detached or on a line. Callers: `musicxml/MeasureMapper.java:829`,
   `:841`, `ReadAnnotation.java:63`, `OriginalBodyReader.java:168`, `StaffElementIO.java:398-568`.
   `DocumentValidationTest` does not test its two paths — the refusal of a second attachment of one kind,
-  and the write to a detached element — so 16d tests them where they land.
-- **→ Pass 16d.** `MusicXmlUnits.parseIntOrThrow` and `parseDoubleOrThrow` are not unit conversions: each
+  and the write to a detached element — so 16d2 tests them where they land.
+- **→ Pass 16d2.** `MusicXmlUnits.parseIntOrThrow` and `parseDoubleOrThrow` are not unit conversions: each
   trims the text and calls the `DocumentValidation` member of the same name. Callers:
-  `musicxml/HeaderMapper.java:240`, `:353`, `:392`, `:404`, `musicxml/MeasureMapper.java:875`.
+  `musicxml/HeaderMapper.java:232`, `:345`, `:384`, `:396`, `musicxml/MeasureMapper.java:875`.
   `NoteMapper.java:203` trims the note type token in the same way
-  (`ProxyMusicAccess.requireNoteTypeToken(pmNote).trim()`). Row 16d decides whether a SongScribe-written
-  file ever needs the `trim()`, then deletes the wrappers or makes them a reader member.
-- **→ Pass 16d.** The tables hand the reader the graph's own enums: `AccidentalMapping`,
+  (`ProxyMusicAccess.requireNoteTypeToken(pmNote).trim()`). Row 16d2 decides whether a SongScribe-written
+  file ever needs the `trim()`, then deletes the wrappers or makes them a reader member. The header's
+  calls change with them; pass 16d1 leaves them as they are.
+- **→ Pass 16d2.** The tables hand the reader the graph's own enums: `AccidentalMapping`,
   `BarlineStyleMapping`, `SyllabicMapping`, `WedgeTypeMapping`, `PitchSpelling` and (as `String`, because
   `NoteType.getValue()` is a `String`) `NoteTypeMapping` and `BeatUnitMapping`. Each `fromMusicXml`
   refuses a value the writer never writes with `DamagedDocumentException`, naming the element; do not add
@@ -640,12 +643,12 @@ the reason for it is still in hand.
   absent value that the writer always writes; the accidental and the repeat stay optional.
   `SupportedFeature.declaredIn` takes `ProxyMusicAccess.supports(score)` (`SongMapper.java:60`), so the
   vocabulary never calls `ProxyMusicAccess`. `RelativeTenths` carries a document offset as one value.
-- **→ Pass 16d.** `MusicXmlParser.parse` (`io/musicxml/MusicXmlParser.java:127`) has a full contract
+- **→ Pass 16d2.** `MusicXmlParser.parse` (`io/musicxml/MusicXmlParser.java:127`) has a full contract
   of its refusals: `DamagedDocumentException` for a damaged document, and
   `ForeignSoftwareException`, `UnsupportedVersionException` and `NewerMajorVersionException`
   (all `SAXException`s) for who wrote it, judged before the body is read. `MusicXmlReader.read(File, Ss)`
   (`MusicXmlReader.java:53`) declares only `SAXException` and has no Javadoc contract, so its
-  callers (`SongFileLoader`, which tells the four apart) cannot learn the refusals from it. Row 16d
+  callers (`SongFileLoader`, which tells the four apart) cannot learn the refusals from it. Row 16d2
   writes the contract of `read` so that it carries them. `MusicXmlParserTest` already covers each
   refusal at the parser.
 - **→ Pass 16e.** One refusal type serves both formats for a damaged document:
