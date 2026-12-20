@@ -22,8 +22,7 @@ package songscribe.dom;
 /**
  * The width of every line of a song.
  *
- * @param width positive; the constructor throws {@link IllegalArgumentException} for a width that is
- *     not positive and for one that is no finite number
+ * @param width positive and finite
  */
 public record LineWidth(Ss width) {
 

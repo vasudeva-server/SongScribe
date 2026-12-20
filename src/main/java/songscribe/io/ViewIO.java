@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
@@ -70,19 +71,19 @@ public final class ViewIO {
         private static final Logger LOG = LoggerFactory.getLogger(ViewReader.class);
 
         private final LeafTagText leaf = new LeafTagText();
-        private final Map<FontKey, StringFont> stringFonts = new EnumMap<>(FontKey.class);
+        private final Map<FontKey, DocumentFont> documentFonts = new EnumMap<>(FontKey.class);
         private final Map<String, Consumer<String>> setters = new HashMap<>();
 
         public ViewReader() {
-            var defaults = DocumentFonts.defaultFonts();
             for (var t : FONT_TAGS) {
-                var sf = StringFont.from(defaults, t.key);
+                var key = t.key;
                 var sizeTag = t.sizeTag;
-                stringFonts.put(t.key, sf);
-                setters.put(t.nameTag, v -> sf.name = v);
+                documentFonts.put(key, DocumentFonts.defaultFont(key));
+                setters.put(t.nameTag, v -> documentFonts.computeIfPresent(key, (_, font) -> new DocumentFont(v, font.size())));
                 setters.put(sizeTag, v -> {
                     try {
-                        sf.size = new FontSize(Integer.parseInt(v));
+                        var size = new FontSize(Integer.parseInt(v));
+                        documentFonts.computeIfPresent(key, (_, font) -> new DocumentFont(font.psName(), size));
                     } catch (IllegalArgumentException e) {
                         LOG.warn("Corrupt document: malformed or out-of-range font size for {}: '{}', using default", sizeTag, v);
                     }
@@ -109,34 +110,10 @@ public final class ViewIO {
         }
 
         /**
-         * Roles absent from the block fall through to {@link DocumentFonts#defaultFonts()}.
+         * Roles absent from the block fall through to {@link DocumentFonts#defaultFont(FontKey)}.
          */
         public DocumentFonts getDocumentFonts() {
-            var fonts = DocumentFonts.defaultFonts();
-
-            for (var entry : stringFonts.entrySet()) {
-                var stringFont = entry.getValue();
-                fonts = fonts.withFont(entry.getKey(), stringFont.name, stringFont.size);
-            }
-
-            return fonts;
-        }
-
-        private static class StringFont {
-
-            String name;
-            FontSize size;
-
-            StringFont(String name, FontSize size) {
-                this.name = name;
-                this.size = size;
-            }
-
-            static StringFont from(DocumentFonts defaults, FontKey key) {
-                var font = defaults.getFont(key);
-                return new StringFont(font.getPSName(), new FontSize(font.getSize()));
-            }
-
+            return DocumentFonts.stating(documentFonts);
         }
     }
 }

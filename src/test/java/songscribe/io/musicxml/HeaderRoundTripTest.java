@@ -19,8 +19,10 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,7 @@ import songscribe.dom.SongMetadata;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
@@ -58,6 +61,8 @@ class HeaderRoundTripTest extends UnitTest {
 
     private static final int FIRST_NON_DEFAULT_SIZE = 31;
 
+    private static final String UNINSTALLED_FONT_NAME = "SongScribeTestFontThatNoSystemHas-Regular";
+
     private static final double LINE_WIDTH_EXTRA_SS = 1.5;
 
     private static final double LINE_REST_EXTRA_SS = 2.5;
@@ -67,6 +72,14 @@ class HeaderRoundTripTest extends UnitTest {
     private static final double ROW_HEIGHT_ADJUSTMENT_SS = 4.5;
 
     private static final Set<FontKey> ALL_ROLES = EnumSet.allOf(FontKey.class);
+
+    /**
+     * A role whose font a credit states, one whose font {@code <word-font>} states, and one whose
+     * font {@code <lyric-font>} and credits state.
+     */
+    private static final Set<FontKey> ROLES_STATED_ELSEWHERE = EnumSet.of(FontKey.TITLE, FontKey.ANNOTATION, FontKey.LYRICS);
+
+    private static final String FIELD_FONT_NAME_PREFIX = "SongScribeTestFieldFont-";
 
     @Test
     void testAFullHeaderSurvivesASaveAndAReopen() throws Exception {
@@ -133,6 +146,38 @@ class HeaderRoundTripTest extends UnitTest {
         assertThat(reopened.getFonts()).isEqualTo(song.getFonts());
     }
 
+    @Test
+    void testTheFontFieldsWinOverTheFontsThatTheCreditsAndTheDefaultsState() throws Exception {
+        var song = fullSong(EnumSet.noneOf(FontKey.class));
+        var xml = writeToString(song);
+        var fieldFonts = new EnumMap<FontKey, DocumentFont>(FontKey.class);
+
+        for (var role : ROLES_STATED_ELSEWHERE) {
+            var fieldFont = new DocumentFont(FIELD_FONT_NAME_PREFIX + role.name(), new FontSize(FIRST_NON_DEFAULT_SIZE + role.ordinal()));
+            var fontFields = FontFields.from(role);
+            xml = withFieldText(xml, fontFields.name(), fieldFont.psName());
+            xml = withFieldText(xml, fontFields.size(), Integer.toString(fieldFont.size().points()));
+            fieldFonts.put(role, fieldFont);
+        }
+
+        var reopened = parse(xml);
+
+        for (var role : ROLES_STATED_ELSEWHERE) {
+            assertThat(reopened.getFonts().get(role)).isEqualTo(fieldFonts.get(role));
+        }
+    }
+
+    @Test
+    void testAFontThatIsNotInstalledKeepsItsStatedNameThroughASaveAndAReopen() throws Exception {
+        var song = fullSong(EnumSet.noneOf(FontKey.class));
+        var statedFont = new DocumentFont(UNINSTALLED_FONT_NAME, new FontSize(FIRST_NON_DEFAULT_SIZE));
+        song.setFonts(song.getFonts().withFont(FontKey.TITLE, statedFont));
+
+        var reopened = roundTrip(song);
+
+        assertThat(reopened.getFonts().get(FontKey.TITLE)).isEqualTo(statedFont);
+    }
+
     private static String withoutFontFields(String xml) {
         var result = xml;
 
@@ -149,6 +194,15 @@ class HeaderRoundTripTest extends UnitTest {
         }
 
         return result;
+    }
+
+    private static String withFieldText(String xml, MiscellaneousField field, String text) {
+        var element = Pattern.compile(
+            "(<miscellaneous-field name=\"" + Pattern.quote(field.token()) + "\">)[^<]*(</miscellaneous-field>)");
+        var matcher = element.matcher(xml);
+        assertThat(matcher.find()).isTrue();
+
+        return matcher.replaceFirst("$1" + Matcher.quoteReplacement(text) + "$2");
     }
 
     private static Song fullSong(Set<FontKey> rolesWithOwnFont) {
@@ -175,7 +229,7 @@ class HeaderRoundTripTest extends UnitTest {
 
         for (var role : roles) {
             var face = faces.get(role.ordinal() % faces.size());
-            fonts = fonts.withFont(role, face.getPSName(), new FontSize(FIRST_NON_DEFAULT_SIZE + role.ordinal()));
+            fonts = fonts.withFont(role, new DocumentFont(face.getPSName(), new FontSize(FIRST_NON_DEFAULT_SIZE + role.ordinal())));
             assertThat(fonts.getFont(role)).isNotEqualTo(defaults.getFont(role));
         }
 

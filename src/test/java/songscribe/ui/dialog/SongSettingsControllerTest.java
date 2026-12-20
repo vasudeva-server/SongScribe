@@ -20,8 +20,6 @@
 
 package songscribe.ui.dialog;
 
-import java.awt.Font;
-
 import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
@@ -31,8 +29,10 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadataFactory;
 import songscribe.dom.SyllableEnd;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 import songscribe.layout.LyricEditFitCalculator;
 import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
@@ -47,7 +47,8 @@ import static songscribe.layout.LineLayouts.narrowestSongToFit;
 
 /**
  * {@link SongSettingsController}: the lyrics font must not break a line that fits, and an OK is
- * one undo step, or none when it changes nothing.
+ * one undo step, or none when it changes nothing, and it keeps the stated name of a font that is
+ * not installed.
  */
 class SongSettingsControllerTest extends UnitTest {
 
@@ -61,21 +62,32 @@ class SongSettingsControllerTest extends UnitTest {
 
     private static final double NARROWEST_LINE_WIDTH_SS = 5.0;
 
-    private static final Font LYRICS_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, LYRICS_FONT_SIZE);
+    private static final String UNINSTALLED_FONT_NAME = "SongScribeTestFontThatNoSystemHas-Regular";
 
-    private static final Font WIDER_LYRICS_FONT = LYRICS_FONT.deriveFont((float) WIDER_LYRICS_FONT_SIZE);
+    @Test
+    void testAnOkThatChoosesNoFontKeepsTheStatedNameOfAFontThatIsNotInstalled() {
+        var song = songWithLongSyllable();
+        var fonts = fontsWithLyrics(new DocumentFont(UNINSTALLED_FONT_NAME, new FontSize(LYRICS_FONT_SIZE)));
+        var controller = controllerFor(song, fonts);
+        var ops = controller.ops();
+        var shown = ops.read().get();
+
+        ops.commit().apply(new SongSettingsOutput(shown.metadata(), shown.fonts()));
+
+        assertThat(song.getFonts()).isEqualTo(fonts);
+    }
 
     @Test
     void testAWiderLyricsFontThatPushesAFittingLinePastTheMarginIsRefused() {
         var song = narrowestSongToFit(
-            SongSettingsControllerTest::songWithLongSyllable, 0, measurementFor(LYRICS_FONT));
+            SongSettingsControllerTest::songWithLongSyllable, 0, measurementFor(lyricsFont()));
 
-        assertThat(fits(song.getLine(0), WIDER_LYRICS_FONT))
+        assertThat(fits(song.getLine(0), widerLyricsFont()))
             .as("the wider font overflows where the current one just fits")
             .isFalse();
 
-        var controller = controllerFor(song, fontsWithLyrics(LYRICS_FONT));
-        var result = controller.ops().validate().apply(outputWithLyrics(song, WIDER_LYRICS_FONT));
+        var controller = controllerFor(song, fontsWithLyrics(lyricsFont()));
+        var result = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
 
         assertThat(result.isValid()).isFalse();
     }
@@ -84,12 +96,12 @@ class SongSettingsControllerTest extends UnitTest {
     void testALineThatAlreadyOverflowsDoesNotRefuseAFontChange() {
         var song = atLineWidth(NARROWEST_LINE_WIDTH_SS, SongSettingsControllerTest::songWithLongSyllable);
 
-        assertThat(fits(song.getLine(0), LYRICS_FONT))
+        assertThat(fits(song.getLine(0), lyricsFont()))
             .as("the line overflows with the current font")
             .isFalse();
 
-        var controller = controllerFor(song, fontsWithLyrics(LYRICS_FONT));
-        var result = controller.ops().validate().apply(outputWithLyrics(song, WIDER_LYRICS_FONT));
+        var controller = controllerFor(song, fontsWithLyrics(lyricsFont()));
+        var result = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
 
         assertThat(result.isValid()).isTrue();
     }
@@ -102,19 +114,19 @@ class SongSettingsControllerTest extends UnitTest {
                 line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END));
             },
             line -> line.append(syllable(LONG_SYLLABLE, SyllableEnd.WORD_END))
-        ), 1, measurementFor(LYRICS_FONT));
+        ), 1, measurementFor(lyricsFont()));
         var overflowingLine = song.getLine(0);
         var fittingLine = song.getLine(1);
 
-        assertThat(fits(overflowingLine, LYRICS_FONT))
+        assertThat(fits(overflowingLine, lyricsFont()))
             .as("the first line overflows with the current font")
             .isFalse();
-        assertThat(fits(fittingLine, WIDER_LYRICS_FONT))
+        assertThat(fits(fittingLine, widerLyricsFont()))
             .as("the wider font breaks the second line")
             .isFalse();
 
-        var controller = controllerFor(song, fontsWithLyrics(LYRICS_FONT));
-        var result = controller.ops().validate().apply(outputWithLyrics(song, WIDER_LYRICS_FONT));
+        var controller = controllerFor(song, fontsWithLyrics(lyricsFont()));
+        var result = controller.ops().validate().apply(outputWithLyrics(song, widerLyricsFont()));
 
         assertThat(result.isValid()).isFalse();
     }
@@ -122,7 +134,7 @@ class SongSettingsControllerTest extends UnitTest {
     @Test
     void testAnOkThatChangesNothingAddsNoUndoStepAndLeavesTheDocumentClean() {
         var song = songWithLongSyllable();
-        var fonts = fontsWithLyrics(LYRICS_FONT);
+        var fonts = fontsWithLyrics(lyricsFont());
         var controller = controllerFor(song, fonts);
 
         try (var undo = new SongUndo(song)) {
@@ -136,18 +148,18 @@ class SongSettingsControllerTest extends UnitTest {
     @Test
     void testAnOkThatChangesTheMetadataAndAFontIsOneUndoStepThatOneUndoTakesBack() {
         var song = songWithLongSyllable();
-        var fonts = fontsWithLyrics(LYRICS_FONT);
+        var fonts = fontsWithLyrics(lyricsFont());
         var controller = controllerFor(song, fonts);
         var metadataBefore = song.getMetadata();
 
         try (var undo = new SongUndo(song)) {
             controller.ops().commit().apply(new SongSettingsOutput(
                 SongMetadataFactory.withTitle(metadataBefore, OTHER_TITLE),
-                fontsWithLyrics(WIDER_LYRICS_FONT)));
+                fontsWithLyrics(widerLyricsFont())));
 
             assertThat(undo.history().canUndo()).as("an undo step after the OK").isTrue();
             assertThat(song.getMetadata().title().text()).as("the title after the OK").isEqualTo(OTHER_TITLE);
-            assertThat(song.getFonts()).as("the fonts after the OK").isEqualTo(fontsWithLyrics(WIDER_LYRICS_FONT));
+            assertThat(song.getFonts()).as("the fonts after the OK").isEqualTo(fontsWithLyrics(widerLyricsFont()));
 
             undo.history().undo();
 
@@ -173,19 +185,31 @@ class SongSettingsControllerTest extends UnitTest {
         return new SongSettingsController(env.frame());
     }
 
-    private static DocumentFonts fontsWithLyrics(Font lyricsFont) {
+    private static DocumentFont lyricsFont() {
+        return lyricsFontAt(LYRICS_FONT_SIZE);
+    }
+
+    private static DocumentFont widerLyricsFont() {
+        return lyricsFontAt(WIDER_LYRICS_FONT_SIZE);
+    }
+
+    private static DocumentFont lyricsFontAt(int size) {
+        return new DocumentFont(DocumentFonts.defaultFont(FontKey.LYRICS).psName(), new FontSize(size));
+    }
+
+    private static DocumentFonts fontsWithLyrics(DocumentFont lyricsFont) {
         return DocumentFonts.defaultFonts().withFont(FontKey.LYRICS, lyricsFont);
     }
 
-    private static SongSettingsOutput outputWithLyrics(Song song, Font lyricsFont) {
+    private static SongSettingsOutput outputWithLyrics(Song song, DocumentFont lyricsFont) {
         return new SongSettingsOutput(song.getMetadata(), fontsWithLyrics(lyricsFont));
     }
 
-    private static LyricMeasurement measurementFor(Font lyricsFont) {
-        return new LyricMeasurement(LyricRenderMetrics.forFont(lyricsFont), Script.LATIN);
+    private static LyricMeasurement measurementFor(DocumentFont lyricsFont) {
+        return new LyricMeasurement(LyricRenderMetrics.forFont(lyricsFont.resolve()), Script.LATIN);
     }
 
-    private static boolean fits(Line line, Font lyricsFont) {
+    private static boolean fits(Line line, DocumentFont lyricsFont) {
         return LyricEditFitCalculator.lineFits(line, measurementFor(lyricsFont));
     }
 }

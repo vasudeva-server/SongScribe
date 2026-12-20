@@ -20,7 +20,6 @@
 package songscribe.ui.dialog;
 
 import java.awt.Component;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -30,11 +29,11 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.Strings;
 import songscribe.binding.Property;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
+import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
@@ -49,22 +48,17 @@ import songscribe.util.UIUtils;
  */
 final class FontSettingRow {
 
-    // The system defaults never change at runtime, so build them once and read
-    // each Reset's font from the shared instance rather than rebuilding all
-    // fonts on every Reset click.
-    @Nullable
-    private static DocumentFonts systemDefaultFonts = null;
-
     private FontSettingRow() {
     }
 
     /**
      * @param fontKey the font this row sets, which is also the key Reset restores from
-     * @param font holds the chosen font. The row reads it to seed the chooser. Choose writes
-     *     the chosen font to it, and Reset writes the system default for {@code fontKey}.
+     * @param font holds the stated font. The row resolves it to seed the chooser. Choose writes
+     *     the chosen font to it, and Reset writes the built-in default for {@code fontKey}. A font
+     *     that neither button writes keeps its stated name, installed or not.
      * @param buttonNames the component names of the row's Choose and Reset buttons
      */
-    record Spec(DescriptionLabel description, FontKey fontKey, Property<Font> font, ButtonNames buttonNames) {}
+    record Spec(DescriptionLabel description, FontKey fontKey, Property<DocumentFont> font, ButtonNames buttonNames) {}
 
     /**
      * Each name is unique within its dialog.
@@ -110,10 +104,10 @@ final class FontSettingRow {
         var buttonNames = spec.buttonNames();
         var chooseButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_CHOOSE));
         chooseButton.setName(buttonNames.choose());
-        chooseButton.addActionListener(_ -> font.set(FontDialog.showDialog(mainFrame, font.get())));
+        chooseButton.addActionListener(_ -> choose(mainFrame, font));
         var resetButton = new JButton(Strings.get(Strings.DIALOG_SONG_SETTINGS_RESET));
         resetButton.setName(buttonNames.reset());
-        resetButton.addActionListener(_ -> font.set(defaultFont(fontKey)));
+        resetButton.addActionListener(_ -> font.set(DocumentFonts.defaultFont(fontKey)));
 
         var buttons = new JPanel();
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
@@ -140,15 +134,18 @@ final class FontSettingRow {
         return label;
     }
 
-    private static DocumentFonts defaultFonts() {
-        if (systemDefaultFonts == null) {
-            systemDefaultFonts = DocumentFonts.defaultFonts();
-        }
-
-        return systemDefaultFonts;
+    static String describe(DocumentFont font) {
+        return FontDescription.full(font.resolve());
     }
 
-    static Font defaultFont(FontKey fontKey) {
-        return defaultFonts().getFont(fontKey);
+    private static void choose(MainFrame mainFrame, Property<DocumentFont> font) {
+        var seed = font.get().resolve();
+        var chosen = FontDialog.showDialog(mainFrame, seed);
+
+        // The chooser hands back the seed when the user changes nothing, and the seed is a substitute
+        // when the stated font is not installed; writing it would replace the stated name.
+        if (!chosen.equals(seed)) {
+            font.set(DocumentFont.of(chosen));
+        }
     }
 }

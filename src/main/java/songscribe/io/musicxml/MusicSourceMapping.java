@@ -23,7 +23,6 @@ import java.util.EnumSet;
 
 import songscribe.dom.MusicSource;
 import songscribe.io.DamagedDocumentException;
-import songscribe.io.TagName;
 
 /**
  * Lookup table between a {@link MusicSource} and the text of its
@@ -44,6 +43,6 @@ final class MusicSourceMapping {
     }
 
     static MusicSource fromMusicXml(String text) throws DamagedDocumentException {
-        return LOOKUP.read(text, new TagName(MiscellaneousField.MUSIC_SOURCE.token()));
+        return LOOKUP.read(text, MiscellaneousField.MUSIC_SOURCE.tagName());
     }
 }

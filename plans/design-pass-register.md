@@ -584,8 +584,8 @@ the reason for it is still in hand.
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
 - **→ Pass 16d2.** The map of row 16d split the reader into the header (`16d1`, `HeaderMapper` alone) and the body (`16d2`). It settled that
-  each item both halves share belongs to `16d2`: `ProxyMusicAccess` (the header calls only
-  `jaxbValues`, `HeaderMapper.java:243-244`, and `SongMapper` calls `supports`, `:43`); `SongMapper`,
+  each item both halves share belongs to `16d2`: `ProxyMusicAccess` (the header calls `require` at eight
+  places, `firstJaxbValue` at two in `HeaderMapper.mapCredit`, and `jaxbValues`; `SongMapper` calls `supports`, `:43`); `SongMapper`,
   whose one rule — the stored layout before the song, `applyTo` before the measures (`:38-43`) — names
   members of both halves; the `MusicXmlUnits` wrappers (below); and the two mixed tests,
   `MusicXmlDamagedNumberReadTest` (page width, line rest, row height and a note offset) and
@@ -593,8 +593,6 @@ the reason for it is still in hand.
   also settled that the span pairing of `MeasureMapper` (`resolve*` and the `Open*` records,
   `MeasureMapper.java:195`, which read its `pending*` and `changes` fields) is part of `16d2`, not a
   system of its own. Step 2 of `16d2` decides whether the pairing becomes its own type.
-- **→ Pass 16d2.** `MusicXmlReader.java:50-51` states a fact of the header (the default fonts). The
-  contracts step of `16d2` keeps or moves it, against what `16d1` leaves in `HeaderMapper`'s contract.
 - **→ Pass 16d2.** `ReadAnnotation.fromText` returns null for a corrupt annotation, and its contract
   states this only in `@return`. Step 3 of `16d2` decides whether a type carries the corrupt case.
 - **→ Pass 16d2.** `MusicXmlDroppedMarkReadTest` (added by pass 6), `MusicXmlAnnotationTest` (pass 12c,
@@ -630,7 +628,7 @@ the reason for it is still in hand.
   and the write to a detached element — so 16d2 tests them where they land.
 - **→ Pass 16d2.** `MusicXmlUnits.parseIntOrThrow` and `parseDoubleOrThrow` are not unit conversions: each
   trims the text and calls the `DocumentValidation` member of the same name. Callers:
-  `musicxml/HeaderMapper.java:232`, `:345`, `:384`, `:396`, `musicxml/MeasureMapper.java:875`.
+  `HeaderMapper.applyLineRest`, the `ROW_HEIGHT_ADJUSTMENT` case of `HeaderMapper.applyMiscField`, `HeaderMapper.fontSize`, `musicxml/MeasureMapper.java:875`.
   `NoteMapper.java:203` trims the note type token in the same way
   (`ProxyMusicAccess.requireNoteTypeToken(pmNote).trim()`). Row 16d2 decides whether a SongScribe-written
   file ever needs the `trim()`, then deletes the wrappers or makes them a reader member. The header's

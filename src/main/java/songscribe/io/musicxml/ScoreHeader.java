@@ -30,11 +30,6 @@ import songscribe.font.DocumentFonts;
 
 /**
  * The header that a MusicXML file states: what its score-header gives the song.
- *
- * <p>{@link #storedLayout} is what the load needs before it has a song, and {@link #applyTo} gives
- * the song the rest.
- *
- * @param changes what the conversion of the header changed, which {@link #applyTo} reports to the song
  */
 record ScoreHeader(
     StoredLayout storedLayout,
@@ -53,8 +48,7 @@ record ScoreHeader(
     }
 
     /**
-     * @param song the song that the load is building, so that {@link Song#report} joins the load's
-     *     change report
+     * @param song a song that is in a load
      */
     void applyTo(Song song) {
         for (var change : changes) {

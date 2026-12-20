@@ -21,7 +21,6 @@ package songscribe.ui.dialog;
 
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.List;
@@ -30,8 +29,8 @@ import javax.swing.JLabel;
 
 import songscribe.Strings;
 import songscribe.binding.ValueProperty;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
-import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
 import songscribe.ui.FlatLafKey;
@@ -62,14 +61,14 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         "D.C. al fine (a tempo)"
     );
 
-    // The two chosen fonts are this tab's own context: no Swing component holds either,
+    // The two stated fonts are this tab's own context: no Swing component holds either,
     // so these are where they live, and each one's description label and sample are
-    // derived from it. Seeded with the system defaults, which the chooser rows need
+    // derived from it. Seeded with the built-in defaults, which the chooser rows need
     // something to answer with before populate replaces them on every opening.
-    private final ValueProperty<Font> lyricsFont =
-        new ValueProperty<>(FontSettingRow.defaultFont(FontKey.LYRICS));
-    private final ValueProperty<Font> annotationFont =
-        new ValueProperty<>(FontSettingRow.defaultFont(FontKey.ANNOTATION));
+    private final ValueProperty<DocumentFont> lyricsFont =
+        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.LYRICS));
+    private final ValueProperty<DocumentFont> annotationFont =
+        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.ANNOTATION));
 
     SongSettingsFontTab(SongSettingsDialog dialog) {
         dialog.super(
@@ -89,10 +88,10 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
         // Declared here rather than in initContents because the font rows built there read
         // the properties these bindings settle.
         var dialogBindings = bindings();
-        dialogBindings.bind(Widgets.font(lyricsFontPreview), lyricsFont);
-        dialogBindings.bind(Widgets.labelText(lyricsFontLabel), lyricsFont, FontDescription::full);
-        dialogBindings.bind(Widgets.font(annotationFontPreview), annotationFont);
-        dialogBindings.bind(Widgets.labelText(annotationFontLabel), annotationFont, FontDescription::full);
+        dialogBindings.bind(Widgets.font(lyricsFontPreview), lyricsFont, DocumentFont::resolve);
+        dialogBindings.bind(Widgets.labelText(lyricsFontLabel), lyricsFont, FontSettingRow::describe);
+        dialogBindings.bind(Widgets.font(annotationFontPreview), annotationFont, DocumentFont::resolve);
+        dialogBindings.bind(Widgets.labelText(annotationFontLabel), annotationFont, FontSettingRow::describe);
 
         build();
     }
@@ -207,8 +206,8 @@ final class SongSettingsFontTab extends BaseDialog.Tab {
      */
     void populate(SongSettingsInput input) {
         var fonts = input.fonts();
-        lyricsFont.set(fonts.getFont(FontKey.LYRICS));
-        annotationFont.set(fonts.getFont(FontKey.ANNOTATION));
+        lyricsFont.set(fonts.get(FontKey.LYRICS));
+        annotationFont.set(fonts.get(FontKey.ANNOTATION));
     }
 
     DocumentFonts withChosenFonts(DocumentFonts fonts) {

@@ -22,7 +22,6 @@ package songscribe.ui.dialog;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -44,8 +43,8 @@ import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
-import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.ui.FlatLafKey;
 import songscribe.ui.FlatLafProps;
@@ -108,10 +107,10 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
     private final FixedWidthPreviewRow titlePreviewRow = new FixedWidthPreviewRow(titlePreview);
     private final FixedWidthPreviewRow subtitlePreviewRow = new FixedWidthPreviewRow(subtitlePreview);
 
-    // The two chosen fonts. Seeded with the system defaults, which the chooser rows
+    // The two stated fonts. Seeded with the built-in defaults, which the chooser rows
     // need something to answer with before populate replaces them on every opening.
-    private final ValueProperty<Font> titleFont;
-    private final ValueProperty<Font> subtitleFont;
+    private final ValueProperty<DocumentFont> titleFont;
+    private final ValueProperty<DocumentFont> subtitleFont;
 
     // Whether the subtitle preview is currently collapsed (empty). A ValueProperty
     // notifies only on a real change, so the effect over it re-packs the dialog on
@@ -147,8 +146,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
 
         // Seeded because FontSettingRow.create captures titleFont::get during initContents();
         // populate replaces both on every opening.
-        titleFont = new ValueProperty<>(FontSettingRow.defaultFont(FontKey.TITLE));
-        subtitleFont = new ValueProperty<>(FontSettingRow.defaultFont(FontKey.SUBTITLE));
+        titleFont = new ValueProperty<>(DocumentFonts.defaultFont(FontKey.TITLE));
+        subtitleFont = new ValueProperty<>(DocumentFonts.defaultFont(FontKey.SUBTITLE));
 
         // A song has to have a title, so OK is unavailable while the field is blank. The
         // condition reads the property, which follows the document, so it answers to a
@@ -187,10 +186,10 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         dialogBindings.bind(titleRowWidthViewPx, wrapWidthSs, SongSettingsTitleTab::lineWidthViewPx);
         dialogBindings.bind(subtitleRowWidthViewPx, wrapWidthSs, SongSettingsTitleTab::lineWidthViewPx);
 
-        dialogBindings.bind(Widgets.font(titlePreview), titleFont);
-        dialogBindings.bind(Widgets.labelText(titleFontLabel), titleFont, FontDescription::full);
-        dialogBindings.bind(Widgets.font(subtitlePreview), subtitleFont);
-        dialogBindings.bind(Widgets.labelText(subtitleFontLabel), subtitleFont, FontDescription::full);
+        dialogBindings.bind(Widgets.font(titlePreview), titleFont, DocumentFont::resolve);
+        dialogBindings.bind(Widgets.labelText(titleFontLabel), titleFont, FontSettingRow::describe);
+        dialogBindings.bind(Widgets.font(subtitlePreview), subtitleFont, DocumentFont::resolve);
+        dialogBindings.bind(Widgets.labelText(subtitleFontLabel), subtitleFont, FontSettingRow::describe);
 
         build();
     }
@@ -407,8 +406,8 @@ final class SongSettingsTitleTab extends BaseDialog.Tab {
         // First: the Take button's enablement at the end of this method reads it.
         lyricWords = input.lyrics().words();
         wrapWidthSs.set(input.lineWidthSs());
-        titleFont.set(fonts.getFont(FontKey.TITLE));
-        subtitleFont.set(fonts.getFont(FontKey.SUBTITLE));
+        titleFont.set(fonts.get(FontKey.TITLE));
+        subtitleFont.set(fonts.get(FontKey.SUBTITLE));
         number.set(metadata.number().text());
         title.set(metadata.title().text());
         titleField.rememberCurrentText();

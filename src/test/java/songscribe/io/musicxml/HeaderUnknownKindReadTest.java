@@ -19,7 +19,6 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,9 +26,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.ATTR_NAME;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.CREATOR;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MISCELLANEOUS_FIELD;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TEST_DEFAULTS;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
@@ -43,10 +45,8 @@ class HeaderUnknownKindReadTest extends UnitTest {
 
     private static final String UNKNOWN_KIND = "kind-of-a-newer-version";
 
-    /**
-     * @param document the text of a file that holds one element of an unknown kind
-     */
-    private record UnknownKindCase(String description, Supplier<String> document) {
+    /** A file with the unknown element, and the same file without it. */
+    private record UnknownKindCase(String description, String withElement, String withoutElement) {
 
         @Override
         public String toString() {
@@ -54,24 +54,44 @@ class HeaderUnknownKindReadTest extends UnitTest {
         }
     }
 
+    private static String unknownCredit() {
+        return openTag(MusicXmlTags.CREDIT)
+            + openTag(MusicXmlTags.CREDIT_TYPE) + UNKNOWN_KIND + closeTag(MusicXmlTags.CREDIT_TYPE)
+            + openTag(MusicXmlTags.CREDIT_WORDS) + "text" + closeTag(MusicXmlTags.CREDIT_WORDS)
+            + closeTag(MusicXmlTags.CREDIT);
+    }
+
     static Stream<UnknownKindCase> unknownKindCases() {
+        var plain = scoreWithMeasureBody(middleCEighth());
+
         return Stream.of(
-            new UnknownKindCase("a <creator>", () -> MusicXmlRoundTripSupport.scoreWithIdentification(
-                openTag("creator", "type", UNKNOWN_KIND) + "someone" + closeTag("creator"), "")),
-            new UnknownKindCase("a <miscellaneous-field>", () -> MusicXmlRoundTripSupport.scoreWithIdentification(
-                "", openTag("miscellaneous-field", "name", UNKNOWN_KIND) + "text" + closeTag("miscellaneous-field"))),
-            new UnknownKindCase("a <credit-type>", () -> scoreWithMeasureBody(middleCEighth())
-                .replace(TEST_DEFAULTS, TEST_DEFAULTS
-                    + openTag("credit")
-                    + openTag("credit-type") + UNKNOWN_KIND + closeTag("credit-type")
-                    + openTag("credit-words") + "text" + closeTag("credit-words")
-                    + closeTag("credit")))
+            new UnknownKindCase("a <creator>",
+                MusicXmlRoundTripSupport.scoreWithIdentification(
+                    openTag(CREATOR, MusicXmlTags.TYPE, UNKNOWN_KIND) + "someone"
+                        + closeTag(CREATOR), ""),
+                MusicXmlRoundTripSupport.scoreWithIdentification("", "")),
+            new UnknownKindCase("a <miscellaneous-field>",
+                MusicXmlRoundTripSupport.scoreWithIdentification(
+                    "", openTag(MISCELLANEOUS_FIELD, ATTR_NAME, UNKNOWN_KIND) + "text"
+                        + closeTag(MISCELLANEOUS_FIELD)),
+                MusicXmlRoundTripSupport.scoreWithIdentification("", "")),
+            new UnknownKindCase("a <credit-type>",
+                plain.replace(TEST_DEFAULTS, TEST_DEFAULTS + unknownCredit()),
+                plain)
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("unknownKindCases")
-    void testAnElementOfAnUnknownKindIsDropped(UnknownKindCase testCase) {
-        assertThatCode(() -> parse(testCase.document().get())).doesNotThrowAnyException();
+    void testAnElementOfAnUnknownKindIsDropped(UnknownKindCase testCase) throws Exception {
+        var with = parse(testCase.withElement());
+        var without = parse(testCase.withoutElement());
+
+        assertThat(with.getMetadata()).isEqualTo(without.getMetadata());
+        assertThat(with.getFonts()).isEqualTo(without.getFonts());
+        assertThat(with.getUnderLyrics()).isEqualTo(without.getUnderLyrics());
+        assertThat(with.getBanglaLyrics()).isEqualTo(without.getBanglaLyrics());
+        assertThat(with.getTranslatedLyrics()).isEqualTo(without.getTranslatedLyrics());
+        assertThat(with.getFootnotes()).isEqualTo(without.getFootnotes());
     }
 }

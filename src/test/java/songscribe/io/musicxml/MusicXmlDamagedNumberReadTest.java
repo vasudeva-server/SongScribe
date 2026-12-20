@@ -34,17 +34,18 @@ import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
-import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
-import songscribe.io.DamagedDocumentException;
+import songscribe.io.musicxml.MusicXmlRoundTripSupport.DocumentCase;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TEST_DEFAULTS;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.assertRefused;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.defaults;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontNameField;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontSizeField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
@@ -55,10 +56,10 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 /**
  * A file that states a number which the song cannot hold is refused, and no song is made from it.
  * The corpus is the damaged files below, each one with one number that is out of its range: a page
- * width that is not positive or not finite, a line rest below {@link LineRest#MIN_SS} or not
- * finite, a row height adjustment that is no number, a font size that is not a whole number or lies
- * outside {@link FontSize#MIN}..{@link FontSize#MAX}, and a position of a note that is outside the
- * range of a {@code double}.
+ * width that is not positive, a line rest below {@link LineRest#MIN_SS}, a row height adjustment
+ * that is no number, a font size that is not a whole number or lies outside
+ * {@link FontSize#MIN}..{@link FontSize#MAX}, and a position of a note that is outside the range of
+ * a {@code double}.
  */
 class MusicXmlDamagedNumberReadTest extends UnitTest {
 
@@ -78,41 +79,30 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
 
     private static final String BELOW_MINIMUM_LINE_REST = Double.toString(LineRest.MIN_SS / 2);
 
-    /**
-     * @param document the damaged file's text
-     */
-    private record DamagedFileCase(String description, Callable<String> document) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
-
-    static Stream<DamagedFileCase> damagedFileCases() {
+    static Stream<DocumentCase> damagedFileCases() {
         return Stream.of(
-            new DamagedFileCase("a page width of zero", () -> withPageWidth(ZERO)),
-            new DamagedFileCase("a negative page width", () -> withPageWidth(NEGATIVE)),
-            new DamagedFileCase("a page width outside the range of a double", () -> withPageWidth(OUT_OF_RANGE)),
-            new DamagedFileCase("a line rest below the minimum",
+            new DocumentCase("a page width of zero", () -> withPageWidth(ZERO)),
+            new DocumentCase("a negative page width", () -> withPageWidth(NEGATIVE)),
+            new DocumentCase("a page width outside the range of a double", () -> withPageWidth(OUT_OF_RANGE)),
+            new DocumentCase("a line rest below the minimum",
                 () -> withField(MiscellaneousField.DEFAULT_REST_LENGTH, BELOW_MINIMUM_LINE_REST)),
-            new DamagedFileCase("a line rest that is no number",
+            new DocumentCase("a line rest that is no number",
                 () -> withField(MiscellaneousField.DEFAULT_REST_LENGTH, NOT_A_NUMBER)),
-            new DamagedFileCase("a line rest that is not finite",
+            new DocumentCase("a line rest that is not finite",
                 () -> withField(MiscellaneousField.DEFAULT_REST_LENGTH, INFINITY)),
-            new DamagedFileCase("a row height adjustment that is no number",
+            new DocumentCase("a row height adjustment that is no number",
                 () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, NOT_A_NUMBER)),
-            new DamagedFileCase("a font size below the minimum", () -> withTitleFontSize(Integer.toString(FontSize.MIN - 1))),
-            new DamagedFileCase("a font size above the maximum", () -> withTitleFontSize(Integer.toString(FontSize.MAX + 1))),
-            new DamagedFileCase("a font size that is not a whole number", () -> withTitleFontSize(DECIMAL_FONT_SIZE)),
-            new DamagedFileCase("a position of a note outside the range of a double", () -> withNoteOffset(OUT_OF_RANGE))
+            new DocumentCase("a font size below the minimum", () -> withTitleFontSize(Integer.toString(FontSize.MIN - 1))),
+            new DocumentCase("a font size above the maximum", () -> withTitleFontSize(Integer.toString(FontSize.MAX + 1))),
+            new DocumentCase("a font size that is not a whole number", () -> withTitleFontSize(DECIMAL_FONT_SIZE)),
+            new DocumentCase("a position of a note outside the range of a double", () -> withNoteOffset(OUT_OF_RANGE))
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("damagedFileCases")
-    void testAFileThatStatesANumberTheSongCannotHoldIsRefused(DamagedFileCase testCase) {
-        assertThatThrownBy(() -> parse(testCase.document().call())).isInstanceOf(DamagedDocumentException.class);
+    void testAFileThatStatesANumberTheSongCannotHoldIsRefused(DocumentCase testCase) {
+        assertRefused(testCase);
     }
 
     /**
@@ -176,11 +166,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
 
     /** A file whose title font states a face that exists and {@code sizeText} as its size. */
     private static String withTitleFontSize(String sizeText) {
-        var fontFields = FontFields.from(FontKey.TITLE);
-        var face = DocumentFonts.defaultFonts().getFont(FontKey.TITLE).getPSName();
-
-        return scoreWithIdentification(
-            "", miscellaneousField(fontFields.name(), face) + miscellaneousField(fontFields.size(), sizeText));
+        return scoreWithIdentification("", fontNameField(FontKey.TITLE) + fontSizeField(FontKey.TITLE, sizeText));
     }
 
     private static double titleFontSize(Song song) {

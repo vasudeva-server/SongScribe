@@ -20,11 +20,11 @@
 
 package songscribe.io.musicxml;
 
-import java.awt.Font;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 import org.audiveris.proxymusic.BarStyle;
 import org.audiveris.proxymusic.ScorePartwise;
@@ -36,9 +36,12 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Syllabic;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.io.DamagedDocumentException;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.UnitTest.FIXED_CLOCK;
 import static songscribe.io.XmlFixtures.attr;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -60,8 +63,6 @@ final class MusicXmlRoundTripSupport {
 
     private MusicXmlRoundTripSupport() {
     }
-
-    private static final String MISCELLANEOUS = "miscellaneous";
 
     static final String PART_LIST      = "part-list";
     static final String SCORE_PART     = "score-part";
@@ -98,6 +99,9 @@ final class MusicXmlRoundTripSupport {
     static final String ENDING         = "ending";
     static final String BEAT_UNIT      = "beat-unit";
     static final String WORDS          = "words";
+    static final String CREATOR             = "creator";
+    static final String MISCELLANEOUS_FIELD = "miscellaneous-field";
+    static final String ATTR_NAME           = "name";
 
     static final String ATTR_NEW_SYSTEM   = "new-system";
     static final String ATTR_LOCATION     = "location";
@@ -146,16 +150,10 @@ final class MusicXmlRoundTripSupport {
     static final String SOFTWARE_IDENTIFICATION =
         "  " + openTag(MusicXmlTags.IDENTIFICATION) + '\n' +
         SOFTWARE_ENCODING +
-        "    " + openTag(MISCELLANEOUS) + closeTag(MISCELLANEOUS) + '\n' +
+        "    " + openTag(MusicXmlTags.MISCELLANEOUS) + closeTag(MusicXmlTags.MISCELLANEOUS) + '\n' +
         "  " + closeTag(MusicXmlTags.IDENTIFICATION) + '\n';
 
-    private static final String MISCELLANEOUS_FIELD = "miscellaneous-field";
-    private static final String DEFAULTS = "defaults";
-    private static final String PAGE_LAYOUT = "page-layout";
-    private static final String PAGE_HEIGHT = "page-height";
 
-    /** The {@code <page-height>} that every writer writes, which the reader does not read. */
-    private static final String PAGE_HEIGHT_TENTHS = "1596";
 
     /**
      * The {@code <defaults>} of a hand-built document, which states every element of it that
@@ -166,24 +164,23 @@ final class MusicXmlRoundTripSupport {
     static String defaults(String pageWidth) {
         var fonts = DocumentFonts.defaultFonts();
 
-        return "  " + openTag(DEFAULTS) +
-            openTag(PAGE_LAYOUT) +
-            element(PAGE_HEIGHT, PAGE_HEIGHT_TENTHS) +
+        return "  " + openTag(MusicXmlTags.DEFAULTS) +
+            openTag(MusicXmlTags.PAGE_LAYOUT) +
             element(MusicXmlTags.PAGE_WIDTH, pageWidth) +
-            closeTag(PAGE_LAYOUT) +
-            fontElement(MusicXmlTags.WORD_FONT, fonts.getFont(FontKey.ANNOTATION)) +
-            fontElement(MusicXmlTags.LYRIC_FONT, fonts.getFont(FontKey.LYRICS)) +
-            closeTag(DEFAULTS) + '\n';
+            closeTag(MusicXmlTags.PAGE_LAYOUT) +
+            fontElement(MusicXmlTags.WORD_FONT, fonts.get(FontKey.ANNOTATION)) +
+            fontElement(MusicXmlTags.LYRIC_FONT, fonts.get(FontKey.LYRICS)) +
+            closeTag(MusicXmlTags.DEFAULTS) + '\n';
     }
 
     /** The {@code <defaults>} of a hand-built document of the line width {@link SongFactory#TEST_LINE_WIDTH}. */
     static final String TEST_DEFAULTS =
         defaults(Double.toString(SongFactory.TEST_LINE_WIDTH.width().value() * MusicXmlUnits.TENTHS_PER_STAFF_SPACE));
 
-    private static String fontElement(String tag, Font font) {
+    private static String fontElement(String tag, DocumentFont font) {
         return '<' + tag
-            + ' ' + attr(MusicXmlTags.ATTR_FONT_FAMILY, font.getPSName())
-            + ' ' + attr(MusicXmlTags.ATTR_FONT_SIZE, Integer.toString(font.getSize()))
+            + ' ' + attr(MusicXmlTags.ATTR_FONT_FAMILY, font.psName())
+            + ' ' + attr(MusicXmlTags.ATTR_FONT_SIZE, Integer.toString(font.size().points()))
             + "/>";
     }
 
@@ -245,16 +242,47 @@ final class MusicXmlRoundTripSupport {
             openTag(MusicXmlTags.IDENTIFICATION) +
             creators +
             SOFTWARE_ENCODING +
-            openTag(MISCELLANEOUS) +
+            openTag(MusicXmlTags.MISCELLANEOUS) +
             fields +
-            closeTag(MISCELLANEOUS) +
+            closeTag(MusicXmlTags.MISCELLANEOUS) +
             closeTag(MusicXmlTags.IDENTIFICATION);
 
         return scoreWithMeasureBody(middleCEighth()).replace(SOFTWARE_IDENTIFICATION, identification);
     }
 
     static String miscellaneousField(MiscellaneousField field, String text) {
-        return openTag(MISCELLANEOUS_FIELD, "name", field.token()) + text + closeTag(MISCELLANEOUS_FIELD);
+        return openTag(MISCELLANEOUS_FIELD, ATTR_NAME, field.token())
+            + text + closeTag(MISCELLANEOUS_FIELD);
+    }
+
+    /** The field that states the face of {@code key}'s font: a face that exists. */
+    static String fontNameField(FontKey key) {
+        var face = DocumentFonts.defaultFonts().getFont(key).getPSName();
+
+        return miscellaneousField(FontFields.from(key).name(), face);
+    }
+
+    /** The field that states {@code sizeText} as the size of {@code key}'s font. */
+    static String fontSizeField(FontKey key, String sizeText) {
+        return miscellaneousField(FontFields.from(key).size(), sizeText);
+    }
+
+    /**
+     * A named document text, for a parameterized test over files.
+     *
+     * @param document the file's text; it may throw while it is being built
+     */
+    record DocumentCase(String description, Callable<String> document) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
+    /** Asserts that reading the file of {@code testCase} is refused as a damaged document. */
+    static void assertRefused(DocumentCase testCase) {
+        assertThatThrownBy(() -> parse(testCase.document().call())).isInstanceOf(DamagedDocumentException.class);
     }
 
     private static String pitchInMiddleCOctave(String step) {

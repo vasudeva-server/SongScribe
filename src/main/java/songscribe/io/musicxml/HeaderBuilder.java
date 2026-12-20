@@ -47,6 +47,7 @@ import songscribe.dom.LineRest;
 import songscribe.dom.PartialDate;
 import songscribe.dom.Song;
 import songscribe.dom.Ss;
+import songscribe.font.DocumentFont;
 import songscribe.font.FontKey;
 
 /**
@@ -198,10 +199,10 @@ final class HeaderBuilder {
         var fonts = song.getFonts();
 
         for (var fontKey : FontKey.values()) {
-            var font = fonts.getFont(fontKey);
+            var font = fonts.get(fontKey);
             var fontFields = FontFields.from(fontKey);
-            fields.put(fontFields.name(), font.getPSName());
-            fields.put(fontFields.size(), String.valueOf(font.getSize()));
+            fields.put(fontFields.name(), font.psName());
+            fields.put(fontFields.size(), sizeText(font));
         }
 
         var rowHeightAdjustmentSs = song.getRowHeightAdjustmentSs().value();
@@ -255,15 +256,15 @@ final class HeaderBuilder {
         defaults.setMusicFont(musicFont);
 
         var wordFont = factory.createEmptyFont();
-        var annotationFont = fonts.getFont(FontKey.ANNOTATION);
-        wordFont.setFontFamily(annotationFont.getPSName());
-        wordFont.setFontSize(String.valueOf(annotationFont.getSize()));
+        var annotationFont = fonts.get(FontKey.ANNOTATION);
+        wordFont.setFontFamily(annotationFont.psName());
+        wordFont.setFontSize(sizeText(annotationFont));
         defaults.setWordFont(wordFont);
 
         var lyricFont = factory.createLyricFont();
-        var lyricsFont = fonts.getFont(FontKey.LYRICS);
-        lyricFont.setFontFamily(lyricsFont.getPSName());
-        lyricFont.setFontSize(String.valueOf(lyricsFont.getSize()));
+        var lyricsFont = fonts.get(FontKey.LYRICS);
+        lyricFont.setFontFamily(lyricsFont.psName());
+        lyricFont.setFontSize(sizeText(lyricsFont));
         defaults.getLyricFont().add(lyricFont);
 
         var lyricLanguage = factory.createLyricLanguage();
@@ -335,11 +336,13 @@ final class HeaderBuilder {
         var items = credit.getCreditTypeOrLinkOrBookmark();
         items.add(factory.createCreditCreditType(creditType.token()));
 
-        var font = context.song().getFonts().getFont(creditType.fontKey);
+        var fonts = context.song().getFonts();
+        var statedFont = fonts.get(creditType.fontKey);
+        var font = fonts.getFont(creditType.fontKey);
         var creditWords = factory.createFormattedText();
         creditWords.setValue(text);
-        creditWords.setFontFamily(font.getPSName());
-        creditWords.setFontSize(String.valueOf(font.getSize()));
+        creditWords.setFontFamily(statedFont.psName());
+        creditWords.setFontSize(sizeText(statedFont));
         creditWords.setFontWeight(font.isBold() ? FontWeight.BOLD : FontWeight.NORMAL);
         creditWords.setFontStyle(font.isItalic() ? FontStyle.ITALIC : FontStyle.NORMAL);
         creditWords.setJustify(style.justify());
@@ -349,5 +352,9 @@ final class HeaderBuilder {
 
         items.add(factory.createCreditCreditWords(creditWords));
         credits.add(credit);
+    }
+
+    private static String sizeText(DocumentFont font) {
+        return String.valueOf(font.size().points());
     }
 }

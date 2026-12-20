@@ -22,32 +22,40 @@ package songscribe.font;
 
 import java.awt.Font;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.function.Function;
 
 import songscribe.prefs.Prefs;
 
 /**
- * One font for each {@link FontKey} of a document, each of a size that a {@link FontSize} allows.
+ * The font a document states for each {@link FontKey}, and the installed font that draws it.
  * Immutable.
+ * <p>
+ * A role keeps the name its document states even when no installed font has that name: then
+ * {@link #getFont(FontKey)} answers a substitute, and {@link #get(FontKey)} still answers the
+ * stated name, which is what a save writes. Two instances are equal when they state the same
+ * fonts.
  */
 public final class DocumentFonts {
 
-    private final Font[] fonts = new Font[FontKey.values().length];
+    private final DocumentFont[] stated = new DocumentFont[FontKey.values().length];
 
-    /**
-     * @throws IllegalArgumentException when a font's size is outside the range of a {@link FontSize}
-     */
-    private DocumentFonts(Function<FontKey, Font> fontOf) {
+    private final Font[] resolved = new Font[FontKey.values().length];
+
+    private DocumentFonts(Function<? super FontKey, DocumentFont> statedOf) {
         for (var key : FontKey.values()) {
-            var font = fontOf.apply(key);
-            // Built only for its check of the range: do not delete it as an unused value.
-            new FontSize(font.getSize());
-            fonts[key.ordinal()] = font;
+            var documentFont = statedOf.apply(key);
+            stated[key.ordinal()] = documentFont;
+            resolved[key.ordinal()] = documentFont.resolve();
         }
     }
 
+    public DocumentFont get(FontKey key) {
+        return stated[key.ordinal()];
+    }
+
     public Font getFont(FontKey key) {
-        return fonts[key.ordinal()];
+        return resolved[key.ordinal()];
     }
 
     public Font getTitleFont() {
@@ -78,34 +86,40 @@ public final class DocumentFonts {
         return getFont(FontKey.BANGLA);
     }
 
-    /**
-     * @throws IllegalArgumentException when the size of {@code font} is outside the range of a
-     *     {@link FontSize}
-     */
-    public DocumentFonts withFont(FontKey key, Font font) {
-        return new DocumentFonts(role -> role == key ? font : getFont(role));
-    }
-
-    public DocumentFonts withFont(FontKey key, String psName, FontSize size) {
-        return withFont(key, InstalledFonts.createFont(psName, size.points()));
+    public DocumentFonts withFont(FontKey key, DocumentFont font) {
+        return new DocumentFonts(role -> role == key ? font : get(role));
     }
 
     /**
      * The defaults are built in, and no preference overrides them.
      */
-    public static DocumentFonts defaultFonts() {
-        return new DocumentFonts(key -> InstalledFonts.createFont(
+    public static DocumentFont defaultFont(FontKey key) {
+        return new DocumentFont(
             Prefs.getDefaultString(key.defaultNameKey()),
-            new FontSize(Prefs.getDefaultInt(key.defaultSizeKey())).points()));
+            new FontSize(Prefs.getDefaultInt(key.defaultSizeKey())));
+    }
+
+    public static DocumentFonts defaultFonts() {
+        return new DocumentFonts(DocumentFonts::defaultFont);
+    }
+
+    /**
+     * @param fonts the stated font of each role; a role absent from it has its {@link #defaultFont(FontKey)}
+     */
+    public static DocumentFonts stating(Map<FontKey, DocumentFont> fonts) {
+        return new DocumentFonts(key -> {
+            var font = fonts.get(key);
+            return font != null ? font : defaultFont(key);
+        });
     }
 
     @Override
     public boolean equals(Object obj) {
-        return this == obj || obj instanceof DocumentFonts other && Arrays.equals(fonts, other.fonts);
+        return this == obj || obj instanceof DocumentFonts other && Arrays.equals(stated, other.stated);
     }
 
     @Override
     public int hashCode() {
-        return Arrays.hashCode(fonts);
+        return Arrays.hashCode(stated);
     }
 }

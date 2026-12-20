@@ -23,7 +23,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import javax.swing.BorderFactory;
@@ -56,8 +55,8 @@ import songscribe.dom.PartialDate;
 import songscribe.dom.PersonYears;
 import songscribe.dom.ViewPx;
 import songscribe.font.AttributionFonts;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
-import songscribe.font.FontDescription;
 import songscribe.font.FontKey;
 import songscribe.font.TextMeasurement;
 import songscribe.layout.TextBlock;
@@ -151,14 +150,14 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
     // The attribution and sub-attribution fonts are this tab's own context: no Swing
     // component holds either, so these are where they live, and the chooser rows'
     // description labels and the preview are both written from them. Seeded with the
-    // system defaults, which the chooser rows need something to answer with before
+    // built-in defaults, which the chooser rows need something to answer with before
     // populate replaces them on every opening.
     private final FontSettingRow.DescriptionLabel attributionFontLabel = FontSettingRow.createFontDescriptionLabel();
     private final FontSettingRow.DescriptionLabel subAttributionFontLabel = FontSettingRow.createFontDescriptionLabel();
-    private final ValueProperty<Font> attributionFont =
-        new ValueProperty<>(FontSettingRow.defaultFont(FontKey.ATTRIBUTION));
-    private final ValueProperty<Font> subAttributionFont =
-        new ValueProperty<>(FontSettingRow.defaultFont(FontKey.SUB_ATTRIBUTION));
+    private final ValueProperty<DocumentFont> attributionFont =
+        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.ATTRIBUTION));
+    private final ValueProperty<DocumentFont> subAttributionFont =
+        new ValueProperty<>(DocumentFonts.defaultFont(FontKey.SUB_ATTRIBUTION));
 
     // Whether the song carries a translation, which decides both whether the
     // unofficial-translation checkbox is shown at all and whether the preview renders the
@@ -208,9 +207,9 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         dialogBindings.onNotify(differentDate, this::repackToContent);
 
         dialogBindings.bind(
-            Widgets.labelText(attributionFontLabel), attributionFont, FontDescription::full);
+            Widgets.labelText(attributionFontLabel), attributionFont, FontSettingRow::describe);
         dialogBindings.bind(
-            Widgets.labelText(subAttributionFontLabel), subAttributionFont, FontDescription::full);
+            Widgets.labelText(subAttributionFontLabel), subAttributionFont, FontSettingRow::describe);
 
         // The preview is one derivation over every value above, folded through a
         // ValueProperty so the re-pack below runs on a change to what is drawn rather
@@ -460,7 +459,7 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
      */
     private AttributionPreviewWidget.PreviewState buildPreviewState() {
         return new AttributionPreviewWidget.PreviewState(
-            new AttributionFonts(attributionFont.get(), subAttributionFont.get()),
+            new AttributionFonts(attributionFont.get().resolve(), subAttributionFont.get().resolve()),
             getAttribution().lines(hasTranslation.get())
         );
     }
@@ -500,8 +499,8 @@ final class SongSettingsAttributionTab extends BaseDialog.Tab {
         var fonts = input.fonts();
 
         hasTranslation.set(input.lyrics().hasTranslation());
-        attributionFont.set(fonts.getFont(FontKey.ATTRIBUTION));
-        subAttributionFont.set(fonts.getFont(FontKey.SUB_ATTRIBUTION));
+        attributionFont.set(fonts.get(FontKey.ATTRIBUTION));
+        subAttributionFont.set(fonts.get(FontKey.SUB_ATTRIBUTION));
         place.set(attribution.place());
         composer.set(musicCredit.name().text());
         lyricist.set(wordsCredit.name().text());

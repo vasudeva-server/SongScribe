@@ -19,8 +19,13 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.Arrays;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Attribution;
@@ -47,24 +52,28 @@ class MusicSourceReadTest extends UnitTest {
 
     private static final CreditedName TRADITIONAL = new CreditedName("Traditional");
 
-    @ParameterizedTest
-    @EnumSource
-    void testTheSourceOfTheMusicSurvivesARoundTripWhateverTheSourceOfTheWords(MusicSource source) throws Exception {
+    static Stream<Arguments> sourcePairs() {
+        return Arrays.stream(MusicSource.values())
+            .flatMap(music -> Arrays.stream(LyricsSource.values()).map(words -> Arguments.of(music, words)));
+    }
+
+    @ParameterizedTest(name = "music from {0}, words from {1}")
+    @MethodSource("sourcePairs")
+    void testTheSourceOfTheMusicSurvivesARoundTripWhateverTheSourceOfTheWords(
+        MusicSource source,
+        LyricsSource wordsSource
+    ) throws Exception {
         var noDate = PartialDate.EmptyDate.INSTANCE;
         var song = SongFactory.buildSong(line -> line.append(crotchet()));
         var metadata = song.getMetadata();
+        var attribution = new Attribution(
+            "",
+            new MusicCredit(new Credit<>(TRADITIONAL, source, noDate), false),
+            new Credit<>(TRADITIONAL, wordsSource, noDate),
+            false);
+        song.setMetadata(new SongMetadata(metadata.number(), metadata.title(), metadata.subtitle(), attribution));
 
-        for (var wordsSource : LyricsSource.values()) {
-            var attribution = new Attribution(
-                "",
-                new MusicCredit(new Credit<>(TRADITIONAL, source, noDate), false),
-                new Credit<>(TRADITIONAL, wordsSource, noDate),
-                false);
-            song.setMetadata(
-                new SongMetadata(metadata.number(), metadata.title(), metadata.subtitle(), attribution));
-
-            assertThat(roundTrip(song).getMetadata().attribution()).isEqualTo(attribution);
-        }
+        assertThat(roundTrip(song).getMetadata().attribution()).isEqualTo(attribution);
     }
 
     @ParameterizedTest(name = "words from {0}")

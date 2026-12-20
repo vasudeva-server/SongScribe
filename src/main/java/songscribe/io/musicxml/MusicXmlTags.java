@@ -54,10 +54,15 @@ final class MusicXmlTags {
     static final String SOFTWARE        = "software";
     static final String SUPPORTS        = "supports";
 
-    static final String PAGE_WIDTH = "page-width";
+    static final String MISCELLANEOUS = "miscellaneous";
+
+    static final String DEFAULTS    = "defaults";
+    static final String PAGE_LAYOUT = "page-layout";
+    static final String PAGE_WIDTH  = "page-width";
     static final String WORD_FONT  = "word-font";
     static final String LYRIC_FONT = "lyric-font";
 
+    static final String CREDIT       = "credit";
     static final String CREDIT_TYPE  = "credit-type";
     static final String CREDIT_WORDS = "credit-words";
 

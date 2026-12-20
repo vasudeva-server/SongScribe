@@ -19,27 +19,26 @@
  */
 package songscribe.io.musicxml;
 
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
-import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
-import songscribe.io.DamagedDocumentException;
+import songscribe.io.musicxml.MusicXmlRoundTripSupport.DocumentCase;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SOFTWARE_ENCODING;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SOFTWARE_IDENTIFICATION;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TEST_DEFAULTS;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.assertRefused;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontNameField;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontSizeField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
@@ -50,43 +49,70 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBo
  */
 class HeaderDamagedReadTest extends UnitTest {
 
-    /**
-     * @param document the damaged file's text
-     */
-    private record DamagedFileCase(String description, Supplier<String> document) {
-
-        @Override
-        public String toString() {
-            return description;
-        }
-    }
+    private static final String UNKNOWN_SOURCE_NAME = "no-such-source";
 
     private static String withoutElement(String tag) {
         return scoreWithMeasureBody(middleCEighth()).replaceAll("<" + tag + "[^>]*/>", "");
     }
 
-    static Stream<DamagedFileCase> damagedFileCases() {
-        var fontFields = FontFields.from(FontKey.TITLE);
-        var face = DocumentFonts.defaultFonts().getFont(FontKey.TITLE).getPSName();
+    private static String withoutPart(String tag) {
+        return scoreWithMeasureBody(middleCEighth())
+            .replaceAll("<" + tag + ">[^<]*</" + tag + ">", "")
+            .replaceAll("<" + tag + "\\s*/>", "");
+    }
 
+    private static String withoutAttributeOfWordFont(String attribute) {
+        return scoreWithMeasureBody(middleCEighth()).replaceAll(
+            "(<" + MusicXmlTags.WORD_FONT + "[^>]*?) " + attribute + "=\"[^\"]*\"", "$1");
+    }
+
+    private static String withCredit(String creditBody) {
+        return scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS,
+            TEST_DEFAULTS + openTag(MusicXmlTags.CREDIT) + creditBody + closeTag(MusicXmlTags.CREDIT));
+    }
+
+    private static String creditType() {
+        return openTag(MusicXmlTags.CREDIT_TYPE) + CreditType.TITLE.token() + closeTag(MusicXmlTags.CREDIT_TYPE);
+    }
+
+    private static String creditWords() {
+        return openTag(MusicXmlTags.CREDIT_WORDS) + "text" + closeTag(MusicXmlTags.CREDIT_WORDS);
+    }
+
+    static Stream<DocumentCase> damagedFileCases() {
         return Stream.of(
-            new DamagedFileCase("no <defaults>", () -> scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS, "")),
-            new DamagedFileCase("no <miscellaneous>", () -> scoreWithMeasureBody(middleCEighth())
+            new DocumentCase("no <page-layout>", () -> scoreWithMeasureBody(middleCEighth()).replaceAll(
+                "<" + MusicXmlTags.PAGE_LAYOUT + ">.*?</" + MusicXmlTags.PAGE_LAYOUT + ">", "")),
+            new DocumentCase("no <page-width>", () -> withoutPart(MusicXmlTags.PAGE_WIDTH)),
+            new DocumentCase("a credit with no <credit-type>", () -> withCredit(creditWords())),
+            new DocumentCase("a credit with no <credit-words>", () -> withCredit(creditType())),
+            new DocumentCase("a font element with no font-family",
+                () -> withoutAttributeOfWordFont(MusicXmlTags.ATTR_FONT_FAMILY)),
+            new DocumentCase("a font element with no font-size",
+                () -> withoutAttributeOfWordFont(MusicXmlTags.ATTR_FONT_SIZE)),
+            new DocumentCase("no <defaults>", () -> scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS, "")),
+            new DocumentCase("no <miscellaneous>", () -> scoreWithMeasureBody(middleCEighth())
                 .replace(
                     SOFTWARE_IDENTIFICATION,
                     openTag(MusicXmlTags.IDENTIFICATION) + SOFTWARE_ENCODING + closeTag(MusicXmlTags.IDENTIFICATION))),
-            new DamagedFileCase("no <word-font>", () -> withoutElement(MusicXmlTags.WORD_FONT)),
-            new DamagedFileCase("no <lyric-font>", () -> withoutElement(MusicXmlTags.LYRIC_FONT)),
-            new DamagedFileCase("a font name field without its size field",
-                () -> scoreWithIdentification("", miscellaneousField(fontFields.name(), face))),
-            new DamagedFileCase("a font size field without its name field",
-                () -> scoreWithIdentification("", miscellaneousField(fontFields.size(), Integer.toString(FontSize.MIN))))
+            new DocumentCase("no <word-font>", () -> withoutElement(MusicXmlTags.WORD_FONT)),
+            new DocumentCase("no <lyric-font>", () -> withoutElement(MusicXmlTags.LYRIC_FONT)),
+            new DocumentCase("a font name field without its size field",
+                () -> scoreWithIdentification("", fontNameField(FontKey.TITLE))),
+            new DocumentCase("a font size field without its name field",
+                () -> scoreWithIdentification("", fontSizeField(FontKey.TITLE, Integer.toString(FontSize.MIN)))),
+            new DocumentCase("a lyrics source the writer has no name for",
+                () -> scoreWithIdentification("",
+                    miscellaneousField(MiscellaneousField.LYRICS_SOURCE, UNKNOWN_SOURCE_NAME))),
+            new DocumentCase("a music source the writer has no name for",
+                () -> scoreWithIdentification("",
+                    miscellaneousField(MiscellaneousField.MUSIC_SOURCE, UNKNOWN_SOURCE_NAME)))
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("damagedFileCases")
-    void testAFileThatLeavesOutAPartOfTheHeadIsRefused(DamagedFileCase testCase) {
-        assertThatThrownBy(() -> parse(testCase.document().get())).isInstanceOf(DamagedDocumentException.class);
+    void testAFileThatLeavesOutAPartOfTheHeadIsRefused(DocumentCase testCase) {
+        assertRefused(testCase);
     }
 }

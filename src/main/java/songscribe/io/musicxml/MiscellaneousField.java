@@ -19,6 +19,8 @@
  */
 package songscribe.io.musicxml;
 
+import songscribe.io.TagName;
+
 /** The {@code <miscellaneous-field name>} values that SongScribe defines. */
 enum MiscellaneousField implements XmlToken {
     COMPOSITION_DATE("composition-date"),
@@ -55,5 +57,10 @@ enum MiscellaneousField implements XmlToken {
     @Override
     public String token() {
         return token;
+    }
+
+    /** The label that names this field in a refusal. */
+    TagName tagName() {
+        return new TagName(token);
     }
 }

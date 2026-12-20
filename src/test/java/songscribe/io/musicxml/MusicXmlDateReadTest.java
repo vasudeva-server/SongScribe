@@ -41,6 +41,7 @@ import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.ATTR_TYPE;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.CREATOR;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
@@ -51,8 +52,6 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentific
  * stated.
  */
 class MusicXmlDateReadTest extends UnitTest {
-
-    private static final String CREATOR = "creator";
 
     private static final String VALID_DATE = "1984-03-14";
 

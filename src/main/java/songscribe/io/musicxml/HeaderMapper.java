@@ -47,6 +47,7 @@ import songscribe.dom.SongSubtitle;
 import songscribe.dom.SongTitle;
 import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
+import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
@@ -61,6 +62,11 @@ import songscribe.io.TagName;
  * <p>The head states composer, dates and place, and a credit repeats them for display only, so the
  * text of such a credit is never read. A font that the head states in its font fields wins over the
  * font of {@code <defaults>} and of a credit.
+ *
+ * <p>Besides the font fields, {@code <word-font>} states the font of {@link FontKey#ANNOTATION},
+ * {@code <lyric-font>} that of {@link FontKey#LYRICS}, and each credit that of the role its
+ * {@link CreditType} names. No credit and no element of {@code <defaults>} states the font of
+ * {@link FontKey#SUB_ATTRIBUTION}, so only its font fields do.
  */
 final class HeaderMapper {
 
@@ -75,7 +81,7 @@ final class HeaderMapper {
     private String translation = "";
     private String footnotes = "";
 
-    private DocumentFonts documentFonts = DocumentFonts.defaultFonts();
+    private final Map<FontKey, DocumentFont> statedFonts = new EnumMap<>(FontKey.class);
     private final Map<MiscellaneousField, String> fontFieldTexts = new EnumMap<>(MiscellaneousField.class);
 
     private String title = "";
@@ -103,24 +109,32 @@ final class HeaderMapper {
 
     /**
      * The line width of the result's {@link ScoreHeader#storedLayout()} is the {@code <page-width>}
-     * of the file, which is its only source. A role that the file names no font for keeps its
-     * {@link DocumentFonts#defaultFonts()} value. A {@code <creator>}, a {@code <miscellaneous-field>}
+     * of the file. A role that the file names no font for keeps its
+     * {@link DocumentFonts#defaultFont(FontKey)}. The result keeps every font name the file states,
+     * installed or not. A file that states no source of the music gives the music
+     * {@link MusicSource#OTHER} when the source of the words is {@link LyricsSource#OTHER}, and the
+     * source of {@link Attribution#DEFAULT} otherwise, because a SongScribe older than the field
+     * credited the music that way. A {@code <creator>}, a {@code <miscellaneous-field>}
      * or a {@code <credit-type>} of a kind that this SongScribe does not define is dropped, because a
-     * newer minor version can write one.
+     * newer minor version can write one. A song number that is not a number is dropped and reported
+     * as a change.
      *
+     * @param score a score that {@link MusicXmlParser#parse} returned, so who wrote it has been
+     *     judged and it has an {@code <identification>}
      * @throws DamagedDocumentException if the file lacks an element or attribute that SongScribe always
      *     writes: {@code <defaults>}, {@code <page-layout>}, {@code <page-width>},
      *     {@code <miscellaneous>}, {@code <word-font>}, {@code <lyric-font>}, the
      *     {@code <credit-type>} or {@code <credit-words>} of a credit, or the {@code font-family} or
      *     {@code font-size} of a font; or if a role states one of its two font fields without the
      *     other; or if it states a value that SongScribe never writes: a line width that is not
-     *     positive, a line rest below {@link LineRest#MIN_SS}, a font size that is not a whole number
-     *     or lies outside {@link FontSize#MIN}..{@link FontSize#MAX}, a text for a number that is not
-     *     one, a lyrics or music source that the writer has no name for, or a translation flag that is
+     *     positive, a line rest below {@link LineRest#MIN_SS}, a line width or a line rest that is not
+     *     finite, a font size that is not a whole number
+     *     or lies outside {@link FontSize#MIN}..{@link FontSize#MAX}, a row height adjustment or a line
+     *     rest whose text is not a number, a lyrics or music source that the writer has no name for, or a translation flag that is
      *     not {@code true}
      */
     static ScoreHeader read(ScorePartwise score) throws DamagedDocumentException {
-        var defaults = ProxyMusicAccess.require(score.getDefaults(), "<score-partwise> is missing its <defaults> element");
+        var defaults = ProxyMusicAccess.require(score.getDefaults(), missingElement(MusicXmlTags.SCORE_PARTWISE, MusicXmlTags.DEFAULTS));
         var mapper = new HeaderMapper(lineWidth(defaults));
         mapper.mapScore(score, defaults);
 
@@ -128,12 +142,16 @@ final class HeaderMapper {
     }
 
     private static LineWidth lineWidth(Defaults defaults) throws DamagedDocumentException {
-        var pageLayout = ProxyMusicAccess.require(defaults.getPageLayout(), "<defaults> is missing its <page-layout> element");
+        var pageLayout = ProxyMusicAccess.require(defaults.getPageLayout(), missingElement(MusicXmlTags.DEFAULTS, MusicXmlTags.PAGE_LAYOUT));
         var tag = new TagName(MusicXmlTags.PAGE_WIDTH);
         var widthSs = ProxyMusicAccess.require(
-            MusicXmlUnits.statedSs(tag, pageLayout.getPageWidth()), "<page-layout> is missing its <page-width> element");
+            MusicXmlUnits.statedSs(tag, pageLayout.getPageWidth()), missingElement(MusicXmlTags.PAGE_LAYOUT, MusicXmlTags.PAGE_WIDTH));
 
         return DocumentValidation.convert(tag, widthSs, LineWidth::new);
+    }
+
+    private static String missingElement(String parent, String child) {
+        return "<" + parent + "> is missing its <" + child + "> element";
     }
 
     private ScoreHeader header() {
@@ -149,7 +167,7 @@ final class HeaderMapper {
             banglaLyrics,
             translation,
             footnotes,
-            documentFonts);
+            DocumentFonts.stating(statedFonts));
     }
 
     private void mapScore(ScorePartwise score, Defaults defaults) throws DamagedDocumentException {
@@ -178,7 +196,7 @@ final class HeaderMapper {
         }
 
         var miscellaneous = ProxyMusicAccess.require(
-            identification.getMiscellaneous(), "<identification> is missing its <miscellaneous> element");
+            identification.getMiscellaneous(), missingElement(MusicXmlTags.IDENTIFICATION, MusicXmlTags.MISCELLANEOUS));
 
         for (var field : miscellaneous.getMiscellaneousField()) {
             applyMiscField(field);
@@ -190,13 +208,13 @@ final class HeaderMapper {
      * {@code <music-font>} and {@code <lyric-language>} are write-forward.
      */
     private void mapDefaults(Defaults defaults) throws DamagedDocumentException {
-        var wordFont = ProxyMusicAccess.require(defaults.getWordFont(), "<defaults> is missing its <word-font> element");
+        var wordFont = ProxyMusicAccess.require(defaults.getWordFont(), missingElement(MusicXmlTags.DEFAULTS, MusicXmlTags.WORD_FONT));
         applyFont(FontKey.ANNOTATION, MusicXmlTags.WORD_FONT, new FontAttributes(wordFont.getFontFamily(), wordFont.getFontSize()));
 
         var lyricFonts = defaults.getLyricFont();
 
         if (lyricFonts.isEmpty()) {
-            throw DocumentValidation.corrupt("<defaults> is missing its <{}> element", MusicXmlTags.LYRIC_FONT);
+            throw DocumentValidation.corrupt(missingElement(MusicXmlTags.DEFAULTS, MusicXmlTags.LYRIC_FONT));
         }
 
         var lyricFont = lyricFonts.getFirst();
@@ -204,7 +222,7 @@ final class HeaderMapper {
     }
 
     private void applyLineRest(MiscellaneousField field, String text) throws DamagedDocumentException {
-        var tag = new TagName(field.token());
+        var tag = field.tagName();
         lineRest = DocumentValidation.convert(tag, MusicXmlUnits.parseDoubleOrThrow(tag, text), LineRest::new);
     }
 
@@ -214,10 +232,10 @@ final class HeaderMapper {
         // The writer emits exactly one of each.
         var creditTypeToken = ProxyMusicAccess.require(
             ProxyMusicAccess.firstJaxbValue(parts, MusicXmlTags.CREDIT_TYPE, String.class),
-            "<credit> is missing its <credit-type> element");
+            missingElement(MusicXmlTags.CREDIT, MusicXmlTags.CREDIT_TYPE));
         var creditWords = ProxyMusicAccess.require(
             ProxyMusicAccess.firstJaxbValue(parts, MusicXmlTags.CREDIT_WORDS, FormattedText.class),
-            "<credit> is missing its <credit-words> element");
+            missingElement(MusicXmlTags.CREDIT, MusicXmlTags.CREDIT_WORDS));
 
         var creditType = XmlToken.forToken(CreditType.class, creditTypeToken);
 
@@ -298,13 +316,13 @@ final class HeaderMapper {
             case LYRICS_SOURCE -> lyricsSource = LyricsSourceMapping.fromMusicXml(text);
             case MUSIC_SOURCE -> musicSource = MusicSourceMapping.fromMusicXml(text);
             case UNOFFICIAL_TRANSLATION -> {
-                DocumentValidation.requireTrue(new TagName(field.token()), text);
+                DocumentValidation.requireTrue(field.tagName(), text);
                 unofficialTranslation = true;
             }
 
             // A staff-space delta stored verbatim (the writer omits it when 0).
             case ROW_HEIGHT_ADJUSTMENT ->
-                rowHeightAdjustmentSs = MusicXmlUnits.parseDoubleOrThrow(new TagName(field.token()), text);
+                rowHeightAdjustmentSs = MusicXmlUnits.parseDoubleOrThrow(field.tagName(), text);
 
             // The writer omits it at the default.
             case DEFAULT_REST_LENGTH -> applyLineRest(field, text);
@@ -341,7 +359,8 @@ final class HeaderMapper {
             attributes.family(), "<" + element + "> is missing its " + MusicXmlTags.ATTR_FONT_FAMILY + " attribute");
         var sizeText = ProxyMusicAccess.require(
             attributes.size(), "<" + element + "> is missing its " + MusicXmlTags.ATTR_FONT_SIZE + " attribute");
-        documentFonts = documentFonts.withFont(key, family, fontSize(new TagName(MusicXmlTags.ATTR_FONT_SIZE), sizeText));
+        var sizeLabel = new TagName("<" + element + "> " + MusicXmlTags.ATTR_FONT_SIZE);
+        statedFonts.put(key, new DocumentFont(family, fontSize(sizeLabel, sizeText)));
     }
 
     /**
@@ -360,12 +379,11 @@ final class HeaderMapper {
                 continue;
             }
 
-            documentFonts = documentFonts.withFont(
-                fontKey,
+            statedFonts.put(fontKey, new DocumentFont(
                 ProxyMusicAccess.require(name, "the " + sizeField.token() + " field has no " + nameField.token() + " field"),
                 fontSize(
-                    new TagName(sizeField.token()),
-                    ProxyMusicAccess.require(sizeText, "the " + nameField.token() + " field has no " + sizeField.token() + " field")));
+                    sizeField.tagName(),
+                    ProxyMusicAccess.require(sizeText, "the " + nameField.token() + " field has no " + sizeField.token() + " field"))));
         }
     }
 
@@ -393,11 +411,6 @@ final class HeaderMapper {
         );
     }
 
-    /**
-     * A file from a SongScribe that gave the music no source of its own states none. That SongScribe
-     * credited the music with a colon when the source of the words was {@link LyricsSource#OTHER}, so
-     * such a song keeps its colon.
-     */
     private MusicSource musicSourceOrDefault() {
         if (musicSource != null) {
             return musicSource;
