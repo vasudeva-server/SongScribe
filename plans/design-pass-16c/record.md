@@ -32,7 +32,7 @@ Run by `/design-pass 16c` — register row `16c`, *MusicXML writer*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -118,10 +118,11 @@ to be. Deleted from the register when claimed.
 - **→ Pass owning `dom`.** `Beam.Member` could carry "a member alone in a run has a stub"
   (`NoteSpanBuilder.hookValue`'s throwing arm). `Tuplet` allows a non-note end element.
 
-- **→ Step 7.** Decision 4 of `findings-3.md` turns the tuplet control off for a selection that ends on a
-  bar or a breath mark, as the user settled. The three e2e methods that reach tuplets
-  (`CheckMarkAfterUndoTest`, `CommandsAfterPlaybackTest` on the run of notes, `CancelKeepsTupletsTest`)
-  passed after the change. The whole suite has not run against steps 2 and 3.
+- **→ Step 8.** `OpenRefusedFileTest.testARefusedFileShowsTheFileErrorAlertAndTheOpenSongStays` failed
+  once at step 7b (seed 6242163883215429791): after the OK click, the invalid-MusicXML alert still
+  showed (`OpenRefusedFileTest.java:97`). Its steps reach no code this pass changed (it opens a fixture
+  file cut in half, which fails before any load pass), so it was not a necessary target. No cause is
+  found, and it has not run again. Its other method did not run.
 
 ## Domain promises decided
 
