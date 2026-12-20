@@ -44,7 +44,7 @@ final class BeatUnitMapping {
     }
 
     /**
-     * @param token    the {@code <beat-unit>} or {@code <metronome-type>} text, trimmed
+     * @param token    the {@code <beat-unit>} or {@code <metronome-type>} text
      * @param dotCount the number of {@code <beat-unit-dot/>} or {@code <metronome-dot/>} children
      * @param element  the {@code <beat-unit>} or {@code <metronome-type>} element that stated
      *                 {@code token}

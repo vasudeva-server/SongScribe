@@ -55,8 +55,7 @@ final class NoteTypeMapping {
     }
 
     /**
-     * @param typeToken the element's text, trimmed
-     * @param element   the {@code <type>} or {@code <normal-type>} element that stated it
+     * @param element  the {@code <type>} or {@code <normal-type>} element that stated it
      * @throws DamagedDocumentException for a token that is no {@link NoteValue}'s
      */
     static NoteValue fromMusicXml(String typeToken, TagName element) throws DamagedDocumentException {

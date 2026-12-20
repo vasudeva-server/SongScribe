@@ -25,7 +25,6 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.dom.Annotation;
 import songscribe.dom.Direction;
-import songscribe.dom.UserOffset;
 
 public final class AnnotationIO {
 
@@ -104,7 +103,7 @@ public final class AnnotationIO {
         }
 
         @Nullable
-        public ReadAnnotation endElement11(String qName) {
+        public Annotation endElement11(String qName) {
             if (qName.equals(XML_ANNOTATION)) {
                 inAnnotation = false;
                 return build();
@@ -145,13 +144,13 @@ public final class AnnotationIO {
          * @return {@code null} when it has no text; such an annotation is not attached
          */
         @Nullable
-        private ReadAnnotation build() {
+        private Annotation build() {
             // Only what the document actually carried is applied; the rest takes Annotation's own
             // defaults rather than a second copy of them here.
             var readAlignment = alignment == null ? Annotation.DEFAULT_ALIGNMENT : alignment;
             var readPlacement = placement == null ? Annotation.DEFAULT_PLACEMENT : placement;
 
-            return ReadAnnotation.fromText(text, readAlignment, readPlacement, UserOffset.NONE);
+            return DocumentValidation.statedAnnotation(text, readAlignment, readPlacement);
         }
 
         public void characters(char[] ch, int start, int length) {

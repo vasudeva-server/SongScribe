@@ -245,7 +245,7 @@ final class ProxyMusicAccess {
         }
 
         try {
-            return Integer.parseInt(number.trim());
+            return Integer.parseInt(number);
         } catch (NumberFormatException e) {
             return DEFAULT_LYRIC_NUMBER;
         }

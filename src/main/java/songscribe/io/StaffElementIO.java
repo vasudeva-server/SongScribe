@@ -31,8 +31,10 @@ import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 
 import songscribe.dom.Accidental;
+import songscribe.dom.AnnotationAttachment;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
+import songscribe.dom.Attachment;
 import songscribe.dom.BeatChange;
 import songscribe.dom.BeatChangeAttachment;
 import songscribe.dom.BeatUnit;
@@ -395,8 +397,7 @@ public final class StaffElementIO {
                             if (typeStr != null) {
                                 try {
                                     var dynamicType = DynamicAttachment.DynamicType.valueOf(typeStr);
-                                    DocumentValidation.attachUnique(
-                                        element, new DynamicAttachment(dynamicType));
+                                    attach(element, new DynamicAttachment(dynamicType));
                                 } catch (IllegalArgumentException e) {
                                     LOG.warn("Unknown dynamic type: {}, skipping", typeStr);
                                     droppedDynamic = true;
@@ -411,7 +412,7 @@ public final class StaffElementIO {
                         if (duration != null && beat != null && element != null) {
                             // New two-attribute format (v2.5+)
                             try {
-                                DocumentValidation.attachUnique(element, new BeatChangeAttachment(
+                                attach(element, new BeatChangeAttachment(
                                     new BeatChange(BeatUnit.valueOf(duration), BeatUnit.valueOf(beat))
                                 ));
                             } catch (IllegalArgumentException e) {
@@ -449,7 +450,7 @@ public final class StaffElementIO {
                 var t = tempoReader.endElement11(qName);
 
                 if (t != null) {
-                    DocumentValidation.attachUnique(element, new TempoChangeAttachment(t));
+                    attach(element, new TempoChangeAttachment(t));
                     shownHiddenTempo |= tempoReader.shownHiddenMetronome();
                     where = Where.ELEMENT;
                 }
@@ -458,10 +459,10 @@ public final class StaffElementIO {
                     return null;
                 }
 
-                var read = annotationReader.endElement11(qName);
+                var annotation = annotationReader.endElement11(qName);
 
-                if (read != null) {
-                    read.attachTo(element);
+                if (annotation != null) {
+                    attach(element, new AnnotationAttachment(annotation));
                     where = Where.ELEMENT;
                 }
             } else if (where == Where.LYRIC) {
@@ -553,7 +554,7 @@ public final class StaffElementIO {
                 // Legacy per-element trill tag — record the flag; LineIO coalesces into Trill spans.
                 trillFlagged = true;
             } else if (tag.is(XML_FERMATA)) {
-                DocumentValidation.attachUnique(element, new FermataAttachment());
+                attach(element, new FermataAttachment());
             } else if (tag.is(XML_STEM_DIRECTION_AUTO)) {
                 stemForced = true;
             } else if (tag.is(XML_INVERT_FRACTION_BEAM_ORIENTATION)) {
@@ -565,8 +566,12 @@ public final class StaffElementIO {
                     throw DocumentValidation.corrupt("unknown beat change: '{}'", str);
                 }
 
-                DocumentValidation.attachUnique(element, new BeatChangeAttachment(beatChange));
+                attach(element, new BeatChangeAttachment(beatChange));
             }
+        }
+
+        private static void attach(StaffElement element, Attachment attachment) throws DamagedDocumentException {
+            ElementWrite.writeDetached(element, DocumentValidation.uniqueAttachment(element, attachment));
         }
 
         /**

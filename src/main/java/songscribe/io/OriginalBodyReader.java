@@ -165,7 +165,8 @@ final class OriginalBodyReader extends LegacyBodyReader {
                         index, elementCount);
                 }
 
-                DocumentValidation.attachUnique(line.getElement(index), new TempoChangeAttachment(tempo));
+                var element = line.getElement(index);
+                line.write(element, DocumentValidation.uniqueAttachment(element, new TempoChangeAttachment(tempo)));
 
                 if (tempoReader.shownHiddenMetronome()) {
                     changes.hiddenTempoShown(line);

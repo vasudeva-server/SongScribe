@@ -121,12 +121,4 @@ final class MusicXmlUnits {
 
         return stated == null ? new Ss(0) : stated;
     }
-
-    static int parseIntOrThrow(TagName tag, String raw) throws DamagedDocumentException {
-        return DocumentValidation.parseIntOrThrow(tag, raw.trim());
-    }
-
-    static double parseDoubleOrThrow(TagName tag, String raw) throws DamagedDocumentException {
-        return DocumentValidation.parseDoubleOrThrow(tag, raw.trim());
-    }
 }

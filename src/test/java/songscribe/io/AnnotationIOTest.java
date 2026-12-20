@@ -140,11 +140,11 @@ class AnnotationIOTest extends UnitTest {
      * @return the annotation a legacy element with that placement and ordinary text reads as
      */
     private static Annotation readPlaced(String placement) {
-        var read = readAnnotationAndOffset(
+        var annotation = readElement(
             ANNOTATION_TEXT, new ChildTag(AnnotationIO.XML_PLACEMENT, placement));
-        assertThat(read).isNotNull();
+        assertThat(annotation).isNotNull();
 
-        return read.annotation();
+        return annotation;
     }
 
     /**
@@ -154,11 +154,9 @@ class AnnotationIOTest extends UnitTest {
      * @return the annotation the closing tag answers, or {@code null} when it answers none
      */
     private static @Nullable Annotation readAnnotation(String text, @Nullable String alignment) {
-        var read = alignment == null
-            ? readAnnotationAndOffset(text)
-            : readAnnotationAndOffset(text, new ChildTag(AnnotationIO.XML_ALIGNMENT, alignment));
-
-        return read == null ? null : read.annotation();
+        return alignment == null
+            ? readElement(text)
+            : readElement(text, new ChildTag(AnnotationIO.XML_ALIGNMENT, alignment));
     }
 
     private record ChildTag(String name, String value) {}
@@ -169,9 +167,9 @@ class AnnotationIOTest extends UnitTest {
      *
      * @param text the value of the {@code name} tag
      * @param otherTags the tags after the {@code name} tag
-     * @return the annotation and its offset, or {@code null} when the closing tag answers none
+     * @return the annotation, or {@code null} when the closing tag answers none
      */
-    private static @Nullable ReadAnnotation readAnnotationAndOffset(String text, ChildTag... otherTags) {
+    private static @Nullable Annotation readElement(String text, ChildTag... otherTags) {
         var reader = new AnnotationIO.AnnotationReader();
         reader.startElement11(AnnotationIO.XML_ANNOTATION);
 

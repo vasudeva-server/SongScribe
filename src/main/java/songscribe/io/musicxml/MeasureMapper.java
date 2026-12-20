@@ -24,75 +24,35 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import org.audiveris.proxymusic.AboveBelow;
 import org.audiveris.proxymusic.Attributes;
 import org.audiveris.proxymusic.BarStyle;
 import org.audiveris.proxymusic.Barline;
-import org.audiveris.proxymusic.BeamValue;
 import org.audiveris.proxymusic.Direction;
-import org.audiveris.proxymusic.FormattedTextId;
-import org.audiveris.proxymusic.Metronome;
-import org.audiveris.proxymusic.MetronomeNote;
 import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.Print;
 import org.audiveris.proxymusic.RightLeftMiddle;
 import org.audiveris.proxymusic.ScorePartwise;
-import org.audiveris.proxymusic.StartStop;
-import org.audiveris.proxymusic.StartStopDiscontinue;
-import org.audiveris.proxymusic.Wedge;
-import org.audiveris.proxymusic.WedgeType;
-import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
-import songscribe.dom.Annotation;
-import songscribe.dom.BeatChange;
-import songscribe.dom.BeatChangeAttachment;
-import songscribe.dom.BeatUnit;
-import songscribe.dom.BeatsPerMinute;
-import songscribe.dom.ChangeHeading;
-import songscribe.dom.ChangeLines;
 import songscribe.dom.ElementInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
-import songscribe.dom.Hairpin;
 import songscribe.dom.Key;
 import songscribe.dom.KeyChangeElement;
 import songscribe.dom.Line;
 import songscribe.dom.LineDraft;
-import songscribe.dom.MarkDamage;
-import songscribe.dom.MarkEnds;
-import songscribe.dom.NoteElement;
-import songscribe.dom.PendingBeam;
-import songscribe.dom.PendingEnding;
-import songscribe.dom.PendingHairpin;
 import songscribe.dom.PendingMarks;
-import songscribe.dom.PendingTie;
-import songscribe.dom.PendingTrill;
-import songscribe.dom.PendingTuplet;
-import songscribe.dom.RecordedChange;
-import songscribe.dom.Slide;
 import songscribe.dom.Song;
-import songscribe.dom.StaffElement;
-import songscribe.dom.Tempo;
-import songscribe.dom.TempoChangeAttachment;
-import songscribe.dom.TupletGrade;
-import songscribe.dom.UserOffset;
 import songscribe.io.DamagedDocumentException;
 import songscribe.io.DocumentValidation;
-import songscribe.io.MetronomePrint;
-import songscribe.io.ReadAnnotation;
 import songscribe.io.ReaderChanges;
-import songscribe.io.TagName;
 
 /**
  * Maps the first {@code <part>} of an unmarshalled {@code <score-partwise>} onto the
- * {@link Song}'s {@link Line}s: the line split, the running key, the barlines
- * and voltas, the measure-level {@code <direction>}s (hairpins, tempo marks, metric
- * modulations, annotations) and the per-note range spans. Each {@code <note>} itself is
- * mapped by {@link NoteMapper}.
+ * {@link Song}'s {@link Line}s: the line split, the running key, the barlines and the notes. Each
+ * {@code <note>} itself is mapped by {@link NoteMapper}; the marks a {@code <direction>} states are
+ * bound by {@link DirectionMarks}, and the spans are paired by {@link SpanPairing}.
  *
  * <p><b>Where a {@code <key>} lands</b> is decided by the measure it sits in: the measure that
  * opened the current line establishes that line's own {@link Line#setKey key}, and any other
@@ -102,70 +62,25 @@ import songscribe.io.TagName;
  * by {@code songscribe.dom.Key#accidentalsFrom}, so a document renders under this program's
  * cancellation policy; {@code <mode>} is never read because no SongScribe key has a mode.
  *
- * <p>Three rules are order-sensitive and live in the passes that own them: a hairpin's stop
- * resolves before its start, except when one note both opens and closes one; the first tempo
- * mark of the first measure is the song's own; and a tie may cross a line boundary, while a
- * hairpin and a volta may not.
- *
- * <p><b>Damaged marks.</b> This writer pairs every span mark it emits, so a mark that does not
- * pair is damage. The pass that meets a damaged mark drops it, keeps the notes it sat on, reports
- * it through {@link Song#report} and reads on, so a file damaged in one span still opens and the
- * user sees what was dropped.
- *
  * <p>A {@link Line} is committed to the song only once its elements are complete, so
  * {@code Line.addElement} appends in document order instead of inserting before a valid
  * terminal barline that lands mid-line.
  */
 final class MeasureMapper {
 
-    private static final Logger LOG = LoggerFactory.getLogger(MeasureMapper.class);
-
-    // A SongScribe metric modulation always relates exactly two note values
-    // (duration equals beat), so the writer emits exactly two <metronome-note>s.
-    private static final int METRIC_MODULATION_NOTE_COUNT = 2;
-
-    private record NoteSite(Note pmNote, ElementInLine placed) {
-
-        StaffElement element() {
-            return placed.element();
-        }
-
-        Line line() {
-            return placed.line();
-        }
-    }
-
     /**
-     * One child of one measure, together with what the structural walk built from it.
+     * One child of one measure, with what the walk must know of it before it is walked.
      */
     private static final class ChildSite {
 
         private final int measureIndex;
         private final Object child;
 
-        /** The line current when this child was walked; null before the first line. */
-        @Nullable
-        private Line line = null;
-
-        /** The last element this child appended, or null when it appended none. */
-        @Nullable
-        private ElementInLine lastElement = null;
-
-        @Nullable
-        private ElementInLine endingHost = null;
-
-        @Nullable
-        private StaffElement annotationHost = null;
-
-        /** Non-null exactly when this child is a mapped {@code <note>}. */
-        @Nullable
-        private NoteSite noteSite = null;
-
         private boolean mergedIntoLaterBarline = false;
 
-        /** The backward half this forward-left repeat merges with, when there is one. */
+        /** The index of the backward half this forward-left repeat merges with, when there is one. */
         @Nullable
-        private ChildSite mergedBackwardHalf = null;
+        private Integer mergedBackwardHalfIndex = null;
 
         private ChildSite(int measureIndex, Object child) {
             this.measureIndex = measureIndex;
@@ -173,105 +88,23 @@ final class MeasureMapper {
         }
     }
 
-    private record DirectionContent(
-        @Nullable AboveBelow placement,
-        @Nullable FormattedTextId words,
-        @Nullable Metronome metronome
-    ) {}
-
-    private record WedgeStart(Hairpin.Kind kind, UserOffset offset) {}
-
-    private sealed interface OpenMark permits OpenHairpin, OpenSlide, OpenBeam, OpenTuplet, OpenTrill {
-
-        NoteSite opener();
-    }
-
-    private record OpenHairpin(NoteSite opener, WedgeStart start) implements OpenMark {}
-
-    private record OpenSlide(NoteSite opener) implements OpenMark {}
-
-    private record OpenBeam(NoteSite opener) implements OpenMark {}
-
-    private record OpenTuplet(NoteSite opener, NoteMapper.TupletMarker marker) implements OpenMark {}
-
-    private record OpenTrill(NoteSite opener, UserOffset offset) implements OpenMark {}
-
-    private sealed interface OpenEnding {
-
-        UserOffset offset();
-
-        /**
-         * @return the line a damage report names, {@code null} before the first line
-         */
-        @Nullable
-        Line line();
-    }
-
     /**
-     * @param line the line the start was met on, {@code null} before the first line
+     * The line the walk appends to. A {@code <key>} in the measure that started it establishes
+     * the line's own key; a {@code <key>} in any other measure is a mid-line change. No running key
+     * is carried: a line the file gave no {@code <key>} establishes none, so it inherits, which is
+     * what {@code KeyInheritance.settleAfterParsing} settles once the walk is over.
      */
-    private record AwaitingNote(UserOffset offset, @Nullable Line line) implements OpenEnding {}
-
-    private record Anchored(ElementInLine anchor, UserOffset offset) implements OpenEnding {
-
-        @Override
-        public Line line() {
-            return anchor.line();
-        }
-    }
-
-    /**
-     * A mark that awaits the element it binds to.
-     *
-     * @param line the line the mark was met on, {@code null} before the first line
-     */
-    private record Unbound<T>(T mark, @Nullable Line line) {}
-
-    private record MovedMark<T>(T mark, UserOffset offset) {}
-
-    /**
-     * The two ends of a span as the file states them, in document order.
-     */
-    private record SpanEnds(ElementInLine opener, ElementInLine end) {}
+    private record OpenLine(LineDraft draft, int startMeasureIndex) {}
 
     private final Song song;
 
-    @Nullable
-    private LineDraft currentDraft = null;
-
-    // The measure index at which the current line started, or null before any line has. A <key>
-    // in that measure establishes the line's own key; a <key> in any other measure is a mid-line
-    // change. No running key is carried: a line the file gave no <key> establishes none, so it
-    // inherits, which is what KeyInheritance.settleAfterParsing settles once the walk is over.
-    @Nullable
-    private Integer lineStartMeasureIndex = null;
+    // The features the document declares; decides which per-note attributes the walk honors.
+    private final Set<SupportedFeature> features;
 
     private final ReaderChanges changes = new ReaderChanges();
 
-    // Every tuplet bracket the walk has closed, with no stated ratio when the file states
-    // none; carried to the load stages in the PendingMarks — a mapper cannot build a Tuplet,
-    // since the beat a stated-less ratio derives from may still change in a later measure while
-    // the walk is mid-part.
-    private final List<PendingTuplet> pendingTuplets = new ArrayList<>();
-
-    // Every ending the walk paired a number="1" start with a number="2" stop; carried to the load
-    // stages in the PendingMarks — a mapper does not build an Ending, since whether the range is
-    // well formed is a load stage's question, not the walk's.
-    private final List<PendingEnding> pendingEndings = new ArrayList<>();
-
-    // Every hairpin the walk paired a wedge start with a stop; carried to the load stages in the
-    // PendingMarks — a mapper does not build a Hairpin, since whether the range is well formed,
-    // and whether it merges with another, is a load stage's question, not the walk's.
-    private final List<PendingHairpin> pendingHairpins = new ArrayList<>();
-
-    private final List<PendingBeam> pendingBeams = new ArrayList<>();
-
-    private final List<PendingTrill> pendingTrills = new ArrayList<>();
-
-    private final List<PendingTie> pendingTies = new ArrayList<>();
-
-    // The features the document declares; decides which per-note attributes the walk honors.
-    private final Set<SupportedFeature> features;
+    @Nullable
+    private OpenLine openLine = null;
 
     private MeasureMapper(Song song, Set<SupportedFeature> features) {
         this.song = song;
@@ -289,50 +122,29 @@ final class MeasureMapper {
     static PendingMarks map(ScorePartwise score, Song song, Set<SupportedFeature> features)
         throws SAXException {
         var mapper = new MeasureMapper(song, features);
+        var dropped = new DroppedMarks(song);
+        var pairing = new SpanPairing(dropped);
         var part = ProxyMusicAccess.firstPart(score);
 
         if (part != null) {
-            mapper.mapPart(part);
+            var children = mapper.walk(flatten(part));
+            var directions = new DirectionMarks(song, mapper.changes, dropped);
+
+            // The passes run in the order of the Messages panel: the change report keeps the
+            // order its entries were recorded in.
+            pairing.pairEndings(children);
+            directions.bindAnnotations(children);
+            directions.bindMetronomes(children);
+            pairing.pairHairpins(children);
+            pairing.pairNoteSpans(notesOf(children));
         }
 
         mapper.changes.reportTo(song);
 
-        return new PendingMarks(
-            mapper.pendingTuplets,
-            mapper.pendingEndings,
-            mapper.pendingHairpins,
-            mapper.pendingBeams,
-            mapper.pendingTrills,
-            mapper.pendingTies);
+        return pairing.pendingMarks();
     }
 
-    private void mapPart(ScorePartwise.Part part) throws SAXException {
-        var sites = flatten(part);
-        pairMergedRepeats(sites);
-        walk(sites);
-
-        var notes = new ArrayList<NoteSite>();
-
-        for (var site : sites) {
-            var noteSite = site.noteSite;
-
-            if (noteSite != null) {
-                notes.add(noteSite);
-            }
-        }
-
-        resolveEndings(sites);
-        resolveAnnotations(sites);
-        resolveMetronomes(sites);
-        resolveHairpins(sites);
-        resolveSlides(notes);
-        resolveTies(notes);
-        resolveBeams(notes);
-        resolveTuplets(notes);
-        resolveTrills(notes);
-    }
-
-    private static List<ChildSite> flatten(ScorePartwise.Part part) {
+    private static List<ChildSite> flatten(ScorePartwise.Part part) throws DamagedDocumentException {
         var sites = new ArrayList<ChildSite>();
         var measures = part.getMeasure();
 
@@ -342,33 +154,62 @@ final class MeasureMapper {
             }
         }
 
+        pairMergedRepeats(sites);
+
         return sites;
     }
 
-    private void walk(List<ChildSite> sites) throws SAXException {
-        for (var site : sites) {
-            var child = site.child;
+    private static List<NoteSite> notesOf(List<WalkedChild> children) {
+        var notes = new ArrayList<NoteSite>();
 
-            if (child instanceof Print print) {
-                if (ProxyMusicAccess.startsNewSystem(print)) {
-                    startNewLine(site.measureIndex);
-                }
-            } else if (child instanceof Attributes attributes) {
-                mapAttributes(attributes, site.measureIndex);
-            } else if (child instanceof Barline barline) {
-                walkBarline(site, barline);
-            } else if (child instanceof Note pmNote) {
-                walkNote(site, pmNote);
-            }
-
-            var draft = currentDraft;
-
-            if (draft != null) {
-                site.line = draft.line();
+        for (var child : children) {
+            if (child instanceof WalkedChild.NoteChild noteChild) {
+                notes.add(noteChild.note());
             }
         }
 
+        return notes;
+    }
+
+    private List<WalkedChild> walk(List<ChildSite> sites) throws SAXException {
+        var walked = new ArrayList<WalkedChild>(sites.size());
+
+        for (var site : sites) {
+            var measureIndex = site.measureIndex;
+
+            WalkedChild child = switch (site.child) {
+                case Print print -> {
+                    if (ProxyMusicAccess.startsNewSystem(print)) {
+                        startNewLine(measureIndex);
+                    }
+
+                    yield new WalkedChild.OtherChild(measureIndex, currentLine());
+                }
+                case Attributes attributes -> {
+                    mapAttributes(attributes, measureIndex);
+                    yield new WalkedChild.OtherChild(measureIndex, currentLine());
+                }
+                case Barline barline -> walkBarline(site, barline, walked);
+                case Note pmNote -> walkNote(measureIndex, pmNote);
+                case Direction direction -> new WalkedChild.DirectionChild(measureIndex, direction, currentLine());
+                default -> new WalkedChild.OtherChild(measureIndex, currentLine());
+            };
+
+            walked.add(child);
+        }
+
         commitCurrentLine();
+
+        return walked;
+    }
+
+    /**
+     * @return {@code null} before the first line
+     */
+    private @Nullable Line currentLine() {
+        var line = openLine;
+
+        return line == null ? null : line.draft().line();
     }
 
     /**
@@ -378,13 +219,14 @@ final class MeasureMapper {
     private void startNewLine(int measureIndex) {
         commitCurrentLine();
 
-        currentDraft = new LineDraft(song);
-        lineStartMeasureIndex = measureIndex;
+        openLine = new OpenLine(new LineDraft(song), measureIndex);
     }
 
     private void commitCurrentLine() {
-        if (currentDraft != null) {
-            currentDraft.place();
+        var line = openLine;
+
+        if (line != null) {
+            line.draft().place();
         }
     }
 
@@ -413,13 +255,13 @@ final class MeasureMapper {
      * @param relativeX {@code null} when the document does not state it
      */
     private void applyFifths(int fifths, @Nullable BigDecimal relativeX, int measureIndex) throws SAXException {
-        var draft = currentDraft;
+        var open = openLine;
 
-        if (draft == null) {
+        if (open == null) {
             return;
         }
 
-        var line = draft.line();
+        var line = open.draft().line();
 
         // Converted, not clamped: clamping would load a document as a song silently in the wrong
         // key, and the count reaches Key.altersPitchClass, which is indexed per note during pitch
@@ -434,9 +276,7 @@ final class MeasureMapper {
                 fifths, Key.MAX_ACCIDENTAL_COUNT);
         }
 
-        var startMeasureIndex = lineStartMeasureIndex;
-
-        if (startMeasureIndex != null && startMeasureIndex == measureIndex) {
+        if (open.startMeasureIndex() == measureIndex) {
             line.setKey(key);
             return;
         }
@@ -444,7 +284,7 @@ final class MeasureMapper {
         requireKeyChangePosition(line);
         var keyChange = new KeyChangeElement(key);
         ElementWrite.writeDetached(keyChange, new ElementWrite.SetUserXOffset(MusicXmlUnits.horizontalOffset(relativeX)));
-        draft.append(keyChange);
+        open.draft().append(keyChange);
     }
 
     /**
@@ -481,7 +321,7 @@ final class MeasureMapper {
 
             if (partner != null) {
                 site.mergedIntoLaterBarline = true;
-                partner.mergedBackwardHalf = site;
+                partner.mergedBackwardHalfIndex = index;
             }
         }
     }
@@ -510,11 +350,18 @@ final class MeasureMapper {
         return null;
     }
 
-    private void walkBarline(ChildSite site, Barline barline) throws SAXException {
+    /**
+     * @param walked the children walked before this one; the backward half this barline merges
+     *     with, if any, is replaced there
+     */
+    private WalkedChild.BarlineChild walkBarline(ChildSite site, Barline barline, List<WalkedChild> walked)
+        throws SAXException {
+        var invisible = new WalkedChild.BarlineChild(
+            site.measureIndex, barline, currentLine(), new WalkedChild.BarlineRole.Invisible());
+
         if (site.mergedIntoLaterBarline) {
-            // The merged element is created at the forward half's position; this half's
-            // <ending> marker and the annotation before it are bound to it there.
-            return;
+            // The merged element is created at the forward half's position, which binds this half.
+            return invisible;
         }
 
         var elementType = barlineElementType(barline);
@@ -523,24 +370,24 @@ final class MeasureMapper {
             // Invisible barline (bar-style none or absent), or an unknown style/repeat
             // combination: no element. An invisible LEFT barline can still host a
             // note-anchored volta marker, which carries no stored value.
-            return;
+            return invisible;
         }
 
-        var backwardHalf = site.mergedBackwardHalf;
-        var placed = appendToCurrentLine(backwardHalf == null ? elementType : ElementType.REPEAT_LEFT_RIGHT);
-        site.lastElement = placed;
-        site.endingHost = placed;
+        var backwardHalfIndex = site.mergedBackwardHalfIndex;
 
-        if (backwardHalf == null) {
-            site.annotationHost = placed.element();
-        } else {
-            // Both halves' <ending> markers attach to the merged element, and the
-            // ending pass reads them in document order — the backward half's first.
-            // The annotation slot belongs to the backward half alone, so a direction
-            // sitting between the two halves binds past the merged element instead.
-            backwardHalf.endingHost = placed;
-            backwardHalf.annotationHost = placed.element();
+        if (backwardHalfIndex == null) {
+            return invisible.withRole(new WalkedChild.BarlineRole.Own(appendToCurrentLine(elementType)));
         }
+
+        var merged = appendToCurrentLine(ElementType.REPEAT_LEFT_RIGHT);
+
+        // pairMergedRepeats pairs a forward half only with an earlier barline, which the walk has
+        // already given a BarlineChild.
+        if (walked.get(backwardHalfIndex) instanceof WalkedChild.BarlineChild backwardHalf) {
+            walked.set(backwardHalfIndex, backwardHalf.withRole(new WalkedChild.BarlineRole.BackwardHalf(merged)));
+        }
+
+        return invisible.withRole(new WalkedChild.BarlineRole.ForwardHalf(merged));
     }
 
     /**
@@ -562,17 +409,17 @@ final class MeasureMapper {
     }
 
     private LineDraft requireCurrentDraft(String construct) throws SAXException {
-        var line = currentDraft;
+        var line = openLine;
 
         if (line == null) {
             throw DocumentValidation.corrupt(
                 "{} encountered before any line was started", construct);
         }
 
-        return line;
+        return line.draft();
     }
 
-    private void walkNote(ChildSite site, Note pmNote) throws SAXException {
+    private WalkedChild.NoteChild walkNote(int measureIndex, Note pmNote) throws SAXException {
         var draft = requireCurrentDraft("<note>");
         var mapped = NoteMapper.map(pmNote, draft, features);
         var placed = mapped.placed();
@@ -585,674 +432,16 @@ final class MeasureMapper {
             changes.lyricDropped(placed.line());
         }
 
-        site.noteSite = new NoteSite(pmNote, placed);
-        site.annotationHost = placed.element();
-        site.lastElement = placed;
-
+        var note = new NoteSite(pmNote, placed);
         var breathMarkXOffsetSs = mapped.breathMarkXOffsetSs();
 
-        if (breathMarkXOffsetSs != null) {
-            var breathMark = ElementType.BREATH_MARK.newInstance();
-            ElementWrite.writeDetached(breathMark, new ElementWrite.SetUserXOffset(breathMarkXOffsetSs));
-            site.lastElement = draft.append(breathMark);
-        }
-    }
-
-    /**
-     * An ending is an intra-line span built on its {@code number="2"} stop. A start that no stop
-     * pairs with is a damaged mark, as is a stop that no start pairs with, a pair on two lines,
-     * and a pair with no note between its start and its stop.
-     */
-    private void resolveEndings(List<ChildSite> sites) throws SAXException {
-        OpenEnding open = null;
-        ElementInLine lastElement = null;
-
-        for (var site : sites) {
-            var noteSite = site.noteSite;
-
-            if (noteSite != null && open instanceof AwaitingNote awaiting) {
-                open = new Anchored(noteSite.placed(), awaiting.offset());
-            }
-
-            if (site.child instanceof Barline barline) {
-                var marker = ProxyMusicAccess.endingMarker(barline);
-
-                if (marker != null) {
-                    var host = site.endingHost;
-                    var type = marker.type();
-                    var isStop = type == StartStopDiscontinue.STOP
-                        || type == StartStopDiscontinue.DISCONTINUE;
-
-                    if (marker.number() == EndingNumber.FIRST && type == StartStopDiscontinue.START) {
-                        dropOpenEnding(open);
-                        // A note-anchored start (a null host) defers to the next note, which the
-                        // invisible barline carrying it always precedes — including across a
-                        // line break.
-                        var offset = MusicXmlUnits.readOffset(marker.relative());
-                        open = host != null
-                            ? new Anchored(host, offset)
-                            : new AwaitingNote(offset, site.line);
-                    } else if (marker.number() == EndingNumber.SECOND && isStop) {
-                        if (open == null) {
-                            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, on(site.line));
-                        } else {
-                            closeEnding(open, host != null ? host : lastElement);
-                        }
-
-                        open = null;
-                    }
-
-                    // A number="1" stop (the volta-1 split close) and a number="2" start
-                    // (the volta-2 open) carry no state: the split is recomputed live
-                    // from the element types between anchor and end.
-                }
-            }
-
-            if (site.lastElement != null) {
-                lastElement = site.lastElement;
-            }
+        if (breathMarkXOffsetSs == null) {
+            return new WalkedChild.NoteChild(measureIndex, note, placed);
         }
 
-        dropOpenEnding(open);
-    }
+        var breathMark = ElementType.BREATH_MARK.newInstance();
+        ElementWrite.writeDetached(breathMark, new ElementWrite.SetUserXOffset(breathMarkXOffsetSs));
 
-    /**
-     * @param end {@code null} when no element precedes the stop
-     */
-    private void closeEnding(OpenEnding open, @Nullable ElementInLine end) {
-        if (!(open instanceof Anchored anchored) || end == null) {
-            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, on(open.line()));
-            return;
-        }
-
-        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, new SpanEnds(anchored.anchor(), end));
-
-        if (ends != null) {
-            pendingEndings.add(new PendingEnding(ends, open.offset()));
-        }
-    }
-
-    /**
-     * @param open {@code null} when none is open
-     */
-    private void dropOpenEnding(@Nullable OpenEnding open) {
-        if (open != null) {
-            dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_END, on(open.line()));
-        }
-    }
-
-    /**
-     * A second annotation arriving before the element it binds to replaces the first.
-     */
-    private void resolveAnnotations(List<ChildSite> sites) throws SAXException {
-        Unbound<ReadAnnotation> pending = null;
-
-        for (var site : sites) {
-            if (site.child instanceof Direction direction) {
-                var annotation = annotationOf(direction);
-
-                if (annotation != null) {
-                    dropPending(ChangeHeading.ANNOTATIONS_REMOVED, MarkDamage.DUPLICATE, pending);
-                    pending = new Unbound<>(annotation, site.line);
-                }
-
-                continue;
-            }
-
-            var host = site.annotationHost;
-
-            if (host != null && pending != null) {
-                pending.mark().attachTo(host);
-                pending = null;
-            }
-        }
-
-        dropPending(ChangeHeading.ANNOTATIONS_REMOVED, MarkDamage.UNBOUND, pending);
-    }
-
-    /**
-     * A direction is an annotation iff it has a {@code placement} attribute; a words-only
-     * direction without one is a tempo description.
-     *
-     * @return {@code null} when it carries none or no text
-     */
-    @Nullable
-    private static ReadAnnotation annotationOf(Direction direction) throws SAXException {
-        var content = readDirection(direction);
-        var placement = content.placement();
-        var words = content.words();
-
-        if (placement == null || words == null) {
-            return null;
-        }
-
-        // Only what the document actually carried is applied, so an absent halign takes
-        // Annotation's own default rather than a second copy of it here.
-        var halign = words.getHalign();
-        var alignment = halign == null
-            ? Annotation.DEFAULT_ALIGNMENT
-            : AnnotationXml.fromXml(halign);
-
-        return ReadAnnotation.fromText(words.getValue(), alignment, AnnotationXml.fromXml(placement),
-            MusicXmlUnits.readOffset(new RelativeTenths(words.getRelativeX(), words.getRelativeY())));
-    }
-
-    private static DirectionContent readDirection(Direction direction) {
-        FormattedTextId words = null;
-        Metronome metronome = null;
-
-        for (var directionType : direction.getDirectionType()) {
-            var directionMetronome = directionType.getMetronome();
-
-            if (directionMetronome != null) {
-                metronome = directionMetronome;
-            }
-
-            for (var wordsOrSymbol : directionType.getWordsOrSymbol()) {
-                if (words == null && wordsOrSymbol instanceof FormattedTextId formatted) {
-                    words = formatted;
-                }
-            }
-        }
-
-        return new DirectionContent(direction.getPlacement(), words, metronome);
-    }
-
-    @Nullable
-    private static String textOf(@Nullable FormattedTextId words) {
-        return words == null ? null : words.getValue();
-    }
-
-    /**
-     * The first tempo mark of the first measure is the score's own tempo, wherever in the measure
-     * it sits: it binds to no note. A second tempo or metric modulation arriving before the note
-     * replaces the first.
-     */
-    private void resolveMetronomes(List<ChildSite> sites) throws SAXException {
-        if (sites.isEmpty()) {
-            return;
-        }
-
-        // "The first" measure is taken from document order, not from the number attribute.
-        var firstMeasureIndex = sites.getFirst().measureIndex;
-        var songTempoTaken = false;
-        Unbound<MovedMark<BuiltTempo>> pendingTempo = null;
-        Unbound<MovedMark<BeatChange>> pendingBeatChange = null;
-
-        for (var site : sites) {
-            if (site.child instanceof Direction direction) {
-                var content = readDirection(direction);
-                var metronome = content.metronome();
-
-                if (metronome == null) {
-                    continue;
-                }
-
-                var metronomeNotes = metronome.getMetronomeNote();
-
-                if (!metronomeNotes.isEmpty()) {
-                    var beatChange = buildBeatChange(metronomeNotes);
-                    dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingBeatChange);
-                    pendingBeatChange = new Unbound<>(movedMark(beatChange, metronome), site.line);
-                    continue;
-                }
-
-                // A non-annotation direction's <words> is the tempo mark's description.
-                var built = buildTempo(metronome, content.placement() == null ? textOf(content.words()) : null);
-
-                if (!songTempoTaken && site.measureIndex == firstMeasureIndex) {
-                    songTempoTaken = true;
-                    song.setTempo(built.tempo());
-
-                    if (built.shownHidden()) {
-                        changes.songTempoShown();
-                    }
-                } else {
-                    dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingTempo);
-                    pendingTempo = new Unbound<>(movedMark(built, metronome), site.line);
-                }
-
-                continue;
-            }
-
-            var noteSite = site.noteSite;
-
-            if (noteSite == null) {
-                continue;
-            }
-
-            var element = noteSite.element();
-
-            if (pendingTempo != null) {
-                var tempoChange = pendingTempo.mark();
-                var builtTempo = tempoChange.mark();
-                DocumentValidation.attachUnique(
-                    element, new TempoChangeAttachment(builtTempo.tempo()), tempoChange.offset());
-
-                if (builtTempo.shownHidden()) {
-                    changes.hiddenTempoShown(noteSite.line());
-                }
-
-                pendingTempo = null;
-            }
-
-            if (pendingBeatChange != null) {
-                var beatChange = pendingBeatChange.mark();
-                DocumentValidation.attachUnique(
-                    element, new BeatChangeAttachment(beatChange.mark()), beatChange.offset());
-                pendingBeatChange = null;
-            }
-        }
-
-        dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingTempo);
-        dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingBeatChange);
-    }
-
-    private static <T> MovedMark<T> movedMark(T mark, Metronome metronome) throws SAXException {
-        return new MovedMark<>(
-            mark, MusicXmlUnits.readOffset(new RelativeTenths(metronome.getRelativeX(), metronome.getRelativeY())));
-    }
-
-    /**
-     * A {@code print-object="no"} metronome with no description states a tempo that draws
-     * nothing; it is shown rather than dropped, keeps its beat and its speed, and the result
-     * says so. See
-     * {@link MetronomePrint#marking}.
-     *
-     * @param description {@code null} when the direction carries no words, or carries words that
-     *                    belong to an annotation rather than to this tempo
-     */
-    private static BuiltTempo buildTempo(Metronome metronome, @Nullable String description) throws SAXException {
-        var beatUnit = ProxyMusicAccess.require(
-            metronome.getBeatUnit(), "<metronome> is missing its <beat-unit> element");
-        var perMinute = ProxyMusicAccess.require(
-            metronome.getPerMinute(), "<metronome> is missing its <per-minute> element");
-        var perMinuteValue = ProxyMusicAccess.require(perMinute.getValue(), "<per-minute> states no speed");
-
-        var beatUnitDotCount = metronome.getBeatUnitDot().size();
-        var duration = BeatUnitMapping.fromMusicXml(
-            beatUnit.trim(), beatUnitDotCount, new TagName(MusicXmlTags.BEAT_UNIT));
-        var visibleTempo = MusicXmlUnits.parseIntOrThrow(new TagName(MusicXmlTags.PER_MINUTE), perMinuteValue);
-
-        var beatsPerMinute = BeatsPerMinute.from(visibleTempo);
-
-        if (beatsPerMinute == null) {
-            throw DocumentValidation.corrupt("invalid <per-minute>: {}", visibleTempo);
-        }
-
-        // print-object="no" hides the mark; the default is shown.
-        var print = metronome.getPrintObject() == YesNo.NO ? MetronomePrint.HIDDEN : MetronomePrint.SHOWN;
-        var printed = print.marking(description == null ? "" : description);
-
-        return new BuiltTempo(new Tempo(duration, beatsPerMinute, printed.marking()), printed.repaired());
-    }
-
-    /**
-     * @param shownHidden whether the metronome was hidden with no description, and was shown
-     */
-    private record BuiltTempo(Tempo tempo, boolean shownHidden) {}
-
-    private static BeatChange buildBeatChange(List<MetronomeNote> metronomeNotes) throws DamagedDocumentException {
-        if (metronomeNotes.size() != METRIC_MODULATION_NOTE_COUNT) {
-            throw DocumentValidation.corrupt(
-                "<metronome> metric modulation has {} <metronome-note> element(s); expected {}",
-                metronomeNotes.size(), METRIC_MODULATION_NOTE_COUNT);
-        }
-
-        return new BeatChange(beatUnitOf(metronomeNotes.get(0)), beatUnitOf(metronomeNotes.get(1)));
-    }
-
-    private static BeatUnit beatUnitOf(MetronomeNote metronomeNote) throws DamagedDocumentException {
-        var token = ProxyMusicAccess.require(
-            metronomeNote.getMetronomeType(), "<metronome-note> is missing its <metronome-type> element");
-
-        return BeatUnitMapping.fromMusicXml(
-            token.trim(), metronomeNote.getMetronomeDot().size(), new TagName(MusicXmlTags.METRONOME_TYPE));
-    }
-
-    /**
-     * Every wedge binds to the next note after it, including across a line break. A hairpin is an
-     * intra-line span, so a pair on two lines is a damaged mark, as is a start that no stop pairs
-     * with, a stop that no start pairs with, and a wedge that no note follows.
-     */
-    private void resolveHairpins(List<ChildSite> sites) throws SAXException {
-        var pendingWedges = new ArrayList<Unbound<Wedge>>();
-        OpenHairpin open = null;
-
-        for (var site : sites) {
-            if (site.child instanceof Direction direction) {
-                for (var directionType : direction.getDirectionType()) {
-                    var wedge = directionType.getWedge();
-
-                    if (wedge != null) {
-                        pendingWedges.add(new Unbound<>(wedge, site.line));
-                    }
-                }
-
-                continue;
-            }
-
-            var noteSite = site.noteSite;
-
-            if (noteSite == null || pendingWedges.isEmpty()) {
-                continue;
-            }
-
-            open = applyWedges(open, noteSite, pendingWedges);
-            pendingWedges.clear();
-        }
-
-        for (var pending : pendingWedges) {
-            dropPending(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.UNBOUND, pending);
-
-            if (ProxyMusicAccess.wedgeType(pending.mark()) == WedgeType.STOP) {
-                // The stop's own entry already stands for the hairpin it would have closed.
-                open = null;
-            }
-        }
-
-        dropDangling(ChangeHeading.HAIRPINS_REMOVED, open);
-    }
-
-    /**
-     * When no hairpin is open, a note's start is applied before its stop, so a note carrying both
-     * bounds a single-note hairpin. Otherwise the stop is applied first, so back-to-back
-     * hairpins can share a note.
-     */
-    @Nullable
-    private OpenHairpin applyWedges(@Nullable OpenHairpin open, NoteSite noteSite, List<Unbound<Wedge>> wedges)
-        throws SAXException {
-        OpenHairpin started = null;
-        var hasStop = false;
-
-        for (var pending : wedges) {
-            var wedge = pending.mark();
-            var wedgeType = ProxyMusicAccess.wedgeType(wedge);
-
-            if (wedgeType == WedgeType.STOP) {
-                hasStop = true;
-                continue;
-            }
-
-            var kind = WedgeTypeMapping.fromMusicXml(wedgeType);
-
-            dropDangling(ChangeHeading.HAIRPINS_REMOVED, started);
-            started = new OpenHairpin(noteSite, new WedgeStart(
-                kind, MusicXmlUnits.readOffset(new RelativeTenths(wedge.getRelativeX(), wedge.getRelativeY()))));
-        }
-
-        if (started == null) {
-            return closeHairpin(open, noteSite, hasStop);
-        }
-
-        if (open == null) {
-            return closeHairpin(started, noteSite, hasStop);
-        }
-
-        dropDangling(ChangeHeading.HAIRPINS_REMOVED, closeHairpin(open, noteSite, hasStop));
-        return started;
-    }
-
-    @Nullable
-    private OpenHairpin closeHairpin(@Nullable OpenHairpin open, NoteSite noteSite, boolean hasStop) {
-        if (!hasStop) {
-            return open;
-        }
-
-        if (open == null) {
-            dropOrphanStop(ChangeHeading.HAIRPINS_REMOVED, noteSite);
-        } else {
-            buildHairpin(open, noteSite);
-        }
-
-        return null;
-    }
-
-    /**
-     * Builds no {@link Hairpin}: the span load pass judges each record once the song is complete.
-     */
-    private void buildHairpin(OpenHairpin open, NoteSite end) {
-        var ends = endsOnOneLine(ChangeHeading.HAIRPINS_REMOVED, new SpanEnds(open.opener().placed(), end.placed()));
-
-        if (ends != null) {
-            var start = open.start();
-
-            pendingHairpins.add(new PendingHairpin(start.kind(), ends, start.offset()));
-        }
-    }
-
-    // The per-note range-span passes each run over the part's whole note list in document order
-    // rather than line by line, which is what lets a tie or a glissando cross a line boundary,
-    // and what lets a beam, tuplet or trill pair split across one be seen as one damaged mark.
-
-    private void resolveSlides(List<NoteSite> notes) {
-        OpenSlide open = null;
-
-        for (var note : notes) {
-            var slideType = NoteMapper.slideType(note.pmNote());
-
-            if (slideType == StartStop.STOP) {
-                if (open == null) {
-                    dropOrphanStop(ChangeHeading.GLISSANDOS_REMOVED, note);
-                    continue;
-                }
-
-                var glissando = markedNote(open.opener());
-
-                if (glissando == null || markedNote(note) == null) {
-                    dropDamaged(
-                        ChangeHeading.GLISSANDOS_REMOVED, MarkDamage.WRONG_ELEMENT,
-                        through(new SpanEnds(open.opener().placed(), note.placed())));
-                } else {
-                    open.opener().line().write(glissando, new ElementWrite.SetSlide(Slide.GLISSANDO));
-                }
-
-                open = null;
-            } else if (slideType == StartStop.START) {
-                dropDangling(ChangeHeading.GLISSANDOS_REMOVED, open);
-                open = new OpenSlide(note);
-            }
-        }
-
-        dropDangling(ChangeHeading.GLISSANDOS_REMOVED, open);
-    }
-
-    private void resolveBeams(List<NoteSite> notes) {
-        OpenBeam open = null;
-
-        for (var note : notes) {
-            var beamType = NoteMapper.primaryBeamType(note.pmNote());
-
-            if (beamType == BeamValue.BEGIN) {
-                dropDangling(ChangeHeading.BEAMS_REMOVED, open);
-                open = new OpenBeam(note);
-            } else if (beamType == BeamValue.END) {
-                if (open == null) {
-                    dropOrphanStop(ChangeHeading.BEAMS_REMOVED, note);
-                } else {
-                    closeBeam(open, note);
-                    open = null;
-                }
-            }
-            // BeamValue.CONTINUE keeps the run open — no action.
-        }
-
-        dropDangling(ChangeHeading.BEAMS_REMOVED, open);
-    }
-
-    private void closeBeam(OpenBeam open, NoteSite end) {
-        var ends = endsOnOneLine(ChangeHeading.BEAMS_REMOVED, new SpanEnds(open.opener().placed(), end.placed()));
-
-        if (ends != null) {
-            pendingBeams.add(new PendingBeam(ends));
-        }
-    }
-
-    /**
-     * The end is derived, not read from the file.
-     */
-    private void resolveTies(List<NoteSite> notes) {
-        for (var note : notes) {
-            if (NoteMapper.startsTie(note.pmNote())) {
-                pendingTies.add(new PendingTie(note.placed()));
-            }
-        }
-    }
-
-    /**
-     * The reader judges only the pairing and the ratio's form; the tuplet load pass judges the
-     * rest once the song is complete.
-     *
-     * <p>The ratio cannot be read when {@code <actual-notes>} names no {@link TupletGrade}, or
-     * when a {@code <normal-type>} comes without a positive {@code <normal-notes>}.
-     */
-    private void resolveTuplets(List<NoteSite> notes) throws SAXException {
-        OpenTuplet open = null;
-
-        for (var note : notes) {
-            var marker = NoteMapper.tupletMarker(note.pmNote());
-
-            if (marker.ends().contains(NoteMapper.SpanEnd.START)) {
-                dropDangling(ChangeHeading.TUPLETS_REMOVED, open);
-                open = new OpenTuplet(note, marker);
-            }
-
-            if (!marker.ends().contains(NoteMapper.SpanEnd.STOP)) {
-                continue;
-            }
-
-            if (open == null) {
-                dropOrphanStop(ChangeHeading.TUPLETS_REMOVED, note);
-                continue;
-            }
-
-            buildTuplet(open, note);
-            open = null;
-        }
-
-        dropDangling(ChangeHeading.TUPLETS_REMOVED, open);
-    }
-
-    private void buildTuplet(OpenTuplet open, NoteSite end) {
-        var spanEnds = new SpanEnds(open.opener().placed(), end.placed());
-        var ends = endsOnOneLine(ChangeHeading.TUPLETS_REMOVED, spanEnds);
-
-        if (ends == null) {
-            return;
-        }
-
-        var marker = open.marker();
-
-        switch (marker.time()) {
-            case NoteMapper.TupletRatio ratio ->
-                pendingTuplets.add(new PendingTuplet(ends, ratio.grade(), ratio.statedNormalTime(), marker.offset()));
-            case NoteMapper.UnreadableTupletTime unreadable ->
-                dropDamaged(ChangeHeading.TUPLETS_REMOVED, unreadable.damage(), through(spanEnds));
-            case null -> dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(spanEnds));
-        }
-    }
-
-    /**
-     * Start is processed before stop so a note carrying both builds the single-note trill.
-     */
-    private void resolveTrills(List<NoteSite> notes) throws SAXException {
-        OpenTrill open = null;
-
-        for (var note : notes) {
-            var marker = NoteMapper.trillMarker(note.pmNote());
-
-            if (marker.ends().contains(NoteMapper.SpanEnd.START)) {
-                dropDangling(ChangeHeading.TRILLS_REMOVED, open);
-                open = new OpenTrill(note, marker.offset());
-            }
-
-            if (!marker.ends().contains(NoteMapper.SpanEnd.STOP)) {
-                continue;
-            }
-
-            if (open == null) {
-                dropOrphanStop(ChangeHeading.TRILLS_REMOVED, note);
-                continue;
-            }
-
-            closeTrill(open, note);
-            open = null;
-        }
-
-        dropDangling(ChangeHeading.TRILLS_REMOVED, open);
-    }
-
-    private void closeTrill(OpenTrill open, NoteSite end) {
-        var ends = endsOnOneLine(ChangeHeading.TRILLS_REMOVED, new SpanEnds(open.opener().placed(), end.placed()));
-
-        if (ends != null) {
-            pendingTrills.add(new PendingTrill(ends, open.offset()));
-        }
-    }
-
-    /**
-     * @return {@code null} when the two are in different lines, which it has then reported as damage
-     *     under {@code heading}
-     */
-    private @Nullable MarkEnds endsOnOneLine(ChangeHeading heading, SpanEnds spanEnds) {
-        var ends = MarkEnds.of(spanEnds.opener(), spanEnds.end());
-
-        if (ends == null) {
-            dropDamaged(heading, MarkDamage.LINE_BREAK, through(spanEnds));
-        }
-
-        return ends;
-    }
-
-    /**
-     * @param pending {@code null} when no mark awaits its element
-     */
-    private void dropPending(ChangeHeading heading, MarkDamage damage, @Nullable Unbound<?> pending) {
-        if (pending != null) {
-            dropDamaged(heading, damage, on(pending.line()));
-        }
-    }
-
-    /**
-     * @param open {@code null} when nothing is open
-     */
-    private void dropDangling(ChangeHeading heading, @Nullable OpenMark open) {
-        if (open != null) {
-            dropDamaged(heading, MarkDamage.NO_END, on(open.opener().line()));
-        }
-    }
-
-    private void dropOrphanStop(ChangeHeading heading, NoteSite stop) {
-        dropDamaged(heading, MarkDamage.NO_START, on(stop.line()));
-    }
-
-    /**
-     * @param where {@code null} when the file puts the mark before its first line
-     */
-    private void dropDamaged(ChangeHeading heading, MarkDamage damage, @Nullable ChangeLines where) {
-        drop(RecordedChange.damagedMark(heading, damage, where));
-    }
-
-    private void drop(RecordedChange entry) {
-        LOG.warn("Dropping a damaged mark: {}", entry);
-        song.report(entry);
-    }
-
-    private static ChangeLines through(SpanEnds spanEnds) {
-        return new ChangeLines(spanEnds.opener().line(), spanEnds.end().line());
-    }
-
-    /**
-     * @return {@code null} when {@code line} is {@code null}
-     */
-    private static @Nullable ChangeLines on(@Nullable Line line) {
-        return line == null ? null : ChangeLines.on(line);
-    }
-
-    /**
-     * @return {@code null} when the element is not a {@link NoteElement}, as for a rest
-     */
-    private static @Nullable NoteElement markedNote(NoteSite note) {
-        return note.element() instanceof NoteElement noteElement ? noteElement : null;
+        return new WalkedChild.NoteChild(measureIndex, note, draft.append(breathMark));
     }
 }

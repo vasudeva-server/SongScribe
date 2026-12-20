@@ -224,7 +224,7 @@ final class HeaderMapper {
 
     private void applyLineRest(MiscellaneousField field, String text) throws DamagedDocumentException {
         var tag = field.tagName();
-        lineRest = DocumentValidation.convert(tag, MusicXmlUnits.parseDoubleOrThrow(tag, text), LineRest::new);
+        lineRest = DocumentValidation.convert(tag, DocumentValidation.parseDoubleOrThrow(tag, text), LineRest::new);
     }
 
     private void mapCredit(org.audiveris.proxymusic.Credit credit) throws DamagedDocumentException {
@@ -323,7 +323,7 @@ final class HeaderMapper {
 
             // A staff-space delta stored verbatim (the writer omits it when 0).
             case ROW_HEIGHT_ADJUSTMENT ->
-                rowHeightAdjustmentSs = MusicXmlUnits.parseDoubleOrThrow(field.tagName(), text);
+                rowHeightAdjustmentSs = DocumentValidation.parseDoubleOrThrow(field.tagName(), text);
 
             // The writer omits it at the default.
             case DEFAULT_REST_LENGTH -> applyLineRest(field, text);
@@ -389,7 +389,7 @@ final class HeaderMapper {
     }
 
     private static FontSize fontSize(TagName tag, String text) throws DamagedDocumentException {
-        var rounded = Math.round(MusicXmlUnits.parseDoubleOrThrow(tag, text));
+        var rounded = Math.round(DocumentValidation.parseDoubleOrThrow(tag, text));
 
         // A cast would wrap a size beyond the range of an int back into the range of FontSize.
         return DocumentValidation.convert(

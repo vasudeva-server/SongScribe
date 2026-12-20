@@ -107,11 +107,24 @@ final class NoteMapper {
     }
 
     /**
-     * Which bounds of a span a note carries. A note can carry both.
+     * What one note states of one kind of span. A note that starts one and stops one bounds a span
+     * of one note.
+     *
+     * @param start what the note's start states; {@code null} when the note starts none
      */
-    enum SpanEnd {
-        START, STOP
+    record SpanMarker<S>(@Nullable S start, boolean stops) {}
+
+    /**
+     * The start of a beam, which states nothing but its note.
+     */
+    enum BeamStart {
+        BEGIN
     }
+
+    /**
+     * @param time {@code null} when the note has no {@code <time-modification>}
+     */
+    record TupletStart(UserOffset offset, @Nullable TupletTime time) {}
 
     /**
      * The result of mapping one {@code <note>}: the appended element plus facts about the note
@@ -127,12 +140,6 @@ final class NoteMapper {
     ) {}
 
     /**
-     * @param offset {@link UserOffset#NONE} when the note starts no tuplet
-     * @param time {@code null} when the note has no {@code <time-modification>}
-     */
-    record TupletMarker(Set<SpanEnd> ends, UserOffset offset, @Nullable TupletTime time) {}
-
-    /**
      * What a note's {@code <time-modification>} says about the tuplet it belongs to.
      */
     sealed interface TupletTime permits TupletRatio, UnreadableTupletTime {}
@@ -145,13 +152,6 @@ final class NoteMapper {
     record TupletRatio(TupletGrade grade, @Nullable TupletNormalTime statedNormalTime) implements TupletTime {}
 
     record UnreadableTupletTime(MarkDamage damage) implements TupletTime {}
-
-    /**
-     * A note carrying both bounds a single-note trill.
-     *
-     * @param offset {@link UserOffset#NONE} when the note starts no trill
-     */
-    record TrillMarker(Set<SpanEnd> ends, UserOffset offset) {}
 
     /**
      * {@code relative-x} is taken as the user's horizontal offset only when {@code features}
@@ -200,7 +200,7 @@ final class NoteMapper {
      * one: a note without a {@code <type>} is refused.
      */
     private static ElementType elementTypeOf(Note pmNote) throws DamagedDocumentException {
-        var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote).trim();
+        var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote);
 
         if (ProxyMusicAccess.isGrace(pmNote)) {
             return ElementType.GRACE_QUAVER;
@@ -260,8 +260,10 @@ final class NoteMapper {
         addArticulationWrite(writes, ArticulationType.ACCENT, markOffsets.get(MovableMark.ACCENT));
         addArticulationWrite(writes, ArticulationType.STACCATO, markOffsets.get(MovableMark.STACCATO));
 
-        if (notations.hasFall()) {
-            writes.add(new ElementWrite.SetSlide(songscribe.dom.Slide.FALL));
+        var slide = notations.slide();
+
+        if (slide != null) {
+            writes.add(new ElementWrite.SetSlide(slide));
         }
 
         return writes;
@@ -295,19 +297,24 @@ final class NoteMapper {
 
     /**
      * @param markOffsets         a key for each mark that the note has
+     * @param slide               {@code null} when the note has no fall and starts no glissando
      * @param breathMarkXOffsetSs {@code null} when the note has no breath mark
      */
     private record NoteNotations(
         Map<MovableMark, UserOffset> markOffsets,
         @Nullable ReadDynamic dynamic,
-        boolean hasFall,
+        songscribe.dom.@Nullable Slide slide,
         @Nullable Ss breathMarkXOffsetSs
     ) {}
 
+    /**
+     * A glissando is read from its start alone: the note it ends on is the next one, which the
+     * glissando load pass judges.
+     */
     private static NoteNotations readNotations(Note pmNote) throws SAXException {
         var markOffsets = new EnumMap<MovableMark, UserOffset>(MovableMark.class);
         ReadDynamic dynamic = null;
-        var hasFall = false;
+        songscribe.dom.Slide slide = null;
         Ss breathMarkXOffsetSs = null;
 
         for (var child : notationChildren(pmNote)) {
@@ -333,7 +340,12 @@ final class NoteMapper {
                     }
 
                     if (elementNames(members).contains(MusicXmlTags.FALLOFF)) {
-                        hasFall = true;
+                        slide = songscribe.dom.Slide.FALL;
+                    }
+                }
+                case Slide pmSlide -> {
+                    if (pmSlide.getType() == StartStop.START) {
+                        slide = songscribe.dom.Slide.GLISSANDO;
                     }
                 }
                 case Fermata fermata -> markOffsets.put(
@@ -358,7 +370,7 @@ final class NoteMapper {
             }
         }
 
-        return new NoteNotations(markOffsets, dynamic, hasFall, breathMarkXOffsetSs);
+        return new NoteNotations(markOffsets, dynamic, slide, breathMarkXOffsetSs);
     }
 
     /**
@@ -453,22 +465,10 @@ final class NoteMapper {
         writes.add(new ElementWrite.PutArticulation(articulation));
     }
 
-    /** {@code null} when the note carries none. */
-    static @Nullable StartStop slideType(Note pmNote) {
-        for (var child : notationChildren(pmNote)) {
-            if (child instanceof Slide slide) {
-                return slide.getType();
-            }
-        }
-
-        return null;
-    }
-
     /**
-     * {@code null} when the note carries none. Secondary levels and hooks are write-forward, so
-     * only the primary beam drives span collapse.
+     * Secondary levels and hooks are write-forward, so only the primary beam drives span collapse.
      */
-    static @Nullable BeamValue primaryBeamType(Note pmNote) {
+    static SpanMarker<BeamStart> beamMarker(Note pmNote) {
         BeamValue beamType = null;
 
         for (var beam : pmNote.getBeam()) {
@@ -477,7 +477,7 @@ final class NoteMapper {
             }
         }
 
-        return beamType;
+        return new SpanMarker<>(beamType == BeamValue.BEGIN ? BeamStart.BEGIN : null, beamType == BeamValue.END);
     }
 
     /**
@@ -493,19 +493,22 @@ final class NoteMapper {
         return false;
     }
 
-    static TupletMarker tupletMarker(Note pmNote) throws SAXException {
-        var ends = EnumSet.noneOf(SpanEnd.class);
-        var offset = UserOffset.NONE;
+    /**
+     * The {@code <time-modification>} of every note is read, so a damaged one refuses the document
+     * whether or not its note starts the tuplet.
+     */
+    static SpanMarker<TupletStart> tupletMarker(Note pmNote) throws SAXException {
+        UserOffset startOffset = null;
+        var stops = false;
 
         for (var child : notationChildren(pmNote)) {
             if (child instanceof Tuplet tuplet) {
                 var type = tuplet.getType();
 
                 if (type == StartStop.START) {
-                    ends.add(SpanEnd.START);
-                    offset = MusicXmlUnits.readOffset(new RelativeTenths(tuplet.getRelativeX(), tuplet.getRelativeY()));
+                    startOffset = MusicXmlUnits.readOffset(new RelativeTenths(tuplet.getRelativeX(), tuplet.getRelativeY()));
                 } else if (type == StartStop.STOP) {
-                    ends.add(SpanEnd.STOP);
+                    stops = true;
                 }
             }
         }
@@ -513,7 +516,7 @@ final class NoteMapper {
         var timeModification = pmNote.getTimeModification();
         var time = timeModification == null ? null : tupletTime(timeModification);
 
-        return new TupletMarker(ends, offset, time);
+        return new SpanMarker<>(startOffset == null ? null : new TupletStart(startOffset, time), stops);
     }
 
     /**
@@ -525,7 +528,7 @@ final class NoteMapper {
         TupletNormalTime statedNormalTime = null;
 
         if (normalTypeToken != null) {
-            var noteValue = NoteTypeMapping.fromMusicXml(normalTypeToken.trim(), new TagName(MusicXmlTags.NORMAL_TYPE));
+            var noteValue = NoteTypeMapping.fromMusicXml(normalTypeToken,new TagName(MusicXmlTags.NORMAL_TYPE));
             var normalNotes = ProxyMusicAccess.integer(timeModification.getNormalNotes(), 0);
 
             // SongScribe writes <normal-notes> beside every <normal-type> that states a ratio, so
@@ -565,10 +568,12 @@ final class NoteMapper {
 
     /**
      * {@code <trill-mark>} is decorative; the wavy-line pair is what bounds the span.
+     *
+     * @return a marker whose start is the offset of the trill
      */
-    static TrillMarker trillMarker(Note pmNote) throws SAXException {
-        var ends = EnumSet.noneOf(SpanEnd.class);
-        var offset = UserOffset.NONE;
+    static SpanMarker<UserOffset> trillMarker(Note pmNote) throws SAXException {
+        UserOffset startOffset = null;
+        var stops = false;
 
         for (var child : notationChildren(pmNote)) {
             if (!(child instanceof Ornaments ornaments)) {
@@ -579,15 +584,14 @@ final class NoteMapper {
                 var type = wavyLine.getType();
 
                 if (type == StartStopContinue.START) {
-                    ends.add(SpanEnd.START);
-                    offset = MusicXmlUnits.readOffset(new RelativeTenths(wavyLine.getRelativeX(), wavyLine.getRelativeY()));
+                    startOffset = MusicXmlUnits.readOffset(new RelativeTenths(wavyLine.getRelativeX(), wavyLine.getRelativeY()));
                 } else if (type == StartStopContinue.STOP) {
-                    ends.add(SpanEnd.STOP);
+                    stops = true;
                 }
             }
         }
 
-        return new TrillMarker(ends, offset);
+        return new SpanMarker<>(startOffset, stops);
     }
 
     /**
