@@ -29,7 +29,6 @@ import org.audiveris.proxymusic.FormattedText;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.TypedText;
 import org.jspecify.annotations.Nullable;
-import org.xml.sax.SAXException;
 
 import songscribe.dom.Attribution;
 import songscribe.dom.Credit;
@@ -51,18 +50,17 @@ import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
+import songscribe.io.DamagedDocumentException;
 import songscribe.io.DocumentValidation;
 import songscribe.io.TagName;
 
 /**
- * The walk that reads the {@link ScoreHeader} of an unmarshalled {@code <score-partwise>}: the
- * {@code <movement-*>} elements, {@code <identification>}, {@code <defaults>} and
- * the {@code <credit>} blocks.
- * The inverse of {@link HeaderBuilder}.
+ * Reads the {@link ScoreHeader} of an unmarshalled {@code <score-partwise>}: the inverse of
+ * {@link HeaderBuilder}.
  *
- * <p><b>Credit routing.</b> The writer emits composer, dates, place and fonts in both the head
- * (canonical) and a {@code <credit>} (display-only). The head value wins, so a hand-edited file
- * cannot corrupt the model through a credit.
+ * <p>The head states composer, dates and place, and a credit repeats them for display only, so the
+ * text of such a credit is never read. A font that the head states in its font fields wins over the
+ * font of {@code <defaults>} and of a credit.
  */
 final class HeaderMapper {
 
@@ -77,37 +75,26 @@ final class HeaderMapper {
     private String translation = "";
     private String footnotes = "";
 
-    // A role takes its font from its FontFields. A file that has none for the role can state the
-    // font in <defaults> or on a credit.
     private DocumentFonts documentFonts = DocumentFonts.defaultFonts();
-
-    // The texts of the FontFields that the document has.
     private final Map<MiscellaneousField, String> fontFieldTexts = new EnumMap<>(MiscellaneousField.class);
 
     private String title = "";
     private String number = "";
     private String place = "";
 
-    // Empty for a document with no <creator>: CreditedName turns an empty composer into Sri Chinmoy
-    // and an empty lyricist into the composer.
     private String composer = "";
     private String lyricist = "";
-
-    // The arranger <creator>'s text is always Sri Chinmoy, so its presence is the only information.
     private boolean arrangement = Attribution.DEFAULT.music().arrangement();
 
     private boolean unofficialTranslation = Attribution.DEFAULT.unofficialTranslation();
     private LyricsSource lyricsSource = Attribution.DEFAULT.words().source();
 
-    // Null when the document states no source for the music.
     private @Nullable MusicSource musicSource = null;
 
     private FileDate musicDate = FileDate.NONE;
     private FileDate wordsDate = FileDate.NONE;
 
-    // The subtitle recovered from the subtitle credit; empty when the document
-    // carries no subtitle credit (a blank subtitle is never written, so absent and
-    // empty are indistinguishable).
+    // The writer writes no credit for a blank subtitle, so a file with no subtitle credit has a blank one.
     private String subtitle = "";
 
     private HeaderMapper(LineWidth lineWidth) {
@@ -115,9 +102,24 @@ final class HeaderMapper {
     }
 
     /**
-     * A role the document names no font for keeps its {@link DocumentFonts#defaultFonts()} value.
+     * The line width of the result's {@link ScoreHeader#storedLayout()} is the {@code <page-width>}
+     * of the file, which is its only source. A role that the file names no font for keeps its
+     * {@link DocumentFonts#defaultFonts()} value. A {@code <creator>}, a {@code <miscellaneous-field>}
+     * or a {@code <credit-type>} of a kind that this SongScribe does not define is dropped, because a
+     * newer minor version can write one.
+     *
+     * @throws DamagedDocumentException if the file lacks an element or attribute that SongScribe always
+     *     writes: {@code <defaults>}, {@code <page-layout>}, {@code <page-width>},
+     *     {@code <miscellaneous>}, {@code <word-font>}, {@code <lyric-font>}, the
+     *     {@code <credit-type>} or {@code <credit-words>} of a credit, or the {@code font-family} or
+     *     {@code font-size} of a font; or if a role states one of its two font fields without the
+     *     other; or if it states a value that SongScribe never writes: a line width that is not
+     *     positive, a line rest below {@link LineRest#MIN_SS}, a font size that is not a whole number
+     *     or lies outside {@link FontSize#MIN}..{@link FontSize#MAX}, a text for a number that is not
+     *     one, a lyrics or music source that the writer has no name for, or a translation flag that is
+     *     not {@code true}
      */
-    static ScoreHeader read(ScorePartwise score) throws SAXException {
+    static ScoreHeader read(ScorePartwise score) throws DamagedDocumentException {
         var defaults = ProxyMusicAccess.require(score.getDefaults(), "<score-partwise> is missing its <defaults> element");
         var mapper = new HeaderMapper(lineWidth(defaults));
         mapper.mapScore(score, defaults);
@@ -125,10 +127,7 @@ final class HeaderMapper {
         return mapper.header();
     }
 
-    /**
-     * The line width comes only from {@code <page-width>}.
-     */
-    private static LineWidth lineWidth(Defaults defaults) throws SAXException {
+    private static LineWidth lineWidth(Defaults defaults) throws DamagedDocumentException {
         var pageLayout = ProxyMusicAccess.require(defaults.getPageLayout(), "<defaults> is missing its <page-layout> element");
         var tag = new TagName(MusicXmlTags.PAGE_WIDTH);
         var widthSs = ProxyMusicAccess.require(
@@ -153,7 +152,7 @@ final class HeaderMapper {
             documentFonts);
     }
 
-    private void mapScore(ScorePartwise score, Defaults defaults) throws SAXException {
+    private void mapScore(ScorePartwise score, Defaults defaults) throws DamagedDocumentException {
         mapMovement(score);
         mapIdentification(score);
         mapDefaults(defaults);
@@ -171,7 +170,7 @@ final class HeaderMapper {
         number = orEmpty(score.getMovementNumber());
     }
 
-    private void mapIdentification(ScorePartwise score) throws SAXException {
+    private void mapIdentification(ScorePartwise score) throws DamagedDocumentException {
         var identification = score.getIdentification();
 
         for (var creator : identification.getCreator()) {
@@ -190,7 +189,7 @@ final class HeaderMapper {
      * {@code <scaling>}, {@code <page-height>}, {@code <staff-layout>},
      * {@code <music-font>} and {@code <lyric-language>} are write-forward.
      */
-    private void mapDefaults(Defaults defaults) throws SAXException {
+    private void mapDefaults(Defaults defaults) throws DamagedDocumentException {
         var wordFont = ProxyMusicAccess.require(defaults.getWordFont(), "<defaults> is missing its <word-font> element");
         applyFont(FontKey.ANNOTATION, MusicXmlTags.WORD_FONT, new FontAttributes(wordFont.getFontFamily(), wordFont.getFontSize()));
 
@@ -204,12 +203,12 @@ final class HeaderMapper {
         applyFont(FontKey.LYRICS, MusicXmlTags.LYRIC_FONT, new FontAttributes(lyricFont.getFontFamily(), lyricFont.getFontSize()));
     }
 
-    private void applyLineRest(MiscellaneousField field, String text) throws SAXException {
+    private void applyLineRest(MiscellaneousField field, String text) throws DamagedDocumentException {
         var tag = new TagName(field.token());
         lineRest = DocumentValidation.convert(tag, MusicXmlUnits.parseDoubleOrThrow(tag, text), LineRest::new);
     }
 
-    private void mapCredit(org.audiveris.proxymusic.Credit credit) throws SAXException {
+    private void mapCredit(org.audiveris.proxymusic.Credit credit) throws DamagedDocumentException {
         var parts = credit.getCreditTypeOrLinkOrBookmark();
 
         // The writer emits exactly one of each.
@@ -262,7 +261,7 @@ final class HeaderMapper {
     /**
      * The writer emits the same {@code relative-y} on every attribution credit.
      */
-    private void readAttributionOffset(FormattedText creditWords) throws SAXException {
+    private void readAttributionOffset(FormattedText creditWords) throws DamagedDocumentException {
         attributionUserYOffsetSs = MusicXmlUnits.verticalOffset(creditWords.getRelativeY());
     }
 
@@ -284,7 +283,7 @@ final class HeaderMapper {
         }
     }
 
-    private void applyMiscField(org.audiveris.proxymusic.MiscellaneousField element) throws SAXException {
+    private void applyMiscField(org.audiveris.proxymusic.MiscellaneousField element) throws DamagedDocumentException {
         var field = XmlToken.forToken(MiscellaneousField.class, element.getName());
         var text = orEmpty(element.getValue());
 
@@ -337,7 +336,7 @@ final class HeaderMapper {
      *
      * @param element the element whose attributes {@code attributes} are, which a refusal names
      */
-    private void applyFont(FontKey key, String element, FontAttributes attributes) throws SAXException {
+    private void applyFont(FontKey key, String element, FontAttributes attributes) throws DamagedDocumentException {
         var family = ProxyMusicAccess.require(
             attributes.family(), "<" + element + "> is missing its " + MusicXmlTags.ATTR_FONT_FAMILY + " attribute");
         var sizeText = ProxyMusicAccess.require(
@@ -349,7 +348,7 @@ final class HeaderMapper {
      * A role whose two fields the file leaves out keeps its font: a SongScribe older than the fields
      * wrote none. A role with only one of them is damaged.
      */
-    private void applyFontFields() throws SAXException {
+    private void applyFontFields() throws DamagedDocumentException {
         for (var fontKey : FontKey.values()) {
             var fontFields = FontFields.from(fontKey);
             var nameField = fontFields.name();
@@ -370,13 +369,10 @@ final class HeaderMapper {
         }
     }
 
-    private static FontSize fontSize(TagName tag, String text) throws SAXException {
+    private static FontSize fontSize(TagName tag, String text) throws DamagedDocumentException {
         return DocumentValidation.convert(tag, MusicXmlUnits.parseIntOrThrow(tag, text), FontSize::new);
     }
 
-    /**
-     * Builds the record once, so the subtitle credit's following the head cannot matter.
-     */
     private SongMetadata metadata(Consumer<RecordedChange> report) {
         var composerName = new CreditedName(composer);
         var noDate = PartialDate.EmptyDate.INSTANCE;

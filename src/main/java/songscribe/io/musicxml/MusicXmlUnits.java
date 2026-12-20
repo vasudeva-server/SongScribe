@@ -24,10 +24,10 @@ import java.math.RoundingMode;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
-import org.xml.sax.SAXException;
 
 import songscribe.dom.Ss;
 import songscribe.dom.UserOffset;
+import songscribe.io.DamagedDocumentException;
 import songscribe.io.DocumentValidation;
 import songscribe.io.TagName;
 
@@ -78,7 +78,7 @@ final class MusicXmlUnits {
      * @param tenths {@code null} when the document does not state the position
      * @return {@code null} exactly when {@code tenths} is {@code null}
      */
-    static @Nullable Ss statedSs(TagName tag, @Nullable BigDecimal tenths) throws SAXException {
+    static @Nullable Ss statedSs(TagName tag, @Nullable BigDecimal tenths) throws DamagedDocumentException {
         if (tenths == null) {
             return null;
         }
@@ -90,7 +90,7 @@ final class MusicXmlUnits {
     /**
      * @return 0 when the document does not state the position
      */
-    static Ss horizontalOffset(@Nullable BigDecimal tenths) throws SAXException {
+    static Ss horizontalOffset(@Nullable BigDecimal tenths) throws DamagedDocumentException {
         return offsetSs(new TagName(MusicXmlTags.ATTR_RELATIVE_X), tenths);
     }
 
@@ -98,7 +98,7 @@ final class MusicXmlUnits {
      * @return positive downward, the opposite of the document; 0 when the document does not state
      *     the position
      */
-    static Ss verticalOffset(@Nullable BigDecimal tenths) throws SAXException {
+    static Ss verticalOffset(@Nullable BigDecimal tenths) throws DamagedDocumentException {
         // Subtract, do not negate: -0.0 is not equal to 0.0 in a record such as UserOffset.
         return new Ss(0 - offsetSs(new TagName(MusicXmlTags.ATTR_RELATIVE_Y), tenths).value());
     }
@@ -112,21 +112,21 @@ final class MusicXmlUnits {
             new RelativeTenths(horizontalShiftTenths(offset.xSs()), verticalShiftTenths(offset.ySs())));
     }
 
-    static UserOffset readOffset(RelativeTenths relative) throws SAXException {
+    static UserOffset readOffset(RelativeTenths relative) throws DamagedDocumentException {
         return new UserOffset(horizontalOffset(relative.x()), verticalOffset(relative.y()));
     }
 
-    private static Ss offsetSs(TagName attribute, @Nullable BigDecimal tenths) throws SAXException {
+    private static Ss offsetSs(TagName attribute, @Nullable BigDecimal tenths) throws DamagedDocumentException {
         var stated = statedSs(attribute, tenths);
 
         return stated == null ? new Ss(0) : stated;
     }
 
-    static int parseIntOrThrow(TagName tag, String raw) throws SAXException {
+    static int parseIntOrThrow(TagName tag, String raw) throws DamagedDocumentException {
         return DocumentValidation.parseIntOrThrow(tag, raw.trim());
     }
 
-    static double parseDoubleOrThrow(TagName tag, String raw) throws SAXException {
+    static double parseDoubleOrThrow(TagName tag, String raw) throws DamagedDocumentException {
         return DocumentValidation.parseDoubleOrThrow(tag, raw.trim());
     }
 }

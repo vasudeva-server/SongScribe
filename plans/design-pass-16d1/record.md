@@ -15,7 +15,7 @@ Run by `/design-pass 16d1` — register row `16d1`, *Reader header*.
 | 1 Map | ✅ | ✅ | — | |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `HeaderMapper.FontAttributes` keeps its two `@Nullable` components: they hold the attributes as the graph gives them, and `applyFont` refuses an absent one. The `lineWidth` parameter is gone from the MusicXML route (`SongFileLoader.loadMusicXml` to `HeaderMapper.read`), not only unused. |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -47,20 +47,8 @@ delete every note that no later step acts on. A finding for a later step goes in
 Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
-- Pass 16c moved one promise into `HeaderMapper.mapDefaults`'s Javadoc
-  (`io/musicxml/HeaderMapper.java`): `<page-width>` is the only source of the line width. The writer's
-  `HeaderBuilder.buildDefaults` states nothing about the reader. The contracts step of 16d1 keeps or
-  restates that sentence with the rest of the class's contract.
 - `HeaderRoundTripTest`, `MusicXmlDateReadTest` and `io/SongNumberReadTest` (pass 12b) are untriaged.
   Their subject is what the reader takes from a file. `SongNumberReadTest` reads both formats.
-- `HeaderMapper` (`io/musicxml/HeaderMapper.java`) holds eleven `head*` fields and
-  `subtitle` as scratch state: `mapMovement`, `mapIdentification` and `mapCredit` fill them, and
-  `metadata` folds them into one `SongMetadata`. The comment banner over the group
-  (`HeaderMapper.java:85`) is the sign of a missing type: an accumulator that the mapping methods write
-  into and that builds the record once. `fontFieldTexts` is scratch state of the same kind for the
-  fonts. Since pass 12e, one instance is the whole header that a file states: `read` gives it,
-  `storedLayout` answers the values that the load needs before it has a song, and `applyTo` writes the
-  rest. Its name still says that it maps.
 
 ## Findings raised
 
@@ -69,26 +57,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-Line numbers below are those of `HeaderMapper.java` before step 2.
-
-- **→ Step 3.** The guards `identification == null` (`:168`), `defaults == null` (`:193`),
-  `pageLayout == null` (`:199`), `lineWidthSs != null` (`:202`), `creditTypes.isEmpty()` (`:246`) and
-  `lastCreditWords` null (`:293`). The writer of today always writes these elements; check each against
-  the files of older versions.
-- **→ Step 3, spans 16d2.** The fallback `lineWidth` parameter of `read`. The writer sets
-  `<page-width>` since the first header writer (`843bd09a3`), and the parameter threads through
-  `SongMapper.map` and `MusicXmlReader.read`.
-- **→ Step 3.** The four texts under the score are adjacent `String`s (now the components of
-  `ScoreHeader`), so a pair can be transposed.
-- **→ Step 3.** The IDE flags `:394`: "Condition 'name != null' covered by subsequent condition". Not
-  examined.
-- **→ Step 3.** The font size from `(int) Math.round` (`:384`) and from `parseIntOrThrow` (`:396`)
-  reaches `DocumentFonts.withFont` with no range check.
-- **→ Step 4.** The IDE flags `throws SAXException` as too broad at `:220`, `:230`, `:323`, `:441`; it
-  masks `DamagedDocumentException`.
-- **→ Step 4.** The Javadoc of `applyTo` (`@param song in a load`, `:134-136`) and of `read` move with
-  the split of step 2.
-- **→ Step 4.** The comments at `:78-79`, `:92-93`, `:97`, `:103` and `:109-111` label fields.
 - **→ Pass 16d2 (from step 3).** `MusicXmlUnits.statedSs` returns null for an absent value; the header
   now requires `<page-width>`, so its null return serves only the offsets.
 - **→ Pass of `dom` (`Song`) (from step 3).** The row height adjustment is stored and echoed but no
@@ -98,10 +66,10 @@ Line numbers below are those of `HeaderMapper.java` before step 2.
 - **→ Step 5.** `HeaderRoundTripTest` and `MusicXmlDamagedNumberReadTest` pin the decimal font-size
   path and the line-width path. A guard test is allowed only for the `LineRest` and `LineWidth`
   conversions.
-- **→ Step 4.** The new promises of step 3 go into *Domain promises decided*: the reader refuses a file
-  that lacks a header element SongScribe always writes, a font size outside `FontSize.MIN`..`MAX`, a
-  decimal font size, and a role that states one of its two `FontFields` without the other.
-  `throws SAXException` of the walk's methods narrows where it can.
+- **→ Step 5.** The contract of `HeaderMapper.read` lists the refusals of a damaged file; a test that
+  pins one of them is a guard reached only by corrupt file input and is allowed. A test that a file of
+  an older SongScribe (a role with neither `FontFields`) keeps its `<defaults>` or credit font derives
+  from the same contract.
 - **→ Step 9.** Add the header elements to the parenthesis of *Marks SongScribe never writes* in the
   register (findings 3, decision 1).
 
@@ -110,3 +78,69 @@ Line numbers below are those of `HeaderMapper.java` before step 2.
 Every domain promise step 4 wrote that no earlier decision settles, grouped by class, in the
 five-line form of `reference/classification.md`. Step 8 hands this list to the
 review.
+
+### `HeaderMapper.read(ScorePartwise)`
+
+All four entries: not settled — *Settled promises* of `plans/design-pass-register.md` holds the
+neighbors (*Spacing*: a line width that is not positive and a spacing below one staff space are
+refused; *Marks SongScribe never writes*: an absent value that SongScribe always writes is refused, for
+body values only), and `git log -S'FontSize'` and the Javadoc at the start commit state none of the
+four.
+
+```
+`HeaderMapper.read` — a header element SongScribe always writes is absent
+
+  Proposing: a file with no <defaults>, <page-layout>, <page-width>, <miscellaneous>, <word-font> or
+  <lyric-font>, a <credit> with no <credit-type> or no <credit-words>, or a font element with no
+  font-family or font-size, is refused as damaged ("Invalid format").
+
+  Today: it is refused (step 3 changed it). Before step 3 the reader skipped the element and took the
+  caller's line width or the default font; the proposal is a change.
+
+  Also defensible: skip the element as before. A hand-edited file then opens, but the next save writes
+  the caller's line width as if the file had stated it, and a credit with no words drops its subtitle
+  with no report.
+
+  Not settled: see the searches above. Derived from the settled body promise, extended to the header.
+```
+
+```
+`HeaderMapper.read` — a font size outside the chooser's range is refused
+
+  Proposing: a font size below FontSize.MIN or above FontSize.MAX (the chooser offers 6 to 128) in
+  <defaults>, a credit or a font field is refused as damaged.
+
+  Today: it is refused (step 3). Before, any size opened, and a size of 0 or below measured a title
+  box at a height of 0 or below.
+
+  Also defensible: no range, as before.
+
+  Not settled: see the searches above. Taken from findings 3, decision 2.
+```
+
+```
+`HeaderMapper.read` — a decimal font size is refused
+
+  Proposing: a font-size such as 12.5 is refused as damaged wherever it is stated.
+
+  Today: refused (step 3). Before, <defaults> and a credit rounded it and a font field refused it.
+
+  Also defensible: round it everywhere. SongScribe writes whole sizes only, so nothing it wrote
+  would be rounded.
+
+  Not settled: see the searches above. Taken from findings 3, item 5.
+```
+
+```
+`HeaderMapper.read` — a role states one of its two font fields
+
+  Proposing: a role that states its font-name field without its size field, or the reverse, is
+  refused as damaged. A role that states neither keeps the font of <defaults> or a credit, or the
+  default font (files of a SongScribe older than the fields).
+
+  Today: refused (step 3). Before, it was read as stating neither.
+
+  Also defensible: read it as stating neither, as before.
+
+  Not settled: see the searches above. Taken from findings 3, item 8.
+```
