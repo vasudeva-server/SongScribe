@@ -69,6 +69,16 @@ class MusicXmlOutputFormatTest extends UnitTest {
                 <?xml version="1.0" encoding="UTF-8"?>
                 <score-partwise/>
                 """),
+            new FormatCase("an element whose text is empty as one tag", scoreWithOnePartNamed(""), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <score-partwise>
+                  <part-list>
+                    <score-part id="P1">
+                      <part-name/>
+                    </score-part>
+                  </part-list>
+                </score-partwise>
+                """),
             new FormatCase("a nested element with an attribute and no content as one indented tag",
                 scoreWithAnEmptyPartGroup(), """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -102,8 +112,12 @@ class MusicXmlOutputFormatTest extends UnitTest {
     }
 
     private static ScorePartwise scoreWithOnePart() {
+        return scoreWithOnePartNamed(PART_NAME);
+    }
+
+    private static ScorePartwise scoreWithOnePartNamed(String name) {
         var partName = new PartName();
-        partName.setValue(PART_NAME);
+        partName.setValue(name);
 
         var scorePart = new ScorePart();
         scorePart.setId(PART_ID);

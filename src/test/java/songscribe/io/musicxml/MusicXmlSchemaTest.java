@@ -112,6 +112,9 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 /**
  * That a written document is valid against the MusicXML 4.0 schema. A round trip cannot show this:
  * the generated classes write documents that the schema refuses, and the reader accepts them.
+ * The schema is the W3C reference copy, not the one in the ProxyMusic jar that the reader compiles:
+ * the jar's copy is simplified for JAXB (its {@code metronome} is looser), so it would accept
+ * documents that another program refuses.
  *
  * <p>The full song holds each construct that the writer can emit:
  * <ul>

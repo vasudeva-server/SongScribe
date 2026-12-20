@@ -29,7 +29,7 @@ Run by `/design-pass 16c` — register row `16c`, *MusicXML writer*.
 | 2 Class design | ✅ | ✅ | — | Findings agent ab1e5c0564ea28484 wrote `findings-2.md`. |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent a54891e65b9a90bff wrote `findings-3.md`. |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -104,18 +104,12 @@ to be. Deleted from the register when claimed.
   proxymusic jar (`io/musicxml/MusicXmlParser.java:70`, `MUSICXML_SCHEMA`, with the bundled
   `xml.xsd` and `xlink.xsd` beside it in `src/main/resources/songscribe/io/musicxml/`), and
   `MusicXmlSchemaTest.java:140` validates written documents against the copy in
-  `reference/musicxml-4.0-schema/musicxml.xsd`. A difference between them makes the test accept a
-  document the reader refuses, or the reverse. Row 16c decides whether the test uses the jar's
-  schema or a test checks that the two agree.
+  `reference/musicxml-4.0-schema/musicxml.xsd`. They differ on purpose: the jar's copy is simplified
+  for JAXB (its `metronome` is looser). The test keeps the W3C reference copy, because it is the
+  stricter and independent check; no test compares the two.
 
 ## Findings raised
 
-- **→ Step 5.** `MusicXmlWriter.toMusicXml(Song, Clock)` has one production caller, the other overload
-  (`MusicXmlWriter.java:48`). Check for test-only surface.
-- **→ Step 5.** `SyllabicSequenceTest` follows decision 3 of `findings-3.md`. Decision 4 needs a
-  round-trip case for a tuplet that ends on a barline. Check that `MusicXmlOutputFormatTest` pins the
-  `<a/>` form of empty text. The schema-copy question (`MusicXmlSchemaTest.java:140` against the jar's
-  schema) is a test question that step 3 did not settle.
 - **→ Pass owning `dom`.** `Beam.Member` could carry "a member alone in a run has a stub"
   (`NoteSpanBuilder.hookValue`'s throwing arm). `Tuplet` allows a non-note end element.
 
