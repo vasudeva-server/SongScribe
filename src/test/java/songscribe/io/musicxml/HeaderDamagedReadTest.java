@@ -39,6 +39,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontNameField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontSizeField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithCredit;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
@@ -66,11 +67,6 @@ class HeaderDamagedReadTest extends UnitTest {
             "(<" + MusicXmlTags.WORD_FONT + "[^>]*?) " + attribute + "=\"[^\"]*\"", "$1");
     }
 
-    private static String withCredit(String creditBody) {
-        return scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS,
-            TEST_DEFAULTS + openTag(MusicXmlTags.CREDIT) + creditBody + closeTag(MusicXmlTags.CREDIT));
-    }
-
     private static String creditType() {
         return openTag(MusicXmlTags.CREDIT_TYPE) + CreditType.TITLE.token() + closeTag(MusicXmlTags.CREDIT_TYPE);
     }
@@ -84,8 +80,8 @@ class HeaderDamagedReadTest extends UnitTest {
             new DocumentCase("no <page-layout>", () -> scoreWithMeasureBody(middleCEighth()).replaceAll(
                 "<" + MusicXmlTags.PAGE_LAYOUT + ">.*?</" + MusicXmlTags.PAGE_LAYOUT + ">", "")),
             new DocumentCase("no <page-width>", () -> withoutPart(MusicXmlTags.PAGE_WIDTH)),
-            new DocumentCase("a credit with no <credit-type>", () -> withCredit(creditWords())),
-            new DocumentCase("a credit with no <credit-words>", () -> withCredit(creditType())),
+            new DocumentCase("a credit with no <credit-type>", () -> scoreWithCredit(creditWords())),
+            new DocumentCase("a credit with no <credit-words>", () -> scoreWithCredit(creditType())),
             new DocumentCase("a font element with no font-family",
                 () -> withoutAttributeOfWordFont(MusicXmlTags.ATTR_FONT_FAMILY)),
             new DocumentCase("a font element with no font-size",

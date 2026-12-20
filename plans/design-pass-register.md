@@ -748,6 +748,17 @@ when the user changes the decision.
 **Fonts**
 
 - A new song starts with the built-in fonts. The user has no preference for them.
+- A MusicXML file is refused as damaged when its header leaves out a part that SongScribe always
+  writes: `<defaults>`, `<page-layout>`, `<page-width>`, `<miscellaneous>`, `<word-font>` or
+  `<lyric-font>`, a credit's `<credit-type>` or `<credit-words>`, or a font element's `font-family` or
+  `font-size`.
+- A font size below 6 or above 128 refuses the file as damaged. No old song holds such a size.
+- A decimal font size, such as 12.5, is rounded to the nearest whole size wherever the file states it:
+  in `<defaults>`, a credit or a font field. The file opens.
+- A role whose font fields state the name without the size, or the reverse, refuses the file as
+  damaged. A role that states neither takes the font of `<defaults>`, of its credit, or the default.
+- A song keeps the font name its file states when no installed font has that name, and a save writes
+  that name back.
 
 **Credits and dates**
 

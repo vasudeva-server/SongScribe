@@ -250,6 +250,12 @@ final class MusicXmlRoundTripSupport {
         return scoreWithMeasureBody(middleCEighth()).replace(SOFTWARE_IDENTIFICATION, identification);
     }
 
+    /** A document of one note with one {@code <credit>}, whose children are {@code creditBody}. */
+    static String scoreWithCredit(String creditBody) {
+        return scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS,
+            TEST_DEFAULTS + openTag(MusicXmlTags.CREDIT) + creditBody + closeTag(MusicXmlTags.CREDIT));
+    }
+
     static String miscellaneousField(MiscellaneousField field, String text) {
         return openTag(MISCELLANEOUS_FIELD, ATTR_NAME, field.token())
             + text + closeTag(MISCELLANEOUS_FIELD);

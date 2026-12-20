@@ -128,8 +128,9 @@ final class HeaderMapper {
      *     {@code font-size} of a font; or if a role states one of its two font fields without the
      *     other; or if it states a value that SongScribe never writes: a line width that is not
      *     positive, a line rest below {@link LineRest#MIN_SS}, a line width or a line rest that is not
-     *     finite, a font size that is not a whole number
-     *     or lies outside {@link FontSize#MIN}..{@link FontSize#MAX}, a row height adjustment or a line
+     *     finite, a font size that is not a finite number, or that lies outside
+     *     {@link FontSize#MIN}..{@link FontSize#MAX} once a decimal size is rounded to the nearest
+     *     whole size (a half rounds up), a row height adjustment or a line
      *     rest whose text is not a number, a lyrics or music source that the writer has no name for, or a translation flag that is
      *     not {@code true}
      */
@@ -388,7 +389,11 @@ final class HeaderMapper {
     }
 
     private static FontSize fontSize(TagName tag, String text) throws DamagedDocumentException {
-        return DocumentValidation.convert(tag, MusicXmlUnits.parseIntOrThrow(tag, text), FontSize::new);
+        var rounded = Math.round(MusicXmlUnits.parseDoubleOrThrow(tag, text));
+
+        // A cast would wrap a size beyond the range of an int back into the range of FontSize.
+        return DocumentValidation.convert(
+            tag, rounded, points -> new FontSize(Math.clamp(points, Integer.MIN_VALUE, Integer.MAX_VALUE)));
     }
 
     private SongMetadata metadata(Consumer<RecordedChange> report) {

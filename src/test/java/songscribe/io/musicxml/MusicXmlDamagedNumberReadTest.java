@@ -34,6 +34,7 @@ import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
+import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
 import songscribe.font.FontSize;
 import songscribe.io.musicxml.MusicXmlRoundTripSupport.DocumentCase;
@@ -41,6 +42,8 @@ import songscribe.io.musicxml.MusicXmlRoundTripSupport.DocumentCase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.XmlFixtures.attr;
+import static songscribe.io.XmlFixtures.closeTag;
+import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TEST_DEFAULTS;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.assertRefused;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.defaults;
@@ -49,6 +52,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.fontSizeField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithCredit;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithIdentification;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
@@ -57,9 +61,10 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  * A file that states a number which the song cannot hold is refused, and no song is made from it.
  * The corpus is the damaged files below, each one with one number that is out of its range: a page
  * width that is not positive, a line rest below {@link LineRest#MIN_SS}, a row height adjustment
- * that is no number, a font size that is not a whole number or lies outside
+ * that is no number, a font size that is no number or lies outside
  * {@link FontSize#MIN}..{@link FontSize#MAX}, and a position of a note that is outside the range of
- * a {@code double}.
+ * a {@code double}. A decimal font size is not damaged: it is read as the nearest whole size, a half
+ * rounded up, wherever the file states it.
  */
 class MusicXmlDamagedNumberReadTest extends UnitTest {
 
@@ -71,7 +76,10 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     private static final double VALID_ROW_HEIGHT_ADJUSTMENT_SS = 1.5;
     private static final double VALID_NOTE_OFFSET_TENTHS = 25.0;
 
-    private static final String DECIMAL_FONT_SIZE = "12.5";
+    private static final int WHOLE_FONT_SIZE = 12;
+    private static final double HALF = 0.5;
+    private static final double LESS_THAN_HALF = 0.25;
+
     private static final String NOT_A_NUMBER = "NaN";
     private static final String INFINITY = "Infinity";
     private static final String ZERO = "0";
@@ -94,7 +102,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
                 () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, NOT_A_NUMBER)),
             new DocumentCase("a font size below the minimum", () -> withTitleFontSize(Integer.toString(FontSize.MIN - 1))),
             new DocumentCase("a font size above the maximum", () -> withTitleFontSize(Integer.toString(FontSize.MAX + 1))),
-            new DocumentCase("a font size that is not a whole number", () -> withTitleFontSize(DECIMAL_FONT_SIZE)),
+            new DocumentCase("a font size that is no number", () -> withTitleFontSize(NOT_A_NUMBER)),
             new DocumentCase("a position of a note outside the range of a double", () -> withNoteOffset(OUT_OF_RANGE))
         );
     }
@@ -154,6 +162,72 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
         var song = parse(testCase.document().call());
 
         assertThat(testCase.numberRead().applyAsDouble(song)).isEqualTo(testCase.expected());
+    }
+
+    /** Where a file states the size of a font. */
+    private enum FontSizePlace {
+        WORD_FONT_OF_DEFAULTS(FontKey.ANNOTATION) {
+            @Override
+            String document(String sizeText) {
+                return scoreWithMeasureBody(middleCEighth()).replaceFirst(
+                    "(<" + MusicXmlTags.WORD_FONT + "[^>]*? " + MusicXmlTags.ATTR_FONT_SIZE + "=\")[^\"]*",
+                    "$1" + sizeText);
+            }
+        },
+        CREDIT(CreditType.TITLE.fontKey) {
+            @Override
+            String document(String sizeText) {
+                var face = DocumentFonts.defaultFonts().getFont(CreditType.TITLE.fontKey).getPSName();
+
+                return scoreWithCredit(
+                    element(MusicXmlTags.CREDIT_TYPE, CreditType.TITLE.token()) +
+                    '<' + MusicXmlTags.CREDIT_WORDS + ' ' + attr(MusicXmlTags.ATTR_FONT_FAMILY, face) + ' ' +
+                        attr(MusicXmlTags.ATTR_FONT_SIZE, sizeText) + '>' +
+                    "text" + closeTag(MusicXmlTags.CREDIT_WORDS));
+            }
+        },
+        FONT_FIELD(FontKey.TITLE) {
+            @Override
+            String document(String sizeText) {
+                return withTitleFontSize(sizeText);
+            }
+        };
+
+        final FontKey key;
+
+        FontSizePlace(FontKey key) {
+            this.key = key;
+        }
+
+        /** A file that states {@code sizeText} as the size of the font of {@link #key} here. */
+        abstract String document(String sizeText);
+    }
+
+    /**
+     * @param stated the decimal size that the file states
+     * @param expected the whole size that the song holds
+     */
+    private record DecimalFontSizeCase(FontSizePlace place, double stated, int expected) {
+
+        @Override
+        public String toString() {
+            return stated + " in " + place + " → " + expected;
+        }
+    }
+
+    static Stream<DecimalFontSizeCase> decimalFontSizeCases() {
+        return Stream.of(FontSizePlace.values()).flatMap(place -> Stream.of(
+            new DecimalFontSizeCase(place, WHOLE_FONT_SIZE + HALF, WHOLE_FONT_SIZE + 1),
+            new DecimalFontSizeCase(place, WHOLE_FONT_SIZE + LESS_THAN_HALF, WHOLE_FONT_SIZE)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("decimalFontSizeCases")
+    void testADecimalFontSizeIsReadAsTheNearestWholeSize(DecimalFontSizeCase testCase) throws Exception {
+        var place = testCase.place();
+        var song = parse(place.document(Double.toString(testCase.stated())));
+
+        assertThat(song.getFonts().getFont(place.key).getSize()).isEqualTo(testCase.expected());
     }
 
     private static String withPageWidth(String pageWidth) {
