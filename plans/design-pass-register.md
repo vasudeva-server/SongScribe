@@ -754,7 +754,8 @@ when the user changes the decision.
   `font-size`.
 - A font size below 6 or above 128 refuses the file as damaged. No old song holds such a size.
 - A decimal font size, such as 12.5, is rounded to the nearest whole size wherever the file states it:
-  in `<defaults>`, a credit or a font field. The file opens.
+  in `<defaults>`, a credit or a font field. A half rounds up, so 12.5 gives 13. The range check
+  applies to the rounded size, so 5.6 opens as 6. The file opens.
 - A role whose font fields state the name without the size, or the reverse, refuses the file as
   damaged. A role that states neither takes the font of `<defaults>`, of its credit, or the default.
 - A song keeps the font name its file states when no installed font has that name, and a save writes
