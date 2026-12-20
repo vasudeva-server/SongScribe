@@ -27,9 +27,9 @@ import javax.xml.parsers.SAXParser;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
+import songscribe.dom.LineWidth;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
-import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
 
 /**
@@ -43,14 +43,14 @@ public final class LegacySongLoader {
 
     private LegacySongLoader() {}
 
-    public static SongLoad.LoadedSong read(File file, Ss lineWidth)
+    public static SongLoad.LoadedSong read(File file, LineWidth lineWidth)
         throws IOException, SAXException, RefusedSongException {
         try (var source = new FileInputSource(file)) {
             return read(source, lineWidth);
         }
     }
 
-    public static SongLoad.LoadedSong read(InputSource source, Ss lineWidth)
+    public static SongLoad.LoadedSong read(InputSource source, LineWidth lineWidth)
         throws IOException, SAXException, RefusedSongException {
         SAXParser parser;
 

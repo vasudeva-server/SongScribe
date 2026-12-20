@@ -85,7 +85,7 @@ public final class Fixtures {
 
         try {
             return file.getName().endsWith(MUSICXML_EXTENSION)
-                ? MusicXmlReader.read(file, SongFactory.TEST_LINE_WIDTH)
+                ? MusicXmlReader.read(file)
                 : LegacySongLoader.read(file, SongFactory.TEST_LINE_WIDTH);
         } catch (IOException | SAXException | RefusedSongException e) {
             throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);

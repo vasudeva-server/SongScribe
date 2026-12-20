@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 
 public final class ViewIO {
 
@@ -81,9 +82,9 @@ public final class ViewIO {
                 setters.put(t.nameTag, v -> sf.name = v);
                 setters.put(sizeTag, v -> {
                     try {
-                        sf.size = Integer.parseInt(v);
-                    } catch (NumberFormatException e) {
-                        LOG.warn("Corrupt document: malformed font size for {}: '{}', using default", sizeTag, v);
+                        sf.size = new FontSize(Integer.parseInt(v));
+                    } catch (IllegalArgumentException e) {
+                        LOG.warn("Corrupt document: malformed or out-of-range font size for {}: '{}', using default", sizeTag, v);
                     }
                 });
             }
@@ -124,16 +125,16 @@ public final class ViewIO {
         private static class StringFont {
 
             String name;
-            int size;
+            FontSize size;
 
-            StringFont(String name, int size) {
+            StringFont(String name, FontSize size) {
                 this.name = name;
                 this.size = size;
             }
 
             static StringFont from(DocumentFonts defaults, FontKey key) {
                 var font = defaults.getFont(key);
-                return new StringFont(font.getPSName(), font.getSize());
+                return new StringFont(font.getPSName(), new FontSize(font.getSize()));
             }
 
         }

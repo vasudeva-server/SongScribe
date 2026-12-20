@@ -29,9 +29,9 @@ import org.xml.sax.SAXException;
 
 import songscribe.FileExtensions;
 import songscribe.dom.ConflictingHostSyllableException;
+import songscribe.dom.LineWidth;
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SpeedOutOfRangeException;
-import songscribe.dom.Ss;
 import songscribe.dom.StrandedKeyChangeException;
 import songscribe.io.musicxml.ForeignSoftwareException;
 import songscribe.io.musicxml.MusicXmlReader;
@@ -52,7 +52,7 @@ public final class SongFileLoader {
     private SongFileLoader() {}
 
     /**
-     * @param lineWidth the line width of a song whose document states none
+     * @param lineWidth the line width of a {@code .mssw} song, whose document states none
      * @return by the file's extension, matched case-insensitively:
      *     <ul>
      *     <li>{@code .mssw}: {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion}
@@ -84,13 +84,13 @@ public final class SongFileLoader {
      *     a damaged document of its format: {@link SongLoadResult.ParseError} for {@code .mssw},
      *     {@link SongLoadResult.InvalidFileFormat} for MusicXML.
      */
-    public static SongLoadResult load(File file, Ss lineWidth) {
+    public static SongLoadResult load(File file, LineWidth lineWidth) {
         if (FileUtils.hasExtension(file, FileExtensions.SONGWRITER)) {
             return read(file, () -> loadLegacy(file, lineWidth), SongLoadResult.ParseError::new);
         }
 
         if (FileUtils.hasExtension(file, FileExtensions.MUSICXML, FileExtensions.XML)) {
-            return read(file, () -> loadMusicXml(file, lineWidth), SongLoadResult.InvalidFileFormat::new);
+            return read(file, () -> loadMusicXml(file), SongLoadResult.InvalidFileFormat::new);
         }
 
         return new SongLoadResult.UnsupportedFileFormat(file, FileUtils.getExtension(file.getName()));
@@ -131,7 +131,7 @@ public final class SongFileLoader {
         }
     }
 
-    private static SongLoadResult loadLegacy(File file, Ss lineWidth)
+    private static SongLoadResult loadLegacy(File file, LineWidth lineWidth)
         throws IOException, SAXException, RefusedSongException {
         try {
             return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth));
@@ -140,10 +140,10 @@ public final class SongFileLoader {
         }
     }
 
-    private static SongLoadResult loadMusicXml(File file, Ss lineWidth)
+    private static SongLoadResult loadMusicXml(File file)
         throws IOException, SAXException, RefusedSongException {
         try {
-            return new SongLoadResult.Success(MusicXmlReader.read(file, lineWidth));
+            return new SongLoadResult.Success(MusicXmlReader.read(file));
         } catch (ForeignSoftwareException e) {
             return new SongLoadResult.WrongSoftware(file, e.software());
         } catch (UnsupportedVersionException e) {

@@ -19,6 +19,8 @@
  */
 package songscribe.io;
 
+import java.util.function.Function;
+
 import org.slf4j.helpers.MessageFormatter;
 
 import songscribe.dom.Attachment;
@@ -132,6 +134,21 @@ public final class DocumentValidation {
         }
 
         return requireFinite(tag, value);
+    }
+
+    /**
+     * A value that a document states and that its domain type refuses is damaged.
+     *
+     * @param domainType the constructor of the domain type, which throws
+     *     {@link IllegalArgumentException} for a value it refuses
+     */
+    public static <V, T> T convert(TagName tag, V stated, Function<? super V, T> domainType)
+            throws DamagedDocumentException {
+        try {
+            return domainType.apply(stated);
+        } catch (IllegalArgumentException e) {
+            throw corrupt("{} value out of range: {}", tag, stated);
+        }
     }
 
     public static double requireFinite(TagName tag, double value) throws DamagedDocumentException {

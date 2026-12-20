@@ -47,7 +47,7 @@ import songscribe.util.StringUtils.ShortA;
 /**
  * The document of SongScribe: the header values and the lines of one song.
  *
- * <p>A song is in a load or open for editing. {@code new Song(Ss)} gives a song open for editing,
+ * <p>A song is in a load or open for editing. {@code new Song(LineWidth)} gives a song open for editing,
  * with one line. {@link #newInLoad} gives a song with no line, which is in a load until
  * {@link #openForEditing}. In a load, and under {@link #withoutMutationTracking}, a change records
  * nothing for undo and posts nothing, and the song repairs nothing that an edit would repair.
@@ -101,7 +101,7 @@ public final class Song {
 
     private @Nullable EditRecorder recorder = null;
 
-    public Song(Ss lineWidth) {
+    public Song(LineWidth lineWidth) {
         storedLayout = StoredLayout.ofNewSong(lineWidth);
         modifications = new EditSession(this);
 
@@ -280,7 +280,7 @@ public final class Song {
     }
 
     public Ss getLineWidthSs() {
-        return storedLayout.lineWidth();
+        return storedLayout.lineWidth().width();
     }
 
     public void setTempo(Tempo tempo) {

@@ -34,7 +34,7 @@ Never put a text search over Java in a Bash command with other work. The search 
 - Pass the working tree root as `project_path` when more than one project is open.
 - `ide_find_references` takes `scope` (`project_production_files` or `project_test_files`) and `paths` to narrow the results.
 - When a file changed outside the IDE and an `ide_*` result is empty or misses it, call `ide_sync_files` with those paths, then repeat the call. Do not call it otherwise.
-- Name a constructor with `language: "Java"` and `symbol: "<package>.ClassName#ClassName(ParamType)"`, for example `songscribe.dom.Song#Song(Ss)`. A name with no parameter list fails when the class has more than one constructor, and the error lists the overloads.
+- Name a constructor with `language: "Java"` and `symbol: "<package>.ClassName#ClassName(ParamType)"`, for example `songscribe.dom.Song#Song(LineWidth)`. A name with no parameter list fails when the class has more than one constructor, and the error lists the overloads.
 - The `jet_brains_*` tools cannot address a constructor. `jet_brains_find_symbol` lists constructors as `ClassName[0]`, `ClassName[1]`, but a name path to such an entry returns no match.
 
 ## Changing code

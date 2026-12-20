@@ -60,7 +60,7 @@ public final class SongFactory {
     /** The line width of a song a test builds or loads without caring about it, in staff spaces. */
     public static final double DEFAULT_TEST_LINE_WIDTH_SS = 90.0;
 
-    public static final Ss TEST_LINE_WIDTH = new Ss(DEFAULT_TEST_LINE_WIDTH_SS);
+    public static final LineWidth TEST_LINE_WIDTH = new LineWidth(new Ss(DEFAULT_TEST_LINE_WIDTH_SS));
 
     /** The layout that every song this factory builds has, which {@link #atLayout} replaces for a scope. */
     private static final ThreadLocal<StoredLayout> SCOPED_LAYOUT =
@@ -99,7 +99,7 @@ public final class SongFactory {
     public static <T> T atLineWidth(double lineWidthSs, Supplier<T> body) {
         var layout = testLayout();
 
-        return atLayout(new StoredLayout(new Ss(lineWidthSs), layout.lineRest(), layout.attributionUserYOffsetSs()), body);
+        return atLayout(new StoredLayout(new LineWidth(new Ss(lineWidthSs)), layout.lineRest(), layout.attributionUserYOffsetSs()), body);
     }
 
     /**

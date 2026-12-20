@@ -188,8 +188,8 @@ final class HeaderBuilder {
             fields.put(MiscellaneousField.COMPOSITION_PLACE, place);
         }
 
-        fields.put(MiscellaneousField.LYRICS_SOURCE, words.source().name());
-        fields.put(MiscellaneousField.MUSIC_SOURCE, music.source().name());
+        fields.put(MiscellaneousField.LYRICS_SOURCE, LyricsSourceMapping.toMusicXml(words.source()));
+        fields.put(MiscellaneousField.MUSIC_SOURCE, MusicSourceMapping.toMusicXml(music.source()));
 
         if (attribution.unofficialTranslation()) {
             fields.put(MiscellaneousField.UNOFFICIAL_TRANSLATION, "true");

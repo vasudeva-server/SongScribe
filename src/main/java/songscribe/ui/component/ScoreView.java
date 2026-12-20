@@ -314,7 +314,7 @@ public final class ScoreView
     }
 
     public boolean openFile(File file) {
-        return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidthSs())) {
+        return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidth())) {
             case SongLoadResult.Success(var loaded) -> {
                 var song = loaded.song();
                 var lineWidthInches = DocumentScale.ssToInches(song.getLineWidthSs().value());

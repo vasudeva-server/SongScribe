@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import songscribe.UnitTest;
 import songscribe.dom.LineRest;
+import songscribe.dom.LineWidth;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongMetadata;
@@ -35,6 +36,7 @@ import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 import songscribe.font.InstalledFonts;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,7 +94,7 @@ class HeaderRoundTripTest extends UnitTest {
     @Test
     void testTheLayoutValuesOfAFileSurviveASaveAndAReopen() throws Exception {
         var layout = new StoredLayout(
-            new Ss(TEST_LINE_WIDTH.value() + LINE_WIDTH_EXTRA_SS),
+            new LineWidth(new Ss(TEST_LINE_WIDTH.width().value() + LINE_WIDTH_EXTRA_SS)),
             new LineRest(LineRest.DEFAULT.valueSs() + LINE_REST_EXTRA_SS),
             new Ss(ATTRIBUTION_OFFSET_SS));
         var song = atLayout(layout, () -> fullSong(EnumSet.noneOf(FontKey.class)));
@@ -100,7 +102,7 @@ class HeaderRoundTripTest extends UnitTest {
 
         var reopened = roundTrip(song);
 
-        assertThat(reopened.getLineWidthSs()).isEqualTo(layout.lineWidth());
+        assertThat(reopened.getLineWidthSs()).isEqualTo(layout.lineWidth().width());
         assertThat(reopened.getLineRest()).isEqualTo(layout.lineRest());
         assertThat(reopened.getAttributionUserYOffsetSs()).isEqualTo(layout.attributionUserYOffsetSs());
         assertThat(reopened.getRowHeightAdjustmentSs().value()).isEqualTo(ROW_HEIGHT_ADJUSTMENT_SS);
@@ -173,7 +175,7 @@ class HeaderRoundTripTest extends UnitTest {
 
         for (var role : roles) {
             var face = faces.get(role.ordinal() % faces.size());
-            fonts = fonts.withFont(role, face.getPSName(), FIRST_NON_DEFAULT_SIZE + role.ordinal());
+            fonts = fonts.withFont(role, face.getPSName(), new FontSize(FIRST_NON_DEFAULT_SIZE + role.ordinal()));
             assertThat(fonts.getFont(role)).isNotEqualTo(defaults.getFont(role));
         }
 

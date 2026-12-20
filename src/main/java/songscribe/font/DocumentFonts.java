@@ -21,29 +21,33 @@
 package songscribe.font;
 
 import java.awt.Font;
-import java.util.EnumMap;
+import java.util.Arrays;
+import java.util.function.Function;
 
 import songscribe.prefs.Prefs;
 
 /**
- * One font for each {@link FontKey} of a document. Immutable.
+ * One font for each {@link FontKey} of a document, each of a size that a {@link FontSize} allows.
+ * Immutable.
  */
 public final class DocumentFonts {
 
-    private final EnumMap<FontKey, Font> fonts;
+    private final Font[] fonts = new Font[FontKey.values().length];
 
-    private DocumentFonts(EnumMap<FontKey, Font> fonts) {
-        this.fonts = fonts;
+    /**
+     * @throws IllegalArgumentException when a font's size is outside the range of a {@link FontSize}
+     */
+    private DocumentFonts(Function<FontKey, Font> fontOf) {
+        for (var key : FontKey.values()) {
+            var font = fontOf.apply(key);
+            // Built only for its check of the range: do not delete it as an unused value.
+            new FontSize(font.getSize());
+            fonts[key.ordinal()] = font;
+        }
     }
 
     public Font getFont(FontKey key) {
-        var font = fonts.get(key);
-
-        if (font == null) {
-            throw new IllegalStateException("Font not set for role: " + key);
-        }
-
-        return font;
+        return fonts[key.ordinal()];
     }
 
     public Font getTitleFont() {
@@ -74,38 +78,34 @@ public final class DocumentFonts {
         return getFont(FontKey.BANGLA);
     }
 
+    /**
+     * @throws IllegalArgumentException when the size of {@code font} is outside the range of a
+     *     {@link FontSize}
+     */
     public DocumentFonts withFont(FontKey key, Font font) {
-        var changed = new EnumMap<>(fonts);
-        changed.put(key, font);
-
-        return new DocumentFonts(changed);
+        return new DocumentFonts(role -> role == key ? font : getFont(role));
     }
 
-    public DocumentFonts withFont(FontKey key, String psName, int size) {
-        return withFont(key, InstalledFonts.createFont(psName, size));
+    public DocumentFonts withFont(FontKey key, String psName, FontSize size) {
+        return withFont(key, InstalledFonts.createFont(psName, size.points()));
     }
 
     /**
      * The defaults are built in, and no preference overrides them.
      */
     public static DocumentFonts defaultFonts() {
-        var defaults = new EnumMap<FontKey, Font>(FontKey.class);
-
-        for (var key : FontKey.values()) {
-            defaults.put(key, InstalledFonts.createFont(
-                Prefs.getDefaultString(key.defaultNameKey()), Prefs.getDefaultInt(key.defaultSizeKey())));
-        }
-
-        return new DocumentFonts(defaults);
+        return new DocumentFonts(key -> InstalledFonts.createFont(
+            Prefs.getDefaultString(key.defaultNameKey()),
+            new FontSize(Prefs.getDefaultInt(key.defaultSizeKey())).points()));
     }
 
     @Override
     public boolean equals(Object obj) {
-        return this == obj || obj instanceof DocumentFonts other && fonts.equals(other.fonts);
+        return this == obj || obj instanceof DocumentFonts other && Arrays.equals(fonts, other.fonts);
     }
 
     @Override
     public int hashCode() {
-        return fonts.hashCode();
+        return Arrays.hashCode(fonts);
     }
 }

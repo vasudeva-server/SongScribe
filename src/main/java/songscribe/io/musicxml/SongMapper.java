@@ -24,7 +24,6 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
-import songscribe.dom.Ss;
 
 /**
  * Turns an unmarshalled {@link ScorePartwise} graph into a loaded song.
@@ -34,8 +33,8 @@ final class SongMapper {
     private SongMapper() {
     }
 
-    static SongLoad.LoadedSong map(ScorePartwise score, Ss lineWidth) throws SAXException, RefusedSongException {
-        var header = HeaderMapper.read(score, lineWidth);
+    static SongLoad.LoadedSong map(ScorePartwise score) throws SAXException, RefusedSongException {
+        var header = HeaderMapper.read(score);
 
         return SongLoad.run(header.storedLayout(), song -> {
             header.applyTo(song);

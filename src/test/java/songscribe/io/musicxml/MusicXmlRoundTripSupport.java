@@ -20,6 +20,7 @@
 
 package songscribe.io.musicxml;
 
+import java.awt.Font;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -35,6 +36,8 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Syllabic;
+import songscribe.font.DocumentFonts;
+import songscribe.font.FontKey;
 
 import static songscribe.UnitTest.FIXED_CLOCK;
 import static songscribe.io.XmlFixtures.attr;
@@ -57,6 +60,8 @@ final class MusicXmlRoundTripSupport {
 
     private MusicXmlRoundTripSupport() {
     }
+
+    private static final String MISCELLANEOUS = "miscellaneous";
 
     static final String PART_LIST      = "part-list";
     static final String SCORE_PART     = "score-part";
@@ -141,10 +146,46 @@ final class MusicXmlRoundTripSupport {
     static final String SOFTWARE_IDENTIFICATION =
         "  " + openTag(MusicXmlTags.IDENTIFICATION) + '\n' +
         SOFTWARE_ENCODING +
+        "    " + openTag(MISCELLANEOUS) + closeTag(MISCELLANEOUS) + '\n' +
         "  " + closeTag(MusicXmlTags.IDENTIFICATION) + '\n';
 
-    private static final String MISCELLANEOUS = "miscellaneous";
     private static final String MISCELLANEOUS_FIELD = "miscellaneous-field";
+    private static final String DEFAULTS = "defaults";
+    private static final String PAGE_LAYOUT = "page-layout";
+    private static final String PAGE_HEIGHT = "page-height";
+
+    /** The {@code <page-height>} that every writer writes, which the reader does not read. */
+    private static final String PAGE_HEIGHT_TENTHS = "1596";
+
+    /**
+     * The {@code <defaults>} of a hand-built document, which states every element of it that
+     * SongScribe always writes: the reader refuses a document that leaves one out.
+     *
+     * @param pageWidth the text of {@code <page-width>}, in tenths
+     */
+    static String defaults(String pageWidth) {
+        var fonts = DocumentFonts.defaultFonts();
+
+        return "  " + openTag(DEFAULTS) +
+            openTag(PAGE_LAYOUT) +
+            element(PAGE_HEIGHT, PAGE_HEIGHT_TENTHS) +
+            element(MusicXmlTags.PAGE_WIDTH, pageWidth) +
+            closeTag(PAGE_LAYOUT) +
+            fontElement(MusicXmlTags.WORD_FONT, fonts.getFont(FontKey.ANNOTATION)) +
+            fontElement(MusicXmlTags.LYRIC_FONT, fonts.getFont(FontKey.LYRICS)) +
+            closeTag(DEFAULTS) + '\n';
+    }
+
+    /** The {@code <defaults>} of a hand-built document of the line width {@link SongFactory#TEST_LINE_WIDTH}. */
+    static final String TEST_DEFAULTS =
+        defaults(Double.toString(SongFactory.TEST_LINE_WIDTH.width().value() * MusicXmlUnits.TENTHS_PER_STAFF_SPACE));
+
+    private static String fontElement(String tag, Font font) {
+        return '<' + tag
+            + ' ' + attr(MusicXmlTags.ATTR_FONT_FAMILY, font.getPSName())
+            + ' ' + attr(MusicXmlTags.ATTR_FONT_SIZE, Integer.toString(font.getSize()))
+            + "/>";
+    }
 
     /** The single part these fixtures declare and then fill. */
     private static final String PART_ID = "P1";
@@ -175,6 +216,7 @@ final class MusicXmlRoundTripSupport {
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             openTag(MusicXmlTags.SCORE_PARTWISE, MusicXmlTags.ATTR_VERSION, MusicXmlTags.VERSION_VALUE) + '\n' +
             SOFTWARE_IDENTIFICATION +
+            TEST_DEFAULTS +
             "  " + openTag(PART_LIST) + '\n' +
             "    " + openTag(SCORE_PART, ATTR_ID, PART_ID) +
                 "<part-name></part-name>" + closeTag(SCORE_PART) + '\n' +
@@ -335,7 +377,7 @@ final class MusicXmlRoundTripSupport {
     }
 
     static SongLoad.LoadedSong parseResult(String xml) throws Exception {
-        return MusicXmlReader.read(xml.getBytes(StandardCharsets.UTF_8), SongFactory.TEST_LINE_WIDTH);
+        return MusicXmlReader.read(xml.getBytes(StandardCharsets.UTF_8));
     }
 
     static Song roundTrip(Song song) throws Exception {

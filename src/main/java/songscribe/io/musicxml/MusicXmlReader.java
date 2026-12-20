@@ -27,7 +27,6 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
-import songscribe.dom.Ss;
 
 /**
  * Reads a MusicXML 4.0 document produced by {@link MusicXmlWriter} back into a song.
@@ -46,17 +45,13 @@ public final class MusicXmlReader {
         MusicXmlParser.warmUp();
     }
 
-    /**
-     * When the document carries no {@code <defaults>} font block, the song's fonts are
-     * {@link songscribe.font.DocumentFonts#defaultFonts()}.
-     */
-    public static SongLoad.LoadedSong read(File file, Ss lineWidth)
+    public static SongLoad.LoadedSong read(File file)
         throws IOException, SAXException, RefusedSongException {
-        return read(Files.readAllBytes(file.toPath()), lineWidth);
+        return read(Files.readAllBytes(file.toPath()));
     }
 
-    static SongLoad.LoadedSong read(byte[] document, Ss lineWidth) throws SAXException, RefusedSongException {
-        return SongMapper.map(MusicXmlParser.parse(document), lineWidth);
+    static SongLoad.LoadedSong read(byte[] document) throws SAXException, RefusedSongException {
+        return SongMapper.map(MusicXmlParser.parse(document));
     }
 
 }

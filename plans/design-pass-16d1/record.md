@@ -13,8 +13,8 @@ Run by `/design-pass 16d1` — register row `16d1`, *Reader header*.
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
-| 2 Class design | ✅ | ✅ | — | Items 2 and 6 of `findings-2.md` name owners whose form step 3 decides. |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 2 Class design | ✅ | ✅ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | `HeaderMapper.FontAttributes` keeps its two `@Nullable` components: they hold the attributes as the graph gives them, and `applyFont` refuses an absent one. The `lineWidth` parameter is gone from the MusicXML route (`SongFileLoader.loadMusicXml` to `HeaderMapper.read`), not only unused. |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -89,6 +89,21 @@ Line numbers below are those of `HeaderMapper.java` before step 2.
 - **→ Step 4.** The Javadoc of `applyTo` (`@param song in a load`, `:134-136`) and of `read` move with
   the split of step 2.
 - **→ Step 4.** The comments at `:78-79`, `:92-93`, `:97`, `:103` and `:109-111` label fields.
+- **→ Pass 16d2 (from step 3).** `MusicXmlUnits.statedSs` returns null for an absent value; the header
+  now requires `<page-width>`, so its null return serves only the offsets.
+- **→ Pass of `dom` (`Song`) (from step 3).** The row height adjustment is stored and echoed but no
+  production code uses it: only `HeaderBuilder` reads `Song.getRowHeightAdjustmentSs`, and only
+  `ScoreHeader.applyTo` and `MutationReplayer` call the setter. `Song` also holds four adjacent `String`
+  text fields (`underLyrics`, `banglaLyrics`, `translatedLyrics`, `footnotes`).
+- **→ Step 5.** `HeaderRoundTripTest` and `MusicXmlDamagedNumberReadTest` pin the decimal font-size
+  path and the line-width path. A guard test is allowed only for the `LineRest` and `LineWidth`
+  conversions.
+- **→ Step 4.** The new promises of step 3 go into *Domain promises decided*: the reader refuses a file
+  that lacks a header element SongScribe always writes, a font size outside `FontSize.MIN`..`MAX`, a
+  decimal font size, and a role that states one of its two `FontFields` without the other.
+  `throws SAXException` of the walk's methods narrows where it can.
+- **→ Step 9.** Add the header elements to the parenthesis of *Marks SongScribe never writes* in the
+  register (findings 3, decision 1).
 
 ## Domain promises decided
 

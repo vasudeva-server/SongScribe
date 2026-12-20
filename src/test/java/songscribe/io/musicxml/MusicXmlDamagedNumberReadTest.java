@@ -40,7 +40,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.XmlFixtures.attr;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.SOFTWARE_IDENTIFICATION;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TEST_DEFAULTS;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.defaults;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.miscellaneousField;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
@@ -150,9 +151,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     }
 
     private static String withPageWidth(String pageWidth) {
-        var defaults = "<defaults><page-layout><page-width>" + pageWidth + "</page-width></page-layout></defaults>\n";
-
-        return scoreWithMeasureBody(middleCEighth()).replace(SOFTWARE_IDENTIFICATION, SOFTWARE_IDENTIFICATION + defaults);
+        return scoreWithMeasureBody(middleCEighth()).replace(TEST_DEFAULTS, defaults(pageWidth));
     }
 
     private static String withField(MiscellaneousField field, String text) {

@@ -55,14 +55,17 @@ final class MusicXmlTags {
     static final String SUPPORTS        = "supports";
 
     static final String PAGE_WIDTH = "page-width";
+    static final String WORD_FONT  = "word-font";
+    static final String LYRIC_FONT = "lyric-font";
 
     static final String CREDIT_TYPE  = "credit-type";
     static final String CREDIT_WORDS = "credit-words";
 
-    static final String ATTR_VERSION    = "version";
-    static final String ATTR_RELATIVE_X = "relative-x";
-    static final String ATTR_RELATIVE_Y = "relative-y";
-    static final String ATTR_FONT_SIZE  = "font-size";
+    static final String ATTR_VERSION     = "version";
+    static final String ATTR_RELATIVE_X  = "relative-x";
+    static final String ATTR_RELATIVE_Y  = "relative-y";
+    static final String ATTR_FONT_FAMILY = "font-family";
+    static final String ATTR_FONT_SIZE   = "font-size";
 
     static final String ACCIDENTAL = "accidental";
     static final String BEAM       = "beam";

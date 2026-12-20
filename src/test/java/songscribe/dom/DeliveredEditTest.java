@@ -36,6 +36,7 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.BatchRecorder;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 import songscribe.message.mutation.AccidentalRestamp;
 import songscribe.message.mutation.ElementDeletion;
 import songscribe.message.mutation.ElementInsertion;
@@ -193,7 +194,7 @@ class DeliveredEditTest extends UnitTest {
     private static DocumentFonts largerTitleFont(Song song) {
         var current = song.getFonts().getFont(FontKey.TITLE);
         return DocumentFonts.defaultFonts()
-            .withFont(FontKey.TITLE, current.getPSName(), current.getSize() + FONT_SIZE_STEP);
+            .withFont(FontKey.TITLE, current.getPSName(), new FontSize(current.getSize() + FONT_SIZE_STEP));
     }
 
     private static Outcome deliver(DeliveryCase testCase) {

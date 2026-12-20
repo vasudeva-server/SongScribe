@@ -21,10 +21,10 @@ package songscribe.io.musicxml;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import org.audiveris.proxymusic.Defaults;
 import org.audiveris.proxymusic.FormattedText;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.TypedText;
@@ -36,6 +36,7 @@ import songscribe.dom.Credit;
 import songscribe.dom.CreditedName;
 import songscribe.dom.FileDate;
 import songscribe.dom.LineRest;
+import songscribe.dom.LineWidth;
 import songscribe.dom.LyricsSource;
 import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
@@ -49,6 +50,7 @@ import songscribe.dom.Ss;
 import songscribe.dom.StoredLayout;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 import songscribe.io.DocumentValidation;
 import songscribe.io.TagName;
 
@@ -64,7 +66,7 @@ import songscribe.io.TagName;
  */
 final class HeaderMapper {
 
-    private Ss lineWidth;
+    private final LineWidth lineWidth;
     private LineRest lineRest = LineRest.DEFAULT;
     private Ss attributionUserYOffsetSs = new Ss(0);
 
@@ -108,20 +110,31 @@ final class HeaderMapper {
     // empty are indistinguishable).
     private String subtitle = "";
 
-    private HeaderMapper(Ss lineWidth) {
+    private HeaderMapper(LineWidth lineWidth) {
         this.lineWidth = lineWidth;
     }
 
     /**
      * A role the document names no font for keeps its {@link DocumentFonts#defaultFonts()} value.
-     *
-     * @param lineWidth the line width when the document states none
      */
-    static ScoreHeader read(ScorePartwise score, Ss lineWidth) throws SAXException {
-        var mapper = new HeaderMapper(lineWidth);
-        mapper.mapScore(score);
+    static ScoreHeader read(ScorePartwise score) throws SAXException {
+        var defaults = ProxyMusicAccess.require(score.getDefaults(), "<score-partwise> is missing its <defaults> element");
+        var mapper = new HeaderMapper(lineWidth(defaults));
+        mapper.mapScore(score, defaults);
 
         return mapper.header();
+    }
+
+    /**
+     * The line width comes only from {@code <page-width>}.
+     */
+    private static LineWidth lineWidth(Defaults defaults) throws SAXException {
+        var pageLayout = ProxyMusicAccess.require(defaults.getPageLayout(), "<defaults> is missing its <page-layout> element");
+        var tag = new TagName(MusicXmlTags.PAGE_WIDTH);
+        var widthSs = ProxyMusicAccess.require(
+            MusicXmlUnits.statedSs(tag, pageLayout.getPageWidth()), "<page-layout> is missing its <page-width> element");
+
+        return DocumentValidation.convert(tag, widthSs, LineWidth::new);
     }
 
     private ScoreHeader header() {
@@ -140,10 +153,10 @@ final class HeaderMapper {
             documentFonts);
     }
 
-    private void mapScore(ScorePartwise score) throws SAXException {
+    private void mapScore(ScorePartwise score, Defaults defaults) throws SAXException {
         mapMovement(score);
         mapIdentification(score);
-        mapDefaults(score);
+        mapDefaults(defaults);
 
         for (var credit : score.getCredit()) {
             mapCredit(credit);
@@ -161,102 +174,62 @@ final class HeaderMapper {
     private void mapIdentification(ScorePartwise score) throws SAXException {
         var identification = score.getIdentification();
 
-        if (identification == null) {
-            return;
-        }
-
         for (var creator : identification.getCreator()) {
             applyCreator(creator);
         }
 
-        var miscellaneous = identification.getMiscellaneous();
+        var miscellaneous = ProxyMusicAccess.require(
+            identification.getMiscellaneous(), "<identification> is missing its <miscellaneous> element");
 
-        if (miscellaneous != null) {
-            for (var field : miscellaneous.getMiscellaneousField()) {
-                applyMiscField(field);
-            }
+        for (var field : miscellaneous.getMiscellaneousField()) {
+            applyMiscField(field);
         }
     }
 
     /**
      * {@code <scaling>}, {@code <page-height>}, {@code <staff-layout>},
-     * {@code <music-font>} and {@code <lyric-language>} are write-forward. The line width comes only
-     * from {@code <page-width>}.
+     * {@code <music-font>} and {@code <lyric-language>} are write-forward.
      */
-    private void mapDefaults(ScorePartwise score) throws SAXException {
-        var defaults = score.getDefaults();
-
-        if (defaults == null) {
-            return;
-        }
-
-        var pageLayout = defaults.getPageLayout();
-
-        if (pageLayout != null) {
-            var lineWidthSs = MusicXmlUnits.statedSs(new TagName(MusicXmlTags.PAGE_WIDTH),pageLayout.getPageWidth());
-
-            if (lineWidthSs != null) {
-                applyLineWidth(lineWidthSs);
-            }
-        }
-
-        var wordFont = defaults.getWordFont();
-
-        if (wordFont != null) {
-            applyFont(FontKey.ANNOTATION, new FontAttributes(wordFont.getFontFamily(), wordFont.getFontSize()));
-        }
+    private void mapDefaults(Defaults defaults) throws SAXException {
+        var wordFont = ProxyMusicAccess.require(defaults.getWordFont(), "<defaults> is missing its <word-font> element");
+        applyFont(FontKey.ANNOTATION, MusicXmlTags.WORD_FONT, new FontAttributes(wordFont.getFontFamily(), wordFont.getFontSize()));
 
         var lyricFonts = defaults.getLyricFont();
 
-        if (!lyricFonts.isEmpty()) {
-            var lyricFont = lyricFonts.getFirst();
-            applyFont(FontKey.LYRICS, new FontAttributes(lyricFont.getFontFamily(), lyricFont.getFontSize()));
-        }
-    }
-
-    private void applyLineWidth(Ss lineWidthSs) throws SAXException {
-        if (lineWidthSs.value() <= 0) {
-            throw DocumentValidation.corrupt(
-                "<{}> is not positive: {} staff spaces", MusicXmlTags.PAGE_WIDTH,
-                lineWidthSs.value());
+        if (lyricFonts.isEmpty()) {
+            throw DocumentValidation.corrupt("<defaults> is missing its <{}> element", MusicXmlTags.LYRIC_FONT);
         }
 
-        lineWidth = lineWidthSs;
+        var lyricFont = lyricFonts.getFirst();
+        applyFont(FontKey.LYRICS, MusicXmlTags.LYRIC_FONT, new FontAttributes(lyricFont.getFontFamily(), lyricFont.getFontSize()));
     }
 
     private void applyLineRest(MiscellaneousField field, String text) throws SAXException {
-        var lineRestSs = MusicXmlUnits.parseDoubleOrThrow(new TagName(field.token()), text);
-
-        try {
-            lineRest = new LineRest(lineRestSs);
-        } catch (IllegalArgumentException e) {
-            throw DocumentValidation.corrupt("<{}> out of range: {}", field.token(), lineRestSs);
-        }
+        var tag = new TagName(field.token());
+        lineRest = DocumentValidation.convert(tag, MusicXmlUnits.parseDoubleOrThrow(tag, text), LineRest::new);
     }
 
     private void mapCredit(org.audiveris.proxymusic.Credit credit) throws SAXException {
         var parts = credit.getCreditTypeOrLinkOrBookmark();
-        var creditTypes = ProxyMusicAccess.jaxbValues(parts, MusicXmlTags.CREDIT_TYPE, String.class);
-        var creditWordsList = ProxyMusicAccess.jaxbValues(parts, MusicXmlTags.CREDIT_WORDS, FormattedText.class);
-
-        if (creditTypes.isEmpty()) {
-            // No <credit-type> to route on, so nothing to read.
-            return;
-        }
 
         // The writer emits exactly one of each.
-        var creditType = XmlToken.forToken(CreditType.class, creditTypes.getLast());
+        var creditTypeToken = ProxyMusicAccess.require(
+            ProxyMusicAccess.firstJaxbValue(parts, MusicXmlTags.CREDIT_TYPE, String.class),
+            "<credit> is missing its <credit-type> element");
+        var creditWords = ProxyMusicAccess.require(
+            ProxyMusicAccess.firstJaxbValue(parts, MusicXmlTags.CREDIT_WORDS, FormattedText.class),
+            "<credit> is missing its <credit-words> element");
+
+        var creditType = XmlToken.forToken(CreditType.class, creditTypeToken);
 
         if (creditType == null) {
             return;
         }
 
-        var creditWords = lastCreditWords(creditWordsList);
-        var text = creditWords == null ? "" : orEmpty(creditWords.getValue());
-
-        if (creditWords != null) {
-            applyFont(creditType.fontKey, new FontAttributes(creditWords.getFontFamily(), creditWords.getFontSize()));
-        }
+        var text = orEmpty(creditWords.getValue());
+        applyFont(
+            creditType.fontKey, MusicXmlTags.CREDIT_WORDS,
+            new FontAttributes(creditWords.getFontFamily(), creditWords.getFontSize()));
 
         if (creditType.style.takesAttributionOffset()) {
             readAttributionOffset(creditWords);
@@ -286,18 +259,11 @@ final class HeaderMapper {
         }
     }
 
-    @Nullable
-    private static FormattedText lastCreditWords(List<FormattedText> creditWordsList) {
-        return creditWordsList.isEmpty() ? null : creditWordsList.getLast();
-    }
-
     /**
      * The writer emits the same {@code relative-y} on every attribution credit.
      */
-    private void readAttributionOffset(@Nullable FormattedText creditWords) throws SAXException {
-        if (creditWords != null) {
-            attributionUserYOffsetSs = MusicXmlUnits.verticalOffset(creditWords.getRelativeY());
-        }
+    private void readAttributionOffset(FormattedText creditWords) throws SAXException {
+        attributionUserYOffsetSs = MusicXmlUnits.verticalOffset(creditWords.getRelativeY());
     }
 
     /**
@@ -330,8 +296,8 @@ final class HeaderMapper {
             case COMPOSITION_DATE -> musicDate = FileDate.ofIsoText(text);
             case LYRICS_DATE -> wordsDate = FileDate.ofIsoText(text);
             case COMPOSITION_PLACE -> place = text;
-            case LYRICS_SOURCE -> lyricsSource = constantOrThrow(LyricsSource.class, field, text);
-            case MUSIC_SOURCE -> musicSource = constantOrThrow(MusicSource.class, field, text);
+            case LYRICS_SOURCE -> lyricsSource = LyricsSourceMapping.fromMusicXml(text);
+            case MUSIC_SOURCE -> musicSource = MusicSourceMapping.fromMusicXml(text);
             case UNOFFICIAL_TRANSLATION -> {
                 DocumentValidation.requireTrue(new TagName(field.token()), text);
                 unofficialTranslation = true;
@@ -368,31 +334,44 @@ final class HeaderMapper {
 
     /**
      * The weight and the style are not read, because the name of the font states them.
+     *
+     * @param element the element whose attributes {@code attributes} are, which a refusal names
      */
-    private void applyFont(FontKey key, FontAttributes attributes) throws SAXException {
-        var family = attributes.family();
-        var sizeText = attributes.size();
-
-        if (family == null || sizeText == null) {
-            return;
-        }
-
-        // font-size is a schema decimal; the writer emits an integer point size.
-        var size = (int) Math.round(MusicXmlUnits.parseDoubleOrThrow(new TagName(MusicXmlTags.ATTR_FONT_SIZE), sizeText));
-        documentFonts = documentFonts.withFont(key, family, size);
+    private void applyFont(FontKey key, String element, FontAttributes attributes) throws SAXException {
+        var family = ProxyMusicAccess.require(
+            attributes.family(), "<" + element + "> is missing its " + MusicXmlTags.ATTR_FONT_FAMILY + " attribute");
+        var sizeText = ProxyMusicAccess.require(
+            attributes.size(), "<" + element + "> is missing its " + MusicXmlTags.ATTR_FONT_SIZE + " attribute");
+        documentFonts = documentFonts.withFont(key, family, fontSize(new TagName(MusicXmlTags.ATTR_FONT_SIZE), sizeText));
     }
 
+    /**
+     * A role whose two fields the file leaves out keeps its font: a SongScribe older than the fields
+     * wrote none. A role with only one of them is damaged.
+     */
     private void applyFontFields() throws SAXException {
         for (var fontKey : FontKey.values()) {
             var fontFields = FontFields.from(fontKey);
-            var name = fontFieldTexts.get(fontFields.name());
+            var nameField = fontFields.name();
             var sizeField = fontFields.size();
+            var name = fontFieldTexts.get(nameField);
             var sizeText = fontFieldTexts.get(sizeField);
 
-            if (name != null && sizeText != null) {
-                documentFonts = documentFonts.withFont(fontKey, name, MusicXmlUnits.parseIntOrThrow(new TagName(sizeField.token()), sizeText));
+            if (name == null && sizeText == null) {
+                continue;
             }
+
+            documentFonts = documentFonts.withFont(
+                fontKey,
+                ProxyMusicAccess.require(name, "the " + sizeField.token() + " field has no " + nameField.token() + " field"),
+                fontSize(
+                    new TagName(sizeField.token()),
+                    ProxyMusicAccess.require(sizeText, "the " + nameField.token() + " field has no " + sizeField.token() + " field")));
         }
+    }
+
+    private static FontSize fontSize(TagName tag, String text) throws SAXException {
+        return DocumentValidation.convert(tag, MusicXmlUnits.parseIntOrThrow(tag, text), FontSize::new);
     }
 
     /**
@@ -429,23 +408,6 @@ final class HeaderMapper {
         }
 
         return lyricsSource == LyricsSource.OTHER ? MusicSource.OTHER : Attribution.DEFAULT.music().credit().source();
-    }
-
-    /**
-     * Fails rather than defaulting: the writer only emits an enum constant name, so an unknown
-     * token means a corrupt document.
-     */
-    private static <E extends Enum<E>> E constantOrThrow(Class<E> type, MiscellaneousField field, String token)
-        throws SAXException {
-        try {
-            return Enum.valueOf(type, token);
-        } catch (IllegalArgumentException e) {
-            // The IllegalArgumentException is not chained, as in DocumentValidation's own
-            // parseXxxOrThrow methods: it says only that the constant does not exist, which the
-            // message below already reports, with the field.
-            throw DocumentValidation.corrupt(
-                "malformed <{}> value: '{}'", field.token(), token);
-        }
     }
 
     private static String orEmpty(@Nullable String value) {

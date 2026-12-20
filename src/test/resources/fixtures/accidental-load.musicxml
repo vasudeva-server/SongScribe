@@ -4,7 +4,19 @@
     <encoding>
       <software>SongScribe 2.0.0</software>
     </encoding>
+    <miscellaneous>
+      <miscellaneous-field name="lyrics-source">LYRICIST</miscellaneous-field>
+      <miscellaneous-field name="music-source">PERSON</miscellaneous-field>
+    </miscellaneous>
   </identification>
+  <defaults>
+    <page-layout>
+      <page-height>1596</page-height>
+      <page-width>900.00</page-width>
+    </page-layout>
+    <word-font font-family="SourceSans3SongScribe-Medium" font-size="16"/>
+    <lyric-font font-family="SourceSans3SongScribe-Medium" font-size="18"/>
+  </defaults>
   <part-list>
     <score-part id="P1"><part-name></part-name></score-part>
   </part-list>

@@ -152,6 +152,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.errorprone {
         disableAllChecks = true
         error("NullAway")
+        error("MissingCasesInEnumSwitch")
         option("NullAway:OnlyNullMarked", "true")
         option("NullAway:JSpecifyMode", "true")
         // Lets NullAway narrow a value to non-null after assertThat(x).isNotNull(),
