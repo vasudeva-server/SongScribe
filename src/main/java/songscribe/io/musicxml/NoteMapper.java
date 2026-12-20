@@ -19,6 +19,7 @@
  */
 package songscribe.io.musicxml;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -54,7 +55,6 @@ import songscribe.dom.Accidental;
 import songscribe.dom.Articulation;
 import songscribe.dom.ArticulationType;
 import songscribe.dom.Attachment;
-import songscribe.dom.Direction;
 import songscribe.dom.Dots;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
@@ -77,6 +77,7 @@ import songscribe.dom.TupletNormalTime;
 import songscribe.dom.UserOffset;
 import songscribe.engraving.PitchOutOfRangeException;
 import songscribe.io.DamagedDocumentException;
+import songscribe.io.DocumentValidation;
 import songscribe.io.LyricNumbers;
 import songscribe.io.StoredLyric;
 import songscribe.io.TagName;
@@ -121,10 +122,7 @@ final class NoteMapper {
         BEGIN
     }
 
-    /**
-     * @param time {@code null} when the note has no {@code <time-modification>}
-     */
-    record TupletStart(UserOffset offset, @Nullable TupletTime time) {}
+    record TupletStart(UserOffset offset, TupletTime time) {}
 
     /**
      * The result of mapping one {@code <note>}: the appended element plus facts about the note
@@ -247,9 +245,10 @@ final class NoteMapper {
         // A present <stem> is a manual override; its absence means auto direction. A grace
         // note's stem is always up, whatever the document says, so it never carries a
         // forced stem: NoteElement.direction() answers UP for it before consulting the stem.
-        if (ProxyMusicAccess.hasStem(pmNote) && !note.getType().isGraceNote()) {
-            var direction = ProxyMusicAccess.stemIsUp(pmNote) ? Direction.UP : Direction.DOWN;
-            writes.add(new ElementWrite.SetStem(new Stem.Forced(direction)));
+        var stemValue = ProxyMusicAccess.stemValue(pmNote);
+
+        if (stemValue != null && !note.getType().isGraceNote()) {
+            writes.add(new ElementWrite.SetStem(new Stem.Forced(StemMapping.fromMusicXml(stemValue))));
         } else {
             writes.add(new ElementWrite.SetStem(Stem.AUTO));
         }
@@ -352,16 +351,10 @@ final class NoteMapper {
                     MovableMark.FERMATA,
                     MusicXmlUnits.readOffset(new RelativeTenths(fermata.getRelativeX(), fermata.getRelativeY())));
                 case Dynamics dynamics -> {
-                    // The child element's name is the dynamic symbol itself
-                    // (e.g. <f/>, <mf/>); an unrecognised one is ignored.
                     for (var name : elementNames(dynamics.getPOrPpOrPpp())) {
-                        var symbol = DynamicType.fromSymbol(name);
-
-                        if (symbol != null) {
-                            dynamic = new ReadDynamic(
-                                symbol,
-                                MusicXmlUnits.readOffset(new RelativeTenths(dynamics.getRelativeX(), dynamics.getRelativeY())));
-                        }
+                        dynamic = new ReadDynamic(
+                            DynamicMapping.fromMusicXml(name),
+                            MusicXmlUnits.readOffset(new RelativeTenths(dynamics.getRelativeX(), dynamics.getRelativeY())));
                     }
                 }
                 default -> {
@@ -409,11 +402,7 @@ final class NoteMapper {
         var names = new ArrayList<String>(elements.size());
 
         for (var element : elements) {
-            var name = ProxyMusicAccess.elementName(element);
-
-            if (name != null) {
-                names.add(name);
-            }
+            names.add(ProxyMusicAccess.elementName(element));
         }
 
         return names;
@@ -493,10 +482,6 @@ final class NoteMapper {
         return false;
     }
 
-    /**
-     * The {@code <time-modification>} of every note is read, so a damaged one refuses the document
-     * whether or not its note starts the tuplet.
-     */
     static SpanMarker<TupletStart> tupletMarker(Note pmNote) throws SAXException {
         UserOffset startOffset = null;
         var stops = false;
@@ -513,27 +498,36 @@ final class NoteMapper {
             }
         }
 
-        var timeModification = pmNote.getTimeModification();
-        var time = timeModification == null ? null : tupletTime(timeModification);
+        if (startOffset == null) {
+            return new SpanMarker<>(null, stops);
+        }
 
-        return new SpanMarker<>(startOffset == null ? null : new TupletStart(startOffset, time), stops);
+        return new SpanMarker<>(new TupletStart(startOffset, tupletTime(pmNote.getTimeModification())), stops);
     }
 
     /**
      * {@code <normal-type>} is the trust discriminator. A file that carries it states a complete
-     * {@code <time-modification>}, taken at face value.
+     * {@code <time-modification>}, taken at face value. The writer writes a
+     * {@code <time-modification>} on every note that starts a tuplet, so a start without one has
+     * no grade to read.
+     *
+     * @param timeModification {@code null} when the note has none
      */
-    private static TupletTime tupletTime(TimeModification timeModification) throws SAXException {
+    private static TupletTime tupletTime(@Nullable TimeModification timeModification) throws SAXException {
+        if (timeModification == null) {
+            return new UnreadableTupletTime(MarkDamage.TUPLET_NUMBER);
+        }
+
         var normalTypeToken = timeModification.getNormalType();
         TupletNormalTime statedNormalTime = null;
 
         if (normalTypeToken != null) {
-            var noteValue = NoteTypeMapping.fromMusicXml(normalTypeToken,new TagName(MusicXmlTags.NORMAL_TYPE));
-            var normalNotes = ProxyMusicAccess.integer(timeModification.getNormalNotes(), 0);
+            var noteValue = NoteTypeMapping.fromMusicXml(normalTypeToken, new TagName(MusicXmlTags.NORMAL_TYPE));
+            var normalNotes = positiveCount(timeModification.getNormalNotes());
 
             // SongScribe writes <normal-notes> beside every <normal-type> that states a ratio, so
             // a stated ratio without a positive count is damaged.
-            if (normalNotes <= 0) {
+            if (normalNotes == null) {
                 return new UnreadableTupletTime(MarkDamage.NORMAL_NOTES);
             }
 
@@ -541,13 +535,26 @@ final class NoteMapper {
             statedNormalTime = new TupletNormalTime(normalNotes, new NotatableValue(noteValue, normalDots));
         }
 
-        var grade = TupletGrade.from(ProxyMusicAccess.integer(timeModification.getActualNotes(), 0));
+        var actualNotes = positiveCount(timeModification.getActualNotes());
+        var grade = actualNotes == null ? null : TupletGrade.from(actualNotes);
 
         if (grade == null) {
             return new UnreadableTupletTime(MarkDamage.TUPLET_NUMBER);
         }
 
         return new TupletRatio(grade, statedNormalTime);
+    }
+
+    /**
+     * @return {@code null} when the document states no count, or one that is no positive
+     *     {@code int}
+     */
+    private static @Nullable Integer positiveCount(@Nullable BigInteger count) {
+        if (count == null || count.signum() <= 0 || count.bitLength() >= Integer.SIZE) {
+            return null;
+        }
+
+        return count.intValue();
     }
 
     private static Dots dotsOf(Note pmNote) throws SAXException {
@@ -558,12 +565,7 @@ final class NoteMapper {
      * Valid MusicXML may state any number of dots; the model holds at most two.
      */
     private static Dots dotsOf(int count, String element) throws SAXException {
-        try {
-            return Dots.of(count);
-        } catch (IllegalArgumentException e) {
-            throw new DamagedDocumentException(
-                "<" + element + "> count " + count + " exceeds the two dots SongScribe can represent");
-        }
+        return DocumentValidation.convert(new TagName(element), count, Dots::of);
     }
 
     /**

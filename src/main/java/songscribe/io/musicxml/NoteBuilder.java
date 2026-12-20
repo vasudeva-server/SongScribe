@@ -22,12 +22,10 @@ package songscribe.io.musicxml;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
-import jakarta.xml.bind.JAXBElement;
 import org.audiveris.proxymusic.AboveBelow;
 import org.audiveris.proxymusic.Accidental;
 import org.audiveris.proxymusic.Articulations;
 import org.audiveris.proxymusic.Dynamics;
-import org.audiveris.proxymusic.Empty;
 import org.audiveris.proxymusic.Fermata;
 import org.audiveris.proxymusic.Notations;
 import org.audiveris.proxymusic.Note;
@@ -35,7 +33,6 @@ import org.audiveris.proxymusic.Ornaments;
 import org.audiveris.proxymusic.Pitch;
 import org.audiveris.proxymusic.Slide;
 import org.audiveris.proxymusic.Stem;
-import org.audiveris.proxymusic.StemValue;
 import org.audiveris.proxymusic.Tied;
 import org.audiveris.proxymusic.TimeModification;
 import org.audiveris.proxymusic.YesNo;
@@ -44,7 +41,6 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.AttachmentKind;
 import songscribe.dom.DiatonicPitch;
 import songscribe.dom.Dottable;
-import songscribe.dom.DynamicAttachment;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.StaffElement;
@@ -261,7 +257,7 @@ final class NoteBuilder {
                 pmDynamics.setRelativeX(relative.x());
                 pmDynamics.setRelativeY(relative.y());
             });
-            pmDynamics.getPOrPpOrPpp().add(dynamicMark(context, dynamic.getType()));
+            pmDynamics.getPOrPpOrPpp().add(DynamicMapping.toMusicXml(context.factory(), dynamic.getType()));
             addNotation(context, pmNote, pmDynamics);
         }
 
@@ -332,7 +328,7 @@ final class NoteBuilder {
     private static @Nullable Stem buildStem(BuildContext context, NoteElement element) {
         if (element.getType().isGraceNote()) {
             var pmStem = context.factory().createStem();
-            pmStem.setValue(StemValue.UP);
+            pmStem.setValue(StemMapping.toMusicXml(songscribe.dom.Direction.UP));
             // MusicXML states the tip of the stem from the top line, positive upward. A staff
             // position counts from the middle line, positive downward.
             pmStem.setDefaultY(BigDecimal.valueOf(
@@ -347,7 +343,7 @@ final class NoteBuilder {
             case Auto _ -> null;
             case Forced forced -> {
                 var pmStem = context.factory().createStem();
-                pmStem.setValue(forced.direction().isUp() ? StemValue.UP : StemValue.DOWN);
+                pmStem.setValue(StemMapping.toMusicXml(forced.direction()));
                 yield pmStem;
             }
         };
@@ -370,23 +366,5 @@ final class NoteBuilder {
         }
 
         return timeModification;
-    }
-
-    /**
-     * Must be wrapped by its factory method: a bare {@link Empty} in the list does not marshal.
-     */
-    private static JAXBElement<Empty> dynamicMark(
-        BuildContext context, DynamicAttachment.DynamicType dynamicType) {
-        var factory = context.factory();
-        var empty = factory.createEmpty();
-
-        return switch (dynamicType) {
-            case PIANISSIMO -> factory.createDynamicsPp(empty);
-            case PIANO -> factory.createDynamicsP(empty);
-            case MEZZO_PIANO -> factory.createDynamicsMp(empty);
-            case MEZZO_FORTE -> factory.createDynamicsMf(empty);
-            case FORTE -> factory.createDynamicsF(empty);
-            case FORTISSIMO -> factory.createDynamicsFf(empty);
-        };
     }
 }

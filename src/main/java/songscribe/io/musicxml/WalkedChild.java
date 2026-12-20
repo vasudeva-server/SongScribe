@@ -34,13 +34,6 @@ sealed interface WalkedChild {
     int measureIndex();
 
     /**
-     * @return the line that was current once the child was walked; {@code null} before the first
-     *     line
-     */
-    @Nullable
-    Line line();
-
-    /**
      * @return {@code null} when the child appended no element
      */
     default @Nullable ElementInLine lastElement() {
@@ -61,17 +54,12 @@ sealed interface WalkedChild {
     record NoteChild(int measureIndex, NoteSite note, ElementInLine lastElement) implements WalkedChild {
 
         @Override
-        public Line line() {
-            return note.line();
-        }
-
-        @Override
         public ElementInLine annotationHost() {
             return note.placed();
         }
     }
 
-    record BarlineChild(int measureIndex, Barline barline, @Nullable Line line, BarlineRole role)
+    record BarlineChild(int measureIndex, Barline barline, Line line, BarlineRole role)
         implements WalkedChild {
 
         @Override
@@ -98,12 +86,18 @@ sealed interface WalkedChild {
         }
     }
 
-    record DirectionChild(int measureIndex, Direction direction, @Nullable Line line) implements WalkedChild {}
+    record DirectionChild(int measureIndex, Direction direction, Line line) implements WalkedChild {}
 
     /**
-     * A child that no pass after the walk reads but for its measure and its line.
+     * A {@code <direction>} before the first line, where the writer puts the song's own tempo and
+     * nothing else.
      */
-    record OtherChild(int measureIndex, @Nullable Line line) implements WalkedChild {}
+    record LeadingDirection(int measureIndex, Direction direction) implements WalkedChild {}
+
+    /**
+     * A child that no pass after the walk reads but for its measure.
+     */
+    record OtherChild(int measureIndex) implements WalkedChild {}
 
     /**
      * What a barline became in its line.

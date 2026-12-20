@@ -71,6 +71,7 @@ final class MusicXmlTags {
     static final String ATTR_RELATIVE_Y  = "relative-y";
     static final String ATTR_FONT_FAMILY = "font-family";
     static final String ATTR_FONT_SIZE   = "font-size";
+    static final String ATTR_NUMBER      = "number";
 
     static final String ACCIDENTAL = "accidental";
     static final String BEAM       = "beam";
@@ -84,4 +85,6 @@ final class MusicXmlTags {
     static final String BAR_STYLE      = "bar-style";
     static final String WEDGE          = "wedge";
     static final String SYLLABIC       = "syllabic";
+    static final String DYNAMICS       = "dynamics";
+    static final String FIFTHS         = "fifths";
 }

@@ -316,13 +316,19 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
 
     /** An annotation's {@code <direction>}, which binds to the next element. */
     private static String annotation() {
+        var words = openTag(MusicXmlRoundTripSupport.WORDS, ATTR_HALIGN, HALIGN_LEFT)
+            + "dolce"
+            + closeTag(MusicXmlRoundTripSupport.WORDS);
+
         return openTag(MusicXmlRoundTripSupport.DIRECTION, ATTR_PLACEMENT, PLACEMENT_ABOVE)
-            + element(MusicXmlRoundTripSupport.DIRECTION_TYPE, element(MusicXmlRoundTripSupport.WORDS, "dolce"))
+            + element(MusicXmlRoundTripSupport.DIRECTION_TYPE, words)
             + closeTag(MusicXmlRoundTripSupport.DIRECTION) + '\n';
     }
 
     private static final String ATTR_PLACEMENT = "placement";
     private static final String PLACEMENT_ABOVE = "above";
+    private static final String ATTR_HALIGN = "halign";
+    private static final String HALIGN_LEFT = "left";
 
     private static final String TEMPO = tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), "92");
     private static final String OTHER_TEMPO = tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), "60");

@@ -19,13 +19,11 @@
  */
 package songscribe.io.musicxml;
 
-import org.jspecify.annotations.Nullable;
-
 import songscribe.dom.Line;
 
 /**
  * A mark that awaits the element it binds to.
  *
- * @param line the line the mark was met on, {@code null} before the first line
+ * @param line the line the mark was met on
  */
-record Unbound<T>(T mark, @Nullable Line line) {}
+record Unbound<T>(T mark, Line line) {}

@@ -46,13 +46,17 @@ class FileWithNoLineReadTest extends UnitTest {
     private static final String LEGACY_DOCUMENT =
         legacyDocument(element("keys", Integer.toString(LEGACY_KEY.accidentalCount())));
 
-    /** One measure that starts no new system. */
-    private static final String MUSICXML_DOCUMENT = scoreWithMeasureBody("").replace(
-        emptyTag(
-            MusicXmlRoundTripSupport.PRINT,
-            MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM,
-            MusicXmlRoundTripSupport.YES),
-        "");
+    /** One measure that starts no new system, and so states no key: a key needs a line. */
+    private static final String MUSICXML_DOCUMENT = scoreWithMeasureBody("")
+        .replace(
+            emptyTag(
+                MusicXmlRoundTripSupport.PRINT,
+                MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM,
+                MusicXmlRoundTripSupport.YES),
+            "")
+        .replace(
+            element(MusicXmlRoundTripSupport.KEY, element(MusicXmlRoundTripSupport.FIFTHS, "0")),
+            "");
 
     static Stream<ReaderCase> readerCases() {
         return ReaderCase.ofEachReader(MUSICXML_DOCUMENT, LEGACY_DOCUMENT);

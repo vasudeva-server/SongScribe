@@ -35,7 +35,6 @@ import org.audiveris.proxymusic.ScorePartwise;
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.SAXException;
 
-import songscribe.dom.ElementInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
@@ -47,6 +46,7 @@ import songscribe.dom.Song;
 import songscribe.io.DamagedDocumentException;
 import songscribe.io.DocumentValidation;
 import songscribe.io.ReaderChanges;
+import songscribe.io.TagName;
 
 /**
  * Maps the first {@code <part>} of an unmarshalled {@code <score-partwise>} onto the
@@ -76,16 +76,31 @@ final class MeasureMapper {
         private final int measureIndex;
         private final Object child;
 
-        private boolean mergedIntoLaterBarline = false;
-
-        /** The index of the backward half this forward-left repeat merges with, when there is one. */
-        @Nullable
-        private Integer mergedBackwardHalfIndex = null;
+        private RepeatMerge merge = new RepeatMerge.Alone();
 
         private ChildSite(int measureIndex, Object child) {
             this.measureIndex = measureIndex;
             this.child = child;
         }
+    }
+
+    /**
+     * How a barline takes part in a backward repeat merged with the forward-left repeat just
+     * after it.
+     */
+    private sealed interface RepeatMerge {
+
+        record Alone() implements RepeatMerge {}
+
+        /** The backward half, which the forward half after it binds. */
+        record IntoLater() implements RepeatMerge {}
+
+        /**
+         * The forward half.
+         *
+         * @param backwardHalfIndex the index of the backward half among the children of the part
+         */
+        record WithEarlier(int backwardHalfIndex) implements RepeatMerge {}
     }
 
     /**
@@ -124,20 +139,16 @@ final class MeasureMapper {
         var mapper = new MeasureMapper(song, features);
         var dropped = new DroppedMarks(song);
         var pairing = new SpanPairing(dropped);
-        var part = ProxyMusicAccess.firstPart(score);
+        var children = mapper.walk(flatten(ProxyMusicAccess.firstPart(score)));
+        var directions = new DirectionMarks(song, mapper.changes, dropped);
 
-        if (part != null) {
-            var children = mapper.walk(flatten(part));
-            var directions = new DirectionMarks(song, mapper.changes, dropped);
-
-            // The passes run in the order of the Messages panel: the change report keeps the
-            // order its entries were recorded in.
-            pairing.pairEndings(children);
-            directions.bindAnnotations(children);
-            directions.bindMetronomes(children);
-            pairing.pairHairpins(children);
-            pairing.pairNoteSpans(notesOf(children));
-        }
+        // The passes run in the order of the Messages panel: the change report keeps the
+        // order its entries were recorded in.
+        pairing.pairEndings(children);
+        directions.bindAnnotations(children);
+        directions.bindMetronomes(children);
+        pairing.pairHairpins(children);
+        pairing.pairNoteSpans(notesOf(children));
 
         mapper.changes.reportTo(song);
 
@@ -183,16 +194,16 @@ final class MeasureMapper {
                         startNewLine(measureIndex);
                     }
 
-                    yield new WalkedChild.OtherChild(measureIndex, currentLine());
+                    yield new WalkedChild.OtherChild(measureIndex);
                 }
                 case Attributes attributes -> {
                     mapAttributes(attributes, measureIndex);
-                    yield new WalkedChild.OtherChild(measureIndex, currentLine());
+                    yield new WalkedChild.OtherChild(measureIndex);
                 }
                 case Barline barline -> walkBarline(site, barline, walked);
                 case Note pmNote -> walkNote(measureIndex, pmNote);
-                case Direction direction -> new WalkedChild.DirectionChild(measureIndex, direction, currentLine());
-                default -> new WalkedChild.OtherChild(measureIndex, currentLine());
+                case Direction direction -> walkDirection(measureIndex, direction);
+                default -> new WalkedChild.OtherChild(measureIndex);
             };
 
             walked.add(child);
@@ -203,13 +214,12 @@ final class MeasureMapper {
         return walked;
     }
 
-    /**
-     * @return {@code null} before the first line
-     */
-    private @Nullable Line currentLine() {
+    private WalkedChild walkDirection(int measureIndex, Direction direction) {
         var line = openLine;
 
-        return line == null ? null : line.draft().line();
+        return line == null
+            ? new WalkedChild.LeadingDirection(measureIndex, direction)
+            : new WalkedChild.DirectionChild(measureIndex, direction, line.draft().line());
     }
 
     /**
@@ -232,11 +242,7 @@ final class MeasureMapper {
 
     private void mapAttributes(Attributes attributes, int measureIndex) throws SAXException {
         for (var key : attributes.getKey()) {
-            var fifths = ProxyMusicAccess.keyFifths(key);
-
-            if (fifths != null) {
-                applyFifths(fifths, key.getRelativeX(), measureIndex);
-            }
+            applyFifths(ProxyMusicAccess.keyFifths(key), key.getRelativeX(), measureIndex);
         }
 
         // <cancel> is deliberately not read. Which accidentals a key change cancels is derived
@@ -249,32 +255,14 @@ final class MeasureMapper {
 
     /**
      * A {@code <key>} in any measure other than the one that opened the line is a mid-line
-     * change, so only the notes <em>after</em> it are re-spelled. A {@code <key>} before any
-     * line has started is ignored.
+     * change, so only the notes <em>after</em> it are re-spelled.
      *
      * @param relativeX {@code null} when the document does not state it
      */
     private void applyFifths(int fifths, @Nullable BigDecimal relativeX, int measureIndex) throws SAXException {
-        var open = openLine;
-
-        if (open == null) {
-            return;
-        }
-
+        var open = requireOpenLine("<key>");
         var line = open.draft().line();
-
-        // Converted, not clamped: clamping would load a document as a song silently in the wrong
-        // key, and the count reaches Key.altersPitchClass, which is indexed per note during pitch
-        // resolution. Key owns the range; this turns its refusal into a corrupt-document error.
-        Key key;
-
-        try {
-            key = Key.ofFifths(fifths);
-        } catch (IllegalArgumentException e) {
-            throw DocumentValidation.corrupt(
-                "<fifths> out of range: {}, maximum magnitude {}",
-                fifths, Key.MAX_ACCIDENTAL_COUNT);
-        }
+        var key = DocumentValidation.convert(new TagName(MusicXmlTags.FIFTHS), fifths, Key::ofFifths);
 
         if (open.startMeasureIndex() == measureIndex) {
             line.setKey(key);
@@ -320,8 +308,8 @@ final class MeasureMapper {
             var partner = repeatLeftPartner(sites, index);
 
             if (partner != null) {
-                site.mergedIntoLaterBarline = true;
-                partner.mergedBackwardHalfIndex = index;
+                site.merge = new RepeatMerge.IntoLater();
+                partner.merge = new RepeatMerge.WithEarlier(index);
             }
         }
     }
@@ -356,38 +344,34 @@ final class MeasureMapper {
      */
     private WalkedChild.BarlineChild walkBarline(ChildSite site, Barline barline, List<WalkedChild> walked)
         throws SAXException {
+        var draft = requireOpenLine("<barline>").draft();
         var invisible = new WalkedChild.BarlineChild(
-            site.measureIndex, barline, currentLine(), new WalkedChild.BarlineRole.Invisible());
+            site.measureIndex, barline, draft.line(), new WalkedChild.BarlineRole.Invisible());
 
-        if (site.mergedIntoLaterBarline) {
+        return switch (site.merge) {
             // The merged element is created at the forward half's position, which binds this half.
-            return invisible;
-        }
+            case RepeatMerge.IntoLater _ -> invisible;
+            case RepeatMerge.Alone _ -> {
+                var elementType = barlineElementType(barline);
 
-        var elementType = barlineElementType(barline);
+                // An invisible LEFT barline can still host a note-anchored volta marker, which
+                // carries no stored value.
+                yield elementType == null
+                    ? invisible
+                    : invisible.withRole(new WalkedChild.BarlineRole.Own(draft.append(elementType.newInstance())));
+            }
+            case RepeatMerge.WithEarlier withEarlier -> {
+                var merged = draft.append(ElementType.REPEAT_LEFT_RIGHT.newInstance());
+                var backwardHalfIndex = withEarlier.backwardHalfIndex();
 
-        if (elementType == null) {
-            // Invisible barline (bar-style none or absent), or an unknown style/repeat
-            // combination: no element. An invisible LEFT barline can still host a
-            // note-anchored volta marker, which carries no stored value.
-            return invisible;
-        }
+                // pairMergedRepeats pairs a forward half only with an earlier barline, and the walk
+                // gives every barline a BarlineChild; the indices of walked are those of the sites.
+                var backwardHalf = (WalkedChild.BarlineChild) walked.get(backwardHalfIndex);
+                walked.set(backwardHalfIndex, backwardHalf.withRole(new WalkedChild.BarlineRole.BackwardHalf(merged)));
 
-        var backwardHalfIndex = site.mergedBackwardHalfIndex;
-
-        if (backwardHalfIndex == null) {
-            return invisible.withRole(new WalkedChild.BarlineRole.Own(appendToCurrentLine(elementType)));
-        }
-
-        var merged = appendToCurrentLine(ElementType.REPEAT_LEFT_RIGHT);
-
-        // pairMergedRepeats pairs a forward half only with an earlier barline, which the walk has
-        // already given a BarlineChild.
-        if (walked.get(backwardHalfIndex) instanceof WalkedChild.BarlineChild backwardHalf) {
-            walked.set(backwardHalfIndex, backwardHalf.withRole(new WalkedChild.BarlineRole.BackwardHalf(merged)));
-        }
-
-        return invisible.withRole(new WalkedChild.BarlineRole.ForwardHalf(merged));
+                yield invisible.withRole(new WalkedChild.BarlineRole.ForwardHalf(merged));
+            }
+        };
     }
 
     /**
@@ -404,11 +388,7 @@ final class MeasureMapper {
         return BarlineStyleMapping.fromMusicXml(barStyle, ProxyMusicAccess.repeatDirection(barline));
     }
 
-    private ElementInLine appendToCurrentLine(ElementType elementType) throws SAXException {
-        return requireCurrentDraft("barline element").append(elementType.newInstance());
-    }
-
-    private LineDraft requireCurrentDraft(String construct) throws SAXException {
+    private OpenLine requireOpenLine(String construct) throws SAXException {
         var line = openLine;
 
         if (line == null) {
@@ -416,11 +396,11 @@ final class MeasureMapper {
                 "{} encountered before any line was started", construct);
         }
 
-        return line.draft();
+        return line;
     }
 
     private WalkedChild.NoteChild walkNote(int measureIndex, Note pmNote) throws SAXException {
-        var draft = requireCurrentDraft("<note>");
+        var draft = requireOpenLine("<note>").draft();
         var mapped = NoteMapper.map(pmNote, draft, features);
         var placed = mapped.placed();
 

@@ -19,7 +19,6 @@
  */
 package songscribe.io.musicxml;
 
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,6 +43,8 @@ import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.io.DamagedDocumentException;
+import songscribe.io.DocumentValidation;
+import songscribe.io.TagName;
 
 /**
  * The reads of the generated ProxyMusic object graph that are more than a null
@@ -58,8 +59,6 @@ import songscribe.io.DamagedDocumentException;
  * {@code String} reference ambiguous. Single-type imports only.
  */
 final class ProxyMusicAccess {
-
-    private static final int DEFAULT_LYRIC_NUMBER = 1;
 
     private ProxyMusicAccess() {}
 
@@ -77,13 +76,11 @@ final class ProxyMusicAccess {
         return value == YesNo.YES;
     }
 
-    static int integer(@Nullable BigInteger value, int fallback) {
-        return value == null ? fallback : value.intValue();
-    }
-
-    static @Nullable String elementName(JAXBElement<?> element) {
-        var name = element.getName();
-        return name == null ? null : name.getLocalPart();
+    /**
+     * {@code JAXBElement} refuses a null name at construction, so every element has one.
+     */
+    static String elementName(JAXBElement<?> element) {
+        return element.getName().getLocalPart();
     }
 
     /**
@@ -110,41 +107,32 @@ final class ProxyMusicAccess {
         return values.isEmpty() ? null : values.getFirst();
     }
 
-    /** {@code null} for a document with no part. */
-    static ScorePartwise.@Nullable Part firstPart(ScorePartwise score) {
+    static ScorePartwise.Part firstPart(ScorePartwise score) throws DamagedDocumentException {
         var parts = score.getPart();
-        return parts.isEmpty() ? null : parts.getFirst();
-    }
 
-    /**
-     * {@code null} when the document carries no {@code <identification>} or no
-     * {@code <encoding>} within it.
-     */
-    static @Nullable Encoding encoding(ScorePartwise score) {
-        var identification = score.getIdentification();
-        return identification == null ? null : identification.getEncoding();
-    }
-
-    /**
-     * Empty when the score has no {@code <encoding>}.
-     */
-    static List<Supports> supports(ScorePartwise score) {
-        var encoding = encoding(score);
-
-        if (encoding == null) {
-            return List.of();
+        if (parts.isEmpty()) {
+            throw new DamagedDocumentException("<score-partwise> has no <part>");
         }
 
-        return jaxbValues(encoding.getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SUPPORTS, Supports.class);
+        return parts.getFirst();
+    }
+
+    private static Encoding encoding(ScorePartwise score) throws DamagedDocumentException {
+        var identification = require(
+            score.getIdentification(), "<score-partwise> is missing its <identification> element");
+        return require(identification.getEncoding(), "<identification> is missing its <encoding> element");
+    }
+
+    static List<Supports> supports(ScorePartwise score) throws DamagedDocumentException {
+        return jaxbValues(
+            encoding(score).getEncodingDateOrEncoderOrSoftware(), MusicXmlTags.SUPPORTS, Supports.class);
     }
 
     /**
-     * {@code null} when it states none. Absence takes no fallback: {@code 0} is C major, a key
-     * the document never stated.
+     * Absence takes no fallback: {@code 0} is C major, a key the document never stated.
      */
-    static @Nullable Integer keyFifths(Key key) {
-        var fifths = key.getFifths();
-        return fifths == null ? null : fifths.intValue();
+    static int keyFifths(Key key) throws DamagedDocumentException {
+        return require(key.getFifths(), "<key> is missing its <fifths> element").intValue();
     }
 
     static boolean startsNewSystem(Print print) {
@@ -191,14 +179,9 @@ final class ProxyMusicAccess {
 
     record EndingMarker(EndingNumber number, StartStopDiscontinue type, RelativeTenths relative) {}
 
-    /** {@code null} when the note omits the element. */
-    static @Nullable String noteTypeToken(Note note) {
-        var noteType = note.getType();
-        return noteType == null ? null : noteType.getValue();
-    }
-
     static String requireNoteTypeToken(Note note) throws DamagedDocumentException {
-        return require(noteTypeToken(note), "<note> is missing its <type> element");
+        var noteType = require(note.getType(), "<note> is missing its <type> element");
+        return require(noteType.getValue(), "<note> is missing its <type> element");
     }
 
     static boolean isRest(Note note) {
@@ -226,28 +209,14 @@ final class ProxyMusicAccess {
         return accidental == null ? null : accidental.getValue();
     }
 
-    static boolean hasStem(Note note) {
-        return note.getStem() != null;
-    }
-
-    /** Meaningful only together with {@link #hasStem(Note)}. */
-    static boolean stemIsUp(Note note) {
+    /** {@code null} when the note has no {@code <stem>}. */
+    static @Nullable StemValue stemValue(Note note) throws DamagedDocumentException {
         var stem = note.getStem();
-        return stem != null && stem.getValue() == StemValue.UP;
+        return stem == null ? null : require(stem.getValue(), "<stem> states no direction");
     }
 
-    /** Lenient, matching {@code StaffElementIO}. */
-    static int lyricNumber(Lyric lyric) {
-        var number = lyric.getNumber();
-
-        if (number == null) {
-            return DEFAULT_LYRIC_NUMBER;
-        }
-
-        try {
-            return Integer.parseInt(number);
-        } catch (NumberFormatException e) {
-            return DEFAULT_LYRIC_NUMBER;
-        }
+    static int lyricNumber(Lyric lyric) throws DamagedDocumentException {
+        var number = require(lyric.getNumber(), "<lyric> is missing its number attribute");
+        return DocumentValidation.parseIntOrThrow(new TagName(MusicXmlTags.ATTR_NUMBER), number);
     }
 }

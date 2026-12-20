@@ -150,7 +150,13 @@ public final class AnnotationIO {
             var readAlignment = alignment == null ? Annotation.DEFAULT_ALIGNMENT : alignment;
             var readPlacement = placement == null ? Annotation.DEFAULT_PLACEMENT : placement;
 
-            return DocumentValidation.statedAnnotation(text, readAlignment, readPlacement);
+            var annotation = Annotation.from(text, readAlignment, readPlacement);
+
+            if (annotation == null) {
+                LOG.warn("Corrupt document: annotation with no text, dropping it");
+            }
+
+            return annotation;
         }
 
         public void characters(char[] ch, int start, int length) {

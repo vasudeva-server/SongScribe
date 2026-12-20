@@ -21,8 +21,10 @@ package songscribe.io;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.jspecify.annotations.Nullable;
@@ -120,7 +122,7 @@ public final class LineIO {
 
         private final List<PendingTrill> pendingTrillData = new ArrayList<>();
 
-        private final List<Integer> pendingTieAnchors = new ArrayList<>();
+        private final Set<Integer> pendingTieAnchors = new LinkedHashSet<>();
 
         private final List<PendingTie> pendingTieData = new ArrayList<>();
 

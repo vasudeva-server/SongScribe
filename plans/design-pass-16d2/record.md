@@ -21,7 +21,7 @@ Run by `/design-pass 16d2` — register row `16d2`, *Reader body*.
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, the reader body (the six production types and fifteen tests of *Target*); after `HeaderMapper` (16d1), before `SongLoad`; no ownership question. Agent `aa213c468557db006`. |
 | 2 Class design | ✅ | ✅ | [plan](plan-2.md) | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | [plan](plan-3.md) | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -162,5 +162,24 @@ to be. Deleted from the register when claimed.
 - **→ Step 3.** `DocumentValidation.statedAnnotation` drops and logs, where every other member of
   `DocumentValidation` refuses or parses; the class Javadoc says "The refusals of a damaged document".
   The corrupt-annotation item of *Findings claimed* decides it.
+- **→ Step 4.** `Line.java:725`: the Javadoc of `addTie` states that an anchor already tied is left as
+  it is (a legacy file can reach it, `LineIO.java:206-214`, `:234`). `MeasureMapper.walkBarline`: the
+  comment "unknown style/repeat combination" is stale. `NoteMapper.java:125`: `@param time` goes stale
+  after C7 of step 3. `DocumentValidation.java:36-39`: the class Javadoc after D2 of step 3.
+  `DroppedMarks.java:49`: `@param where` if D1 A of step 3 is built. `ProxyMusicAccess.java:239`:
+  "Lenient, matching StaffElementIO" goes with C8 of step 3.
+- **→ Step 4.** The return of `Line.addTie` for a tied anchor stays: `MusicEditOperations.toggleTieBetween`
+  (`ui/MusicEditOperations.java:185-188`) reaches it for an anchor tied to its next note and not to the end
+  of the selection. The contract of `addTie` states it. Step 4 also judges whether that toggle's no-op is
+  what the user expects; if it is not clear, it goes to *Domain promises decided*.
+- **→ Step 5.** Step 3 deleted `ProxyMusicAccessSupportsTest` (it pinned the retired empty answer for a
+  score with no `<encoding>`), and changed two fixtures to what the writer writes: `FileWithNoLineReadTest`
+  states no `<key>`, and the annotation of `MusicXmlDroppedMarkReadTest` states `halign`. The refusals
+  that step 3 added (a `<key>`, a barline or a second leading `<direction>` before the first line; an
+  absent `halign`, lyric number, `<fifths>`, `<part>` or `<encoding>`; an unknown dynamic or stem value)
+  have no test yet.
+- **→ Step 5.** Triage the tests that can pin an unknown dynamic ignored, a `<key>` before the first
+  `<print>`, or a lyric number that defaults to 1. A `StemMapping` round-trip test only if it meets the
+  testing floor.
 
 ## Domain promises decided

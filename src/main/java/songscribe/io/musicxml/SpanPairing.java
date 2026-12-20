@@ -64,16 +64,15 @@ final class SpanPairing {
         UserOffset offset();
 
         /**
-         * @return the line a damage report names, {@code null} before the first line
+         * @return the line a damage report names
          */
-        @Nullable
         Line line();
     }
 
     /**
-     * @param line the line the start was met on, {@code null} before the first line
+     * @param line the line the start was met on
      */
-    private record AwaitingNote(UserOffset offset, @Nullable Line line) implements OpenEnding {}
+    private record AwaitingNote(UserOffset offset, Line line) implements OpenEnding {}
 
     private record Anchored(ElementInLine anchor, UserOffset offset) implements OpenEnding {
 
@@ -169,11 +168,11 @@ final class SpanPairing {
                         var offset = MusicXmlUnits.readOffset(marker.relative());
                         open = host != null
                             ? new Anchored(host, offset)
-                            : new AwaitingNote(offset, child.line());
+                            : new AwaitingNote(offset, barlineChild.line());
                     } else if (marker.number() == EndingNumber.SECOND && isStop) {
                         if (open == null) {
                             dropped.dropDamaged(
-                                ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, DroppedMarks.on(child.line()));
+                                ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, ChangeLines.on(barlineChild.line()));
                         } else {
                             closeEnding(open, host != null ? host : lastElement);
                         }
@@ -202,7 +201,7 @@ final class SpanPairing {
      */
     private void closeEnding(OpenEnding open, @Nullable ElementInLine end) {
         if (!(open instanceof Anchored anchored) || end == null) {
-            dropped.dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, DroppedMarks.on(open.line()));
+            dropped.dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, ChangeLines.on(open.line()));
             return;
         }
 
@@ -218,7 +217,7 @@ final class SpanPairing {
      */
     private void dropOpenEnding(@Nullable OpenEnding open) {
         if (open != null) {
-            dropped.dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_END, DroppedMarks.on(open.line()));
+            dropped.dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_END, ChangeLines.on(open.line()));
         }
     }
 
@@ -237,7 +236,7 @@ final class SpanPairing {
                     var wedge = directionType.getWedge();
 
                     if (wedge != null) {
-                        pendingWedges.add(new Unbound<>(wedge, child.line()));
+                        pendingWedges.add(new Unbound<>(wedge, directionChild.line()));
                     }
                 }
 
@@ -395,9 +394,9 @@ final class SpanPairing {
      * The reader judges only the pairing and the ratio's form; the tuplet load pass judges the
      * rest once the song is complete.
      *
-     * <p>The ratio cannot be read when {@code <actual-notes>} names no
-     * {@link songscribe.dom.TupletGrade}, or when a {@code <normal-type>} comes without a positive
-     * {@code <normal-notes>}.
+     * <p>The ratio cannot be read when the start has no {@code <time-modification>}, when
+     * {@code <actual-notes>} names no {@link songscribe.dom.TupletGrade}, or when a
+     * {@code <normal-type>} comes without a positive {@code <normal-notes>}.
      */
     private void closeTuplet(NoteMapper.TupletStart start, SpanEnds spanEnds, MarkEnds ends) {
         switch (start.time()) {
@@ -405,7 +404,6 @@ final class SpanPairing {
                 pendingTuplets.add(new PendingTuplet(ends, ratio.grade(), ratio.statedNormalTime(), start.offset()));
             case NoteMapper.UnreadableTupletTime unreadable ->
                 dropped.dropDamaged(ChangeHeading.TUPLETS_REMOVED, unreadable.damage(), through(spanEnds));
-            case null -> dropped.dropDamaged(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER, through(spanEnds));
         }
     }
 
@@ -428,12 +426,12 @@ final class SpanPairing {
      */
     private void dropDangling(ChangeHeading heading, @Nullable Open<?> open) {
         if (open != null) {
-            dropped.dropDamaged(heading, MarkDamage.NO_END, DroppedMarks.on(open.opener().line()));
+            dropped.dropDamaged(heading, MarkDamage.NO_END, ChangeLines.on(open.opener().line()));
         }
     }
 
     private void dropOrphanStop(ChangeHeading heading, NoteSite stop) {
-        dropped.dropDamaged(heading, MarkDamage.NO_START, DroppedMarks.on(stop.line()));
+        dropped.dropDamaged(heading, MarkDamage.NO_START, ChangeLines.on(stop.line()));
     }
 
     private static ChangeLines through(SpanEnds spanEnds) {

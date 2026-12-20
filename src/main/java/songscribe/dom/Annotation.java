@@ -23,6 +23,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
+
 import songscribe.util.Copyable;
 import songscribe.util.StringUtils;
 
@@ -100,6 +102,14 @@ public record Annotation(List<String> lines, Alignment alignment, Direction plac
      */
     public static Annotation of(String text) {
         return of(text, DEFAULT_ALIGNMENT, DEFAULT_PLACEMENT);
+    }
+
+    /**
+     * @return {@code null} when {@code text} is null or {@link #hasText(String) hasText(text)} is
+     *     false: there is then no annotation
+     */
+    public static @Nullable Annotation from(@Nullable String text, Alignment alignment, Direction placement) {
+        return text == null || !hasText(text) ? null : of(text, alignment, placement);
     }
 
     /**

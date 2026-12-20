@@ -21,14 +21,9 @@ package songscribe.io;
 
 import java.util.function.Function;
 
-import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.MessageFormatter;
 
-import songscribe.dom.Annotation;
 import songscribe.dom.Attachment;
-import songscribe.dom.Direction;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
@@ -38,8 +33,6 @@ import songscribe.dom.StaffElementRun.ElementRange;
  * {@link DamagedDocumentException}, what was damaged.
  */
 public final class DocumentValidation {
-
-    private static final Logger LOG = LoggerFactory.getLogger(DocumentValidation.class);
 
     private DocumentValidation() {}
 
@@ -69,21 +62,6 @@ public final class DocumentValidation {
         return new ElementWrite.PutAttachment(attachment);
     }
 
-    /**
-     * @param text {@code null} when the document carried no text
-     * @return {@code null} when {@code text} is null or {@link Annotation#hasText} is false for
-     *     it, which means the document is corrupt; the annotation is dropped, not refused
-     */
-    public static @Nullable Annotation statedAnnotation(
-        @Nullable String text, Annotation.Alignment alignment, Direction placement
-    ) {
-        if (text == null || !Annotation.hasText(text)) {
-            LOG.warn("Corrupt document: annotation with no text, dropping it");
-            return null;
-        }
-
-        return Annotation.of(text, alignment, placement);
-    }
 
     /**
      * @param kind names the mark in the refusal

@@ -25,7 +25,6 @@ import org.slf4j.LoggerFactory;
 
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
-import songscribe.dom.Line;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
@@ -45,10 +44,7 @@ final class DroppedMarks {
         this.song = song;
     }
 
-    /**
-     * @param where {@code null} when the file puts the mark before its first line
-     */
-    void dropDamaged(ChangeHeading heading, MarkDamage damage, @Nullable ChangeLines where) {
+    void dropDamaged(ChangeHeading heading, MarkDamage damage, ChangeLines where) {
         var entry = RecordedChange.damagedMark(heading, damage, where);
         LOG.warn("Dropping a damaged mark: {}", entry);
         song.report(entry);
@@ -59,14 +55,7 @@ final class DroppedMarks {
      */
     void dropPending(ChangeHeading heading, MarkDamage damage, @Nullable Unbound<?> pending) {
         if (pending != null) {
-            dropDamaged(heading, damage, on(pending.line()));
+            dropDamaged(heading, damage, ChangeLines.on(pending.line()));
         }
-    }
-
-    /**
-     * @return {@code null} when {@code line} is {@code null}
-     */
-    static @Nullable ChangeLines on(@Nullable Line line) {
-        return line == null ? null : ChangeLines.on(line);
     }
 }
