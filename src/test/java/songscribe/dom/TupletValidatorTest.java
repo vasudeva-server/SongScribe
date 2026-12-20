@@ -57,10 +57,10 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * it fails. A ratio a file stated is echoed when the span's elements and its value agree with it,
  * and needs no conventional span.
  *
- * <p>The ratio, the fermata, the end that is not a note or a rest, the pitched-note count, the
- * conventional span and the redundancy test hold under both strictnesses. The tempo change or beat
- * change after the first element, and the bar or breath mark inside the span, hold under
- * {@link Strictness#STRICT} only.
+ * <p>The ratio, the fermata, the end that is not a note or a rest (a grace note is neither), the
+ * pitched-note count, the conventional span and the redundancy test hold under both strictnesses.
+ * The tempo change or beat change after the first element, and the bar or breath mark inside the
+ * span, hold under {@link Strictness#STRICT} only.
  */
 class TupletValidatorTest extends UnitTest {
 
@@ -339,13 +339,13 @@ class TupletValidatorTest extends UnitTest {
     }
 
     /**
-     * Every element type with no note value — a bar, a repeat, a breath mark or a key change — that
-     * begins or ends the span is refused under each strictness, because a tuplet never begins or
-     * ends on one.
+     * Every element type that is not a note or a rest — a grace note, a bar, a repeat, a breath
+     * mark or a key change — that begins or ends the span is refused under each strictness,
+     * because a tuplet begins and ends on a note or a rest.
      */
     private static Stream<ValidationCase> refusedAtEnds() {
         return Stream.of(ElementType.values())
-            .filter(type -> type.noteValue() == null)
+            .filter(type -> !type.isDuration())
             .flatMap(type -> Stream.of(
                 derivedUnderBoth(type + " that begins the span is refused",
                     () -> withAtStart(type.newInstance()), TupletGrade.TRIPLET,

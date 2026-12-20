@@ -295,7 +295,8 @@ public final class RangeQueries {
     }
 
     /**
-     * A grace note never joins a tuplet, so the site spans the first to the last non-grace element.
+     * A tuplet never begins or ends on a grace note, so the site spans the first to the last
+     * non-grace element.
      *
      * @return {@code null} when every element of {@code selection} is a grace note
      */

@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16c | MusicXML writer | `io/musicxml`: `MusicXmlWriter`, `ScorePartwiseBuilder`, `HeaderBuilder`, `MeasureBuilder`, `NoteBuilder`, `DirectionBuilder`, `LyricBuilder`, `BuildContext`, `BuildIndex`, `Ticks` | 🔄 | The writer is the only producer of what a reader guard rejects, so it goes before the reader. Tests: `MusicXmlSchemaTest`, `MusicXmlBeamTest`, `MusicXmlPositionStandardTest`, `MovedMarkCase`, `MovedElementCase`, `MusicXmlRoundTripSupport`, `VoltaAlignmentFixtureTest`. |
 | 16d | MusicXML reader | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `HeaderMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The live boundary — converts into domain types. Tests (`io/musicxml` unless named): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicSourceReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlDateReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `HeaderRoundTripTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`, `io/SongNumberReadTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
@@ -178,11 +177,13 @@ reviewed.
   `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,
   `OriginalBodyReader`, `StoredLyric`, `TagName`
 - `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `BarlineStyleMapping`, `BeatUnitMapping`,
-  `CreatorType`, `CreditType`, `EndingNumber`, `FontFields`, `ForeignSoftwareException`,
+  `BuildContext`, `CreatorType`, `CreditType`, `DirectionBuilder`, `EndingNumber`, `FontFields`,
+  `ForeignSoftwareException`, `HeaderBuilder`, `LyricBuilder`, `MeasureBuilder`,
   `MiscellaneousField`, `MusicXmlBinding`, `MusicXmlLookup`, `MusicXmlParser`, `MusicXmlSerializer`,
-  `MusicXmlTags`, `MusicXmlUnits`, `NewerMajorVersionException`, `NoteTypeMapping`, `PitchSpelling`,
-  `RelativeTenths`, `SoftwareProvenance`, `SupportedFeature`, `SyllabicMapping`,
-  `UnsupportedVersionException`, `WedgeTypeMapping`, `XmlToken`
+  `MusicXmlTags`, `MusicXmlUnits`, `MusicXmlWriter`, `NewerMajorVersionException`, `NoteBuilder`,
+  `NoteSpanBuilder`, `NoteTypeMapping`, `PitchSpelling`, `RelativeTenths`, `ScorePartwiseBuilder`,
+  `SoftwareProvenance`, `SupportedFeature`, `SyllabicMapping`, `Ticks`,
+  `UnsupportedVersionException`, `WedgeTypeMapping`, `WrittenNotes`, `XmlToken`
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
   `Annotation`, `AnnotationAttachment`, `Articulation`, `ArticulationInk`,
   `ArticulationType`, `AtRepeat`, `Attachment`, `AttachmentKind`, `AttachmentLoadPass`, `Attribution`,
@@ -222,6 +223,19 @@ speculative belongs here, and nothing that the *current* pass could fix belongs
 here either — a finding inside a pass's own reach is fixed in that pass, while
 the reason for it is still in hand.
 
+- **→ Any pass that changes `dom/Beam`.** `Beam.Member.stub()` (`dom/Beam.java:440`) answers
+  `Stub.NONE` when no run of the member is single (`hasStub`, `:456`). A member that is alone in a run
+  always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
+  (`io/musicxml/NoteSpanBuilder.java:108`) needs a `NONE` arm, which throws
+  `IllegalStateException("a member alone in a run always has a stub")` (`:112`); `beamValues`
+  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:205` also
+  switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
+  to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
+  writer's arm.
+- **→ Pass 16d.** Pass 16c moved one promise into `HeaderMapper.mapDefaults`'s Javadoc
+  (`io/musicxml/HeaderMapper.java`): `<page-width>` is the only source of the line width. The writer's
+  `HeaderBuilder.buildDefaults` states nothing about the reader. The contracts step of 16d keeps or
+  restates that sentence with the rest of the class's contract.
 - **→ Pass 18.** What is drawn for a grace note today is an ordinary
   `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
   Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
@@ -783,7 +797,8 @@ when the user changes the decision.
   while one note remains. A loaded or pasted tuplet of rests only is dropped with the reason "The tuplet
   held no notes, only rests."
 - A loaded or pasted tuplet that begins or ends on anything but a note or a rest is dropped with the
-  reason "A tuplet must consist of only notes and/or rests."
+  reason "A tuplet must consist of only notes and/or rests." A grace note at either end is refused in
+  the same way, so a tuplet's bracket always starts and stops on a main note or a rest.
 
 **Undo names**
 

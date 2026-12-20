@@ -35,3 +35,6 @@ Read `LineSpans` first.
   `Span.outcomeFor`, because neither can be decided from one line's projection.
 - Remove a span the user did not ask to remove with `Span.removeReported`, because every such
   removal must reach the report.
+- Count the pitched notes of a span with `Span.pitchedNoteCount`, and compare the count with the
+  span kind's own minimum (`Hairpin.MIN_PITCHED_NOTES`, `Tuplet.MIN_PITCHED_NOTES`), never with a
+  constant that two kinds share, because a hairpin needs two pitched notes and a tuplet needs one.

@@ -30,7 +30,13 @@ Read `MusicXmlWriter` first.
   later pass over the finished graph.
 - Cover every construct the writer emits with a schema-validation test, because the generated
   classes admit documents the schema rejects and the reader accepts exactly what the writer
-  emits, so a round-trip test cannot catch them.
+  emits, so a round-trip test cannot catch them. Validate against the W3C reference schema in
+  `reference/musicxml-4.0-schema/`, not the simplified copy inside the proxymusic jar that the
+  parser compiles; the two differ on purpose, and no test compares them.
+- Refuse in `dom` each span that is anchored on notes and whose end can be an element that writes
+  no `<note>` (a bar, a breath mark or a key change), as `TupletValidator` refuses such a tuplet,
+  because `NoteSpanBuilder` anchors the span through `WrittenNotes.noteOf`, which stops the save
+  for an element that wrote none.
 - Set no attribute in a namespace other than `xml` on a ProxyMusic object, because the write chain drops
   every namespace declaration and stops the save for any other namespaced attribute.
 - Build every XML parser of a user-opened file, of either format, from `HardenedXmlFactories`

@@ -63,8 +63,8 @@ public final class TupletValidator {
 
     /**
      * The rules on a tempo change or a beat change, and on a bar or a breath mark inside the span,
-     * hold under {@link #STRICT} only. A span never begins or ends on a bar, a breath mark or a key
-     * change, under either.
+     * hold under {@link #STRICT} only. A span begins and ends on a note or a rest, never a grace
+     * note, under either.
      */
     public enum Strictness {
 
@@ -106,8 +106,9 @@ public final class TupletValidator {
         BAR_OR_BREATH_MARK,
 
         /**
-         * A tuplet never begins or ends on a bar, a breath mark or a key change, under either
-         * strictness, because a tuplet's two brackets are written on notes.
+         * A tuplet begins and ends on a note or a rest, never a grace note, under either
+         * strictness, because a tuplet's two brackets are written on the notes and rests that
+         * it re-times.
          */
         EDGE_IS_NOT_A_NOTE_OR_REST;
 
@@ -162,7 +163,7 @@ public final class TupletValidator {
      *
      * <p>The checks run in this order, and the first that fails is the answer: the span holds
      * some written duration; it divides into N equal parts; the share is a notatable value; no
-     * element carries a fermata; neither end of the span is a bar, a breath mark or a key change;
+     * element carries a fermata; each end of the span is a note or a rest, not a grace note;
      * the span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched note; under
      * {@link Strictness#STRICT} only, no tempo change or beat change stands after the anchor, and
      * no bar or breath mark stands strictly inside the span; the beat offers a conventional span
@@ -231,8 +232,8 @@ public final class TupletValidator {
      *
      * <p>The checks run in this order, and the first that fails is the answer: N differs from
      * the stated M; the span holds some written duration; it divides into N equal parts; the
-     * share equals the stated V; no element carries a fermata; neither end of the span is a bar, a
-     * breath mark or a key change; the span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched
+     * share equals the stated V; no element carries a fermata; each end of the span is a note or a
+     * rest, not a grace note; the span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched
      * note; and under {@link Strictness#STRICT} only, no tempo change or beat change stands after
      * the anchor, and no bar or breath mark stands strictly inside the span.
      *
@@ -387,7 +388,7 @@ public final class TupletValidator {
 
             var isAtEnd = index == span.begin() || index == span.end();
 
-            if (isAtEnd && type.isNonDuration()) {
+            if (isAtEnd && !type.isDuration()) {
                 placementFaults.add(PlacementFault.EDGE_IS_NOT_A_NOTE_OR_REST);
             } else if (type.isBar() || type.isBreathMark()) {
                 placementFaults.add(PlacementFault.BAR_OR_BREATH_MARK);
