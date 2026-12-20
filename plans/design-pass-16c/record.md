@@ -118,15 +118,6 @@ to be. Deleted from the register when claimed.
 - **→ Pass owning `dom`.** `Beam.Member` could carry "a member alone in a run has a stub"
   (`NoteSpanBuilder.hookValue`'s throwing arm). `Tuplet` allows a non-note end element.
 
-- **→ Step 8.** `OpenRefusedFileTest.testARefusedFileShowsTheFileErrorAlertAndTheOpenSongStays` failed
-  once at step 7b (seed 6242163883215429791): after the OK click, the invalid-MusicXML alert still
-  showed (`OpenRefusedFileTest.java:97`). Its steps reach no code this pass changed (it opens a fixture
-  file cut in half, which fails before any load pass), so it was not a necessary target. Two more runs
-  froze at startup. A thread dump shows the cause: `coreaudiod` does not answer, so the `midi-init`
-  thread waits forever inside the static initializer of `libjsound` while it holds the dyld lock; the
-  AppKit main thread waits for that lock, and the event thread waits for the main thread in
-  `new JFrame`. The test passes no verdict until `coreaudiod` is restarted. Its other method did not run.
-
 ## Domain promises decided
 
 - A tuplet is never offered on a selection that holds a bar or a breath mark, at its end or inside it
