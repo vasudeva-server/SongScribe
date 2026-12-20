@@ -19,6 +19,7 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,6 @@ import songscribe.dom.MusicCredit;
 import songscribe.dom.MusicSource;
 import songscribe.dom.PartialDate;
 import songscribe.dom.RecordedChange;
-import songscribe.dom.Song;
 import songscribe.dom.SongMetadata;
 import songscribe.dom.SongNumber;
 import songscribe.dom.SongSubtitle;
@@ -53,7 +53,7 @@ import songscribe.io.DocumentValidation;
 import songscribe.io.TagName;
 
 /**
- * The score-header of an unmarshalled {@code <score-partwise>}: the
+ * The walk that reads the {@link ScoreHeader} of an unmarshalled {@code <score-partwise>}: the
  * {@code <movement-*>} elements, {@code <identification>}, {@code <defaults>} and
  * the {@code <credit>} blocks.
  * The inverse of {@link HeaderBuilder}.
@@ -82,29 +82,26 @@ final class HeaderMapper {
     // The texts of the FontFields that the document has.
     private final Map<MiscellaneousField, String> fontFieldTexts = new EnumMap<>(MiscellaneousField.class);
 
-    // The head-metadata fields below are accumulated from <movement-*>, <identification> and the
-    // subtitle credit, then assembled into one SongMetadata by metadata().
-
-    private String headTitle = "";
-    private String headNumber = "";
-    private String headPlace = "";
+    private String title = "";
+    private String number = "";
+    private String place = "";
 
     // Empty for a document with no <creator>: CreditedName turns an empty composer into Sri Chinmoy
     // and an empty lyricist into the composer.
-    private String headComposer = "";
-    private String headLyricist = "";
+    private String composer = "";
+    private String lyricist = "";
 
     // The arranger <creator>'s text is always Sri Chinmoy, so its presence is the only information.
-    private boolean headArrangement = Attribution.DEFAULT.music().arrangement();
+    private boolean arrangement = Attribution.DEFAULT.music().arrangement();
 
-    private boolean headUnofficialTranslation = Attribution.DEFAULT.unofficialTranslation();
-    private LyricsSource headLyricsSource = Attribution.DEFAULT.words().source();
+    private boolean unofficialTranslation = Attribution.DEFAULT.unofficialTranslation();
+    private LyricsSource lyricsSource = Attribution.DEFAULT.words().source();
 
     // Null when the document states no source for the music.
-    private @Nullable MusicSource headMusicSource = null;
+    private @Nullable MusicSource musicSource = null;
 
-    private FileDate headMusicDate = FileDate.NONE;
-    private FileDate headWordsDate = FileDate.NONE;
+    private FileDate musicDate = FileDate.NONE;
+    private FileDate wordsDate = FileDate.NONE;
 
     // The subtitle recovered from the subtitle credit; empty when the document
     // carries no subtitle credit (a blank subtitle is never written, so absent and
@@ -120,28 +117,27 @@ final class HeaderMapper {
      *
      * @param lineWidth the line width when the document states none
      */
-    static HeaderMapper read(ScorePartwise score, Ss lineWidth) throws SAXException {
-        var header = new HeaderMapper(lineWidth);
-        header.mapScore(score);
+    static ScoreHeader read(ScorePartwise score, Ss lineWidth) throws SAXException {
+        var mapper = new HeaderMapper(lineWidth);
+        mapper.mapScore(score);
 
-        return header;
+        return mapper.header();
     }
 
-    StoredLayout storedLayout() {
-        return new StoredLayout(lineWidth, lineRest, attributionUserYOffsetSs);
-    }
+    private ScoreHeader header() {
+        var changes = new ArrayList<RecordedChange>();
+        var metadata = metadata(changes::add);
 
-    /**
-     * @param song in a load
-     */
-    void applyTo(Song song) {
-        song.setMetadata(metadata(song::report));
-        song.setRowHeightAdjustmentSs(new Ss(rowHeightAdjustmentSs));
-        song.setUnderLyrics(underLyrics);
-        song.setBanglaLyrics(banglaLyrics);
-        song.setTranslatedLyrics(translation);
-        song.setFootnotes(footnotes);
-        song.setFonts(documentFonts);
+        return new ScoreHeader(
+            new StoredLayout(lineWidth, lineRest, attributionUserYOffsetSs),
+            metadata,
+            changes,
+            new Ss(rowHeightAdjustmentSs),
+            underLyrics,
+            banglaLyrics,
+            translation,
+            footnotes,
+            documentFonts);
     }
 
     private void mapScore(ScorePartwise score) throws SAXException {
@@ -158,8 +154,8 @@ final class HeaderMapper {
     }
 
     private void mapMovement(ScorePartwise score) {
-        headTitle = orEmpty(score.getMovementTitle());
-        headNumber = orEmpty(score.getMovementNumber());
+        title = orEmpty(score.getMovementTitle());
+        number = orEmpty(score.getMovementNumber());
     }
 
     private void mapIdentification(ScorePartwise score) throws SAXException {
@@ -262,6 +258,10 @@ final class HeaderMapper {
             applyFont(creditType.fontKey, new FontAttributes(creditWords.getFontFamily(), creditWords.getFontSize()));
         }
 
+        if (creditType.style.takesAttributionOffset()) {
+            readAttributionOffset(creditWords);
+        }
+
         switch (creditType) {
             // Canonical — the subtitle has no <movement-*> equivalent, so the credit
             // is its source of truth.
@@ -273,19 +273,16 @@ final class HeaderMapper {
             case TRANSLATION -> translation = text;
             case FOOTNOTES -> footnotes = text;
 
-            // Display-only attribution roles — the text is re-derived from the head
-            // <creator>/<rights>/misc-fields, so it is ignored; only the shared
-            // relative-y (the attribution user Y offset) is recovered.
-            case COMPOSER,
+            // Display-only — the text is re-derived from <movement-*> and the head
+            // <creator>/<rights>/misc-fields, so it is ignored.
+            case TITLE,
+                 COMPOSER,
                  LYRICIST,
                  ARRANGER,
                  COMPOSITION_DATE,
                  LYRICS_DATE,
                  RIGHTS,
-                 PLACE -> readAttributionOffset(creditWords);
-
-            // Display-only — the title text is re-derived from <movement-*>.
-            case TITLE -> {}
+                 PLACE -> {}
         }
     }
 
@@ -315,9 +312,9 @@ final class HeaderMapper {
         }
 
         switch (creatorType) {
-            case COMPOSER -> headComposer = text;
-            case LYRICIST -> headLyricist = text;
-            case ARRANGER -> headArrangement = true;
+            case COMPOSER -> composer = text;
+            case LYRICIST -> lyricist = text;
+            case ARRANGER -> arrangement = true;
         }
     }
 
@@ -330,14 +327,14 @@ final class HeaderMapper {
         }
 
         switch (field) {
-            case COMPOSITION_DATE -> headMusicDate = FileDate.ofIsoText(text);
-            case LYRICS_DATE -> headWordsDate = FileDate.ofIsoText(text);
-            case COMPOSITION_PLACE -> headPlace = text;
-            case LYRICS_SOURCE -> headLyricsSource = constantOrThrow(LyricsSource.class, field, text);
-            case MUSIC_SOURCE -> headMusicSource = constantOrThrow(MusicSource.class, field, text);
+            case COMPOSITION_DATE -> musicDate = FileDate.ofIsoText(text);
+            case LYRICS_DATE -> wordsDate = FileDate.ofIsoText(text);
+            case COMPOSITION_PLACE -> place = text;
+            case LYRICS_SOURCE -> lyricsSource = constantOrThrow(LyricsSource.class, field, text);
+            case MUSIC_SOURCE -> musicSource = constantOrThrow(MusicSource.class, field, text);
             case UNOFFICIAL_TRANSLATION -> {
                 DocumentValidation.requireTrue(new TagName(field.token()), text);
-                headUnofficialTranslation = true;
+                unofficialTranslation = true;
             }
 
             // A staff-space delta stored verbatim (the writer omits it when 0).
@@ -402,21 +399,21 @@ final class HeaderMapper {
      * Builds the record once, so the subtitle credit's following the head cannot matter.
      */
     private SongMetadata metadata(Consumer<RecordedChange> report) {
-        var composer = new CreditedName(headComposer);
+        var composerName = new CreditedName(composer);
         var noDate = PartialDate.EmptyDate.INSTANCE;
 
         return new SongMetadata(
-            SongNumber.ofFileText(headNumber, report),
-            new SongTitle(headTitle),
+            SongNumber.ofFileText(number, report),
+            new SongTitle(title),
             new SongSubtitle(subtitle),
             new Attribution(
-                headPlace,
+                place,
                 new MusicCredit(
-                    new Credit<>(composer, musicSource(), noDate).withFileDate(headMusicDate, report),
-                    headArrangement),
-                new Credit<>(CreditedName.forWords(headLyricist, composer), headLyricsSource, noDate)
-                    .withFileDate(headWordsDate, report),
-                headUnofficialTranslation
+                    new Credit<>(composerName, musicSourceOrDefault(), noDate).withFileDate(musicDate, report),
+                    arrangement),
+                new Credit<>(CreditedName.forWords(lyricist, composerName), lyricsSource, noDate)
+                    .withFileDate(wordsDate, report),
+                unofficialTranslation
             )
         );
     }
@@ -426,12 +423,12 @@ final class HeaderMapper {
      * credited the music with a colon when the source of the words was {@link LyricsSource#OTHER}, so
      * such a song keeps its colon.
      */
-    private MusicSource musicSource() {
-        if (headMusicSource != null) {
-            return headMusicSource;
+    private MusicSource musicSourceOrDefault() {
+        if (musicSource != null) {
+            return musicSource;
         }
 
-        return headLyricsSource == LyricsSource.OTHER ? MusicSource.OTHER : Attribution.DEFAULT.music().credit().source();
+        return lyricsSource == LyricsSource.OTHER ? MusicSource.OTHER : Attribution.DEFAULT.music().credit().source();
     }
 
     /**

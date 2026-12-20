@@ -13,7 +13,7 @@ Run by `/design-pass 16d1` — register row `16d1`, *Reader header*.
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | |
-| 2 Class design | ⏳ | ⏳ | — | |
+| 2 Class design | ✅ | ✅ | — | Items 2 and 6 of `findings-2.md` name owners whose form step 3 decides. |
 | 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
@@ -68,6 +68,27 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
+
+Line numbers below are those of `HeaderMapper.java` before step 2.
+
+- **→ Step 3.** The guards `identification == null` (`:168`), `defaults == null` (`:193`),
+  `pageLayout == null` (`:199`), `lineWidthSs != null` (`:202`), `creditTypes.isEmpty()` (`:246`) and
+  `lastCreditWords` null (`:293`). The writer of today always writes these elements; check each against
+  the files of older versions.
+- **→ Step 3, spans 16d2.** The fallback `lineWidth` parameter of `read`. The writer sets
+  `<page-width>` since the first header writer (`843bd09a3`), and the parameter threads through
+  `SongMapper.map` and `MusicXmlReader.read`.
+- **→ Step 3.** The four texts under the score are adjacent `String`s (now the components of
+  `ScoreHeader`), so a pair can be transposed.
+- **→ Step 3.** The IDE flags `:394`: "Condition 'name != null' covered by subsequent condition". Not
+  examined.
+- **→ Step 3.** The font size from `(int) Math.round` (`:384`) and from `parseIntOrThrow` (`:396`)
+  reaches `DocumentFonts.withFont` with no range check.
+- **→ Step 4.** The IDE flags `throws SAXException` as too broad at `:220`, `:230`, `:323`, `:441`; it
+  masks `DamagedDocumentException`.
+- **→ Step 4.** The Javadoc of `applyTo` (`@param song in a load`, `:134-136`) and of `read` move with
+  the split of step 2.
+- **→ Step 4.** The comments at `:78-79`, `:92-93`, `:97`, `:103` and `:109-111` label fields.
 
 ## Domain promises decided
 
