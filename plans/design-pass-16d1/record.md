@@ -8,7 +8,8 @@ Run by `/design-pass 16d1` — register row `16d1`, *Reader header*.
 `src/test/java/songscribe/io/musicxml/HeaderRoundTripTest.java`,
 `src/test/java/songscribe/io/musicxml/MusicXmlDateReadTest.java`,
 `src/test/java/songscribe/io/musicxml/MusicSourceReadTest.java`,
-`src/test/java/songscribe/io/SongNumberReadTest.java`.
+`src/test/java/songscribe/io/SongNumberReadTest.java`. Added by steps 2, 5 and 6: `ScoreHeader.java`,
+`HeaderDamagedReadTest.java`, `HeaderUnknownKindReadTest.java`, the font rows of `MusicXmlDamagedNumberReadTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -17,7 +18,7 @@ Run by `/design-pass 16d1` — register row `16d1`, *Reader header*.
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `HeaderMapper.FontAttributes` keeps its two `@Nullable` components: they hold the attributes as the graph gives them, and `applyFont` refuses an absent one. The `lineWidth` parameter is gone from the MusicXML route (`SongFileLoader.loadMusicXml` to `HeaderMapper.read`), not only unused. |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |

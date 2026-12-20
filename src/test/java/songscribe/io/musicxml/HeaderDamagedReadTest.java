@@ -61,6 +61,10 @@ class HeaderDamagedReadTest extends UnitTest {
         }
     }
 
+    private static String withoutElement(String tag) {
+        return scoreWithMeasureBody(middleCEighth()).replaceAll("<" + tag + "[^>]*/>", "");
+    }
+
     static Stream<DamagedFileCase> damagedFileCases() {
         var fontFields = FontFields.from(FontKey.TITLE);
         var face = DocumentFonts.defaultFonts().getFont(FontKey.TITLE).getPSName();
@@ -71,6 +75,8 @@ class HeaderDamagedReadTest extends UnitTest {
                 .replace(
                     SOFTWARE_IDENTIFICATION,
                     openTag(MusicXmlTags.IDENTIFICATION) + SOFTWARE_ENCODING + closeTag(MusicXmlTags.IDENTIFICATION))),
+            new DamagedFileCase("no <word-font>", () -> withoutElement(MusicXmlTags.WORD_FONT)),
+            new DamagedFileCase("no <lyric-font>", () -> withoutElement(MusicXmlTags.LYRIC_FONT)),
             new DamagedFileCase("a font name field without its size field",
                 () -> scoreWithIdentification("", miscellaneousField(fontFields.name(), face))),
             new DamagedFileCase("a font size field without its name field",
