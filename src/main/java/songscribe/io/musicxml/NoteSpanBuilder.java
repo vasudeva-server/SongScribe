@@ -50,8 +50,7 @@ import songscribe.dom.UserOffset;
 /**
  * Attaches to the finished {@code <note>} nodes everything that spans more than one node:
  * beams, ties, tuplets, trills, glissandos and hairpins. Every one of them anchors to a
- * {@code <note>}; the {@code <ending>}, which hangs on a {@code <barline>}, is attached by
- * {@link MeasureBuilder}.
+ * {@code <note>}.
  */
 final class NoteSpanBuilder {
 
@@ -63,9 +62,7 @@ final class NoteSpanBuilder {
     private NoteSpanBuilder() {}
 
     /**
-     * Members of <em>equal</em> rank in {@code <notations>} keep their arrival order, so the two
-     * places where that matters ({@code <tied>} stop before start, {@code <slide>} stop before
-     * start) are each resolved inside a single pass.
+     * Every note of {@code lines} must already be built and recorded in the context's index.
      */
     static void attach(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
         applyBeams(context, lines);

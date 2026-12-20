@@ -276,7 +276,8 @@ public enum Key implements Copyable<Key> {
      * @return the accidentals to draw, in drawing order; empty when {@code sourceKey} is this key,
      *         since a key that does not change draws nothing. The returned list is immutable.
      */
-    public List<DrawnAccidental> accidentalsFrom(Key sourceKey) {        if (sourceKey == this) {
+    public List<DrawnAccidental> accidentalsFrom(Key sourceKey) {
+        if (sourceKey == this) {
             return List.of();
         }
 
@@ -296,9 +297,7 @@ public enum Key implements Copyable<Key> {
     /**
      * Whether a change from {@code sourceKey} into this key draws cancellation naturals: whether
      * the two keys differ in type, that is in the sign of their count. {@link #NO_ACCIDENTALS} has
-     * nothing to cancel, so it is only ever the target of a cancellation, never its source. This is
-     * the one place the policy is decided; every consumer of the policy asks here or through
-     * {@link #accidentalsFrom}.
+     * nothing to cancel, so it is only ever the target of a cancellation, never its source.
      *
      * @param sourceKey the key in effect before the change
      */

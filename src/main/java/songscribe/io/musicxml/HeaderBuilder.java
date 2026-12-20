@@ -321,10 +321,13 @@ final class HeaderBuilder {
         }
     }
 
+    /**
+     * One {@code <credit>} to write.
+     */
     private record CreditEntry(CreditType creditType, String text) {}
 
     /**
-     * {@code default-x}/{@code default-y} are never set here.
+     * A blank text writes no {@code <credit>}. {@code default-x}/{@code default-y} are never set.
      *
      * @param attributionRelativeYSs the shift of a credit whose style takes the song's attribution
      *                               offset

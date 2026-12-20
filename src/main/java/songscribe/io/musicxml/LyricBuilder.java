@@ -33,8 +33,6 @@ import songscribe.io.StoredLyric;
 /**
  * Builds the {@code <lyric>} children of a {@link Note} from a {@link StaffElement}'s per-script
  * {@link Lyric}s.
- *
- * <p>{@code <end-line/>} is deliberately not emitted here.
  */
 final class LyricBuilder {
 

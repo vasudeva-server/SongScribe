@@ -88,12 +88,12 @@ final class NoteBuilder {
     /**
      * @param elementIndex the index of a note, a grace note or a rest
      */
-    static Note buildNote(BuildContext ctx, Line line, int elementIndex) {
+    static Note buildNote(BuildContext context, Line line, int elementIndex) {
         var element = line.getElement(elementIndex);
         var type = element.getType();
         var value = type.requireNoteValue();
         var typeToken = NoteTypeMapping.toMusicXml(value);
-        var factory = ctx.factory();
+        var factory = context.factory();
         var pmNote = factory.createNote();
         var isGrace = type.isGraceNote();
 
@@ -126,7 +126,7 @@ final class NoteBuilder {
         if (note == null) {
             pmNote.setRest(factory.createRest());
         } else {
-            pmNote.setPitch(buildPitch(ctx, note));
+            pmNote.setPitch(buildPitch(context, note));
         }
 
         // <duration> is the *performed* duration, which is what MusicXML means by it: a tuplet
@@ -147,36 +147,36 @@ final class NoteBuilder {
         }
 
         if (note != null) {
-            pmNote.setAccidental(buildAccidental(ctx, note));
+            pmNote.setAccidental(buildAccidental(context, note));
         }
 
         if (tuplet != null) {
-            pmNote.setTimeModification(buildTimeModification(ctx, tuplet));
+            pmNote.setTimeModification(buildTimeModification(context, tuplet));
         }
 
         if (note != null) {
-            pmNote.setStem(buildStem(ctx, note));
+            pmNote.setStem(buildStem(context, note));
         }
 
-        buildNotations(ctx, element, pmNote);
+        buildNotations(context, element, pmNote);
 
-        ctx.index().record(element, pmNote);
+        context.index().record(element, pmNote);
 
         return pmNote;
     }
 
     /**
-     * Every pass that attaches a notation goes through here, so one note never grows two
-     * {@code <notations>} elements.
+     * A note holds one {@code <notations>}: attach through here, never by adding a second to the
+     * note.
      */
-    static Notations notationsOf(BuildContext ctx, Note pmNote) {
+    static Notations notationsOf(BuildContext context, Note pmNote) {
         var notations = pmNote.getNotations();
 
         if (!notations.isEmpty()) {
             return notations.getFirst();
         }
 
-        var created = ctx.factory().createNotations();
+        var created = context.factory().createNotations();
         notations.add(created);
 
         return created;
@@ -186,8 +186,8 @@ final class NoteBuilder {
      * Members of equal rank keep their insertion order, so a tie chain's
      * {@code <tied type="stop">} stays before its {@code <tied type="start">}.
      */
-    static void addNotation(BuildContext ctx, Note pmNote, Object member) {
-        var members = notationsOf(ctx, pmNote).getTiedOrSlurOrTuplet();
+    static void addNotation(BuildContext context, Note pmNote, Object member) {
+        var members = notationsOf(context, pmNote).getTiedOrSlurOrTuplet();
         var order = notationOrder(member);
 
         for (var i = 0; i < members.size(); i++) {
@@ -217,28 +217,28 @@ final class NoteBuilder {
     /**
      * A note can reach this twice, and both must land in the same element.
      */
-    private static Articulations articulationsOf(BuildContext ctx, Note pmNote) {
-        for (var member : notationsOf(ctx, pmNote).getTiedOrSlurOrTuplet()) {
+    private static Articulations articulationsOf(BuildContext context, Note pmNote) {
+        for (var member : notationsOf(context, pmNote).getTiedOrSlurOrTuplet()) {
             if (member instanceof Articulations articulations) {
                 return articulations;
             }
         }
 
-        var created = ctx.factory().createArticulations();
-        addNotation(ctx, pmNote, created);
+        var created = context.factory().createArticulations();
+        addNotation(context, pmNote, created);
 
         return created;
     }
 
-    private static void buildNotations(BuildContext ctx, StaffElement element, Note pmNote) {
-        var factory = ctx.factory();
+    private static void buildNotations(BuildContext context, StaffElement element, Note pmNote) {
+        var factory = context.factory();
 
         if (element instanceof NoteElement note) {
             var articulations = note.getArticulations();
             var hasFall = note.hasFall();
 
             if (!articulations.isEmpty() || hasFall) {
-                var members = articulationsOf(ctx, pmNote).getAccentOrStrongAccentOrStaccato();
+                var members = articulationsOf(context, pmNote).getAccentOrStrongAccentOrStaccato();
 
                 for (var articulation : articulations) {
                     var placement = factory.createEmptyPlacement();
@@ -267,8 +267,8 @@ final class NoteBuilder {
                 pmDynamics.setRelativeX(relative.x());
                 pmDynamics.setRelativeY(relative.y());
             });
-            pmDynamics.getPOrPpOrPpp().add(dynamicMark(ctx, dynamic.getType()));
-            addNotation(ctx, pmNote, pmDynamics);
+            pmDynamics.getPOrPpOrPpp().add(dynamicMark(context, dynamic.getType()));
+            addNotation(context, pmNote, pmDynamics);
         }
 
         var fermata = element.findAttachment(AttachmentKind.FERMATA);
@@ -279,25 +279,25 @@ final class NoteBuilder {
                 pmFermata.setRelativeX(relative.x());
                 pmFermata.setRelativeY(relative.y());
             });
-            addNotation(ctx, pmNote, pmFermata);
+            addNotation(context, pmNote, pmFermata);
         }
     }
 
     /**
-     * A breath mark stands immediately after a note or a rest, so the note it folds into is already
-     * built.
+     * {@code elementIndex} must be a breath mark, and the element before it must be a note or a
+     * rest that is already built.
      */
-    static void foldBreathMark(BuildContext ctx, Line line, int elementIndex) {
+    static void foldBreathMark(BuildContext context, Line line, int elementIndex) {
         if (elementIndex == 0) {
             throw RuntimeError.exit("Breath mark at line " + line.index() + " is the first element");
         }
 
-        var precedingNote = ctx.index().noteOf(line.getElement(elementIndex - 1));
-        var factory = ctx.factory();
+        var precedingNote = context.index().noteOf(line.getElement(elementIndex - 1));
+        var factory = context.factory();
         var pmBreathMark = factory.createBreathMark();
         pmBreathMark.setRelativeX(
             MusicXmlUnits.horizontalShiftTenths(line.getElement(elementIndex).getUserXOffset()));
-        articulationsOf(ctx, precedingNote).getAccentOrStrongAccentOrStaccato()
+        articulationsOf(context, precedingNote).getAccentOrStrongAccentOrStaccato()
             .add(factory.createArticulationsBreathMark(pmBreathMark));
     }
 
@@ -305,10 +305,10 @@ final class NoteBuilder {
      * {@code <alter>} is emitted only when the note actually sounds altered; a natural sign is an
      * accidental, not an alteration.
      */
-    private static Pitch buildPitch(BuildContext ctx, NoteElement element) {
+    private static Pitch buildPitch(BuildContext context, NoteElement element) {
         var spelling = DiatonicPitch.at(element.getStaffPosition().value());
         var alterSemitones = PitchSpelling.soundingAlterFor(element);
-        var pmPitch = ctx.factory().createPitch();
+        var pmPitch = context.factory().createPitch();
 
         pmPitch.setStep(PitchSpelling.toMusicXml(spelling.pitchClass()));
 
@@ -324,14 +324,14 @@ final class NoteBuilder {
     /**
      * Returns {@code null} when {@code element} draws no accidental.
      */
-    private static @Nullable Accidental buildAccidental(BuildContext ctx, NoteElement element) {
+    private static @Nullable Accidental buildAccidental(BuildContext context, NoteElement element) {
         var accidental = element.accidentalState().drawn();
 
         if (accidental == null) {
             return null;
         }
 
-        var pmAccidental = ctx.factory().createAccidental();
+        var pmAccidental = context.factory().createAccidental();
         pmAccidental.setValue(AccidentalMapping.toMusicXml(accidental));
 
         return pmAccidental;
@@ -340,9 +340,9 @@ final class NoteBuilder {
     /**
      * Returns {@code null} when the stem direction is automatic and the reader can derive it.
      */
-    private static @Nullable Stem buildStem(BuildContext ctx, NoteElement element) {
+    private static @Nullable Stem buildStem(BuildContext context, NoteElement element) {
         if (element.getType().isGraceNote()) {
-            var pmStem = ctx.factory().createStem();
+            var pmStem = context.factory().createStem();
             pmStem.setValue(StemValue.UP);
             // MusicXML states the tip of the stem from the top line, positive upward. A staff
             // position counts from the middle line, positive downward.
@@ -357,15 +357,15 @@ final class NoteBuilder {
         return switch (element.stem()) {
             case Auto _ -> null;
             case Forced forced -> {
-                var pmStem = ctx.factory().createStem();
+                var pmStem = context.factory().createStem();
                 pmStem.setValue(forced.direction().isUp() ? StemValue.UP : StemValue.DOWN);
                 yield pmStem;
             }
         };
     }
 
-    private static TimeModification buildTimeModification(BuildContext ctx, Tuplet tuplet) {
-        var factory = ctx.factory();
+    private static TimeModification buildTimeModification(BuildContext context, Tuplet tuplet) {
+        var factory = context.factory();
         var ratio = tuplet.getRatio();
         var value = ratio.noteValue().value();
         var timeModification = factory.createTimeModification();
@@ -387,8 +387,8 @@ final class NoteBuilder {
      * Must be wrapped by its factory method: a bare {@link Empty} in the list does not marshal.
      */
     private static JAXBElement<Empty> dynamicMark(
-        BuildContext ctx, DynamicAttachment.DynamicType dynamicType) {
-        var factory = ctx.factory();
+        BuildContext context, DynamicAttachment.DynamicType dynamicType) {
+        var factory = context.factory();
         var empty = factory.createEmpty();
 
         return switch (dynamicType) {

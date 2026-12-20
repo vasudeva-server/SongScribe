@@ -31,8 +31,8 @@ public final class MusicXmlWriter {
     private MusicXmlWriter() {}
 
     /**
-     * Saving runs on the event dispatch thread, where the first save would otherwise stall while
-     * the binding model is built.
+     * Builds the binding model that the first {@link #toMusicXml(Song)} would otherwise build on
+     * the event dispatch thread, so call it from a background thread.
      */
     public static void warmUp() {
         MusicXmlSerializer.warmUp();

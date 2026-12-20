@@ -89,10 +89,9 @@ final class MeasureBuilder {
 
     private Measure measure;
 
-    // True once a real right barline has closed the line's final measure. Only the line's
-    // last element can leave it true — every earlier barline opens the next measure — so
-    // this decides one thing: whether the line break needs an invisible right barline of
-    // its own, or would only add a spurious empty measure.
+    // Only the line's last element can set it, because every earlier barline opens the next
+    // measure. It decides whether the line break needs an invisible right barline of its own,
+    // or would only add a spurious empty measure.
     private boolean endsWithBarline = false;
 
     private MeasureBuilder(BuildContext context, ScoreState state, Line line) {
@@ -136,10 +135,8 @@ final class MeasureBuilder {
     }
 
     /**
-     * The nodes of an element that wrote a {@code <note>}: the measure that holds them, the
-     * earliest of them (the first direction, or the note when the element carries none), the
-     * note, and its annotation direction if it has one. A note-anchored volta start is inserted
-     * ahead of {@code head}.
+     * The nodes of an element that wrote a {@code <note>}, all in {@code measure}. {@code head} is
+     * the earliest of them: the first direction, or the note when the element carries none.
      */
     private record NoteContent(
         Measure measure, Object head, Note note, @Nullable Direction annotation) {
@@ -318,7 +315,6 @@ final class MeasureBuilder {
         }
     }
 
-    // Every other barline/repeat type closes the current measure with a right barline.
     private void appendClosingBar(StaffElement element, ElementOutput output, boolean isLastElement) {
         appendAnnotation(context, measure, element);
         output.rightBarline = buildBarlineFor(context, element.getType());
@@ -371,10 +367,6 @@ final class MeasureBuilder {
         return measure;
     }
 
-    /**
-     * Measure 1's {@code <key>} never carries a {@code <cancel>}: nothing precedes it, so there
-     * is no signature for it to cancel.
-     */
     private static Attributes buildAttributes(BuildContext context) {
         var factory = context.factory();
         var attributes = factory.createAttributes();
@@ -409,8 +401,7 @@ final class MeasureBuilder {
     }
 
     /**
-     * The {@code <cancel>} is owed exactly when {@link Key#cancels} says so, so the policy has one
-     * copy.
+     * The {@code <cancel>} follows {@link Key#cancels}, the one copy of the cancellation policy.
      */
     private static org.audiveris.proxymusic.Key buildKeyChange(BuildContext context, KeyTransition transition) {
         var key = buildKey(context, transition.next());
@@ -521,6 +512,9 @@ final class MeasureBuilder {
      */
     private record KeyTransition(Key previous, Key next) {}
 
+    /**
+     * One {@code <ending>} to write on a barline.
+     */
     private record EndingBracket(EndingNumber number, StartStopDiscontinue type, UserOffset offset) {}
 
     private static void attachEndingAnchor(BuildContext context, ElementOutput output, Ending ending) {
@@ -575,8 +569,8 @@ final class MeasureBuilder {
     }
 
     /**
-     * When the note is already followed by an invisible right barline, the volta rides on that
-     * one rather than adding a second.
+     * A measure ends in one right barline, so an invisible one that already follows the note
+     * carries the volta.
      */
     private static Barline rightBarlineAfterContent(BuildContext context, ElementOutput output) {
         var existing = output.rightBarline;
@@ -626,8 +620,7 @@ final class MeasureBuilder {
     }
 
     /**
-     * Compared by identity, not by {@code equals}. Every node asked for was added to {@code items}
-     * by this builder, so one that is absent is a defect.
+     * Compared by identity, not by {@code equals}. {@code node} must be in {@code items}.
      */
     private static int positionOf(List<Object> items, Object node) {
         for (var i = 0; i < items.size(); i++) {

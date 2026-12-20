@@ -44,7 +44,7 @@ enum CreditType implements XmlToken {
     FOOTNOTES("footnotes", FontKey.FOOTNOTE, Style.PLAIN);
 
     /**
-     * How the words of a credit sit.
+     * The presentation of the words of a credit.
      *
      * @param justify the {@code justify} of the words, or {@code null} to leave it out
      * @param xmlLang the {@code xml:lang} of the words, or {@code null} to leave it out

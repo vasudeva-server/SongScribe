@@ -64,8 +64,7 @@ final class DirectionBuilder {
     private DirectionBuilder() {}
 
     /**
-     * The {@code <sound tempo>} is write-forward. A hidden tempo still emits beat-unit and
-     * per-minute, so the visible tempo survives.
+     * A hidden tempo still emits beat-unit and per-minute, so the visible tempo survives.
      *
      * @param offset {@link UserOffset#NONE} for the song's own tempo, which the user cannot move
      */
@@ -163,9 +162,9 @@ final class DirectionBuilder {
      * The reader distinguishes this from the tempo form by {@code <metronome-note>} vs
      * {@code <beat-unit>}.
      *
-     * <p>The generated {@code Metronome} cannot express this form in a schema-valid order,
-     * whatever the construction order; {@code MusicXmlSerializer} restores it when the graph
-     * becomes text.
+     * <p>The generated {@code Metronome} marshals the relation after every note, whatever the
+     * construction order. {@code MusicXmlSerializer} moves it back, and is correct only for
+     * exactly one {@code <metronome-note>} after the relation, so this builds exactly that.
      */
     private static Direction buildMetricModulationDirection(
             BuildContext context, BeatChangeAttachment attachment) {

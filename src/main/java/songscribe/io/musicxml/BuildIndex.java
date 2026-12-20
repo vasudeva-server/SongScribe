@@ -28,9 +28,9 @@ import songscribe.dom.StaffElement;
 import songscribe.error.RuntimeError;
 
 /**
- * The {@code <note>} that each element of the song wrote, recorded by {@link NoteBuilder}. Elements
- * are matched by identity: {@code StaffElement} defines no {@code equals}/{@code hashCode}, and
- * value equality would collide equivalent rests and attach a span to the wrong note.
+ * The {@code <note>} that each element of the song wrote. Elements are matched by identity:
+ * {@code StaffElement} defines no {@code equals}/{@code hashCode}, and value equality would
+ * collide equivalent rests and attach a span to the wrong note.
  */
 final class BuildIndex {
 

@@ -25,7 +25,8 @@ import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
 
 /**
- * Everything every builder in the write path needs, and nothing that varies per call.
+ * What every builder of one write needs. {@code index} is the only member that changes: it fills
+ * as notes are built.
  */
 record BuildContext(
     Song song,

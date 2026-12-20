@@ -217,7 +217,8 @@ public enum ElementType {
     }
 
     /**
-     * A caller that holds a note, a grace note or a rest has a value to read.
+     * This type must be a note, a grace note or a rest; any other has no value, and asking is a
+     * defect of the caller.
      */
     public NoteValue requireNoteValue() {
         if (value == null) {

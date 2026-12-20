@@ -103,6 +103,11 @@ public final class TupletValidator {
         FERMATA,
         METRONOME_MARK,
         BAR_OR_BREATH_MARK,
+
+        /**
+         * A bar or a breath mark on the first or last element of the span. It is refused under
+         * both strictness modes, because a writer puts a tuplet's two brackets on notes.
+         */
         BAR_OR_BREATH_MARK_AT_END;
 
         private Reason reason() {
