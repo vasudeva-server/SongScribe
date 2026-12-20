@@ -62,6 +62,12 @@ final class ProxyMusicAccess {
 
     private ProxyMusicAccess() {}
 
+    /**
+     * An absent value is a damaged document, never a default: the default would be saved back as
+     * if the file had stated it.
+     *
+     * @param detail names the absent element or attribute
+     */
     static <T> T require(@Nullable T value, String detail) throws DamagedDocumentException {
         if (value == null) {
             throw new DamagedDocumentException(detail);
@@ -69,8 +75,6 @@ final class ProxyMusicAccess {
 
         return value;
     }
-
-
 
     static boolean isYes(@Nullable YesNo value) {
         return value == YesNo.YES;
@@ -154,7 +158,6 @@ final class ProxyMusicAccess {
         return repeat == null ? null : repeat.getDirection();
     }
 
-
     /**
      * {@code null} when it carries none.
      */
@@ -201,7 +204,6 @@ final class ProxyMusicAccess {
         require(pitch.getStep(), "<pitch> is missing its <step> element");
         return pitch;
     }
-
 
     /** {@code null} when the note carries none. */
     static @Nullable AccidentalValue accidentalValue(Note note) {

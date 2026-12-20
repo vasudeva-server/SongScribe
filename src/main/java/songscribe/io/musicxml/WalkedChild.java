@@ -72,10 +72,6 @@ sealed interface WalkedChild {
             return role.annotationHost();
         }
 
-        /**
-         * @return the element its {@code <ending>} marker binds to; {@code null} when the marker
-         *     binds to the next note
-         */
         @Nullable
         ElementInLine endingHost() {
             return role.endingHost();
@@ -110,9 +106,17 @@ sealed interface WalkedChild {
         @Nullable
         ElementInLine placed();
 
+        /**
+         * @return the element its {@code <ending>} marker binds to; {@code null} when the marker
+         *     binds to the next note
+         */
         @Nullable
         ElementInLine endingHost();
 
+        /**
+         * @return the element that an annotation stated before the barline binds to; {@code null}
+         *     when it binds to a later child
+         */
         @Nullable
         ElementInLine annotationHost();
 

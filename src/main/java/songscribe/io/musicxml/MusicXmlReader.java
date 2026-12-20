@@ -45,6 +45,24 @@ public final class MusicXmlReader {
         MusicXmlParser.warmUp();
     }
 
+    /**
+     * Refuses a file rather than load part of it, except that a span mark that does not pair is
+     * dropped and reported in the loaded song. A caller tells the refusals apart by their type; the
+     * user is shown one result for a damaged document.
+     *
+     * @throws IOException if the file cannot be read
+     * @throws songscribe.io.DamagedDocumentException if the document is not well-formed or is
+     *     damaged; if it lacks a value that every SongScribe that wrote MusicXML writes; if a value
+     *     is one its domain type refuses; or if a note or a barline element comes before the first
+     *     line
+     * @throws songscribe.io.ForeignSoftwareException if another program wrote the document
+     * @throws songscribe.io.UnsupportedVersionException if a SongScribe version that this program
+     *     does not read wrote the document
+     * @throws songscribe.io.NewerMajorVersionException if a SongScribe of a newer major version
+     *     than this program wrote the document
+     * @throws RefusedSongException if the document is well formed but states a song that the model
+     *     cannot hold, as {@link SongLoad#run} states
+     */
     public static SongLoad.LoadedSong read(File file)
         throws IOException, SAXException, RefusedSongException {
         return read(Files.readAllBytes(file.toPath()));

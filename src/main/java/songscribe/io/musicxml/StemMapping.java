@@ -45,7 +45,7 @@ final class StemMapping {
     }
 
     /**
-     * @throws DamagedDocumentException for {@code none} and {@code double}, which no stem writes
+     * Refuses {@code none} and {@code double}, which no stem writes.
      */
     static Direction fromMusicXml(StemValue stemValue) throws DamagedDocumentException {
         return LOOKUP.read(stemValue, new TagName(MusicXmlTags.STEM));

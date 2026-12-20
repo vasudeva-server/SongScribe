@@ -101,17 +101,12 @@ final class SpanPairing {
 
     private final DroppedMarks dropped;
 
-    // Every tuplet bracket the walk has closed, with no stated ratio when the file states
-    // none — a mapper cannot build a Tuplet, since the beat a stated-less ratio derives from may
-    // still change in a later measure while the walk is mid-part.
+    // A mapper cannot build a Tuplet: a ratio that the file does not state derives from the beat,
+    // which can still change in a later measure.
     private final List<PendingTuplet> pendingTuplets = new ArrayList<>();
 
-    // A mapper does not build an Ending, since whether the range is well formed is a load stage's
-    // question, not the walk's.
     private final List<PendingEnding> pendingEndings = new ArrayList<>();
 
-    // A mapper does not build a Hairpin, since whether the range is well formed, and whether it
-    // merges with another, is a load stage's question, not the walk's.
     private final List<PendingHairpin> pendingHairpins = new ArrayList<>();
 
     private final List<PendingBeam> pendingBeams = new ArrayList<>();
@@ -138,9 +133,7 @@ final class SpanPairing {
     }
 
     /**
-     * An ending is an intra-line span built on its {@code number="2"} stop. A start that no stop
-     * pairs with is a damaged mark, as is a stop that no start pairs with, a pair on two lines,
-     * and a pair with no note between its start and its stop.
+     * An ending is built on its {@code number="2"} stop.
      */
     void pairEndings(List<WalkedChild> children) throws SAXException {
         OpenEnding open = null;
@@ -222,9 +215,8 @@ final class SpanPairing {
     }
 
     /**
-     * Every wedge binds to the next note after it, including across a line break. A hairpin is an
-     * intra-line span, so a pair on two lines is a damaged mark, as is a start that no stop pairs
-     * with, a stop that no start pairs with, and a wedge that no note follows.
+     * Every wedge binds to the next note after it, including across a line break; a wedge that no
+     * note follows is a damaged mark.
      */
     void pairHairpins(List<WalkedChild> children) throws SAXException {
         var pendingWedges = new ArrayList<Unbound<Wedge>>();
@@ -339,9 +331,6 @@ final class SpanPairing {
             (offset, spanEnds, ends) -> pendingTrills.add(new PendingTrill(ends, offset)));
     }
 
-    /**
-     * The end is derived, not read from the file.
-     */
     private void readTies(List<NoteSite> notes) {
         for (var note : notes) {
             if (NoteMapper.startsTie(note.pmNote())) {
@@ -352,8 +341,6 @@ final class SpanPairing {
 
     /**
      * A note's start is taken before its stop, so a note carrying both bounds a span of one note.
-     *
-     * @param heading names the kind of span in a damage report
      */
     private <S> void pair(List<NoteSite> notes, ChangeHeading heading, MarkerReader<S> reader, Closer<S> closer)
         throws SAXException {

@@ -716,7 +716,8 @@ public final class Line implements LyricRun<Line> {
     }
 
     /**
-     * The tie need not hold: this does not judge it.
+     * The tie need not hold: this does not judge it. A note that is already tied is left as it
+     * is, and nothing is recorded for undo.
      *
      * @param anchor a note of this line that can carry a tie ({@link NoteElement#canCarryTie});
      *     while the song is replaying, the note the replayed record names, whichever line holds

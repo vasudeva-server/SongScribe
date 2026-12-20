@@ -29,8 +29,8 @@ import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 /**
- * The refusals of a damaged document. Each states, in the message of its
- * {@link DamagedDocumentException}, what was damaged.
+ * The refusals and the conversions of a damaged document. Each refusal states, in the message of
+ * its {@link DamagedDocumentException}, what was damaged.
  */
 public final class DocumentValidation {
 

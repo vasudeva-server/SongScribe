@@ -88,11 +88,8 @@ import songscribe.io.TagName;
  *
  * <p>Three children are deliberately not read: {@code <duration>} (recomputed from
  * {@code <type>} and its dots), {@code <alter>} (the written pitch comes from
- * {@code <step>}/{@code <octave>}), and the sounding {@code <tie>} ({@code <tied>} is the source
- * of truth for spans).
- *
- * <p>A {@code <breath-mark>} articulation is handed back to {@link MeasureMapper}, which appends
- * it as a separate {@code BREATH_MARK} element after this note.
+ * {@code <step>}/{@code <octave>}, which do not depend on the key), and the sounding
+ * {@code <tie>} ({@code <tied>} is the source of truth for spans).
  */
 final class NoteMapper {
 
@@ -209,11 +206,7 @@ final class NoteMapper {
         return ProxyMusicAccess.isRest(pmNote) ? value.rest() : value.note();
     }
 
-
     /**
-     * Pitch comes from {@code <step>} and {@code <octave>}, which do not depend on the key;
-     * {@code <alter>} is ignored on read.
-     *
      * @param note the bare note the writes are for, read only for its type
      * @return a list the caller may add to
      */
@@ -269,8 +262,6 @@ final class NoteMapper {
     }
 
     /**
-     * The accidental state comes from {@code <accidental>} and never from {@code <alter>}.
-     *
      * @return {@code null} when the note states no accidental
      */
     private static @Nullable Accidental readAccidental(Note pmNote, Set<NoteFact> facts)
@@ -562,7 +553,7 @@ final class NoteMapper {
     }
 
     /**
-     * Valid MusicXML may state any number of dots; the model holds at most two.
+     * Valid MusicXML may state any number of dots; the model holds up to {@link Dots#TWO}.
      */
     private static Dots dotsOf(int count, String element) throws SAXException {
         return DocumentValidation.convert(new TagName(element), count, Dots::of);
@@ -570,8 +561,6 @@ final class NoteMapper {
 
     /**
      * {@code <trill-mark>} is decorative; the wavy-line pair is what bounds the span.
-     *
-     * @return a marker whose start is the offset of the trill
      */
     static SpanMarker<UserOffset> trillMarker(Note pmNote) throws SAXException {
         UserOffset startOffset = null;

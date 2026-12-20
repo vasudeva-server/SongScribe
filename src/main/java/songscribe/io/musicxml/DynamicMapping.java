@@ -36,7 +36,7 @@ final class DynamicMapping {
 
     private static final MusicXmlLookup<DynamicType, String> LOOKUP = new MusicXmlLookup<>(
         EnumSet.allOf(DynamicType.class),
-        type -> ProxyMusicAccess.elementName(toMusicXml(new ObjectFactory(), type)));
+        type -> toMusicXml(new ObjectFactory(), type).getName().getLocalPart());
 
     private DynamicMapping() {}
 
@@ -58,8 +58,7 @@ final class DynamicMapping {
     }
 
     /**
-     * @param elementName the local name of a child of {@code <dynamics>}
-     * @throws DamagedDocumentException for a name that no dynamic writes
+     * Refuses the local name of a child of {@code <dynamics>} that no dynamic writes.
      */
     static DynamicType fromMusicXml(String elementName) throws DamagedDocumentException {
         return LOOKUP.read(elementName, new TagName(MusicXmlTags.DYNAMICS));

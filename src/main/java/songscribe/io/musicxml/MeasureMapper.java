@@ -50,9 +50,7 @@ import songscribe.io.TagName;
 
 /**
  * Maps the first {@code <part>} of an unmarshalled {@code <score-partwise>} onto the
- * {@link Song}'s {@link Line}s: the line split, the running key, the barlines and the notes. Each
- * {@code <note>} itself is mapped by {@link NoteMapper}; the marks a {@code <direction>} states are
- * bound by {@link DirectionMarks}, and the spans are paired by {@link SpanPairing}.
+ * {@link Song}'s {@link Line}s: the line split, the running key, the barlines and the notes.
  *
  * <p><b>Where a {@code <key>} lands</b> is decided by the measure it sits in: the measure that
  * opened the current line establishes that line's own {@link Line#setKey key}, and any other
@@ -61,10 +59,6 @@ import songscribe.io.TagName;
  * <p><b>Two children of {@code <key>} are deliberately not read.</b> {@code <cancel>} is derived
  * by {@code songscribe.dom.Key#accidentalsFrom}, so a document renders under this program's
  * cancellation policy; {@code <mode>} is never read because no SongScribe key has a mode.
- *
- * <p>A {@link Line} is committed to the song only once its elements are complete, so
- * {@code Line.addElement} appends in document order instead of inserting before a valid
- * terminal barline that lands mid-line.
  */
 final class MeasureMapper {
 
@@ -104,16 +98,11 @@ final class MeasureMapper {
     }
 
     /**
-     * The line the walk appends to. A {@code <key>} in the measure that started it establishes
-     * the line's own key; a {@code <key>} in any other measure is a mid-line change. No running key
-     * is carried: a line the file gave no {@code <key>} establishes none, so it inherits, which is
-     * what {@code KeyInheritance.settleAfterParsing} settles once the walk is over.
+     * The line the walk appends to, and the measure whose {@code <print>} started it.
      */
     private record OpenLine(LineDraft draft, int startMeasureIndex) {}
 
     private final Song song;
-
-    // The features the document declares; decides which per-note attributes the walk honors.
     private final Set<SupportedFeature> features;
 
     private final ReaderChanges changes = new ReaderChanges();
@@ -129,7 +118,8 @@ final class MeasureMapper {
     /**
      * A damaged span mark does not refuse the document: it is dropped and reported through
      * {@link Song#report}. Nor does a {@code <lyric>} whose number names no script: each line
-     * that lost one is reported once.
+     * that lost one is reported once. A {@code <key>}, a barline or a note before the first
+     * line refuses it.
      *
      * @return every tuplet, ending, hairpin, beam, trill and tie the file pairs, unjudged, each on
      *     a line of {@code song}
@@ -244,19 +234,9 @@ final class MeasureMapper {
         for (var key : attributes.getKey()) {
             applyFifths(ProxyMusicAccess.keyFifths(key), key.getRelativeX(), measureIndex);
         }
-
-        // <cancel> is deliberately not read. Which accidentals a key change cancels is derived
-        // from the change itself by songscribe.dom.Key.accidentalsFrom, so a document is rendered under
-        // this program's cancellation policy rather than under whichever one wrote the file.
-        // <mode> is likewise not read: no SongScribe key has a mode, and only files this program
-        // wrote get past the provenance gate, so an incoming <mode> is always the "major" this
-        // writer emitted.
     }
 
     /**
-     * A {@code <key>} in any measure other than the one that opened the line is a mid-line
-     * change, so only the notes <em>after</em> it are re-spelled.
-     *
      * @param relativeX {@code null} when the document does not state it
      */
     private void applyFifths(int fifths, @Nullable BigDecimal relativeX, int measureIndex) throws SAXException {

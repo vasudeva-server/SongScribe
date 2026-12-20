@@ -173,10 +173,8 @@ final class DirectionMarks {
     }
 
     /**
-     * A direction with no {@code placement} is no annotation, so its {@code <words>} describe its
-     * tempo.
-     *
-     * @return {@code null} when the direction has no such words
+     * @return {@code null} when the direction has no {@code <words>}, or has the words of an
+     *     annotation
      */
     private static @Nullable String descriptionOf(DirectionContent content) {
         var words = content.words();

@@ -22,7 +22,7 @@ Run by `/design-pass 16d2` — register row `16d2`, *Reader body*.
 | 1 Map | ✅ | ✅ | — | One system, the reader body (the six production types and fifteen tests of *Target*); after `HeaderMapper` (16d1), before `SongLoad`; no ownership question. Agent `aa213c468557db006`. |
 | 2 Class design | ✅ | ✅ | [plan](plan-2.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | [plan](plan-3.md) | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -133,45 +133,20 @@ to be. Deleted from the register when claimed.
 
 ## Findings raised
 
-- **→ Step 2.** `MeasureMapper.java:119-307` holds three jobs in one class: the line split and key walk,
-  the span pairing (the `pending*` fields and the `Open*` records), and the reading of directions and
-  tempos. `MeasureMapper` is 1258 lines.
-- **→ Step 3.** `Line.addTie` early return is dead for the reader: `resolveTies`
-  (`MeasureMapper.java:1094-1100`) gives at most one `PendingTie` per note.
-- **→ Step 3.** The refusal of `attachUnique` is unreachable from `MeasureMapper.java:705`, `:829`, `:841`
-  (one pending slot per kind, one site per host). Every caller knows statically which branch it takes,
-  detached or on the line (`DocumentValidation.java:62-68`).
-- **→ Step 3.** Absent values read as defaults or skipped: `ProxyMusicAccess.lyricNumber` (`:238-252`),
-  `integer(…, 0)` (`NoteMapper.java:529`, `:541`), `keyFifths` null (`MeasureMapper.java:393-397`),
-  the null return of the `applyFifths` draft (`:416-420`), `part != null` (`:294`), an unknown dynamic
-  ignored and a blank lyric dropped with no report (`NoteMapper.readNotations`, `mapLyric`).
-- **→ Step 3.** `Key.ofFifths` in a try/catch instead of `DocumentValidation.convert`
-  (`MeasureMapper.java:~430`); `hasStem`/`stemIsUp`, two booleans for three states;
-  `closeHairpin(…, boolean hasStop)` (`:997`); `noteTypeToken`, a nullable read with one caller.
-- **→ Step 4.** Stale comment in `walkBarline` ("unknown style/repeat combination", `~:522`), though
-  `BarlineStyleMapping.fromMusicXml` refuses; the class Javadoc of `MeasureMapper` after the split;
-  `lyricNumber` "Lenient, matching StaffElementIO".
 - **→ Step 5.** No test reads two glissandos in a row; `MusicXmlDamagedNumberReadTest` may pin the
   `trim()`; the two paths of `attachUnique` are untested (claimed). After step 2, the refusal is
   `DocumentValidation.uniqueAttachment`, and only the legacy readers call it (`StaffElementIO.attach`,
   `OriginalBodyReader.placeTempo`); the MusicXML binding (`DirectionMarks.put`) writes with `Line.write`
   and no refusal.
-- **→ Step 3.** `MeasureMapper.walkBarline` guards the replacement of the backward half with
-  `instanceof WalkedChild.BarlineChild`, which no input can fail: `pairMergedRepeats` pairs a forward half
-  only with an earlier barline.
-- **→ Step 3.** `DocumentValidation.statedAnnotation` drops and logs, where every other member of
-  `DocumentValidation` refuses or parses; the class Javadoc says "The refusals of a damaged document".
-  The corrupt-annotation item of *Findings claimed* decides it.
-- **→ Step 4.** `Line.java:725`: the Javadoc of `addTie` states that an anchor already tied is left as
-  it is (a legacy file can reach it, `LineIO.java:206-214`, `:234`). `MeasureMapper.walkBarline`: the
-  comment "unknown style/repeat combination" is stale. `NoteMapper.java:125`: `@param time` goes stale
-  after C7 of step 3. `DocumentValidation.java:36-39`: the class Javadoc after D2 of step 3.
-  `DroppedMarks.java:49`: `@param where` if D1 A of step 3 is built. `ProxyMusicAccess.java:239`:
-  "Lenient, matching StaffElementIO" goes with C8 of step 3.
-- **→ Step 4.** The return of `Line.addTie` for a tied anchor stays: `MusicEditOperations.toggleTieBetween`
-  (`ui/MusicEditOperations.java:185-188`) reaches it for an anchor tied to its next note and not to the end
-  of the selection. The contract of `addTie` states it. Step 4 also judges whether that toggle's no-op is
-  what the user expects; if it is not clear, it goes to *Domain promises decided*.
+- **→ Step 5.** `Line.addTie` states that a tied anchor is left as it is (step 4). Production reaches
+  that return only through `MusicEditOperations.toggleTieBetween` when `toggleTie` is called without the
+  `canToggleTie` gate, which fixes the selection's end to the anchor's own tie: with the gate, an anchor
+  tied to its next note is always tied to the selection's end, and the tie is removed. No reader gives
+  two `PendingTie`s on one anchor (`LineIO.pendingTieAnchors` is a set). So no user sees the no-op and
+  no domain promise is listed. Step 8 may judge whether the return should be a precondition.
+- **→ Step 5.** `MusicXmlReader.read(File)` now states its refusals. `MusicXmlParserTest` covers the
+  parser's; the body's (an absent required value, a value its domain type refuses, a `<key>`, a barline
+  or a note before the first line) have no test at the reader.
 - **→ Step 5.** Step 3 deleted `ProxyMusicAccessSupportsTest` (it pinned the retired empty answer for a
   score with no `<encoding>`), and changed two fixtures to what the writer writes: `FileWithNoLineReadTest`
   states no `<key>`, and the annotation of `MusicXmlDroppedMarkReadTest` states `halign`. The refusals
