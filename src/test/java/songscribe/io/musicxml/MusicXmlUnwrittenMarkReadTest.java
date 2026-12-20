@@ -37,6 +37,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 import songscribe.dom.Direction;
 import songscribe.dom.NoteValue;
+import songscribe.dom.Syllabic;
 import songscribe.io.DamagedDocumentException;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -109,6 +110,10 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     private static final String WRITTEN_LYRIC_NUMBER = "1";
     private static final String NON_NUMERIC_LYRIC_NUMBER = "x";
 
+    private static final String LYRIC_EXTEND = "extend";
+    private static final String SECOND_MEASURE_NUMBER = "2";
+    private static final String CHANGED_FIFTHS = "1";
+
     /**
      * @param writtenBody the measure body with a mark that SongScribe writes
      * @param unwrittenBody the same body with the mark replaced by one that it never writes
@@ -176,6 +181,14 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
                 annotationDirection() + middleCEighth(), HALIGN_LEFT_ATTRIBUTE),
             withoutPart("a lyric with no number",
                 lyricBody(), lyricNumberAttribute(WRITTEN_LYRIC_NUMBER)),
+            withoutPart("a lyric with no syllabic",
+                lyricBody(), element(MusicXmlRoundTripSupport.SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())),
+            withoutPart("a lyric extension with no type",
+                extendedLyricBody(), ' ' + attr(MusicXmlRoundTripSupport.ATTR_TYPE, MusicXmlRoundTripSupport.TYPE_START)),
+            new UnwrittenMarkCase("a key change after a note in the same measure",
+                keyChangeAfter(barlineBody(BarStyle.LIGHT_HEAVY.value())), keyChangeAfter(middleCEighth())),
+            new UnwrittenMarkCase("a key change on a line with no element",
+                keyChangeAfter(barlineBody(BarStyle.LIGHT_HEAVY.value())), keyChangeAfter("")),
             new UnwrittenMarkCase("a lyric whose number is no integer",
                 lyricBody(), lyricBody().replace(
                     lyricNumberAttribute(WRITTEN_LYRIC_NUMBER), lyricNumberAttribute(NON_NUMERIC_LYRIC_NUMBER)))
@@ -208,6 +221,25 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
 
     private static String lyricBody() {
         return middleCEighth(lyricNumbered(Integer.parseInt(WRITTEN_LYRIC_NUMBER)));
+    }
+
+    /** A lyric that continues into the next note, stating the {@code type} of its {@code <extend>}. */
+    private static String extendedLyricBody() {
+        var extension = emptyTag(
+            LYRIC_EXTEND, MusicXmlRoundTripSupport.ATTR_TYPE, MusicXmlRoundTripSupport.TYPE_START);
+
+        return middleCEighth(lyricNumbered(Integer.parseInt(WRITTEN_LYRIC_NUMBER))
+            .replace(closeTag(MusicXmlRoundTripSupport.LYRIC), extension + closeTag(MusicXmlRoundTripSupport.LYRIC)));
+    }
+
+    /** {@code before}, then a second measure that begins with a key change on the same line. */
+    private static String keyChangeAfter(String before) {
+        return before
+            + closeTag(MusicXmlRoundTripSupport.MEASURE) + '\n'
+            + openTag(MusicXmlRoundTripSupport.MEASURE, MusicXmlRoundTripSupport.ATTR_NUMBER, SECOND_MEASURE_NUMBER) + '\n'
+            + element(MusicXmlRoundTripSupport.ATTRIBUTES,
+                element(MusicXmlRoundTripSupport.KEY, element(MusicXmlRoundTripSupport.FIFTHS, CHANGED_FIFTHS)))
+            + middleCEighth();
     }
 
     private static String lyricNumberAttribute(String number) {

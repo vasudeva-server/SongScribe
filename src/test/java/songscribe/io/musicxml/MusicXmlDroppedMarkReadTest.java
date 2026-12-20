@@ -111,7 +111,13 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
     private static final String TUPLET_ACTUAL_NOTES_BELOW_GRADES = "1";
     private static final String TUPLET_ACTUAL_NOTES_ABOVE_GRADES = "8";
 
+    /** An {@code <actual-notes>} one past the largest {@code int}. */
+    private static final String TUPLET_ACTUAL_NOTES_BEYOND_INT = Long.toString(Integer.MAX_VALUE + 1L);
+
     private static final String NO_NORMAL_NOTES = "0";
+
+    /** A note markup that leaves the {@code <time-modification>} out. */
+    private static final String NO_TIME_MODIFICATION = "";
 
     private static final String NEW_SYSTEM =
         "      " + emptyTag(MusicXmlRoundTripSupport.PRINT, MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM, MusicXmlRoundTripSupport.YES) + '\n';
@@ -275,6 +281,15 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
                 dropped(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER)),
             new DroppedMarkCase("a tuplet whose actual-notes is above every grade",
                 threeNoteTuplet(timeModification(TUPLET_ACTUAL_NOTES_ABOVE_GRADES, TRIPLET_NORMAL_NOTES)), 3,
+                dropped(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER)),
+            new DroppedMarkCase("a hairpin's end that no hairpin is open for",
+                middleCEighth() + wedge(MusicXmlRoundTripSupport.TYPE_STOP) + middleCEighth(), 2,
+                dropped(ChangeHeading.HAIRPINS_REMOVED, MarkDamage.NO_START)),
+            new DroppedMarkCase("a tuplet whose start states no time modification",
+                threeNoteTuplet(NO_TIME_MODIFICATION), 3,
+                dropped(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER)),
+            new DroppedMarkCase("a tuplet whose actual-notes is no int",
+                threeNoteTuplet(timeModification(TUPLET_ACTUAL_NOTES_BEYOND_INT, TRIPLET_NORMAL_NOTES)), 3,
                 dropped(ChangeHeading.TUPLETS_REMOVED, MarkDamage.TUPLET_NUMBER)),
             new DroppedMarkCase("a tuplet with a normal-type and no positive normal-notes",
                 threeNoteTuplet(timeModification(TRIPLET_ACTUAL_NOTES, NO_NORMAL_NOTES)), 3,

@@ -24,7 +24,7 @@ Run by `/design-pass 16d2` — register row `16d2`, *Reader body*.
 | 3 Unrepresentable states and placement | ✅ | ✅ | [plan](plan-3.md) | |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | mutation not run: no case worth investigating |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -137,5 +137,18 @@ to be. Deleted from the register when claimed.
   only through `MusicEditOperations.toggleTieBetween` when `toggleTie` is called without the
   `canToggleTie` gate; no reader gives two `PendingTie`s on one anchor. No user sees the no-op, so no
   domain promise is listed. Step 8 may judge whether the return should be a precondition.
+
+- **→ Step 8.** `NoteMapper.map`'s `case StaffElement other` is reached by no input: `elementTypeOf` yields only
+  note, grace and rest types. No form types it without a runtime check, because `ElementType` is one enum for every
+  element and `NoteValue.note()`/`rest()` return an untyped `ElementType`; `NoteElement(ElementType)` and
+  `RestElement(ElementType)` (`dom/NoteElement.java:61`, `dom/RestElement.java:38`) accept any of them. A typed fix
+  means splitting `ElementType` or typing `NoteValue.note()`/`rest()`, which reaches every user of both.
+- **→ Step 8.** Regions left alone because the contract promises nothing about them (a hand-edited file or a
+  schema-impossible value): `MeasureMapper` `print` without `new-system` and a child other than print, attributes, barline,
+  note or direction (`:183`, `:196`); a repeat partner scan with a non-left barline or a `print` without
+  `new-system` (`:305`, `:313`); several `<notations>` on one note (`NoteMapper.notationChildren`); `<wavy-line type="continue">`;
+  an absent `<actual-notes>` (the schema requires it); `WalkedChild.ForwardHalf/BackwardHalf.endingHost` (a merged repeat cannot
+  anchor an ending); `DirectionMarks.bindMetronomes` with no children; `ProxyMusicAccess.isYes` and `jaxbValues` partial
+  branches; `MusicXmlReader.read(File)` (the file path is tested through `SongFileLoader`).
 
 ## Domain promises decided

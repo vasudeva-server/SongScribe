@@ -74,7 +74,14 @@ final class SpanPairing {
      */
     private record AwaitingNote(UserOffset offset, Line line) implements OpenEnding {}
 
-    private record Anchored(ElementInLine anchor, UserOffset offset) implements OpenEnding {
+    /**
+     * @param lastSeen the last element met since the start, the anchor itself until another is met
+     */
+    private record Anchored(ElementInLine anchor, UserOffset offset, ElementInLine lastSeen) implements OpenEnding {
+
+        Anchored(ElementInLine anchor, UserOffset offset) {
+            this(anchor, offset, anchor);
+        }
 
         @Override
         public Line line() {
@@ -137,7 +144,6 @@ final class SpanPairing {
      */
     void pairEndings(List<WalkedChild> children) throws SAXException {
         OpenEnding open = null;
-        ElementInLine lastElement = null;
 
         for (var child : children) {
             if (child instanceof WalkedChild.NoteChild noteChild && open instanceof AwaitingNote awaiting) {
@@ -163,11 +169,12 @@ final class SpanPairing {
                             ? new Anchored(host, offset)
                             : new AwaitingNote(offset, barlineChild.line());
                     } else if (marker.number() == EndingNumber.SECOND && isStop) {
-                        if (open == null) {
-                            dropped.dropDamaged(
+                        switch (open) {
+                            case null -> dropped.dropDamaged(
                                 ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START, ChangeLines.on(barlineChild.line()));
-                        } else {
-                            closeEnding(open, host != null ? host : lastElement);
+                            case AwaitingNote awaiting -> dropped.dropDamaged(
+                                ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, ChangeLines.on(awaiting.line()));
+                            case Anchored anchored -> closeEnding(anchored, host != null ? host : anchored.lastSeen());
                         }
 
                         open = null;
@@ -181,24 +188,16 @@ final class SpanPairing {
 
             var childLastElement = child.lastElement();
 
-            if (childLastElement != null) {
-                lastElement = childLastElement;
+            if (childLastElement != null && open instanceof Anchored anchored) {
+                open = new Anchored(anchored.anchor(), anchored.offset(), childLastElement);
             }
         }
 
         dropOpenEnding(open);
     }
 
-    /**
-     * @param end {@code null} when no element precedes the stop
-     */
-    private void closeEnding(OpenEnding open, @Nullable ElementInLine end) {
-        if (!(open instanceof Anchored anchored) || end == null) {
-            dropped.dropDamaged(ChangeHeading.ENDINGS_REMOVED, MarkDamage.UNBOUND, ChangeLines.on(open.line()));
-            return;
-        }
-
-        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, new SpanEnds(anchored.anchor(), end));
+    private void closeEnding(Anchored open, ElementInLine end) {
+        var ends = endsOnOneLine(ChangeHeading.ENDINGS_REMOVED, new SpanEnds(open.anchor(), end));
 
         if (ends != null) {
             pendingEndings.add(new PendingEnding(ends, open.offset()));

@@ -46,9 +46,12 @@ public final class MusicXmlReader {
     }
 
     /**
-     * Refuses a file rather than load part of it, except that a span mark that does not pair is
-     * dropped and reported in the loaded song. A caller tells the refusals apart by their type; the
-     * user is shown one result for a damaged document.
+     * Refuses a file rather than load part of it, except that a mark the song cannot keep is
+     * dropped and the rest is read: a span mark that does not pair or does not fit on one line, and
+     * a lyric whose number names no script, are reported in the loaded song; a syllable or an
+     * annotation with no text is dropped without a report. A retired accidental reads as its
+     * replacement, and a hidden tempo is shown; each is reported. A caller tells the refusals apart
+     * by their type; the user is shown one result for a damaged document.
      *
      * @throws IOException if the file cannot be read
      * @throws songscribe.io.DamagedDocumentException if the document is not well-formed or is
