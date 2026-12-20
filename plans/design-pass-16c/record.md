@@ -30,7 +30,7 @@ Run by `/design-pass 16c` — register row `16c`, *MusicXML writer*.
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | Findings agent a54891e65b9a90bff wrote `findings-3.md`. |
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
-| 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
+| 6 Coverage and mutation | ✅ | n/a | — | |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
@@ -109,6 +109,11 @@ to be. Deleted from the register when claimed.
   stricter and independent check; no test compares the two.
 
 ## Findings raised
+
+- **→ Step 9.** Step 6 deleted the glissando guards of `NoteSpanBuilder.applyGlissandos` (no next
+  note, a grace note as the stop), which item 18 of `findings-3.md` kept: `hasGlissandoWithoutSecondNote`
+  (`StaffElementRun`) with `isPitchedNote` excludes both, and the load pass and `Line.settleGlissandoOutOf`
+  keep it true. The report of step 9 names this departure from the gate.
 
 - **→ Pass owning `dom`.** `Beam.Member` could carry "a member alone in a run has a stub"
   (`NoteSpanBuilder.hookValue`'s throwing arm). `Tuplet` allows a non-note end element.

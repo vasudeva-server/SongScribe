@@ -582,7 +582,7 @@ final class MeasureBuilder {
         var content = output.content();
         var items = content.items();
         var position = positionOf(items, content.note());
-        var next = position + 1 < items.size() ? items.get(position + 1) : null;
+        var next = items.get(position + 1);
         Barline barline;
 
         if (next instanceof Barline following && isInvisibleRightBarline(following)) {

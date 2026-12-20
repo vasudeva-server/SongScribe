@@ -256,7 +256,8 @@ final class NoteSpanBuilder {
     }
 
     /**
-     * Glissandos are intra-line: a dangling one on the last note of a line emits no stop.
+     * Every note with a glissando is directly followed by a pitched note, which a song keeps
+     * true; the stop lands on it, and a glissando never crosses a line.
      */
     private static void applyGlissandos(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
         for (var entry : lines) {
@@ -269,18 +270,7 @@ final class NoteSpanBuilder {
                     continue;
                 }
 
-                var targetIndex = i + 1;
-
-                // The stop always lands on the true host: a glissando may start on a grace note,
-                // but it never terminates on one.
-                if (targetIndex < emitted.size()) {
-                    var target = emitted.get(targetIndex);
-
-                    if (!target.getType().isGraceNote()) {
-                        addSlide(context, target, StartStop.STOP);
-                    }
-                }
-
+                addSlide(context, emitted.get(i + 1), StartStop.STOP);
                 addSlide(context, source, StartStop.START);
             }
         }
