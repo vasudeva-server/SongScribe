@@ -34,6 +34,9 @@ import songscribe.dom.LineRest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.Ss;
+import songscribe.font.DocumentFonts;
+import songscribe.font.FontKey;
+import songscribe.font.FontSize;
 import songscribe.io.DamagedDocumentException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,7 +56,8 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
  * A file that states a number which the song cannot hold is refused, and no song is made from it.
  * The corpus is the damaged files below, each one with one number that is out of its range: a page
  * width that is not positive or not finite, a line rest below {@link LineRest#MIN_SS} or not
- * finite, a row height adjustment that is no number, and a position of a note that is outside the
+ * finite, a row height adjustment that is no number, a font size that is not a whole number or lies
+ * outside {@link FontSize#MIN}..{@link FontSize#MAX}, and a position of a note that is outside the
  * range of a {@code double}.
  */
 class MusicXmlDamagedNumberReadTest extends UnitTest {
@@ -66,6 +70,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     private static final double VALID_ROW_HEIGHT_ADJUSTMENT_SS = 1.5;
     private static final double VALID_NOTE_OFFSET_TENTHS = 25.0;
 
+    private static final String DECIMAL_FONT_SIZE = "12.5";
     private static final String NOT_A_NUMBER = "NaN";
     private static final String INFINITY = "Infinity";
     private static final String ZERO = "0";
@@ -97,6 +102,9 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
                 () -> withField(MiscellaneousField.DEFAULT_REST_LENGTH, INFINITY)),
             new DamagedFileCase("a row height adjustment that is no number",
                 () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, NOT_A_NUMBER)),
+            new DamagedFileCase("a font size below the minimum", () -> withTitleFontSize(Integer.toString(FontSize.MIN - 1))),
+            new DamagedFileCase("a font size above the maximum", () -> withTitleFontSize(Integer.toString(FontSize.MAX + 1))),
+            new DamagedFileCase("a font size that is not a whole number", () -> withTitleFontSize(DECIMAL_FONT_SIZE)),
             new DamagedFileCase("a position of a note outside the range of a double", () -> withNoteOffset(OUT_OF_RANGE))
         );
     }
@@ -110,7 +118,7 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
     /**
      * @param document the file's text, with a valid number where the damaged files have a bad one
      * @param numberRead the number that the song holds, read through its public API
-     * @param expected the number the file states, in staff spaces
+     * @param expected the number the file states, in the unit that the song holds it in
      */
     private record ValidFileCase(String description, Callable<String> document, ToDoubleFunction<Song> numberRead,
                                  double expected) {
@@ -135,6 +143,14 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
                 () -> withField(MiscellaneousField.ROW_HEIGHT_ADJUSTMENT, Double.toString(VALID_ROW_HEIGHT_ADJUSTMENT_SS)),
                 song -> song.getRowHeightAdjustmentSs().value(),
                 VALID_ROW_HEIGHT_ADJUSTMENT_SS),
+            new ValidFileCase("the minimum font size",
+                () -> withTitleFontSize(Integer.toString(FontSize.MIN)),
+                MusicXmlDamagedNumberReadTest::titleFontSize,
+                FontSize.MIN),
+            new ValidFileCase("the maximum font size",
+                () -> withTitleFontSize(Integer.toString(FontSize.MAX)),
+                MusicXmlDamagedNumberReadTest::titleFontSize,
+                FontSize.MAX),
             new ValidFileCase("a position of a note",
                 () -> withNoteOffset(Double.toString(VALID_NOTE_OFFSET_TENTHS)),
                 song -> song.getLine(0).getElement(0).getUserXOffset().value(),
@@ -156,6 +172,19 @@ class MusicXmlDamagedNumberReadTest extends UnitTest {
 
     private static String withField(MiscellaneousField field, String text) {
         return scoreWithIdentification("", miscellaneousField(field, text));
+    }
+
+    /** A file whose title font states a face that exists and {@code sizeText} as its size. */
+    private static String withTitleFontSize(String sizeText) {
+        var fontFields = FontFields.from(FontKey.TITLE);
+        var face = DocumentFonts.defaultFonts().getFont(FontKey.TITLE).getPSName();
+
+        return scoreWithIdentification(
+            "", miscellaneousField(fontFields.name(), face) + miscellaneousField(fontFields.size(), sizeText));
+    }
+
+    private static double titleFontSize(Song song) {
+        return song.getFonts().getFont(FontKey.TITLE).getSize();
     }
 
     /** The written file of a song with one note, whose stated offset is then replaced. */

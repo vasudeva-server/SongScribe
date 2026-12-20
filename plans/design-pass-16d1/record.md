@@ -16,7 +16,7 @@ Run by `/design-pass 16d1` — register row `16d1`, *Reader header*.
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | `HeaderMapper.FontAttributes` keeps its two `@Nullable` components: they hold the attributes as the graph gives them, and `applyFont` refuses an absent one. The `lineWidth` parameter is gone from the MusicXML route (`SongFileLoader.loadMusicXml` to `HeaderMapper.read`), not only unused. |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -47,8 +47,6 @@ delete every note that no later step acts on. A finding for a later step goes in
 Carry-forward items taken from the register at step 0, and what each turned out
 to be. Deleted from the register when claimed.
 
-- `HeaderRoundTripTest`, `MusicXmlDateReadTest` and `io/SongNumberReadTest` (pass 12b) are untriaged.
-  Their subject is what the reader takes from a file. `SongNumberReadTest` reads both formats.
 
 ## Findings raised
 
@@ -63,13 +61,6 @@ register at step 9, before this file is deleted.
   production code uses it: only `HeaderBuilder` reads `Song.getRowHeightAdjustmentSs`, and only
   `ScoreHeader.applyTo` and `MutationReplayer` call the setter. `Song` also holds four adjacent `String`
   text fields (`underLyrics`, `banglaLyrics`, `translatedLyrics`, `footnotes`).
-- **→ Step 5.** `HeaderRoundTripTest` and `MusicXmlDamagedNumberReadTest` pin the decimal font-size
-  path and the line-width path. A guard test is allowed only for the `LineRest` and `LineWidth`
-  conversions.
-- **→ Step 5.** The contract of `HeaderMapper.read` lists the refusals of a damaged file; a test that
-  pins one of them is a guard reached only by corrupt file input and is allowed. A test that a file of
-  an older SongScribe (a role with neither `FontFields`) keeps its `<defaults>` or credit font derives
-  from the same contract.
 - **→ Step 9.** Add the header elements to the parenthesis of *Marks SongScribe never writes* in the
   register (findings 3, decision 1).
 

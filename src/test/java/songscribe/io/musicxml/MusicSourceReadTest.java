@@ -74,7 +74,7 @@ class MusicSourceReadTest extends UnitTest {
     ) throws Exception {
         var expected = wordsSource == LyricsSource.OTHER ? MusicSource.OTHER : MusicSource.PERSON;
         var xml = scoreWithIdentification(
-            "", miscellaneousField(MiscellaneousField.LYRICS_SOURCE, wordsSource.name()));
+            "", miscellaneousField(MiscellaneousField.LYRICS_SOURCE, LyricsSourceMapping.toMusicXml(wordsSource)));
 
         assertThat(parse(xml).getMetadata().attribution().music().credit().source()).isEqualTo(expected);
     }
