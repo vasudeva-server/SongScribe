@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16d1 | Reader header | `io/musicxml`: `HeaderMapper` | 🔄 | The header of the live boundary: `movement-*`, `identification`, `defaults` and `credit` into the song's metadata and stored layout. Tests (`io/musicxml` unless named): `HeaderRoundTripTest`, `MusicXmlDateReadTest`, `MusicSourceReadTest`, `io/SongNumberReadTest`. |
 | 16d2 | Reader body | `io/musicxml`: `MusicXmlReader`, `SongMapper`, `MeasureMapper`, `NoteMapper`, `ProxyMusicAccess`; `io`: `ReadAnnotation` | ⏳ | The body of the live boundary — converts measures into domain types, and orders the header and the body. Takes the items both halves share. Tests (`io/musicxml`): `ReaderCase`, `FileWithNoLineReadTest`, `GraceGlissandoReadTest`, `MusicXmlDamagedNumberReadTest`, `MusicXmlTempoReadTest`, `UnknownLyricNumberReadTest`, `MusicXmlNoteBoundsTest`, `MusicXmlLyricChainTest`, `MusicXmlDroppedMarkReadTest`, `MusicXmlUnwrittenMarkReadTest`, `ProxyMusicAccessSupportsTest`, `MusicXmlAnnotationTest`, `MusicXmlTieTest`, `MusicXmlOffsetRoundTripTest`, `UnstorableCharacterRoundTripTest`. |
 | 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
@@ -162,8 +161,8 @@ reviewed. A type that is neither here nor in a row's *Where* column is not
 reviewed.
 
 - Whole packages: `engraving`, `lifecycle`, `lint`, `message/mutation`, `report`, `smufl`
-- `font`: `AttributionFonts`, `FontDescription`, `InstalledFonts`, `LocalFonts`, `LyricBoxMetrics`,
-  `MusescoreIconFont`, `TextMeasurement`
+- `font`: `AttributionFonts`, `DocumentFont`, `FontDescription`, `FontSize`, `InstalledFonts`,
+  `LocalFonts`, `LyricBoxMetrics`, `MusescoreIconFont`, `TextMeasurement`
 - `ui/action`: `ActionPresentation`, `MirroredUIAction`, `PreferenceToggleAction`,
   `ScoreFocusedEditAction`, `ToggleUIAction`
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
@@ -179,10 +178,10 @@ reviewed.
   `OriginalBodyReader`, `StoredLyric`, `TagName`
 - `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `BarlineStyleMapping`, `BeatUnitMapping`,
   `BuildContext`, `CreatorType`, `CreditType`, `DirectionBuilder`, `EndingNumber`, `FontFields`,
-  `ForeignSoftwareException`, `HeaderBuilder`, `LyricBuilder`, `MeasureBuilder`,
-  `MiscellaneousField`, `MusicXmlBinding`, `MusicXmlLookup`, `MusicXmlParser`, `MusicXmlSerializer`,
+  `ForeignSoftwareException`, `HeaderBuilder`, `HeaderMapper`, `LyricBuilder`, `LyricsSourceMapping`,
+  `MeasureBuilder`, `MiscellaneousField`, `MusicSourceMapping`, `MusicXmlBinding`, `MusicXmlLookup`, `MusicXmlParser`, `MusicXmlSerializer`,
   `MusicXmlTags`, `MusicXmlUnits`, `MusicXmlWriter`, `NewerMajorVersionException`, `NoteBuilder`,
-  `NoteSpanBuilder`, `NoteTypeMapping`, `PitchSpelling`, `RelativeTenths`, `ScorePartwiseBuilder`,
+  `NoteSpanBuilder`, `NoteTypeMapping`, `PitchSpelling`, `RelativeTenths`, `ScoreHeader`, `ScorePartwiseBuilder`,
   `SoftwareProvenance`, `SupportedFeature`, `SyllabicMapping`, `Ticks`,
   `UnsupportedVersionException`, `WedgeTypeMapping`, `WrittenNotes`, `XmlToken`
 - `dom`: `Accidental`, `AccidentalChain`, `AccidentalScanView`, `AccidentalState`,
@@ -199,7 +198,7 @@ reviewed.
   `FermataAttachment`, `FileDate`, `GlissandoLoadPass`, `GlyphAppearance`, `GracePairLyrics`,
   `Hairpin`, `IndexedList`, `IntrinsicHeight`, `Key`, `KeyChangeElement`, `KeyChangeSite`,
   `KeyChangeStranding`, `KeyEdit`, `KeyInheritance`, `KeySignatureAppearance`, `KeySignatureExtent`, `KeyedMarks`,
-  `Line`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
+  `Line`, `LineContent`, `LineDraft`, `LineJudgedPendingSpan`, `LineRange`, `LineRest`, `LineSpans`, `LineWidth`, `LoadSession`, `Lyric`, `LyricAt`, `LyricChain`,
   `LyricEdit`, `LyricLoadPass`, `LyricPosition`, `LyricRun`, `LyricWrite`, `LyricsSource`, `MarkDamage`,
   `MarkEnds`,
   `MetronomeAttachment`, `MetronomeMarks`, `ModificationRule`, `ModificationRules`,
@@ -469,10 +468,12 @@ the reason for it is still in hand.
     (`ui/component/score/PreviewElementInserter.java:254`,
     `ui/component/score/PreviewElementManager.java:731`, `ui/edit/EditModeManager.java:249`), and
     `ScoreViewController.invalidateMetadataViews` (`ui/component/ScoreViewController.java:433`) is
-    an exhaustive switch over the `DocumentMutation` records, so the planned editors for the lyric
-    texts, the footnotes and the row height adjustment (`TODOS.md`) classify their record there.
-    `LyricsChange`, `FootnotesChange` and `RowHeightAdjustmentChange` have no edit that makes them
-    today.
+    an exhaustive switch over the `DocumentMutation` records, so the planned editor for the under,
+    Bangla and translated lyrics (`TODOS.md`) classifies its record there, as will an editor of the
+    footnotes or the row height adjustment, which no plan names yet. `LyricsChange`, `FootnotesChange`
+    and `RowHeightAdjustmentChange` have no edit that makes them today. The only reader of the row
+    height adjustment is `HeaderBuilder` (`io/musicxml/HeaderBuilder.java:208`), so it changes nothing
+    on screen; *Settled promises* (*Spacing*) states that it stays so until a UI edits it.
 - **→ Pass 25.** `e2e/PitchMoveSignsTest` and `e2e/PreviewHoverTest` were added by pass 13 and are
   untriaged: their subjects are the signs after a pitch drag or an arrow-key move, and the hover
   preview.
@@ -584,11 +585,11 @@ the reason for it is still in hand.
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
 - **→ Pass 16d2.** The map of row 16d split the reader into the header (`16d1`, `HeaderMapper` alone) and the body (`16d2`). It settled that
-  each item both halves share belongs to `16d2`: `ProxyMusicAccess` (the header calls `require` at eight
-  places, `firstJaxbValue` at two in `HeaderMapper.mapCredit`, and `jaxbValues`; `SongMapper` calls `supports`, `:43`); `SongMapper`,
-  whose one rule — the stored layout before the song, `applyTo` before the measures (`:38-43`) — names
+  each item both halves share belongs to `16d2`: `ProxyMusicAccess` (the header calls `require` at eleven
+  places and `firstJaxbValue` at two in `HeaderMapper.mapCredit`; it no longer calls `jaxbValues`; `SongMapper` calls `supports`, `:42`); `SongMapper`,
+  whose one rule — the stored layout before the song, `applyTo` before the measures (`:37-42`) — names
   members of both halves; the `MusicXmlUnits` wrappers (below); and the two mixed tests,
-  `MusicXmlDamagedNumberReadTest` (page width, line rest, row height and a note offset) and
+  `MusicXmlDamagedNumberReadTest` (page width, line rest, row height, a note offset, and the font rows) and
   `UnstorableCharacterRoundTripTest` (title and Bengali lyrics, an annotation and two tempos). The map
   also settled that the span pairing of `MeasureMapper` (`resolve*` and the `Open*` records,
   `MeasureMapper.java:195`, which read its `pending*` and `changes` fields) is part of `16d2`, not a
@@ -627,28 +628,60 @@ the reason for it is still in hand.
   `DocumentValidationTest` does not test its two paths — the refusal of a second attachment of one kind,
   and the write to a detached element — so 16d2 tests them where they land.
 - **→ Pass 16d2.** `MusicXmlUnits.parseIntOrThrow` and `parseDoubleOrThrow` are not unit conversions: each
-  trims the text and calls the `DocumentValidation` member of the same name. Callers:
-  `HeaderMapper.applyLineRest`, the `ROW_HEIGHT_ADJUSTMENT` case of `HeaderMapper.applyMiscField`, `HeaderMapper.fontSize`, `musicxml/MeasureMapper.java:875`.
+  trims the text and calls the `DocumentValidation` member of the same name. `parseIntOrThrow` has one
+  caller, `musicxml/MeasureMapper.java:875`. `parseDoubleOrThrow` has three, all in the header:
+  `HeaderMapper.applyLineRest`, the `ROW_HEIGHT_ADJUSTMENT` case of `HeaderMapper.applyMiscField`, and
+  `HeaderMapper.fontSize`.
   `NoteMapper.java:203` trims the note type token in the same way
   (`ProxyMusicAccess.requireNoteTypeToken(pmNote).trim()`). Row 16d2 decides whether a SongScribe-written
   file ever needs the `trim()`, then deletes the wrappers or makes them a reader member. The header's
-  calls change with them; pass 16d1 leaves them as they are.
+  three calls of `parseDoubleOrThrow` change with them.
 - **→ Pass 16d2.** The tables hand the reader the graph's own enums: `AccidentalMapping`,
   `BarlineStyleMapping`, `SyllabicMapping`, `WedgeTypeMapping`, `PitchSpelling` and (as `String`, because
   `NoteType.getValue()` is a `String`) `NoteTypeMapping` and `BeatUnitMapping`. Each `fromMusicXml`
   refuses a value the writer never writes with `DamagedDocumentException`, naming the element; do not add
   a lookup that skips one. `ProxyMusicAccess.pitch`, `barStyle`, `endingMarker` and `wedgeType` throw for an
   absent value that the writer always writes; the accidental and the repeat stay optional.
-  `SupportedFeature.declaredIn` takes `ProxyMusicAccess.supports(score)` (`SongMapper.java:60`), so the
+  `SupportedFeature.declaredIn` takes `ProxyMusicAccess.supports(score)` (`SongMapper.java:42`), so the
   vocabulary never calls `ProxyMusicAccess`. `RelativeTenths` carries a document offset as one value.
 - **→ Pass 16d2.** `MusicXmlParser.parse` (`io/musicxml/MusicXmlParser.java:127`) has a full contract
   of its refusals: `DamagedDocumentException` for a damaged document, and
   `ForeignSoftwareException`, `UnsupportedVersionException` and `NewerMajorVersionException`
-  (all `SAXException`s) for who wrote it, judged before the body is read. `MusicXmlReader.read(File, Ss)`
-  (`MusicXmlReader.java:53`) declares only `SAXException` and has no Javadoc contract, so its
+  (all `SAXException`s) for who wrote it, judged before the body is read. `MusicXmlReader.read(File)`
+  (`MusicXmlReader.java:48`) declares `IOException`, `SAXException` and `RefusedSongException` and has no
+  Javadoc contract of its refusals, so its
   callers (`SongFileLoader`, which tells the four apart) cannot learn the refusals from it. Row 16d2
   writes the contract of `read` so that it carries them. `MusicXmlParserTest` already covers each
   refusal at the parser.
+- **→ Pass 16d2.** Pass 16d1 made the header refuse a file that lacks a value that every SongScribe
+  since `SoftwareProvenance.MIN_VERSION` writes, through `ProxyMusicAccess.require`, and the body follows the same rule
+  (`guides/subsystems/musicxml.md`). The header reads `<page-width>` with `MusicXmlUnits.statedSs`
+  (`HeaderMapper.java:148`), which answers null for an absent value and is wrapped in `require`;
+  `offsetSs` (`MusicXmlUnits.java:119`) reads that null as 0, because the writer omits an offset at its
+  default. `HeaderMapper.read(ScorePartwise)`, `SongMapper.map` and `MusicXmlReader.read(File)` take no
+  line width: the stored layout of a MusicXML file is always the file's. 16d2 does not add one back.
+- **→ Pass 16e.** `SongFileLoader.load(File, LineWidth)` takes the width for a `.mssw` song alone,
+  because a `.mssw` document states none; the MusicXML route, `loadMusicXml(File)`, takes no width.
+  `LineWidth` (`dom/LineWidth.java`, reviewed by pass 16d1) is the type of the width everywhere
+  (`SongDocument`, `ScoreView`, `PageModel.getDefaultLineWidth`, `Song(LineWidth)`) and refuses a width
+  that is not finite or not positive. Row 16e decides whether `load` keeps the width of a legacy file as
+  a parameter, or the legacy loader asks the page model for it.
+- **→ Pass 28.** `DocumentFonts` (`font/DocumentFonts.java`) was changed by the `/check` of pass 16d1. For
+  each `FontKey` it holds the `DocumentFont` that the document states (a name and a `FontSize`) and the
+  installed `Font` that draws it, resolved once when it is built: `get` answers the stated font, which a
+  save writes, and `getFont` the drawing font, a substitute where the name is not installed. Equality is
+  of the stated fonts. `stating(Map<FontKey, DocumentFont>)` builds it from what a file states and takes
+  `defaultFont(FontKey)` for a role the map lacks. `HeaderBuilder` writes the name and the size from
+  `get`, and bold and italic from `getFont`. `withFont(FontKey, DocumentFont)` has six callers, two in
+  each song settings tab. `DocumentFont` and `FontSize` are reviewed; the row reviews the rest of
+  `DocumentFonts` against that split.
+- **→ Pass 23.** The `/check` of pass 16d1 (commit d88aa4fb1) changed `ui/dialog/FontSettingRow`, the
+  three song settings tabs (`SongSettingsTitleTab`, `SongSettingsFontTab`, `SongSettingsAttributionTab`)
+  and `ui/dialog/fontchooser/panes/SizePane`. Each tab holds a `DocumentFont` for each role.
+  `FontSettingRow` writes the chooser's font only when it differs from the font the chooser opened with,
+  so a name that is not installed survives OK and a cancelled chooser. `SizePane` takes its bounds from
+  `FontSize.MIN` and `FontSize.MAX`. `ui/dialog/SongSettingsControllerTest` was changed again and is
+  untriaged.
 - **→ Pass 16e.** One refusal type serves both formats for a damaged document:
   `io/DamagedDocumentException`. Who wrote a `.musicxml` file has three refusals,
   `ForeignSoftwareException`, `UnsupportedVersionException` and `NewerMajorVersionException`, with no
@@ -723,6 +756,8 @@ when the user changes the decision.
   is refused as damaged.
 - A file whose line width is not positive, or that holds a number that is not finite, is refused as
   damaged.
+- A song keeps the row height adjustment that its file states, through open, undo and save. Nothing on
+  screen uses it, and it gets an effect only when a UI edits it. Do not ask again before that UI exists.
 
 **Marks SongScribe never writes**
 
@@ -730,8 +765,10 @@ when the user changes the decision.
   unit, accidental glyph or barline style, a hairpin of type `continue`, or a volta ending numbered
   other than 1 or 2, or a word that is not on the MusicXML list for its element, or an absent value
   that SongScribe always writes (a note's type or pitch letter, the type of an ending or a hairpin, the
-  style of a barline, the beat unit and speed of a tempo mark, the two notes of a beat change). The app
-  does not open it with the mark dropped.
+  style of a barline, the beat unit and speed of a tempo mark, the two notes of a beat change; in the
+  header, `<defaults>`, `<page-layout>`, `<page-width>`, `<miscellaneous>`, `<word-font>`,
+  `<lyric-font>`, a credit's `<credit-type>` or `<credit-words>`, and a font element's `font-family` or
+  `font-size`). The app does not open it with the mark dropped.
 
 **Files that cannot open**
 
@@ -748,10 +785,6 @@ when the user changes the decision.
 **Fonts**
 
 - A new song starts with the built-in fonts. The user has no preference for them.
-- A MusicXML file is refused as damaged when its header leaves out a part that SongScribe always
-  writes: `<defaults>`, `<page-layout>`, `<page-width>`, `<miscellaneous>`, `<word-font>` or
-  `<lyric-font>`, a credit's `<credit-type>` or `<credit-words>`, or a font element's `font-family` or
-  `font-size`.
 - A font size below 6 or above 128 refuses the file as damaged. No old song holds such a size.
 - A decimal font size, such as 12.5, is rounded to the nearest whole size wherever the file states it:
   in `<defaults>`, a credit or a font field. A half rounds up, so 12.5 gives 13. The range check

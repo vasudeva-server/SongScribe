@@ -13,7 +13,18 @@ Read `MusicXmlWriter` first.
   design question, because the provenance gate rejects any document `MusicXmlWriter` did not
   write before mapping runs.
 - A reader converts each value that it reads into its domain type, and reports through the song
-  what it changed.
+  what it changed. Convert a stated value through `DocumentValidation.convert`, passing the
+  constructor of the type, so that the type refuses the value and the reader reports a damaged
+  document. Never repeat the range of the type in the reader.
+- Refuse a file that lacks a value that every SongScribe since `SoftwareProvenance.MIN_VERSION` writes, through
+  `ProxyMusicAccess.require` or `DocumentValidation.corrupt`, naming the element. Never read such an
+  absent value as a default: the default would be saved back as if the file had stated it. A value
+  that an older SongScribe did not write, such as the source of the music or a font field, takes its
+  default when it is absent.
+- Route each constant of `CreatorType`, `MiscellaneousField` and `CreditType` through a `switch` with
+  no `default`. The build makes `MissingCasesInEnumSwitch` an error (`build.gradle.kts`), so a constant
+  that the writer gains does not compile until the reader routes it. A case that drops the value says
+  so with an empty arm.
 - Convert every `relative-x` and `relative-y` that a builder writes or a mapper reads through
   `MusicXmlUnits`, never in the builder or the mapper.
 - Convert between a closed SongScribe enum and its MusicXML value in a mapping class that states
