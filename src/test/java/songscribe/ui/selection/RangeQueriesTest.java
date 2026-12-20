@@ -40,10 +40,12 @@ import songscribe.dom.Spanning;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.dom.Trill;
+import songscribe.dom.TupletGrade;
 import songscribe.ui.selection.RangeQueries.HairpinResolution;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LineSpans.SPAN_ADJACENCY_REACH;
+import static songscribe.dom.SongFactory.buildSong;
 import static songscribe.dom.SongFactory.compactSong;
 import static songscribe.dom.SongFactory.lineOfQuavers;
 import static songscribe.dom.SpanFactory.addInEdit;
@@ -52,6 +54,7 @@ import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -199,6 +202,43 @@ class RangeQueriesTest extends UnitTest {
             new TrillSelectionCase("a rest between the first note and the last",
                 () -> List.of(crotchetRest(), quaver(), crotchetRest(), quaver()),
                 null, ChangeReason.General.TRILL_REST_OR_BREATH_MARK)
+        );
+    }
+
+    /**
+     * A selected line, and whether the tuplet toggle offers the triplet for it.
+     *
+     * @param description the selection, as the test's display name
+     * @param elements    makes the line's elements, in order; the whole line is selected
+     * @param offered     whether {@link RangeQueries#tupletToggleInfo} offers a triplet
+     */
+    private record TupletSelectionCase(String description, Supplier<List<StaffElement>> elements, boolean offered) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("tupletSelectionCases")
+    void testATripletIsOfferedOnlyForASelectionThatBeginsAndEndsOnNotes(TupletSelectionCase testCase) {
+        var elements = testCase.elements().get();
+        var line = buildSong(builder -> elements.forEach(builder::append)).getLine(FIRST_LINE);
+        var selection = new ElementSelection(line, wholeRangeOf(line));
+
+        assertThat(RangeQueries.tupletToggleInfo(selection).validGrades().contains(TupletGrade.TRIPLET))
+            .isEqualTo(testCase.offered());
+    }
+
+    static Stream<TupletSelectionCase> tupletSelectionCases() {
+        return Stream.of(
+            new TupletSelectionCase("three quavers",
+                () -> List.of(quaver(), quaver(), quaver()), true),
+            new TupletSelectionCase("three quavers and a barline after them",
+                () -> List.of(quaver(), quaver(), quaver(), singleBarline()), false),
+            new TupletSelectionCase("three quavers and a repeat after them",
+                () -> List.of(quaver(), quaver(), quaver(), repeatRight()), false),
+            new TupletSelectionCase("three quavers and a breath mark after them",
+                () -> List.of(quaver(), quaver(), quaver(), breathMark()), false),
+            new TupletSelectionCase("a barline before three quavers",
+                () -> List.of(singleBarline(), quaver(), quaver(), quaver()), false),
+            new TupletSelectionCase("a breath mark before three quavers",
+                () -> List.of(breathMark(), quaver(), quaver(), quaver()), false)
         );
     }
 

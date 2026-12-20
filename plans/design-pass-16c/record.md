@@ -145,8 +145,9 @@ to be. Deleted from the register when claimed.
   mutable `BuildIndex`.
 
 - **→ Step 7.** Decision 4 of `findings-3.md` turns the tuplet control off for a selection that ends on a
-  bar or a breath mark, as the user settled. Any e2e test that makes a tuplet on a selection with a
-  trailing barline or breath mark is affected.
+  bar or a breath mark, as the user settled. The three e2e methods that reach tuplets
+  (`CheckMarkAfterUndoTest`, `CommandsAfterPlaybackTest` on the run of notes, `CancelKeepsTupletsTest`)
+  passed after the change. The whole suite has not run against steps 2 and 3.
 - **→ Step 4.** Built differently from `findings-3.md`: `ElementType.requireNoteValue()` replaces
   `Dottable.noteValue()` (the nullable storage is on `ElementType`); `CreditType.Style` stays as the
   parameter object of the style, held by each `CreditType`, so the free pairing is gone;

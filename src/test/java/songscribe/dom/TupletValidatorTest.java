@@ -48,6 +48,7 @@ import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.minimRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
+
 /**
  * The verdict {@link TupletValidator} gives a span, under each {@link Strictness}: the ratio it
  * derives when the span can carry a tuplet of the grade, otherwise the reason of the first check
@@ -188,9 +189,7 @@ class TupletValidatorTest extends UnitTest {
                 invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
             derived("a breath mark inside the span divides nothing",
                 () -> withInside(breathMark()), Strictness.LENIENT, valid(TRIPLET_OF_QUAVERS)),
-            derivedUnderBoth("a barline that ends the span is refused",
-                TupletValidatorTest::endedByBarline, TupletGrade.TRIPLET,
-                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
+            refusedAtEnds(),
 
             statedUnderBoth("a stated number equal to the grade re-times nothing",
                 () -> quaversFor(TupletGrade.TRIPLET), TupletGrade.TRIPLET,
@@ -327,10 +326,48 @@ class TupletValidatorTest extends UnitTest {
         return elements;
     }
 
-    /** Three quavers followed by a barline, which ends the span. */
-    private static List<StaffElement> endedByBarline() {
+    /**
+     * What may not stand at an end of a span.
+     *
+     * @param description what the element is, as the start of a display name
+     * @param mark        makes the element
+     */
+    private record EdgeMark(String description, Supplier<StaffElement> mark) {}
+
+    private static final List<EdgeMark> EDGE_MARKS = List.of(
+        new EdgeMark("a barline", StaffElementFactory::singleBarline),
+        new EdgeMark("a left repeat", StaffElementFactory::repeatLeft),
+        new EdgeMark("a right repeat", StaffElementFactory::repeatRight),
+        new EdgeMark("a left-right repeat", StaffElementFactory::repeatLeftRight),
+        new EdgeMark("a breath mark", StaffElementFactory::breathMark));
+
+    /**
+     * A bar, a repeat or a breath mark that begins or ends the span is refused under each
+     * strictness, whichever kind it is, because a tuplet never begins or ends on one.
+     */
+    private static Stream<ValidationCase> refusedAtEnds() {
+        return EDGE_MARKS.stream().flatMap(edge -> Stream.of(
+            derivedUnderBoth(edge.description() + " that begins the span is refused",
+                () -> withAtStart(edge.mark().get()), TupletGrade.TRIPLET,
+                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
+            derivedUnderBoth(edge.description() + " that ends the span is refused",
+                () -> withAtEnd(edge.mark().get()), TupletGrade.TRIPLET,
+                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK))
+        ).flatMap(cases -> cases));
+    }
+
+    /** Three quavers with {@code mark} in front of them. */
+    private static List<StaffElement> withAtStart(StaffElement mark) {
         var elements = new ArrayList<>(quaversFor(TupletGrade.TRIPLET));
-        elements.add(singleBarline());
+        elements.addFirst(mark);
+
+        return elements;
+    }
+
+    /** Three quavers with {@code mark} after them. */
+    private static List<StaffElement> withAtEnd(StaffElement mark) {
+        var elements = new ArrayList<>(quaversFor(TupletGrade.TRIPLET));
+        elements.add(mark);
 
         return elements;
     }
