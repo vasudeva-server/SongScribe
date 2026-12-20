@@ -26,7 +26,7 @@ Run by `/design-pass 16d2` — register row `16d2`, *Reader body*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation not run: no case worth investigating |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
@@ -150,5 +150,10 @@ to be. Deleted from the register when claimed.
   an absent `<actual-notes>` (the schema requires it); `WalkedChild.ForwardHalf/BackwardHalf.endingHost` (a merged repeat cannot
   anchor an ending); `DirectionMarks.bindMetronomes` with no children; `ProxyMusicAccess.isYes` and `jaxbValues` partial
   branches; `MusicXmlReader.read(File)` (the file path is tested through `SongFileLoader`).
+
+- **→ Step 8.** No unit test loads the files of `e2e/SongFixture`, so a change to the reader can be checked
+  against them only by an e2e run that loads each one. A unit test that loads every `SongFixture` would carry
+  that check, but `SongFixture` is package-private in `songscribe.e2e`, and `scripts/test.sh` runs every class
+  of that package as e2e.
 
 ## Domain promises decided
