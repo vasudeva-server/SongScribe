@@ -778,6 +778,12 @@ when the user changes the decision.
 
 - A tuplet is never offered on a selection that holds a bar or a breath mark, at its end or inside it. A
   tuplet therefore never begins or ends on one, and a saved tuplet always has both brackets on notes.
+- A tuplet holds at least one note, and a rest may stand at any place in it: "rest, rest, note" is offered
+  as a triplet, and three rests are not. A note changed into a rest of the same value keeps the tuplet
+  while one note remains. A loaded or pasted tuplet of rests only is dropped with the reason "The tuplet
+  held no notes, only rests."
+- A loaded or pasted tuplet that begins or ends on anything but a note or a rest is dropped with the
+  reason "A tuplet must consist of only notes and/or rests."
 
 **Undo names**
 
