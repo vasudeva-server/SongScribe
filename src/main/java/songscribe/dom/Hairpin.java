@@ -36,10 +36,9 @@ import songscribe.dom.StaffElementRun.ElementRange;
  *
  * @invariant it starts on a pitched note, or on a grace note whose host is a pitched note
  * @invariant it ends on a pitched note, never on a rest
- * @invariant it holds at least {@value Span#MIN_PITCHED_NOTES} pitched notes, as
- *            {@link Span#holdsEnoughPitchedNotes} counts them: a grace note and a rest do not
- *            count, so a grace note and its host count once; a wedge cannot slope from a note
- *            to itself
+ * @invariant it holds at least {@value #MIN_PITCHED_NOTES} pitched notes, as
+ *            {@link Span#pitchedNoteCount} counts them: a grace note and a rest do not count,
+ *            so a grace note and its host count once
  * @invariant its range holds no repeat and no bar other than {@link ElementType#SINGLE_BARLINE}
  * @invariant it shares at most one element with a hairpin of the opposite {@link Kind}, where
  *            one ends and the other starts
@@ -50,6 +49,11 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      * Twice LilyPond's {@code Hairpin.height} ({@code 0.6666}), which is a <em>half</em>-height.
      */
     public static final double HAIRPIN_OPENING_HEIGHT_SS = 1.3332;
+
+    /**
+     * The fewest pitched notes a hairpin covers: a wedge cannot slope from a note to itself.
+     */
+    public static final int MIN_PITCHED_NOTES = 2;
 
     private static final ChangeHeading REPORT_HEADING = ChangeHeading.HAIRPINS_REMOVED;
 
@@ -98,8 +102,8 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      *     <ul>
      *       <li>{@link ChangeReason.HairpinEndpoint#UNUSABLE} when the anchor
      *           fails {@link #canAnchorAt} or the end fails {@link #canEndAt};</li>
-     *       <li>{@link ChangeReason.General#HAIRPIN_TOO_FEW_NOTES} when it fails
-     *           {@link Span#holdsEnoughPitchedNotes};</li>
+     *       <li>{@link ChangeReason.General#HAIRPIN_TOO_FEW_NOTES} when it holds fewer than
+     *           {@value #MIN_PITCHED_NOTES} pitched notes ({@link Span#pitchedNoteCount});</li>
      *       <li>{@link ChangeReason.General#HAIRPIN_NON_SINGLE_BAR} when
      *           {@code range} fails {@link #holdsNonSingleBar};</li>
      *     </ul>
@@ -119,7 +123,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
             return refused(ChangeReason.HairpinEndpoint.UNUSABLE, Spanning.Cause.RANGE);
         }
 
-        if (!holdsEnoughPitchedNotes(elements, convergedRange)) {
+        if (pitchedNoteCount(elements, convergedRange) < MIN_PITCHED_NOTES) {
             return refused(ChangeReason.General.HAIRPIN_TOO_FEW_NOTES, Spanning.Cause.RANGE);
         }
 
@@ -212,7 +216,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
      *     {@link ChangeReason.General#HAIRPIN_NON_SINGLE_BAR} for rule 4, and
      *     {@link ChangeReason.General#ENDPOINT_DELETED} for a deletion that leaves no
      *     element able to anchor or end it, or leaves fewer than
-     *     {@value Span#MIN_PITCHED_NOTES} pitched notes
+     *     {@value #MIN_PITCHED_NOTES} pitched notes
      */
     @Override
     public SpanOutcome outcomeFor(ElementChange change) {
@@ -247,7 +251,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
             return new SpanOutcome.Remove(ChangeReason.HairpinEndpoint.NO_LONGER_USABLE);
         }
 
-        if (!holdsEnoughPitchedNotes(projected, span)) {
+        if (pitchedNoteCount(projected, span) < MIN_PITCHED_NOTES) {
             return new SpanOutcome.Remove(ChangeReason.General.HAIRPIN_TOO_FEW_NOTES);
         }
 
@@ -303,7 +307,7 @@ public final class Hairpin extends Span<StaffElement> implements IntrinsicHeight
         // rejects a surviving grace note with its host, which count as one pitched note.
         var reshaped = new ElementRange(begin, end);
 
-        if (!holdsEnoughPitchedNotes(projected, reshaped)) {
+        if (pitchedNoteCount(projected, reshaped) < MIN_PITCHED_NOTES) {
             return new SpanOutcome.Remove(ChangeReason.General.ENDPOINT_DELETED);
         }
 

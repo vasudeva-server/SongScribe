@@ -28,8 +28,7 @@ import songscribe.dom.Song;
 import songscribe.dom.TempoMap;
 
 /**
- * Builds the whole {@link ScorePartwise} graph for a {@link Song}: the header, the single
- * part, its measures, and then the spans that attach to more than one node.
+ * Builds the whole {@link ScorePartwise} graph for a {@link Song}.
  */
 final class ScorePartwiseBuilder {
 
@@ -45,8 +44,7 @@ final class ScorePartwiseBuilder {
     static ScorePartwise build(Song song, Clock clock) {
         var factory = new ObjectFactory();
 
-        var index = new BuildIndex();
-        var context = new BuildContext(song, factory, index, TempoMap.from(song));
+        var context = new BuildContext(song, factory, TempoMap.from(song));
 
         var scorePartwise = factory.createScorePartwise();
         scorePartwise.setVersion(MusicXmlTags.VERSION_VALUE);
@@ -89,12 +87,12 @@ final class ScorePartwiseBuilder {
     }
 
     private static void buildLines(BuildContext context, ScorePartwise.Part part) {
-        var lineOutputs = MeasureBuilder.buildLines(context);
+        var scoreOutput = MeasureBuilder.buildLines(context);
 
-        for (var lineOutput : lineOutputs) {
+        for (var lineOutput : scoreOutput.lines()) {
             part.getMeasure().addAll(lineOutput.measures());
         }
 
-        NoteSpanBuilder.attach(context, lineOutputs);
+        NoteSpanBuilder.attach(context, scoreOutput);
     }
 }

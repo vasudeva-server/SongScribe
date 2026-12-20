@@ -50,9 +50,7 @@ import songscribe.dom.Ss;
 import songscribe.font.FontKey;
 
 /**
- * Builds the {@code score-header} portion of a {@link ScorePartwise} graph:
- * {@code <movement-number>}/{@code <movement-title>}, {@code <identification>}, {@code <defaults>}
- * and the {@code <credit>} list.
+ * Builds the {@code score-header} portion of a {@link ScorePartwise} graph.
  */
 final class HeaderBuilder {
 
@@ -230,11 +228,6 @@ final class HeaderBuilder {
         return miscellaneous;
     }
 
-    /**
-     * {@code <page-width>} is the only place that states the line width. {@code <word-font>} and
-     * {@code <lyric-font>} are read only from a file that has no {@link FontFields} for their roles.
-     * The rest is for other programs, and is never read.
-     */
     static void buildDefaults(BuildContext context, ScorePartwise scorePartwise) {
         var song = context.song();
         var fonts = song.getFonts();
@@ -287,7 +280,6 @@ final class HeaderBuilder {
         var music = attribution.music();
         var musicCredit = music.credit();
         var wordsCredit = attribution.words();
-        var attributionRelativeYSs = song.getAttributionUserYOffsetSs();
         var entries = new ArrayList<CreditEntry>();
 
         entries.add(new CreditEntry(CreditType.TITLE, metadata.numberedTitle()));
@@ -317,7 +309,7 @@ final class HeaderBuilder {
         var credits = scorePartwise.getCredit();
 
         for (var entry : entries) {
-            addCredit(context, credits, entry, attributionRelativeYSs);
+            addCredit(context, credits, entry);
         }
     }
 
@@ -328,12 +320,8 @@ final class HeaderBuilder {
 
     /**
      * A blank text writes no {@code <credit>}. {@code default-x}/{@code default-y} are never set.
-     *
-     * @param attributionRelativeYSs the shift of a credit whose style takes the song's attribution
-     *                               offset
      */
-    private static void addCredit(
-        BuildContext context, List<Credit> credits, CreditEntry entry, Ss attributionRelativeYSs) {
+    private static void addCredit(BuildContext context, List<Credit> credits, CreditEntry entry) {
         var creditType = entry.creditType();
         var text = entry.text();
         var style = creditType.style;
@@ -357,7 +345,7 @@ final class HeaderBuilder {
         creditWords.setJustify(style.justify());
         creditWords.setLang(style.xmlLang());
         creditWords.setRelativeY(MusicXmlUnits.verticalShiftTenths(
-            style.takesAttributionOffset() ? attributionRelativeYSs : NO_SHIFT));
+            style.takesAttributionOffset() ? context.song().getAttributionUserYOffsetSs() : NO_SHIFT));
 
         items.add(factory.createCreditCreditWords(creditWords));
         credits.add(credit);

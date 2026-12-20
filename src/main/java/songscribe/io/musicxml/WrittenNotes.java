@@ -32,7 +32,7 @@ import songscribe.error.RuntimeError;
  * {@code StaffElement} defines no {@code equals}/{@code hashCode}, and value equality would
  * collide equivalent rests and attach a span to the wrong note.
  */
-final class BuildIndex {
+final class WrittenNotes {
 
     private final Map<StaffElement, Note> notes = new IdentityHashMap<>();
 
@@ -41,8 +41,8 @@ final class BuildIndex {
     }
 
     /**
-     * Every note and rest writes a {@code <note>}, so asking for any other element, or for an element
-     * not yet built, is a defect of the caller.
+     * Every note and rest writes a {@code <note>}, so asking for any other element is a defect of
+     * the caller.
      */
     Note noteOf(StaffElement element) {
         var note = notes.get(element);

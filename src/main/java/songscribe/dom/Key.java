@@ -295,9 +295,10 @@ public enum Key implements Copyable<Key> {
     }
 
     /**
-     * Whether a change from {@code sourceKey} into this key draws cancellation naturals: whether
-     * the two keys differ in type, that is in the sign of their count. {@link #NO_ACCIDENTALS} has
-     * nothing to cancel, so it is only ever the target of a cancellation, never its source.
+     * Whether a change from {@code sourceKey} into this key draws cancellation naturals: true when
+     * the change goes from a key with sharps to one with flats or the reverse, or from either to
+     * {@link #NO_ACCIDENTALS}. {@link #NO_ACCIDENTALS} has nothing to cancel, so it is only ever
+     * the target of a cancellation, never its source.
      *
      * @param sourceKey the key in effect before the change
      */

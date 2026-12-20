@@ -63,8 +63,8 @@ public final class TupletValidator {
 
     /**
      * The rules on a tempo change or a beat change, and on a bar or a breath mark inside the span,
-     * hold under {@link #STRICT} only. A span never begins or ends on a bar or a breath mark, under
-     * either.
+     * hold under {@link #STRICT} only. A span never begins or ends on a bar, a breath mark or a key
+     * change, under either.
      */
     public enum Strictness {
 
@@ -85,7 +85,8 @@ public final class TupletValidator {
         FERMATA(Strings.REPORT_REASON_FERMATA),
         METRONOME_MARK(Strings.REPORT_REASON_TUPLET_METRONOME_MARK),
         BAR_OR_BREATH_MARK(Strings.REPORT_REASON_TUPLET_BAR_OR_BREATH_MARK),
-        TOO_FEW_NOTES(Strings.REPORT_REASON_TOO_FEW_NOTES);
+        EDGE_IS_NOT_A_NOTE_OR_REST(Strings.REPORT_REASON_TUPLET_EDGE_NOT_NOTE_OR_REST),
+        ONLY_RESTS(Strings.REPORT_REASON_TUPLET_ONLY_RESTS);
 
         private final String key;
 
@@ -105,16 +106,17 @@ public final class TupletValidator {
         BAR_OR_BREATH_MARK,
 
         /**
-         * A bar or a breath mark on the first or last element of the span. It is refused under
-         * both strictness modes, because a writer puts a tuplet's two brackets on notes.
+         * A tuplet never begins or ends on a bar, a breath mark or a key change, under either
+         * strictness, because a tuplet's two brackets are written on notes.
          */
-        BAR_OR_BREATH_MARK_AT_END;
+        EDGE_IS_NOT_A_NOTE_OR_REST;
 
         private Reason reason() {
             return switch (this) {
                 case FERMATA -> Reason.FERMATA;
                 case METRONOME_MARK -> Reason.METRONOME_MARK;
-                case BAR_OR_BREATH_MARK, BAR_OR_BREATH_MARK_AT_END -> Reason.BAR_OR_BREATH_MARK;
+                case BAR_OR_BREATH_MARK -> Reason.BAR_OR_BREATH_MARK;
+                case EDGE_IS_NOT_A_NOTE_OR_REST -> Reason.EDGE_IS_NOT_A_NOTE_OR_REST;
             };
         }
     }
@@ -134,7 +136,7 @@ public final class TupletValidator {
      *                     anchor itself defines
      */
     record SpanContext(
-        int writtenTicks, BeatUnit beat, boolean enoughPitchedNotes, Set<PlacementFault> placementFaults
+        int writtenTicks, BeatUnit beat, boolean holdsPitchedNote, Set<PlacementFault> placementFaults
     ) {
 
         SpanContext {
@@ -152,7 +154,7 @@ public final class TupletValidator {
             measure.add(line.getElement(index), index);
         }
 
-        return measure.context(Span.holdsEnoughPitchedNotes(line.getElements(), range));
+        return measure.context(Span.pitchedNoteCount(line.getElements(), range) >= Tuplet.MIN_PITCHED_NOTES);
     }
 
     /**
@@ -160,10 +162,11 @@ public final class TupletValidator {
      *
      * <p>The checks run in this order, and the first that fails is the answer: the span holds
      * some written duration; it divides into N equal parts; the share is a notatable value; no
-     * element carries a fermata; the span holds at least {@value Span#MIN_PITCHED_NOTES} pitched
-     * notes; under {@link Strictness#STRICT} only, no tempo change or beat change stands after the
-     * anchor, and no bar or breath mark stands before the last element; the beat offers a conventional
-     * span for M; and N / M is not a power of two.
+     * element carries a fermata; neither end of the span is a bar, a breath mark or a key change;
+     * the span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched note; under
+     * {@link Strictness#STRICT} only, no tempo change or beat change stands after the anchor, and
+     * no bar or breath mark stands strictly inside the span; the beat offers a conventional span
+     * for M; and N / M is not a power of two.
      *
      * <p>The conventional span and the power of two hold under both strictnesses, because a
      * derived M that lands nowhere conventional, or on a power-of-two ratio, means the printed
@@ -228,10 +231,10 @@ public final class TupletValidator {
      *
      * <p>The checks run in this order, and the first that fails is the answer: N differs from
      * the stated M; the span holds some written duration; it divides into N equal parts; the
-     * share equals the stated V; no element carries a fermata; the span holds at least
-     * {@value Span#MIN_PITCHED_NOTES} pitched notes; and under {@link Strictness#STRICT} only, no
-     * tempo change or beat change stands after the anchor, and no bar or breath mark stands before
-     * the last element.
+     * share equals the stated V; no element carries a fermata; neither end of the span is a bar, a
+     * breath mark or a key change; the span holds at least {@value Tuplet#MIN_PITCHED_NOTES} pitched
+     * note; and under {@link Strictness#STRICT} only, no tempo change or beat change stands after
+     * the anchor, and no bar or breath mark stands strictly inside the span.
      *
      * @param context    the span as measured by {@link #measure}
      * @param grade      N, as stated
@@ -285,12 +288,12 @@ public final class TupletValidator {
             return PlacementFault.FERMATA.reason();
         }
 
-        if (faults.contains(PlacementFault.BAR_OR_BREATH_MARK_AT_END)) {
-            return PlacementFault.BAR_OR_BREATH_MARK_AT_END.reason();
+        if (faults.contains(PlacementFault.EDGE_IS_NOT_A_NOTE_OR_REST)) {
+            return PlacementFault.EDGE_IS_NOT_A_NOTE_OR_REST.reason();
         }
 
-        if (!context.enoughPitchedNotes()) {
-            return Reason.TOO_FEW_NOTES;
+        if (!context.holdsPitchedNote()) {
+            return Reason.ONLY_RESTS;
         }
 
         if (strictness != Strictness.STRICT) {
@@ -382,16 +385,17 @@ public final class TupletValidator {
                 placementFaults.add(PlacementFault.FERMATA);
             }
 
-            if (type.isBar() || type.isBreathMark()) {
-                var isAtEnd = index == span.begin() || index == span.end();
-                placementFaults.add(isAtEnd
-                    ? PlacementFault.BAR_OR_BREATH_MARK_AT_END
-                    : PlacementFault.BAR_OR_BREATH_MARK);
+            var isAtEnd = index == span.begin() || index == span.end();
+
+            if (isAtEnd && type.isNonDuration()) {
+                placementFaults.add(PlacementFault.EDGE_IS_NOT_A_NOTE_OR_REST);
+            } else if (type.isBar() || type.isBreathMark()) {
+                placementFaults.add(PlacementFault.BAR_OR_BREATH_MARK);
             }
         }
 
-        private SpanContext context(boolean enoughPitchedNotes) {
-            return new SpanContext(writtenTicks, beat, enoughPitchedNotes, placementFaults);
+        private SpanContext context(boolean holdsPitchedNote) {
+            return new SpanContext(writtenTicks, beat, holdsPitchedNote, placementFaults);
         }
     }
 

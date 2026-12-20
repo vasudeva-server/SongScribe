@@ -64,6 +64,10 @@ final class Ticks {
     // is why inspecting only the ratios present cannot find it.
     //
     // A whole note at DIVISIONS = 13440 is 53760 ticks, far inside int range.
+    /**
+     * Must make every accepted note value, dot count and tuplet ratio scale to a whole number of
+     * ticks; saving a song that uses a value for which it does not stops the application.
+     */
     static final int DIVISIONS = 13440;
 
     // Base ticks per undotted note value; each is an exact divisor of DIVISIONS.
@@ -77,10 +81,6 @@ final class Ticks {
     private Ticks() {}
 
     /**
-     * Throws rather than rounds: {@link #DIVISIONS} makes the scaling exact for
-     * every accepted note value, dots and tuplet ratio, so an inexact result means
-     * {@code DIVISIONS} is wrong.
-     *
      * @param tuplet the tuplet this note belongs to, or {@code null} if none
      */
     static int performed(NoteValue value, Dots dots, @Nullable Tuplet tuplet) {

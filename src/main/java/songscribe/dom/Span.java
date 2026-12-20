@@ -37,8 +37,6 @@ import songscribe.message.mutation.SpanRemoval;
 public abstract sealed class Span<E extends StaffElement> extends OffsetMark implements LineContent
     permits Beam, Hairpin, Tuplet, Trill, Ending {
 
-    static final int MIN_PITCHED_NOTES = 2;
-
     private final Class<E> endpointType;
 
     private E anchorElement;
@@ -229,10 +227,9 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
     }
 
     /**
-     * {@value #MIN_PITCHED_NOTES} pitched notes are the fewest a {@link Hairpin} or a
-     * {@link Tuplet} may hold. A grace note does not count: it and its host count once.
+     * A grace note and a rest do not count, so a grace note and its host count once.
      */
-    static boolean holdsEnoughPitchedNotes(List<? extends StaffElement> elements, ElementRange range) {
+    static int pitchedNoteCount(List<? extends StaffElement> elements, ElementRange range) {
         var count = 0;
 
         for (var index = range.begin(); index <= range.end(); index++) {
@@ -241,7 +238,7 @@ public abstract sealed class Span<E extends StaffElement> extends OffsetMark imp
             }
         }
 
-        return count >= MIN_PITCHED_NOTES;
+        return count;
     }
 
     @FunctionalInterface

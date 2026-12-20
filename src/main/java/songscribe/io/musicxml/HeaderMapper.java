@@ -184,7 +184,8 @@ final class HeaderMapper {
 
     /**
      * {@code <scaling>}, {@code <page-height>}, {@code <staff-layout>},
-     * {@code <music-font>} and {@code <lyric-language>} are write-forward.
+     * {@code <music-font>} and {@code <lyric-language>} are write-forward. The line width comes only
+     * from {@code <page-width>}.
      */
     private void mapDefaults(ScorePartwise score) throws SAXException {
         var defaults = score.getDefaults();

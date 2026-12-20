@@ -46,6 +46,8 @@ import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
 import static songscribe.dom.StaffElementFactory.minimRest;
+import static songscribe.dom.StaffElementFactory.quaver;
+import static songscribe.dom.StaffElementFactory.quaverRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 
@@ -55,9 +57,10 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
  * it fails. A ratio a file stated is echoed when the span's elements and its value agree with it,
  * and needs no conventional span.
  *
- * <p>The ratio, the fermata, the pitched-note count, the conventional span and the redundancy
- * test hold under both strictnesses. The tempo change or beat change after the first element, and
- * the bar or breath mark inside the span, hold under {@link Strictness#STRICT} only.
+ * <p>The ratio, the fermata, the end that is not a note or a rest, the pitched-note count, the
+ * conventional span and the redundancy test hold under both strictnesses. The tempo change or beat
+ * change after the first element, and the bar or breath mark inside the span, hold under
+ * {@link Strictness#STRICT} only.
  */
 class TupletValidatorTest extends UnitTest {
 
@@ -159,15 +162,24 @@ class TupletValidatorTest extends UnitTest {
             derivedUnderBoth("a fermata inside the span",
                 TupletValidatorTest::fermataQuavers, TupletGrade.TRIPLET,
                 invalid(TupletValidator.Reason.FERMATA)),
-            derivedUnderBoth("one note and two rests hold too few notes",
-                () -> List.of(crotchet(), crotchetRest(), crotchetRest()),
-                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.TOO_FEW_NOTES)),
-            derivedUnderBoth("three rests hold too few notes",
+            derivedUnderBoth("three crotchet rests hold no note",
                 () -> List.of(crotchetRest(), crotchetRest(), crotchetRest()),
-                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.TOO_FEW_NOTES)),
-            derivedUnderBoth("a note, a grace note and a rest hold too few notes",
-                () -> List.of(crotchet(), graceQuaver(), minimRest()),
-                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.TOO_FEW_NOTES)),
+                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.ONLY_RESTS)),
+            derivedUnderBoth("three quaver rests hold no note",
+                () -> List.of(quaverRest(), quaverRest(), quaverRest()),
+                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.ONLY_RESTS)),
+            derivedUnderBoth("two rests and a grace note between them hold no note",
+                () -> List.of(crotchetRest(), graceQuaver(), minimRest()),
+                TupletGrade.TRIPLET, invalid(TupletValidator.Reason.ONLY_RESTS)),
+            derivedUnderBoth("rest, rest, note give 3:2",
+                () -> List.of(quaverRest(), quaverRest(), quaver()),
+                TupletGrade.TRIPLET, valid(TRIPLET_OF_QUAVERS)),
+            derivedUnderBoth("note, rest, rest give 3:2",
+                () -> List.of(quaver(), quaverRest(), quaverRest()),
+                TupletGrade.TRIPLET, valid(TRIPLET_OF_QUAVERS)),
+            derivedUnderBoth("rest, note, rest give 3:2",
+                () -> List.of(quaverRest(), quaver(), quaverRest()),
+                TupletGrade.TRIPLET, valid(TRIPLET_OF_QUAVERS)),
 
             markAfterFirstNote("a tempo change to a new beat", TupletValidatorTest::newBeat),
             markAfterFirstNote("a tempo change that keeps the beat", TupletValidatorTest::sameBeat),
@@ -327,33 +339,21 @@ class TupletValidatorTest extends UnitTest {
     }
 
     /**
-     * What may not stand at an end of a span.
-     *
-     * @param description what the element is, as the start of a display name
-     * @param mark        makes the element
-     */
-    private record EdgeMark(String description, Supplier<StaffElement> mark) {}
-
-    private static final List<EdgeMark> EDGE_MARKS = List.of(
-        new EdgeMark("a barline", StaffElementFactory::singleBarline),
-        new EdgeMark("a left repeat", StaffElementFactory::repeatLeft),
-        new EdgeMark("a right repeat", StaffElementFactory::repeatRight),
-        new EdgeMark("a left-right repeat", StaffElementFactory::repeatLeftRight),
-        new EdgeMark("a breath mark", StaffElementFactory::breathMark));
-
-    /**
-     * A bar, a repeat or a breath mark that begins or ends the span is refused under each
-     * strictness, whichever kind it is, because a tuplet never begins or ends on one.
+     * Every element type with no note value — a bar, a repeat, a breath mark or a key change — that
+     * begins or ends the span is refused under each strictness, because a tuplet never begins or
+     * ends on one.
      */
     private static Stream<ValidationCase> refusedAtEnds() {
-        return EDGE_MARKS.stream().flatMap(edge -> Stream.of(
-            derivedUnderBoth(edge.description() + " that begins the span is refused",
-                () -> withAtStart(edge.mark().get()), TupletGrade.TRIPLET,
-                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK)),
-            derivedUnderBoth(edge.description() + " that ends the span is refused",
-                () -> withAtEnd(edge.mark().get()), TupletGrade.TRIPLET,
-                invalid(TupletValidator.Reason.BAR_OR_BREATH_MARK))
-        ).flatMap(cases -> cases));
+        return Stream.of(ElementType.values())
+            .filter(type -> type.noteValue() == null)
+            .flatMap(type -> Stream.of(
+                derivedUnderBoth(type + " that begins the span is refused",
+                    () -> withAtStart(type.newInstance()), TupletGrade.TRIPLET,
+                    invalid(TupletValidator.Reason.EDGE_IS_NOT_A_NOTE_OR_REST)),
+                derivedUnderBoth(type + " that ends the span is refused",
+                    () -> withAtEnd(type.newInstance()), TupletGrade.TRIPLET,
+                    invalid(TupletValidator.Reason.EDGE_IS_NOT_A_NOTE_OR_REST))
+            ).flatMap(cases -> cases));
     }
 
     /** Three quavers with {@code mark} in front of them. */

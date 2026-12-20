@@ -424,22 +424,11 @@ class PasteSpanReconciliationTest extends UnitTest {
     /** The index of the barline in front of the key change, where the stranded span ends. */
     private static final int BARLINE_INDEX = 3;
 
-    /**
-     * A fragment span that ends on the barline in front of a key change the destination's key
-     * makes redundant.
-     *
-     * @param description the case, as the test's display name
-     * @param notation    the compact notation of the source line
-     * @param span        builds the span over the range up to and including the barline
-     * @param heading  the heading the span's report entry is under
-     */
-    private record StrandedCase(String description, String notation, Function<Line, Span<?>> span, ChangeHeading heading) {}
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("strandedCases")
-    void testASpanEndingOnARemovedKeyChangeBarlineIsDroppedAndReported(StrandedCase testCase) {
-        var source = lineOfNotation(testCase.notation());
-        addInEdit(source.getSong(), () -> testCase.span().apply(source));
+    @Test
+    void testAnEndingEndingOnAKeyChangeBarlineTheDestinationMakesRedundantIsDroppedAndReported() {
+        var source = lineOfNotation("6 :| 6 | K:" + RUNNING_KEY.name() + " 6");
+        var range = new ElementRange(0, BARLINE_INDEX);
+        addInEdit(source.getSong(), () -> endingOver(source, range));
 
         var song = compactSong(RUNNING_KEY, EMPTY_LINE, EMPTY_LINE, EMPTY_LINE);
         var destination = song.getLine(FIRST_LINE);
@@ -450,18 +439,9 @@ class PasteSpanReconciliationTest extends UnitTest {
         assertThat(pasted.reports())
             .extracting(ReportedChange::heading, ReportedChange::reason, ReportedChange::where)
             .containsExactly(tuple(
-                testCase.heading(),
+                ChangeHeading.ENDINGS_REMOVED,
                 ChangeReason.General.ENDPOINT_DELETED,
                 new LineRange(FIRST_LINE, FIRST_LINE)));
-    }
-
-    static Stream<StrandedCase> strandedCases() {
-        var range = new ElementRange(0, BARLINE_INDEX);
-
-        return Stream.of(
-            new StrandedCase("an ending", "6 :| 6 | K:" + RUNNING_KEY.name() + " 6",
-                line -> endingOver(line, range), ChangeHeading.ENDINGS_REMOVED)
-        );
     }
 
     private static Line lineOfNotation(String notation) {

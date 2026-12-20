@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
@@ -132,6 +133,11 @@ public final class NoteElement extends StaffElement implements Dottable {
     @Override
     public Dots dots() {
         return dots;
+    }
+
+    @Override
+    public NoteValue noteValue() {
+        return Objects.requireNonNull(getType().noteValue());
     }
 
     /**

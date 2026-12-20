@@ -29,4 +29,9 @@ public sealed interface Dottable permits NoteElement, RestElement {
     }
 
     Dots dots();
+
+    /**
+     * Never absent: every note, grace note and rest has one.
+     */
+    NoteValue noteValue();
 }

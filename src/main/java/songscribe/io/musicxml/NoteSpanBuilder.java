@@ -36,7 +36,6 @@ import songscribe.dom.Beam;
 import songscribe.dom.BeamLevel;
 import songscribe.dom.Hairpin;
 import songscribe.dom.NoteElement;
-import songscribe.dom.StaffElement;
 import songscribe.dom.Tie;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
@@ -48,9 +47,7 @@ import songscribe.dom.UserOffset;
 // ObjectFactory and held in a var.
 
 /**
- * Attaches to the finished {@code <note>} nodes everything that spans more than one node:
- * beams, ties, tuplets, trills, glissandos and hairpins. Every one of them anchors to a
- * {@code <note>}.
+ * Attaches to the finished {@code <note>} nodes everything that spans more than one node.
  */
 final class NoteSpanBuilder {
 
@@ -61,36 +58,29 @@ final class NoteSpanBuilder {
 
     private NoteSpanBuilder() {}
 
-    /**
-     * Every note of {@code lines} must already be built and recorded in the context's index.
-     */
-    static void attach(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
-        applyBeams(context, lines);
-        applyTies(context, lines);
-        applyTuplets(context, lines);
-        applyTrills(context, lines);
-        applyGlissandos(context, lines);
-        applyHairpins(context, lines);
+    static void attach(BuildContext context, MeasureBuilder.ScoreOutput score) {
+        applyBeams(context, score);
+        applyTies(context, score);
+        applyTuplets(context, score);
+        applyTrills(context, score);
+        applyGlissandos(context, score);
+        applyHairpins(context, score.lines());
     }
 
-    /**
-     * A grace note inside the span is not a member, so it gets no {@code <beam>}: the beam
-     * passes over it.
-     */
-    private static void applyBeams(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
-        for (var entry : lines) {
+    private static void applyBeams(BuildContext context, MeasureBuilder.ScoreOutput score) {
+        var writtenNotes = score.writtenNotes();
+
+        for (var entry : score.lines()) {
             for (var beam : entry.line().spanRegistry().findSpans(Beam.class)) {
                 for (var member : beam.members()) {
-                    addBeams(context, member.note(), beamValues(member));
+                    addBeams(context, writtenNotes.noteOf(member.note()), beamValues(member));
                 }
             }
         }
     }
 
     private static void addBeams(
-        BuildContext context, StaffElement element, EnumMap<BeamLevel, BeamValue> levelValues) {
-        var pmNote = context.index().noteOf(element);
-
+        BuildContext context, Note pmNote, EnumMap<BeamLevel, BeamValue> levelValues) {
         for (var levelValue : levelValues.entrySet()) {
             var beam = context.factory().createBeam();
             beam.setValue(levelValue.getValue());
@@ -135,8 +125,10 @@ final class NoteSpanBuilder {
         return BeamValue.CONTINUE;
     }
 
-    private static void applyTies(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
-        for (var entry : lines) {
+    private static void applyTies(BuildContext context, MeasureBuilder.ScoreOutput score) {
+        var writtenNotes = score.writtenNotes();
+
+        for (var entry : score.lines()) {
             var line = entry.line();
             var count = line.elementCount();
 
@@ -145,7 +137,7 @@ final class NoteSpanBuilder {
                     continue;
                 }
 
-                var pmNote = context.index().noteOf(note);
+                var pmNote = writtenNotes.noteOf(note);
 
                 addTie(context, pmNote, note.incomingTie(), StartStop.STOP);
                 addTie(context, pmNote, note.tie(), StartStop.START);
@@ -177,22 +169,25 @@ final class NoteSpanBuilder {
         NoteBuilder.addNotation(context, pmNote, pmTied);
     }
 
-    private static void applyTuplets(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
-        for (var entry : lines) {
+    private static void applyTuplets(BuildContext context, MeasureBuilder.ScoreOutput score) {
+        var writtenNotes = score.writtenNotes();
+
+        for (var entry : score.lines()) {
             var line = entry.line();
 
             for (var tuplet : line.spanRegistry().findSpans(Tuplet.class)) {
                 var range = tuplet.range();
                 var offset = tuplet.getUserOffset();
-                addTupletBracket(context, line.getElement(range.begin()), StartStop.START, offset);
-                addTupletBracket(context, line.getElement(range.end()), StartStop.STOP, offset);
+                addTupletBracket(
+                    context, writtenNotes.noteOf(line.getElement(range.begin())), StartStop.START, offset);
+                addTupletBracket(
+                    context, writtenNotes.noteOf(line.getElement(range.end())), StartStop.STOP, offset);
             }
         }
     }
 
     private static void addTupletBracket(
-            BuildContext context, StaffElement element, StartStop type, UserOffset offset) {
-        var pmNote = context.index().noteOf(element);
+            BuildContext context, Note pmNote, StartStop type, UserOffset offset) {
         var pmTuplet = context.factory().createTuplet();
         pmTuplet.setType(type);
         pmTuplet.setNumber(SINGLE_SPAN_NUMBER);
@@ -203,13 +198,13 @@ final class NoteSpanBuilder {
         NoteBuilder.addNotation(context, pmNote, pmTuplet);
     }
 
-    private static void applyTrills(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
-        var index = context.index();
+    private static void applyTrills(BuildContext context, MeasureBuilder.ScoreOutput score) {
+        var writtenNotes = score.writtenNotes();
 
-        for (var entry : lines) {
+        for (var entry : score.lines()) {
             for (var trill : entry.line().spanRegistry().findSpans(Trill.class)) {
-                var anchorNote = index.noteOf(trill.getAnchorElement());
-                var endNote = index.noteOf(trill.getEndElement());
+                var anchorNote = writtenNotes.noteOf(trill.getAnchorElement());
+                var endNote = writtenNotes.noteOf(trill.getEndElement());
                 var offset = trill.getUserOffset();
 
                 addTrillMark(context, anchorNote);
@@ -239,9 +234,6 @@ final class NoteSpanBuilder {
             .add(factory.createOrnamentsWavyLine(wavyLine));
     }
 
-    /**
-     * A note reached twice by one trill grows one element rather than two.
-     */
     private static Ornaments ornamentsOf(BuildContext context, Note pmNote) {
         for (var member : NoteBuilder.notationsOf(context, pmNote).getTiedOrSlurOrTuplet()) {
             if (member instanceof Ornaments ornaments) {
@@ -256,28 +248,29 @@ final class NoteSpanBuilder {
     }
 
     /**
-     * Every note with a glissando is directly followed by a pitched note, which a song keeps
-     * true; the stop lands on it, and a glissando never crosses a line.
+     * Every note with a glissando is directly followed by a pitched note on its line, which the
+     * song keeps true.
      */
-    private static void applyGlissandos(BuildContext context, List<MeasureBuilder.LineOutput> lines) {
-        for (var entry : lines) {
-            var emitted = entry.emitted();
+    private static void applyGlissandos(BuildContext context, MeasureBuilder.ScoreOutput score) {
+        var writtenNotes = score.writtenNotes();
 
-            for (var i = 0; i < emitted.size(); i++) {
-                var source = emitted.get(i);
+        for (var entry : score.lines()) {
+            var noteElements = entry.noteElements();
+
+            for (var i = 0; i < noteElements.size(); i++) {
+                var source = noteElements.get(i);
 
                 if (!(source instanceof NoteElement note && note.hasGlissando())) {
                     continue;
                 }
 
-                addSlide(context, emitted.get(i + 1), StartStop.STOP);
-                addSlide(context, source, StartStop.START);
+                addSlide(context, writtenNotes.noteOf(noteElements.get(i + 1)), StartStop.STOP);
+                addSlide(context, writtenNotes.noteOf(source), StartStop.START);
             }
         }
     }
 
-    private static void addSlide(BuildContext context, StaffElement element, StartStop type) {
-        var pmNote = context.index().noteOf(element);
+    private static void addSlide(BuildContext context, Note pmNote, StartStop type) {
         var slide = context.factory().createSlide();
         slide.setType(type);
         slide.setLineType(LineType.SOLID);

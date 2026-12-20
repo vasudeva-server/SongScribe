@@ -57,8 +57,7 @@ import songscribe.error.RuntimeError;
 // ProxyMusic <stem> node here.
 
 /**
- * Builds one ProxyMusic {@link Note} from one {@link StaffElement}, and records the pair into
- * {@link BuildIndex}.
+ * Builds one ProxyMusic {@link Note} from one {@link StaffElement}.
  *
  * <p>The children of {@code <notations>} are an unordered heterogeneous list, so this class keeps
  * them in rank order.
@@ -91,7 +90,8 @@ final class NoteBuilder {
     static Note buildNote(BuildContext context, Line line, int elementIndex) {
         var element = line.getElement(elementIndex);
         var type = element.getType();
-        var value = type.requireNoteValue();
+        var dottable = (Dottable) element;
+        var value = dottable.noteValue();
         var typeToken = NoteTypeMapping.toMusicXml(value);
         var factory = context.factory();
         var pmNote = factory.createNote();
@@ -119,8 +119,7 @@ final class NoteBuilder {
             pmNote.setGrace(grace);
         }
 
-        // Every element with a note value is a note or a rest, and both take dots.
-        var writtenDots = ((Dottable) element).dots();
+        var writtenDots = dottable.dots();
         var note = element instanceof NoteElement pitched ? pitched : null;
 
         if (note == null) {
@@ -159,8 +158,6 @@ final class NoteBuilder {
         }
 
         buildNotations(context, element, pmNote);
-
-        context.index().record(element, pmNote);
 
         return pmNote;
     }
@@ -214,9 +211,6 @@ final class NoteBuilder {
         };
     }
 
-    /**
-     * A note can reach this twice, and both must land in the same element.
-     */
     private static Articulations articulationsOf(BuildContext context, Note pmNote) {
         for (var member : notationsOf(context, pmNote).getTiedOrSlurOrTuplet()) {
             if (member instanceof Articulations articulations) {
@@ -284,19 +278,14 @@ final class NoteBuilder {
     }
 
     /**
-     * {@code elementIndex} must be a breath mark, and the element before it must be a note or a
-     * rest that is already built.
+     * The element before the breath mark must be a note or a rest.
+     *
+     * @param precedingNote the {@code <note>} that element wrote
      */
-    static void foldBreathMark(BuildContext context, Line line, int elementIndex) {
-        if (elementIndex == 0) {
-            throw RuntimeError.exit("Breath mark at line " + line.index() + " is the first element");
-        }
-
-        var precedingNote = context.index().noteOf(line.getElement(elementIndex - 1));
+    static void foldBreathMark(BuildContext context, StaffElement breathMark, Note precedingNote) {
         var factory = context.factory();
         var pmBreathMark = factory.createBreathMark();
-        pmBreathMark.setRelativeX(
-            MusicXmlUnits.horizontalShiftTenths(line.getElement(elementIndex).getUserXOffset()));
+        pmBreathMark.setRelativeX(MusicXmlUnits.horizontalShiftTenths(breathMark.getUserXOffset()));
         articulationsOf(context, precedingNote).getAccentOrStrongAccentOrStaccato()
             .add(factory.createArticulationsBreathMark(pmBreathMark));
     }

@@ -33,6 +33,12 @@ import songscribe.message.mutation.ElementField;
  */
 public final class Tuplet extends Span<StaffElement> {
 
+    /**
+     * The fewest pitched notes a tuplet holds; a tuplet of rests alone is refused. A grace note
+     * does not count, and a rest may stand at any position of the tuplet.
+     */
+    public static final int MIN_PITCHED_NOTES = 1;
+
     // The grade and the ratio are set by the constructor and never change afterwards. Changing
     // the grade alone would leave the tuplet printing one ratio and playing another, so there is
     // no setter: a grade change is a remove plus an add, which re-derives both.
@@ -154,10 +160,12 @@ public final class Tuplet extends Span<StaffElement> {
      *       anchor's own index, or just past the end element, keeps it.</li>
      *   <li>A deletion that overlaps the bracket removes it, unless every element it deletes is
      *       a grace note strictly inside the bracket.</li>
-     *   <li>A replacement removes it when a pair inside the bracket replaces or is replaced by
-     *       a duration element, and the pair differs in element type or dot count. A note
-     *       swapped for a rest of the same value removes it too, because it can leave fewer
-     *       pitched notes than {@link TupletValidator} demands.</li>
+     *   <li>A replacement removes it when a pair inside the bracket changes the group's time:
+     *       one element of the pair is a duration element and the other is not, or the two
+     *       differ in note value or in dot count. A note swapped for a rest of the same value
+     *       and dots, or a rest for a note, keeps it, unless the bracket holds fewer than
+     *       {@value #MIN_PITCHED_NOTES} pitched note once every pair of the replacement is
+     *       applied.</li>
      *   <li>A modification of an element inside the bracket, endpoints included, removes it when
      *       it writes {@link ElementField#FERMATA}, because a fermata leaves the group's timing
      *       indefinite, or a field for which {@link ElementField#affectsDuration} holds.</li>
@@ -166,7 +174,9 @@ public final class Tuplet extends Span<StaffElement> {
      * @param change the pending change, not yet applied to {@code change.line()}
      * @return a {@link SpanOutcome.Remove} whose reason is
      *     {@link TupletValidator.Reason#FERMATA} for a fermata written inside the group,
-     *     or {@link ChangeReason.General#TUPLET_INTERIOR_CHANGED} when {@code change}
+     *     {@link TupletValidator.Reason#ONLY_RESTS} for a replacement that leaves the bracket
+     *     too few pitched notes, or {@link ChangeReason.General#TUPLET_INTERIOR_CHANGED} when
+     *     {@code change}
      *     otherwise invalidates it; otherwise {@link SpanOutcome.Keep#INSTANCE}
      */
     @Override
@@ -182,16 +192,26 @@ public final class Tuplet extends Span<StaffElement> {
             case ElementChange.Deletion deletion -> interiorChangedWhen(
                 range.overlaps(deletion.range()) && !deletesOnlyInteriorGraceNotes(deletion, range));
 
-            case ElementChange.Replacement replacement -> {
-                var line = replacement.line();
-
-                yield interiorChangedWhen(replacement.newElements().entrySet().stream()
-                    .anyMatch(pair -> range.contains(pair.getKey())
-                        && replacementUnbalances(line.getElement(pair.getKey()), pair.getValue())));
-            }
+            case ElementChange.Replacement replacement -> outcomeForReplacement(replacement, range);
 
             case ElementChange.Modification modification -> outcomeForModification(modification, range);
         };
+    }
+
+    private static SpanOutcome outcomeForReplacement(ElementChange.Replacement replacement, ElementRange range) {
+        var line = replacement.line();
+        var unbalanced = replacement.newElements().entrySet().stream()
+            .anyMatch(pair -> range.contains(pair.getKey())
+                && replacementUnbalances(line.getElement(pair.getKey()), pair.getValue()));
+
+        if (unbalanced) {
+            return new SpanOutcome.Remove(ChangeReason.General.TUPLET_INTERIOR_CHANGED);
+        }
+
+        // A replacement moves no element, so the bracket's range is the same in the projection.
+        var holdsTooFewPitchedNotes = pitchedNoteCount(replacement.projectedElements(), range) < MIN_PITCHED_NOTES;
+
+        return outcomeWhen(holdsTooFewPitchedNotes, TupletValidator.Reason.ONLY_RESTS);
     }
 
     private static SpanOutcome outcomeForModification(ElementChange.Modification modification, ElementRange range) {
@@ -220,12 +240,15 @@ public final class Tuplet extends Span<StaffElement> {
     private static boolean replacementUnbalances(StaffElement oldElement, StaffElement newElement) {
         var oldType = oldElement.getType();
         var newType = newElement.getType();
+        var oldIsDuration = oldType.isDuration();
 
-        if (!oldType.isDuration() && !newType.isDuration()) {
-            return false;
+        if (oldIsDuration != newType.isDuration()) {
+            return true;
         }
 
-        return oldType != newType || Dottable.dotsOf(oldElement) != Dottable.dotsOf(newElement);
+        return oldIsDuration
+            && (oldType.noteValue() != newType.noteValue()
+                || Dottable.dotsOf(oldElement) != Dottable.dotsOf(newElement));
     }
 
     private static boolean deletesOnlyInteriorGraceNotes(ElementChange.Deletion deletion, ElementRange range) {

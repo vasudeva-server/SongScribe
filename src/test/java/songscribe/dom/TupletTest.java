@@ -48,6 +48,7 @@ import static songscribe.dom.SpanFactory.addWithoutTracking;
 import static songscribe.dom.SpanFactory.dupletOver;
 import static songscribe.dom.SpanFactory.tripletOver;
 import static songscribe.dom.StaffElementFactory.crotchet;
+import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.dottedQuaver;
 import static songscribe.dom.StaffElementFactory.doubleBarline;
 import static songscribe.dom.StaffElementFactory.graceQuaver;
@@ -59,10 +60,11 @@ import static songscribe.dom.StaffElementFactory.singleBarline;
 /**
  * The sweep every edit runs through {@link Tuplet#outcomeFor}: a structural change strictly inside
  * a tuplet's bracket, or a change to a written duration inside it, removes the tuplet and reports
- * the reason, and so does a fermata written anywhere from the anchor to the end. Every other edit
- * keeps it, including an insertion at the anchor's index or just past the end element, a swap of
- * one element that carries no time for another, and an insertion or a deletion of grace notes
- * only, strictly inside the bracket. Also {@link Tuplet#performedTicks}, which
+ * the reason, and so does a fermata written anywhere from the anchor to the end, and a replacement
+ * that leaves the bracket only rests. Every other edit keeps it, including an insertion at the
+ * anchor's index or just past the end element, a swap of one element that carries no time for
+ * another, a swap of a note for a rest of the same value or back while a pitched note remains,
+ * and an insertion or a deletion of grace notes only, strictly inside the bracket. Also {@link Tuplet#performedTicks}, which
  * scales a written duration to the time it is performed in.
  */
 class TupletTest extends UnitTest {
@@ -196,8 +198,11 @@ class TupletTest extends UnitTest {
                 TupletTest::notesFixture, line -> line.removeRange(ElementRange.single(END_INDEX))),
             interiorRemoval("replacing a member with a note of another value",
                 TupletTest::notesFixture, line -> line.setElement(INTERIOR_INDEX, crotchet())),
-            interiorRemoval("replacing a member with a rest of the same value",
-                TupletTest::notesFixture, line -> line.setElement(INTERIOR_INDEX, quaverRest())),
+            interiorRemoval("replacing a member with a rest of another value",
+                TupletTest::notesFixture, line -> line.setElement(INTERIOR_INDEX, crotchetRest())),
+            new RemovalCase("replacing the last pitched note with a rest of the same value",
+                TupletTest::restsFixture, line -> line.setElement(END_INDEX, quaverRest()),
+                TupletValidator.Reason.ONLY_RESTS),
             interiorRemoval("replacing a member with a note of the same value and another dot count",
                 TupletTest::notesFixture, line -> line.setElement(INTERIOR_INDEX, dottedQuaver())),
             interiorRemoval("replacing a member and a note outside the bracket",
@@ -304,7 +309,14 @@ class TupletTest extends UnitTest {
                 replacingPairs(BEFORE_INDEX, crotchet(), OUTSIDE_INDEX, crotchet())),
             new KeptCase("replacing a member with a note of its own kind, and an element outside the bracket",
                 TupletTest::notesFixture,
-                replacingPairs(INTERIOR_INDEX, quaver(), OUTSIDE_INDEX, crotchet()))
+                replacingPairs(INTERIOR_INDEX, quaver(), OUTSIDE_INDEX, crotchet())),
+            new KeptCase("replacing a member with a rest of the same value, a pitched note left",
+                TupletTest::notesFixture, line -> line.setElement(INTERIOR_INDEX, quaverRest())),
+            new KeptCase("replacing two members with rests of the same value, a pitched note left",
+                TupletTest::notesFixture,
+                replacingPairs(ANCHOR_INDEX, quaverRest(), INTERIOR_INDEX, quaverRest())),
+            new KeptCase("replacing a rest member with a note of the same value",
+                TupletTest::restsFixture, line -> line.setElement(INTERIOR_INDEX, quaver()))
         ), keptWrites().map(row -> new KeptCase(row.description(), row.fixture(), row.edit())));
     }
 
@@ -335,6 +347,11 @@ class TupletTest extends UnitTest {
 
     private static Fixture notesFixture() {
         return fixtureOf(NOTES_TRIPLET, quavers(NOTES_LENGTH).toArray(StaffElement[]::new));
+    }
+
+    /** The notes fixture with rests on the triplet's anchor and interior, so its end is its one pitched note. */
+    private static Fixture restsFixture() {
+        return fixtureOf(NOTES_TRIPLET, quaver(), quaverRest(), quaverRest(), quaver(), quaver(), quaver());
     }
 
     private static Fixture barlineFixture() {

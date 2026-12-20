@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
  * A line that establishes a key of its own, other than the one the line before it ends in, comes
@@ -49,5 +50,27 @@ class MusicXmlLineKeyTest extends UnitTest {
 
         assertThat(read.getLine(FIRST_LINE).getRunningKey()).isEqualTo(song.getLine(FIRST_LINE).getRunningKey());
         assertThat(read.getLine(SECOND_LINE).getRunningKey()).isEqualTo(Key.ONE_SHARP);
+    }
+
+    @Test
+    void testAKeyChangeFromTheKeyWithNoAccidentalsWritesNoCancel() throws Exception {
+        var song = songOfLines(List.of(crotchet()), List.of(crotchet()));
+        song.withModification(() -> {
+            song.getLine(FIRST_LINE).setKey(Key.NO_ACCIDENTALS);
+            song.getLine(SECOND_LINE).setKey(Key.ONE_SHARP);
+        });
+
+        assertThat(writeToString(song)).doesNotContain("<cancel>");
+    }
+
+    @Test
+    void testAKeyChangeFromSharpsToFlatsWritesTheFifthsOfTheKeyCancelled() throws Exception {
+        var song = songOfLines(List.of(crotchet()), List.of(crotchet()));
+        song.withModification(() -> {
+            song.getLine(FIRST_LINE).setKey(Key.THREE_SHARPS);
+            song.getLine(SECOND_LINE).setKey(Key.TWO_FLATS);
+        });
+
+        assertThat(writeToString(song)).contains("<cancel>" + Key.THREE_SHARPS.fifths() + "</cancel>");
     }
 }

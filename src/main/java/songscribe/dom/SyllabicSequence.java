@@ -23,14 +23,15 @@ package songscribe.dom;
 import java.util.EnumMap;
 
 /**
- * Walks a song's elements in song order and answers the MusicXML syllabic of each syllable.
+ * Answers the MusicXML syllabic of each syllable from the syllables given before it in the same
+ * script. One instance serves one song, and every syllable of that song must be given in song
+ * order.
  */
 public final class SyllabicSequence {
     private final EnumMap<Script, SyllableEnd> lastEnd = new EnumMap<>(Script.class);
 
     /**
-     * Called once for every syllable of every line, in song order. A carrier is never passed: it
-     * changes nothing, because the syllable before it already says whether its word goes on.
+     * A carrier is never passed: the syllable before it already says whether its word goes on.
      *
      * @return the syllabic of {@code syllable}, which stands in {@code script}
      */

@@ -54,7 +54,7 @@ import static songscribe.dom.SpanFactory.hairpinOver;
 import static songscribe.dom.StaffElementFactory.breathMark;
 import static songscribe.dom.StaffElementFactory.crotchetRest;
 import static songscribe.dom.StaffElementFactory.quaver;
-import static songscribe.dom.StaffElementFactory.repeatRight;
+import static songscribe.dom.StaffElementFactory.quaverRest;
 import static songscribe.dom.StaffElementFactory.singleBarline;
 
 /**
@@ -216,7 +216,7 @@ class RangeQueriesTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("tupletSelectionCases")
-    void testATripletIsOfferedOnlyForASelectionThatBeginsAndEndsOnNotes(TupletSelectionCase testCase) {
+    void testATripletIsOfferedOnlyForASelectionTheStrictRulesAccept(TupletSelectionCase testCase) {
         var elements = testCase.elements().get();
         var line = buildSong(builder -> elements.forEach(builder::append)).getLine(FIRST_LINE);
         var selection = new ElementSelection(line, wholeRangeOf(line));
@@ -229,14 +229,16 @@ class RangeQueriesTest extends UnitTest {
         return Stream.of(
             new TupletSelectionCase("three quavers",
                 () -> List.of(quaver(), quaver(), quaver()), true),
-            new TupletSelectionCase("three quavers and a barline after them",
+            new TupletSelectionCase("two quaver rests and a quaver",
+                () -> List.of(quaverRest(), quaverRest(), quaver()), true),
+            new TupletSelectionCase("three quaver rests",
+                () -> List.of(quaverRest(), quaverRest(), quaverRest()), false),
+            new TupletSelectionCase("a barline between the quavers",
+                () -> List.of(quaver(), singleBarline(), quaver(), quaver()), false),
+            new TupletSelectionCase("a breath mark between the quavers",
+                () -> List.of(quaver(), breathMark(), quaver(), quaver()), false),
+            new TupletSelectionCase("a barline after three quavers",
                 () -> List.of(quaver(), quaver(), quaver(), singleBarline()), false),
-            new TupletSelectionCase("three quavers and a repeat after them",
-                () -> List.of(quaver(), quaver(), quaver(), repeatRight()), false),
-            new TupletSelectionCase("three quavers and a breath mark after them",
-                () -> List.of(quaver(), quaver(), quaver(), breathMark()), false),
-            new TupletSelectionCase("a barline before three quavers",
-                () -> List.of(singleBarline(), quaver(), quaver(), quaver()), false),
             new TupletSelectionCase("a breath mark before three quavers",
                 () -> List.of(breathMark(), quaver(), quaver(), quaver()), false)
         );

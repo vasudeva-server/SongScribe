@@ -19,6 +19,8 @@
  */
 package songscribe.dom;
 
+import java.util.Objects;
+
 import songscribe.engraving.StaffPosition;
 import songscribe.smufl.SMuFLGlyph;
 
@@ -52,6 +54,11 @@ public final class RestElement extends StructuralElement implements Dottable {
     @Override
     public Dots dots() {
         return dots;
+    }
+
+    @Override
+    public NoteValue noteValue() {
+        return Objects.requireNonNull(getType().noteValue());
     }
 
     /**
