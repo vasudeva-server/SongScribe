@@ -234,6 +234,16 @@ final class MusicXmlRoundTripSupport {
     }
 
     /**
+     * As {@link #scoreWithMeasureBody}, for a document that starts no line: it has neither the
+     * new-system {@code <print>} nor the {@code <key>}, which a line must hold.
+     */
+    static String scoreWithMeasureBodyBeforeAnyLine(String measureBody) {
+        return scoreWithMeasureBody(measureBody)
+            .replace(emptyTag(PRINT, ATTR_NEW_SYSTEM, YES), "")
+            .replace(element(KEY, element(FIFTHS, "0")), "");
+    }
+
+    /**
      * A document of one note whose {@code <identification>} holds {@code creators} and the
      * {@code <miscellaneous-field>}s {@code fields}.
      */
@@ -347,6 +357,26 @@ final class MusicXmlRoundTripSupport {
     /** A {@code <direction>} holding a wedge of {@code wedgeType}, which binds to the next note. */
     static String wedge(String wedgeType) {
         return element(DIRECTION, element(DIRECTION_TYPE, emptyTag(WEDGE, ATTR_TYPE, wedgeType))) + '\n';
+    }
+
+    static final String ATTR_HALIGN = "halign";
+    static final String HALIGN_LEFT = "left";
+
+    private static final String ATTR_PLACEMENT = "placement";
+    private static final String PLACEMENT_ABOVE = "above";
+
+    /** The {@code halign} of {@link #annotationDirection}, as it is written. */
+    static final String HALIGN_LEFT_ATTRIBUTE = ' ' + attr(ATTR_HALIGN, HALIGN_LEFT);
+
+    /** An annotation's {@code <direction>}, which binds to the next element. */
+    static String annotationDirection() {
+        var words = openTag(WORDS, ATTR_HALIGN, HALIGN_LEFT)
+            + "dolce"
+            + closeTag(WORDS);
+
+        return openTag(DIRECTION, ATTR_PLACEMENT, PLACEMENT_ABOVE)
+            + element(DIRECTION_TYPE, words)
+            + closeTag(DIRECTION) + '\n';
     }
 
     /** A {@code <direction>} holding a metronome with {@code content}, which binds to the next note. */

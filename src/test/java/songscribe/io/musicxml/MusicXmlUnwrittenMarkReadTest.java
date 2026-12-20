@@ -19,12 +19,15 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.audiveris.proxymusic.AccidentalValue;
 import org.audiveris.proxymusic.BackwardForward;
 import org.audiveris.proxymusic.BarStyle;
 import org.audiveris.proxymusic.RightLeftMiddle;
+import org.audiveris.proxymusic.StemValue;
 import org.audiveris.proxymusic.Step;
 import org.audiveris.proxymusic.WedgeType;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
+import songscribe.dom.Direction;
 import songscribe.dom.NoteValue;
 import songscribe.io.DamagedDocumentException;
 
@@ -42,9 +46,12 @@ import static songscribe.io.XmlFixtures.closeTag;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.HALIGN_LEFT_ATTRIBUTE;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.eighthOnStep;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.lyricNumbered;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
@@ -95,6 +102,12 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     private static final String REPEAT = "repeat";
     private static final String ATTR_DIRECTION = "direction";
     private static final String MISPLACED_WORDS = "Allegro";
+
+    private static final String WRITTEN_DYNAMIC = "<f/>";
+    private static final String UNWRITTEN_DYNAMIC = "<sf/>";
+
+    private static final String WRITTEN_LYRIC_NUMBER = "1";
+    private static final String NON_NUMERIC_LYRIC_NUMBER = "x";
 
     /**
      * @param writtenBody the measure body with a mark that SongScribe writes
@@ -156,8 +169,49 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
             new UnwrittenMarkCase("a beat change with one note",
                 beatChangeBody(WRITTEN_BEAT_CHANGE_UNIT),
                 middleCEighth() + metronome(element(METRONOME_NOTE, element(METRONOME_TYPE, WRITTEN_BEAT_CHANGE_UNIT)))
-                    + middleCEighth())
+                    + middleCEighth()),
+            new UnwrittenMarkCase("a dynamic that no dynamic is written as",
+                dynamicBody(WRITTEN_DYNAMIC), dynamicBody(UNWRITTEN_DYNAMIC)),
+            withoutPart("an annotation with no halign",
+                annotationDirection() + middleCEighth(), HALIGN_LEFT_ATTRIBUTE),
+            withoutPart("a lyric with no number",
+                lyricBody(), lyricNumberAttribute(WRITTEN_LYRIC_NUMBER)),
+            new UnwrittenMarkCase("a lyric whose number is no integer",
+                lyricBody(), lyricBody().replace(
+                    lyricNumberAttribute(WRITTEN_LYRIC_NUMBER), lyricNumberAttribute(NON_NUMERIC_LYRIC_NUMBER)))
         );
+    }
+
+    /** One case for each stem value that no stem is written as. */
+    static Stream<UnwrittenMarkCase> unwrittenStemCases() {
+        var writtenStems = EnumSet.allOf(Direction.class).stream().map(StemMapping::toMusicXml).collect(Collectors.toSet());
+
+        return Stream.of(StemValue.values())
+            .filter(value -> !writtenStems.contains(value))
+            .map(value -> new UnwrittenMarkCase("a stem of " + value.value(),
+                stemBody(StemMapping.toMusicXml(Direction.UP)), stemBody(value)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unwrittenStemCases")
+    void testAFileWithAStemThatNoStemIsWrittenAsIsRefused(UnwrittenMarkCase testCase) {
+        assertUnwrittenMarkRefused(testCase);
+    }
+
+    private static String stemBody(StemValue value) {
+        return middleCEighth(element(MusicXmlTags.STEM, value.value()));
+    }
+
+    private static String dynamicBody(String dynamic) {
+        return middleCEighth(element(MusicXmlRoundTripSupport.NOTATIONS, element(MusicXmlTags.DYNAMICS, dynamic)));
+    }
+
+    private static String lyricBody() {
+        return middleCEighth(lyricNumbered(Integer.parseInt(WRITTEN_LYRIC_NUMBER)));
+    }
+
+    private static String lyricNumberAttribute(String number) {
+        return ' ' + attr(MusicXmlRoundTripSupport.ATTR_NUMBER, number);
     }
 
     /**
@@ -175,10 +229,31 @@ class MusicXmlUnwrittenMarkReadTest extends UnitTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("unwrittenMarkCases")
     void testAFileWithAMarkThatSongScribeNeverWritesIsRefused(UnwrittenMarkCase testCase) {
+        assertUnwrittenMarkRefused(testCase);
+    }
+
+    private static void assertUnwrittenMarkRefused(UnwrittenMarkCase testCase) {
         assertThatCode(() -> parse(scoreWithMeasureBody(testCase.writtenBody()))).doesNotThrowAnyException();
 
         assertThatExceptionOfType(DamagedDocumentException.class)
             .isThrownBy(() -> parse(scoreWithMeasureBody(testCase.unwrittenBody())));
+    }
+
+    @Test
+    void testAKeyWithNoFifthsIsRefused() {
+        var document = scoreWithMeasureBody(middleCEighth()).replace(
+            element(MusicXmlRoundTripSupport.KEY, element(MusicXmlRoundTripSupport.FIFTHS, "0")),
+            openTag(MusicXmlRoundTripSupport.KEY) + closeTag(MusicXmlRoundTripSupport.KEY));
+
+        assertThatExceptionOfType(DamagedDocumentException.class).isThrownBy(() -> parse(document));
+    }
+
+    @Test
+    void testADocumentWithNoPartIsRefused() {
+        var document = scoreWithMeasureBody(middleCEighth())
+            .replaceFirst("(?s)<" + MusicXmlRoundTripSupport.PART + " .*</" + MusicXmlRoundTripSupport.PART + '>', "");
+
+        assertThatExceptionOfType(DamagedDocumentException.class).isThrownBy(() -> parse(document));
     }
 
     @Test

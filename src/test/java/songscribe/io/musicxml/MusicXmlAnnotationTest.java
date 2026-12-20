@@ -58,10 +58,6 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.roundTrip;
  *
  * <p>A file states an annotation in front of the element that has it, so an annotation on a bar must
  * come back on the bar and not on the note beside it.
- *
- * <p>There is no case for a {@code <words>} that carries no {@code halign}. The writer sets the
- * attribute on every annotation it writes, and a document SongScribe did not write is refused
- * before any mapping runs, so no reader can meet one.
  */
 class MusicXmlAnnotationTest extends UnitTest {
 

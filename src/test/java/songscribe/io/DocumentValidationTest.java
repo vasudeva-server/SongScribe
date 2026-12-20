@@ -27,10 +27,15 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.xml.sax.SAXException;
 
 import songscribe.UnitTest;
+import songscribe.dom.AttachmentKind;
+import songscribe.dom.DynamicAttachment;
+import songscribe.dom.ElementWrite;
+import songscribe.dom.FermataAttachment;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static songscribe.dom.StaffElementFactory.crotchet;
 
 /** A damaged value is refused with a message that names what was damaged. */
 class DocumentValidationTest extends UnitTest {
@@ -128,6 +133,27 @@ class DocumentValidationTest extends UnitTest {
         assertThatExceptionOfType(DamagedDocumentException.class)
             .isThrownBy(() -> DocumentValidation.parseDoubleOrThrow(new TagName("width"), text))
             .withMessageContaining("width");
+    }
+
+    @Test
+    void testASecondAttachmentOfOneKindIsRefused() throws SAXException {
+        var note = crotchet();
+        ElementWrite.writeDetached(note, DocumentValidation.uniqueAttachment(note, new FermataAttachment()));
+
+        assertThatExceptionOfType(DamagedDocumentException.class)
+            .isThrownBy(() -> DocumentValidation.uniqueAttachment(note, new FermataAttachment()));
+    }
+
+    @Test
+    void testAnAttachmentOfAnotherKindIsAccepted() throws SAXException {
+        var note = crotchet();
+        ElementWrite.writeDetached(note, DocumentValidation.uniqueAttachment(note, new FermataAttachment()));
+
+        ElementWrite.writeDetached(
+            note, DocumentValidation.uniqueAttachment(note, new DynamicAttachment(DynamicAttachment.DynamicType.PIANO)));
+
+        assertThat(note.findAttachment(AttachmentKind.FERMATA)).isNotNull();
+        assertThat(note.findAttachment(AttachmentKind.DYNAMIC)).isNotNull();
     }
 
     private static Stream<String> notFiniteDecimals() {

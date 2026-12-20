@@ -53,6 +53,7 @@ import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.EIGHTH_DURATION;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.metronome;
@@ -249,13 +250,13 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
                 middleCEighth() + endingStop(), 1,
                 dropped(ChangeHeading.ENDINGS_REMOVED, MarkDamage.NO_START)),
             new DroppedMarkCase("an annotation no element follows",
-                middleCEighth() + annotation(), 1,
+                middleCEighth() + annotationDirection(), 1,
                 dropped(ChangeHeading.ANNOTATIONS_REMOVED, MarkDamage.UNBOUND)),
             new DroppedMarkCase("a tempo change no note follows",
                 metronome(TEMPO) + middleCEighth() + metronome(TEMPO), 1,
                 dropped(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNBOUND)),
             new DroppedMarkCase("two annotations before one element",
-                annotation() + annotation() + middleCEighth(), 1,
+                annotationDirection() + annotationDirection() + middleCEighth(), 1,
                 dropped(ChangeHeading.ANNOTATIONS_REMOVED, MarkDamage.DUPLICATE)),
             new DroppedMarkCase("two tempo changes before one note",
                 metronome(TEMPO) + middleCEighth() + metronome(TEMPO) + metronome(OTHER_TEMPO) + middleCEighth(), 2,
@@ -313,22 +314,6 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
 
         return note(children.toArray(String[]::new));
     }
-
-    /** An annotation's {@code <direction>}, which binds to the next element. */
-    private static String annotation() {
-        var words = openTag(MusicXmlRoundTripSupport.WORDS, ATTR_HALIGN, HALIGN_LEFT)
-            + "dolce"
-            + closeTag(MusicXmlRoundTripSupport.WORDS);
-
-        return openTag(MusicXmlRoundTripSupport.DIRECTION, ATTR_PLACEMENT, PLACEMENT_ABOVE)
-            + element(MusicXmlRoundTripSupport.DIRECTION_TYPE, words)
-            + closeTag(MusicXmlRoundTripSupport.DIRECTION) + '\n';
-    }
-
-    private static final String ATTR_PLACEMENT = "placement";
-    private static final String PLACEMENT_ABOVE = "above";
-    private static final String ATTR_HALIGN = "halign";
-    private static final String HALIGN_LEFT = "left";
 
     private static final String TEMPO = tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), "92");
     private static final String OTHER_TEMPO = tempo(NoteTypeMapping.toMusicXml(NoteValue.QUARTER), "60");

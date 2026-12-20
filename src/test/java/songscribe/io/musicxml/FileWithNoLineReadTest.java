@@ -31,9 +31,8 @@ import songscribe.dom.Key;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.element;
-import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.legacyDocument;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBodyBeforeAnyLine;
 
 /**
  * Each reader opens a document with no line as a song with one empty line, and reports nothing, as
@@ -47,16 +46,7 @@ class FileWithNoLineReadTest extends UnitTest {
         legacyDocument(element("keys", Integer.toString(LEGACY_KEY.accidentalCount())));
 
     /** One measure that starts no new system, and so states no key: a key needs a line. */
-    private static final String MUSICXML_DOCUMENT = scoreWithMeasureBody("")
-        .replace(
-            emptyTag(
-                MusicXmlRoundTripSupport.PRINT,
-                MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM,
-                MusicXmlRoundTripSupport.YES),
-            "")
-        .replace(
-            element(MusicXmlRoundTripSupport.KEY, element(MusicXmlRoundTripSupport.FIFTHS, "0")),
-            "");
+    private static final String MUSICXML_DOCUMENT = scoreWithMeasureBodyBeforeAnyLine("");
 
     static Stream<ReaderCase> readerCases() {
         return ReaderCase.ofEachReader(MUSICXML_DOCUMENT, LEGACY_DOCUMENT);

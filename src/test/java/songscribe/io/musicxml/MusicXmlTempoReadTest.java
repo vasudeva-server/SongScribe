@@ -34,7 +34,7 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBo
 
 /**
  * A hidden metronome ({@code print-object="no"}) keeps its beat and its speed when the file is
- * read; see {@code MeasureMapper.buildTempo}.
+ * read. A tempo that precedes the first line is the song's tempo.
  */
 class MusicXmlTempoReadTest extends UnitTest {
 

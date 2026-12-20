@@ -23,7 +23,7 @@ Run by `/design-pass 16d2` — register row `16d2`, *Reader body*.
 | 2 Class design | ✅ | ✅ | [plan](plan-2.md) | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | [plan](plan-3.md) | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -133,28 +133,9 @@ to be. Deleted from the register when claimed.
 
 ## Findings raised
 
-- **→ Step 5.** No test reads two glissandos in a row; `MusicXmlDamagedNumberReadTest` may pin the
-  `trim()`; the two paths of `attachUnique` are untested (claimed). After step 2, the refusal is
-  `DocumentValidation.uniqueAttachment`, and only the legacy readers call it (`StaffElementIO.attach`,
-  `OriginalBodyReader.placeTempo`); the MusicXML binding (`DirectionMarks.put`) writes with `Line.write`
-  and no refusal.
-- **→ Step 5.** `Line.addTie` states that a tied anchor is left as it is (step 4). Production reaches
-  that return only through `MusicEditOperations.toggleTieBetween` when `toggleTie` is called without the
-  `canToggleTie` gate, which fixes the selection's end to the anchor's own tie: with the gate, an anchor
-  tied to its next note is always tied to the selection's end, and the tie is removed. No reader gives
-  two `PendingTie`s on one anchor (`LineIO.pendingTieAnchors` is a set). So no user sees the no-op and
-  no domain promise is listed. Step 8 may judge whether the return should be a precondition.
-- **→ Step 5.** `MusicXmlReader.read(File)` now states its refusals. `MusicXmlParserTest` covers the
-  parser's; the body's (an absent required value, a value its domain type refuses, a `<key>`, a barline
-  or a note before the first line) have no test at the reader.
-- **→ Step 5.** Step 3 deleted `ProxyMusicAccessSupportsTest` (it pinned the retired empty answer for a
-  score with no `<encoding>`), and changed two fixtures to what the writer writes: `FileWithNoLineReadTest`
-  states no `<key>`, and the annotation of `MusicXmlDroppedMarkReadTest` states `halign`. The refusals
-  that step 3 added (a `<key>`, a barline or a second leading `<direction>` before the first line; an
-  absent `halign`, lyric number, `<fifths>`, `<part>` or `<encoding>`; an unknown dynamic or stem value)
-  have no test yet.
-- **→ Step 5.** Triage the tests that can pin an unknown dynamic ignored, a `<key>` before the first
-  `<print>`, or a lyric number that defaults to 1. A `StemMapping` round-trip test only if it meets the
-  testing floor.
+- **→ Step 8.** `Line.addTie` states that a tied anchor is left as it is. Production reaches that return
+  only through `MusicEditOperations.toggleTieBetween` when `toggleTie` is called without the
+  `canToggleTie` gate; no reader gives two `PendingTie`s on one anchor. No user sees the no-op, so no
+  domain promise is listed. Step 8 may judge whether the return should be a precondition.
 
 ## Domain promises decided
