@@ -133,7 +133,6 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18a | Page model | `layout`: `PageModel` | 🔄 | Pass 18's map, `plans/design-pass-18a/findings-1.md`, split row 18. |
 | 18b | Beam positioning | `layout`: `BeamScoring` | ⏳ | |
 | 18c | Element geometry | `layout`: `Beaming`, `NoteGeometry`, `StemGeometry`, `DotGeometry`, `AccidentalGeometry`, `NoteColumnGeometry`, `SlideGeometry`, `ElementSeat`, `ElementAtColumn`, `Footprint`, `CollisionRegion` | ⏳ | |
 | 18d | Hit vocabulary | `hit`; `layout`: `ElementHitGeometry` | ⏳ | After 18c: `ElementHitGeometry` uses `NoteGeometry` and `ElementSeat`. |
@@ -182,6 +181,7 @@ reviewed.
   `ScoreFocusedEditAction`, `ToggleUIAction`
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
+- `layout`: `PageModel`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -641,6 +641,10 @@ the reason for it is still in hand.
   inside a column. Step 2 decides whether a column owns them.
 - **→ Pass 18g.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
   subject is the layout of the attribution block.
+- **→ Pass 18g.** `layout/TextBlockAnnotationTest` belongs to Typeset content: its subject is
+  `TextBlock`. No type of the row carries its name, so step 0 does not find it by name.
+- **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
+  name, and it is not a test of `EndingBracketGeometry` (18i).
 - **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`
   (`LayoutEngine.java:59`), `LayoutEngine.createStaffHeader` (`:964`),
   `HorizontalSpacingCalculator.calculateKeySignatureXSs`, `calculateFirstInkXSs`,
@@ -752,6 +756,9 @@ when the user changes the decision.
   never decides whether a file opens or where its margins fall.
 - A staff space is 1.75 mm. The app keeps no rule for a file made before this scale: every such file
   was made during development and is converted outside the app.
+- A file whose line is too wide for the narrowest page size at its least margin is refused with a
+  message of its own, not as damaged. The app never narrows the line and never opens the file at
+  another width.
 
 **Spacing**
 
