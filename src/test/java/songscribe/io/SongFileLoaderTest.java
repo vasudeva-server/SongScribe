@@ -39,19 +39,26 @@ import org.semver4j.Semver;
 import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.Version;
+import songscribe.dom.BeatsPerMinute;
+import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.Key;
 import songscribe.dom.SongFactory;
+import songscribe.dom.SpeedOutOfRangeException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSongHoldingStrandedKeyChange;
 import static songscribe.dom.SongFactory.notesAroundKeyChange;
 import static songscribe.dom.StaffElementFactory.crotchet;
 import static songscribe.io.XmlFixtures.closeTag;
+import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.legacyDocument;
 import static songscribe.io.XmlFixtures.legacyLine;
 import static songscribe.io.XmlFixtures.legacyNote;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.XmlFixtures.originalDocument;
+import static songscribe.io.XmlFixtures.originalNote;
+import static songscribe.io.XmlFixtures.originalTempoChange;
+import static songscribe.io.musicxml.SoftwareLines.withSoftware;
 import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 
 /**
@@ -153,6 +160,34 @@ class SongFileLoaderTest extends UnitTest {
             .isInstanceOf(SongLoadResult.NewerVersion.class);
     }
 
+    private static final String FOREIGN_SOFTWARE = "OtherProgram 3.1";
+
+    @Test
+    void testAMusicXmlFileAnotherProgramWroteIsWrongSoftwareWhateverItHolds(@TempDir Path directory)
+        throws IOException {
+        var garbled = replaced(musicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var file = directory.resolve("foreign.musicxml");
+        Files.writeString(file, withSoftware(garbled, FOREIGN_SOFTWARE));
+
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+            .isInstanceOfSatisfying(SongLoadResult.WrongSoftware.class, wrong ->
+                assertThat(wrong.software()).isEqualTo(FOREIGN_SOFTWARE));
+    }
+
+    /** A version that no SongScribe wrote MusicXML under: older than the first, or no version at all. */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"1.0.0", "not-a-version"})
+    void testAMusicXmlFileOfAVersionNoSongScribeWroteIsAnUnsupportedVersionWhateverItHolds(
+        String version, @TempDir Path directory) throws IOException {
+        var garbled = replaced(musicXmlDocument(), CROTCHET_TYPE, UNKNOWN_NOTE_TYPE);
+        var file = directory.resolve("unsupported.musicxml");
+        Files.writeString(file, writtenBySongScribe(garbled, version));
+
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+            .isInstanceOfSatisfying(SongLoadResult.UnsupportedVersion.class, unsupported ->
+                assertThat(unsupported.version()).isEqualTo(version));
+    }
+
     static Stream<StrandedFileCase> strandedFileCases() {
         return Stream.of(
             new StrandedFileCase("a legacy document", "stranded.mssw", LEGACY_DOCUMENT),
@@ -176,6 +211,61 @@ class SongFileLoaderTest extends UnitTest {
         Files.writeString(file, testCase.document());
 
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
+    }
+
+    /**
+     * A legacy document that the load refuses after reading it whole.
+     *
+     * @param description the refusal, as the test's display name
+     * @param document    the document's text
+     * @param refusal     the refusal that the result carries as its cause
+     */
+    private record RefusedLegacyCase(String description, String document, Class<? extends Throwable> refusal) {}
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("refusedLegacyCases")
+    void testALegacyDocumentTheLoadRefusesAfterReadingItIsDamaged(RefusedLegacyCase testCase, @TempDir Path directory)
+        throws IOException {
+        var file = directory.resolve("refused.mssw");
+        Files.writeString(file, testCase.document());
+
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+            .isInstanceOfSatisfying(SongLoadResult.DamagedLegacyDocument.class, damaged ->
+                assertThat(damaged.cause()).isInstanceOf(testCase.refusal()));
+    }
+
+    static Stream<RefusedLegacyCase> refusedLegacyCases() {
+        return Stream.of(
+            new RefusedLegacyCase("a speed out of range", slowestSongWithBeatChangeThatSlowsIt(), SpeedOutOfRangeException.class),
+            new RefusedLegacyCase("a host syllable that its paired grace note conflicts with", pairedGraceAndHostBothSung(), ConflictingHostSyllableException.class));
+    }
+
+    /** Each beat change scales the speed by two thirds, so this many of them in a row take the slowest song out of range. */
+    private static final int SLOWING_BEAT_CHANGES = 12;
+
+    private static String slowestSongWithBeatChangeThatSlowsIt() {
+        return originalDocument(
+            "",
+            originalNote(0) + originalBeatChangeNote("DOTTED_CROCHET_EQUALS_CROCHET").repeat(SLOWING_BEAT_CHANGES),
+            originalTempoChange(0, BeatsPerMinute.MIN));
+    }
+
+    private static String originalBeatChangeNote(String beatChange) {
+        return openTag("note", "type", "CROTCHET")
+            + element("staffposition", "0")
+            + element("beatchange", beatChange)
+            + closeTag("note");
+    }
+
+    private static String pairedGraceAndHostBothSung() {
+        return legacyDocument("", legacyLine(
+            "",
+            legacyNote("GRACE_QUAVER", element("glissando", "CONNECTED"), legacySyllable("a")),
+            legacyNote("CROTCHET", legacySyllable("b"))));
+    }
+
+    private static String legacySyllable(String text) {
+        return openTag("lyric", "number", "1") + element("text", text) + closeTag("lyric");
     }
 
     /**

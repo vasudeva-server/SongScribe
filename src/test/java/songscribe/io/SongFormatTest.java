@@ -59,6 +59,14 @@ class SongFormatTest {
     }
 
     @Test
+    void testEveryExtensionIsLowercaseWithoutTheDot() {
+        var extensions = Stream.of(SongFormat.values()).flatMap(format -> format.extensions().stream()).toList();
+
+        assertThat(extensions).isNotEmpty().allSatisfy(extension ->
+            assertThat(extension).isLowerCase().doesNotStartWith("."));
+    }
+
+    @Test
     void testOnlyMusicXmlIsASaveFormat() {
         assertThat(Stream.of(SongFormat.values()).filter(SongFormat::isSaveFormat)).containsExactly(SongFormat.MUSICXML);
     }

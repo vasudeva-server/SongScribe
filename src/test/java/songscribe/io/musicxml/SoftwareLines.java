@@ -39,7 +39,7 @@ public final class SoftwareLines {
      * @param document a document whose {@code <software>} is {@link SoftwareProvenance#SOFTWARE}
      * @return {@code document} with that {@code <software>} value replaced by {@code software}
      */
-    static String withSoftware(String document, String software) {
+    public static String withSoftware(String document, String software) {
         var written = element(MusicXmlTags.SOFTWARE, SoftwareProvenance.SOFTWARE);
 
         if (!document.contains(written)) {

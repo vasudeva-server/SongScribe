@@ -126,6 +126,16 @@ class SongFileWriterTest extends UnitTest {
         assertOnlyFileIn(folder, file);
     }
 
+    @Test
+    void testASaveOverAFolderFailsAndLeavesNothingBehind(@TempDir Path folder) throws IOException {
+        var target = Files.createDirectory(folder.resolve("folder.musicxml"));
+
+        assertThatIOException().isThrownBy(() -> save(target));
+
+        assertThat(target).isEmptyDirectory();
+        assertThat(folder.toFile().list()).containsExactly(target.getFileName().toString());
+    }
+
     private static Path oldFile(Path folder) throws IOException {
         return Files.writeString(folder.resolve("old.musicxml"), OLD_CONTENT);
     }
