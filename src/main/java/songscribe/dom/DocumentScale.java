@@ -58,12 +58,12 @@ public final class DocumentScale {
      * user never edited onto a neighbouring value, and push a line that only just fits past the
      * staff margin.
      */
-    public static double inchesToSs(double inches) {
-        return pxToSs(inches * GraphicUtils.getDpi());
+    public static Ss inchesToSs(double inches) {
+        return new Ss(pxToSs(inches * GraphicUtils.getDpi()));
     }
 
-    public static double ssToInches(double ss) {
-        return ssToDocPx(ss).value() / GraphicUtils.getDpi();
+    public static double ssToInches(Ss ss) {
+        return ssToDocPx(ss.value()).value() / GraphicUtils.getDpi();
     }
 
     /**

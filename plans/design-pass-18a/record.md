@@ -9,7 +9,7 @@ Run by `/design-pass 18a` — register row `18a`, *Page model*.
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | Made as pass 18; `findings-1.md` split row 18 into 18a–18q. |
-| 2 Class design | ⏳ | ⏳ | — | |
+| 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
@@ -55,6 +55,31 @@ Anything surfaced that was not this target's to fix, and anything a step turned
 up that belongs to a later step's axis — the latter is picked up by that step's
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
+
+- **→ Step 3.** `PageModel.java:99`: `Math.max(0, …)` in `getHorizontalMargin` is a guard. Every line
+  width comes from `getDefaultLineWidth` or passes the check at `ScoreView.java:328`; check whether a
+  caller reaches it.
+- **→ Step 3.** `PageModel.java:82-88,102-105`: the page width, the page height and the default line
+  width are functions of a `Size` value, but they sit on `PageModel`.
+- **→ Step 3.** `PageModel.java:110`: `fitsEveryPageSize(Ss)` takes an unwrapped `Ss`, not a
+  `LineWidth`; `:111` unwraps `lineWidth.value()` to cross into `DocumentScale.ssToInches(double)`.
+- **→ Step 3.** `DocumentScale.inchesToSs(double)` and `ssToInches(double)` (`dom/DocumentScale.java`)
+  have only `PageModel` as caller (`PageModel.java:103,111,115`).
+- **→ Step 3.** `DocumentScale.ssToDocPx(double)` takes a bare `double`, so `PageModel.inchesToDocPx`
+  unwraps the `Ss` that `inchesToSs` now returns, and `ssToInches(Ss)` unwraps inside
+  `DocumentScale`. Its other callers are `GraceModeManager.java:653,665` and
+  `SongSettingsAttributionTab.java:605-606`. Decide whether it takes an `Ss`.
+- **→ Step 3.** Visibility is wider than use: `getSize()` (`PageModel.java:78`),
+  `Size.widthInches()` and `heightInches()` (`:62,66`) are public, and
+  `DEFAULT_HORIZONTAL_MARGIN_INCHES` (`:40`) is package-private. Only `PageModel.java` reads them.
+- **→ Step 3.** `ScoreView.pageHeightForContent` (`ui/component/ScoreView.java:858-862`) takes four
+  adjacent `double` parameters.
+- **→ Step 4.** The class Javadoc of `PageModel` (`:32-35`) lists what the class holds. The `@return` at
+  `:107-109` does not say "every page size", nor why the limit is over every size: the preference can
+  change after a file opens.
+- **→ Step 4.** The Javadoc of `ScoreView.relayoutPage` names its callers.
+- **→ Step 5.** `PageModel` has no test. The invariant that the default line width fits every page size
+  is the candidate, if step 3 cannot make it structural.
 
 ## Domain promises decided
 

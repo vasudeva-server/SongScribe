@@ -849,8 +849,7 @@ public final class ScoreView
             (int) pageHeightForContent(
                 viewScale.toViewPx(PageModel.getPageHeight()).sizePx(),
                 contentHeightViewPx,
-                topMarginViewPx(),
-                bottomMarginViewPx()
+                verticalMarginViewPx()
             )
         );
     }
@@ -858,18 +857,13 @@ public final class ScoreView
     private static double pageHeightForContent(
         double pageHeight,
         double contentHeight,
-        double topMargin,
-        double bottomMargin) {
+        double verticalMargin) {
 
-        return Math.max(pageHeight, contentHeight + topMargin + bottomMargin);
+        return Math.max(pageHeight, contentHeight + 2 * verticalMargin);
     }
 
-    private int topMarginViewPx() {
-        return viewScale.toViewPx(PageModel.getTopMargin()).positionPx();
-    }
-
-    private int bottomMarginViewPx() {
-        return viewScale.toViewPx(PageModel.getBottomMargin()).positionPx();
+    private int verticalMarginViewPx() {
+        return viewScale.toViewPx(PageModel.getVerticalMargin()).positionPx();
     }
 
     /**
@@ -877,16 +871,15 @@ public final class ScoreView
      * records a document mutation or undo entry.
      */
     private void layoutPage(int lineWidthViewPx) {
-        var topMarginViewPx = topMarginViewPx();
-        var bottomMarginViewPx = bottomMarginViewPx();
+        var verticalMarginViewPx = verticalMarginViewPx();
 
         var horizontalMarginViewPx = viewScale
             .toViewPx(PageModel.getHorizontalMargin(viewScale.toDocPx(new ViewPx(lineWidthViewPx))))
             .positionPx();
         setBorder(BorderFactory.createEmptyBorder(
-            topMarginViewPx,
+            verticalMarginViewPx,
             horizontalMarginViewPx,
-            bottomMarginViewPx,
+            verticalMarginViewPx,
             horizontalMarginViewPx
         ));
         invalidate();

@@ -87,11 +87,7 @@ public final class PageModel {
         return inchesToDocPx(getSize().heightInches());
     }
 
-    public static DocPx getTopMargin() {
-        return inchesToDocPx(VERTICAL_MARGIN_INCHES);
-    }
-
-    public static DocPx getBottomMargin() {
+    public static DocPx getVerticalMargin() {
         return inchesToDocPx(VERTICAL_MARGIN_INCHES);
     }
 
@@ -100,18 +96,18 @@ public final class PageModel {
     }
 
     public static LineWidth getDefaultLineWidth() {
-        return new LineWidth(new Ss(DocumentScale.inchesToSs(
-            getSize().widthInches() - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES)));
+        return new LineWidth(DocumentScale.inchesToSs(
+            getSize().widthInches() - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES));
     }
 
     /**
      * @return whether a line of this width fits. The widest line that fits counts as fitting.
      */
     public static boolean fitsEveryPageSize(Ss lineWidth) {
-        return DocumentScale.ssToInches(lineWidth.value()) <= MAX_LINE_WIDTH_INCHES;
+        return DocumentScale.ssToInches(lineWidth) <= MAX_LINE_WIDTH_INCHES;
     }
 
     private static DocPx inchesToDocPx(double inches) {
-        return DocumentScale.ssToDocPx(DocumentScale.inchesToSs(inches));
+        return DocumentScale.ssToDocPx(DocumentScale.inchesToSs(inches).value());
     }
 }
