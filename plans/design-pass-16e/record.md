@@ -14,7 +14,7 @@ Tests: `src/test/java/songscribe/io/SongFileLoaderTest.java`,
 | 1 Map | ✅ | ✅ | — | One system, *Song files*: `SongLoadResult`, `SongFileLoader`, `SongFileWriter` (tests `SongFileLoaderTest`, `SongFileWriterTest`), in that order; no state without an owner. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -104,37 +104,14 @@ to be. Deleted from the register when claimed.
 
 ## Findings raised
 
-- **→ Step 3.** `SongLoadResult.WrongSoftware.software` (`io/SongLoadResult.java:57`) is `@Nullable`,
-  and `UnsupportedVersion.version` (`:77`) is a bare `String`: loosely typed provenance values.
-- **→ Step 3.** `SongFileLoader.java:116-117` turns two `RefusedSongException` cases into a damaged
-  file through `DocumentValidation.corrupt("{}", ...)`, a hand-built `SAXException` in place of a typed
-  result.
-- **→ Step 3.** The `cause` of the damaged and newer-version results is typed `SAXException`, which
-  forces the wraps at `SongFileLoader.java:117` and `:130`; only logs read it (`ScoreView.java:348`,
-  `:355`, `:381`).
-- **→ Step 3.** `SongFileLoader.read` catches `RuntimeException` but not `LinkageError` (`:123`), while
-  `SongFileWriter.musicXml` catches both (`:78`): a failed set-up of the MusicXML classes on open
-  escapes uncaught.
-- **→ Step 3.** The form in which `Success` carries the format of the file it read (confirmation C6 of
-  `findings-2.md`).
-- **→ Step 4.** The class Javadoc of `SongFileWriter` (`:35`) names `ScoreView`, which does not call
-  it. The class Javadoc of `SongFileLoader` (`:43`) is a summary, and `:45-46` is a rule about the pair.
-  `SongLoadResult` has no type Javadoc. `UnsupportedVersion` (`:74-75`) names a mechanism, and
-  `InvalidFileFormat` (`:66`) describes the caller's alert.
-- **→ Step 5.** `Fixtures.load` (`src/test/java/songscribe/Fixtures.java:88`) picks the reader by
-  extension itself, a third copy of the format test.
-- **→ Step 3.** `ScoreView.java:358-363` shows the "no permission" alert and logs "permission error"
-  for every `IoError`, a missing file included. Not verified as intended; a question for the user if
-  the alert must differ.
-- **→ Step 4.** After C4 of `findings-3.md`, the Javadoc of `ForeignSoftwareException.software()` states
-  that a blank and an absent `<software>` both give null. After C6, the `@return` of
-  `SongFileLoader.load` names the `Throwable` cause. The `@effects` of `SongFileWriter.write` is false
-  until C9 is built (`SongFileWriter.java:122`).
+- **→ Step 5.** Step 3 added `SongLoadResult.FileNotFound` for a file that does not exist (Q1 of
+  `findings-3.md`); `SongFileLoaderTest` has no case for it. The writer no longer deletes after a
+  successful move (C9 of `findings-3.md`).
 - **→ Step 5.** `Fixtures.load` (`src/test/java/songscribe/Fixtures.java:88`) uses `SongFormat.of` in
   place of its own extension test. The loader tests that assert `Success` read its `format`
   component. The `LinkageError` catch of C7 is a guard and gets no test.
-- **→ Step 4.** The first sentence of the Javadoc of `SongFileWriter.write` (`:41-53`) reads as a
-  stray clause. `SongLoadResult` has no Javadoc on `Success`, `IoError`, `NewerVersion`,
-  `WrongSoftware` or `StrandedKeyChange`.
+- **→ Step 5.** The `SongFileLoader.load` contract now promises that nothing a file holds makes
+  it throw, and that `lineWidth` is ignored for MusicXML; `SongFileWriter.write`'s last `@effects`
+  carries the cut-off limit. No caller yet needs a test of the limit's case beyond the existing ones.
 
 ## Domain promises decided

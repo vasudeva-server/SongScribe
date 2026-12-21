@@ -28,6 +28,10 @@ import org.xml.sax.SAXException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.StrandedKeyChangeException;
 
+/**
+ * What opening a song file gave: the song, or the reason the file was not opened. Every result
+ * but {@link Success} means that no song was opened.
+ */
 public sealed interface SongLoadResult permits
     SongLoadResult.Success,
     SongLoadResult.FileNotFound,
@@ -41,41 +45,80 @@ public sealed interface SongLoadResult permits
     SongLoadResult.UnsupportedVersion {
 
     /**
-     * @param format the format the song was read as
+     * The song, open for editing.
+     *
+     * @param format the format the file was read as
      */
     record Success(SongLoad.LoadedSong loaded, SongFormat format) implements SongLoadResult {}
 
+    /**
+     * The file does not exist. A file that exists but cannot be read is {@link IoError}.
+     *
+     * @param cause for the log
+     */
     record FileNotFound(NoSuchFileException cause) implements SongLoadResult {}
 
+    /**
+     * The file exists but cannot be read, for example for want of permission.
+     *
+     * @param cause for the log
+     */
     record IoError(IOException cause) implements SongLoadResult {}
 
     /**
      * The result for a {@code .mssw} document that cannot be read; a MusicXML document gives
      * {@link InvalidMusicXmlDocument} instead.
+     *
+     * @param cause what was refused, or the defect in this program that stopped the read; for the
+     *     log
      */
     record DamagedLegacyDocument(Throwable cause) implements SongLoadResult {}
 
+    /**
+     * The document, of either format, was written by a newer version of SongScribe than this
+     * program reads.
+     *
+     * @param cause for the log
+     */
     record NewerVersion(SAXException cause) implements SongLoadResult {}
 
+    /**
+     * The result for a MusicXML document that another program wrote.
+     *
+     * @param software the name of that program; null when the document names none, which a blank
+     *     {@code <software>} also means
+     */
     record WrongSoftware(@Nullable String software) implements SongLoadResult {}
 
     /**
      * The result for a file whose extension SongScribe does not open.
+     *
+     * @param extension the extension of the file, for the log
      */
     record UnsupportedExtension(String extension) implements SongLoadResult {}
 
     /**
      * The result for a {@code .musicxml}/{@code .xml} document that SongScribe refuses for its
-     * content. The alert names only the file; {@code cause} states what was refused, and its
-     * location, for the log.
+     * content.
+     *
+     * @param cause what was refused, and where in the document, or the defect in this program
+     *     that stopped the read; for the log
      */
     record InvalidMusicXmlDocument(Throwable cause) implements SongLoadResult {}
 
+    /**
+     * The document holds a mid-line key change that restates the key already in effect, which a
+     * song cannot hold.
+     *
+     * @param cause names the first line that holds one
+     */
     record StrandedKeyChange(StrandedKeyChangeException cause) implements SongLoadResult {}
 
     /**
-     * The file names SongScribe as its writer but carries a version
-     * {@link songscribe.io.musicxml.SoftwareProvenance#check} refuses.
+     * The file names SongScribe as its writer but carries a version this program does not read: not
+     * a version number, or older than the first version that wrote MusicXML.
+     *
+     * @param version the version as the file states it, for the log
      */
     record UnsupportedVersion(String version) implements SongLoadResult {}
 }

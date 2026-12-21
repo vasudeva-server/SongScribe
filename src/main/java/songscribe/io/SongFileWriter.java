@@ -32,16 +32,13 @@ import songscribe.dom.Song;
 import songscribe.io.musicxml.MusicXmlWriter;
 
 /**
- * Writes a {@link Song} to disk without requiring a {@code ScoreView}.
+ * Saves a {@link Song} to a file as MusicXML, the only format SongScribe writes.
  */
 public final class SongFileWriter {
 
     private SongFileWriter() {}
 
     /**
-     * The last {@code @effects} clause has one limit: in a folder that refuses a new file, a write
-     * that fails after it starts can leave {@code file} cut off.
-     *
      * @param file the file to write, which need not exist; a symbolic link stands for the file that
      *             it points to
      * @throws IOException when the song cannot be written as MusicXML, {@code file} is read-only, or
@@ -49,7 +46,8 @@ public final class SongFileWriter {
      * @effects {@code file} holds the whole song, and nothing else
      * @effects a file that was there keeps its permissions, and a symbolic link to it stays a link
      * @effects when this throws, {@code file} holds what it held before, or does not exist if it did
-     *          not
+     *          not; the one exception is a folder that refuses a new file, where a write that fails
+     *          after it starts can leave {@code file} cut off
      */
     public static void write(Song song, File file) throws IOException {
         var content = musicXml(song);

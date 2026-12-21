@@ -36,7 +36,7 @@ public final class ForeignSoftwareException extends SAXException {
         this.software = (software == null || software.isBlank()) ? null : software;
     }
 
-    /** {@code null} when the document names no software. */
+    /** {@code null} when the document names no software: no {@code <software>} element, or a blank one. */
     @Nullable
     public String software() {
         return software;

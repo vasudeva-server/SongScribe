@@ -103,7 +103,7 @@ public final class PageModel {
 
     /**
      * @return whether a line of this width fits every page size, whatever the page size
-     *     preference is
+     *     preference is. The widest line that fits counts as fitting.
      */
     public static boolean fits(Ss lineWidth) {
         return DocumentScale.ssToInches(lineWidth.value()) <= MAX_LINE_WIDTH_INCHES;

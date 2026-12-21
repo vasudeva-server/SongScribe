@@ -38,7 +38,7 @@ import songscribe.io.musicxml.UnsupportedVersionException;
 import songscribe.util.FileUtils;
 
 /**
- * Routes an open request to the correct reader based on file extension.
+ * Opens a song file of any {@link SongFormat}.
  * <p>
  * Opening a file never writes to it: the caller decides whether to save, because rewriting here
  * would delete musical content from disk before the user had seen it.
@@ -48,8 +48,10 @@ public final class SongFileLoader {
     private SongFileLoader() {}
 
     /**
-     * @param lineWidth the line width of a {@code .mssw} song, whose document states none
-     * @return by the file's extension, matched case-insensitively:
+     * @param lineWidth the line width of a {@code .mssw} song, whose document states none; ignored
+     *     for a MusicXML document
+     * @return a result for every file: nothing the file holds makes this throw. By the file's
+     *     extension, matched case-insensitively:
      *     <ul>
      *     <li>{@code .mssw}: {@link SongLoadResult.Success}; {@link SongLoadResult.NewerVersion}
      *         for a document whose version is newer than this program reads;
