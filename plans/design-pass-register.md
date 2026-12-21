@@ -132,7 +132,6 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | 🔄 | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
 | 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
@@ -174,7 +173,8 @@ reviewed.
   `SongDidChangeNotification`, `SongWasEditedNotification`, `UndoStateDidChangeNotification`
 - `io`: `DamagedDocumentException`, `DocumentValidation`, `FileInputSource`, `HardenedXmlFactories`, `IndexPair`,
   `LaterBodyReader`, `LegacyBodyReader`, `LegacyVersion`, `LyricNumbers`, `MetronomePrint`,
-  `OriginalBodyReader`, `StoredLyric`, `TagName`
+  `OriginalBodyReader`, `SongFileLoader`, `SongFileWriter`, `SongFormat`, `SongLoadResult`, `StoredLyric`,
+  `TagName`
 - `io/musicxml`: `AccidentalMapping`, `AnnotationXml`, `ArticulationMapping`, `BarlineStyleMapping`,
   `BeatUnitMapping`, `BuildContext`, `CreatorType`, `CreditType`, `DirectionBuilder`, `DirectionContent`,
   `DirectionMarks`, `DroppedMarks`, `DynamicMapping`, `EndingNumber`, `FontFields`,
@@ -610,6 +610,39 @@ the reason for it is still in hand.
   contract of `canToggleTie` from row 20, decides whether every route to `toggleTieBetween` is gated; if so,
   an untied anchor becomes the precondition of `addTie`, the return becomes a throw, and the Javadoc
   sentence goes.
+- **→ Pass 25 (Score components).** `ScoreView.openFile` (`ui/component/ScoreView.java:322-387`) is the one
+  place that turns a `SongLoadResult` into an alert: one exhaustive `switch` over the ten results, each case
+  writing its own log line and yielding `refuse(...)` (`:389`), which shows the error alert under
+  `Strings.ALERT_TITLE_FILE_ERROR` and returns `false`. Pass 16e kept it so, and rejected two alternatives: a
+  wrapper type around the load result (only this method would read it, and it would dispatch the same cases
+  again), and a result variant for a line wider than every page (`PageModel.fitsEveryPageSize`, tested in the
+  `Success` case at `:328`), which would give `io` its first dependency on `layout`. `Success` means "the file
+  reads", not "the file opens". Do not add a second switch, a wrapper, or an alert with its own title: the
+  title is a settled promise (see *Files that cannot open* in *Settled promises*). `OpenRefusedFileTest` holds
+  three methods on purpose: one that proves the wiring (an invalid MusicXML file), the line too wide for every
+  page (the one refusal of a file that loaded), and a foreign file that names no software (the one case that
+  chooses its text). `SongFileLoaderTest` proves which result each file gives. Add no e2e method for another
+  result, and no unit test that lists the alert of each result: choosing a message for a result is display
+  wiring.
+- **→ Pass 25 (Score components).** `MainFrame.openFilters` builds the Open dialog's filters from
+  `SongFormat.values()` and labels each through an exhaustive `switch`, so a format the loader reads cannot
+  be missing from the dialog; the labels stay in `MainFrame` because the user reads them, and the save
+  dialog keeps `FileExtensions.MUSICXML`, which is what a save appends. A failed save stays one
+  `IOException` out of `SongFileWriter.write` with one handler in `MainFrame.writeSong`: pass 16e refused a
+  sealed result for the save, because a caller that ignores a returned value compiles and would go on to
+  `document.markSavedTo`.
+- **→ Pass 24 (Actions), and pass 25 for `MainFrame`.** No code asks whether a file exists before it
+  opens it. `OpenRecentAction.performAction` (`ui/action/OpenRecentAction.java`) and the
+  `OPEN_MOST_RECENT` case of `MainFrame.performStartupAction` (`ui/component/MainFrame.java`) only call
+  `MainFrame.openFile`; `SongFileLoader` answers `SongLoadResult.FileNotFound`, `ScoreView.openFile` shows
+  the alert, and `MainFrame.openFileAndUpdateRecents` drops the file from the recents. Pass 16e deleted an
+  existence check from each, because a file can vanish between a check and the read, and each check showed
+  its own alert. Do not add one back: the *Settled promises* lines on a missing file depend on it.
+- **→ Pass 18 (Layout).** `PageModel.fitsEveryPageSize(Ss)` (`layout/PageModel.java:110`) is the one
+  statement of whether a line is too wide for every page size; `MAX_LINE_WIDTH_INCHES` (`:44`) is private to
+  `PageModel`. Its one production caller is `ScoreView.openFile` (`ui/component/ScoreView.java:328`). Pass 16e
+  put the test here so that `ScoreView` neither converts units nor compares with a `layout` constant; keep the
+  limit behind the predicate when the page model is reviewed.
 
 ## Settled promises
 
@@ -684,6 +717,12 @@ when the user changes the decision.
   newer minor or patch version opens.
 - A file that no longer exists when the open reads it shows "The file … could not be opened because it
   no longer exists". Every other file that cannot be read shows the permission alert.
+- Every alert for a file that cannot open has the title "File Error", a file of an unsupported SongScribe
+  version included.
+- A missing file chosen from Open Recent asks to save first when the open song has unsaved changes, as every
+  other open does, and then shows the missing-file alert; the file leaves the Open Recent menu.
+- At start-up, a most recent file that is missing shows the same missing-file alert as any other open, and
+  the file leaves the Open Recent menu at once.
 
 **Fonts**
 
