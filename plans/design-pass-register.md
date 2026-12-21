@@ -133,7 +133,6 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18b | Beam positioning | `layout`: `BeamScoring` | 🔄 | |
 | 18c | Element geometry | `layout`: `Beaming`, `NoteGeometry`, `StemGeometry`, `DotGeometry`, `AccidentalGeometry`, `NoteColumnGeometry`, `SlideGeometry`, `ElementSeat`, `ElementAtColumn`, `Footprint`, `CollisionRegion` | ⏳ | |
 | 18d | Hit vocabulary | `hit`; `layout`: `ElementHitGeometry` | ⏳ | After 18c: `ElementHitGeometry` uses `NoteGeometry` and `ElementSeat`. |
 | 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
@@ -181,7 +180,8 @@ reviewed.
   `ScoreFocusedEditAction`, `ToggleUIAction`
 - `ui/component`: `LinePlacement`, `ReportStatus`, `SplitWordPrompt`
 - `binding`: `ObservableView`
-- `layout`: `PageModel`
+- `dom`: `BeamOffsetLimits`, `ChangePlace`, `ReportedPlace`
+- `layout`: `BeamScoring`, `HorizontalNudges`, `OpeningBeamOffsetLimits`, `PageModel`
 - `message`: `HandlerPriority`, `Message`, `MessageCenter`, `MessageSubscription`
 - `undo`: `OpNames`, `UndoHistory`
 - `message/notification`: `ActiveScriptDidChangeNotification`, `DocumentDidLoadNotification`,
@@ -247,7 +247,7 @@ the reason for it is still in hand.
   always has a stub, but the type does not say so, so `NoteSpanBuilder.hookValue`
   (`io/musicxml/NoteSpanBuilder.java:108`) needs a `NONE` arm, which throws
   `IllegalStateException("a member alone in a run always has a stub")` (`:112`); `beamValues`
-  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:205` also
+  (`:102`) reaches it only when `run.isSingle()`. `ui/renderer/BeamGroupRenderer.java:220-223` also
   switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
   writer's arm.
@@ -639,6 +639,23 @@ the reason for it is still in hand.
 - **→ Pass 18e.** `InsetsSs` has one user, `ui/component/LyricEditor`. Step 3 places it.
 - **→ Pass 18f.** `ElementColumn.resolveSpan`, `resolveEndpoints` and `resolveTie` resolve spans and ties
   inside a column. Step 2 decides whether a column owns them.
+- **→ Pass 18f.** A beamed member's column holds a standard-length stem edge on purpose.
+  `ElementColumnBuilder.calculateStemTopSs` (`:263`) and `calculateStemBottomSs` (`:281`) take the
+  column's `Beaming`: an unbeamed note's stem-side edge is `StemGeometry.unbeamedStemLengthSs`, and a
+  beamed member's is `StemGeometry.stemLengthSs`, because three readers of the column's stem extent run
+  before the beam pass sets the stem: `OpticalSpacing.verticalOverlapSs` (`:98-99`),
+  `OpticalSpacing.downstemAfterBarlineCorrectionSs` (`:170`) and `StructuralStacker.rawObstacleTopSs`
+  (`layout/stacking/StructuralStacker.java:246`). The drawn ends of a beamed stem are its
+  `LayoutResult.StemLayout`, not the column. Do not replace that edge with the notehead edge while
+  those readers read it.
+- **→ Pass 18m.** `LayoutResult.getBeamLayout` (`LayoutResult.java:181`) is `@Nullable`, and its
+  readers fall back to a stem-tip estimate on null: `BeamGroupRenderer.java:76-86,144-150,182-186`,
+  `StaffElementRenderer.java:217-222`, `HitRegionBuilder.java:227-231`. No production path reaches the
+  null: `LayoutResult.builder` has one production caller (`LayoutEngine.java:200`), `calculateBeams`
+  puts a layout for every beam in the line's registry (`:446`), and `LineComponent` lays the line out
+  before it paints (`ui/component/score/LineComponent.java:276-277`). The estimate breaks the rule of
+  `guides/subsystems/line-layout.md` that the renderer measures nothing. Decide it with
+  `getStemLayout` (`:189`), which has the same form, at step 3.
 - **→ Pass 18g.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
   subject is the layout of the attribution block.
 - **→ Pass 18g.** `layout/TextBlockAnnotationTest` belongs to Typeset content: its subject is
@@ -646,7 +663,7 @@ the reason for it is still in hand.
 - **→ Pass 18m.** `layout/EndingInkRectTest` belongs to Layout result: no type of the row carries its
   name, and it is not a test of `EndingBracketGeometry` (18i).
 - **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`
-  (`LayoutEngine.java:59`), `LayoutEngine.createStaffHeader` (`:964`),
+  (`LayoutEngine.java:60`), `LayoutEngine.createStaffHeader` (`:918`),
   `HorizontalSpacingCalculator.calculateKeySignatureXSs`, `calculateFirstInkXSs`,
   `calculateHeaderRightEdgeSs` and `isWithinHeaderXSs` (`HorizontalSpacingCalculator.java:84-128`). This
   ends the type cycle `HorizontalSpacingCalculator`↔`LayoutEngine` (`:95,105,118`), and the readers of
@@ -654,16 +671,23 @@ the reason for it is still in hand.
   `LayoutHitTester.java:50`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
   right-end counterpart, has no owner either; step 2 places it.
 - **→ Pass 18i.** The tie curve gets a geometry type beside `SlideGeometry` and `TrillGeometry`. The
-  computation and the 21 `TIE_*` constants (`LayoutEngine.calculateTies` `:530`, `tieLayout` `:599`,
+  computation and the 21 `TIE_*` constants (`LayoutEngine.calculateTies` `:484`, `tieLayout` `:553`,
   constants from `:78`) and the Bezier evaluation (`NoteAttachedStacker.java:340-372`) move into it;
   `LayoutResult.TieLayout` stays the stored result. `ui/renderer/TieRenderer.java:51` reads
   `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the new type. `shape/BezierBow.java` exists;
   step 2 decides whether the evaluation lands on it.
 - **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
   the flush-right snap of the terminal on the last line and the notator's nudges, which
-  `LayoutEngine.placeColumnsHorizontally`, `positionTerminalFlushRight` and `applyHorizontalNudges`
-  (`LayoutEngine.java:220,254,274,304`) do today through the package-private `ElementColumn.setXSs`
-  (`ElementColumn.java:372`). `solveLine` stays the read-only solve for `MeasuredLine.java:65`,
+  `LayoutEngine.placeColumnsHorizontally` (`LayoutEngine.java:255`), `positionTerminalFlushRight`
+  (`:309`) and `HorizontalNudges.apply` (`HorizontalNudges.java:102`, called at `LayoutEngine.java:196`)
+  do today through the package-private `ElementColumn.setXSs` (`ElementColumn.java:374`). The nudges
+  limit each beam member to at least `HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs`
+  (`HorizontalSpacingCalculator.java:142`) right of the member before it
+  (`HorizontalNudges.keepMembersApart` `:139`, `limitFacingPair` `:172`), because `BeamScoring.solve`
+  (`LayoutEngine.java:391`) requires stems strictly increasing in X and otherwise ends the app
+  (`BeamScoring.java:693`). The placing operation keeps that limit in its nudge step, runs before
+  `calculateBeams`, and keeps `HorizontalNudges.of` as the one computation that the load also calls
+  through `LayoutEngine.horizontalNudges` (`:149`) and `OpeningBeamOffsetLimits`. `solveLine` stays the read-only solve for `MeasuredLine.java:65`,
   `InsertionSpacingCalculator.java:67` and `LayoutHitTester.java:272`. Four test fixtures write
   `setXSs` too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`, `HairpinEndpointsTest`,
   `HorizontalSpacingCalculatorTest`).
@@ -852,6 +876,13 @@ when the user changes the decision.
 - A mark that a MusicXML file holds moved up or down is read as MusicXML defines it, upward for a
   positive value, whatever version wrote the file. Versions before pass 33 wrote the opposite sign; the
   user confirmed that no file of theirs holds a moved mark, so nothing converts an old file.
+- A file whose sideways offset would carry a beamed note closer to a neighbor of its beam than the
+  smallest gap between two adjacent notes opens with the offset limited to that gap. The Messages panel
+  shows "A note's position was changed" with the reason "The file moved a beamed note too close to the
+  next note of its beam, so it was moved back to the smallest gap.", and the song opens modified. The app
+  does not end.
+- After the song is open, a lyric script switch or an edit that brings such a note within the gap again
+  only limits where the note is drawn, silently; the stored offset does not change.
 
 **Dragging notes**
 

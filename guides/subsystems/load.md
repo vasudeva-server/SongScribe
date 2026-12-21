@@ -7,6 +7,7 @@ Read `SongLoad` first.
 - `SongLoad`
 - `LoadSession`
 - `PendingMarks`
+- `BeamOffsetLimits`
 - `ElementInLine`
 - `AttachmentLoadPass`
 - `GlissandoLoadPass`

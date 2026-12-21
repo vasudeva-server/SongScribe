@@ -26,6 +26,7 @@ import java.util.function.Function;
 
 import org.xml.sax.SAXException;
 
+import songscribe.dom.BeamOffsetLimits;
 import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.LineWidth;
 import songscribe.dom.RefusedSongException;
@@ -69,7 +70,7 @@ public final class SongFileLoader {
      *     A reader that fails on a defect in this program, not in the file, gives the damaged
      *     result of its format: {@code DamagedLegacyDocument} or {@code InvalidMusicXmlDocument}.
      */
-    public static SongLoadResult load(File file, LineWidth lineWidth) {
+    public static SongLoadResult load(File file, LineWidth lineWidth, BeamOffsetLimits offsetLimits) {
         var format = SongFormat.of(file);
 
         if (format == null) {
@@ -77,8 +78,10 @@ public final class SongFileLoader {
         }
 
         return switch (format) {
-            case LEGACY -> read(() -> loadLegacy(file, lineWidth), SongLoadResult.DamagedLegacyDocument::new);
-            case MUSICXML -> read(() -> loadMusicXml(file), SongLoadResult.InvalidMusicXmlDocument::new);
+            case LEGACY -> read(
+                () -> loadLegacy(file, lineWidth, offsetLimits), SongLoadResult.DamagedLegacyDocument::new);
+            case MUSICXML -> read(
+                () -> loadMusicXml(file, offsetLimits), SongLoadResult.InvalidMusicXmlDocument::new);
         };
     }
 
@@ -115,19 +118,19 @@ public final class SongFileLoader {
         }
     }
 
-    private static SongLoadResult loadLegacy(File file, LineWidth lineWidth)
+    private static SongLoadResult loadLegacy(File file, LineWidth lineWidth, BeamOffsetLimits offsetLimits)
         throws IOException, SAXException, RefusedSongException {
         try {
-            return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth), SongFormat.LEGACY);
+            return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth, offsetLimits), SongFormat.LEGACY);
         } catch (SongIO.NewerVersionException e) {
             return new SongLoadResult.NewerVersion(e);
         }
     }
 
-    private static SongLoadResult loadMusicXml(File file)
+    private static SongLoadResult loadMusicXml(File file, BeamOffsetLimits offsetLimits)
         throws IOException, DamagedDocumentException, RefusedSongException {
         try {
-            return new SongLoadResult.Success(MusicXmlReader.read(file), SongFormat.MUSICXML);
+            return new SongLoadResult.Success(MusicXmlReader.read(file, offsetLimits), SongFormat.MUSICXML);
         } catch (ForeignSoftwareException e) {
             return new SongLoadResult.WrongSoftware(e.software());
         } catch (UnsupportedVersionException e) {

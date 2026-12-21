@@ -24,7 +24,7 @@ package songscribe.dom;
  * An element together with the line that holds it. It is valid until an edit or a load repair
  * removes the element from the line.
  */
-public final class ElementInLine {
+public final class ElementInLine implements ChangePlace {
 
     private final Line line;
 

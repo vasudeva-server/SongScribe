@@ -34,6 +34,7 @@ import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeReason;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongNumber;
+import songscribe.layout.OpeningBeamOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
@@ -82,7 +83,7 @@ class SongNumberReadTest extends UnitTest {
         var file = directory.resolve(testCase.fileName());
         Files.writeString(file, testCase.content());
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits()))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success -> {
                 assertThat(success.loaded().song().getMetadata().number()).isEqualTo(SongNumber.NoNumber.INSTANCE);
                 assertThat(reasonsReportedUnder(success.loaded().report(), ChangeHeading.SONG_NUMBER_REMOVED))

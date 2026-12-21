@@ -62,12 +62,13 @@ public record ChangeReport(List<ReportedChange> changes) {
         }
 
         /**
-         * Every line that a recorded entry names is still a line of the song.
+         * Every line and every element that a recorded entry names is still in the song.
          *
          * @return a report holding one {@link ReportedChange} per recorded entry, in the order
-         *     recorded, each naming its lines by their indices in the song as it is when this
-         *     method runs; entries recorded into this builder afterwards do not reach it
-         * @invariant an entry recorded with no lines has no {@link LineRange}
+         *     recorded, each naming its lines, or its element and that element's line, by their
+         *     indices in the song as it is when this method runs; entries recorded into this
+         *     builder afterwards do not reach it
+         * @invariant an entry recorded with no place has no {@link ReportedPlace}
          */
         public ChangeReport build() {
             var reported = new ArrayList<ReportedChange>(changes.size());
@@ -79,12 +80,12 @@ public record ChangeReport(List<ReportedChange> changes) {
             return new ChangeReport(reported);
         }
 
-        private @Nullable LineRange resolve(@Nullable ChangeLines where) {
-            if (where == null) {
-                return null;
-            }
-
-            return new LineRange(where.first().index(), where.last().index());
+        private static @Nullable ReportedPlace resolve(@Nullable ChangePlace where) {
+            return switch (where) {
+                case null -> null;
+                case ChangeLines lines -> new LineRange(lines.first().index(), lines.last().index());
+                case ElementInLine element -> element.element().location();
+            };
         }
     }
 }

@@ -24,7 +24,7 @@ package songscribe.dom;
  *
  * @param last {@code first} or a later line of the same song
  */
-public record ChangeLines(Line first, Line last) {
+public record ChangeLines(Line first, Line last) implements ChangePlace {
 
     public static ChangeLines on(Line line) {
         return new ChangeLines(line, line);

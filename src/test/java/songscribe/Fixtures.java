@@ -32,6 +32,7 @@ import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
+import songscribe.layout.OpeningBeamOffsetLimits;
 
 /**
  * The song fixtures in {@code src/test/resources/fixtures/}, named without their extension.
@@ -82,7 +83,7 @@ public final class Fixtures {
      * Reads the {@linkplain #file file} of a fixture, with the change report its load produced.
      */
     public static SongLoad.LoadedSong load(String fixtureName) throws URISyntaxException {
-        var result = SongFileLoader.load(file(fixtureName), SongFactory.TEST_LINE_WIDTH);
+        var result = SongFileLoader.load(file(fixtureName), SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits());
 
         if (result instanceof SongLoadResult.Success success) {
             return success.loaded();

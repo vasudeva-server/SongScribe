@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import songscribe.dom.StaffElementRun.ElementRange;
 import songscribe.engraving.StaffPosition;
 import songscribe.io.ReaderChanges;
+import songscribe.layout.OpeningBeamOffsetLimits;
 
 import static songscribe.dom.StaffElementFactory.annotatedBar;
 import static songscribe.dom.StaffElementFactory.breathMark;
@@ -487,7 +488,7 @@ public final class SongFactory {
     private static SongLoad.LoadedSong loadSongWithMarks(
         Function<Song, PendingMarks> marksOf, LineBuilder... builders
     ) throws RefusedSongException {
-        return SongLoad.<RuntimeException, RuntimeException>run(testLayout(), song -> {
+        return SongLoad.<RuntimeException, RuntimeException>run(testLayout(), new OpeningBeamOffsetLimits(), song -> {
             addLines(song, builders);
 
             return marksOf.apply(song);

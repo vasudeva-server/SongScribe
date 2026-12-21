@@ -32,7 +32,7 @@ import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.pairedGrace;
-import static songscribe.dom.ReportedChanges.linesReportedUnder;
+import static songscribe.dom.ReportedChanges.placesReportedUnder;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.dom.SongFactory.loadSong;
 import static songscribe.dom.StaffElementFactory.breathMark;
@@ -124,7 +124,7 @@ class GlissandoLoadPassTest extends UnitTest {
         assertThat(owner.hasGlissando()).isEqualTo(keeps);
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .isEqualTo(keeps ? List.of() : List.of(testCase.owner().reason));
-        assertThat(linesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+        assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .isEqualTo(keeps ? List.of() : List.of(on(FIRST_LINE)));
     }
 
@@ -135,7 +135,7 @@ class GlissandoLoadPassTest extends UnitTest {
             line.append(graceQuaver());
         });
 
-        assertThat(linesReportedUnder(loaded.report(), ChangeHeading.GLISSANDOS_REMOVED)).isEmpty();
+        assertThat(placesReportedUnder(loaded.report(), ChangeHeading.GLISSANDOS_REMOVED)).isEmpty();
     }
 
     @Test
@@ -158,7 +158,7 @@ class GlissandoLoadPassTest extends UnitTest {
             });
         var report = loaded.report();
 
-        assertThat(linesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
+        assertThat(placesReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))
             .as("line %d keeps its glissando", SECOND_LINE)
             .containsExactly(on(FIRST_LINE), on(THIRD_LINE), on(THIRD_LINE));
         assertThat(reasonsReportedUnder(report, ChangeHeading.GLISSANDOS_REMOVED))

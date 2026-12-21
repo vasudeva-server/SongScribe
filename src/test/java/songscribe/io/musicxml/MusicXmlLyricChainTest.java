@@ -44,7 +44,7 @@ import static songscribe.dom.LyricNotes.melismaStoppingOnAPairedGraceNote;
 import static songscribe.dom.LyricNotes.notation;
 import static songscribe.dom.LyricNotes.pairedGrace;
 import static songscribe.dom.LyricNotes.syllable;
-import static songscribe.dom.ReportedChanges.linesReportedUnder;
+import static songscribe.dom.ReportedChanges.placesReportedUnder;
 import static songscribe.dom.SongFactory.loadSongOfLines;
 import static songscribe.dom.SongFactory.songOfLines;
 import static songscribe.dom.StaffElementFactory.breathMark;
@@ -220,7 +220,7 @@ class MusicXmlLyricChainTest extends UnitTest {
     @MethodSource("repairCases")
     void testASongRepairedOnLoadLoadsCleanAndUnchangedAfterASave(RepairCase testCase) throws Exception {
         var loaded = loadSongOfLines(testCase.lines());
-        assertThat(linesReportedUnder(loaded.report(), testCase.heading()))
+        assertThat(placesReportedUnder(loaded.report(), testCase.heading()))
             .as("the fixture is repaired on its first load")
             .isNotEmpty();
 

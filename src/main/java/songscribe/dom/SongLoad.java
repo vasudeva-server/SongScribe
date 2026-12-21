@@ -78,6 +78,9 @@ public final class SongLoad {
      * @invariant the song is open for editing: an edit to it records an undo entry and posts a
      *     {@link songscribe.message.notification.SongDidChangeNotification}
      * @invariant the load records nothing for undo and posts no notification
+     * @invariant each beamed note whose offset {@code offsetLimits} limits holds the limited
+     *     offset, and the report has one {@link ChangeHeading#NOTE_POSITIONS_CHANGED} entry for it,
+     *     naming the note; the report has no such entry for any other note
      * @throws X when {@code build} throws it
      * @throws Y when {@code build} throws it
      * @throws RefusedSongException a {@link StrandedKeyChangeException} when the song
@@ -88,11 +91,12 @@ public final class SongLoad {
      *     once the load stages have removed every mark that the song cannot keep
      */
     public static <X extends Exception, Y extends Exception> LoadedSong run(
-        StoredLayout storedLayout, SongBuild<X, Y> build) throws X, Y, RefusedSongException {
+        StoredLayout storedLayout, BeamOffsetLimits offsetLimits, SongBuild<X, Y> build)
+        throws X, Y, RefusedSongException {
         var load = Song.newInLoad(storedLayout);
         var song = load.song();
 
-        new RawLoad(song, build.build(song)).settle().stamp().place().repair();
+        new RawLoad(song, build.build(song)).settle().stamp().place().repair().limitBeamedOffsets(offsetLimits);
         song.openForEditing();
 
         return new LoadedSong(song, load.buildReport());
@@ -190,7 +194,7 @@ public final class SongLoad {
          *       reads.</li>
          * </ul>
          */
-        void repair() throws ConflictingHostSyllableException, SpeedOutOfRangeException {
+        RepairedLoad repair() throws ConflictingHostSyllableException, SpeedOutOfRangeException {
             AttachmentLoadPass.run(song);
             GlissandoLoadPass.run(song);
             TerminalLoadPass.run(song);
@@ -205,6 +209,28 @@ public final class SongLoad {
             }
 
             song.stampAccidentalsAfterParsing();
+            return new RepairedLoad(song);
+        }
+    }
+
+    /**
+     * A load in which every repair has run, so each line holds the elements, the accidentals and the
+     * lyrics that it opens with.
+     */
+    private record RepairedLoad(Song song) {
+
+        /**
+         * Runs last, because the limit depends on the spacing of the whole line, which every removal
+         * and every accidental changes.
+         */
+        void limitBeamedOffsets(BeamOffsetLimits offsetLimits) {
+            for (var line : song.getLines()) {
+                for (var limited : offsetLimits.limitedOffsets(line)) {
+                    var note = limited.note();
+                    song.report(RecordedChange.beamedNoteMovedBack(ElementInLine.at(line, line.getElementIndex(note))));
+                    line.write(note, new ElementWrite.SetUserXOffset(limited.offset()));
+                }
+            }
         }
     }
 }

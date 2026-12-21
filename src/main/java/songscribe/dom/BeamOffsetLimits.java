@@ -1,0 +1,45 @@
+/*
+    SongScribe song notation program
+    Copyright (C) Sri Chinmoy Centres International
+
+    This file is part of SongScribe.
+
+    SongScribe is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 3 of the License, or
+    (at your option) any later version.
+
+    SongScribe is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+package songscribe.dom;
+
+import java.util.List;
+
+/**
+ * Where layout holds a beamed note whose horizontal offset would carry it closer to a neighbor of
+ * its beam than the smallest gap between two adjacent notes. Layout computes it, and {@code dom}
+ * imports nothing from layout, so a load is given it.
+ */
+@FunctionalInterface
+public interface BeamOffsetLimits {
+
+    /**
+     * A beamed note, and the horizontal offset that puts it where layout draws it.
+     */
+    record LimitedOffset(StaffElement note, Ss offset) {
+    }
+
+    /**
+     * @param line a line of a song whose keys and accidentals are settled
+     * @return in line order, each beam member of {@code line} whose offset layout limits, as the
+     *     view lays the line out when the song opens; empty when it limits none
+     */
+    List<LimitedOffset> limitedOffsets(Line line);
+}

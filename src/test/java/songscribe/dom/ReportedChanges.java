@@ -32,8 +32,8 @@ public final class ReportedChanges {
     private ReportedChanges() {
     }
 
-    /** The line each entry under {@code heading} names, in the order recorded. */
-    public static List<LineRange> linesReportedUnder(ChangeReport report, ChangeHeading heading) {
+    /** The place each entry under {@code heading} names, in the order recorded. */
+    public static List<ReportedPlace> placesReportedUnder(ChangeReport report, ChangeHeading heading) {
         return under(report, heading).map(ReportedChange::where).toList();
     }
 

@@ -30,10 +30,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import songscribe.UnitTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static songscribe.dom.StaffElementFactory.crotchet;
 
 /**
- * Where {@link ChangeReport.Builder#build()} says a change was made: the line indices of the song
- * as it stands when the report is built, not as it stood when the change was recorded.
+ * Where {@link ChangeReport.Builder#build()} says a change was made: the line and element indices
+ * of the song as it stands when the report is built, not as it stood when the change was recorded.
  */
 class ChangeReportResolutionTest extends UnitTest {
 
@@ -44,6 +45,8 @@ class ChangeReportResolutionTest extends UnitTest {
     private static final int SECOND_LINE = 1;
 
     private static final int THIRD_LINE = 2;
+
+    private static final int SECOND_ELEMENT = 1;
 
     /**
      * @param recordedFirst the index, in the fixture, of the first line the change names
@@ -94,6 +97,24 @@ class ChangeReportResolutionTest extends UnitTest {
         assertThat(reported).singleElement()
             .extracting(ReportedChange::where)
             .isEqualTo(testCase.expected());
+    }
+
+    @Test
+    void testAnEntryOnAnElementReportsTheIndicesOfTheElementAndItsLineAtBuildTime() {
+        var song = SongFactory.buildSong(line -> {
+            line.append(crotchet());
+            line.append(crotchet());
+        });
+        var builder = new ChangeReport.Builder();
+
+        builder.record(RecordedChange.beamedNoteMovedBack(ElementInLine.at(song.getLine(FIRST_LINE), SECOND_ELEMENT)));
+        song.withoutMutationTracking(() -> song.insertEmptyLine(FIRST_LINE));
+
+        var reported = builder.build().changes();
+
+        assertThat(reported).singleElement()
+            .extracting(ReportedChange::where)
+            .isEqualTo(new ElementLocation(SECOND_LINE, SECOND_ELEMENT));
     }
 
     @Test

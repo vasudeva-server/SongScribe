@@ -36,6 +36,7 @@ import songscribe.dom.ChangeReport;
 import songscribe.dom.ElementLocation;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
+import songscribe.dom.ReportedPlace;
 import songscribe.dom.Script;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
@@ -58,9 +59,12 @@ class ReportRowsTest extends UnitTest {
     private static final int SECOND_LINE = 1;
     private static final int THIRD_LINE = 2;
 
+    private static final int THIRD_ELEMENT = 2;
+
     private static final LineRange ON_THE_THIRD_LINE = new LineRange(THIRD_LINE, THIRD_LINE);
     private static final LineRange FROM_THE_FIRST_LINE_TO_THE_SECOND = new LineRange(FIRST_LINE, SECOND_LINE);
     private static final LineRange ON_THE_FIRST_LINE = new LineRange(FIRST_LINE, FIRST_LINE);
+    private static final ElementLocation ON_AN_ELEMENT_OF_THE_SECOND_LINE = new ElementLocation(SECOND_LINE, THIRD_ELEMENT);
 
     private static final ReportedChange THIRD_LINE_FIRST_REPORTED =
         change(ChangeReason.General.BEAM_TIED_NOTES, ON_THE_THIRD_LINE);
@@ -74,6 +78,8 @@ class ReportRowsTest extends UnitTest {
         change(ChangeReason.General.ENDPOINT_DELETED, null);
     private static final ReportedChange ONLY_THE_FIRST_LINE =
         change(ChangeReason.General.REPLACED, ON_THE_FIRST_LINE);
+    private static final ReportedChange AN_ELEMENT_OF_THE_SECOND_LINE =
+        change(ChangeReason.General.BEAMED_NOTE_TOO_CLOSE, ON_AN_ELEMENT_OF_THE_SECOND_LINE);
 
     /**
      * Changes in report order. The report order is not the row order: it mixes places and no
@@ -81,6 +87,7 @@ class ReportRowsTest extends UnitTest {
      */
     private static final ChangeReport MIXED_CHANGES = new ChangeReport(List.of(
         THIRD_LINE_FIRST_REPORTED,
+        AN_ELEMENT_OF_THE_SECOND_LINE,
         NO_PLACE_FIRST_REPORTED,
         FIRST_TWO_LINES,
         THIRD_LINE_SECOND_REPORTED,
@@ -94,11 +101,12 @@ class ReportRowsTest extends UnitTest {
         NO_PLACE_SECOND_REPORTED,
         FIRST_TWO_LINES,
         ONLY_THE_FIRST_LINE,
+        AN_ELEMENT_OF_THE_SECOND_LINE,
         THIRD_LINE_FIRST_REPORTED,
         THIRD_LINE_SECOND_REPORTED
     );
 
-    private record LocationCase(String description, @Nullable LineRange where, @Nullable String expected) {
+    private record LocationCase(String description, @Nullable ReportedPlace where, @Nullable String expected) {
 
         @Override
         public String toString() {
@@ -138,7 +146,7 @@ class ReportRowsTest extends UnitTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("changeLocationCases")
-    void testAChangeRowNamesTheLinesOfItsChangeCountedFromOne(LocationCase testCase) {
+    void testAChangeRowNamesThePlaceOfItsChangeCountedFromOne(LocationCase testCase) {
         var row = new ChangeRow(change(ChangeReason.General.REPLACED, testCase.where()));
 
         assertThat(row.location()).isEqualTo(testCase.expected());
@@ -153,7 +161,9 @@ class ReportRowsTest extends UnitTest {
                 FROM_THE_FIRST_LINE_TO_THE_SECOND,
                 Strings.get(Strings.REPORT_LOCATION_LINE_RANGE,
                     FROM_THE_FIRST_LINE_TO_THE_SECOND.firstLineNumber(),
-                    FROM_THE_FIRST_LINE_TO_THE_SECOND.lastLineNumber()))
+                    FROM_THE_FIRST_LINE_TO_THE_SECOND.lastLineNumber())),
+            new LocationCase("a change on an element names the element and its line",
+                ON_AN_ELEMENT_OF_THE_SECOND_LINE, locationOf(ON_AN_ELEMENT_OF_THE_SECOND_LINE))
         );
     }
 
@@ -203,7 +213,7 @@ class ReportRowsTest extends UnitTest {
         return Strings.get(Strings.REPORT_LOCATION_ELEMENT, location.lineNumber(), location.elementNumber());
     }
 
-    private static ReportedChange change(ChangeReason reason, @Nullable LineRange where) {
+    private static ReportedChange change(ChangeReason reason, @Nullable ReportedPlace where) {
         return new ReportedChange(ChangeHeading.BEAMS_REMOVED, reason, where);
     }
 }

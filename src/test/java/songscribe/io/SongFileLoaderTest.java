@@ -54,6 +54,7 @@ import songscribe.dom.SongFactory;
 import songscribe.dom.SpeedOutOfRangeException;
 import songscribe.dom.TempoSongs;
 import songscribe.io.musicxml.SoftwareLines;
+import songscribe.layout.OpeningBeamOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.SongFactory.buildSongHoldingStrandedKeyChange;
@@ -103,7 +104,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve(testCase.fileName());
         Files.writeString(file, testCase.content());
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(load(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.StrandedKeyChange.class, refused ->
                 assertThat(refused.cause().lineNumber()).isEqualTo(STRANDED_LINE_NUMBER));
     }
@@ -130,7 +131,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("refused.musicxml");
         Files.writeString(file, testCase.document());
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(load(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.InvalidMusicXmlDocument.class, invalid ->
                 assertThat(invalid.cause()).isInstanceOf(testCase.cause()));
     }
@@ -194,7 +195,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("newer.musicxml");
         Files.writeString(file, writtenBySongScribe(garbled, nextMajor));
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(load(file.toFile()))
             .isInstanceOf(SongLoadResult.NewerVersion.class);
     }
 
@@ -229,7 +230,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("foreign.musicxml");
         Files.writeString(file, testCase.rewrite().apply(garbled));
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(load(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.WrongSoftware.class, wrong ->
                 assertThat(wrong.software()).isEqualTo(testCase.software()));
     }
@@ -243,7 +244,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("unsupported.musicxml");
         Files.writeString(file, writtenBySongScribe(garbled, version));
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(load(file.toFile()))
             .isInstanceOfSatisfying(SongLoadResult.UnsupportedVersion.class, unsupported ->
                 assertThat(unsupported.version()).isEqualTo(version));
     }
@@ -259,7 +260,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("openable.musicxml");
         Files.writeString(file, openableMusicXmlDocument());
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(load(file.toFile()))
             .isInstanceOf(SongLoadResult.Success.class);
     }
 
@@ -292,7 +293,7 @@ class SongFileLoaderTest extends UnitTest {
         var file = directory.resolve("unopenable.mssw");
         Files.writeString(file, testCase.document());
 
-        var result = SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH);
+        var result = load(file.toFile());
 
         assertThat(result).isInstanceOf(testCase.expected());
 
@@ -303,6 +304,14 @@ class SongFileLoaderTest extends UnitTest {
         if (testCase.causeMessage() != null) {
             assertThat(cause).hasMessageContaining(testCase.causeMessage());
         }
+    }
+
+    private static SongLoadResult load(File file) {
+        return SongFileLoader.load(
+            file,
+            SongFactory.TEST_LINE_WIDTH,
+            new OpeningBeamOffsetLimits()
+        );
     }
 
     private static Throwable causeOf(SongLoadResult result) {
@@ -356,7 +365,7 @@ class SongFileLoaderTest extends UnitTest {
         MissingFileCase testCase, @TempDir Path directory) {
         var file = directory.resolve(testCase.fileName());
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
+        assertThat(load(file.toFile())).isInstanceOf(testCase.expected());
     }
 
     static Stream<MissingFileCase> missingFileCases() {
@@ -394,7 +403,7 @@ class SongFileLoaderTest extends UnitTest {
     void testAFileThatExistsButCannotBeReadIsAnUnreadableFile(String fileName, @TempDir Path directory) throws IOException {
         var unreadable = Files.createDirectory(directory.resolve(fileName));
 
-        assertThat(SongFileLoader.load(unreadable.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(load(unreadable.toFile()))
             .isInstanceOf(SongLoadResult.UnreadableFile.class);
     }
 
@@ -407,7 +416,7 @@ class SongFileLoaderTest extends UnitTest {
         var results = new TreeMap<String, SongLoadResult>();
 
         for (var file : Fixtures.allFiles()) {
-            results.put(file.getName(), SongFileLoader.load(file, SongFactory.TEST_LINE_WIDTH));
+            results.put(file.getName(), load(file));
         }
 
         assertThat(results).isNotEmpty();

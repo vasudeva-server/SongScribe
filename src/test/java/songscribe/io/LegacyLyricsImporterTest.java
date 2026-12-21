@@ -39,6 +39,7 @@ import songscribe.dom.RefusedSongException;
 import songscribe.dom.ReportedChange;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongFactory.LineBuilder;
+import songscribe.layout.OpeningBeamOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.LyricNotes.notation;
@@ -66,7 +67,8 @@ class LegacyLyricsImporterTest extends UnitTest {
      */
     @Test
     void testJatraPatheSyllablesLandWhereThePreTwoProgramPutThem() throws Exception {
-        var loaded = LegacySongLoader.read(Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH);
+        var loaded = LegacySongLoader.read(
+            Fixtures.legacyFile(JATRA_PATHE), SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits());
         var song = loaded.song();
 
         var expected = List.of(

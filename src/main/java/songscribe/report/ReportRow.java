@@ -22,6 +22,7 @@ package songscribe.report;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.Strings;
+import songscribe.dom.ElementLocation;
 import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
 import songscribe.lint.LintFinding;
@@ -39,6 +40,10 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
 
     String description();
 
+    private static String elementLocation(ElementLocation place) {
+        return Strings.get(Strings.REPORT_LOCATION_ELEMENT, place.lineNumber(), place.elementNumber());
+    }
+
     /**
      * A change the song made on its own.
      */
@@ -50,13 +55,17 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
         }
 
         /**
-         * @return {@code null} for a change with no place; otherwise the change's line, or its
-         *         first and last lines when it covers more than one, counted from 1
+         * @return {@code null} for a change with no place; otherwise the change's element and its
+         *         line, or the change's line, or its first and last lines when it covers more
+         *         than one, counted from 1
          */
         @Override
         public @Nullable String location() {
-            var where = change.where();
-            return where == null ? null : lineLocation(where);
+            return switch (change.where()) {
+                case null -> null;
+                case LineRange range -> lineLocation(range);
+                case ElementLocation place -> elementLocation(place);
+            };
         }
 
         @Override
@@ -86,9 +95,7 @@ public sealed interface ReportRow permits ReportRow.ChangeRow, ReportRow.LintRow
          */
         @Override
         public String location() {
-            var place = finding.location();
-
-            return Strings.get(Strings.REPORT_LOCATION_ELEMENT, place.lineNumber(), place.elementNumber());
+            return elementLocation(finding.location());
         }
 
         @Override

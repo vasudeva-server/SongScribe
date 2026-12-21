@@ -32,6 +32,7 @@ import songscribe.UnitTest;
 import songscribe.dom.BatchReplay.MutationRecorder;
 import songscribe.dom.SongFactory.LineBuilder;
 import songscribe.dom.StaffElementRun.ElementRange;
+import songscribe.layout.OpeningBeamOffsetLimits;
 import songscribe.undo.SongUndo;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -425,7 +426,7 @@ class SongLoadTest extends UnitTest {
     void testALoadWhoseRepairTakesTheMarkThatKeptALaterBeatChangeInRangeIsRefused(RefusedLoadCase testCase) {
         var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
 
-        assertThatThrownBy(() -> SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), song -> {
+        assertThatThrownBy(() -> SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
             song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
             addLines(song, builder);
 
@@ -464,7 +465,7 @@ class SongLoadTest extends UnitTest {
         throws RefusedSongException {
         var builder = (LineBuilder) draft -> testCase.elements().forEach(draft::append);
 
-        var loaded = SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), song -> {
+        var loaded = SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
             song.setTempo(tempo(BeatUnit.CROTCHET, SLOW_SONG_BPM));
             addLines(song, builder);
 
@@ -502,7 +503,7 @@ class SongLoadTest extends UnitTest {
     private static SongLoad.LoadedSong loadSongThatSeveralStagesRepair() throws RefusedSongException {
         var sameCount = ratioOf(REPAIRED_TUPLET_GRADE.number(), NoteValue.QUARTER);
 
-        return SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), song -> {
+        return SongLoad.<RuntimeException, RuntimeException>run(SongFactory.testLayout(), new OpeningBeamOffsetLimits(), song -> {
             addLines(song,
                 leadingLine -> leadingLine.append(crotchet()),
                 line -> {

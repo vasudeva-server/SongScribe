@@ -32,12 +32,12 @@ public final class RecordedChange {
 
     private final ChangeReason reason;
 
-    private final @Nullable ChangeLines where;
+    private final @Nullable ChangePlace where;
 
     /**
      * @param where {@code null} only for a change with no place in the song
      */
-    RecordedChange(ChangeHeading heading, ChangeReason reason, @Nullable ChangeLines where) {
+    RecordedChange(ChangeHeading heading, ChangeReason reason, @Nullable ChangePlace where) {
         this.heading = heading;
         this.reason = reason;
         this.where = where;
@@ -54,7 +54,7 @@ public final class RecordedChange {
     /**
      * @return {@code null} only for a change with no place in the song
      */
-    @Nullable ChangeLines where() {
+    @Nullable ChangePlace where() {
         return where;
     }
 
@@ -182,6 +182,13 @@ public final class RecordedChange {
 
     static RecordedChange tieRemoved(Tie.Judgment.Reason reason, ChangeLines where) {
         return new RecordedChange(ChangeHeading.TIES_REMOVED, reason, where);
+    }
+
+    static RecordedChange beamedNoteMovedBack(ElementInLine note) {
+        return new RecordedChange(
+            ChangeHeading.NOTE_POSITIONS_CHANGED,
+            ChangeReason.General.BEAMED_NOTE_TOO_CLOSE,
+            note);
     }
 
     static RecordedChange breathMarkRemoved(Line line) {

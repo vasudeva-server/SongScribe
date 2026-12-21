@@ -23,6 +23,7 @@ package songscribe.layout;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -137,19 +138,41 @@ public class LayoutEngine {
      *                          stays a parameter
      */
     public LayoutResult layout(Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
-        // Every pass below asks each beamed note for its stem direction, and each answer is its
-        // beam's; holding the directions computes each beam's once for the whole layout.
+        return holdingBeamDirections(line, () -> layoutHoldingBeamDirections(line, enteringLyricMark));
+    }
+
+    /**
+     * @param line must be in its song, as for {@link #layout}
+     * @return the nudges of the columns that {@link #layout} places for {@code line} with this
+     *     engine's lyric measurement
+     */
+    HorizontalNudges horizontalNudges(Line line) {
+        return holdingBeamDirections(line, () -> spaceLine(line).nudges());
+    }
+
+    private static <T> T holdingBeamDirections(Line line, Supplier<T> work) {
+        // Every pass of a layout asks each beamed note for its stem direction, and each answer is
+        // its beam's; holding the directions computes each beam's once for the whole layout.
         try (var _ = Beam.holdDirections(line.spanRegistry().findSpans(Beam.class))) {
-            return layoutHoldingBeamDirections(line, enteringLyricMark);
+            return work.get();
         }
     }
 
-    private LayoutResult layoutHoldingBeamDirections(
-        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+    /**
+     * A line's columns at the X that spacing solved, with the nudges that will move them.
+     *
+     * @param fitsStaffWidth false when the line overflowed and was placed on its collision floors
+     */
+    private record SpacedLine(
+        List<ElementColumn> columns, ColumnsByElement columnsByElement, boolean fitsStaffWidth,
+        HorizontalNudges nudges) {
+    }
+
+    private SpacedLine spaceLine(Line line) {
         var columns = columnBuilder.buildColumns(line);
 
         // An empty line has no chain to solve and
-        // falls straight through to the shared passes below, which all resolve to no-ops or
+        // falls straight through to the shared passes of the layout, which all resolve to no-ops or
         // natural zeros on empty columns. It deliberately gets no special-cased result: the
         // extents below feed inter-line spacing, so a line that invents content extents it does
         // not have spaces itself as if it held that content.
@@ -157,9 +180,20 @@ public class LayoutEngine {
 
         var columnsByElement = ColumnsByElement.from(columns);
 
+        return new SpacedLine(
+            columns, columnsByElement, fitsStaffWidth, HorizontalNudges.of(columns, line, columnsByElement));
+    }
+
+    private LayoutResult layoutHoldingBeamDirections(
+        Line line, LyricLayoutBuilder.EnteringMark enteringLyricMark) {
+        var spaced = spaceLine(line);
+        var columns = spaced.columns();
+        var columnsByElement = spaced.columnsByElement();
+        var fitsStaffWidth = spaced.fitsStaffWidth();
+
         // The notator's horizontal nudges land on the solved columns, before anything below reads a
         // column's X.
-        applyHorizontalNudges(columns, line, columnsByElement);
+        spaced.nudges().apply();
 
         // The header (clef and key signature) depends on the line's key alone, so the builder
         // opens with it.
@@ -295,103 +329,6 @@ public class LayoutEngine {
         }
 
         lastColumn.setXSs(flushRightXSs);
-    }
-
-    /**
-     * The nudge moves the column, not the element within it, so the note and everything drawn with
-     * it stay together. As with {@link DecorationLayouts.Builder#applyUserOffsets}, it lands
-     * after spacing is solved, no collision pass re-runs, and the notator owns any overlap.
-     *
-     * <p>The one exception is a beam. Each beam's members leave here in line order, each at least
-     * {@link HorizontalSpacingCalculator#calculateMinimumColumnSpacingSs} right of the member before
-     * it, so their stems reach {@link BeamScoring#solve} strictly increasing in X, as it requires; a
-     * beam whose stems cross or meet has no shape. Only a nudge that would carry its member closer
-     * than that to the neighbor it moves toward is limited, so the member stops at that gap from
-     * the neighbor's final place. A member with no nudge stays where spacing put it, and no member
-     * is pushed by another's nudge. When two adjacent members' nudges move them toward each other,
-     * both are limited, each in proportion to its nudge, so the pair ends at that gap. Only the
-     * drawn position is limited: the element's stored offset is the one the file holds.
-     */
-    private static void applyHorizontalNudges(
-        List<ElementColumn> columns, Line line, ColumnsByElement columnsByElement) {
-
-        for (var column : columns) {
-            var nudgeSs = nudgeSs(column);
-
-            if (nudgeSs != 0) {
-                column.setXSs(column.getXSs() + nudgeSs);
-            }
-        }
-
-        for (var beam : line.spanRegistry().findSpans(Beam.class)) {
-            keepMembersApart(beam.members().stream().map(member -> columnsByElement.require(member.note())).toList());
-        }
-    }
-
-    private static double nudgeSs(ElementColumn column) {
-        return column.getElement().getUserXOffset().value();
-    }
-
-    /**
-     * A rightward nudge is limited by the member after it and a leftward one by the member before
-     * it, so the facing pairs are settled first; after that, each member a rightward pass limits
-     * depends only on members to its right, and each one a leftward pass limits only on members to
-     * its left. A rightward member never faces a leftward member to its left, since those move
-     * apart, which no gap can close.
-     *
-     * @param memberColumns the beam's member columns in line order, nudges applied
-     */
-    private static void keepMembersApart(List<ElementColumn> memberColumns) {
-        for (var i = 1; i < memberColumns.size(); i++) {
-            limitFacingPair(memberColumns.get(i - 1), memberColumns.get(i));
-        }
-
-        for (var i = memberColumns.size() - 2; i >= 0; i--) {
-            var column = memberColumns.get(i);
-
-            if (nudgeSs(column) > 0) {
-                var nextColumn = memberColumns.get(i + 1);
-                var maxXSs = nextColumn.getXSs()
-                    - HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(column, nextColumn);
-                column.setXSs(Math.min(column.getXSs(), maxXSs));
-            }
-        }
-
-        for (var i = 1; i < memberColumns.size(); i++) {
-            var column = memberColumns.get(i);
-
-            if (nudgeSs(column) < 0) {
-                var prevColumn = memberColumns.get(i - 1);
-                var minXSs = prevColumn.getXSs()
-                    + HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(prevColumn, column);
-                column.setXSs(Math.max(column.getXSs(), minXSs));
-            }
-        }
-    }
-
-    /**
-     * Each member gives back a share of the shortfall in proportion to its nudge, so neither is
-     * carried back past where spacing put it: the pair stood at least the gap apart there, so the
-     * shortfall is never more than the two nudges together.
-     */
-    private static void limitFacingPair(ElementColumn leftColumn, ElementColumn rightColumn) {
-        var leftNudgeSs = nudgeSs(leftColumn);
-        var rightNudgeSs = nudgeSs(rightColumn);
-
-        if (leftNudgeSs <= 0 || rightNudgeSs >= 0) {
-            return;
-        }
-
-        var shortfallSs = HorizontalSpacingCalculator.calculateMinimumColumnSpacingSs(leftColumn, rightColumn)
-            - (rightColumn.getXSs() - leftColumn.getXSs());
-
-        if (shortfallSs <= 0) {
-            return;
-        }
-
-        var approachSs = leftNudgeSs - rightNudgeSs;
-        leftColumn.setXSs(leftColumn.getXSs() - shortfallSs * leftNudgeSs / approachSs);
-        rightColumn.setXSs(rightColumn.getXSs() - shortfallSs * rightNudgeSs / approachSs);
     }
 
     /**

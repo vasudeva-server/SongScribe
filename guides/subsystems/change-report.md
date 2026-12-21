@@ -7,10 +7,12 @@ Read `ChangeReport` first.
 - `ChangeReport`
 - `ChangeReport.Builder`
 - `RecordedChange`
+- `ChangePlace`
 - `ChangeLines`
 - `ReportedChange`
 - `ChangeHeading`
 - `ChangeReason`
+- `ReportedPlace`
 - `LineRange`
 - `ReaderChanges`
 - `songscribe.report`

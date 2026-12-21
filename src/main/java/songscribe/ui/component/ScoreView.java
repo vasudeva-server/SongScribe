@@ -66,6 +66,7 @@ import songscribe.io.SongFileLoader;
 import songscribe.io.SongLoadResult;
 import songscribe.layout.LyricMeasurement;
 import songscribe.layout.LyricRenderMetrics;
+import songscribe.layout.OpeningBeamOffsetLimits;
 import songscribe.layout.PageModel;
 import songscribe.lint.LintReport;
 import songscribe.message.MessageCenter;
@@ -319,7 +320,8 @@ public final class ScoreView
      *     whose file is the one it was read from
      */
     public boolean openFile(File file) {
-        return switch (SongFileLoader.load(file, PageModel.getSize().defaultLineWidth())) {
+        return switch (SongFileLoader.load(
+            file, PageModel.getSize().defaultLineWidth(), new OpeningBeamOffsetLimits())) {
             case SongLoadResult.Success(var loaded, var format) -> {
                 var song = loaded.song();
                 var lineWidth = song.getLineWidthSs();

@@ -22,9 +22,14 @@ package songscribe.e2e;
 
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import songscribe.Fixtures;
+import songscribe.Strings;
 import songscribe.dom.Beam;
+import songscribe.dom.ChangeHeading;
+import songscribe.dom.ChangeReason;
 import songscribe.dom.ElementLocation;
 import songscribe.e2e.SongFixture.Place;
 
@@ -32,13 +37,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * A file whose beamed note carries a stored horizontal offset that would carry it past the next
- * note of its beam opens, and the note stops short of that note.
+ * Opening a file whose beamed note carries a stored horizontal offset that would carry it past the
+ * next note of its beam: the note takes the offset that stops it short of that note, the Messages
+ * panel names the note, and the song opens modified. How far the offset is limited is
+ * unit-tested.
  */
 class BeamedNoteNudgeTest extends E2ETest {
 
     /** Columns that layout places at one X agree to well under a pixel. */
     private static final double TOLERANCE_SS = 1.0e-6;
+
+    private final MessagesPanelDriver messages = new MessagesPanelDriver(score);
+    private final UndoDriver undo = new UndoDriver(score);
+
+    @AfterEach
+    void forgetTheOpenedFile() {
+        app.forgetCurrentFile();
+    }
 
     /**
      * Each nudged note is limited by the note after it, at the minimum gap, so its place does not
@@ -46,20 +61,26 @@ class BeamedNoteNudgeTest extends E2ETest {
      * the line with no offset shows, since an offset moves its note only after spacing.
      */
     @Test
-    void testANudgePastTheNextNoteOfItsBeamStopsTheNoteBeforeThatNote() {
+    void testOpeningAFileWhoseBeamedNoteIsNudgedPastTheNextStopsTheNoteBeforeItAndReportsIt() throws Exception {
         var fixture = SongFixture.BEAMED_TRIPLETS_NUDGED_PAST_NEIGHBORS;
-        score.loadFixture(fixture);
+        score.newSong();
+
+        app.openFile(Fixtures.file(fixture.fileName()));
+
         var nearerNudge = fixture.at(Place.FIRST_NOTE);
         var fartherNudge = fixture.at(Place.FIRST_NOTE_OF_SECOND_LINE);
         var spacedXSs = memberXSs(fixture.at(Place.FIRST_NOTE_OF_THIRD_LINE));
         var nearerXSs = memberXSs(nearerNudge);
         var fartherXSs = memberXSs(fartherNudge);
 
+        assertThat(messages.drawnChangeRows()).containsExactlyInAnyOrder(changedRow(nearerNudge), changedRow(fartherNudge));
+        assertThat(undo.isModified()).as("the song opens modified").isTrue();
+
         for (var nudged : List.of(nearerNudge, fartherNudge)) {
-            assertThat(firstMemberOffsetSs(nudged))
-                .as("the offset on line %d carries its note past the next", nudged.lineIndex())
-                .isGreaterThan(spacedXSs.get(1) - spacedXSs.getFirst());
             assertThat(isBeamLaidOut(nudged)).as("the beam on line %d is laid out", nudged.lineIndex()).isTrue();
+            assertThat(spacedXSs.getFirst() + firstMemberOffsetSs(nudged))
+                .as("the offset on line %d puts its note where it is drawn", nudged.lineIndex())
+                .isCloseTo(memberXSs(nudged).getFirst(), within(TOLERANCE_SS));
         }
 
         for (var nudgedXSs : List.of(nearerXSs, fartherXSs)) {
@@ -69,12 +90,18 @@ class BeamedNoteNudgeTest extends E2ETest {
                 .as("the nudged note moves right, at most to the minimum gap from the second")
                 .isGreaterThanOrEqualTo(spacedXSs.getFirst() - TOLERANCE_SS)
                 .isLessThan(nudgedXSs.get(1));
-            assertThat(nudgedXSs.get(1)).as("the second and third notes stay in order").isLessThan(nudgedXSs.get(2));
         }
 
         assertThat(fartherXSs.getFirst())
             .as("a farther offset stops the note at the same place")
             .isCloseTo(nearerXSs.getFirst(), within(TOLERANCE_SS));
+    }
+
+    private static List<String> changedRow(ElementLocation note) {
+        return List.of(
+            ChangeHeading.NOTE_POSITIONS_CHANGED.text(),
+            Strings.get(Strings.REPORT_LOCATION_ELEMENT, note.lineNumber(), note.elementNumber()),
+            ChangeReason.General.BEAMED_NOTE_TOO_CLOSE.text());
     }
 
     /** @param firstMember the first note of a beam */

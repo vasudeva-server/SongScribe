@@ -9,6 +9,7 @@ Read `LayoutEngine` first.
 - `StaffHeader`
 - `StaffHeaderMetrics`
 - `BeamScoring`
+- `HorizontalNudges`
 - `Beaming`
 - `NoteGeometry`
 - `NoteColumnGeometry`

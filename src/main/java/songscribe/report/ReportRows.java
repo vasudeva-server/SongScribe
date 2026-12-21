@@ -24,8 +24,8 @@ import java.util.Comparator;
 import java.util.List;
 
 import songscribe.dom.ChangeReport;
-import songscribe.dom.LineRange;
 import songscribe.dom.ReportedChange;
+import songscribe.dom.ReportedPlace;
 import songscribe.lint.LintReport;
 import songscribe.report.ReportRow.ChangeRow;
 import songscribe.report.ReportRow.LintRow;
@@ -37,7 +37,7 @@ import songscribe.report.ReportRow.LintRow;
 public final class ReportRows {
 
     private static final Comparator<ReportedChange> CHANGE_ORDER = Comparator.comparing(
-        ReportedChange::where, Comparator.nullsFirst(Comparator.comparingInt(LineRange::firstIndex)));
+        ReportedChange::where, Comparator.nullsFirst(Comparator.comparingInt(ReportedPlace::firstLineIndex)));
 
     private final List<ReportRow> rows;
 

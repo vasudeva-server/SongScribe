@@ -33,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 import songscribe.UnitTest;
 import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
+import songscribe.layout.OpeningBeamOffsetLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIOException;
@@ -145,7 +146,7 @@ class SongFileWriterTest extends UnitTest {
     }
 
     private static void assertHoldsTheSong(Path file) {
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH, new OpeningBeamOffsetLimits()))
             .isInstanceOfSatisfying(SongLoadResult.Success.class, success ->
                 assertThat(success.format()).isEqualTo(SongFormat.MUSICXML));
     }

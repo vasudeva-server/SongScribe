@@ -33,7 +33,7 @@ import songscribe.dom.NoteElement;
 import songscribe.dom.NoteValue;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.dom.ReportedChanges.linesReportedUnder;
+import static songscribe.dom.ReportedChanges.placesReportedUnder;
 import static songscribe.dom.ReportedChanges.reasonsReportedUnder;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
@@ -101,7 +101,7 @@ class GraceGlissandoReadTest extends UnitTest {
         });
         assertThat(reasonsReportedUnder(result.report(), ChangeHeading.GLISSANDOS_REMOVED))
             .containsOnly(ChangeReason.General.GRACE_GLISSANDO_HOST);
-        assertThat(linesReportedUnder(result.report(), ChangeHeading.GLISSANDOS_REMOVED))
+        assertThat(placesReportedUnder(result.report(), ChangeHeading.GLISSANDOS_REMOVED))
             .containsExactly(new LineRange(FIRST_LINE_INDEX, FIRST_LINE_INDEX));
     }
 }

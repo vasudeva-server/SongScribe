@@ -29,7 +29,12 @@ package songscribe.dom;
  * @param lastIndex  the index of the line the change ends on, which is not less than
  *                   {@code firstIndex}
  */
-public record LineRange(int firstIndex, int lastIndex) {
+public record LineRange(int firstIndex, int lastIndex) implements ReportedPlace {
+
+    @Override
+    public int firstLineIndex() {
+        return firstIndex;
+    }
 
     /** The first line as a person counts it, from 1. */
     public int firstLineNumber() {
