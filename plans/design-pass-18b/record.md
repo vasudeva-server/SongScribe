@@ -4,9 +4,8 @@ Run by `/design-pass 18b` — register row `18b`, *Beam positioning*.
 
 **Status:** 🔄 in progress
 
-**Target.** Production: `src/main/java/songscribe/layout/BeamScoring.java`. Tests: none — no test
-class references `BeamScoring` (`ide_find_references` on `songscribe.layout.BeamScoring`: its one
-caller is `LayoutEngine.calculateBeams`, `LayoutEngine.java:342,363,402`).
+**Target.** Production: `src/main/java/songscribe/layout/BeamScoring.java` (its one caller is
+`LayoutEngine.calculateBeams`). Tests: `src/test/java/songscribe/layout/BeamScoringTest.java`.
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -14,7 +13,7 @@ caller is `LayoutEngine.calculateBeams`, `LayoutEngine.java:342,363,402`).
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -54,9 +53,7 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 4/5.** No test class for `BeamScoring`. The quant choice (`chooseBestConfiguration` and
-  the scorers) is a real algorithm with a LilyPond reference. `LayoutEngineTest` passed after
-  step 3.
+None.
 
 ## Domain promises decided
 
