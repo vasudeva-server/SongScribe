@@ -134,10 +134,7 @@ final class BeamScoring {
         }
     }
 
-    /**
-     * The quant offsets: where a beam may sit relative to a staff line. They are not compile-time
-     * constants, because they depend on font metrics loaded at run time.
-     */
+    /** The quant offsets: where a beam may sit relative to a staff line. */
     private static final class QuantOffsets {
 
         /** Beam center sits on a staff line. */
@@ -162,6 +159,7 @@ final class BeamScoring {
      *
      * @param xSs         the stem's X in staff spaces, on the same origin for every stem
      * @param headHalfPos the notehead's integer Y-up half-space position
+     * @param beamCount   the number of beams on the stem, at least 1
      * @param forced      the stem points away from its head's natural direction
      */
     record StemInput(double xSs, int headHalfPos, int beamCount, boolean forced) {
@@ -205,11 +203,6 @@ final class BeamScoring {
 
     private final double xSpan;
 
-    // The per-stem inputs, unpacked into parallel arrays. LilyPond holds these in
-    // vectors of value structs; keeping records here instead would put two levels
-    // of indirection inside the scoring loops, which run once per stem per
-    // candidate. The StemInput list stays the constructor's API, nothing more.
-
     private final int stemCount;
     private final double[] stemXs;
     private final double[] stemHeadYs;
@@ -220,9 +213,6 @@ final class BeamScoring {
     private final int edgeBeamCountRight;
 
     private final double extraDemerit;
-
-    // Stem-info terms that depend only on the group's max beam count and forced
-    // fraction, so they are the same for every stem (see calcStemInfo).
 
     private final double idealLengthSs;
     private final double minimumLengthSs;
@@ -285,7 +275,6 @@ final class BeamScoring {
         // The lowest beam of an (UP) beam must never be lower than the second staff line.
         idealFloorSs = -Staff.LINE_SPACING_SS - BeamMetrics.BEAM_THICKNESS_SS + heightOfBeams;
 
-        // Port of Beam::calc_stem_shorten.
         stemShortenSs = listRef(GrobDefaults.BEAMED_STEM_SHORTEN_SS, maxBeamCount - 1) * forcedFraction;
 
         for (var i = 0; i < stemCount; i++) {
@@ -318,9 +307,6 @@ final class BeamScoring {
     private static double listRef(double[] values, int index) {
         return values[Math.clamp(index, 0, values.length - 1)];
     }
-
-    // Ports of Beam_scoring_problem's least_squares_positions / slope_damping /
-    // shift_region_to_valid.
 
     private UnquantedPosition computeUnquantedPosition() {
         var leastSquares = leastSquaresPositions();
@@ -567,8 +553,6 @@ final class BeamScoring {
         return new UnquantedPosition(new BeamPosition(shiftedLeftY, shiftedLeftY + beamDy), unquanted.musicalDy());
     }
 
-    // Port of Beam_configuration + generate_quants.
-
     private record Demerits(
         double initial,
         double stemLengths,
@@ -705,9 +689,6 @@ final class BeamScoring {
         logChoice(considered, best, bestFlat);
         return best;
     }
-
-    // Ports of Beam_scoring_problem::score_*. LilyPond's score_collisions is dropped: beams here
-    // only score against staff lines.
 
     private static double shrinkExtraWeight(double x) {
         return Math.abs(x) * (x < 0.0 ? ScorerLiterals.SHRINK_EXTRA_WEIGHT_FACTOR : 1.0);
@@ -862,7 +843,7 @@ final class BeamScoring {
 
     /**
      * @param stems     the beam group's stems in element order, at least two, with X strictly
-     *                  increasing
+     *                  increasing; a group that breaks this has no defined beam
      * @param direction the group's stem direction
      */
     static SolvedBeam solve(List<StemInput> stems, Direction direction) {

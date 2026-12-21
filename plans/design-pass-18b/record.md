@@ -13,7 +13,7 @@ caller is `LayoutEngine.calculateBeams`, `LayoutEngine.java:342,363,402`).
 | 1 Map | ✅ | ✅ | — | One system, Beam positioning (`BeamScoring` and its nested types; no test class); nothing to order — it takes constants from `engraving` (`BeamMetrics`, `Staff`, `EngravingConstants`) and its one consumer is `LayoutEngine.calculateBeams`; no unowned state or operation. |
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
-| 4 Contracts | ⏳ | n/a | — | |
+| 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
@@ -54,14 +54,6 @@ up that belongs to a later step's axis — the latter is picked up by that step'
 findings document rather than argued where it was found. Harvested to the
 register at step 9, before this file is deleted.
 
-- **→ Step 4.** In `BeamScoring`: the comment above the parallel arrays (`// The per-stem inputs,
-  unpacked into parallel arrays…`) argues a rejected alternative; the `// Ports of …`,
-  `// Port of Beam_configuration + generate_quants.` and `// Ports of Beam_scoring_problem::score_*`
-  lines are section banners. The `QuantOffsets` Javadoc says the offsets depend on font metrics
-  loaded at run time; `BeamMetrics.BEAM_THICKNESS_SS` and `EngravingConstants.STAFF_LINE_THICKNESS_SS`
-  may be compile-time constants, so check it. `solve` states only `@param`s: at least two stems,
-  X strictly increasing, which `Beam.members()` and the horizontal spacing guarantee (D1 and D2 of
-  `findings-3.md`).
 - **→ Step 4/5.** No test class for `BeamScoring`. The quant choice (`chooseBestConfiguration` and
   the scorers) is a real algorithm with a LilyPond reference. `LayoutEngineTest` passed after
   step 3.
