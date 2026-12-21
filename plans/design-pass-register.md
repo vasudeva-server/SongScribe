@@ -133,7 +133,24 @@ table, never up the numbers.
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
 | 17 | Legacy I/O | `io` | - | Skip this. |
-| 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
+| 18a | Page model | `layout`: `PageModel` | 🔄 | Pass 18's map, `plans/design-pass-18a/findings-1.md`, split row 18. |
+| 18b | Beam positioning | `layout`: `BeamScoring` | ⏳ | |
+| 18c | Element geometry | `layout`: `Beaming`, `NoteGeometry`, `StemGeometry`, `DotGeometry`, `AccidentalGeometry`, `NoteColumnGeometry`, `SlideGeometry`, `ElementSeat`, `ElementAtColumn`, `Footprint`, `CollisionRegion` | ⏳ | |
+| 18d | Hit vocabulary | `hit`; `layout`: `ElementHitGeometry` | ⏳ | After 18c: `ElementHitGeometry` uses `NoteGeometry` and `ElementSeat`. |
+| 18e | Line spacing and lyric measurement | `layout`: `LineSpacing`, `LyricMeasurement`, `LyricRenderMetrics`, `LyricRowGeometry`, `InsetsSs` | ⏳ | |
+| 18f | Columns | `layout`: `ElementColumn`, `ElementColumnBuilder`, `ColumnsByElement` | ⏳ | |
+| 18g | Typeset content | `layout`: `TypesetItem`, `TextItem`, `GlyphItem`, `TextBlock`, `LineStack`, `MetronomeContent`, `DecorationContent`, `AnnotationSquiggle` | ⏳ | |
+| 18h | Staff ends | `layout`: `StaffHeader`, `LineKeys`, `CautionaryKeySignature` | ⏳ | |
+| 18i | Span geometry | `layout`: `HairpinEndpoints`, `DynamicGeometry`, `SpanEnd`, `TrillGeometry`, `TupletGeometry`, `EndingBracketGeometry`, `BracketRange` | ⏳ | After 18h: the tie curve needs the header's right edge. |
+| 18j | Horizontal spacing | `layout`: `HorizontalSpacingCalculator`, `Spring`, `SpringSolveResult`, `SpringSpacer`, `OpticalSpacing`, `LyricLift` | ⏳ | |
+| 18k | Lyric placement | `layout`: `LyricLayoutBuilder`, `LyricBoxLayout`, `LyricConnectorLayout` | ⏳ | |
+| 18l | Skyline | `layout`: `StaffExtents`, `ShapeProfile`, `SupportPadding`, `Chord`; `layout/stacking`: `AlignedSide`, `InnerEdge`, `Outline`, `StaffAnchor` | ⏳ | |
+| 18m | Layout result | `layout`: `LayoutResult`, `DecorationLayouts` | ⏳ | |
+| 18n | Stacking | `layout/stacking`: `StackingLayer`, `StackingContext`, `StackingUtils`, `NoteAttachedStacker`, `StructuralStacker`, `SystemStacker`, `DynamicGrouper`, `VerticalStackingCalculator` | ⏳ | |
+| 18o | Edit fit and insertion placement | `layout`: `MeasuredLine`, `InsertionSpacingCalculator`, `AccidentalFitGate`, `KeyEditFitCalculator`, `LyricEditFitCalculator` | ⏳ | After 18m: `InsertionSpacingCalculator.calculateInsertion` takes a `LayoutResult`. |
+| 18p | Hit resolution | `layout`: `HitRegionBuilder`, `LayoutHitTester`, `SweepRange` | ⏳ | After 18o, which takes the preview placement out of `LayoutHitTester`. |
+| 18q | Layout engine | `layout`: `LayoutEngine` | ⏳ | It takes every system of row 18, so it is reviewed after all of them. |
+| 34 | MusicXML ending fixture test | `src/test/java/songscribe/io/musicxml/VoltaAlignmentFixtureTest.java` | ⏳ | The test is untriaged, and `io/musicxml` is in *Reviewed*, so no other row reaches it. |
 | 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
 | 20 | Selection | `ui/selection` | ⏳ | |
 | 21 | Clipboard | `ui/clipboard`; `message/notification`: `ClipboardDidChangeNotification` | ⏳ | |
@@ -149,7 +166,7 @@ table, never up the numbers.
 
 Legend: ⏳ not started · 🔄 in progress · ⛔ blocked
 
-**Next free number: 34.** A number is never used twice, and a row whose pass
+**Next free number: 35.** A number is never used twice, and a row whose pass
 completed is deleted.
 
 ## Reviewed
@@ -234,17 +251,6 @@ the reason for it is still in hand.
   switches on `stub()`, so `NONE` has a real reader there. A type that hands the writer a member known
   to be alone in its run (for example from `MemberRun.isSingle`, `dom/Beam.java:525`) would remove the
   writer's arm.
-- **→ Pass 18.** What is drawn for a grace note today is an ordinary
-  `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
-  Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
-  notehead actually uses. The open question is whether grace notes should be
-  drawn with `noteheadBlackSmall` at all, which is a change to the notehead,
-  its flag and its accidentals together, not a one-line fix. The grace stem
-  anchor is derived by scaling in two places, `NoteGeometry.GRACE_STEM_UP_SE`
-  and `ElementType.computeGraceNoteBoundsSs`, with nothing making them agree.
-  `StemmedNotehead.BLACK_SMALL` and `SMuFLGlyph.NOTEHEAD_BLACK_SMALL` are
-  deleted, so re-adding them is part of that future change rather than a
-  prerequisite for it.
 - **→ Pass 28.** `util/StringUtilsTest` was changed by pass 12b and is untriaged.
 - **→ Pass 23.** `ui/dialog/ResolutionDialog.form` is orphaned: no
   `ResolutionDialog` exists in Java anywhere in `src`, and the 9KB GUI-designer
@@ -282,12 +288,6 @@ the reason for it is still in hand.
   singleton with no singleton to own it. Make it instance state of one owned
   instance, per `guides/conventions/singletons.md`, or move it to the owner the
   overlay finding above names, so a discarded view takes its hover state with it.
-- **→ Pass 18.** `NoteGeometry.getLedgerLineBaseExtentSs` and `getLedgerLineExtentSs`
-  (L639, L649) have no caller in either tree; only a Javadoc `{@link}` at L811
-  names them. Dead.
-- **→ Pass 18.** `layout/stacking/StackingUtils` is a `final` class of 13
-  constants and 6 static methods over stacking geometry — the `*Utils` shape
-  `design.md` names wherever it's found.
 - **→ Pass 30.** The fatal-error path assumes a display, and the open question is
   **how does an entry point without a display report and terminate a fatal
   error?** `RuntimeError.exit` routes unconditionally through
@@ -311,40 +311,12 @@ the reason for it is still in hand.
   a dirty document is not offered for saving, and the only JVM task today,
   `MidiController::closeMidi` (`ui/playback/MidiController.java:212`), runs on the hook thread.
   Row 30 states whether that is the intended behavior of a fatal error.
-- **→ Pass 18.** `ElementColumn.setXSs` is package-private, and three `layout`
-  methods write a column's X through it: `LayoutEngine.placeColumnsHorizontally`
-  writes the solved X, then `LayoutEngine.positionTerminalFlushRight` and
-  `LayoutEngine.applyHorizontalNudges` move it after the solve. Four test
-  fixtures write it too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`,
-  `HairpinEndpointsTest`, `HorizontalSpacingCalculatorTest`). The open question is whether the flush-right snap and
-  the nudges belong inside the solve, so a column's X is written once by one
-  owner, or whether X stays mutable across passes with that order stated as a
-  contract.
-- **→ Pass 18.** `layout/stacking/StackingContext` carries `botContentExtentSs`, a
-  running maximum that only `NoteAttachedStacker` writes (`seedNoteBounds`,
-  `seedTieArcIntoExtents`, `updateBelowStaffContentExtent`) and only
-  `VerticalStackingCalculator.calculate` reads, once, after the note-attached and structural
-  stackers and before `SystemStacker`.
-  The note-attached stacker owns the value, so it reports it itself and
-  `StackingContext` holds only the read-only inputs: columns, line and builder.
 - **→ Pass 24.** `Actions` holds about 70 `public static` non-final fields that
   `Actions.initialize(MainFrame)` fills, under four suppressions: `NullAway.Init`,
   `StaticVariableMayNotBeInitialized`, `StaticNonFinalField` and
   `StaticVariableUsedBeforeInitialization`. A field read before `initialize()`
   is null while its type says it cannot be. That is the *constructible before
   usable* lifecycle defect in `design.md`.
-- **→ Pass 18.** `HorizontalSpacingCalculatorTest` and `LayoutEngineTest` were added by pass 9
-  and are untriaged: their subject is the line layout.
-- **→ Pass 18.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
-  subject is the layout of the attribution block.
-- **→ Pass 18.** These tests were changed by pass 12c and are untriaged: `AnnotationPlacementTest`
-  (an annotation on a bar), `InsertionSpacingCalculatorTest` (a rest in the place of the second
-  note of a glissando) and `VoltaAlignmentFixtureTest` (it compares only the `<part>` element of
-  the document with the fixture).
-- **→ Pass 18.** `layout/AccidentalFitGateTest` and `layout/KeyEditFitCalculatorTest` were changed by
-  pass 12d and are untriaged: their subject is whether an edit fits on a line.
-- **→ Pass 18.** `layout/MovedMarkHeightTest` was changed by pass 12e and is untriaged: its subject is
-  the height of a line whose marks stand away from their natural place.
 - **→ Pass 21.** `ui/clipboard/FragmentTest` (the glissando of a copied note, and the bar in front of
   a key change that restates the key) and `ui/clipboard/PasteSpanReconciliationTest` (one test of
   an accepted span in place of two) were changed by pass 12c and are untriaged. Pass 12d also
@@ -485,9 +457,6 @@ the reason for it is still in hand.
   writes the glissando of a paired grace note through `Line.write` inside one modification bracket
   (`:566-576`). The edit-mode pass keeps the three routes: an element setter is package-private in
   `dom`, so no other one compiles.
-- **→ Pass 18.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
-  write each decoration through `Line.write` on a song whose rules keep it, and check liveness
-  across the undo of an edit in place of a snapshot copy.
 - **→ Pass 28.** The message bus becomes an object, in the pass that closes the last row with a
   static sender. `MessageCenter` builds the one production bus in a static field
   (`message/MessageCenter.java:35-36`, held by the private record `Installed`), and the
@@ -638,11 +607,100 @@ the reason for it is still in hand.
   the alert, and `MainFrame.openFileAndUpdateRecents` drops the file from the recents. Pass 16e deleted an
   existence check from each, because a file can vanish between a check and the read, and each check showed
   its own alert. Do not add one back: the *Settled promises* lines on a missing file depend on it.
-- **→ Pass 18 (Layout).** `PageModel.fitsEveryPageSize(Ss)` (`layout/PageModel.java:110`) is the one
-  statement of whether a line is too wide for every page size; `MAX_LINE_WIDTH_INCHES` (`:44`) is private to
-  `PageModel`. Its one production caller is `ScoreView.openFile` (`ui/component/ScoreView.java:328`). Pass 16e
-  put the test here so that `ScoreView` neither converts units nor compares with a `layout` constant; keep the
-  limit behind the predicate when the page model is reviewed.
+- **→ Pass 18c.** What is drawn for a grace note today is an ordinary
+  `noteheadBlack` at a reduced font size, not `noteheadBlackSmall` — so
+  Bravura's `noteheadBlackSmall` stem anchors do not belong to the glyph the
+  notehead actually uses. The open question is whether grace notes should be
+  drawn with `noteheadBlackSmall` at all, which is a change to the notehead,
+  its flag and its accidentals together, not a one-line fix. The grace stem
+  anchor is derived by scaling in two places, `NoteGeometry.GRACE_STEM_UP_SE`
+  and `ElementType.computeGraceNoteBoundsSs`, with nothing making them agree.
+  `StemmedNotehead.BLACK_SMALL` and `SMuFLGlyph.NOTEHEAD_BLACK_SMALL` are
+  deleted, so re-adding them is part of that future change rather than a
+  prerequisite for it.
+- **→ Pass 18c.** `NoteGeometry.getLedgerLineBaseExtentSs` and `getLedgerLineExtentSs`
+  (L639, L649) have no caller in either tree; only a Javadoc `{@link}` at L811
+  names them. Dead.
+- **→ Pass 18d.** `hit/HitTargetLivenessTest` was changed by pass 13 and is untriaged: its cases
+  write each decoration through `Line.write` on a song whose rules keep it, and check liveness
+  across the undo of an edit in place of a snapshot copy. It imports no `layout` type.
+- **→ Pass 18e.** `LyricLayoutBuilder.Widths` and `LyricLayoutBuilder.PLACEHOLDER_TEXT`
+  (`LyricLayoutBuilder.java:97,126`) belong to lyric measurement: `LyricRenderMetrics` holds and builds
+  them (`LyricRenderMetrics.java:48,58-59`), and Lyric placement (18k) comes later. Move them. Decide
+  whether `LyricLayoutBuilder.opensExtender` (`:472`) and `MIN_MELISMA_LENGTH_SS` (`:87`), which
+  `HorizontalSpacingCalculator` reads (`HorizontalSpacingCalculator.java:388,584`), are measurement or
+  spacing (18j), and move each to that row's types, never to Lyric placement.
+- **→ Pass 18e.** `InsetsSs` has one user, `ui/component/LyricEditor`. Step 3 places it.
+- **→ Pass 18f.** `ElementColumn.resolveSpan`, `resolveEndpoints` and `resolveTie` resolve spans and ties
+  inside a column. Step 2 decides whether a column owns them.
+- **→ Pass 18g.** `layout/TextBlockAttributionTest` was rewritten by pass 12b and is untriaged: its
+  subject is the layout of the attribution block.
+- **→ Pass 18h.** The staff header's X rules move onto `StaffHeader`: `LayoutEngine.CLEF_X_POSITION_SS`
+  (`LayoutEngine.java:59`), `LayoutEngine.createStaffHeader` (`:964`),
+  `HorizontalSpacingCalculator.calculateKeySignatureXSs`, `calculateFirstInkXSs`,
+  `calculateHeaderRightEdgeSs` and `isWithinHeaderXSs` (`HorizontalSpacingCalculator.java:84-128`). This
+  ends the type cycle `HorizontalSpacingCalculator`↔`LayoutEngine` (`:95,105,118`), and the readers of
+  the right edge (`HitRegionBuilder.java:262`, `SweepRange.java:97`, `SystemStacker.java:104`,
+  `LayoutHitTester.java:50`) read the header, not the solver. `LayoutEngine.lineExitLimitXSs`, the
+  right-end counterpart, has no owner either; step 2 places it.
+- **→ Pass 18i.** The tie curve gets a geometry type beside `SlideGeometry` and `TrillGeometry`. The
+  computation and the 21 `TIE_*` constants (`LayoutEngine.calculateTies` `:530`, `tieLayout` `:599`,
+  constants from `:78`) and the Bezier evaluation (`NoteAttachedStacker.java:340-372`) move into it;
+  `LayoutResult.TieLayout` stays the stored result. `ui/renderer/TieRenderer.java:51` reads
+  `LayoutEngine.TIE_OUTLINE_THICKNESS_SS` and then reads the new type. `shape/BezierBow.java` exists;
+  step 2 decides whether the evaluation lands on it.
+- **→ Pass 18j.** One placing operation in Horizontal spacing writes a column's X: it runs the solve,
+  the flush-right snap of the terminal on the last line and the notator's nudges, which
+  `LayoutEngine.placeColumnsHorizontally`, `positionTerminalFlushRight` and `applyHorizontalNudges`
+  (`LayoutEngine.java:220,254,274,304`) do today through the package-private `ElementColumn.setXSs`
+  (`ElementColumn.java:372`). `solveLine` stays the read-only solve for `MeasuredLine.java:65`,
+  `InsertionSpacingCalculator.java:67` and `LayoutHitTester.java:272`. Four test fixtures write
+  `setXSs` too (`EndingBracketGeometryTest`, `LyricLayoutBuilderTest`, `HairpinEndpointsTest`,
+  `HorizontalSpacingCalculatorTest`).
+- **→ Pass 18j.** `HorizontalSpacingCalculator` (861 lines) holds the solve, the header X rules, the
+  grace-lyric rules and the hairpin and glissando floors together. The header rules leave in 18h.
+- **→ Pass 18k.** `HorizontalSpacingCalculatorTest` and `LayoutEngineTest` were added by pass 9 and are
+  untriaged. Both test lyric placement: the first reads `LyricLayoutBuilder` for a syllable that opens a
+  melisma, and the second tests a hyphen that enters a line.
+- **→ Pass 18l.** `layout/stacking/Outline` is used by `dom.ArticulationInk` and `dom.ArticulationType`, so
+  `dom` depends on `layout`.
+- **→ Pass 18l.** `layout/stacking/InnerEdge.java:24` imports `LayoutResult`, and nothing in the file uses it.
+- **→ Pass 18m.** `LayoutResult` delegates to `LayoutHitTester` (`LayoutResult.java:114,138`, six
+  delegates at `:348-416`). Remove the delegation, so that its callers hold a tester:
+  `LineComponent.java:682,689,696`, `PreviewElementOverlay.java:146`, `InsertionMarkerOverlay.java:95`,
+  `PreviewElementManager.java:476,481`, `InsertionPointMode.java:339`. Hit resolution (18p) comes after
+  Layout result and Hit vocabulary (18d) before it.
+- **→ Pass 18m, and 18n.** The tuplet's layout entry stores its arm edges, as
+  `LayoutResult.DecorationLayout.Volta` holds `BracketRange.Pair` (`LayoutResult.java:643-660`), and
+  `TupletGeometry.BracketFrame.from(…, LayoutResult)` (`TupletGeometry.java:125-128`) goes. The column-based
+  statics of `TupletGeometry` stay in Span geometry (18i). The stacker (18n) writes the edges when it
+  places the tuplet, and the renderer and the hit region read them.
+- **→ Pass 18n.** `layout/stacking/StackingUtils` is a `final` class of 13
+  constants and 6 static methods over stacking geometry — the `*Utils` shape
+  `design.md` names wherever it's found.
+- **→ Pass 18n.** `layout/stacking/StackingContext` carries `botContentExtentSs`, a
+  running maximum that only `NoteAttachedStacker` writes (`seedNoteBounds`,
+  `seedTieArcIntoExtents`, `updateBelowStaffContentExtent`) and only
+  `VerticalStackingCalculator.calculate` reads, once, after the note-attached and structural
+  stackers and before `SystemStacker`.
+  The note-attached stacker owns the value, so it reports it itself and
+  `StackingContext` holds only the read-only inputs: columns, line and builder.
+- **→ Pass 18n.** `AnnotationPlacementTest` (an annotation on a bar) was changed by pass 12c, and
+  `layout/MovedMarkHeightTest` (the height of a line whose marks stand away from their natural place)
+  by pass 12e. Both are untriaged.
+- **→ Pass 18o.** The preview and marker X move out of `LayoutHitTester.calculateInsertionXSs`
+  (`LayoutHitTester.java:196`) into the edit-placement type, with no change of behavior.
+  `LayoutHitTester.firstElementXSs` (`:323-328`) restates `InsertionSpacingCalculator.java:73-74`, and
+  `LayoutHitTester.java:270-272` restates its rule at `:76-77`. `LayoutHitTester` keeps the hit tests and
+  `findInsertionIndex`.
+- **→ Pass 18o.** `InsertionSpacingCalculatorTest` (a rest in the place of the second note of a glissando)
+  was changed by pass 12c, and `layout/AccidentalFitGateTest` and `layout/KeyEditFitCalculatorTest`
+  (whether an edit fits on a line) by pass 12d. All three are untriaged.
+- **→ Pass 18q.** `LayoutEngine` (975 lines) holds beam, stem, tie, slide, placement and header work
+  together. 18h, 18i and 18j take the header, the tie and the placing work out of it.
+- **→ Pass 18q.** The test helper `LineLayouts` drives `LayoutEngine` for six tests.
+- **→ Pass 34.** `VoltaAlignmentFixtureTest` was changed by pass 12c and is untriaged: it compares only the
+  `<part>` element of the document with the fixture `fixtures/volta-alignments.musicxml`.
 
 ## Settled promises
 
