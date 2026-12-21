@@ -27,7 +27,7 @@ Run by `/design-pass 16d2` — register row `16d2`, *Reader body*.
 | 6 Coverage and mutation | ✅ | n/a | — | mutation not run: no case worth investigating |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
@@ -157,6 +157,3 @@ to be. Deleted from the register when claimed.
   of that package as e2e.
 
 ## Domain promises decided
-
-- A tuplet whose number is not one of the tuplet grades (a tuplet of 8, for example) does not refuse the
-  file: the reader drops the tuplet, keeps its notes, and reports the drop in the Messages panel.
