@@ -100,7 +100,7 @@ class SongFileLoaderTest extends UnitTest {
         Files.writeString(file, testCase.document());
 
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
-            .isInstanceOf(SongLoadResult.InvalidFileFormat.class);
+            .isInstanceOf(SongLoadResult.InvalidMusicXmlDocument.class);
     }
 
     static Stream<RefusedMusicXmlCase> refusedMusicXmlCases() {
@@ -181,15 +181,15 @@ class SongFileLoaderTest extends UnitTest {
 
     static Stream<UnreadableCase> unreadableCases() {
         return Stream.of(
-            new UnreadableCase("a document with no song element", "<?xml version=\"1.0\"?><other/>", SongLoadResult.ParseError.class),
-            new UnreadableCase("a song element with no version attribute", "<?xml version=\"1.0\"?><song/>", SongLoadResult.ParseError.class),
-            new UnreadableCase("a version with no period", songWithVersion("2"), SongLoadResult.ParseError.class),
-            new UnreadableCase("a version that is not numbers", songWithVersion("a.b"), SongLoadResult.ParseError.class),
-            new UnreadableCase("a version older than the first", songWithVersion("0.9"), SongLoadResult.ParseError.class),
-            new UnreadableCase("a damaged unofficial-translation flag", legacyDocument("<unofficialTranslation>tru</unofficialTranslation>"), SongLoadResult.ParseError.class),
-            new UnreadableCase("a lyric number that is no number", legacyDocument("", legacyLine("", legacyNote("NOTE", openTag("lyric", "number", "x") + closeTag("lyric")))), SongLoadResult.ParseError.class),
-            new UnreadableCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), SongLoadResult.ParseError.class),
-            new UnreadableCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), SongLoadResult.ParseError.class),
+            new UnreadableCase("a document with no song element", "<?xml version=\"1.0\"?><other/>", SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a song element with no version attribute", "<?xml version=\"1.0\"?><song/>", SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a version with no period", songWithVersion("2"), SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a version that is not numbers", songWithVersion("a.b"), SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a version older than the first", songWithVersion("0.9"), SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a damaged unofficial-translation flag", legacyDocument("<unofficialTranslation>tru</unofficialTranslation>"), SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a lyric number that is no number", legacyDocument("", legacyLine("", legacyNote("NOTE", openTag("lyric", "number", "x") + closeTag("lyric")))), SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a note with no type in a later version", legacyDocument("", legacyLine("", openTag("note") + closeTag("note"))), SongLoadResult.DamagedLegacyDocument.class),
+            new UnreadableCase("a note with no type in version 1.0", originalDocument("", openTag("note") + closeTag("note")), SongLoadResult.DamagedLegacyDocument.class),
             new UnreadableCase("a version newer than the program reads", songWithVersion("99.0"), SongLoadResult.NewerVersion.class));
     }
 

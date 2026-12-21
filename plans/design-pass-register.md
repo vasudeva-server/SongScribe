@@ -132,7 +132,7 @@ table, never up the numbers.
 
 | #  | System | Where | Status | Notes |
 |----|---|---|---|---|
-| 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | ⏳ | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
+| 16e | Song files | `io`: `SongFileLoader`, `SongLoadResult`, `SongFileWriter` | 🔄 | The disk boundary: open and save, for either format. Tests: `io/SongFileLoaderTest`, `io/SongFileWriterTest`. |
 | 17 | Legacy I/O | `io` | - | Skip this. |
 | 18 | Layout | `layout`, `layout/stacking`, `hit` | ⏳ | *(undecomposed)* — visibly several systems: columns, spring spacing, lyric layout, beams, accidentals, hit testing, the layout result, geometry primitives. Split on the read. |
 | 19 | Rendering | `ui/renderer` | ⏳ | *(undecomposed)* |
@@ -586,12 +586,6 @@ the reason for it is still in hand.
   which is posted with the mutations of that song. A handler of a load reaches the new song
   through the view. A pass gives either notification a song only together with a handler that
   reads it.
-- **→ Pass 16e.** `SongFileLoader.load(File, LineWidth)` takes the width for a `.mssw` song alone,
-  because a `.mssw` document states none; the MusicXML route, `loadMusicXml(File)`, takes no width.
-  `LineWidth` (`dom/LineWidth.java`, reviewed by pass 16d1) is the type of the width everywhere
-  (`SongDocument`, `ScoreView`, `PageModel.getDefaultLineWidth`, `Song(LineWidth)`) and refuses a width
-  that is not finite or not positive. Row 16e decides whether `load` keeps the width of a legacy file as
-  a parameter, or the legacy loader asks the page model for it.
 - **→ Pass 28.** `DocumentFonts` (`font/DocumentFonts.java`) was changed by the `/check` of pass 16d1. For
   each `FontKey` it holds the `DocumentFont` that the document states (a name and a `FontSize`) and the
   installed `Font` that draws it, resolved once when it is built: `get` answers the stated font, which a
@@ -608,55 +602,6 @@ the reason for it is still in hand.
   so a name that is not installed survives OK and a cancelled chooser. `SizePane` takes its bounds from
   `FontSize.MIN` and `FontSize.MAX`. `ui/dialog/SongSettingsControllerTest` was changed again and is
   untriaged.
-- **→ Pass 16e.** One refusal type serves both formats for a damaged document:
-  `io/DamagedDocumentException`. Who wrote a `.musicxml` file has three refusals,
-  `ForeignSoftwareException`, `UnsupportedVersionException` and `NewerMajorVersionException`, with no
-  common supertype but `SAXException`, because `SongFileLoader.loadMusicXml` takes each by name to build
-  a different result (`SongFileLoader.java:147-152`). Pass 16b2 settled that a `.musicxml` document is
-  judged by who wrote it before its body is read, so `SongFileLoader.load` returns `WrongSoftware`,
-  `UnsupportedVersion` or `NewerVersion` whatever the file holds after its header (stated in its
-  `@return`). `SongLoadResult.NewerVersion` carries a `SAXException`, the supertype of both formats'
-  causes (`SongIO.NewerVersionException` for `.mssw` at `:138`, `NewerMajorVersionException` for
-  `.musicxml` at `:151`); keep one `NewerVersion` result for both formats. The loader runs each format
-  through one private `read` (`:108`) that is told which result means "damaged": `ParseError` for
-  `.mssw`, `InvalidFileFormat` for MusicXML (`:89`, `:93`); `InvalidFileFormat` carries the exception.
-  Row 16e decides nothing about which alert a refusal shows: the user settled it (see *Files that
-  cannot open* in *Settled promises*).
-- **→ Pass 16e.** `io/SongFileLoader`, `io/SongLoadResult` and `io/SongFileWriter` are not legacy code:
-  they open and save a file of either format, and are the one entry that the UI calls for each
-  direction (`MainFrame.java:1026`, `ScoreView.java:317`). Row 17 skips `io`, so row 16e reviews them.
-  A load failure reaches the UI as a sealed `SongLoadResult`, while a save failure reaches it as a bare
-  `IOException` (`io/SongFileWriter.java:54`). Step 2 of row 16e decides whether that difference is
-  right. The class promise of `SongFileLoader`, that opening a file never writes to it
-  (`io/SongFileLoader.java:38-39`), is a rule about the pair.
-- **→ Pass 16e.** The save path owns what a failed conversion means. `MusicXmlSerializer.marshal`
-  converts only `JAXBException` and `XMLStreamException` to `IllegalStateException`;
-  `SongFileWriter.musicXml` (`:75-86`) catches `RuntimeException | LinkageError` and throws
-  `IOException("The song cannot be written as MusicXML")`, because JAXB surfaces a graph it cannot
-  serialize as a `ClassCastException`, and a failed one-time set-up of the MusicXML classes arrives
-  as a `LinkageError`; that failure shows the ordinary save-failure message on every save, reachable
-  only in a damaged installation. `SongFileWriter.replace` (`:88-123`) attaches a failed deletion of
-  the temporary file to the first failure with `addSuppressed`, and throws it alone only after a
-  successful move (`:122`). 16b1 wrote no test for either path; 16e decides.
-- **→ Pass 16e.** `MusicXmlReader.read(File)` (`io/musicxml/MusicXmlReader.java:89`) has a full contract and
-  declares each refusal by name: `IOException`, `DamagedDocumentException`, `ForeignSoftwareException`,
-  `UnsupportedVersionException`, `NewerMajorVersionException` and `RefusedSongException`; it declares no
-  bare `SAXException`. Its contract states what the reader drops and reports, what it refuses, and that a
-  song `MusicXmlWriter` wrote reads back with the same marks and an empty report; do not restate these in
-  the loader. `SongFileLoader.loadMusicXml` (`io/SongFileLoader.java:143-154`) still declares
-  `SAXException` and leaves a damaged document to the `SAXException` catch of the shared `read` (`:119`),
-  which also serves `loadLegacy` (`:134`), whose readers throw `SAXException`. Row 16e decides whether the
-  two formats keep one `SongRead` (`:101`) typed by `SAXException`, or each names its refusals. The
-  `RuntimeException` catch (`:123-131`) stays as the answer to a null off the ProxyMusic graph.
-- **→ Pass 16e.** No unit test loads the files of `src/test/resources/fixtures/`, the songs the e2e tests
-  open, so a change to what either reader refuses is checked against them only by an e2e run. Pass 16d2
-  made `MusicXmlReader` refuse more (an unknown dynamic, a `<stem>` that is not up or down, a `<lyric>`
-  whose `number` is absent or no integer, a `<fifths>` that is absent or does not fit an `int`, an
-  annotation without `halign`, and anything before the first line but the song's tempo). The test needs no
-  access to the package-private `e2e/SongFixture`: `songscribe.Fixtures` (`src/test/java/songscribe/Fixtures.java:41`)
-  resolves a fixture by name from any test package, and the directory can be listed. Row 16e writes one
-  unit test that loads every file of the directory through `SongFileLoader.load` and states the
-  `SongLoadResult` each gives; `damaged.mssw` and `newer-version.mssw` are fixtures of a refusal.
 - **→ Pass 26.** `Line.addTie` (`dom/Line.java:726`) returns without a change for an anchor that is already
   tied, and its Javadoc states that. No reader reaches the return: `SpanPairing` gives one `PendingTie` for
   each note that starts a tie, and `LineIO` holds its tie anchors in a set (`io/LineIO.java:125`). The one

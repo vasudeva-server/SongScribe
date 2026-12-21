@@ -55,7 +55,6 @@ import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
 import songscribe.binding.ValueProperty;
-import songscribe.dom.DocumentScale;
 import songscribe.dom.Line;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Script;
@@ -317,20 +316,15 @@ public final class ScoreView
         return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidth())) {
             case SongLoadResult.Success(var loaded) -> {
                 var song = loaded.song();
-                var lineWidthInches = DocumentScale.ssToInches(song.getLineWidthSs().value());
+                var lineWidth = song.getLineWidthSs();
 
-                if (lineWidthInches > PageModel.MAX_LINE_WIDTH_INCHES) {
+                if (!PageModel.fits(lineWidth)) {
                     OptionDialogs.showErrorMessage(
                         null,
                         Strings.ALERT_TITLE_FILE_ERROR,
                         new LocalizedMessage(Strings.ERROR_LINE_WIDTH_TOO_LARGE)
                     );
-                    LOG.error(
-                        "Refused to open {}: line width {} inches exceeds maximum {}",
-                        file.getName(),
-                        lineWidthInches,
-                        PageModel.MAX_LINE_WIDTH_INCHES
-                    );
+                    LOG.error("Refused to open {}: line width {} does not fit the page", file.getName(), lineWidth);
                     yield false;
                 }
 
@@ -348,7 +342,7 @@ public final class ScoreView
                 LOG.error("Could not open '{}': document version is newer than the application supports", file.getName(), e.cause());
                 yield false;
             }
-            case SongLoadResult.ParseError e -> {
+            case SongLoadResult.DamagedLegacyDocument e -> {
                 OptionDialogs.showErrorMessage(
                     null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ERROR_FILE_OPEN_DAMAGED, file.getName())
                 );
@@ -373,7 +367,7 @@ public final class ScoreView
                 LOG.error("Refused to open '{}': not created by SongScribe (software: {})", file.getName(), software);
                 yield false;
             }
-            case SongLoadResult.InvalidFileFormat e -> {
+            case SongLoadResult.InvalidMusicXmlDocument e -> {
                 var fileName = file.getName();
                 OptionDialogs.showErrorMessage(
                     null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ALERT_MUSICXML_INVALID, fileName)
@@ -391,7 +385,7 @@ public final class ScoreView
                 LOG.error("Refused to open '{}': {}", fileName, e.cause().getMessage());
                 yield false;
             }
-            case SongLoadResult.UnsupportedFileFormat e -> {
+            case SongLoadResult.UnsupportedExtension e -> {
                 var fileName = file.getName();
                 OptionDialogs.showErrorMessage(
                     null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ALERT_FILE_TYPE_UNSUPPORTED, fileName)

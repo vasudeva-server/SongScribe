@@ -40,9 +40,7 @@ public final class PageModel {
     private static final double MIN_HORIZONTAL_MARGIN_INCHES = 0.25;
 
     /** Derived from A4 width minus minimum horizontal margins. */
-    public static final double MAX_LINE_WIDTH_INCHES = 7.77;
-
-    public static final double MIN_LINE_WIDTH_INCHES = 5.0;
+    private static final double MAX_LINE_WIDTH_INCHES = 7.77;
 
     public enum Size implements PrefsValue {
         LETTER(8.5, 11.0, "letter"),
@@ -101,6 +99,14 @@ public final class PageModel {
     public static LineWidth getDefaultLineWidth() {
         return new LineWidth(new Ss(DocumentScale.inchesToSs(
             getSize().widthInches() - 2 * DEFAULT_HORIZONTAL_MARGIN_INCHES)));
+    }
+
+    /**
+     * @return whether a line of this width fits every page size, whatever the page size
+     *     preference is
+     */
+    public static boolean fits(Ss lineWidth) {
+        return DocumentScale.ssToInches(lineWidth.value()) <= MAX_LINE_WIDTH_INCHES;
     }
 
     private static DocPx inchesToDocPx(double inches) {

@@ -19,7 +19,6 @@
  */
 package songscribe.io;
 
-import java.io.File;
 import java.io.IOException;
 
 import org.jspecify.annotations.Nullable;
@@ -28,51 +27,48 @@ import org.xml.sax.SAXException;
 import songscribe.dom.SongLoad;
 import songscribe.dom.StrandedKeyChangeException;
 
-public sealed interface SongLoadResult permits SongLoadResult.Success, SongLoadResult.Failure {
+public sealed interface SongLoadResult permits
+    SongLoadResult.Success,
+    SongLoadResult.IoError,
+    SongLoadResult.DamagedLegacyDocument,
+    SongLoadResult.NewerVersion,
+    SongLoadResult.WrongSoftware,
+    SongLoadResult.UnsupportedExtension,
+    SongLoadResult.InvalidMusicXmlDocument,
+    SongLoadResult.StrandedKeyChange,
+    SongLoadResult.UnsupportedVersion {
 
     record Success(SongLoad.LoadedSong loaded) implements SongLoadResult {}
 
-    sealed interface Failure extends SongLoadResult permits
-            SongLoadResult.IoError,
-            SongLoadResult.ParseError,
-            SongLoadResult.NewerVersion,
-            SongLoadResult.WrongSoftware,
-            SongLoadResult.UnsupportedFileFormat,
-            SongLoadResult.InvalidFileFormat,
-            SongLoadResult.StrandedKeyChange,
-            SongLoadResult.UnsupportedVersion {
-        File file();
-    }
-
-    record IoError(File file, IOException cause) implements Failure {}
+    record IoError(IOException cause) implements SongLoadResult {}
 
     /**
      * The result for a {@code .mssw} document that cannot be read; a MusicXML document gives
-     * {@link InvalidFileFormat} instead.
+     * {@link InvalidMusicXmlDocument} instead.
      */
-    record ParseError(File file, SAXException cause) implements Failure {}
+    record DamagedLegacyDocument(SAXException cause) implements SongLoadResult {}
 
-    record NewerVersion(File file, SAXException cause) implements Failure {}
+    record NewerVersion(SAXException cause) implements SongLoadResult {}
 
-    record WrongSoftware(File file, @Nullable String software) implements Failure {}
+    record WrongSoftware(@Nullable String software) implements SongLoadResult {}
 
     /**
      * The result for a file whose extension SongScribe does not open.
      */
-    record UnsupportedFileFormat(File file, String extension) implements Failure {}
+    record UnsupportedExtension(String extension) implements SongLoadResult {}
 
     /**
      * The result for a {@code .musicxml}/{@code .xml} document that SongScribe refuses for its
      * content. The alert names only the file; {@code cause} states what was refused, and its
      * location, for the log.
      */
-    record InvalidFileFormat(File file, SAXException cause) implements Failure {}
+    record InvalidMusicXmlDocument(SAXException cause) implements SongLoadResult {}
 
-    record StrandedKeyChange(File file, StrandedKeyChangeException cause) implements Failure {}
+    record StrandedKeyChange(StrandedKeyChangeException cause) implements SongLoadResult {}
 
     /**
      * The file names SongScribe as its writer but carries a version
      * {@link songscribe.io.musicxml.SoftwareProvenance#check} refuses.
      */
-    record UnsupportedVersion(File file, String version) implements Failure {}
+    record UnsupportedVersion(String version) implements SongLoadResult {}
 }
