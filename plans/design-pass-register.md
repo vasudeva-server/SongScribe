@@ -682,6 +682,8 @@ when the user changes the decision.
 - A `.musicxml` file written by a SongScribe of a newer major version than the running app's shows the
   newer-version alert, the same as a newer `.mssw` file, whatever the file holds after its header. A
   newer minor or patch version opens.
+- A file that no longer exists when the open reads it shows "The file … could not be opened because it
+  no longer exists". Every other file that cannot be read shows the permission alert.
 
 **Fonts**
 

@@ -50,7 +50,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import songscribe.FileExtensions;
 import songscribe.Strings;
 import songscribe.binding.Bindings;
 import songscribe.binding.ObservableValue;
@@ -106,7 +105,6 @@ import songscribe.ui.renderer.RenderContext;
 import songscribe.ui.selection.ElementSelection;
 import songscribe.ui.selection.SelectionCoordinator;
 import songscribe.undo.UndoHistory;
-import songscribe.util.FileUtils;
 import songscribe.util.GraphicsState;
 import songscribe.util.StringUtils;
 
@@ -314,7 +312,7 @@ public final class ScoreView
 
     public boolean openFile(File file) {
         return switch (SongFileLoader.load(file, PageModel.getDefaultLineWidth())) {
-            case SongLoadResult.Success(var loaded) -> {
+            case SongLoadResult.Success(var loaded, var format) -> {
                 var song = loaded.song();
                 var lineWidth = song.getLineWidthSs();
 
@@ -328,9 +326,7 @@ public final class ScoreView
                     yield false;
                 }
 
-                // A save never writes the legacy format, so a legacy file is not the document's file.
-                var isLegacyFile = FileUtils.hasExtension(file, FileExtensions.SONGWRITER);
-                setDocument(new SongDocument(song, loaded.report(), isLegacyFile ? null : file));
+                setDocument(new SongDocument(song, loaded.report(), format.isSaveFormat() ? file : null));
 
                 LOG.info("Song loaded: {}", file.getName());
                 yield true;
@@ -349,6 +345,13 @@ public final class ScoreView
                 LOG.error("Could not open damaged file '{}'", file.getName(), e.cause());
                 yield false;
             }
+            case SongLoadResult.FileNotFound e -> {
+                OptionDialogs.showErrorMessage(
+                    null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ERROR_FILE_NOT_FOUND, file.getName())
+                );
+                LOG.error("Could not open file '{}': it does not exist", file.getName(), e.cause());
+                yield false;
+            }
             case SongLoadResult.IoError e -> {
                 OptionDialogs.showErrorMessage(
                     null, Strings.ALERT_TITLE_FILE_ERROR, LocalizedMessage.of(Strings.ERROR_FILE_OPEN_NO_PERMISSION, file.getName())
@@ -358,7 +361,7 @@ public final class ScoreView
             }
             case SongLoadResult.WrongSoftware e -> {
                 var software = e.software();
-                var name = (software != null && !software.isBlank())
+                var name = software != null
                     ? software
                     : Strings.get(Strings.ALERT_MUSICXML_FOREIGN_OTHER);
                 OptionDialogs.showErrorMessage(

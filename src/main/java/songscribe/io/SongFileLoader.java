@@ -21,13 +21,11 @@ package songscribe.io;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.util.function.Function;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
-import songscribe.FileExtensions;
 import songscribe.dom.ConflictingHostSyllableException;
 import songscribe.dom.LineWidth;
 import songscribe.dom.RefusedSongException;
@@ -47,8 +45,6 @@ import songscribe.util.FileUtils;
  */
 public final class SongFileLoader {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SongFileLoader.class);
-
     private SongFileLoader() {}
 
     /**
@@ -62,7 +58,8 @@ public final class SongFileLoader {
      *         element, has no readable {@code version} attribute on that element, holds a value
      *         damaged beyond reading, has a speed out of range, or has a syllable on the host of a
      *         paired grace note that conflicts with the lyric of the grace note;
-     *         {@link SongLoadResult.IoError} when the file cannot be read.
+     *         {@link SongLoadResult.FileNotFound} when the file does not exist;
+     *         {@link SongLoadResult.IoError} when it cannot be read for another reason.
      *     <li>{@code .musicxml} or {@code .xml}: {@link SongLoadResult.Success};
      *         {@link SongLoadResult.InvalidMusicXmlDocument} for every document SongScribe refuses for
      *         its content: one that is not well formed, has the wrong root element or MusicXML
@@ -72,7 +69,8 @@ public final class SongFileLoader {
      *         {@link SongLoadResult.UnsupportedVersion} for one written by a SongScribe version
      *         this program does not read, and {@link SongLoadResult.NewerVersion} for one written
      *         by a SongScribe of a newer major version; {@link SongLoadResult.StrandedKeyChange};
-     *         {@link SongLoadResult.IoError} when the file cannot be read. Who wrote the document
+     *         {@link SongLoadResult.FileNotFound} when the file does not exist;
+     *         {@link SongLoadResult.IoError} when it cannot be read for another reason. Who wrote the document
      *         is judged before its content: once the document up to the end of
      *         {@code <identification>} is well formed and its root element and MusicXML version
      *         pass, {@code WrongSoftware}, {@code UnsupportedVersion} and {@code NewerVersion} are
@@ -85,15 +83,16 @@ public final class SongFileLoader {
      *     {@link SongLoadResult.InvalidMusicXmlDocument} for MusicXML.
      */
     public static SongLoadResult load(File file, LineWidth lineWidth) {
-        if (FileUtils.hasExtension(file, FileExtensions.SONGWRITER)) {
-            return read(file, () -> loadLegacy(file, lineWidth), SongLoadResult.DamagedLegacyDocument::new);
+        var format = SongFormat.of(file);
+
+        if (format == null) {
+            return new SongLoadResult.UnsupportedExtension(FileUtils.getExtension(file.getName()));
         }
 
-        if (FileUtils.hasExtension(file, FileExtensions.MUSICXML, FileExtensions.XML)) {
-            return read(file, () -> loadMusicXml(file), SongLoadResult.InvalidMusicXmlDocument::new);
-        }
-
-        return new SongLoadResult.UnsupportedExtension(FileUtils.getExtension(file.getName()));
+        return switch (format) {
+            case LEGACY -> read(() -> loadLegacy(file, lineWidth), SongLoadResult.DamagedLegacyDocument::new);
+            case MUSICXML -> read(() -> loadMusicXml(file), SongLoadResult.InvalidMusicXmlDocument::new);
+        };
     }
 
     @FunctionalInterface
@@ -105,36 +104,34 @@ public final class SongFileLoader {
      * @param damaged the result of a document of this format that SongScribe refuses for its
      *     content
      */
-    private static SongLoadResult read(
-        File file, SongRead songRead, Function<SAXException, SongLoadResult> damaged
-    ) {
+    private static SongLoadResult read(SongRead songRead, Function<Throwable, SongLoadResult> damaged) {
         try {
             return songRead.read();
         } catch (RefusedSongException e) {
             return switch (e) {
                 case StrandedKeyChangeException stranded -> new SongLoadResult.StrandedKeyChange(stranded);
-                case ConflictingHostSyllableException _, SpeedOutOfRangeException _ ->
-                    damaged.apply(DocumentValidation.corrupt("{}", e.getMessage()));
+                case ConflictingHostSyllableException _, SpeedOutOfRangeException _ -> damaged.apply(e);
             };
         } catch (SAXException e) {
             return damaged.apply(e);
+        } catch (NoSuchFileException e) {
+            return new SongLoadResult.FileNotFound(e);
         } catch (IOException e) {
             return new SongLoadResult.IoError(e);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             // A RuntimeException out of a reader or its load is a bug — for MusicXML most
             // plausibly a null read off the generated ProxyMusic graph, which NullAway cannot
-            // check. It is logged with its stack trace so the bug stays findable, and reported as
-            // a damaged file, because taking the application down is the wrong answer to a file
-            // the user merely tried to open.
-            LOG.error("Unexpected failure reading file '{}'", file.getName(), e);
-            return damaged.apply(new SAXException("Unexpected reader failure", e));
+            // check — and a LinkageError is a failed set-up of the MusicXML classes. Either is
+            // reported as a damaged file, because taking the application down is the wrong answer
+            // to a file the user merely tried to open.
+            return damaged.apply(e);
         }
     }
 
     private static SongLoadResult loadLegacy(File file, LineWidth lineWidth)
         throws IOException, SAXException, RefusedSongException {
         try {
-            return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth));
+            return new SongLoadResult.Success(LegacySongLoader.read(file, lineWidth), SongFormat.LEGACY);
         } catch (SongIO.NewerVersionException e) {
             return new SongLoadResult.NewerVersion(e);
         }
@@ -143,7 +140,7 @@ public final class SongFileLoader {
     private static SongLoadResult loadMusicXml(File file)
         throws IOException, DamagedDocumentException, RefusedSongException {
         try {
-            return new SongLoadResult.Success(MusicXmlReader.read(file));
+            return new SongLoadResult.Success(MusicXmlReader.read(file), SongFormat.MUSICXML);
         } catch (ForeignSoftwareException e) {
             return new SongLoadResult.WrongSoftware(e.software());
         } catch (UnsupportedVersionException e) {

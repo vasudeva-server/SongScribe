@@ -13,7 +13,7 @@ Tests: `src/test/java/songscribe/io/SongFileLoaderTest.java`,
 |---|---|---|---|---|
 | 1 Map | ✅ | ✅ | — | One system, *Song files*: `SongLoadResult`, `SongFileLoader`, `SongFileWriter` (tests `SongFileLoaderTest`, `SongFileWriterTest`), in that order; no state without an owner. |
 | 2 Class design | ✅ | ✅ | — | |
-| 3 Unrepresentable states and placement | ⏳ | ⏳ | — | |
+| 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ⏳ | n/a | — | |
 | 5 Tests and test-only surface | ⏳ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
@@ -126,6 +126,13 @@ to be. Deleted from the register when claimed.
 - **→ Step 3.** `ScoreView.java:358-363` shows the "no permission" alert and logs "permission error"
   for every `IoError`, a missing file included. Not verified as intended; a question for the user if
   the alert must differ.
+- **→ Step 4.** After C4 of `findings-3.md`, the Javadoc of `ForeignSoftwareException.software()` states
+  that a blank and an absent `<software>` both give null. After C6, the `@return` of
+  `SongFileLoader.load` names the `Throwable` cause. The `@effects` of `SongFileWriter.write` is false
+  until C9 is built (`SongFileWriter.java:122`).
+- **→ Step 5.** `Fixtures.load` (`src/test/java/songscribe/Fixtures.java:88`) uses `SongFormat.of` in
+  place of its own extension test. The loader tests that assert `Success` read its `format`
+  component. The `LinkageError` catch of C7 is a guard and gets no test.
 - **→ Step 4.** The first sentence of the Javadoc of `SongFileWriter.write` (`:41-53`) reads as a
   stray clause. `SongLoadResult` has no Javadoc on `Success`, `IoError`, `NewerVersion`,
   `WrongSoftware` or `StrandedKeyChange`.

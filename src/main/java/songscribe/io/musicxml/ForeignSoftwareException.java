@@ -33,10 +33,10 @@ public final class ForeignSoftwareException extends SAXException {
 
     ForeignSoftwareException(@Nullable String software) {
         super("File was not created by SongScribe (software: " + software + ')');
-        this.software = software;
+        this.software = (software == null || software.isBlank()) ? null : software;
     }
 
-    /** {@code null} when the document has no {@code <software>} element. */
+    /** {@code null} when the document names no software. */
     @Nullable
     public String software() {
         return software;

@@ -118,7 +118,5 @@ public final class SongFileWriter {
 
             throw failure;
         }
-
-        Files.deleteIfExists(temporary);
     }
 }

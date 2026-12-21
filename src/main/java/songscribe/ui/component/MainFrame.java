@@ -40,6 +40,7 @@ import java.awt.image.BaseMultiResolutionImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -72,6 +73,7 @@ import songscribe.SongScribe;
 import songscribe.Strings;
 import songscribe.error.RuntimeError;
 import songscribe.io.SongFileWriter;
+import songscribe.io.SongFormat;
 import songscribe.lifecycle.Shutdown;
 import songscribe.message.MessageSubscription;
 import songscribe.message.notification.DocumentDidLoadNotification;
@@ -940,28 +942,31 @@ public class MainFrame extends JFrame {
         }
     }
 
+    private static ExtensionFileFilter[] openFilters() {
+        var formats = SongFormat.values();
+        var filters = new ArrayList<ExtensionFileFilter>();
+        var allExtensions = Arrays.stream(formats)
+            .flatMap(format -> format.extensions().stream())
+            .toArray(String[]::new);
+        filters.add(new ExtensionFileFilter(Strings.get(Strings.FILTER_ALL_SUPPORTED), allExtensions));
+
+        for (var format : formats) {
+            var label = switch (format) {
+                case MUSICXML -> Strings.FILTER_MUSICXML;
+                case LEGACY -> Strings.FILTER_SONGSCRIBE;
+            };
+            filters.add(new ExtensionFileFilter(Strings.get(label), format.extensions().toArray(String[]::new)));
+        }
+
+        return filters.toArray(ExtensionFileFilter[]::new);
+    }
+
     public void showOpenDialog() {
         var dialog = new PlatformFileDialog(
             this,
             Strings.get(Strings.DIALOG_OPEN_TITLE),
             true,
-            new ExtensionFileFilter[] {
-                new ExtensionFileFilter(
-                    Strings.get(Strings.FILTER_ALL_SUPPORTED),
-                    FileExtensions.MUSICXML,
-                    FileExtensions.XML,
-                    FileExtensions.SONGWRITER
-                ),
-                new ExtensionFileFilter(
-                    Strings.get(Strings.FILTER_MUSICXML),
-                    FileExtensions.MUSICXML,
-                    FileExtensions.XML
-                ),
-                new ExtensionFileFilter(
-                    Strings.get(Strings.FILTER_SONGSCRIBE),
-                    FileExtensions.SONGWRITER
-                )
-            },
+            openFilters(),
             0
         );
 

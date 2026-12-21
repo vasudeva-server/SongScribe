@@ -20,6 +20,7 @@
 package songscribe.io;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.SAXException;
@@ -29,6 +30,7 @@ import songscribe.dom.StrandedKeyChangeException;
 
 public sealed interface SongLoadResult permits
     SongLoadResult.Success,
+    SongLoadResult.FileNotFound,
     SongLoadResult.IoError,
     SongLoadResult.DamagedLegacyDocument,
     SongLoadResult.NewerVersion,
@@ -38,7 +40,12 @@ public sealed interface SongLoadResult permits
     SongLoadResult.StrandedKeyChange,
     SongLoadResult.UnsupportedVersion {
 
-    record Success(SongLoad.LoadedSong loaded) implements SongLoadResult {}
+    /**
+     * @param format the format the song was read as
+     */
+    record Success(SongLoad.LoadedSong loaded, SongFormat format) implements SongLoadResult {}
+
+    record FileNotFound(NoSuchFileException cause) implements SongLoadResult {}
 
     record IoError(IOException cause) implements SongLoadResult {}
 
@@ -46,7 +53,7 @@ public sealed interface SongLoadResult permits
      * The result for a {@code .mssw} document that cannot be read; a MusicXML document gives
      * {@link InvalidMusicXmlDocument} instead.
      */
-    record DamagedLegacyDocument(SAXException cause) implements SongLoadResult {}
+    record DamagedLegacyDocument(Throwable cause) implements SongLoadResult {}
 
     record NewerVersion(SAXException cause) implements SongLoadResult {}
 
@@ -62,7 +69,7 @@ public sealed interface SongLoadResult permits
      * content. The alert names only the file; {@code cause} states what was refused, and its
      * location, for the log.
      */
-    record InvalidMusicXmlDocument(SAXException cause) implements SongLoadResult {}
+    record InvalidMusicXmlDocument(Throwable cause) implements SongLoadResult {}
 
     record StrandedKeyChange(StrandedKeyChangeException cause) implements SongLoadResult {}
 
