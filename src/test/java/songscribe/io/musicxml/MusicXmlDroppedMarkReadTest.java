@@ -45,6 +45,7 @@ import songscribe.dom.ReportedChange;
 import songscribe.dom.Span;
 import songscribe.dom.Trill;
 import songscribe.dom.Tuplet;
+import songscribe.dom.TupletGrade;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.closeTag;
@@ -53,6 +54,8 @@ import static songscribe.io.XmlFixtures.emptyTag;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.EIGHTH_DURATION;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.MIDDLE_C_PITCH;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_ACTUAL_NOTES;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TRIPLET_NORMAL_NOTES;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.beatChangeTo;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.invisibleBarline;
@@ -104,12 +107,12 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
         }
     }
 
-    private static final String TRIPLET_ACTUAL_NOTES = "3";
-    private static final String TRIPLET_NORMAL_NOTES = "2";
 
     /** An {@code <actual-notes>} that no tuplet grade holds, one below the lowest and one above the highest. */
-    private static final String TUPLET_ACTUAL_NOTES_BELOW_GRADES = "1";
-    private static final String TUPLET_ACTUAL_NOTES_ABOVE_GRADES = "8";
+    private static final String TUPLET_ACTUAL_NOTES_BELOW_GRADES =
+        Integer.toString(TupletGrade.values()[0].number() - 1);
+    private static final String TUPLET_ACTUAL_NOTES_ABOVE_GRADES =
+        Integer.toString(TupletGrade.values()[TupletGrade.values().length - 1].number() + 1);
 
     /** An {@code <actual-notes>} one past the largest {@code int}. */
     private static final String TUPLET_ACTUAL_NOTES_BEYOND_INT = Long.toString(Integer.MAX_VALUE + 1L);
@@ -153,6 +156,24 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
             .as("the same markup with no line break between the notes builds the span")
             .singleElement()
             .isInstanceOf(testCase.spanType());
+    }
+
+    @Test
+    void testCrossLineCasesCoverEverySpanKind() {
+        List<Class<?>> covered = crossLineCases().<Class<?>>map(CrossLineCase::spanType).toList();
+        List<Class<?>> leaves = spanLeaves(Span.class).toList();
+
+        assertThat(covered).containsExactlyInAnyOrderElementsOf(leaves);
+    }
+
+    private static Stream<Class<?>> spanLeaves(Class<?> type) {
+        var permitted = type.getPermittedSubclasses();
+
+        if (permitted == null || permitted.length == 0) {
+            return Stream.of(type);
+        }
+
+        return Stream.of(permitted).flatMap(MusicXmlDroppedMarkReadTest::spanLeaves);
     }
 
     static Stream<CrossLineCase> crossLineCases() {
@@ -270,6 +291,9 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
             new DroppedMarkCase("two beat changes before one note",
                 middleCEighth() + metronome(BEAT_CHANGE) + metronome(BEAT_CHANGE) + middleCEighth(), 2,
                 dropped(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.DUPLICATE)),
+            new DroppedMarkCase("a tempo change and then a beat change before one note",
+                metronome(TEMPO) + middleCEighth() + metronome(OTHER_TEMPO) + metronome(BEAT_CHANGE) + middleCEighth(), 2,
+                dropped(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.DUPLICATE)),
             new DroppedMarkCase("a beat change no note follows",
                 middleCEighth() + metronome(BEAT_CHANGE), 1,
                 dropped(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNBOUND)),
@@ -294,12 +318,20 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
             new DroppedMarkCase("a tuplet with a normal-type and no positive normal-notes",
                 threeNoteTuplet(timeModification(TRIPLET_ACTUAL_NOTES, NO_NORMAL_NOTES)), 3,
                 dropped(ChangeHeading.TUPLETS_REMOVED, MarkDamage.NORMAL_NOTES)),
+            new DroppedMarkCase("a tuplet whose last note lacks the stop",
+                middleCEighth(tripletRatio(), tupletBracket(MusicXmlRoundTripSupport.TYPE_START))
+                    + middleCEighth(tripletRatio()) + middleCEighth(tripletRatio()), 3,
+                dropped(ChangeHeading.TUPLETS_REMOVED, MarkDamage.NO_END)),
+            new DroppedMarkCase("a tuplet whose first note lacks the start",
+                middleCEighth(tripletRatio()) + middleCEighth(tripletRatio())
+                    + middleCEighth(tripletRatio(), tupletBracket(MusicXmlRoundTripSupport.TYPE_STOP)), 3,
+                dropped(ChangeHeading.TUPLETS_REMOVED, MarkDamage.NO_START)),
             new DroppedMarkCase("a tie on a rest",
                 eighthRest(TIED_START) + middleCEighth(), 2,
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a tie on a grace note",
                 note(element(MusicXmlRoundTripSupport.GRACE, ""), MIDDLE_C_PITCH,
-                    element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH)), TIED_START) + middleCEighth(), 2,
+                    element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH)), TIED_START) + middleCEighth(), 2,
                 dropped(ChangeHeading.TIES_REMOVED, MarkDamage.WRONG_ELEMENT)),
             new DroppedMarkCase("a trill starting on a rest",
                 eighthRest(trill(MusicXmlRoundTripSupport.TYPE_START)) + middleCEighth(trill(MusicXmlRoundTripSupport.TYPE_STOP)), 2,
@@ -324,7 +356,7 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
         var children = new ArrayList<>(List.of(
             element(MusicXmlRoundTripSupport.REST, ""),
             element(MusicXmlRoundTripSupport.DURATION, EIGHTH_DURATION),
-            element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH))));
+            element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH))));
         children.addAll(List.of(markers));
 
         return note(children.toArray(String[]::new));
@@ -336,21 +368,18 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
     private static final String BEAT_CHANGE = beatChangeTo(NoteTypeMapping.toMusicXml(NoteValue.EIGHTH));
 
     private static final String RIGHT_REPEAT =
-        openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
-            + element(MusicXmlRoundTripSupport.BAR_STYLE, BarStyle.LIGHT_HEAVY.value())
-            + emptyTag("repeat", "direction", BackwardForward.BACKWARD.value())
-            + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
+        MusicXmlRoundTripSupport.barline(RightLeftMiddle.RIGHT, BarStyle.LIGHT_HEAVY, BackwardForward.BACKWARD, "");
 
     /** The invisible left barline that carries an ending's start, which binds to the next note. */
     private static String endingStart() {
         return invisibleBarline(
-            RightLeftMiddle.LEFT.value(), EndingNumber.FIRST.token(), MusicXmlRoundTripSupport.TYPE_START);
+            RightLeftMiddle.LEFT, EndingNumber.FIRST.token(), MusicXmlRoundTripSupport.TYPE_START);
     }
 
     /** The invisible right barline that carries an ending's end, which binds to the element before it. */
     private static String endingStop() {
         return invisibleBarline(
-            RightLeftMiddle.RIGHT.value(), EndingNumber.SECOND.token(), MusicXmlRoundTripSupport.TYPE_STOP);
+            RightLeftMiddle.RIGHT, EndingNumber.SECOND.token(), MusicXmlRoundTripSupport.TYPE_STOP);
     }
 
     /** The {@code <tied type="start">} marker, inside {@code <notations>}. */
@@ -361,7 +390,7 @@ class MusicXmlDroppedMarkReadTest extends UnitTest {
 
     /** The primary {@code <beam number="1">} marker with {@code beamValue}. */
     private static String beam(String beamValue) {
-        return openTag(MusicXmlTags.BEAM, MusicXmlRoundTripSupport.ATTR_NUMBER, PRIMARY_BEAM_NUMBER)
+        return openTag(MusicXmlTags.BEAM, MusicXmlTags.ATTR_NUMBER, PRIMARY_BEAM_NUMBER)
             + beamValue + closeTag(MusicXmlTags.BEAM);
     }
 

@@ -19,18 +19,19 @@
  */
 package songscribe.io;
 
+import java.math.BigInteger;
 import java.util.function.Function;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.helpers.MessageFormatter;
 
 import songscribe.dom.Attachment;
-import songscribe.dom.ElementWrite;
 import songscribe.dom.StaffElement;
 import songscribe.dom.StaffElementRun.ElementRange;
 
 /**
- * The refusals and the conversions of a damaged document. Each refusal states, in the message of
- * its {@link DamagedDocumentException}, what was damaged.
+ * The refusals of a damaged document, and the conversions of the values a document states. Each
+ * refusal states, in the message of its {@link DamagedDocumentException}, what was damaged.
  */
 public final class DocumentValidation {
 
@@ -45,12 +46,10 @@ public final class DocumentValidation {
     }
 
     /**
-     * A document that gives an element two attachments of one kind is corrupt: the reader
-     * refuses it, rather than let the second replace the first.
-     *
-     * @return the write that puts {@code attachment} on {@code element}
+     * A document that gives an element two attachments of one kind is damaged: the reader
+     * refuses it rather than let the second replace the first.
      */
-    public static ElementWrite.PutAttachment uniqueAttachment(StaffElement element, Attachment attachment)
+    public static void refuseSecondAttachment(StaffElement element, Attachment attachment)
             throws DamagedDocumentException {
         if (element.findAttachment(attachment.kind()) != null) {
             throw corrupt(
@@ -58,10 +57,7 @@ public final class DocumentValidation {
                 attachment.getClass().getSimpleName()
             );
         }
-
-        return new ElementWrite.PutAttachment(attachment);
     }
-
 
     /**
      * @param kind names the mark in the refusal
@@ -133,6 +129,13 @@ public final class DocumentValidation {
         } catch (IllegalArgumentException e) {
             throw corrupt("{} value out of range: {}", tag, stated);
         }
+    }
+
+    /**
+     * @return {@code null} when the value does not fit an {@code int}
+     */
+    public static @Nullable Integer intValueOrNull(BigInteger stated) {
+        return stated.bitLength() < Integer.SIZE ? stated.intValue() : null;
     }
 
     public static double requireFinite(TagName tag, double value) throws DamagedDocumentException {

@@ -21,16 +21,12 @@ package songscribe.io.musicxml;
 
 import java.util.List;
 
-import org.audiveris.proxymusic.AboveBelow;
-import org.audiveris.proxymusic.Direction;
-import org.audiveris.proxymusic.FormattedTextId;
 import org.audiveris.proxymusic.Metronome;
 import org.audiveris.proxymusic.MetronomeNote;
 import org.audiveris.proxymusic.YesNo;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.xml.sax.SAXException;
 
 import songscribe.dom.Annotation;
 import songscribe.dom.AnnotationAttachment;
@@ -65,21 +61,43 @@ final class DirectionMarks {
     // (duration equals beat), so the writer emits exactly two <metronome-note>s.
     private static final int METRIC_MODULATION_NOTE_COUNT = 2;
 
-    private record DirectionContent(
-        @Nullable AboveBelow placement,
-        @Nullable FormattedTextId words,
-        @Nullable Metronome metronome
-    ) {}
-
     /**
      * @param shownHidden whether the metronome was hidden with no description, and was shown
      */
     private record BuiltTempo(Tempo tempo, boolean shownHidden) {}
 
     /**
+     * The metronome mark that waits for the next note: a note holds one, so a later mark before
+     * that note drops this one.
+     */
+    private sealed interface WaitingMetronome {
+
+        Attachment attachment();
+
+        ChangeHeading removedHeading();
+    }
+
+    /**
      * @param shownHidden as for {@link BuiltTempo}
      */
-    private record TempoChange(TempoChangeAttachment attachment, boolean shownHidden) {}
+    private record TempoChange(TempoChangeAttachment attachment, boolean shownHidden) implements WaitingMetronome {
+
+        @Override
+        public ChangeHeading removedHeading() {
+            return ChangeHeading.TEMPO_CHANGES_REMOVED;
+        }
+    }
+
+    /**
+     * A metric modulation waiting for its note.
+     */
+    private record WaitingBeatChange(BeatChangeAttachment attachment) implements WaitingMetronome {
+
+        @Override
+        public ChangeHeading removedHeading() {
+            return ChangeHeading.BEAT_CHANGES_REMOVED;
+        }
+    }
 
     private final Song song;
     private final ReaderChanges changes;
@@ -94,16 +112,17 @@ final class DirectionMarks {
     /**
      * A second annotation arriving before the element it binds to replaces the first.
      */
-    void bindAnnotations(List<WalkedChild> children) throws SAXException {
+    void bindAnnotations(List<WalkedChild> children) throws DamagedDocumentException {
         Unbound<AnnotationAttachment> pending = null;
 
         for (var child : children) {
             if (child instanceof WalkedChild.DirectionChild directionChild) {
-                var annotation = annotationOf(directionChild.direction());
+                var annotation = annotationOf(directionChild.content());
 
                 if (annotation != null) {
-                    dropped.dropPending(ChangeHeading.ANNOTATIONS_REMOVED, MarkDamage.DUPLICATE, pending);
-                    pending = new Unbound<>(annotation, directionChild.line());
+                    pending = dropped.replacePending(
+                            pending, droppedAnnotation -> ChangeHeading.ANNOTATIONS_REMOVED, annotation,
+                            directionChild.line());
                 }
 
                 continue;
@@ -126,8 +145,7 @@ final class DirectionMarks {
      *
      * @return {@code null} when it carries none or no text
      */
-    private static @Nullable AnnotationAttachment annotationOf(Direction direction) throws SAXException {
-        var content = readDirection(direction);
+    private static @Nullable AnnotationAttachment annotationOf(DirectionContent content) throws DamagedDocumentException {
         var placement = content.placement();
         var words = content.words();
 
@@ -151,37 +169,6 @@ final class DirectionMarks {
         return attachment;
     }
 
-    private static DirectionContent readDirection(Direction direction) {
-        FormattedTextId words = null;
-        Metronome metronome = null;
-
-        for (var directionType : direction.getDirectionType()) {
-            var directionMetronome = directionType.getMetronome();
-
-            if (directionMetronome != null) {
-                metronome = directionMetronome;
-            }
-
-            for (var wordsOrSymbol : directionType.getWordsOrSymbol()) {
-                if (words == null && wordsOrSymbol instanceof FormattedTextId formatted) {
-                    words = formatted;
-                }
-            }
-        }
-
-        return new DirectionContent(direction.getPlacement(), words, metronome);
-    }
-
-    /**
-     * @return {@code null} when the direction has no {@code <words>}, or has the words of an
-     *     annotation
-     */
-    private static @Nullable String descriptionOf(DirectionContent content) {
-        var words = content.words();
-
-        return content.placement() == null && words != null ? words.getValue() : null;
-    }
-
     private void setSongTempo(BuiltTempo built) {
         song.setTempo(built.tempo());
 
@@ -191,20 +178,14 @@ final class DirectionMarks {
     }
 
     /**
-     * The first tempo mark of the first measure is the score's own tempo, wherever in the measure
-     * it sits: it binds to no note. A second tempo or metric modulation arriving before the note
-     * replaces the first.
+     * With no tempo before the first line, the first tempo of the first measure, which comes before
+     * that measure's first note, is the song's own tempo and binds to no note: SongScribe 2.0.0
+     * wrote the song's tempo there before it wrote it ahead of the first line. Inside a line, of two
+     * metronome marks before one note the later is kept and the earlier is dropped and reported.
      */
-    void bindMetronomes(List<WalkedChild> children) throws SAXException {
-        if (children.isEmpty()) {
-            return;
-        }
-
-        // "The first" measure is taken from document order, not from the number attribute.
-        var firstMeasureIndex = children.getFirst().measureIndex();
+    void bindMetronomes(List<WalkedChild> children) throws DamagedDocumentException {
         var songTempoTaken = false;
-        Unbound<TempoChange> pendingTempo = null;
-        Unbound<BeatChangeAttachment> pendingBeatChange = null;
+        Unbound<WaitingMetronome> waiting = null;
 
         for (var child : children) {
             switch (child) {
@@ -213,14 +194,24 @@ final class DirectionMarks {
                         throw DocumentValidation.corrupt("a second <direction> before the first line");
                     }
 
-                    var content = readDirection(leading.direction());
+                    var content = leading.content();
+
+                    if (!content.wedges().isEmpty()) {
+                        throw DocumentValidation.corrupt("the <direction> before the first line holds a <wedge>");
+                    }
+
+                    if (content.placement() != null && content.words() != null) {
+                        throw DocumentValidation.corrupt(
+                            "the <direction> before the first line holds the words of an annotation");
+                    }
+
                     var metronome = ProxyMusicAccess.require(
                         content.metronome(), "the <direction> before the first line states no <metronome>");
-                    setSongTempo(buildTempo(metronome, descriptionOf(content)));
+                    setSongTempo(buildTempo(metronome, content.tempoDescription()));
                     songTempoTaken = true;
                 }
                 case WalkedChild.DirectionChild directionChild -> {
-                    var content = readDirection(directionChild.direction());
+                    var content = directionChild.content();
                     var metronome = content.metronome();
 
                     if (metronome == null) {
@@ -228,45 +219,40 @@ final class DirectionMarks {
                     }
 
                     var metronomeNotes = metronome.getMetronomeNote();
+                    WaitingMetronome mark;
 
                     if (!metronomeNotes.isEmpty()) {
                         var beatChange = new BeatChangeAttachment(buildBeatChange(metronomeNotes));
                         beatChange.setUserOffset(offsetOf(metronome));
-                        dropped.dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingBeatChange);
-                        pendingBeatChange = new Unbound<>(beatChange, directionChild.line());
-                        continue;
-                    }
-
-                    var built = buildTempo(metronome, descriptionOf(content));
-
-                    if (!songTempoTaken && child.measureIndex() == firstMeasureIndex) {
-                        setSongTempo(built);
-                        songTempoTaken = true;
+                        mark = new WaitingBeatChange(beatChange);
                     } else {
+                        var built = buildTempo(metronome, content.tempoDescription());
+
+                        if (!songTempoTaken && directionChild.inFirstMeasure()) {
+                            setSongTempo(built);
+                            songTempoTaken = true;
+                            continue;
+                        }
+
                         var attachment = new TempoChangeAttachment(built.tempo());
                         attachment.setUserOffset(offsetOf(metronome));
-                        dropped.dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.DUPLICATE, pendingTempo);
-                        pendingTempo = new Unbound<>(
-                            new TempoChange(attachment, built.shownHidden()), directionChild.line());
+                        mark = new TempoChange(attachment, built.shownHidden());
                     }
+
+                    waiting = dropped.replacePending(
+                            waiting, WaitingMetronome::removedHeading, mark, directionChild.line());
                 }
                 case WalkedChild.NoteChild noteChild -> {
-                    var placed = noteChild.note().placed();
+                    if (waiting != null) {
+                        var placed = noteChild.note().placed();
+                        var mark = waiting.mark();
+                        put(placed, mark.attachment());
 
-                    if (pendingTempo != null) {
-                        var tempoChange = pendingTempo.mark();
-                        put(placed, tempoChange.attachment());
-
-                        if (tempoChange.shownHidden()) {
+                        if (mark instanceof TempoChange tempoChange && tempoChange.shownHidden()) {
                             changes.hiddenTempoShown(placed.line());
                         }
 
-                        pendingTempo = null;
-                    }
-
-                    if (pendingBeatChange != null) {
-                        put(placed, pendingBeatChange.mark());
-                        pendingBeatChange = null;
+                        waiting = null;
                     }
                 }
                 default -> {
@@ -274,13 +260,21 @@ final class DirectionMarks {
             }
         }
 
-        dropped.dropPending(ChangeHeading.TEMPO_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingTempo);
-        dropped.dropPending(ChangeHeading.BEAT_CHANGES_REMOVED, MarkDamage.UNBOUND, pendingBeatChange);
+        dropWaiting(MarkDamage.UNBOUND, waiting);
     }
 
     /**
-     * Every element that a direction binds to is new, and each kind of mark has one pending slot,
-     * so no attachment of the same kind can be there to replace.
+     * @param waiting {@code null} when no metronome mark awaits its note
+     */
+    private void dropWaiting(MarkDamage damage, @Nullable Unbound<WaitingMetronome> waiting) {
+        if (waiting != null) {
+            dropped.dropPending(waiting.mark().removedHeading(), damage, waiting);
+        }
+    }
+
+    /**
+     * Every element that a direction binds to is new, and a note's one waiting metronome mark is
+     * put once, so no attachment of the same kind can be there to replace.
      */
     private static void put(ElementInLine host, Attachment attachment) {
         host.line().write(host.element(), new ElementWrite.PutAttachment(attachment));
@@ -291,15 +285,10 @@ final class DirectionMarks {
     }
 
     /**
-     * A {@code print-object="no"} metronome with no description states a tempo that draws
-     * nothing; it is shown rather than dropped, keeps its beat and its speed, and the result
-     * says so. See
-     * {@link MetronomePrint#marking}.
-     *
      * @param description {@code null} when the direction carries no words, or carries words that
      *                    belong to an annotation rather than to this tempo
      */
-    private static BuiltTempo buildTempo(Metronome metronome, @Nullable String description) throws SAXException {
+    private static BuiltTempo buildTempo(Metronome metronome, @Nullable String description) throws DamagedDocumentException {
         var beatUnit = ProxyMusicAccess.require(
             metronome.getBeatUnit(), "<metronome> is missing its <beat-unit> element");
         var perMinute = ProxyMusicAccess.require(

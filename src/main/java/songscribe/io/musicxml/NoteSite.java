@@ -19,15 +19,14 @@
  */
 package songscribe.io.musicxml;
 
-import org.audiveris.proxymusic.Note;
-
 import songscribe.dom.ElementInLine;
 import songscribe.dom.Line;
 
 /**
- * A mapped {@code <note>} and the element it became.
+ * The element a mapped {@code <note>} became, and what the note states of the spans paired over
+ * the notes.
  */
-record NoteSite(Note pmNote, ElementInLine placed) {
+record NoteSite(ElementInLine placed, NoteMapper.NoteSpans spans) {
 
     Line line() {
         return placed.line();

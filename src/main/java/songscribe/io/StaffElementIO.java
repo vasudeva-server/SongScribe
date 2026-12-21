@@ -459,11 +459,15 @@ public final class StaffElementIO {
                     return null;
                 }
 
-                var annotation = annotationReader.endElement11(qName);
-
-                if (annotation != null) {
-                    attach(element, new AnnotationAttachment(annotation));
+                if (qName.equals(AnnotationIO.XML_ANNOTATION)) {
                     where = Where.ELEMENT;
+                    var annotation = annotationReader.finish();
+
+                    if (annotation != null) {
+                        attach(element, new AnnotationAttachment(annotation));
+                    }
+                } else {
+                    annotationReader.endElement11(qName);
                 }
             } else if (where == Where.LYRIC) {
                 if (element == null) {
@@ -571,7 +575,8 @@ public final class StaffElementIO {
         }
 
         private static void attach(StaffElement element, Attachment attachment) throws DamagedDocumentException {
-            ElementWrite.writeDetached(element, DocumentValidation.uniqueAttachment(element, attachment));
+            DocumentValidation.refuseSecondAttachment(element, attachment);
+            ElementWrite.writeDetached(element, new ElementWrite.PutAttachment(attachment));
         }
 
         /**

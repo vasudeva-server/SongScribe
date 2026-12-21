@@ -335,8 +335,8 @@ final class MusicXmlParser {
      *
      * <p>JAXB swallows a value it cannot convert and leaves the field at its default, so a
      * non-numeric {@code <octave>} would load as a valid song. It also stores null, with no event
-     * of its own, for a word that is not on its schema list, so a misspelled {@code <bar-style>}
-     * would load as a song with no barline there. Only the schema validator reports that word.
+     * of its own, for a word that is not on its schema list, so a misspelled {@code <accidental>}
+     * would load with the accidental silently gone. Only the schema validator reports that word.
      *
      * <p>Every other validation event stays tolerated, chiefly an element the schema does not
      * allow in its place: files from older versions of this program are not known to be

@@ -106,4 +106,12 @@ public enum NoteValue {
             case THIRTY_SECOND -> ElementType.DEMI_SEMIQUAVER_REST;
         };
     }
+
+    public NoteElement newNote() {
+        return new NoteElement(note());
+    }
+
+    public RestElement newRest() {
+        return new RestElement(rest());
+    }
 }

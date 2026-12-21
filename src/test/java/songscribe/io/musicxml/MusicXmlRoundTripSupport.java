@@ -26,8 +26,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 
+import org.audiveris.proxymusic.BackwardForward;
 import org.audiveris.proxymusic.BarStyle;
+import org.audiveris.proxymusic.RightLeftMiddle;
 import org.audiveris.proxymusic.ScorePartwise;
+import org.jspecify.annotations.Nullable;
 
 import songscribe.UnitTest;
 import songscribe.dom.NoteValue;
@@ -36,6 +39,7 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.dom.Syllabic;
+import songscribe.dom.TupletGrade;
 import songscribe.font.DocumentFont;
 import songscribe.font.DocumentFonts;
 import songscribe.font.FontKey;
@@ -70,34 +74,29 @@ final class MusicXmlRoundTripSupport {
     static final String MEASURE        = "measure";
     static final String ATTRIBUTES     = "attributes";
     static final String KEY            = "key";
-    static final String FIFTHS         = "fifths";
     static final String PRINT          = "print";
     static final String BARLINE        = "barline";
-    static final String BAR_STYLE      = "bar-style";
+    private static final String REPEAT = "repeat";
+    private static final String ATTR_DIRECTION = "direction";
     static final String PITCH          = "pitch";
-    static final String STEP           = "step";
     static final String OCTAVE         = "octave";
     static final String REST           = "rest";
     static final String GRACE          = "grace";
     static final String DURATION       = "duration";
-    static final String NOTE_TYPE      = "type";
     static final String NOTATIONS      = "notations";
     static final String LYRIC          = "lyric";
-    static final String SYLLABIC       = "syllabic";
     static final String LYRIC_TEXT     = "text";
     static final String TIED           = "tied";
     static final String SLIDE          = "slide";
     static final String TIME_MOD       = "time-modification";
+    static final String BEAT_UNIT_DOT  = "beat-unit-dot";
     static final String ACTUAL_NOTES   = "actual-notes";
     static final String NORMAL_NOTES   = "normal-notes";
-    static final String NORMAL_TYPE    = "normal-type";
     static final String TUPLET         = "tuplet";
     static final String DIRECTION      = "direction";
     static final String DIRECTION_TYPE = "direction-type";
-    static final String WEDGE          = "wedge";
     static final String ORNAMENTS      = "ornaments";
     static final String ENDING         = "ending";
-    static final String BEAT_UNIT      = "beat-unit";
     static final String WORDS          = "words";
     static final String CREATOR             = "creator";
     static final String MISCELLANEOUS_FIELD = "miscellaneous-field";
@@ -105,7 +104,6 @@ final class MusicXmlRoundTripSupport {
 
     static final String ATTR_NEW_SYSTEM   = "new-system";
     static final String ATTR_LOCATION     = "location";
-    static final String ATTR_NUMBER       = "number";
     static final String ATTR_ID           = "id";
     static final String ATTR_DEFAULT_X    = "default-x";
     static final String ATTR_TYPE         = "type";
@@ -199,6 +197,10 @@ final class MusicXmlRoundTripSupport {
     /** The {@code <pitch>} of middle C. */
     static final String MIDDLE_C_PITCH = pitchInMiddleCOctave(MIDDLE_C_STEP);
 
+    private static final String NEW_SYSTEM_PRINT = "      " + emptyTag(PRINT, ATTR_NEW_SYSTEM, YES) + '\n';
+
+    private static final String SECTION_KEY = "        " + element(KEY, element(MusicXmlTags.FIFTHS, "0")) + '\n';
+
     private static final String NOTE_INDENT = "      ";
     private static final String NOTE_CHILD_INDENT = "        ";
 
@@ -209,6 +211,10 @@ final class MusicXmlRoundTripSupport {
      * round-trip fixtures.
      */
     static String scoreWithMeasureBody(String measureBody) {
+        return scoreOf(measureBody, NEW_SYSTEM_PRINT, SECTION_KEY);
+    }
+
+    private static String scoreOf(String measureBody, String newSystemPrint, String key) {
         return
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             openTag(MusicXmlTags.SCORE_PARTWISE, MusicXmlTags.ATTR_VERSION, MusicXmlTags.VERSION_VALUE) + '\n' +
@@ -219,11 +225,11 @@ final class MusicXmlRoundTripSupport {
                 "<part-name></part-name>" + closeTag(SCORE_PART) + '\n' +
             "  " + closeTag(PART_LIST) + '\n' +
             "  " + openTag(PART, ATTR_ID, PART_ID) + '\n' +
-            "    " + openTag(MEASURE, ATTR_NUMBER, "1") + '\n' +
-            "      " + emptyTag(PRINT, ATTR_NEW_SYSTEM, YES) + '\n' +
+            "    " + openTag(MEASURE, MusicXmlTags.ATTR_NUMBER, "1") + '\n' +
+            newSystemPrint +
             "      " + openTag(ATTRIBUTES) + '\n' +
             "        <divisions>" + Ticks.DIVISIONS + "</divisions>\n" +
-            "        " + element(KEY, element(FIFTHS, "0")) + '\n' +
+            key +
             "        <time print-object=\"no\"><senza-misura/></time>\n" +
             "        <clef><sign>G</sign><line>2</line></clef>\n" +
             "      " + closeTag(ATTRIBUTES) + '\n' +
@@ -238,9 +244,24 @@ final class MusicXmlRoundTripSupport {
      * new-system {@code <print>} nor the {@code <key>}, which a line must hold.
      */
     static String scoreWithMeasureBodyBeforeAnyLine(String measureBody) {
-        return scoreWithMeasureBody(measureBody)
-            .replace(emptyTag(PRINT, ATTR_NEW_SYSTEM, YES), "")
-            .replace(element(KEY, element(FIFTHS, "0")), "");
+        return scoreOf(measureBody, "", "");
+    }
+
+    /** As {@link #scoreWithMeasureBodyBeforeAnyLine}, with the {@code <key>} that a line holds. */
+    static String scoreWithKeyBeforeAnyLine(String measureBody) {
+        return scoreOf(measureBody, "", SECTION_KEY);
+    }
+
+    /**
+     * {@code document} with its {@code target} replaced by {@code replacement}. The document must
+     * hold {@code target}, so that a case built by replacement cannot pass for another reason.
+     */
+    static String replacingPresent(String document, String target, String replacement) {
+        if (!document.contains(target)) {
+            throw new IllegalArgumentException("The document does not hold " + target);
+        }
+
+        return document.replace(target, replacement);
     }
 
     /**
@@ -302,7 +323,7 @@ final class MusicXmlRoundTripSupport {
     }
 
     private static String pitchInMiddleCOctave(String step) {
-        return element(PITCH, element(STEP, step) + element(OCTAVE, MIDDLE_C_OCTAVE));
+        return element(PITCH, element(MusicXmlTags.STEP, step) + element(OCTAVE, MIDDLE_C_OCTAVE));
     }
 
     /**
@@ -334,7 +355,7 @@ final class MusicXmlRoundTripSupport {
         var children = new ArrayList<>(List.of(
             pitchInMiddleCOctave(step),
             element(DURATION, EIGHTH_DURATION),
-            element(NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH))));
+            element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH))));
         children.addAll(List.of(markers));
 
         return note(children.toArray(String[]::new));
@@ -348,15 +369,33 @@ final class MusicXmlRoundTripSupport {
 
     /** A {@code <lyric>} of one whole word. Both file formats write it so. */
     static String lyricNumbered(int number) {
-        return openTag(LYRIC, ATTR_NUMBER, Integer.toString(number))
-            + element(SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())
+        return openTag(LYRIC, MusicXmlTags.ATTR_NUMBER, Integer.toString(number))
+            + element(MusicXmlTags.SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())
             + element(LYRIC_TEXT, SYLLABLE)
             + closeTag(LYRIC);
     }
 
     /** A {@code <direction>} holding a wedge of {@code wedgeType}, which binds to the next note. */
     static String wedge(String wedgeType) {
-        return element(DIRECTION, element(DIRECTION_TYPE, emptyTag(WEDGE, ATTR_TYPE, wedgeType))) + '\n';
+        return element(DIRECTION, element(DIRECTION_TYPE, emptyTag(MusicXmlTags.WEDGE, ATTR_TYPE, wedgeType))) + '\n';
+    }
+
+    /** A {@code <direction>} holding a metronome with {@code content} and a wedge of {@code wedgeType}. */
+    static String metronomeWithWedge(String content, String wedgeType) {
+        return element(
+            DIRECTION,
+            element(DIRECTION_TYPE, element(MusicXmlTags.METRONOME, content))
+                + element(DIRECTION_TYPE, emptyTag(MusicXmlTags.WEDGE, ATTR_TYPE, wedgeType))) + '\n';
+    }
+
+    /** A placed {@code <direction>} holding a metronome with {@code content} and an annotation's words. */
+    static String metronomeWithAnnotationWords(String content) {
+        var words = openTag(WORDS, ATTR_HALIGN, HALIGN_LEFT) + "dolce" + closeTag(WORDS);
+
+        return openTag(DIRECTION, ATTR_PLACEMENT, PLACEMENT_ABOVE)
+            + element(DIRECTION_TYPE, element(MusicXmlTags.METRONOME, content))
+            + element(DIRECTION_TYPE, words)
+            + closeTag(DIRECTION) + '\n';
     }
 
     static final String ATTR_HALIGN = "halign";
@@ -384,9 +423,22 @@ final class MusicXmlRoundTripSupport {
         return element(DIRECTION, element(DIRECTION_TYPE, element(MusicXmlTags.METRONOME, content))) + '\n';
     }
 
+    /** As {@link #metronome}, with {@code print-object="no"} on the metronome. */
+    static String hiddenMetronome(String content) {
+        var hidden = openTag(MusicXmlTags.METRONOME, ATTR_PRINT_OBJECT, NO) + content + closeTag(MusicXmlTags.METRONOME);
+        return element(DIRECTION, element(DIRECTION_TYPE, hidden)) + '\n';
+    }
+
     /** The content of a metronome that states a tempo of {@code perMinute} beats of {@code beatUnit}. */
     static String tempo(String beatUnit, String perMinute) {
-        return element(BEAT_UNIT, beatUnit) + element(MusicXmlTags.PER_MINUTE, perMinute);
+        return tempo(beatUnit, 0, perMinute);
+    }
+
+    /** The content of a metronome that states a tempo of {@code perMinute} beats of {@code beatUnit} dotted {@code dots} times. */
+    static String tempo(String beatUnit, int dots, String perMinute) {
+        return element(MusicXmlTags.BEAT_UNIT, beatUnit)
+            + ('<' + BEAT_UNIT_DOT + "/>").repeat(dots)
+            + element(MusicXmlTags.PER_MINUTE, perMinute);
     }
 
     /** The content of a metronome that states a quarter note equal to {@code noteType}. */
@@ -395,17 +447,38 @@ final class MusicXmlRoundTripSupport {
             + metronomeNote(noteType);
     }
 
-    private static String metronomeNote(String noteType) {
-        return element(MusicXmlTags.METRONOME_NOTE, element("metronome-type", noteType));
+    /** A {@code <metronome-note>} of {@code noteType}. */
+    static String metronomeNote(String noteType) {
+        return element(MusicXmlTags.METRONOME_NOTE, element(MusicXmlTags.METRONOME_TYPE, noteType));
     }
 
     /** A {@code <barline>} with no style whose {@code <ending>} is numbered {@code endingNumber}. */
-    static String invisibleBarline(String location, String endingNumber, String endingType) {
-        return openTag(BARLINE, ATTR_LOCATION, location)
-            + element(BAR_STYLE, BarStyle.NONE.value())
-            + '<' + ENDING + ' ' + attr(ATTR_NUMBER, endingNumber) + ' ' + attr(ATTR_TYPE, endingType) + "/>"
+    static String invisibleBarline(RightLeftMiddle location, String endingNumber, String endingType) {
+        return barline(location, BarStyle.NONE, null, endingMark(endingNumber, endingType));
+    }
+
+    /** An {@code <ending>} of {@code endingType} numbered {@code endingNumber}. */
+    static String endingMark(String endingNumber, String endingType) {
+        return '<' + ENDING + ' ' + attr(MusicXmlTags.ATTR_NUMBER, endingNumber) + ' ' + attr(ATTR_TYPE, endingType) + "/>";
+    }
+
+    /**
+     * A {@code <barline>} at {@code location} of {@code style}, holding {@code ending} (markup, possibly empty) and,
+     * when {@code repeatDirection} is not null, a {@code <repeat>} of that direction.
+     */
+    static String barline(
+        RightLeftMiddle location, BarStyle style, @Nullable BackwardForward repeatDirection, String ending
+    ) {
+        var repeat = repeatDirection == null ? "" : emptyTag(REPEAT, ATTR_DIRECTION, repeatDirection.value());
+        return openTag(BARLINE, ATTR_LOCATION, location.value())
+            + element(MusicXmlTags.BAR_STYLE, style.value())
+            + ending
+            + repeat
             + closeTag(BARLINE) + '\n';
     }
+
+    static final String TRIPLET_ACTUAL_NOTES = Integer.toString(TupletGrade.TRIPLET.number());
+    static final String TRIPLET_NORMAL_NOTES = "2";
 
     /** A {@code <time-modification>} stating {@code actualNotes} in the time of {@code normalNotes} eighths. */
     static String timeModification(String actualNotes, String normalNotes) {
@@ -417,7 +490,7 @@ final class MusicXmlRoundTripSupport {
         return element(TIME_MOD,
             element(ACTUAL_NOTES, actualNotes)
                 + element(NORMAL_NOTES, normalNotes)
-                + element(NORMAL_TYPE, normalType));
+                + element(MusicXmlTags.NORMAL_TYPE, normalType));
     }
 
     /** Three eighths that open and close one tuplet bracket, each carrying {@code ratio}. */

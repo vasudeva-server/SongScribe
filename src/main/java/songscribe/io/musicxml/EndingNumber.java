@@ -19,6 +19,11 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.EnumSet;
+
+import songscribe.io.DamagedDocumentException;
+import songscribe.io.TagName;
+
 /**
  * The {@code <ending number>} of a volta bracket. One SongScribe ending is written as two
  * voltas, the first bracket and the second.
@@ -27,10 +32,20 @@ enum EndingNumber implements XmlToken {
     FIRST("1"),
     SECOND("2");
 
+    private static final MusicXmlLookup<EndingNumber, String> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(EndingNumber.class), EndingNumber::token);
+
     private final String token;
 
     EndingNumber(String token) {
         this.token = token;
+    }
+
+    /**
+     * @throws DamagedDocumentException for a number other than the two that SongScribe writes
+     */
+    static EndingNumber fromMusicXml(String number) throws DamagedDocumentException {
+        return LOOKUP.read(number, new TagName(MusicXmlTags.ENDING));
     }
 
     @Override

@@ -53,7 +53,7 @@ import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
 /**
  * What {@link MusicXmlParser#parse} accepts and refuses, each case a document that is a valid song
  * with one thing changed, and that who wrote a document is judged before a word in its body that
- * the schema refuses. The garbled-word refusals are in {@link MusicXmlUnwrittenMarkReadTest}.
+ * the schema refuses.
  */
 class MusicXmlParserTest extends UnitTest {
 
@@ -62,7 +62,11 @@ class MusicXmlParserTest extends UnitTest {
     private static final String OLDER_VERSION = "3.1";
     private static final String UNPARSEABLE_VERSION = "four";
 
-    private static final String OTHER_PROGRAM = "MuseScore 4.0";
+    private static final String GARBLED_ACCIDENTAL = "shrap";
+
+    private static final String MISPLACED_WORDS = "Allegro";
+
+    private static final String OTHER_PROGRAM ="MuseScore 4.0";
 
     private static final String PARTWISE_PUBLIC_ID = "-//Recordare//DTD MusicXML 4.0 Partwise//EN";
     private static final String PARTWISE_SYSTEM_ID = "http://www.musicxml.org/dtds/partwise.dtd";
@@ -131,6 +135,8 @@ class MusicXmlParserTest extends UnitTest {
             new RefusedDocumentCase("a decimal that does not parse",
                 scoreWithMeasureBody(middleCEighth().replaceAll(
                     "<" + DURATION + ">[^<]*</" + DURATION + '>', element(DURATION, NOT_A_NUMBER)))),
+            new RefusedDocumentCase("an accidental that is no MusicXML word",
+                scoreWithMeasureBody(middleCEighth(element(MusicXmlTags.ACCIDENTAL, GARBLED_ACCIDENTAL)))),
             new RefusedDocumentCase("a decimal attribute that does not parse",
                 scoreWithMeasureBody(middleCEighth().replaceFirst("<note", "<note " +
                     attr(MusicXmlTags.ATTR_RELATIVE_X, NOT_A_NUMBER))))
@@ -146,7 +152,9 @@ class MusicXmlParserTest extends UnitTest {
             new AcceptedDocumentCase("a version newer than this program writes",
                 withVersion(newerVersion.nextMinor().getVersion())),
             new AcceptedDocumentCase("the valid document with the standard MusicXML partwise DOCTYPE",
-                withDoctype(DOCUMENT, standardDoctype()))
+                withDoctype(DOCUMENT, standardDoctype())),
+            new AcceptedDocumentCase("a words element in a note, where the schema does not allow one",
+                scoreWithMeasureBody(middleCEighth(element(MusicXmlRoundTripSupport.WORDS, MISPLACED_WORDS))))
         );
     }
 

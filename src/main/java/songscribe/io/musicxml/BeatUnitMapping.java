@@ -44,11 +44,11 @@ final class BeatUnitMapping {
     }
 
     /**
-     * @param token    the {@code <beat-unit>} or {@code <metronome-type>} text
-     * @param dotCount the number of {@code <beat-unit-dot/>} or {@code <metronome-dot/>} children
-     * @param element  the {@code <beat-unit>} or {@code <metronome-type>} element that stated
-     *                 {@code token}
-     * @throws DamagedDocumentException for a token and dot count that no {@link BeatUnit} maps to
+     * @param element the {@code <beat-unit>} or {@code <metronome-type>} element that stated
+     *                {@code token}, which the refusal names
+     * @invariant for each {@link BeatUnit} {@code u}, passing the token and the dot count of
+     *     {@code toMusicXml(u)} returns {@code u}
+     * @throws DamagedDocumentException for every other pair of token and dot count
      */
     static BeatUnit fromMusicXml(String token, int dotCount, TagName element) throws DamagedDocumentException {
         return LOOKUP.read(new BeatUnitEntry(token, dotCount), element);

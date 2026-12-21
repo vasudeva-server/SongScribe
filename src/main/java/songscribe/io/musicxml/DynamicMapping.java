@@ -34,11 +34,14 @@ import songscribe.io.TagName;
  */
 final class DynamicMapping {
 
-    private static final MusicXmlLookup<DynamicType, String> LOOKUP = new MusicXmlLookup<>(
-        EnumSet.allOf(DynamicType.class),
-        type -> toMusicXml(new ObjectFactory(), type).getName().getLocalPart());
+    private static final MusicXmlLookup<DynamicType, String> LOOKUP =
+        new MusicXmlLookup<>(EnumSet.allOf(DynamicType.class), DynamicMapping::elementName);
 
     private DynamicMapping() {}
+
+    static String elementName(DynamicType type) {
+        return ProxyMusicAccess.elementName(toMusicXml(new ObjectFactory(), type));
+    }
 
     /**
      * Built by its factory method, because a bare {@link Empty} in the list of {@code <dynamics>}
@@ -58,7 +61,10 @@ final class DynamicMapping {
     }
 
     /**
-     * Refuses the local name of a child of {@code <dynamics>} that no dynamic writes.
+     * @param elementName the local name of a child of {@code <dynamics>}
+     * @invariant for each {@link DynamicType} {@code t}, passing {@code elementName(t)} returns
+     *     {@code t}
+     * @throws DamagedDocumentException for every other name
      */
     static DynamicType fromMusicXml(String elementName) throws DamagedDocumentException {
         return LOOKUP.read(elementName, new TagName(MusicXmlTags.DYNAMICS));

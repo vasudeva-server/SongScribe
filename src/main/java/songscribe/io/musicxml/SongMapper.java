@@ -20,10 +20,10 @@
 package songscribe.io.musicxml;
 
 import org.audiveris.proxymusic.ScorePartwise;
-import org.xml.sax.SAXException;
 
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
+import songscribe.io.DamagedDocumentException;
 
 /**
  * Turns an unmarshalled {@link ScorePartwise} graph into a loaded song.
@@ -33,7 +33,7 @@ final class SongMapper {
     private SongMapper() {
     }
 
-    static SongLoad.LoadedSong map(ScorePartwise score) throws SAXException, RefusedSongException {
+    static SongLoad.LoadedSong map(ScorePartwise score) throws DamagedDocumentException, RefusedSongException {
         var header = HeaderMapper.read(score);
 
         return SongLoad.run(header.storedLayout(), song -> {

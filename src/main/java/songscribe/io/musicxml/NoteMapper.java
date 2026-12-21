@@ -49,7 +49,6 @@ import org.audiveris.proxymusic.WavyLine;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.xml.sax.SAXException;
 
 import songscribe.dom.Accidental;
 import songscribe.dom.Articulation;
@@ -59,7 +58,6 @@ import songscribe.dom.Dots;
 import songscribe.dom.DynamicAttachment;
 import songscribe.dom.DynamicAttachment.DynamicType;
 import songscribe.dom.ElementInLine;
-import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.FermataAttachment;
 import songscribe.dom.LineDraft;
@@ -119,7 +117,20 @@ final class NoteMapper {
         BEGIN
     }
 
+    /**
+     * The start of a tuplet: where its bracket was moved to, and what the note's time modification says.
+     */
     record TupletStart(UserOffset offset, TupletTime time) {}
+
+    /**
+     * What one note states of each kind of span that is paired over the notes.
+     */
+    record NoteSpans(
+        SpanMarker<BeamStart> beam,
+        boolean startsTie,
+        SpanMarker<TupletStart> tuplet,
+        SpanMarker<UserOffset> trill
+    ) {}
 
     /**
      * The result of mapping one {@code <note>}: the appended element plus facts about the note
@@ -131,7 +142,8 @@ final class NoteMapper {
     record MappedNote(
         ElementInLine placed,
         Set<NoteFact> facts,
-        @Nullable Ss breathMarkXOffsetSs
+        @Nullable Ss breathMarkXOffsetSs,
+        NoteSpans spans
     ) {}
 
     /**
@@ -140,21 +152,27 @@ final class NoteMapper {
     sealed interface TupletTime permits TupletRatio, UnreadableTupletTime {}
 
     /**
+     * A time modification that the song can represent.
+     *
      * @param statedNormalTime {@code null} when the file states no {@code <normal-type>}. The
      *     ratio is then unknown, not damaged: the tuplet load pass derives it from the beat in
      *     effect.
      */
     record TupletRatio(TupletGrade grade, @Nullable TupletNormalTime statedNormalTime) implements TupletTime {}
 
+    /**
+     * A time modification that the song cannot represent, with the damage to report for it.
+     */
     record UnreadableTupletTime(MarkDamage damage) implements TupletTime {}
 
     /**
      * {@code relative-x} is taken as the user's horizontal offset only when {@code features}
      * declares it. A {@code <lyric>} whose number names no script is dropped, not refused, and
-     * the result says so.
+     * the result says so. A grace note reads as a grace quaver whatever its {@code <type>} names,
+     * and like every note it must state one: a note without a {@code <type>} is refused.
      */
-    static MappedNote map(Note pmNote, LineDraft line, Set<SupportedFeature> features) throws SAXException {
-        var elementType = elementTypeOf(pmNote);
+    static MappedNote map(Note pmNote, LineDraft line, Set<SupportedFeature> features) throws DamagedDocumentException {
+        var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote);
         var facts = EnumSet.noneOf(NoteFact.class);
         var notations = readNotations(pmNote);
         var writes = new ArrayList<ElementWrite<StaffElement>>();
@@ -171,48 +189,51 @@ final class NoteMapper {
             facts.add(NoteFact.DROPPED_LYRIC);
         }
 
-        var element = elementType.newInstance();
-
-        switch (element) {
-            case NoteElement note -> {
-                var noteWrites = noteWrites(pmNote, note, notations, facts);
-                noteWrites.addAll(writes);
-                ElementWrite.writeDetached(note, noteWrites);
-            }
-            case RestElement rest -> {
-                var restWrites = new ArrayList<ElementWrite<? super RestElement>>(writes);
-                restWrites.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
-                ElementWrite.writeDetached(rest, restWrites);
-            }
-            case StaffElement other -> ElementWrite.writeDetached(other, writes);
-        }
-
-        return new MappedNote(line.append(element), facts, notations.breathMarkXOffsetSs());
-    }
-
-    /**
-     * A grace note reads as a grace quaver whatever its {@code <type>} names, and like every note it must state
-     * one: a note without a {@code <type>} is refused.
-     */
-    private static ElementType elementTypeOf(Note pmNote) throws DamagedDocumentException {
-        var typeToken = ProxyMusicAccess.requireNoteTypeToken(pmNote);
+        StaffElement element;
 
         if (ProxyMusicAccess.isGrace(pmNote)) {
-            return ElementType.GRACE_QUAVER;
+            var graceWrites = noteWrites(pmNote, notations, facts);
+            // A grace note's stem is always up, whatever the document says, so it never carries a
+            // forced stem: NoteElement.direction() answers UP for it before consulting the stem.
+            graceWrites.add(new ElementWrite.SetStem(Stem.AUTO));
+            element = written(NoteElement.newGraceQuaver(), graceWrites, writes);
+        } else {
+            var value = NoteTypeMapping.fromMusicXml(typeToken, new TagName(MusicXmlTags.TYPE));
+
+            if (ProxyMusicAccess.isRest(pmNote)) {
+                var restWrites = new ArrayList<ElementWrite<? super RestElement>>();
+                restWrites.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
+                element = written(value.newRest(), restWrites, writes);
+            } else {
+                var pitchedWrites = noteWrites(pmNote, notations, facts);
+                // A present <stem> is a manual override; its absence means auto direction.
+                var stemValue = ProxyMusicAccess.stemValue(pmNote);
+                pitchedWrites.add(new ElementWrite.SetStem(
+                    stemValue == null ? Stem.AUTO : new Stem.Forced(StemMapping.fromMusicXml(stemValue))));
+                element = written(value.newNote(), pitchedWrites, writes);
+            }
         }
 
-        var value = NoteTypeMapping.fromMusicXml(typeToken, new TagName(MusicXmlTags.TYPE));
+        var spans = new NoteSpans(beamMarker(pmNote), startsTie(pmNote), tupletMarker(pmNote), trillMarker(pmNote));
 
-        return ProxyMusicAccess.isRest(pmNote) ? value.rest() : value.note();
+        return new MappedNote(line.append(element), facts, notations.breathMarkXOffsetSs(), spans);
+    }
+
+    private static <E extends StaffElement> E written(
+        E element, List<ElementWrite<? super E>> ownWrites, List<? extends ElementWrite<? super E>> sharedWrites
+    ) {
+        ownWrites.addAll(sharedWrites);
+        ElementWrite.writeDetached(element, ownWrites);
+
+        return element;
     }
 
     /**
-     * @param note the bare note the writes are for, read only for its type
-     * @return a list the caller may add to
+     * @return a list the caller may add to; it holds no stem write
      */
     private static List<ElementWrite<? super NoteElement>> noteWrites(
-        Note pmNote, NoteElement note, NoteNotations notations, Set<NoteFact> facts
-    ) throws SAXException {
+        Note pmNote, NoteNotations notations, Set<NoteFact> facts
+    ) throws DamagedDocumentException {
         var writes = new ArrayList<ElementWrite<? super NoteElement>>();
         var pitch = ProxyMusicAccess.pitch(pmNote);
 
@@ -223,10 +244,10 @@ final class NoteMapper {
         // document spells it leads it.
         try {
             writes.add(new ElementWrite.SetStaffPosition(
-                PitchSpelling.staffPositionFor(pitch.getStep(), pitch.getOctave())));
+                PitchSpelling.staffPositionFor(pitch.step(), pitch.octave())));
         } catch (PitchOutOfRangeException e) {
             throw new DamagedDocumentException(
-                "<pitch> " + pitch.getStep().value() + pitch.getOctave() + ": " + e.detail());
+                "<pitch> " + pitch.step().value() + pitch.octave() + ": " + e.detail());
         }
 
         var accidental = readAccidental(pmNote, facts);
@@ -235,22 +256,11 @@ final class NoteMapper {
             writes.add(new ElementWrite.Choose(accidental));
         }
 
-        // A present <stem> is a manual override; its absence means auto direction. A grace
-        // note's stem is always up, whatever the document says, so it never carries a
-        // forced stem: NoteElement.direction() answers UP for it before consulting the stem.
-        var stemValue = ProxyMusicAccess.stemValue(pmNote);
-
-        if (stemValue != null && !note.getType().isGraceNote()) {
-            writes.add(new ElementWrite.SetStem(new Stem.Forced(StemMapping.fromMusicXml(stemValue))));
-        } else {
-            writes.add(new ElementWrite.SetStem(Stem.AUTO));
-        }
-
         writes.add(new ElementWrite.SetDots<>(dotsOf(pmNote)));
 
-        var markOffsets = notations.markOffsets();
-        addArticulationWrite(writes, ArticulationType.ACCENT, markOffsets.get(MovableMark.ACCENT));
-        addArticulationWrite(writes, ArticulationType.STACCATO, markOffsets.get(MovableMark.STACCATO));
+        for (var entry : notations.articulationOffsets().entrySet()) {
+            addArticulationWrite(writes, entry.getKey(), entry.getValue());
+        }
 
         var slide = notations.slide();
 
@@ -279,19 +289,20 @@ final class NoteMapper {
         return AccidentalMapping.fromMusicXml(accidentalValue);
     }
 
-    private enum MovableMark {
-        ACCENT, STACCATO, FERMATA
-    }
-
+    /**
+     * A dynamic that a note's notations state, with how far the user moved it.
+     */
     private record ReadDynamic(DynamicType type, UserOffset offset) {}
 
     /**
-     * @param markOffsets         a key for each mark that the note has
-     * @param slide               {@code null} when the note has no fall and starts no glissando
+     * @param articulationOffsets a key for each articulation that the note has
+     * @param fermataOffset       {@code null} when the note has no fermata
+     * @param slide              {@code null} when the note has no fall and starts no glissando
      * @param breathMarkXOffsetSs {@code null} when the note has no breath mark
      */
     private record NoteNotations(
-        Map<MovableMark, UserOffset> markOffsets,
+        Map<ArticulationType, UserOffset> articulationOffsets,
+        @Nullable UserOffset fermataOffset,
         @Nullable ReadDynamic dynamic,
         songscribe.dom.@Nullable Slide slide,
         @Nullable Ss breathMarkXOffsetSs
@@ -301,8 +312,9 @@ final class NoteMapper {
      * A glissando is read from its start alone: the note it ends on is the next one, which the
      * glissando load pass judges.
      */
-    private static NoteNotations readNotations(Note pmNote) throws SAXException {
-        var markOffsets = new EnumMap<MovableMark, UserOffset>(MovableMark.class);
+    private static NoteNotations readNotations(Note pmNote) throws DamagedDocumentException {
+        var articulationOffsets = new EnumMap<ArticulationType, UserOffset>(ArticulationType.class);
+        UserOffset fermataOffset = null;
         ReadDynamic dynamic = null;
         songscribe.dom.Slide slide = null;
         Ss breathMarkXOffsetSs = null;
@@ -312,24 +324,23 @@ final class NoteMapper {
                 case Articulations articulations -> {
                     // Other articulations are not modelled.
                     var members = articulations.getAccentOrStrongAccentOrStaccato();
-                    var accentOffset = articulationOffset(members, MusicXmlTags.ACCENT);
-                    var staccatoOffset = articulationOffset(members, MusicXmlTags.STACCATO);
                     var breathMark = ProxyMusicAccess.firstJaxbValue(
                         members, MusicXmlTags.BREATH_MARK, BreathMark.class);
 
-                    if (accentOffset != null) {
-                        markOffsets.put(MovableMark.ACCENT, accentOffset);
-                    }
+                    for (var type : ArticulationType.values()) {
+                        var offset = articulationOffset(members, ArticulationMapping.tagName(type));
 
-                    if (staccatoOffset != null) {
-                        markOffsets.put(MovableMark.STACCATO, staccatoOffset);
+                        if (offset != null) {
+                            articulationOffsets.put(type, offset);
+                        }
                     }
 
                     if (breathMark != null) {
                         breathMarkXOffsetSs = MusicXmlUnits.horizontalOffset(breathMark.getRelativeX());
                     }
 
-                    if (elementNames(members).contains(MusicXmlTags.FALLOFF)) {
+                    if (members.stream().anyMatch(
+                            member -> MusicXmlTags.FALLOFF.equals(ProxyMusicAccess.elementName(member)))) {
                         slide = songscribe.dom.Slide.FALL;
                     }
                 }
@@ -338,13 +349,14 @@ final class NoteMapper {
                         slide = songscribe.dom.Slide.GLISSANDO;
                     }
                 }
-                case Fermata fermata -> markOffsets.put(
-                    MovableMark.FERMATA,
-                    MusicXmlUnits.readOffset(new RelativeTenths(fermata.getRelativeX(), fermata.getRelativeY())));
+                case Fermata fermata -> fermataOffset =
+                    MusicXmlUnits.readOffset(new RelativeTenths(fermata.getRelativeX(), fermata.getRelativeY()));
                 case Dynamics dynamics -> {
-                    for (var name : elementNames(dynamics.getPOrPpOrPpp())) {
+                    var names = dynamics.getPOrPpOrPpp();
+
+                    if (!names.isEmpty()) {
                         dynamic = new ReadDynamic(
-                            DynamicMapping.fromMusicXml(name),
+                            DynamicMapping.fromMusicXml(ProxyMusicAccess.elementName(names.getFirst())),
                             MusicXmlUnits.readOffset(new RelativeTenths(dynamics.getRelativeX(), dynamics.getRelativeY())));
                     }
                 }
@@ -354,14 +366,14 @@ final class NoteMapper {
             }
         }
 
-        return new NoteNotations(markOffsets, dynamic, slide, breathMarkXOffsetSs);
+        return new NoteNotations(articulationOffsets, fermataOffset, dynamic, slide, breathMarkXOffsetSs);
     }
 
     /**
      * @return {@code null} when {@code members} holds no articulation of that name
      */
     private static @Nullable UserOffset articulationOffset(List<JAXBElement<?>> members, String name)
-            throws SAXException {
+            throws DamagedDocumentException {
         var placement = ProxyMusicAccess.firstJaxbValue(members, name, EmptyPlacement.class);
 
         return placement == null
@@ -376,27 +388,7 @@ final class NoteMapper {
             return List.of();
         }
 
-        if (notations.size() == 1) {
-            return notations.getFirst().getTiedOrSlurOrTuplet();
-        }
-
-        var children = new ArrayList<>();
-
-        for (var each : notations) {
-            children.addAll(each.getTiedOrSlurOrTuplet());
-        }
-
-        return children;
-    }
-
-    private static List<String> elementNames(List<JAXBElement<?>> elements) {
-        var names = new ArrayList<String>(elements.size());
-
-        for (var element : elements) {
-            names.add(ProxyMusicAccess.elementName(element));
-        }
-
-        return names;
+        return notations.getFirst().getTiedOrSlurOrTuplet();
     }
 
     private static List<WavyLine> ornamentWavyLines(Ornaments ornaments) {
@@ -409,10 +401,10 @@ final class NoteMapper {
 
     /**
      * The fermata and the dynamic, which a rest's {@code <notations>} can carry as well as a
-     * note's. Each is of its own kind and the element is new, so neither replaces an attachment.
+     * note's.
      */
     private static void addAttachmentWrites(NoteNotations notations, List<ElementWrite<StaffElement>> writes) {
-        var fermataOffset = notations.markOffsets().get(MovableMark.FERMATA);
+        var fermataOffset = notations.fermataOffset();
 
         if (fermataOffset != null) {
             writes.add(putAt(new FermataAttachment(), fermataOffset));
@@ -448,7 +440,7 @@ final class NoteMapper {
     /**
      * Secondary levels and hooks are write-forward, so only the primary beam drives span collapse.
      */
-    static SpanMarker<BeamStart> beamMarker(Note pmNote) {
+    private static SpanMarker<BeamStart> beamMarker(Note pmNote) {
         BeamValue beamType = null;
 
         for (var beam : pmNote.getBeam()) {
@@ -461,9 +453,9 @@ final class NoteMapper {
     }
 
     /**
-     * Only the start is read: the end note is derived from the anchor.
+     * Only the start is read.
      */
-    static boolean startsTie(Note pmNote) {
+    private static boolean startsTie(Note pmNote) {
         for (var child : notationChildren(pmNote)) {
             if (child instanceof Tied tied && tied.getType() == TiedType.START) {
                 return true;
@@ -473,7 +465,7 @@ final class NoteMapper {
         return false;
     }
 
-    static SpanMarker<TupletStart> tupletMarker(Note pmNote) throws SAXException {
+    private static SpanMarker<TupletStart> tupletMarker(Note pmNote) throws DamagedDocumentException {
         UserOffset startOffset = null;
         var stops = false;
 
@@ -504,7 +496,7 @@ final class NoteMapper {
      *
      * @param timeModification {@code null} when the note has none
      */
-    private static TupletTime tupletTime(@Nullable TimeModification timeModification) throws SAXException {
+    private static TupletTime tupletTime(@Nullable TimeModification timeModification) throws DamagedDocumentException {
         if (timeModification == null) {
             return new UnreadableTupletTime(MarkDamage.TUPLET_NUMBER);
         }
@@ -541,28 +533,28 @@ final class NoteMapper {
      *     {@code int}
      */
     private static @Nullable Integer positiveCount(@Nullable BigInteger count) {
-        if (count == null || count.signum() <= 0 || count.bitLength() >= Integer.SIZE) {
+        if (count == null || count.signum() <= 0) {
             return null;
         }
 
-        return count.intValue();
+        return DocumentValidation.intValueOrNull(count);
     }
 
-    private static Dots dotsOf(Note pmNote) throws SAXException {
+    private static Dots dotsOf(Note pmNote) throws DamagedDocumentException {
         return dotsOf(pmNote.getDot().size(), MusicXmlTags.DOT);
     }
 
     /**
      * Valid MusicXML may state any number of dots; the model holds up to {@link Dots#TWO}.
      */
-    private static Dots dotsOf(int count, String element) throws SAXException {
+    private static Dots dotsOf(int count, String element) throws DamagedDocumentException {
         return DocumentValidation.convert(new TagName(element), count, Dots::of);
     }
 
     /**
      * {@code <trill-mark>} is decorative; the wavy-line pair is what bounds the span.
      */
-    static SpanMarker<UserOffset> trillMarker(Note pmNote) throws SAXException {
+    private static SpanMarker<UserOffset> trillMarker(Note pmNote) throws DamagedDocumentException {
         UserOffset startOffset = null;
         var stops = false;
 
@@ -591,7 +583,7 @@ final class NoteMapper {
      *
      * @return whether a {@code <lyric>} was dropped for naming no script
      */
-    private static boolean addLyricWrites(Note pmNote, List<ElementWrite<StaffElement>> writes) throws SAXException {
+    private static boolean addLyricWrites(Note pmNote, List<ElementWrite<StaffElement>> writes) throws DamagedDocumentException {
         var droppedLyric = false;
 
         for (var pmLyric : pmNote.getLyric()) {
@@ -613,7 +605,7 @@ final class NoteMapper {
     }
 
     private static @Nullable Lyric mapLyric(org.audiveris.proxymusic.Lyric pmLyric, Script script)
-        throws SAXException {
+        throws DamagedDocumentException {
         Syllabic pmSyllabic = null;
         var text = "";
 

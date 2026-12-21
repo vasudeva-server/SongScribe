@@ -236,10 +236,7 @@ final class NoteBuilder {
                         placement.setRelativeX(relative.x());
                         placement.setRelativeY(relative.y());
                     });
-                    members.add(switch (articulation.getType()) {
-                        case ACCENT -> factory.createArticulationsAccent(placement);
-                        case STACCATO -> factory.createArticulationsStaccato(placement);
-                    });
+                    members.add(ArticulationMapping.toMusicXml(factory, articulation.getType(), placement));
                 }
 
                 if (hasFall) {

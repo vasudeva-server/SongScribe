@@ -43,12 +43,11 @@ class MusicXmlRetiredAccidentalReadTest extends UnitTest {
 
     private static final int FIRST_LINE_INDEX = 0;
     private static final int FIRST_ELEMENT_INDEX = 0;
-    private static final String ACCIDENTAL = "accidental";
     private static final String NATURAL_FLAT = "natural-flat";
 
     @Test
     void testARetiredAccidentalReadsAsItsReplacementAndIsReportedOnce() throws Exception {
-        var note = element(ACCIDENTAL, NATURAL_FLAT);
+        var note = element(MusicXmlTags.ACCIDENTAL, NATURAL_FLAT);
         var result = parseResult(scoreWithMeasureBody(middleCEighth(note) + middleCEighth(note)));
 
         var firstNote = (NoteElement) result.song().getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);

@@ -21,13 +21,12 @@ package songscribe.io.musicxml;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
-import org.audiveris.proxymusic.Note;
 import org.audiveris.proxymusic.StartStopDiscontinue;
 import org.audiveris.proxymusic.Wedge;
 import org.audiveris.proxymusic.WedgeType;
 import org.jspecify.annotations.Nullable;
-import org.xml.sax.SAXException;
 
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
@@ -44,10 +43,11 @@ import songscribe.dom.PendingTie;
 import songscribe.dom.PendingTrill;
 import songscribe.dom.PendingTuplet;
 import songscribe.dom.UserOffset;
+import songscribe.io.DamagedDocumentException;
 
 /**
- * Pairs the starts and the stops of the spans that the file states, and builds no span: each pair
- * goes to the load stages in the {@link PendingMarks}, which judge it once the song is complete.
+ * Pairs the starts and the stops of the spans that the file states. The pairs it makes are not
+ * judged here, and a mark that does not pair is reported as damage.
  *
  * <p>The writer pairs every span mark it emits, so a mark that does not pair is damage, and so is
  * a pair on two lines: every span but a tie is within one line. A tie's end is derived from its
@@ -55,13 +55,20 @@ import songscribe.dom.UserOffset;
  */
 final class SpanPairing {
 
+    /**
+     * A {@code <wedge>} that opens a hairpin and waits for its stop.
+     */
     private record WedgeStart(Hairpin.Kind kind, UserOffset offset) {}
 
+    /**
+     * A span start waiting for its stop, with the note that stated it.
+     */
     private record Open<S>(NoteSite opener, S start) {}
 
+    /**
+     * An {@code <ending>} start waiting for its stop.
+     */
     private sealed interface OpenEnding {
-
-        UserOffset offset();
 
         /**
          * @return the line a damage report names
@@ -70,17 +77,25 @@ final class SpanPairing {
     }
 
     /**
+     * An ending start that binds to the next note.
+     *
      * @param line the line the start was met on
      */
     private record AwaitingNote(UserOffset offset, Line line) implements OpenEnding {}
 
     /**
+     * An ending start bound to an element that is already in the line.
+     *
      * @param lastSeen the last element met since the start, the anchor itself until another is met
      */
     private record Anchored(ElementInLine anchor, UserOffset offset, ElementInLine lastSeen) implements OpenEnding {
 
         Anchored(ElementInLine anchor, UserOffset offset) {
             this(anchor, offset, anchor);
+        }
+
+        Anchored withLastSeen(ElementInLine newLastSeen) {
+            return new Anchored(anchor, offset, newLastSeen);
         }
 
         @Override
@@ -94,16 +109,13 @@ final class SpanPairing {
      */
     private record SpanEnds(ElementInLine opener, ElementInLine end) {}
 
-    @FunctionalInterface
-    private interface MarkerReader<S> {
-
-        NoteMapper.SpanMarker<S> read(Note pmNote) throws SAXException;
-    }
-
+    /**
+     * Closes one kind of span over the ends that its start and its stop found.
+     */
     @FunctionalInterface
     private interface Closer<S> {
 
-        void close(S start, SpanEnds spanEnds, MarkEnds ends);
+        void close(S start, MarkEnds ends);
     }
 
     private final DroppedMarks dropped;
@@ -126,9 +138,6 @@ final class SpanPairing {
         this.dropped = dropped;
     }
 
-    /**
-     * @return every tuplet, ending, hairpin, beam, trill and tie paired so far, unjudged
-     */
     PendingMarks pendingMarks() {
         return new PendingMarks(
             pendingTuplets,
@@ -142,7 +151,7 @@ final class SpanPairing {
     /**
      * An ending is built on its {@code number="2"} stop.
      */
-    void pairEndings(List<WalkedChild> children) throws SAXException {
+    void pairEndings(List<WalkedChild> children) throws DamagedDocumentException {
         OpenEnding open = null;
 
         for (var child : children) {
@@ -189,7 +198,7 @@ final class SpanPairing {
             var childLastElement = child.lastElement();
 
             if (childLastElement != null && open instanceof Anchored anchored) {
-                open = new Anchored(anchored.anchor(), anchored.offset(), childLastElement);
+                open = anchored.withLastSeen(childLastElement);
             }
         }
 
@@ -217,18 +226,14 @@ final class SpanPairing {
      * Every wedge binds to the next note after it, including across a line break; a wedge that no
      * note follows is a damaged mark.
      */
-    void pairHairpins(List<WalkedChild> children) throws SAXException {
+    void pairHairpins(List<WalkedChild> children) throws DamagedDocumentException {
         var pendingWedges = new ArrayList<Unbound<Wedge>>();
         Open<WedgeStart> open = null;
 
         for (var child : children) {
             if (child instanceof WalkedChild.DirectionChild directionChild) {
-                for (var directionType : directionChild.direction().getDirectionType()) {
-                    var wedge = directionType.getWedge();
-
-                    if (wedge != null) {
-                        pendingWedges.add(new Unbound<>(wedge, directionChild.line()));
-                    }
+                for (var wedge : directionChild.content().wedges()) {
+                    pendingWedges.add(new Unbound<>(wedge, directionChild.line()));
                 }
 
                 continue;
@@ -255,13 +260,12 @@ final class SpanPairing {
     }
 
     /**
-     * When no hairpin is open, a note's start is applied before its stop, so a note carrying both
-     * bounds a single-note hairpin. Otherwise the stop is applied first, so back-to-back
-     * hairpins can share a note.
+     * With no hairpin open, a note carrying both a start and a stop bounds a one-note hairpin;
+     * otherwise back-to-back hairpins can share a note.
      */
     private @Nullable Open<WedgeStart> applyWedges(
         @Nullable Open<WedgeStart> open, NoteSite noteSite, List<Unbound<Wedge>> wedges
-    ) throws SAXException {
+    ) throws DamagedDocumentException {
         Open<WedgeStart> started = null;
         var hasStop = false;
 
@@ -317,36 +321,39 @@ final class SpanPairing {
     }
 
     /**
-     * Each kind of span is paired over the part's whole note list in document order rather than
-     * line by line, which is what lets a tie cross a line boundary, and what lets a beam, tuplet
-     * or trill pair split across one be seen as one damaged mark.
+     * Pairs over the whole part rather than line by line: a tie may cross a line, and a beam,
+     * tuplet or trill split across a line is one damaged mark.
      */
-    void pairNoteSpans(List<NoteSite> notes) throws SAXException {
+    void pairNoteSpans(List<NoteSite> notes) {
         readTies(notes);
-        pair(notes, ChangeHeading.BEAMS_REMOVED, NoteMapper::beamMarker,
-            (start, spanEnds, ends) -> pendingBeams.add(new PendingBeam(ends)));
-        pair(notes, ChangeHeading.TUPLETS_REMOVED, NoteMapper::tupletMarker, this::closeTuplet);
-        pair(notes, ChangeHeading.TRILLS_REMOVED, NoteMapper::trillMarker,
-            (offset, spanEnds, ends) -> pendingTrills.add(new PendingTrill(ends, offset)));
+        pair(notes, ChangeHeading.BEAMS_REMOVED, note -> note.spans().beam(),
+            (start, ends) -> pendingBeams.add(new PendingBeam(ends)));
+        pair(notes, ChangeHeading.TUPLETS_REMOVED, note -> note.spans().tuplet(), this::closeTuplet);
+        pair(notes, ChangeHeading.TRILLS_REMOVED, note -> note.spans().trill(),
+            (offset, ends) -> pendingTrills.add(new PendingTrill(ends, offset)));
     }
 
     private void readTies(List<NoteSite> notes) {
         for (var note : notes) {
-            if (NoteMapper.startsTie(note.pmNote())) {
+            if (note.spans().startsTie()) {
                 pendingTies.add(new PendingTie(note.placed()));
             }
         }
     }
 
     /**
-     * A note's start is taken before its stop, so a note carrying both bounds a span of one note.
+     * A note carrying both a start and a stop bounds a span of one note.
      */
-    private <S> void pair(List<NoteSite> notes, ChangeHeading heading, MarkerReader<S> reader, Closer<S> closer)
-        throws SAXException {
+    private <S> void pair(
+        List<NoteSite> notes,
+        ChangeHeading heading,
+        Function<NoteSite, NoteMapper.SpanMarker<S>> markerOf,
+        Closer<S> closer
+    ) {
         Open<S> open = null;
 
         for (var note : notes) {
-            var marker = reader.read(note.pmNote());
+            var marker = markerOf.apply(note);
             var start = marker.start();
 
             if (start != null) {
@@ -363,11 +370,10 @@ final class SpanPairing {
                 continue;
             }
 
-            var spanEnds = new SpanEnds(open.opener().placed(), note.placed());
-            var ends = endsOnOneLine(heading, spanEnds);
+            var ends = endsOnOneLine(heading, new SpanEnds(open.opener().placed(), note.placed()));
 
             if (ends != null) {
-                closer.close(open.start(), spanEnds, ends);
+                closer.close(open.start(), ends);
             }
 
             open = null;
@@ -377,19 +383,16 @@ final class SpanPairing {
     }
 
     /**
-     * The reader judges only the pairing and the ratio's form; the tuplet load pass judges the
-     * rest once the song is complete.
-     *
-     * <p>The ratio cannot be read when the start has no {@code <time-modification>}, when
+     * The ratio cannot be read when the start has no {@code <time-modification>}, when
      * {@code <actual-notes>} names no {@link songscribe.dom.TupletGrade}, or when a
      * {@code <normal-type>} comes without a positive {@code <normal-notes>}.
      */
-    private void closeTuplet(NoteMapper.TupletStart start, SpanEnds spanEnds, MarkEnds ends) {
+    private void closeTuplet(NoteMapper.TupletStart start, MarkEnds ends) {
         switch (start.time()) {
             case NoteMapper.TupletRatio ratio ->
                 pendingTuplets.add(new PendingTuplet(ends, ratio.grade(), ratio.statedNormalTime(), start.offset()));
             case NoteMapper.UnreadableTupletTime unreadable ->
-                dropped.dropDamaged(ChangeHeading.TUPLETS_REMOVED, unreadable.damage(), through(spanEnds));
+                dropped.dropDamaged(ChangeHeading.TUPLETS_REMOVED, unreadable.damage(), ChangeLines.on(ends.line()));
         }
     }
 

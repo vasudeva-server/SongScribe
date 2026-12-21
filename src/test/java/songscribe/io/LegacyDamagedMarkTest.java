@@ -47,7 +47,8 @@ import static songscribe.io.XmlFixtures.readLegacy;
 
 /**
  * What the legacy {@code .mssw} reader makes of a tuplet number that the file states, states wrongly
- * or leaves out, and of a dynamic that it states wrongly, and that the load reports what it changes.
+ * or leaves out, and of a dynamic that it states wrongly, and that the load reports what it changes;
+ * and that an annotation with no text is dropped without cutting its line short.
  */
 class LegacyDamagedMarkTest extends UnitTest {
 
@@ -115,5 +116,16 @@ class LegacyDamagedMarkTest extends UnitTest {
         assertThat(loaded.song().getLine(0).getElement(0).findAttachment(AttachmentKind.DYNAMIC)).isNull();
         assertThat(loaded.report().changes()).containsExactly(new ReportedChange(
             ChangeHeading.DYNAMICS_REMOVED, MarkDamage.UNREADABLE, FIRST_LINE));
+    }
+
+    @Test
+    void testAnAnnotationWithNoTextIsDroppedAndTheRestOfTheLineIsKept() throws Exception {
+        var emptyAnnotation = element(AnnotationIO.XML_ANNOTATION, element(AnnotationIO.XML_NAME, ""));
+        var unannotated = readLegacy(document("", "")).song().getLine(0);
+
+        var line = readLegacy(document("", emptyAnnotation)).song().getLine(0);
+
+        assertThat(line.elementCount()).isEqualTo(unannotated.elementCount());
+        assertThat(line.getElement(0).findAttachment(AttachmentKind.ANNOTATION)).isNull();
     }
 }

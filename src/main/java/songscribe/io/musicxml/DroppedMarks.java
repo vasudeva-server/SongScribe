@@ -19,20 +19,22 @@
  */
 package songscribe.io.musicxml;
 
+import java.util.function.Function;
+
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
+import songscribe.dom.Line;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.RecordedChange;
 import songscribe.dom.Song;
 
 /**
- * A damaged mark does not refuse the document: the reader drops it, keeps the notes it sat on,
- * reports it through {@link Song#report} and reads on, so a file damaged in one mark still opens
- * and the user sees what was dropped. Each mark is reported as it is met.
+ * A damaged mark does not refuse the document: it is dropped, the notes it sat on are kept, and
+ * the user is told what was dropped.
  */
 final class DroppedMarks {
 
@@ -57,5 +59,20 @@ final class DroppedMarks {
         if (pending != null) {
             dropDamaged(heading, damage, ChangeLines.on(pending.line()));
         }
+    }
+
+    /**
+     * Drops {@code pending} as a duplicate of {@code mark}, which then awaits the element instead.
+     *
+     * @param pending   {@code null} when no mark awaits its element
+     * @param headingOf the heading the dropped mark is reported under, from the dropped mark itself
+     */
+    <P, T> Unbound<T> replacePending(
+            @Nullable Unbound<P> pending, Function<? super P, ChangeHeading> headingOf, T mark, Line line) {
+        if (pending != null) {
+            dropDamaged(headingOf.apply(pending.mark()), MarkDamage.DUPLICATE, ChangeLines.on(pending.line()));
+        }
+
+        return new Unbound<>(mark, line);
     }
 }

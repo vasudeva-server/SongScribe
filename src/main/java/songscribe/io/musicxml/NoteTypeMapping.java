@@ -55,8 +55,11 @@ final class NoteTypeMapping {
     }
 
     /**
-     * @param element  the {@code <type>} or {@code <normal-type>} element that stated it
-     * @throws DamagedDocumentException for a token that is no {@link NoteValue}'s
+     * @param element the {@code <type>} or {@code <normal-type>} element that stated
+     *                {@code typeToken}, which the refusal names
+     * @invariant for each {@link NoteValue} {@code v}, passing {@code toMusicXml(v)} returns {@code v}
+     * @throws DamagedDocumentException for every token that is not {@code toMusicXml} of a
+     *     {@link NoteValue}
      */
     static NoteValue fromMusicXml(String typeToken, TagName element) throws DamagedDocumentException {
         return LOOKUP.read(typeToken, element);

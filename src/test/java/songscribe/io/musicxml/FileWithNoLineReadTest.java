@@ -32,6 +32,7 @@ import songscribe.dom.Key;
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.legacyDocument;
+import static songscribe.io.XmlFixtures.readLegacy;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBodyBeforeAnyLine;
 
 /**
@@ -67,8 +68,6 @@ class FileWithNoLineReadTest extends UnitTest {
 
     @Test
     void testTheLineTakesTheKeyThatALegacyDocumentStates() throws Exception {
-        var legacyReader = ReaderCase.ofEachReader(MUSICXML_DOCUMENT, LEGACY_DOCUMENT).toList().getLast();
-
-        assertThat(legacyReader.read().load().song().getStartingKey()).isEqualTo(LEGACY_KEY);
+        assertThat(readLegacy(LEGACY_DOCUMENT).song().getStartingKey()).isEqualTo(LEGACY_KEY);
     }
 }

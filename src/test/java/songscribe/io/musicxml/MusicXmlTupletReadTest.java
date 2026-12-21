@@ -40,14 +40,12 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.threeNoteTuplet;
 class MusicXmlTupletReadTest extends UnitTest {
 
     private static final int FIRST_LINE_INDEX = 0;
-    private static final String TRIPLET_ACTUAL_NOTES = "3";
-    private static final String TRIPLET_NORMAL_NOTES = "2";
 
     @Test
     void testATupletWhoseTimeModificationStatesNoNormalTypeIsRead() throws Exception {
         var unstatedNormalTime = element(MusicXmlRoundTripSupport.TIME_MOD,
-            element(MusicXmlRoundTripSupport.ACTUAL_NOTES, TRIPLET_ACTUAL_NOTES)
-                + element(MusicXmlRoundTripSupport.NORMAL_NOTES, TRIPLET_NORMAL_NOTES));
+            element(MusicXmlRoundTripSupport.ACTUAL_NOTES, MusicXmlRoundTripSupport.TRIPLET_ACTUAL_NOTES)
+                + element(MusicXmlRoundTripSupport.NORMAL_NOTES, MusicXmlRoundTripSupport.TRIPLET_NORMAL_NOTES));
         var result = parseResult(scoreWithMeasureBody(threeNoteTuplet(unstatedNormalTime)));
 
         assertThat(result.song().getLine(FIRST_LINE_INDEX).spanRegistry().getSpans())

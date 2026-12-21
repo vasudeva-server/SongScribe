@@ -31,11 +31,11 @@ import org.audiveris.proxymusic.Encoding;
 import org.audiveris.proxymusic.Key;
 import org.audiveris.proxymusic.Lyric;
 import org.audiveris.proxymusic.Note;
-import org.audiveris.proxymusic.Pitch;
 import org.audiveris.proxymusic.Print;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.audiveris.proxymusic.StartStopDiscontinue;
 import org.audiveris.proxymusic.StemValue;
+import org.audiveris.proxymusic.Step;
 import org.audiveris.proxymusic.Supports;
 import org.audiveris.proxymusic.Wedge;
 import org.audiveris.proxymusic.WedgeType;
@@ -47,9 +47,7 @@ import songscribe.io.DocumentValidation;
 import songscribe.io.TagName;
 
 /**
- * The reads of the generated ProxyMusic object graph that are more than a null
- * check: the ones that must reject the document, the ones that convert, and the
- * {@code JAXBElement} list unwrapping.
+ * The reads of the generated ProxyMusic object graph that are more than a null check.
  *
  * <p>NullAway checks nothing across ProxyMusic's generated classes, so every absent value in the
  * graph is handled by hand.
@@ -63,9 +61,6 @@ final class ProxyMusicAccess {
     private ProxyMusicAccess() {}
 
     /**
-     * An absent value is a damaged document, never a default: the default would be saved back as
-     * if the file had stated it.
-     *
      * @param detail names the absent element or attribute
      */
     static <T> T require(@Nullable T value, String detail) throws DamagedDocumentException {
@@ -95,10 +90,10 @@ final class ProxyMusicAccess {
         var values = new ArrayList<T>();
 
         for (var element : elements) {
-            var value = element.getValue();
+            var value = jaxbValue(element, name, type);
 
-            if (name.equals(elementName(element)) && type.isInstance(value)) {
-                values.add(type.cast(value));
+            if (value != null) {
+                values.add(value);
             }
         }
 
@@ -107,8 +102,20 @@ final class ProxyMusicAccess {
 
     /** {@code null} when there is none. */
     static <T> @Nullable T firstJaxbValue(List<JAXBElement<?>> elements, String name, Class<T> type) {
-        var values = jaxbValues(elements, name, type);
-        return values.isEmpty() ? null : values.getFirst();
+        for (var element : elements) {
+            var value = jaxbValue(element, name, type);
+
+            if (value != null) {
+                return value;
+            }
+        }
+
+        return null;
+    }
+
+    private static <T> @Nullable T jaxbValue(JAXBElement<?> element, String name, Class<T> type) {
+        var value = element.getValue();
+        return name.equals(elementName(element)) && type.isInstance(value) ? type.cast(value) : null;
     }
 
     static ScorePartwise.Part firstPart(ScorePartwise score) throws DamagedDocumentException {
@@ -135,8 +142,16 @@ final class ProxyMusicAccess {
     /**
      * Absence takes no fallback: {@code 0} is C major, a key the document never stated.
      */
-    static int keyFifths(Key key) throws DamagedDocumentException {
-        return require(key.getFifths(), "<key> is missing its <fifths> element").intValue();
+    static songscribe.dom.Key key(Key key) throws DamagedDocumentException {
+        var stated = require(key.getFifths(), "<key> is missing its <fifths> element");
+        var tag = new TagName(MusicXmlTags.FIFTHS);
+        var fifths = DocumentValidation.intValueOrNull(stated);
+
+        if (fifths == null) {
+            throw DocumentValidation.corrupt("{} value does not fit an int: {}", tag, stated);
+        }
+
+        return DocumentValidation.convert(tag, fifths, songscribe.dom.Key::ofFifths);
     }
 
     static boolean startsNewSystem(Print print) {
@@ -168,23 +183,22 @@ final class ProxyMusicAccess {
             return null;
         }
 
-        var token = ending.getNumber();
-        var number = XmlToken.forToken(EndingNumber.class, token);
-
-        if (number == null) {
-            throw new DamagedDocumentException("Unrecognised <ending number>: '" + token + '\'');
-        }
+        var number = EndingNumber.fromMusicXml(
+            require(ending.getNumber(), "<ending> is missing its number attribute"));
 
         var type = require(ending.getType(), "<ending> is missing its type attribute");
         return new EndingMarker(
             number, type, new RelativeTenths(ending.getRelativeX(), ending.getRelativeY()));
     }
 
+    /**
+     * What a barline's {@code <ending>} states: its number, its type and its offset.
+     */
     record EndingMarker(EndingNumber number, StartStopDiscontinue type, RelativeTenths relative) {}
 
     static String requireNoteTypeToken(Note note) throws DamagedDocumentException {
         var noteType = require(note.getType(), "<note> is missing its <type> element");
-        return require(noteType.getValue(), "<note> is missing its <type> element");
+        return require(noteType.getValue(), "<type> states no note type");
     }
 
     static boolean isRest(Note note) {
@@ -196,13 +210,17 @@ final class ProxyMusicAccess {
     }
 
     /**
-     * Only for a note that is not a rest: {@link #isRest} tells a rest apart. {@code <alter>} is
-     * not consulted: pitch is recovered from step and octave.
+     * Only for a note that is not a rest: {@link #isRest} tells a rest apart. A file's
+     * {@code <alter>} never changes the pitch read.
      */
-    static Pitch pitch(Note note) throws DamagedDocumentException {
+    static NotePitch pitch(Note note) throws DamagedDocumentException {
         var pitch = require(note.getPitch(), "<note> is missing its <pitch> element");
-        require(pitch.getStep(), "<pitch> is missing its <step> element");
-        return pitch;
+        var step = require(pitch.getStep(), "<pitch> is missing its <step> element");
+        return new NotePitch(step, pitch.getOctave());
+    }
+
+    /** The step and octave a {@code <pitch>} states; both are present. */
+    record NotePitch(Step step, int octave) {
     }
 
     /** {@code null} when the note carries none. */

@@ -72,6 +72,15 @@ class AnnotationIOTest extends UnitTest {
         }
     }
 
+    /** One legacy {@code <placement>} value that names no direction. */
+    private record UnusablePlacementCase(String description, String text) {
+
+        @Override
+        public String toString() {
+            return description;
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("legacyAlignmentCases")
     void testEachLegacyNumberReadsAsTheAlignmentItNames(LegacyAlignmentCase testCase) {
@@ -94,6 +103,12 @@ class AnnotationIOTest extends UnitTest {
     @MethodSource("unusableAlignmentCases")
     void testAnAlignmentNamingNoAlignmentLeavesTheDefault(UnusableAlignmentCase testCase) {
         assertThat(readAligned(testCase.text()).alignment()).isEqualTo(Annotation.DEFAULT_ALIGNMENT);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unusablePlacementCases")
+    void testAPlacementNamingNoDirectionLeavesTheDefault(UnusablePlacementCase testCase) {
+        assertThat(readPlaced(testCase.text()).placement()).isEqualTo(Annotation.DEFAULT_PLACEMENT);
     }
 
     @Test
@@ -124,6 +139,14 @@ class AnnotationIOTest extends UnitTest {
         );
     }
 
+    static Stream<UnusablePlacementCase> unusablePlacementCases() {
+        return Stream.of(
+            new UnusablePlacementCase("a word no placement uses", "BESIDE"),
+            new UnusablePlacementCase("a placement in the wrong case", "above"),
+            new UnusablePlacementCase("an empty tag", "")
+        );
+    }
+
     /**
      * @param alignment the value of the {@code alignment} tag
      * @return the annotation a legacy element with that alignment and ordinary text reads as
@@ -151,7 +174,7 @@ class AnnotationIOTest extends UnitTest {
      * @param text the value of the {@code name} tag
      * @param alignment the value of the {@code alignment} tag, or {@code null} to write no
      *        {@code alignment} tag at all
-     * @return the annotation the closing tag answers, or {@code null} when it answers none
+     * @return the annotation finishing the element answers, or {@code null} when it answers none
      */
     private static @Nullable Annotation readAnnotation(String text, @Nullable String alignment) {
         return alignment == null
@@ -167,7 +190,7 @@ class AnnotationIOTest extends UnitTest {
      *
      * @param text the value of the {@code name} tag
      * @param otherTags the tags after the {@code name} tag
-     * @return the annotation, or {@code null} when the closing tag answers none
+     * @return the annotation, or {@code null} when finishing the element answers none
      */
     private static @Nullable Annotation readElement(String text, ChildTag... otherTags) {
         var reader = new AnnotationIO.AnnotationReader();
@@ -179,7 +202,7 @@ class AnnotationIOTest extends UnitTest {
             writeValue(reader, tag.name(), tag.value());
         }
 
-        return reader.endElement11(AnnotationIO.XML_ANNOTATION);
+        return reader.finish();
     }
 
     /** Feeds one child tag of the annotation element: open, characters, close. */

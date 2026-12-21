@@ -20,43 +20,54 @@
 
 package songscribe.io.musicxml;
 
-import org.junit.jupiter.api.Test;
+import java.util.List;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.Beam;
+import songscribe.dom.NoteElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.XmlFixtures.closeTag;
-import static songscribe.io.XmlFixtures.openTag;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
+import static songscribe.dom.SpanFactory.beamedSong;
+import static songscribe.dom.StaffElementFactory.dottedQuaver;
+import static songscribe.dom.StaffElementFactory.semiquaver;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
- * Only the primary beam of a note bounds a beam span: a secondary beam level, which beams a
- * shorter note value within the span, neither opens, closes nor drops one.
+ * A beam group written with secondary levels, with or without a hook, reads back as one beam over
+ * the same notes: a secondary beam level neither opens, closes nor drops a beam span.
  */
 class MusicXmlSecondaryBeamReadTest extends UnitTest {
 
     private static final int FIRST_LINE_INDEX = 0;
-    private static final String PRIMARY_LEVEL = "1";
-    private static final String SECONDARY_LEVEL = "2";
 
-    @Test
-    void testASecondaryBeamLevelDoesNotBoundTheBeamSpan() throws Exception {
-        var result = parseResult(scoreWithMeasureBody(
-            middleCEighth(beam(PRIMARY_LEVEL, MusicXmlRoundTripSupport.BEAM_BEGIN), beam(SECONDARY_LEVEL, MusicXmlRoundTripSupport.BEAM_BEGIN))
-                + middleCEighth(beam(PRIMARY_LEVEL, MusicXmlRoundTripSupport.BEAM_END), beam(SECONDARY_LEVEL, MusicXmlRoundTripSupport.BEAM_END))
-                + middleCEighth(beam(SECONDARY_LEVEL, MusicXmlRoundTripSupport.BEAM_BEGIN))));
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("groups")
+    void testASecondaryBeamLevelDoesNotBoundTheBeamSpan(String description, Supplier<List<NoteElement>> notes)
+        throws Exception {
+        var song = beamedSong(notes.get());
+        var written = song.getLine(FIRST_LINE_INDEX).spanRegistry().getSpans();
 
-        assertThat(result.song().getLine(FIRST_LINE_INDEX).spanRegistry().getSpans())
-            .singleElement()
-            .isInstanceOf(Beam.class);
+        var result = parseResult(writeToString(song));
+
+        var read = result.song().getLine(FIRST_LINE_INDEX).spanRegistry().getSpans();
+        assertThat(read).singleElement().isInstanceOf(Beam.class);
+        assertThat(read.getFirst().range()).isEqualTo(written.getFirst().range());
         assertThat(result.report().changes()).isEmpty();
     }
 
-    private static String beam(String level, String beamValue) {
-        return openTag(MusicXmlTags.BEAM, MusicXmlRoundTripSupport.ATTR_NUMBER, level)
-            + beamValue + closeTag(MusicXmlTags.BEAM);
+    static Stream<Object[]> groups() {
+        Supplier<List<NoteElement>> sharedLevels = () -> List.of(semiquaver(), semiquaver(), semiquaver());
+        Supplier<List<NoteElement>> hookedLevel = () -> List.of(dottedQuaver(), semiquaver());
+
+        return Stream.of(
+            new Object[]{"semiquavers share the secondary level", sharedLevels},
+            new Object[]{"a lone semiquaver is a hook", hookedLevel}
+        );
     }
 }

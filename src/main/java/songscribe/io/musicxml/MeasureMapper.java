@@ -33,8 +33,8 @@ import org.audiveris.proxymusic.Print;
 import org.audiveris.proxymusic.RightLeftMiddle;
 import org.audiveris.proxymusic.ScorePartwise;
 import org.jspecify.annotations.Nullable;
-import org.xml.sax.SAXException;
 
+import songscribe.dom.ElementInLine;
 import songscribe.dom.ElementType;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.Key;
@@ -46,7 +46,6 @@ import songscribe.dom.Song;
 import songscribe.io.DamagedDocumentException;
 import songscribe.io.DocumentValidation;
 import songscribe.io.ReaderChanges;
-import songscribe.io.TagName;
 
 /**
  * Maps the first {@code <part>} of an unmarshalled {@code <score-partwise>} onto the
@@ -56,46 +55,22 @@ import songscribe.io.TagName;
  * opened the current line establishes that line's own {@link Line#setKey key}, and any other
  * measure appends a {@link KeyChangeElement}. A line the file gave no {@code <key>} inherits.
  *
+ * <p><b>A backward repeat directly followed by a forward repeat</b> is read as one
+ * {@link ElementType#REPEAT_LEFT_RIGHT combined repeat sign}. A line break or a note between them
+ * keeps them two signs, because a combined sign cannot straddle a line.
+ *
  * <p><b>Two children of {@code <key>} are deliberately not read.</b> {@code <cancel>} is derived
  * by {@code songscribe.dom.Key#accidentalsFrom}, so a document renders under this program's
  * cancellation policy; {@code <mode>} is never read because no SongScribe key has a mode.
  */
 final class MeasureMapper {
 
-    /**
-     * One child of one measure, with what the walk must know of it before it is walked.
-     */
-    private static final class ChildSite {
-
-        private final int measureIndex;
-        private final Object child;
-
-        private RepeatMerge merge = new RepeatMerge.Alone();
-
-        private ChildSite(int measureIndex, Object child) {
-            this.measureIndex = measureIndex;
-            this.child = child;
-        }
-    }
+    private static final int FIRST_MEASURE_INDEX = 0;
 
     /**
-     * How a barline takes part in a backward repeat merged with the forward-left repeat just
-     * after it.
+     * One child of one measure.
      */
-    private sealed interface RepeatMerge {
-
-        record Alone() implements RepeatMerge {}
-
-        /** The backward half, which the forward half after it binds. */
-        record IntoLater() implements RepeatMerge {}
-
-        /**
-         * The forward half.
-         *
-         * @param backwardHalfIndex the index of the backward half among the children of the part
-         */
-        record WithEarlier(int backwardHalfIndex) implements RepeatMerge {}
-    }
+    private record ChildSite(int measureIndex, Object child) {}
 
     /**
      * The line the walk appends to, and the measure whose {@code <print>} started it.
@@ -110,22 +85,23 @@ final class MeasureMapper {
     @Nullable
     private OpenLine openLine = null;
 
+    /**
+     * The combined repeat sign appended at a backward half, until its forward half is walked.
+     */
+    @Nullable
+    private ElementInLine mergedRepeat = null;
+
     private MeasureMapper(Song song, Set<SupportedFeature> features) {
         this.song = song;
         this.features = features;
     }
 
     /**
-     * A damaged span mark does not refuse the document: it is dropped and reported through
-     * {@link Song#report}. Nor does a {@code <lyric>} whose number names no script: each line
-     * that lost one is reported once. A {@code <key>}, a barline or a note before the first
-     * line refuses it.
-     *
      * @return every tuplet, ending, hairpin, beam, trill and tie the file pairs, unjudged, each on
      *     a line of {@code song}
      */
     static PendingMarks map(ScorePartwise score, Song song, Set<SupportedFeature> features)
-        throws SAXException {
+        throws DamagedDocumentException {
         var mapper = new MeasureMapper(song, features);
         var dropped = new DroppedMarks(song);
         var pairing = new SpanPairing(dropped);
@@ -145,7 +121,7 @@ final class MeasureMapper {
         return pairing.pendingMarks();
     }
 
-    private static List<ChildSite> flatten(ScorePartwise.Part part) throws DamagedDocumentException {
+    private static List<ChildSite> flatten(ScorePartwise.Part part) {
         var sites = new ArrayList<ChildSite>();
         var measures = part.getMeasure();
 
@@ -154,8 +130,6 @@ final class MeasureMapper {
                 sites.add(new ChildSite(measureIndex, child));
             }
         }
-
-        pairMergedRepeats(sites);
 
         return sites;
     }
@@ -172,31 +146,26 @@ final class MeasureMapper {
         return notes;
     }
 
-    private List<WalkedChild> walk(List<ChildSite> sites) throws SAXException {
-        var walked = new ArrayList<WalkedChild>(sites.size());
+    private List<WalkedChild> walk(List<ChildSite> sites) throws DamagedDocumentException {
+        var walked = new ArrayList<WalkedChild>();
 
-        for (var site : sites) {
-            var measureIndex = site.measureIndex;
+        for (var index = 0; index < sites.size(); index++) {
+            var site = sites.get(index);
+            var measureIndex = site.measureIndex();
 
-            WalkedChild child = switch (site.child) {
+            switch (site.child()) {
                 case Print print -> {
                     if (ProxyMusicAccess.startsNewSystem(print)) {
                         startNewLine(measureIndex);
                     }
-
-                    yield new WalkedChild.OtherChild(measureIndex);
                 }
-                case Attributes attributes -> {
-                    mapAttributes(attributes, measureIndex);
-                    yield new WalkedChild.OtherChild(measureIndex);
+                case Attributes attributes -> mapAttributes(attributes, measureIndex);
+                case Barline barline -> walked.add(walkBarline(sites, index, barline));
+                case Note pmNote -> walked.add(walkNote(pmNote));
+                case Direction direction -> walked.add(walkDirection(measureIndex, direction));
+                default -> {
                 }
-                case Barline barline -> walkBarline(site, barline, walked);
-                case Note pmNote -> walkNote(measureIndex, pmNote);
-                case Direction direction -> walkDirection(measureIndex, direction);
-                default -> new WalkedChild.OtherChild(measureIndex);
-            };
-
-            walked.add(child);
+            }
         }
 
         commitCurrentLine();
@@ -206,10 +175,11 @@ final class MeasureMapper {
 
     private WalkedChild walkDirection(int measureIndex, Direction direction) {
         var line = openLine;
+        var content = DirectionContent.of(direction);
 
         return line == null
-            ? new WalkedChild.LeadingDirection(measureIndex, direction)
-            : new WalkedChild.DirectionChild(measureIndex, direction, line.draft().line());
+            ? new WalkedChild.LeadingDirection(content)
+            : new WalkedChild.DirectionChild(content, line.draft().line(), measureIndex == FIRST_MEASURE_INDEX);
     }
 
     /**
@@ -230,19 +200,18 @@ final class MeasureMapper {
         }
     }
 
-    private void mapAttributes(Attributes attributes, int measureIndex) throws SAXException {
+    private void mapAttributes(Attributes attributes, int measureIndex) throws DamagedDocumentException {
         for (var key : attributes.getKey()) {
-            applyFifths(ProxyMusicAccess.keyFifths(key), key.getRelativeX(), measureIndex);
+            applyKey(ProxyMusicAccess.key(key), key.getRelativeX(), measureIndex);
         }
     }
 
     /**
      * @param relativeX {@code null} when the document does not state it
      */
-    private void applyFifths(int fifths, @Nullable BigDecimal relativeX, int measureIndex) throws SAXException {
+    private void applyKey(Key key, @Nullable BigDecimal relativeX, int measureIndex) throws DamagedDocumentException {
         var open = requireOpenLine("<key>");
         var line = open.draft().line();
-        var key = DocumentValidation.convert(new TagName(MusicXmlTags.FIFTHS), fifths, Key::ofFifths);
 
         if (open.startMeasureIndex() == measureIndex) {
             line.setKey(key);
@@ -259,7 +228,7 @@ final class MeasureMapper {
      * A mid-measure {@code <key>} with no barline before it describes a model this program cannot
      * build, and nothing downstream re-checks the invariant it would violate.
      */
-    private static void requireKeyChangePosition(Line line) throws SAXException {
+    private static void requireKeyChangePosition(Line line) throws DamagedDocumentException {
         var elementCount = line.elementCount();
 
         if (elementCount == 0) {
@@ -276,82 +245,65 @@ final class MeasureMapper {
         }
     }
 
-    private static void pairMergedRepeats(List<ChildSite> sites) throws DamagedDocumentException {
-        for (var index = 0; index < sites.size(); index++) {
-            var site = sites.get(index);
-
-            if (!(site.child instanceof Barline barline)
-                || barlineElementType(barline) != ElementType.REPEAT_RIGHT) {
-                continue;
-            }
-
-            var partner = repeatLeftPartner(sites, index);
-
-            if (partner != null) {
-                site.merge = new RepeatMerge.IntoLater();
-                partner.merge = new RepeatMerge.WithEarlier(index);
-            }
-        }
-    }
-
-    @Nullable
-    private static ChildSite repeatLeftPartner(List<ChildSite> sites, int index) throws DamagedDocumentException {
+    /**
+     * @param index the backward half's index in {@code sites}
+     */
+    private static boolean forwardHalfFollows(List<ChildSite> sites, int index) throws DamagedDocumentException {
         for (var scan = index + 1; scan < sites.size(); scan++) {
-            var site = sites.get(scan);
-            var child = site.child;
+            var child = sites.get(scan).child();
 
             if (child instanceof Barline barline) {
-                var isForwardLeft = barlineElementType(barline) == ElementType.REPEAT_LEFT
+                return barlineElementType(barline) == ElementType.REPEAT_LEFT
                     && barline.getLocation() == RightLeftMiddle.LEFT;
-                return isForwardLeft ? site : null;
             }
 
             if (child instanceof Note) {
-                return null;
+                return false;
             }
 
             if (child instanceof Print print && ProxyMusicAccess.startsNewSystem(print)) {
-                return null;
+                return false;
             }
         }
 
-        return null;
+        return false;
     }
 
-    /**
-     * @param walked the children walked before this one; the backward half this barline merges
-     *     with, if any, is replaced there
-     */
-    private WalkedChild.BarlineChild walkBarline(ChildSite site, Barline barline, List<WalkedChild> walked)
-        throws SAXException {
+    private WalkedChild.BarlineChild walkBarline(List<ChildSite> sites, int index, Barline barline)
+        throws DamagedDocumentException {
         var draft = requireOpenLine("<barline>").draft();
-        var invisible = new WalkedChild.BarlineChild(
-            site.measureIndex, barline, draft.line(), new WalkedChild.BarlineRole.Invisible());
+        var role = barlineRole(sites, index, barline, draft);
 
-        return switch (site.merge) {
-            // The merged element is created at the forward half's position, which binds this half.
-            case RepeatMerge.IntoLater _ -> invisible;
-            case RepeatMerge.Alone _ -> {
-                var elementType = barlineElementType(barline);
+        return new WalkedChild.BarlineChild(barline, draft.line(), role);
+    }
 
-                // An invisible LEFT barline can still host a note-anchored volta marker, which
-                // carries no stored value.
-                yield elementType == null
-                    ? invisible
-                    : invisible.withRole(new WalkedChild.BarlineRole.Own(draft.append(elementType.newInstance())));
-            }
-            case RepeatMerge.WithEarlier withEarlier -> {
-                var merged = draft.append(ElementType.REPEAT_LEFT_RIGHT.newInstance());
-                var backwardHalfIndex = withEarlier.backwardHalfIndex();
+    private WalkedChild.BarlineRole barlineRole(List<ChildSite> sites, int index, Barline barline, LineDraft draft)
+        throws DamagedDocumentException {
+        var merged = mergedRepeat;
 
-                // pairMergedRepeats pairs a forward half only with an earlier barline, and the walk
-                // gives every barline a BarlineChild; the indices of walked are those of the sites.
-                var backwardHalf = (WalkedChild.BarlineChild) walked.get(backwardHalfIndex);
-                walked.set(backwardHalfIndex, backwardHalf.withRole(new WalkedChild.BarlineRole.BackwardHalf(merged)));
+        if (merged != null) {
+            // forwardHalfFollows accepted the first barline after the backward half, so this
+            // barline is the forward half.
+            mergedRepeat = null;
+            return new WalkedChild.BarlineRole.ForwardHalf(merged);
+        }
 
-                yield invisible.withRole(new WalkedChild.BarlineRole.ForwardHalf(merged));
-            }
-        };
+        var elementType = barlineElementType(barline);
+
+        if (elementType == null) {
+            // An invisible LEFT barline can still host a note-anchored volta marker, which carries
+            // no stored value.
+            return new WalkedChild.BarlineRole.Invisible();
+        }
+
+        var opensMergedRepeat = elementType == ElementType.REPEAT_RIGHT && forwardHalfFollows(sites, index);
+        var element = draft.append((opensMergedRepeat ? ElementType.REPEAT_LEFT_RIGHT : elementType).newInstance());
+
+        if (opensMergedRepeat) {
+            mergedRepeat = element;
+        }
+
+        return new WalkedChild.BarlineRole.Own(element);
     }
 
     /**
@@ -368,7 +320,7 @@ final class MeasureMapper {
         return BarlineStyleMapping.fromMusicXml(barStyle, ProxyMusicAccess.repeatDirection(barline));
     }
 
-    private OpenLine requireOpenLine(String construct) throws SAXException {
+    private OpenLine requireOpenLine(String construct) throws DamagedDocumentException {
         var line = openLine;
 
         if (line == null) {
@@ -379,7 +331,7 @@ final class MeasureMapper {
         return line;
     }
 
-    private WalkedChild.NoteChild walkNote(int measureIndex, Note pmNote) throws SAXException {
+    private WalkedChild.NoteChild walkNote(Note pmNote) throws DamagedDocumentException {
         var draft = requireOpenLine("<note>").draft();
         var mapped = NoteMapper.map(pmNote, draft, features);
         var placed = mapped.placed();
@@ -392,16 +344,16 @@ final class MeasureMapper {
             changes.lyricDropped(placed.line());
         }
 
-        var note = new NoteSite(pmNote, placed);
+        var note = new NoteSite(placed, mapped.spans());
         var breathMarkXOffsetSs = mapped.breathMarkXOffsetSs();
 
         if (breathMarkXOffsetSs == null) {
-            return new WalkedChild.NoteChild(measureIndex, note, placed);
+            return new WalkedChild.NoteChild(note, placed);
         }
 
         var breathMark = ElementType.BREATH_MARK.newInstance();
         ElementWrite.writeDetached(breathMark, new ElementWrite.SetUserXOffset(breathMarkXOffsetSs));
 
-        return new WalkedChild.NoteChild(measureIndex, note, draft.append(breathMark));
+        return new WalkedChild.NoteChild(note, draft.append(breathMark));
     }
 }

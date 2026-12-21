@@ -84,6 +84,7 @@ final class MusicXmlTags {
     static final String METRONOME_TYPE = "metronome-type";
     static final String BAR_STYLE      = "bar-style";
     static final String WEDGE          = "wedge";
+    static final String ENDING         = "ending";
     static final String SYLLABIC       = "syllabic";
     static final String DYNAMICS       = "dynamics";
     static final String FIFTHS         = "fifths";

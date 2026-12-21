@@ -62,6 +62,10 @@ public final class NoteElement extends StaffElement implements Dottable {
         super(type);
     }
 
+    public static NoteElement newGraceQuaver() {
+        return new NoteElement(ElementType.GRACE_QUAVER);
+    }
+
     public Notehead notehead() {
         return ((NoteheadAppearance) getType().appearance()).notehead();
     }

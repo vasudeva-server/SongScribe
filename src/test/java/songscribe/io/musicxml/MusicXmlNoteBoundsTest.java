@@ -87,18 +87,18 @@ class MusicXmlNoteBoundsTest extends UnitTest {
             new BoundsCase(
                 "no note type",
                 note(VALID_PITCH, DURATION),
-                openTag(MusicXmlRoundTripSupport.NOTE_TYPE)),
+                openTag(MusicXmlTags.TYPE)),
             new BoundsCase(
                 "an unknown note type",
-                note(VALID_PITCH, DURATION, element(MusicXmlRoundTripSupport.NOTE_TYPE, UNKNOWN_NAME)),
+                note(VALID_PITCH, DURATION, element(MusicXmlTags.TYPE, UNKNOWN_NAME)),
                 UNKNOWN_NAME),
             new BoundsCase(
                 "an unknown kind of syllable",
                 note(VALID_PITCH, DURATION, QUARTER, element(
                     MusicXmlRoundTripSupport.LYRIC,
-                    element(MusicXmlRoundTripSupport.SYLLABIC, UNKNOWN_NAME)
+                    element(MusicXmlTags.SYLLABIC, UNKNOWN_NAME)
                         + element(MusicXmlRoundTripSupport.LYRIC_TEXT, MusicXmlRoundTripSupport.SYLLABLE))),
-                openTag(MusicXmlRoundTripSupport.SYLLABIC))
+                openTag(MusicXmlTags.SYLLABIC))
         );
     }
 
@@ -106,12 +106,12 @@ class MusicXmlNoteBoundsTest extends UnitTest {
         element(MusicXmlRoundTripSupport.DURATION, Integer.toString(Ticks.DIVISIONS));
 
     private static final String QUARTER =
-        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.QUARTER));
+        element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.QUARTER));
 
     private static String pitch(int octave) {
         return element(
             MusicXmlRoundTripSupport.PITCH,
-            element(MusicXmlRoundTripSupport.STEP, "C")
+            element(MusicXmlTags.STEP, "C")
                 + element(MusicXmlRoundTripSupport.OCTAVE, Integer.toString(octave)));
     }
 }

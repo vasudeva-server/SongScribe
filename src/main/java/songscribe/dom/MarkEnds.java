@@ -60,7 +60,7 @@ public final class MarkEnds {
         return new MarkEnds(line, line.getElement(range.begin()), line.getElement(range.end()));
     }
 
-    Line line() {
+    public Line line() {
         return line;
     }
 

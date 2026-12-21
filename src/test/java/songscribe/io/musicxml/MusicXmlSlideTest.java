@@ -20,15 +20,14 @@
 
 package songscribe.io.musicxml;
 
-import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.ElementWrite;
 import songscribe.dom.NoteElement;
 import songscribe.dom.Slide;
 import songscribe.dom.SongFactory;
-import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static songscribe.dom.StaffElementFactory.crotchet;
@@ -36,23 +35,24 @@ import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.writeToString;
 
 /**
- * A glissando belongs to the note it starts from, so two in a row, where the middle note both ends
- * one and starts the next, survive a write and a read.
+ * A slide belongs to the note it leaves from, so two in a row, where the middle note both ends one
+ * and starts the next, survive a write and a read.
  */
-class MusicXmlGlissandoTest extends UnitTest {
+class MusicXmlSlideTest extends UnitTest {
 
     private static final int FIRST_NOTE = 0;
     private static final int MIDDLE_NOTE = 1;
     private static final int LAST_NOTE = 2;
 
-    @Test
-    void testTwoGlissandosInARowSurviveAWriteAndARead() throws Exception {
+    @ParameterizedTest
+    @EnumSource(Slide.class)
+    void testSlidesSurviveAWriteAndARead(Slide slide) throws Exception {
         var song = SongFactory.buildSong(line -> {
             for (var index = FIRST_NOTE; index <= LAST_NOTE; index++) {
                 var note = crotchet();
 
                 if (index != LAST_NOTE) {
-                    ElementWrite.writeDetached(note, new ElementWrite.SetSlide(Slide.GLISSANDO));
+                    ElementWrite.writeDetached(note, new ElementWrite.SetSlide(slide));
                 }
 
                 line.append(note);
@@ -62,13 +62,9 @@ class MusicXmlGlissandoTest extends UnitTest {
         var result = parseResult(writeToString(song));
         var line = result.song().getLine(0);
 
-        assertThat(slideOf(line.getElement(FIRST_NOTE))).isEqualTo(Slide.GLISSANDO);
-        assertThat(slideOf(line.getElement(MIDDLE_NOTE))).isEqualTo(Slide.GLISSANDO);
-        assertThat(slideOf(line.getElement(LAST_NOTE))).isNull();
+        assertThat(((NoteElement) line.getElement(FIRST_NOTE)).getSlide()).isEqualTo(slide);
+        assertThat(((NoteElement) line.getElement(MIDDLE_NOTE)).getSlide()).isEqualTo(slide);
+        assertThat(((NoteElement) line.getElement(LAST_NOTE)).getSlide()).isNull();
         assertThat(result.report().changes()).isEmpty();
-    }
-
-    private static @Nullable Slide slideOf(StaffElement element) {
-        return ((NoteElement) element).getSlide();
     }
 }

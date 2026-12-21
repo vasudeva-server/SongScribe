@@ -83,7 +83,6 @@ public final class AnnotationIO {
 
         private static final Logger LOG = LoggerFactory.getLogger(AnnotationReader.class);
 
-        private boolean inAnnotation = false;
         private String text = "";
         private Annotation.@Nullable Alignment alignment = null;
         private @Nullable Direction placement = null;
@@ -92,7 +91,6 @@ public final class AnnotationIO {
 
         public void startElement11(String qName) {
             if (qName.equals(XML_ANNOTATION)) {
-                inAnnotation = true;
                 text = "";
                 alignment = null;
                 placement = null;
@@ -102,18 +100,11 @@ public final class AnnotationIO {
             }
         }
 
-        @Nullable
-        public Annotation endElement11(String qName) {
-            if (qName.equals(XML_ANNOTATION)) {
-                inAnnotation = false;
-                return build();
-            }
-
-            if (!inAnnotation) {
-                leaf.reset();
-                return null;
-            }
-
+        /**
+         * @param qName a tag inside the annotation; the closing {@code </annotation>} goes to
+         *        {@link #finish()} instead
+         */
+        public void endElement11(String qName) {
             leaf.close(qName, (tag, str) -> {
                 switch (tag) {
                     case XML_NAME -> text = str;
@@ -136,15 +127,18 @@ public final class AnnotationIO {
                     }
                 }
             });
-
-            return null;
         }
 
         /**
-         * @return {@code null} when it has no text; such an annotation is not attached
+         * An alignment or a placement that names none reads as {@link Annotation#DEFAULT_ALIGNMENT}
+         * or {@link Annotation#DEFAULT_PLACEMENT}.
+         *
+         * @return the annotation that the closing {@code </annotation>} completes, or {@code null}
+         *         when it has no text; such an annotation is not attached, and is dropped without
+         *         a report: nothing the user can see is lost
          */
         @Nullable
-        private Annotation build() {
+        public Annotation finish() {
             // Only what the document actually carried is applied; the rest takes Annotation's own
             // defaults rather than a second copy of them here.
             var readAlignment = alignment == null ? Annotation.DEFAULT_ALIGNMENT : alignment;

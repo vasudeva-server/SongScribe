@@ -23,10 +23,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import org.xml.sax.SAXException;
-
 import songscribe.dom.RefusedSongException;
 import songscribe.dom.SongLoad;
+import songscribe.io.DamagedDocumentException;
 
 /**
  * Reads a MusicXML 4.0 document produced by {@link MusicXmlWriter} back into a song.
@@ -46,32 +45,60 @@ public final class MusicXmlReader {
     }
 
     /**
-     * Refuses a file rather than load part of it, except that a mark the song cannot keep is
-     * dropped and the rest is read: a span mark that does not pair or does not fit on one line, and
-     * a lyric whose number names no script, are reported in the loaded song; a syllable or an
-     * annotation with no text is dropped without a report. A retired accidental reads as its
-     * replacement, and a hidden tempo is shown; each is reported. A caller tells the refusals apart
-     * by their type; the user is shown one result for a damaged document.
+     * Refuses a document rather than load part of it, except where the song cannot keep a mark as
+     * the document states it:
+     *
+     * <ul>
+     *   <li>A mark attached to notes is dropped when it is a span mark that does not pair or does
+     *       not fit on one line, a mark on an element that cannot carry it, a second mark of one
+     *       kind before one element, a direction mark that no element follows, or a tuplet whose
+     *       ratio cannot be read. The notes stay, and each drop makes one entry in the loaded
+     *       song's report.
+     *   <li>A lyric whose number names no script is dropped, and each line that lost one is
+     *       reported once.
+     *   <li>A syllable or an annotation with blank text is dropped with no report.
+     *   <li>A retired accidental reads as its replacement, and the load makes one entry for the
+     *       whole song, naming no line.
+     *   <li>A hidden tempo with no description is shown, and each line that held one is reported.
+     *   <li>A tuplet whose ratio the document does not state keeps the ratio its beat gives, and is
+     *       reported as updated.
+     * </ul>
+     *
+     * <p>Before the first line, a document may hold only {@code <attributes>} that state no key,
+     * and one {@code <direction>} that states the song's tempo.
+     *
+     * <p>A song that {@link MusicXmlWriter} wrote reads back with the same marks and an empty
+     * report.
+     *
+     * <p>A caller tells the refusals apart by their type; the user is shown one result for a
+     * damaged document.
      *
      * @throws IOException if the file cannot be read
-     * @throws songscribe.io.DamagedDocumentException if the document is not well-formed or is
-     *     damaged; if it lacks a value that every SongScribe that wrote MusicXML writes; if a value
-     *     is one its domain type refuses; or if a note or a barline element comes before the first
-     *     line
-     * @throws songscribe.io.ForeignSoftwareException if another program wrote the document
-     * @throws songscribe.io.UnsupportedVersionException if a SongScribe version that this program
-     *     does not read wrote the document
-     * @throws songscribe.io.NewerMajorVersionException if a SongScribe of a newer major version
-     *     than this program wrote the document
+     * @throws DamagedDocumentException if the document is not well-formed; if, outside the drops
+     *     above, it lacks a value that every SongScribe since {@link SoftwareProvenance#MIN_VERSION}
+     *     writes, or states one that its domain type refuses; or if it holds before the first line
+     *     anything that the paragraph above does not allow
+     * @throws ForeignSoftwareException if another program wrote the document
+     * @throws UnsupportedVersionException if a SongScribe version that this program does not read
+     *     wrote the document
+     * @throws NewerMajorVersionException if a SongScribe of a newer major version than this program
+     *     wrote the document
      * @throws RefusedSongException if the document is well formed but states a song that the model
      *     cannot hold, as {@link SongLoad#run} states
      */
     public static SongLoad.LoadedSong read(File file)
-        throws IOException, SAXException, RefusedSongException {
+        throws IOException, DamagedDocumentException, ForeignSoftwareException, UnsupportedVersionException,
+        NewerMajorVersionException, RefusedSongException {
         return read(Files.readAllBytes(file.toPath()));
     }
 
-    static SongLoad.LoadedSong read(byte[] document) throws SAXException, RefusedSongException {
+    /**
+     * Reads a document already in memory, under the contract of {@link #read(File)} except for
+     * the {@code IOException}, which it never throws.
+     */
+    static SongLoad.LoadedSong read(byte[] document)
+        throws DamagedDocumentException, ForeignSoftwareException, UnsupportedVersionException,
+        NewerMajorVersionException, RefusedSongException {
         return SongMapper.map(MusicXmlParser.parse(document));
     }
 

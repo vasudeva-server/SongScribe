@@ -20,10 +20,16 @@
 
 package songscribe.io.musicxml;
 
-import org.junit.jupiter.api.Test;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import songscribe.UnitTest;
 import songscribe.dom.AttachmentKind;
+import songscribe.dom.NoteElement;
 import songscribe.dom.Syllabic;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,12 +38,12 @@ import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.annotationDirection;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parse;
+import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
 
 /**
  * A lyric syllable or an annotation whose text is blank has no text to keep. The mark is dropped
- * and the note it sat on stays, and the rest of the document is read.
+ * with no report entry, the note it sat on stays, and the rest of the document is read.
  */
 class MusicXmlBlankTextReadTest extends UnitTest {
 
@@ -47,27 +53,40 @@ class MusicXmlBlankTextReadTest extends UnitTest {
     private static final String ANNOTATION_TEXT = "dolce";
     private static final String LYRIC_NUMBER = "1";
 
-    @Test
-    void testABlankSyllableIsDroppedAndItsNoteStays() throws Exception {
-        var blankLyric = openTag(
-                MusicXmlRoundTripSupport.LYRIC, MusicXmlRoundTripSupport.ATTR_NUMBER, LYRIC_NUMBER)
-            + element(MusicXmlRoundTripSupport.SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())
-            + element(MusicXmlRoundTripSupport.LYRIC_TEXT, BLANK)
-            + closeTag(MusicXmlRoundTripSupport.LYRIC);
+    private record BlankCase(String name, Supplier<String> xml, Predicate<NoteElement> hasMark) {
 
-        var note = parse(scoreWithMeasureBody(middleCEighth(blankLyric)))
-            .getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);
-
-        assertThat(note.getLyrics()).isEmpty();
+        @Override
+        public String toString() {
+            return name;
+        }
     }
 
-    @Test
-    void testABlankAnnotationIsDroppedAndItsNoteStays() throws Exception {
-        var blankAnnotation = annotationDirection().replace(ANNOTATION_TEXT, BLANK);
+    static Stream<BlankCase> blankCases() {
+        return Stream.of(
+            new BlankCase("a blank syllable",
+                () -> scoreWithMeasureBody(middleCEighth(blankLyric())),
+                note -> !note.getLyrics().isEmpty()),
+            new BlankCase("a blank annotation",
+                () -> scoreWithMeasureBody(annotationDirection().replace(ANNOTATION_TEXT, BLANK) + middleCEighth()),
+                note -> note.findAttachment(AttachmentKind.ANNOTATION) != null));
+    }
 
-        var note = parse(scoreWithMeasureBody(blankAnnotation + middleCEighth()))
-            .getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);
+    private static String blankLyric() {
+        return openTag(
+                MusicXmlRoundTripSupport.LYRIC, MusicXmlTags.ATTR_NUMBER, LYRIC_NUMBER)
+            + element(MusicXmlTags.SYLLABIC, SyllabicMapping.toMusicXml(Syllabic.SINGLE).value())
+            + element(MusicXmlRoundTripSupport.LYRIC_TEXT, BLANK)
+            + closeTag(MusicXmlRoundTripSupport.LYRIC);
+    }
 
-        assertThat(note.findAttachment(AttachmentKind.ANNOTATION)).isNull();
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("blankCases")
+    void testABlankMarkIsDroppedWithNoReportAndItsNoteStays(BlankCase blankCase) throws Exception {
+        var loaded = parseResult(blankCase.xml().get());
+
+        var element = loaded.song().getLine(FIRST_LINE_INDEX).getElement(FIRST_ELEMENT_INDEX);
+        assertThat(element).isInstanceOf(NoteElement.class);
+        assertThat(blankCase.hasMark().test((NoteElement) element)).isFalse();
+        assertThat(loaded.report().isEmpty()).isTrue();
     }
 }

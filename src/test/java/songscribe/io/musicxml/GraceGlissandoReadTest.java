@@ -60,7 +60,7 @@ class GraceGlissandoReadTest extends UnitTest {
     private static final String GRACE_WITH_GLISSANDO_START = note(
         element(MusicXmlRoundTripSupport.GRACE, ""),
         MIDDLE_C_PITCH,
-        element(MusicXmlRoundTripSupport.NOTE_TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH)),
+        element(MusicXmlTags.TYPE, NoteTypeMapping.toMusicXml(NoteValue.EIGHTH)),
         element(MusicXmlRoundTripSupport.NOTATIONS, emptyTag(
             MusicXmlRoundTripSupport.SLIDE,
             MusicXmlRoundTripSupport.ATTR_TYPE,

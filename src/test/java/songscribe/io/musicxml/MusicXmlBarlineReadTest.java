@@ -33,11 +33,7 @@ import songscribe.dom.Ending;
 import songscribe.dom.StaffElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static songscribe.io.XmlFixtures.attr;
-import static songscribe.io.XmlFixtures.closeTag;
-import static songscribe.io.XmlFixtures.element;
 import static songscribe.io.XmlFixtures.emptyTag;
-import static songscribe.io.XmlFixtures.openTag;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.middleCEighth;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.parseResult;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.scoreWithMeasureBody;
@@ -56,27 +52,31 @@ class MusicXmlBarlineReadTest extends UnitTest {
         "      " + emptyTag(MusicXmlRoundTripSupport.PRINT, MusicXmlRoundTripSupport.ATTR_NEW_SYSTEM, MusicXmlRoundTripSupport.YES) + '\n';
 
     @Test
-    void testAnEndingWhoseMarksSitOnBarlinesThatShowIsRead() throws Exception {
+    void testAnEndingBetweenVisibleBarlinesSpansFromItsStartBarlineToItsStopBarline() throws Exception {
         var result = parseResult(scoreWithMeasureBody(
             middleCEighth()
                 + plainBarline(BarStyle.REGULAR, endingMark(EndingNumber.FIRST, MusicXmlRoundTripSupport.TYPE_START))
                 + middleCEighth()
-                + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD, "")
+                + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD)
                 + middleCEighth()
                 + plainBarline(BarStyle.LIGHT_HEAVY, endingMark(EndingNumber.SECOND, MusicXmlRoundTripSupport.TYPE_STOP))));
 
         assertThat(result.report().changes()).isEmpty();
-        assertThat(result.song().getLine(FIRST_LINE_INDEX).spanRegistry().getSpans())
-            .singleElement()
-            .isInstanceOf(Ending.class);
+        var line = result.song().getLine(FIRST_LINE_INDEX);
+        assertThat(line.spanRegistry().getSpans()).singleElement().isInstanceOf(Ending.class);
+
+        var ending = (Ending) line.spanRegistry().getSpans().get(0);
+        var elements = line.getElements();
+        assertThat(line.getElement(ending.getOpeningElementIndex()).getType()).isEqualTo(ElementType.SINGLE_BARLINE);
+        assertThat(ending.getEndBar()).isSameAs(elements.get(elements.size() - 1));
     }
 
     @Test
     void testARepeatEndedOnOneLineAndOpenedOnTheNextStaysTwoSigns() throws Exception {
         var result = parseResult(scoreWithMeasureBody(
-            middleCEighth() + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD, "")
+            middleCEighth() + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD)
                 + NEW_SYSTEM
-                + shownBarline(RightLeftMiddle.LEFT, BackwardForward.FORWARD, "") + middleCEighth()));
+                + shownBarline(RightLeftMiddle.LEFT, BackwardForward.FORWARD) +middleCEighth()));
         var song = result.song();
 
         assertThat(typesOf(song.getLine(FIRST_LINE_INDEX).getElements())).contains(ElementType.REPEAT_RIGHT);
@@ -87,9 +87,9 @@ class MusicXmlBarlineReadTest extends UnitTest {
     }
 
     @Test
-    void testARepeatThatEndsTheSongIsRead() throws Exception {
+    void testABackwardRepeatThatEndsTheSongStaysARightRepeat() throws Exception {
         var result = parseResult(scoreWithMeasureBody(
-            middleCEighth() + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD, "")));
+            middleCEighth() + shownBarline(RightLeftMiddle.RIGHT, BackwardForward.BACKWARD)));
 
         assertThat(typesOf(result.song().getLine(FIRST_LINE_INDEX).getElements())).contains(ElementType.REPEAT_RIGHT);
     }
@@ -98,21 +98,12 @@ class MusicXmlBarlineReadTest extends UnitTest {
         return elements.stream().map(StaffElement::getType).toList();
     }
 
-    /** A {@code <barline>} that shows, in the repeat style, holding {@code marks}. */
-    private static String shownBarline(RightLeftMiddle location, BackwardForward repeatDirection, String marks) {
-        return openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, location.value())
-            + element(MusicXmlRoundTripSupport.BAR_STYLE, styleOf(repeatDirection).value())
-            + marks
-            + emptyTag("repeat", "direction", repeatDirection.value())
-            + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
+    private static String shownBarline(RightLeftMiddle location, BackwardForward repeatDirection) {
+        return MusicXmlRoundTripSupport.barline(location, styleOf(repeatDirection), repeatDirection, "");
     }
 
-    /** A right {@code <barline>} of {@code style}, with no repeat sign, holding {@code marks}. */
-    private static String plainBarline(BarStyle style, String marks) {
-        return openTag(MusicXmlRoundTripSupport.BARLINE, MusicXmlRoundTripSupport.ATTR_LOCATION, RightLeftMiddle.RIGHT.value())
-            + element(MusicXmlRoundTripSupport.BAR_STYLE, style.value())
-            + marks
-            + closeTag(MusicXmlRoundTripSupport.BARLINE) + '\n';
+    private static String plainBarline(BarStyle style, String ending) {
+        return MusicXmlRoundTripSupport.barline(RightLeftMiddle.RIGHT, style, null, ending);
     }
 
     private static BarStyle styleOf(BackwardForward repeatDirection) {
@@ -120,8 +111,6 @@ class MusicXmlBarlineReadTest extends UnitTest {
     }
 
     private static String endingMark(EndingNumber number, String type) {
-        return '<' + MusicXmlRoundTripSupport.ENDING
-            + ' ' + attr(MusicXmlRoundTripSupport.ATTR_NUMBER, number.token())
-            + ' ' + attr(MusicXmlRoundTripSupport.ATTR_TYPE, type) + "/>";
+        return MusicXmlRoundTripSupport.endingMark(number.token(), type);
     }
 }

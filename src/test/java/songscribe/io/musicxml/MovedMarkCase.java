@@ -68,8 +68,8 @@ import static songscribe.dom.StaffElementFactory.quaver;
 import static songscribe.dom.StaffElementFactory.repeatRight;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.ENDING;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.TUPLET;
-import static songscribe.io.musicxml.MusicXmlRoundTripSupport.WEDGE;
 import static songscribe.io.musicxml.MusicXmlRoundTripSupport.WORDS;
+import static songscribe.io.musicxml.MusicXmlTags.WEDGE;
 
 /**
  * One kind of mark that the user can move, in a song where it is the only mark.

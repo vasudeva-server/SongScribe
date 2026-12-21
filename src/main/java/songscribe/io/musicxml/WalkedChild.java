@@ -20,18 +20,15 @@
 package songscribe.io.musicxml;
 
 import org.audiveris.proxymusic.Barline;
-import org.audiveris.proxymusic.Direction;
 import org.jspecify.annotations.Nullable;
 
 import songscribe.dom.ElementInLine;
 import songscribe.dom.Line;
 
 /**
- * One child of one measure, with what the walk of the measures built from it.
+ * One child of a measure, and what it became in the song.
  */
 sealed interface WalkedChild {
-
-    int measureIndex();
 
     /**
      * @return {@code null} when the child appended no element
@@ -51,7 +48,7 @@ sealed interface WalkedChild {
     /**
      * @param lastElement the note's element, or the breath mark appended after it
      */
-    record NoteChild(int measureIndex, NoteSite note, ElementInLine lastElement) implements WalkedChild {
+    record NoteChild(NoteSite note, ElementInLine lastElement) implements WalkedChild {
 
         @Override
         public ElementInLine annotationHost() {
@@ -59,8 +56,10 @@ sealed interface WalkedChild {
         }
     }
 
-    record BarlineChild(int measureIndex, Barline barline, Line line, BarlineRole role)
-        implements WalkedChild {
+    /**
+     * A {@code <barline>}, with the line it landed in and what it became there.
+     */
+    record BarlineChild(Barline barline, Line line, BarlineRole role) implements WalkedChild {
 
         @Override
         public @Nullable ElementInLine lastElement() {
@@ -76,24 +75,20 @@ sealed interface WalkedChild {
         ElementInLine endingHost() {
             return role.endingHost();
         }
-
-        BarlineChild withRole(BarlineRole newRole) {
-            return new BarlineChild(measureIndex, barline, line, newRole);
-        }
     }
 
-    record DirectionChild(int measureIndex, Direction direction, Line line) implements WalkedChild {}
+    /**
+     * A {@code <direction>} inside a line, with the line it landed in.
+     *
+     * @param inFirstMeasure whether the direction is in the first measure of the file
+     */
+    record DirectionChild(DirectionContent content, Line line, boolean inFirstMeasure) implements WalkedChild {}
 
     /**
      * A {@code <direction>} before the first line, where the writer puts the song's own tempo and
      * nothing else.
      */
-    record LeadingDirection(int measureIndex, Direction direction) implements WalkedChild {}
-
-    /**
-     * A child that no pass after the walk reads but for its measure.
-     */
-    record OtherChild(int measureIndex) implements WalkedChild {}
+    record LeadingDirection(DirectionContent content) implements WalkedChild {}
 
     /**
      * What a barline became in its line.
@@ -141,6 +136,9 @@ sealed interface WalkedChild {
             }
         }
 
+        /**
+         * A barline that appended its own element to the line.
+         */
         record Own(ElementInLine element) implements BarlineRole {
 
             @Override
@@ -160,9 +158,9 @@ sealed interface WalkedChild {
         }
 
         /**
-         * The forward half of a repeat whose backward half comes just before it: it appends the
-         * element of the two. The annotation slot belongs to the backward half alone, so a
-         * direction between the two halves binds past the merged element.
+         * The forward half of a merged repeat. The backward and forward halves share the
+         * backward half's {@link Own} element, so this half places nothing new and hosts no
+         * annotation: an annotation stated before the pair belongs to the backward half.
          */
         record ForwardHalf(ElementInLine merged) implements BarlineRole {
 
@@ -179,29 +177,6 @@ sealed interface WalkedChild {
             @Override
             public @Nullable ElementInLine annotationHost() {
                 return null;
-            }
-        }
-
-        /**
-         * The backward half of a merged repeat. It appends nothing; its {@code <ending>} marker
-         * and the annotation before it bind to the element of the two, which the ending pass then
-         * reads before the forward half's marker.
-         */
-        record BackwardHalf(ElementInLine merged) implements BarlineRole {
-
-            @Override
-            public @Nullable ElementInLine placed() {
-                return null;
-            }
-
-            @Override
-            public ElementInLine endingHost() {
-                return merged;
-            }
-
-            @Override
-            public ElementInLine annotationHost() {
-                return merged;
             }
         }
     }

@@ -26,6 +26,7 @@ import org.xml.sax.SAXException;
 
 import songscribe.dom.ChangeHeading;
 import songscribe.dom.ChangeLines;
+import songscribe.dom.ElementWrite;
 import songscribe.dom.LineDraft;
 import songscribe.dom.MarkDamage;
 import songscribe.dom.PendingMarks;
@@ -166,7 +167,9 @@ final class OriginalBodyReader extends LegacyBodyReader {
                 }
 
                 var element = line.getElement(index);
-                line.write(element, DocumentValidation.uniqueAttachment(element, new TempoChangeAttachment(tempo)));
+                var attachment = new TempoChangeAttachment(tempo);
+                DocumentValidation.refuseSecondAttachment(element, attachment);
+                line.write(element, new ElementWrite.PutAttachment(attachment));
 
                 if (tempoReader.shownHiddenMetronome()) {
                     changes.hiddenTempoShown(line);

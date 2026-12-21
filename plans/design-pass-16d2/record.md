@@ -157,3 +157,6 @@ to be. Deleted from the register when claimed.
   of that package as e2e.
 
 ## Domain promises decided
+
+- A tuplet whose number is not one of the tuplet grades (a tuplet of 8, for example) does not refuse the
+  file: the reader drops the tuplet, keeps its notes, and reports the drop in the Messages panel.
