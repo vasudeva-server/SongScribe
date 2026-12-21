@@ -15,8 +15,8 @@ Run by `/design-pass 18b` — register row `18b`, *Beam positioning*.
 | 4 Contracts | ✅ | n/a | — | |
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
-| 7a Suite gate | ⏳ | n/a | — | |
-| 7b Visual gate | ⏳ | n/a | — | |
+| 7a Suite gate | ✅ | n/a | — | |
+| 7b Visual gate | 🔄 | n/a | — | No e2e surface: the pass changed no action, key, dialog or file content. Checklist sent to the user (beam rendering); waiting for the result. |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
