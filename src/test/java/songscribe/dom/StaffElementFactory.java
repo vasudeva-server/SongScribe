@@ -72,9 +72,7 @@ public final class StaffElementFactory {
      * @return the note
      */
     public static NoteElement note(int staffPosition, Stem stem) {
-        var note = placed(crotchet(), staffPosition);
-        note.setStem(stem);
-        return note;
+        return stemmed(crotchet(), staffPosition, stem);
     }
 
     /**
@@ -85,9 +83,29 @@ public final class StaffElementFactory {
      * @return the note
      */
     public static NoteElement quaver(int staffPosition, Stem stem) {
-        var note = placed(quaver(), staffPosition);
-        note.setStem(stem);
-        return note;
+        return stemmed(quaver(), staffPosition, stem);
+    }
+
+    /**
+     * A semiquaver at {@code staffPosition} whose stem is decided by {@code stem}.
+     *
+     * @param staffPosition the note's staff position
+     * @param stem the forced direction, or {@link Stem#AUTO}
+     * @return the note
+     */
+    public static NoteElement semiquaver(int staffPosition, Stem stem) {
+        return stemmed(semiquaver(), staffPosition, stem);
+    }
+
+    /**
+     * A demisemiquaver at {@code staffPosition} whose stem is decided by {@code stem}.
+     *
+     * @param staffPosition the note's staff position
+     * @param stem the forced direction, or {@link Stem#AUTO}
+     * @return the note
+     */
+    public static NoteElement demiSemiquaver(int staffPosition, Stem stem) {
+        return stemmed(demiSemiquaver(), staffPosition, stem);
     }
 
     /**
@@ -116,6 +134,11 @@ public final class StaffElementFactory {
 
     private static NoteElement placed(NoteElement note, int staffPosition) {
         note.setStaffPosition(new StaffPosition(staffPosition));
+        return note;
+    }
+
+    private static NoteElement stemmed(NoteElement note, int staffPosition, Stem stem) {
+        placed(note, staffPosition).setStem(stem);
         return note;
     }
 

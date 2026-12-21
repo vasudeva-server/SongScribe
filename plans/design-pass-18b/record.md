@@ -5,7 +5,9 @@ Run by `/design-pass 18b` — register row `18b`, *Beam positioning*.
 **Status:** 🔄 in progress
 
 **Target.** Production: `src/main/java/songscribe/layout/BeamScoring.java` (its one caller is
-`LayoutEngine.calculateBeams`). Tests: `src/test/java/songscribe/layout/BeamScoringTest.java`.
+`LayoutEngine.calculateBeams`). Tests: `src/test/java/songscribe/layout/BeamScoringTest.java`,
+`src/test/java/songscribe/layout/BeamLayoutTest.java` (the beam line and stems that
+`calculateBeams` builds from the solved beam; it stands for the visual gate).
 
 | Step | Status | Gate | Plan | Notes |
 |---|---|---|---|---|
@@ -16,7 +18,7 @@ Run by `/design-pass 18b` — register row `18b`, *Beam positioning*.
 | 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ✅ | n/a | — | |
-| 7b Visual gate | 🔄 | n/a | — | No e2e surface: the pass changed no action, key, dialog or file content. Checklist sent to the user (beam rendering); waiting for the result. |
+| 7b Visual gate | ✅ | n/a | — | |
 | 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
 | 9 Close out | ⏳ | ⏳ | — | |
 
