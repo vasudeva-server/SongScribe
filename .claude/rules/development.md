@@ -28,8 +28,11 @@ Bash stays correct to run the project's scripts, to use git, to move or delete a
     - *New or changed*: the test itself changed since its last pass, or a test helper that it calls did.
     - *Failed*: it failed in the last run, and its cause is fixed.
     - *Not run*: the last run stopped before it.
-    - *Affected*: production code or a string that its steps reach changed since its last pass. Name the change and the step that reaches it. "It uses the same class" is not a reason.
-  - **When to ask before an e2e run.** Run the targets without asking when the screen is locked, when the display is asleep, or when the Mac had no mouse or keyboard input for 7 minutes. At any other time, the user must approve the run. The hook `.claude/hooks/e2e-approval.sh` checks this and shows the prompt, so start the command and do not ask in chat first. The whole suite always needs approval.
+    - *Affected*: production code or a string that its steps reach changed since its last pass. Name the change and the step that reaches it. "It uses the same class" is not a reason, and neither is "every method reaches the changed code", which is true of almost any change and selects nothing.
+      - Name each behavior the change alters, and the method whose steps exercise it.
+      - Run the smallest set of methods that exercises each changed behavior once, and prefer a method that exercises several, because a method that repeats a behavior another method already exercised finds nothing new.
+      - Treat a wish to run the whole e2e suite as proof that you have not yet chosen the targets.
+  - **When to ask before an e2e run.** Run the targets without asking when the screen is locked, when the display is asleep, or when the Mac had no mouse or keyboard input for 7 minutes. At any other time, the user must approve the run. The hook `.claude/hooks/e2e-approval.sh` checks this and shows the prompt, so start the command and do not ask in chat first. No agent, subagents included, chooses or requests the whole e2e suite: it runs only when the user asks for it, and the hook always asks before it.
   - **Never run an e2e test again after it passed**, unless it is *new or changed* or *affected* by that definition. A run that stopped early is not a reason to repeat what passed in it. Read what passed, failed and was skipped from `build/test-results/e2eTest/*.xml`, before another run overwrites it.
   - Name methods, not classes: `./scripts/test.sh e2e SomeTest.testFoo SomeTest.testBar`. Every e2e method runs correctly alone. Name a class only when every method of it has a reason.
   - E2e methods run in random order, and the run prints its seed. When a test fails only in some orders, repeat the order with `--seed=<number>`, and correct the dependence.

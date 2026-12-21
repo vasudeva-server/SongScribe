@@ -23,12 +23,6 @@ here.
 - Extend `E2ETest` and place the test in `src/test/java/songscribe/e2e/`.
 - Prefix every e2e target with `e2e` when running (`./scripts/test.sh e2e ...`), because a bare class
   name routes to the unit task, silently skips an e2e-only class, and still prints a passing count.
-- Of the methods that a change *affects*, run the smallest set that exercises each changed behavior
-  once, and prefer a method that exercises several, because a method that repeats a behavior
-  another method already exercised finds nothing new.
-- Before you start a run of the whole e2e suite, check again that each method has a reason under
-  *Choosing e2e targets* in [Development](../../.claude/rules/development.md), and tell the user in
-  chat what the reason is, because the approval prompt does not say why the methods must run.
 - Click a toolbar button with `clickToolbarButton` only when the action has a button of its own in a
   toolbar, choose a barline with `ScoreDriver.selectBarline` and a repeat with
   `ScoreDriver.selectRepeat`, and drive every other action through `clickMenuItem`. An item of a `PopupMenuButton`, such as Key Change, is not a button of its own.
