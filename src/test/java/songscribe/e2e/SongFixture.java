@@ -52,6 +52,17 @@ enum SongFixture {
         Place.FIRST_NOTE, onFirstLine(0),
         Place.BARLINE, onFirstLine(1))),
 
+    /**
+     * Four lines. Each of the first three holds three eighth notes on the middle line, a triplet
+     * under one beam; the fourth holds no element. On the first line the first note's horizontal
+     * offset carries it far past the other two, and on the second line a larger one does. On the
+     * third line no note has an offset.
+     */
+    BEAMED_TRIPLETS_NUDGED_PAST_NEIGHBORS("beamed-triplets-nudged-past-neighbors", Map.of(
+        Place.FIRST_NOTE, onFirstLine(0),
+        Place.FIRST_NOTE_OF_SECOND_LINE, onSecondLine(0),
+        Place.FIRST_NOTE_OF_THIRD_LINE, onThirdLine(0))),
+
     /** Three notes; a beat change on the second halves the speed. */
     BEAT_CHANGE_ON_SECOND_NOTE("beat-change-on-second-note", Map.of(
         Place.FIRST_NOTE, onFirstLine(0),
@@ -295,6 +306,7 @@ enum SongFixture {
         FIRST_NOTE,
         FIRST_NOTE_AFTER_REPEAT,
         FIRST_NOTE_OF_SECOND_LINE,
+        FIRST_NOTE_OF_THIRD_LINE,
         GRACE_NOTE,
         HOST_NOTE,
         KEY_CHANGE_OF_SECOND_LINE,
