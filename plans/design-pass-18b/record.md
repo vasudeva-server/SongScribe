@@ -19,7 +19,7 @@ Run by `/design-pass 18b` — register row `18b`, *Beam positioning*.
 | 6 Coverage and mutation | ✅ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ✅ | n/a | — | |
 | 7b Visual gate | ✅ | n/a | — | |
-| 8 Review | ⏳ | n/a | — | complete only when the user says it passed |
+| 8 Review | ✅ | n/a | — | |
 | 9 Close out | ⏳ | ⏳ | — | |
 
 *Gate* is the state of the step's document: ⏳ not written · 📝 written, and the
