@@ -56,7 +56,7 @@ public final class Beam extends Span<NoteElement> {
      */
     private static final double GRACE_STEM_BEAM_CLEARANCE_SS = 0.5;
 
-    private static final int MIN_MEMBERS = 2;
+    public static final int MIN_MEMBERS = 2;
 
     private static final ChangeHeading REPORT_HEADING = ChangeHeading.BEAMS_REMOVED;
 
@@ -163,7 +163,7 @@ public final class Beam extends Span<NoteElement> {
      * <p>The list is built afresh on each call and reflects the line as it is then; a
      * {@link Member} answers from the members as they were when it was built.
      *
-     * @return this beam's members, a new unmodifiable list, never empty
+     * @return this beam's members, a new unmodifiable list of at least {@value #MIN_MEMBERS}
      * @throws IllegalStateException if this beam's anchor or its end is in no line
      * @invariant the first member's note is {@link #getAnchorElement()} and the last's is
      *     {@link #getEndElement()}

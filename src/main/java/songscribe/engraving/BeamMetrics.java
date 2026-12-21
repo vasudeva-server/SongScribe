@@ -30,14 +30,12 @@ public final class BeamMetrics {
      */
     public static final double BEAM_THICKNESS_SS = 0.48;
 
-    private static final double STAFF_SPACE_SS = 1.0;
-
     /**
      * From LilyPond's {@code Beam::get_beam_translation}, fewer-than-four-beams branch only:
      * SongScribe never stacks more than three beams.
      */
     public static final double BEAM_TRANSLATION_SS =
-        (2 * STAFF_SPACE_SS + EngravingConstants.STAFF_LINE_THICKNESS_SS - BEAM_THICKNESS_SS) / 2;
+        (2 * Staff.LINE_SPACING_SS + EngravingConstants.STAFF_LINE_THICKNESS_SS - BEAM_THICKNESS_SS) / 2;
 
     /**
      * From LilyPond's {@code blot-diameter}.

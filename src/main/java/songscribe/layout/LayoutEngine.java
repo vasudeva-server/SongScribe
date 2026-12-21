@@ -335,12 +335,10 @@ public class LayoutEngine {
             var stemDirection = beam.direction();
 
             // Collect the group's stems in BeamScoring's scoring space (Y-up positive,
-            // y=0 at the middle staff line, X measured from the first stem). Only
-            // members are stems here, so a grace note's pitch never tilts the beam, skews
-            // the concaveness test, or dilutes forcedFraction.
+            // y=0 at the middle staff line). Only members are stems here, so a grace note's
+            // pitch never tilts the beam, skews the concaveness test, or dilutes the
+            // forced fraction.
             var stemInputs = new ArrayList<BeamScoring.StemInput>(memberCount);
-            var firstColumnXSs = 0.0;
-            var forcedStemCount = 0;
 
             for (var i = 0; i < memberCount; i++) {
                 var element = members.get(i).note();
@@ -348,42 +346,26 @@ public class LayoutEngine {
                 // LilyPond Beam::forced_stem_count: a stem is forced when it points away from
                 // its head's natural direction, whether the notator or the group turned it,
                 // and a middle-line head is never "forced".
-                if (element.getStaffPosition().value() != 0
-                    && element.direction() != element.naturalDirection()) {
-                    forcedStemCount++;
-                }
-
-                var column = columnsByElement.require(element);
-
-                if (stemInputs.isEmpty()) {
-                    firstColumnXSs = column.getXSs();
-                }
+                var forced = element.getStaffPosition().value() != 0
+                    && element.direction() != element.naturalDirection();
 
                 stemInputs.add(new BeamScoring.StemInput(
-                    column.getXSs() - firstColumnXSs,
-                    -element.getStaffPosition().toSs(),
+                    columnsByElement.require(element).getXSs(),
                     -element.getStaffPosition().value(),
-                    element.getType().beamCount()));
+                    element.getType().beamCount(),
+                    forced));
 
                 if (LogUtils.isTracingBeams(LOG)) {
                     LOG.debug(
-                        "  scoring input [{}] {} sp={} dir={} beams={}",
+                        "  scoring input [{}] {} sp={} dir={} beams={} forced={}",
                         i,
                         element.getType(),
                         element.getStaffPosition(),
                         element.direction(),
-                        element.getType().beamCount());
+                        element.getType().beamCount(),
+                        forced);
                 }
             }
-
-            if (LogUtils.isTracingBeams(LOG)) {
-                LOG.debug(
-                    "  beamMembers={} scoredStems={} forcedStemCount={}",
-                    memberCount, stemInputs.size(), forcedStemCount);
-            }
-
-            var dirSign = stemDirection.isUp() ? 1 : -1;
-            var forcedFraction = (double) forcedStemCount / memberCount;
 
             if (LogUtils.isTracingBeams(LOG)) {
                 LOG.debug(
@@ -392,13 +374,13 @@ public class LayoutEngine {
                     beam.requireEndElementIndex());
             }
 
-            var beamPosition = BeamScoring.solve(stemInputs, dirSign, forcedFraction);
-            var xSpanSs = stemInputs.getLast().xSs();
+            var solvedBeam = BeamScoring.solve(stemInputs, stemDirection);
+            var firstColumnXSs = stemInputs.getFirst().xSs();
 
             // Beam geometry in SongScribe layout space (Y-down positive).  startYSs is
             // the beam's outer edge at the first stem; slope is Y-down per X.
-            var startYSs = -beamPosition.leftYUpSs() - dirSign * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
-            var slope = xSpanSs == 0.0 ? 0.0 : -beamPosition.dy() / xSpanSs;
+            var startYSs = -solvedBeam.leftYUpSs() - stemDirection.sign() * BeamMetrics.BEAM_THICKNESS_SS / 2.0;
+            var slope = -solvedBeam.slopeYUp();
 
             // Beam thickening: angled beams appear thinner due to raster aliasing.
             // Compensate by increasing BEAM_DEPTH proportionally to 1/cos(angle),

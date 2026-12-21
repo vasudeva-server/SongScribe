@@ -29,6 +29,7 @@ public final class Staff {
     public static final double STAFF_HEIGHT_SS = 4.0;
     public static final double STAFF_HALF_SS = STAFF_HEIGHT_SS / 2.0;
     public static final double HALF_SPACE_SS = 0.5;
+    public static final double LINE_SPACING_SS = 2 * HALF_SPACE_SS;
 
     /** How far from its center a staff position reaches: {@link StaffPosition#atSs} snaps to the nearest. */
     private static final double POSITION_REACH_SS = HALF_SPACE_SS / 2;
