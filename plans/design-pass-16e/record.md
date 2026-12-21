@@ -15,7 +15,7 @@ Tests: `src/test/java/songscribe/io/SongFileLoaderTest.java`,
 | 2 Class design | ✅ | ✅ | — | |
 | 3 Unrepresentable states and placement | ✅ | ✅ | — | |
 | 4 Contracts | ✅ | n/a | — | |
-| 5 Tests and test-only surface | ⏳ | n/a | — | |
+| 5 Tests and test-only surface | ✅ | n/a | — | |
 | 6 Coverage and mutation | ⏳ | n/a | — | mutation is opportunistic |
 | 7a Suite gate | ⏳ | n/a | — | |
 | 7b Visual gate | ⏳ | n/a | — | |
@@ -81,7 +81,8 @@ to be. Deleted from the register when claimed.
   as a `LinkageError`; that failure shows the ordinary save-failure message on every save, reachable
   only in a damaged installation. `SongFileWriter.replace` (`:88-123`) attaches a failed deletion of
   the temporary file to the first failure with `addSuppressed`, and throws it alone only after a
-  successful move (`:122`). 16b1 wrote no test for either path; 16e decides.
+  successful move (`:122`). 16b1 wrote no test for either path; 16e decides. **Step 5: both are guards
+  no caller can provoke through the contract; no test.**
 - `MusicXmlReader.read(File)` (`io/musicxml/MusicXmlReader.java:89`) has a full contract and
   declares each refusal by name: `IOException`, `DamagedDocumentException`, `ForeignSoftwareException`,
   `UnsupportedVersionException`, `NewerMajorVersionException` and `RefusedSongException`; it declares no
@@ -101,17 +102,14 @@ to be. Deleted from the register when claimed.
   resolves a fixture by name from any test package, and the directory can be listed. Row 16e writes one
   unit test that loads every file of the directory through `SongFileLoader.load` and states the
   `SongLoadResult` each gives; `damaged.mssw` and `newer-version.mssw` are fixtures of a refusal.
+  **Step 5: written** (`SongFileLoaderTest.testEveryFixtureOpensAsItsFormatExceptTheTwoThatAreRefused`,
+  through the new `Fixtures.allFiles()`); every other fixture gives `Success` in its own format.
 
 ## Findings raised
 
-- **→ Step 5.** Step 3 added `SongLoadResult.FileNotFound` for a file that does not exist (Q1 of
-  `findings-3.md`); `SongFileLoaderTest` has no case for it. The writer no longer deletes after a
-  successful move (C9 of `findings-3.md`).
-- **→ Step 5.** `Fixtures.load` (`src/test/java/songscribe/Fixtures.java:88`) uses `SongFormat.of` in
-  place of its own extension test. The loader tests that assert `Success` read its `format`
-  component. The `LinkageError` catch of C7 is a guard and gets no test.
-- **→ Step 5.** The `SongFileLoader.load` contract now promises that nothing a file holds makes
-  it throw, and that `lineWidth` is ignored for MusicXML; `SongFileWriter.write`'s last `@effects`
-  carries the cut-off limit. No caller yet needs a test of the limit's case beyond the existing ones.
+- **Defect fixed in step 5.** A missing `.mssw` file gave `IoError`, not `FileNotFound`, because
+  `FileInputSource` opened a `FileInputStream` (`FileNotFoundException`). It now opens with
+  `Files.newInputStream` (`NoSuchFileException`); the new `SongFileLoaderTest` rows caught it. Step 4's
+  contract of `SongFileLoader.load` already promised `FileNotFound`.
 
 ## Domain promises decided

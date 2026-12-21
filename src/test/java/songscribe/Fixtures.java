@@ -23,6 +23,8 @@ package songscribe;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.xml.sax.SAXException;
@@ -32,6 +34,7 @@ import songscribe.dom.Song;
 import songscribe.dom.SongFactory;
 import songscribe.dom.SongLoad;
 import songscribe.io.LegacySongLoader;
+import songscribe.io.SongFormat;
 import songscribe.io.musicxml.MusicXmlReader;
 
 /**
@@ -40,6 +43,8 @@ import songscribe.io.musicxml.MusicXmlReader;
  * without taking on {@link UnitTest}'s setup, which suppresses every dialog in the process.
  */
 public final class Fixtures {
+
+    private static final String FIXTURES_DIRECTORY = "fixtures";
 
     private static final String LEGACY_EXTENSION = ".mssw";
 
@@ -82,19 +87,42 @@ public final class Fixtures {
      */
     public static SongLoad.LoadedSong load(String fixtureName) throws URISyntaxException {
         var file = file(fixtureName);
+        var format = SongFormat.of(file);
+
+        if (format == null) {
+            throw new IllegalArgumentException("Fixture is in no song format: " + file.getName());
+        }
 
         try {
-            return file.getName().endsWith(MUSICXML_EXTENSION)
-                ? MusicXmlReader.read(file)
-                : LegacySongLoader.read(file, SongFactory.TEST_LINE_WIDTH);
+            return switch (format) {
+                case MUSICXML -> MusicXmlReader.read(file);
+                case LEGACY -> LegacySongLoader.read(file, SongFactory.TEST_LINE_WIDTH);
+            };
         } catch (IOException | SAXException | RefusedSongException e) {
             throw new IllegalStateException("Fixture '" + fixtureName + "' failed to load", e);
         }
     }
 
+    /** Every file of the fixtures directory, in name order. */
+    public static List<File> allFiles() throws URISyntaxException {
+        var url = Fixtures.class.getClassLoader().getResource(FIXTURES_DIRECTORY);
+
+        if (url == null) {
+            throw new IllegalStateException("The fixtures directory is missing from the test resources");
+        }
+
+        var files = new File(url.toURI()).listFiles();
+
+        if (files == null) {
+            throw new IllegalStateException("The fixtures resource is not a directory");
+        }
+
+        return Stream.of(files).sorted().toList();
+    }
+
     /** Null when no fixture of that name has that extension. */
     private static @Nullable File resource(String fixtureName, String extension) throws URISyntaxException {
-        var url = Fixtures.class.getClassLoader().getResource("fixtures/" + fixtureName + extension);
+        var url = Fixtures.class.getClassLoader().getResource(FIXTURES_DIRECTORY + "/" + fixtureName + extension);
 
         if (url == null) {
             return null;

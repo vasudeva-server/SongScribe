@@ -21,9 +21,8 @@ package songscribe.io;
 
 import java.io.Closeable;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.file.Files;
 
 import org.xml.sax.InputSource;
 
@@ -36,8 +35,11 @@ import org.xml.sax.InputSource;
  */
 public final class FileInputSource extends InputSource implements Closeable {
 
-    public FileInputSource(File file) throws FileNotFoundException {
-        super(new FileInputStream(file));
+    /**
+     * @throws java.nio.file.NoSuchFileException when {@code file} does not exist
+     */
+    public FileInputSource(File file) throws IOException {
+        super(Files.newInputStream(file.toPath()));
 
         // A SAXParseException names the document by its system id.
         setSystemId(file.toURI().toString());

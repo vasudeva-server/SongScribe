@@ -20,17 +20,23 @@
 
 package songscribe.io;
 
+import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.semver4j.Semver;
 
+import songscribe.Fixtures;
 import songscribe.UnitTest;
 import songscribe.Version;
 import songscribe.dom.Key;
@@ -53,8 +59,9 @@ import static songscribe.io.musicxml.SoftwareLines.writtenBySongScribe;
  * key already in effect is refused as a stranded key change on its line, whichever reader read it;
  * a MusicXML document refused for its content is an invalid file format, whatever the category of
  * the refusal, unless a SongScribe of a newer major version wrote it, which makes it a newer version
- * whatever it holds; and a {@code .mssw} file that cannot be read gives the result that names its
- * fault.
+ * whatever it holds; a {@code .mssw} file that cannot be read gives the result that names its
+ * fault; a file that is missing, unreadable or of no known format gives the result that says so;
+ * and every song fixture gives the result its file is known to give.
  */
 class SongFileLoaderTest extends UnitTest {
 
@@ -171,13 +178,62 @@ class SongFileLoaderTest extends UnitTest {
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
     }
 
-    @Test
-    void testALegacyFileThatDoesNotExistIsAnIoError(@TempDir Path directory) {
-        var file = directory.resolve("missing.mssw");
+    /**
+     * A file name that gives a result whatever the file holds.
+     *
+     * @param description the case, as the test's display name
+     * @param fileName    the name of a file that does not exist
+     * @param expected    the result type the name gives
+     */
+    private record MissingFileCase(String description, String fileName, Class<? extends SongLoadResult> expected) {}
 
-        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("missingFileCases")
+    void testAFileThatDoesNotExistGivesTheResultThatNamesWhyItIsNotOpened(
+        MissingFileCase testCase, @TempDir Path directory) {
+        var file = directory.resolve(testCase.fileName());
+
+        assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH)).isInstanceOf(testCase.expected());
+    }
+
+    static Stream<MissingFileCase> missingFileCases() {
+        return Stream.of(
+            new MissingFileCase("a legacy file", "missing.mssw", SongLoadResult.FileNotFound.class),
+            new MissingFileCase("a MusicXML file", "missing.musicxml", SongLoadResult.FileNotFound.class),
+            new MissingFileCase("a file of no format SongScribe opens", "missing.txt", SongLoadResult.UnsupportedExtension.class));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"a.mssw", "a.musicxml"})
+    void testAFileThatExistsButCannotBeReadIsAnIoError(String fileName, @TempDir Path directory) throws IOException {
+        var unreadable = Files.createDirectory(directory.resolve(fileName));
+
+        assertThat(SongFileLoader.load(unreadable.toFile(), SongFactory.TEST_LINE_WIDTH))
             .isInstanceOf(SongLoadResult.IoError.class);
     }
+
+    @Test
+    void testEveryFixtureOpensAsItsFormatExceptTheTwoThatAreRefused() throws URISyntaxException {
+        var results = new TreeMap<String, SongLoadResult>();
+
+        for (var file : Fixtures.allFiles()) {
+            results.put(file.getName(), SongFileLoader.load(file, SongFactory.TEST_LINE_WIDTH));
+        }
+
+        assertThat(results).isNotEmpty();
+        results.forEach((name, result) -> {
+            if (REFUSED_FIXTURES.containsKey(name)) {
+                assertThat(result).as(name).isInstanceOf(REFUSED_FIXTURES.get(name));
+            } else {
+                assertThat(result).as(name).isInstanceOfSatisfying(SongLoadResult.Success.class, success ->
+                    assertThat(success.format()).isEqualTo(SongFormat.of(new File(name))));
+            }
+        });
+    }
+
+    private static final Map<String, Class<? extends SongLoadResult>> REFUSED_FIXTURES = Map.of(
+        "damaged.mssw", SongLoadResult.DamagedLegacyDocument.class,
+        "newer-version.mssw", SongLoadResult.NewerVersion.class);
 
     static Stream<UnreadableCase> unreadableCases() {
         return Stream.of(

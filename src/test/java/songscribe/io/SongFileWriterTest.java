@@ -136,7 +136,8 @@ class SongFileWriterTest extends UnitTest {
 
     private static void assertHoldsTheSong(Path file) {
         assertThat(SongFileLoader.load(file.toFile(), SongFactory.TEST_LINE_WIDTH))
-            .isInstanceOf(SongLoadResult.Success.class);
+            .isInstanceOfSatisfying(SongLoadResult.Success.class, success ->
+                assertThat(success.format()).isEqualTo(SongFormat.MUSICXML));
     }
 
     private static void assertOnlyFileIn(Path folder, Path file) {
