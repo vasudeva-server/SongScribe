@@ -100,6 +100,12 @@ final class AppDriver {
     private static final int POPUP_TIMEOUT_MS = 5_000;
 
     /**
+     * A click that comes as soon as the Finder closes its windows brings this application to the
+     * front, but does not give it the keyboard focus.
+     */
+    private static final int FINDER_SETTLE_DELAY_MS = 1_000;
+
+    /**
      * The test JVM is a plain process with no bundle, so a script finds it by this id:
      * {@code tell application} knows only an application that has a bundle.
      */
@@ -131,26 +137,11 @@ final class AppDriver {
         """;
 
     /**
-     * The arguments are the x and the y of a screen point. The switch can bring the Finder's windows
-     * in front of this application, so the script fails, and switches nothing, when one of them
-     * covers the point.
+     * The switch brings the Finder's windows in front of this application, where one can cover the
+     * point that the test clicks, so the script closes them.
      */
-    private static final String SWITCH_TO_FINDER_BEFORE_CLICK_SCRIPT = """
-        on run argv
-            set clickX to (item 1 of argv) as integer
-            set clickY to (item 2 of argv) as integer
-            tell application "System Events"
-                repeat with finderWindow in (windows of process "Finder")
-                    set {windowX, windowY} to position of finderWindow
-                    set {windowWidth, windowHeight} to size of finderWindow
-                    if clickX ≥ windowX and clickX < windowX + windowWidth ¬
-                        and clickY ≥ windowY and clickY < windowY + windowHeight then
-                        error "A Finder window covers the point that the test clicks. Move it or close it."
-                    end if
-                end repeat
-            end tell
-        """ + SWITCH_TO_FINDER_STEP + """
-        end run
+    private static final String SWITCH_TO_FINDER_WITHOUT_WINDOWS_SCRIPT = SWITCH_TO_FINDER_STEP + """
+        tell application "Finder" to close every window
         """;
 
     /**
@@ -603,14 +594,14 @@ final class AppDriver {
 
     /**
      * Brings another application to the front, then clicks this one, which brings it back. When
-     * this returns, the next click acts on what it hits. This application must be in front, and no
-     * Finder window may cover the point.
+     * this returns, the next click acts on what it hits. This application must be in front, and the
+     * point must be in one of its windows. It closes every Finder window.
      * <p>
      * It needs the thread and the access that {@link #switchToOtherApplicationAndBack} needs.
      */
     void returnFromOtherApplicationWithClickAt(Point screenPoint) {
-        runOsascript(
-            SWITCH_TO_FINDER_BEFORE_CLICK_SCRIPT, Integer.toString(screenPoint.x), Integer.toString(screenPoint.y));
+        runOsascript(SWITCH_TO_FINDER_WITHOUT_WINDOWS_SCRIPT);
+        Pause.pause(FINDER_SETTLE_DELAY_MS);
 
         try {
             clickAt(screenPoint);
